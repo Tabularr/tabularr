@@ -10,6 +10,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Tasks\Execution\ItemsAdjustment;
 use App\Tasks\Execution\StagedRerun;
 use App\Tasks\Execution\TaskFirstScanGate;
 use App\Tasks\Execution\TimelineAdjustment;
@@ -20,9 +21,10 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 
 /**
- * Accept, Reject, Allow Again, Run Again with Other Options, and the timeline a task's output
- * is adjusted on, such as Adjust Cuts on a staged split and Choose Where to Cut on a file the
- * split skipped, and the rejected count the Run Task panel shows.
+ * Accept, Reject, Allow Again, Run Again with Other Options, the timeline a task's output is
+ * adjusted on, such as Adjust Cuts on a staged split and Choose Where to Cut on a file the split
+ * skipped, the items a person keeps, leaves out, or orders in Choose Items, and the rejected count
+ * the Run Task panel shows.
  *
  * None of these routes is public, so AuthGuard protects them like every other page.
  */
@@ -35,7 +37,31 @@ class StagedFilesController
         private readonly LoggerInterface        $logger,
         private readonly StagedRerun            $rerun,
         private readonly TimelineAdjustment     $timeline,
+        private readonly ItemsAdjustment        $items,
     ) {}
+
+    /** GET /ui/items/staged/{id}: what the Choose Items dialog lists for a staged output. */
+    public function stagedItems(Request $request): Response
+    {
+        return $this->answer($this->items->forStaged($request->getRouteId() ?? 0), 'items_refused');
+    }
+
+    /**
+     * POST /ui/items/staged/{id} with `items`, each `{id, kept}` in the person's order, and `then`:
+     * runs the task again for the staged output with the person's items.
+     */
+    public function applyStagedItems(Request $request): Response
+    {
+        $chosen = [];
+        foreach (Cast::toList($request->getBodyParam('items', [])) as $item) {
+            if (is_array($item) && is_string($item['id'] ?? null) && is_bool($item['kept'] ?? null)) {
+                $chosen[] = ['id' => $item['id'], 'kept' => $item['kept']];
+            }
+        }
+        $then = Cast::toString($request->getBodyParam('then', TimelineAdjustment::THEN_WAIT));
+
+        return $this->answer($this->items->applyStaged($request->getRouteId() ?? 0, $chosen, $then), 'items_apply_failed');
+    }
 
     /** GET /ui/timeline/staged/{id}: what the timeline dialog draws for a staged output. */
     public function stagedTimeline(Request $request): Response
@@ -75,6 +101,17 @@ class StagedFilesController
             $episodes,
             $then,
         ), 'timeline_apply_failed');
+    }
+
+    /** GET /ui/timeline/offered with `file_id`: whether the file menu offers Episode Cuts on the file. */
+    public function timelineOffered(Request $request): Response
+    {
+        $result = $this->timeline->offeredFor(Cast::toInt($request->getQueryParam('file_id', 0)))->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return ApiResponder::error(ReaderMessage::of($result), 500, 'timeline_unread');
+        }
+
+        return ApiResponder::ok(['offered' => $result->getValue() === true]);
     }
 
     /**

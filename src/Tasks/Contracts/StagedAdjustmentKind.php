@@ -14,8 +14,9 @@ use App\Core\ScriptTaskApi;
  * again by {@see \App\Tasks\Staging\StagedRerun}, so a task declares a kind with parameters and
  * writes no code of its own for it. Timeline moves times on the original, such as the cuts of a
  * split. Choose Items keeps, leaves out, or orders items, such as tracks or the parts of a join.
- * Open Editor opens an editor Tabularr has, such as Edit Subtitles or Edit Tracks, on the file.
- * None offers no adjustment, and the row still offers Run Again with Other Options.
+ * Open Editor opens an editor Tabularr has, such as Edit Subtitles, on the original. None offers
+ * no adjustment and gives the reason a reviewer reads for it, and the row still offers Run Again
+ * with Other Options.
  *
  * See docs/TASK_ENGINE.md "Adjusting a staged output".
  */
@@ -26,6 +27,12 @@ enum StagedAdjustmentKind: string
     case ChooseItems = 'choose-items';
     case OpenEditor = 'open-editor';
     case None = 'none';
+
+    /** The editors an Open Editor declaration may name. */
+    public const array EDITORS = ['edit-subtitles'];
+
+    /** The steps of Edit Subtitles an Open Editor declaration may open on. */
+    public const array STEPS = ['clean', 'fix', 'sync', 'edit', 'cover'];
 
     /**
      * The parameters a declaration of this kind gives, each with whether it must be given. A
@@ -40,12 +47,14 @@ enum StagedAdjustmentKind: string
             // adds says whether a person adds and removes markers, and keyframes says whether
             // each marker lands on the first keyframe at or after it, as a stream copy cuts.
             self::Timeline => ['label' => true, 'mark' => true, 'marks' => true, 'adds' => true, 'keyframes' => true],
-            // label names the button and the dialog, items names what is chosen, and orders says
-            // whether a person also puts the items in another order.
-            self::ChooseItems => ['label' => true, 'items' => true, 'orders' => true],
-            // label names the button, and editor names the editor it opens.
-            self::OpenEditor => ['label' => true, 'editor' => true],
-            self::None => [],
+            // label names the button and the dialog, item and items name one of what is chosen
+            // and several, and orders says whether a person also puts the items in another order.
+            self::ChooseItems => ['label' => true, 'item' => true, 'items' => true, 'orders' => true],
+            // label names the button, editor names the editor it opens, one of EDITORS, and step
+            // names the step of Edit Subtitles it opens on, one of STEPS.
+            self::OpenEditor => ['label' => true, 'editor' => true, 'step' => false],
+            // reason says why the output holds nothing a person could correct, for a reviewer.
+            self::None => ['reason' => true],
         };
     }
 }

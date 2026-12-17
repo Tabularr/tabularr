@@ -529,7 +529,7 @@ async function renderStep() {
     let html = "";
     let failed = false;
     try {
-        const response = await postJson(`/partials/subtitles/step/${encodeURIComponent(action)}`, {...stepRequest(), ...launchBoxes(root)});
+        const response = await postJson(`/partials/subtitles/step/${encodeURIComponent(action)}`, {...stepRequest(), ...launchBoxes(root), ...replacedStaged(root)});
         html = await response.text();
         failed = !response.ok;
     } catch {
@@ -698,7 +698,7 @@ async function applyStep(button) {
     try {
         request = action === "upload"
             ? {...JSON.parse(String(root.querySelector("[data-upload-plan]")?.getAttribute("data-upload-plan") || "{}")), ...launchBoxes(root)}
-            : {sources: applySources(), options: stepOptions(), ...launchBoxes(root)};
+            : {sources: applySources(), options: stepOptions(), ...launchBoxes(root), ...replacedStaged(root)};
     } catch {
         ok = false;
     }
@@ -733,6 +733,18 @@ async function applyStep(button) {
     const refused = Array.isArray(payload?.data?.refused) ? payload.data.refused.length : 0;
     setNote(startedNote(started, failed, action === "upload" ? 0 : refused), failed.length > 0);
     watchJobs(started.map((route) => String(route.job?.job_id ?? "")));
+}
+
+/**
+ * The staged output the dialog was opened from, which the run Apply starts replaces once its new
+ * output exists, or nothing when the dialog was opened anywhere else.
+ *
+ * @param {HTMLElement} root
+ * @returns {{replaces_staged?: number[]}}
+ */
+export function replacedStaged(root) {
+    const id = Number(root.dataset.replacesStaged || "0");
+    return Number.isInteger(id) && id > 0 ? {replaces_staged: [id]} : {};
 }
 
 /**

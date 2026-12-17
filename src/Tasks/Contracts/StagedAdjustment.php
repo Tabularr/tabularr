@@ -63,6 +63,16 @@ final readonly class StagedAdjustment
                 $problems[] = sprintf('A %s adjustment takes no parameter %s.', $this->kind->value, $name);
             }
         }
+        if ($this->kind === StagedAdjustmentKind::OpenEditor && !in_array($this->text('editor'), StagedAdjustmentKind::EDITORS, true)) {
+            $problems[] = sprintf('An open-editor adjustment names an editor Tabularr has, one of %s.', implode(', ', StagedAdjustmentKind::EDITORS));
+        }
+        if ($this->kind === StagedAdjustmentKind::OpenEditor && array_key_exists('step', $this->parameters)
+            && ($this->text('editor') !== 'edit-subtitles' || !in_array($this->text('step'), StagedAdjustmentKind::STEPS, true))) {
+            $problems[] = sprintf('An open-editor adjustment names a step only of edit-subtitles, one of %s.', implode(', ', StagedAdjustmentKind::STEPS));
+        }
+        if ($this->kind === StagedAdjustmentKind::None && array_key_exists('reason', $this->parameters) && trim($this->text('reason')) === '') {
+            $problems[] = 'A none adjustment says in its reason why the output holds nothing a person could correct.';
+        }
 
         return $problems;
     }

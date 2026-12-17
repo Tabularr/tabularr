@@ -163,7 +163,8 @@ function site_app_names(string $repository): array
  * Match page with its page first, such as Episode: No Match (Wrong Order), and the button that opens
  * it says Open before that name, so each view's name is built from its area, its term, and a
  * provider or a side. The buttons of a timeline dialog, such as Add Cut, name the mark of the task
- * that declares the timeline, so each is built from that word.
+ * that declares the timeline, so each is built from that word, and Keep This on the Changes panel
+ * names the item of a task that declares Choose Items, such as Keep This Track.
  *
  * @return list<string>
  */
@@ -175,6 +176,9 @@ function site_built_names(): array
         if ($adjustment?->kind === StagedAdjustmentKind::Timeline) {
             $mark = ucfirst($adjustment->text('mark'));
             array_push($names, 'Play Around the ' . $mark, 'Add ' . $mark, 'Remove ' . $mark);
+        }
+        if ($adjustment?->kind === StagedAdjustmentKind::ChooseItems) {
+            $names[] = 'Keep This ' . ucfirst($adjustment->text('item'));
         }
     }
     foreach (ConnectionRole::cases() as $role) {

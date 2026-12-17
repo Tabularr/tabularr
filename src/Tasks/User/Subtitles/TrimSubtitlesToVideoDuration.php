@@ -49,7 +49,9 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It trims the cues at the end of the video, a time it measures rather than guesses, and Edit Subtitles has no step that trims and edits no embedded track by hand, so no editor opens on it.',
+    ]),
     description  : 'Embedded subtitle cues that extend past the video duration in MKV files are trimmed.',
     icon         : 'fa-crop-simple',
     category     : 'subtitles',

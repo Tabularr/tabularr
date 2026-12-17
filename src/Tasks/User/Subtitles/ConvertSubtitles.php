@@ -50,7 +50,9 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     stagesOutput: true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It converts each file by one fixed rule, and Edit Subtitles has no step that edits a conversion, so the output holds no choice a person could correct there.',
+    ]),
     description: 'External subtitle files are converted to SRT or styled ASS.',
     changeVerb: 'converted',
     icon: 'fa-right-left',

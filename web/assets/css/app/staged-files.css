@@ -891,3 +891,95 @@
     color: var(--warning-text);
     font-size: var(--text-sm);
 }
+
+.cia-lead {
+    margin: 0 0 var(--space-5);
+    color: var(--text-muted);
+}
+
+.cia-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cia-item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-5);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+}
+
+.cia-item.is-left-out .cia-label {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.cia-keep {
+    display: inline-flex;
+    padding-top: 2px;
+}
+
+.cia-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.cia-label {
+    font-weight: 600;
+}
+
+.cia-detail {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.cia-move {
+    display: inline-flex;
+    gap: var(--space-2);
+}
+
+/* Cancel and Apply stay together at the end of the footer's first line, and the status line,
+   when it says something, takes a line of its own below them. */
+.cia-actions {
+    display: inline-flex;
+    gap: var(--space-3);
+    margin-left: auto;
+}
+
+.cia-status {
+    flex-basis: 100%;
+}
+
+.cia-status:empty {
+    display: none;
+}
+
+.sf-left-out {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: var(--space-5) 0 0;
+    padding: 0;
+    font-size: var(--text-sm);
+    list-style: none;
+}
+
+.sf-left-out li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.sf-left-out-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

@@ -212,6 +212,7 @@ I don't think so.
             new MercureSettings('', null, null, true, '/.well-known/mercure'),
             new ResultHandler($logger),
             $logger,
+            new \App\Tasks\Execution\TaskRegistry(),
         );
     }
 }

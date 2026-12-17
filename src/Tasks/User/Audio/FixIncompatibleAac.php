@@ -51,7 +51,9 @@ use DI\NotFoundException;
     triggerable  : Triggerable::Yes,
     lossy        : true,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It re-encodes each hexagonal track as the one standard 5.1 layout, so the output holds no choice a person could correct.',
+    ]),
     description  : '6-channel AAC tracks are re-encoded as standard 5.1 when an encoder such as HandBrake or Tdarr wrote them in the hexagonal layout, which plays the dialogue from the wrong speakers.',
     icon         : 'fa-wave-square',
     category     : 'audio',

@@ -56,6 +56,8 @@ A synced subtitle waits on {page:NewSubtitles} until you mark it as checked, als
 
 With *Finished Output* at *Always Wait*, the retimed subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* writes it over the original, and *Reject* moves it to the trash, so nothing has changed.
 
+*Open in Edit Subtitles*, in the *Outputs* of the row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output), opens [Edit Subtitles](/manual/media-table/edit-subtitles) on the original, on the step the run used, *Basic Sync* or *Sync to Audio*, with the options of the run, so you can change an option and apply it again. The new subtitle takes the place of the one that waits in *Staged Files*.
+
 Unless *Finished Output* is *Always Wait*, the task copies the original subtitle to [the trash](/manual/tasks/trash) before it writes, and [File History](/manual/tasks/file-history) records the edit as the next version of the subtitle. *Restore* there puts the original back while the trash keeps the copy.
 
 ## What it needs

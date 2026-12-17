@@ -50,7 +50,9 @@ use App\Tasks\TrackRemoval\ImageTrackRemovalSelection;
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     stagesOutput: true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It removes only still images stored as video tracks, which no player shows as video, so the output holds no choice a person could correct.',
+    ]),
     mutatesFiles: true,
     leavesDiscTreesWhole: true,
     changeVerb: 'edited',

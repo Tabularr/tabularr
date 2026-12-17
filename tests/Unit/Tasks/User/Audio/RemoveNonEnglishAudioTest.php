@@ -102,6 +102,7 @@ final class RemoveNonEnglishAudioTest extends TestCase
             new TrackRemovalWriter($this->resultHandler, $this->installer, $this->tempPaths, $this->commandRunner, ToolPaths::offPath(), $this->ffmpeg, $this->config->runOptions(), UnreadSourceFactory::reading()),
             new LanguageMatcher(new LanguageUtils()),
             \Tests\Support\Tasks\LiveFileQueryFactory::create(),
+            new \App\Tasks\Plans\TaskPlanRegistry(),
         );
     }
 

@@ -35,6 +35,7 @@ final readonly class SubtitleApplyRequest
     /**
      * @param list<SubtitleApplySelection> $selections
      * @param array<string, mixed> $options
+     * @param list<int> $replacesStaged the staged outputs the run replaces, when the dialog was opened from one
      */
     public function __construct(
         public array $selections,
@@ -42,6 +43,7 @@ final readonly class SubtitleApplyRequest
         public ?bool $askConnections,
         public ?bool $checkFileUse,
         public ?bool $renameInMediaManager = null,
+        public array $replacesStaged = [],
     ) {}
 
     /**
@@ -52,7 +54,7 @@ final readonly class SubtitleApplyRequest
      */
     public function withOptions(array $options): self
     {
-        return new self($this->selections, [...$this->options, ...$options], $this->askConnections, $this->checkFileUse, $this->renameInMediaManager);
+        return new self($this->selections, [...$this->options, ...$options], $this->askConnections, $this->checkFileUse, $this->renameInMediaManager, $this->replacesStaged);
     }
 
     /**
@@ -97,6 +99,7 @@ final readonly class SubtitleApplyRequest
                 self::launchBox($raw, 'ask_connections_to_rescan'),
                 self::launchBox($raw, 'check_file_use'),
                 self::launchBox($raw, 'rename_in_media_manager'),
+                Cast::toUniquePositiveIntList(Cast::toList($raw['replaces_staged'] ?? [])),
             ),
             'Apply request parsed.',
             LogLevel::Debug,

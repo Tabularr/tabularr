@@ -144,6 +144,7 @@ final class RemoveNonEnglishSubtitlesSearchQueryTest extends TestCase
             self::createStub(TrackRemovalWriter::class),
             new LanguageMatcher(new LanguageUtils()),
             LiveFileQueryFactory::create(),
+            new \App\Tasks\Plans\TaskPlanRegistry(),
         );
     }
 }

@@ -61,7 +61,9 @@ use DI\NotFoundException;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It only removes the language tags from the track statistics and copies every track as it is, so the output holds no choice a person could correct.',
+    ]),
     description  : 'MKV files with ASS subtitles are remuxed when their track statistics carry a language tag, which stops some TVs from playing the subtitles. mkvmerge 21 to 55 wrote these tags.',
     changeVerb   : 'remuxed',
     icon         : 'fa-display',

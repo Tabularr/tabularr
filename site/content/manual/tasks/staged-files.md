@@ -18,6 +18,8 @@ covers:
   - src/Tasks/Execution/Models/MasterOptions.php
   - src/Config/Cli/FinishedOutput.php
   - src/Tasks/Execution/StagedRerun.php
+  - src/Tasks/Execution/ItemsAdjustment.php
+  - web/assets/js/app/choose-items.js
   - page:Staged
   - page:Tasks
   - page:Settings.Tasks
@@ -30,6 +32,7 @@ covers:
   - task:5819ec84
 help:
   - page:Staged
+  - dialog:choose-items#adjust-a-tasks-output
 buttons:
   - Changes
   - Outputs
@@ -59,7 +62,14 @@ Nothing. The new file waits as long as you leave it, and the original stays in u
 | *Always Wait* | It waits here until you accept or reject it |
 | *Wait When Unsure* | It takes the original's place, unless the task is unsure of it by the task's own measure, and then it waits here with a sentence that says why |
 
-Only {task:0dd0c39e} has a measure of its own so far: a split waits when a cut has nothing to confirm it or lies far from where it was expected, as [its page](../manage-tasks/split-multi-episode-files.md#when-a-split-is-unsure) says. Every other task installs every new file under *Wait When Unsure*.
+These tasks have a measure of their own:
+
+- {task:0dd0c39e}: a split waits when a cut has nothing to confirm it or lies far from where it was expected, as [its page](../manage-tasks/split-multi-episode-files.md#when-a-split-is-unsure) says.
+- {task:5819ec84}: a join waits when one part is a fifth of the longest part or shorter, because such a part may be a sample or an extra.
+- {task:0add3a7e}: a fixed file waits when only one of mkvmerge and MediaInfo reads the delay of an audio track.
+- {task:e40c0c9c}: a new MP4 waits when it leaves out a subtitle it cannot hold, or keeps the words of an ASS or SSA subtitle without its styling.
+
+Every other task installs every new file under *Wait When Unsure*.
 
 {setting:tasks.default_finished_output} on {page:Settings.Tasks} sets the value for every task, and starts at *Install*, because a new file that waits here takes its disk space a second time until you accept it, and a scheduled run whose files wait installs nothing until you come back. {task:0dd0c39e} and {task:5819ec84} start at *Always Wait* whatever the setting says. The option only shows on tasks that write a new file over the original, such as a conversion, a remux, or a track edit. A [dry run](../../guides/tasks/dry-runs.md) writes nothing, so it stages nothing.
 
@@ -105,7 +115,16 @@ The new run replaces each output that waits here only once it has a new output f
 
 ## Adjust a task's output
 
-A task that offers a way to adjust its output shows a button for it in a row's *Outputs*, before *Run Again with Other Options*. {task:0dd0c39e} offers *Adjust Cuts*, which opens a timeline of the original where you move, add, or remove the cuts and run the split again with them, as [its page](../manage-tasks/split-multi-episode-files.md#adjust-the-cuts) explains. The button shows on a split staged after its timeline was kept, and not while the row is being accepted or put in place.
+A task that offers a way to adjust its output shows a button for it in a row's *Outputs*, before *Run Again with Other Options*. The button shows on an output staged after the task kept what the button opens on, and not while the row is being accepted or put in place.
+
+| Button | Tasks | Does |
+|---|---|---|
+| *Adjust Cuts* | {task:0dd0c39e} | Opens a timeline of the original where you move, add, or remove the cuts and run the split again with them, as [its page](../manage-tasks/split-multi-episode-files.md#adjust-the-cuts) explains |
+| *Keep Tracks* | {task:57ce6efd}, {task:8ee24614}, {task:3bb18fdb}, {task:5cf91dee} | Lists the tracks the task removed, each with the reason, and runs the task again keeping each track you check |
+| *Choose Parts* | {task:5819ec84} | Lists the parts in the order they were joined, and runs the join again with the parts you check, in the order you set with the arrows. The first part stays first, because the joined file takes its place |
+| *Open in Edit Subtitles* | {task:d306d14d}, {task:dca621c0}, {task:2b024fe0}, {task:e4fe9391}, {task:b3fc5052} | Opens [Edit Subtitles](../media-table/edit-subtitles.md) on the original, on the task's own step with the options of the run, where you change an option or a cue's choice and apply it |
+
+Each of them runs the task again and replaces the output that waits here as *Run Again with Other Options* does, so a run that fails, is stopped, or skips the file leaves it as it was. *Keep Tracks* and *Choose Parts* ask beside *Apply* whether the new output waits here or is installed at once, and *Open in Edit Subtitles* keeps the new output here. *Changes* on a row of a track removal lists each track the task removed with *Keep This Track*, which opens *Keep Tracks* with that track checked.
 
 ## Accept
 

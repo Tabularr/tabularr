@@ -31,6 +31,7 @@ const EXEMPT = {
     'grid-tree.js path': 'The value makes the key of a message, which nobody reads.',
     'settings-extension-groups.js GROUPS_PATH': 'The value is the address of a request.',
     'settings-moves.js path': 'The value makes the key of a lookup, which nobody reads.',
+    'choose-items.js data.items_name': 'The value is the plural noun a task declares for its items, such as parts or tracks.',
     'style-builder.js name': 'The name is the word icon or text, which Tabularr writes.',
     'table-layout.js files': 'The value is a phrase Tabularr writes, such as "changed files".',
     'table-layout.js file': 'The value is a phrase Tabularr writes, such as "changed file".',

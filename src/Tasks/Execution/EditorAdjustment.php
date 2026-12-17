@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Extensions\FileTypeService;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
+use App\Tasks\Contracts\StagedAdjustmentKind;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\StagedOutputRepository;
+use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
+
+/**
+ * The Open Editor kind of a staged output's adjustment, {@see StagedAdjustmentKind::OpenEditor}:
+ * what an editor Tabularr has opens on when a person adjusts a staged output in it, such as Edit
+ * Subtitles on the step of the task that staged a subtitle.
+ *
+ * The editor opens on the original, which stays in place while its output waits, with the options
+ * of the run that staged it, so its preview shows what the task did and the choices it found, and
+ * a person changes them there. The run the editor starts names the staged row it replaces, so
+ * {@see \App\Tasks\Staging\StagedReplacement} sends the old output to the trash only once the new
+ * one exists, and only for a run of the same task on the same file, as Run Again does. The new
+ * output waits in Staged Files, because the person opened it from there and has not yet seen
+ * the result.
+ */
+class EditorAdjustment
+{
+    public function __construct(
+        private readonly StagedOutputRepository   $stagedOutputs,
+        private readonly TaskJobRepository        $taskJobRepository,
+        private readonly TaskRegistry             $taskRegistry,
+        private readonly SubtitleInventoryService $subtitleInventory,
+        private readonly ResultHandler            $resultHandler,
+    ) {}
+
+    /**
+     * What the editor opens on for staged row `$stagedId`: the editor and its step, the videos it
+     * lists, the subtitle files or embedded tracks it checks, the folder that holds a subtitle
+     * file, and the options of the run that staged the row, limited to the task's own options.
+     *
+     * @return Result<array{staged_id: int, editor: string, step: string, video_ids: list<int>, folder: string, opened_ids: list<int>, opened_keys: list<string>, options: array<string, mixed>}>
+     */
+    public function forStaged(int $stagedId): Result
+    {
+        $found = $this->stagedOutputs->find($stagedId)->log($this->resultHandler, __METHOD__);
+        if ($found->isFailure()) {
+            return $found;
+        }
+        $row = $found->getValue();
+        if (!$row instanceof StagedOutput) {
+            return Result::fileNotFoundFailure('This file no longer waits in Staged Files, because it was accepted or rejected.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $busy = $this->stagedOutputs->idsBeingAccepted()->log($this->resultHandler, __METHOD__);
+        if ($busy->isFailure()) {
+            return $busy;
+        }
+        if (isset($busy->getValue()[$row->id])) {
+            return self::refusal(PathNormalizer::baseName($row->sourcePath) . ' is being installed now, so it cannot be adjusted.');
+        }
+        $definition = $this->taskRegistry->get($row->taskKey);
+        $declared = $definition?->stagedAdjustment();
+        if ($definition === null || $declared === null || $declared->kind !== StagedAdjustmentKind::OpenEditor) {
+            return self::refusal(($definition?->getLabel() ?? 'This task') . ' opens no editor on its staged output.');
+        }
+        $job = $this->taskJobRepository->getById($row->jobId)->log($this->resultHandler, __METHOD__);
+        if ($job->isFailure()) {
+            return Result::fileNotFoundFailure('The run that staged this file, task run #' . $row->jobId . ', is no longer recorded, so its options are not known.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $taskOptions = [];
+        foreach ($definition->getOptionsSchema() as $field) {
+            $key = is_array($field) ? Cast::toString($field['key'] ?? '') : '';
+            if ($key !== '' && array_key_exists($key, $job->getValue()->taskOptions())) {
+                $taskOptions[$key] = $job->getValue()->taskOptions()[$key];
+            }
+        }
+        // A retime against the audio is the step Sync to Audio, which the run's method names.
+        $step = $declared->text('step') === 'sync' && ($taskOptions[SubtitleSyncTaskOption::METHOD] ?? null) === SubtitleSyncTaskOption::METHOD_SPEECH
+            ? 'speech'
+            : $declared->text('step');
+        $opening = [
+            'staged_id' => $row->id,
+            'editor' => $declared->text('editor'),
+            'step' => $step,
+            'video_ids' => [],
+            'folder' => '',
+            'opened_ids' => [],
+            'opened_keys' => [],
+            'options' => $taskOptions,
+        ];
+        // A subtitle file opens in its folder, checked by its own ID, as the file menu opens it.
+        if (!FileTypeService::isPrimaryMediaExtension(pathinfo($row->sourcePath, PATHINFO_EXTENSION))) {
+            return Result::successWithArray(['folder' => PathNormalizer::normalize(dirname($row->sourcePath)), 'opened_ids' => [$row->mediaFileId]] + $opening, 'Read what the editor opens on.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $tracks = $this->subtitleInventory->tracksOf([$row->mediaFileId])->log($this->resultHandler, __METHOD__);
+        if ($tracks->isFailure()) {
+            return $tracks;
+        }
+        $keys = [];
+        foreach ($tracks->getValue()[$row->mediaFileId] ?? [] as $source) {
+            if (!$source->isImageBased()) {
+                $keys[] = $source->key();
+            }
+        }
+
+        return Result::successWithArray(['video_ids' => [$row->mediaFileId], 'opened_keys' => $keys] + $opening, 'Read what the editor opens on.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<never> */
+    private static function refusal(string $message): Result
+    {
+        return Result::invalidArgumentFailure($message, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+    }
+}

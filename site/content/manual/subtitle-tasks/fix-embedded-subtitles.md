@@ -52,6 +52,8 @@ The task monitor's line says "Fixed 2 subtitles", with a tag for each fixed trac
 
 With *Finished Output* at *Always Wait*, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash, so nothing has changed.
 
+*Open in Edit Subtitles*, in the *Outputs* of the row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output), opens [Edit Subtitles](/manual/media-table/edit-subtitles) on the original, on the *Fix* step with the options of the run, so you can change an option or undo a change to one cue and apply it again. The new video takes the place of the one that waits in *Staged Files*.
+
 Unless *Finished Output* is *Always Wait*, the original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the new video as the next version, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back while the trash keeps it. The trash holds a whole copy of the video for each fixed file, so a run over a season takes as much room in the trash as the season.
 
 With {setting:tasks.version_tag.enabled} on {page:Settings.FileNaming}, the new video's name carries a version tag, such as `[TBv1]`. The run option of the same name decides it for one run.

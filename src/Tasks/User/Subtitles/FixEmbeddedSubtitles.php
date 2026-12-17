@@ -76,7 +76,9 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
+        'label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'fix',
+    ]),
     description  : 'The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.',
     icon         : 'fa-wand-magic',
     category     : 'subtitles',
