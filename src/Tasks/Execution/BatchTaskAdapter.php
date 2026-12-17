@@ -58,13 +58,13 @@ final class BatchTaskAdapter implements ExecutableTask
         private readonly TaskTargetExpander                 $targetPathResolver,
         private readonly StaleTargetResolver                $staleTargetResolver,
         private readonly TaskPlanRegistry                   $taskPlanRegistry,
+        private readonly WriterHandoverRegistry             $writerHandoverRegistry,
         private readonly TaskOptionApplier                  $taskOptionApplier,
         private readonly JobSettingsRepository              $jobSettingsRepository,
         private readonly LoggerInterface                    $logger,
         private readonly ResultHandler                      $resultHandler,
         private readonly ?TitleTagTaskScope                 $titleTagTaskScope = null,
         private readonly ?LibraryChangeBroadcaster          $libraryChangeBroadcaster = null,
-        private readonly ?WriterHandoverRegistry            $writerHandoverRegistry = null,
     ) {}
 
     /** @return Result<null> */
@@ -222,7 +222,7 @@ final class BatchTaskAdapter implements ExecutableTask
             $targetPaths = array_values($resolvedPaths);
             $planSeeded = true;
             if ($processorInterface instanceof ComparesPlannedFilesInterface) {
-                $this->writerHandoverRegistry?->admitPlannedFiles($targetPaths);
+                $this->writerHandoverRegistry->admitPlannedFiles($targetPaths);
             }
         }
 

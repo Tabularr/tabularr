@@ -647,6 +647,7 @@ final class BatchTaskAdapterTest extends TestCase
             new \App\Tasks\Execution\Support\TaskTargetExpander(self::createStub(LoggerInterface::class)),
             $staleTargetResolver,
             $plans ?? new \App\Tasks\Plans\TaskPlanRegistry(),
+            $handover ?? new \App\Library\FileUse\WriterHandoverRegistry(),
             new \App\Tasks\Execution\Support\TaskOptionApplier(
                 $resolvedMasterOptions,
                 $taskRunOptions ?? new TaskRunOptions(),
@@ -656,7 +657,6 @@ final class BatchTaskAdapterTest extends TestCase
             self::createStub(LoggerInterface::class),
             new ResultHandler(self::createStub(LoggerInterface::class)),
             $tagScope,
-            writerHandoverRegistry: $handover,
         );
     }
 
