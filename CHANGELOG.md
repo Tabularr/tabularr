@@ -782,6 +782,13 @@ All notable changes to this project are documented here. The format follows
   staged.", as it already did for an original that changed after its output was staged, and the
   file's details in the run name the file, as in "A file took the name Show - S01E01.en.ass after
   the output was staged."
+- **Tasks — The Find tasks and most other tasks no longer run out of memory on a library of
+  millions of files.** A task held every file of its run in memory from the start, so Find Mixed
+  Release Groups passed the task worker's memory limit at about 1.6 million files and Find Low
+  Bitrate for Resolution at about 2.5 million. A task that works one file, one title, or one season
+  at a time now keeps the run's list in a temporary file and holds a few thousand files at a time,
+  with the same results, rows, and counts. A run stopped while it is still finding files now keeps
+  no file rows, and its Task Monitor says it was canceled while it was finding files.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could

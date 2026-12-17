@@ -41,6 +41,7 @@ use App\Tasks\Execution\History\JobReportUnitRepository;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\ClosingRunUpdate;
 use App\Tasks\Execution\Support\StoppedRunEvent;
 use App\Tasks\Execution\Support\TaskEndNotifier;
@@ -529,9 +530,9 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     /**
      * Lists a run's discovered files as queued, in the order given, so the task monitor shows
      * them all before processing starts. A file with no media_files id yet is listed by its
-     * path, a `mediaFileId` of 0.
+     * path, a `mediaFileId` of 0, and a file with a `unitId` in that season or title row.
      *
-     * @param list<array{mediaFileId: int, path: string}> $files
+     * @param list<array{mediaFileId: int, path: string, unitId?: int}> $files
      * @return Result<int> How many files were added.
      */
     public function seedJobFiles(int $jobId, array $files): Result
@@ -927,6 +928,12 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     {
         $canceled = $terminalStatus === JobLifecycle::Canceled->value;
 
+        // A batch run that ended before its list of files was whole keeps none of it, because a
+        // count of files not reached that is only how far the listing got reads as the run's size.
+        if ($this->stillFindingFiles($jobId)) {
+            return $this->dropUnfinishedList($jobId);
+        }
+
         $swept = $this->jobListedFiles->resolveUnreached($jobId, $canceled ? JobListedFileRepository::CANCELED_REASON : null);
         // A season or title the run never reached, or left in flight, takes the state of its
         // files once they are swept, and the job counts its units again.
@@ -938,6 +945,49 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         }
 
         return $swept;
+    }
+
+    /**
+     * Whether the job's stored stage list says it had not finished finding its files. A read that
+     * fails answers false, so the run's rows are swept as before rather than removed.
+     */
+    private function stillFindingFiles(int $jobId): bool
+    {
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT progress_stages_json FROM "jobs" WHERE id = :id',
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'stillFindingFiles',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure() || !is_array($row->getValue())) {
+            return false;
+        }
+
+        $problem = null;
+
+        return BatchRunStages::stillFindingFiles(StageSnapshot::fromJson(Cast::toStringOrNull($row->getValue()['progress_stages_json'] ?? null), $problem));
+    }
+
+    /**
+     * Removes the file rows and the season or title rows of a run that ended while it was still
+     * listing its files, so it keeps none, as a run that ended before it listed any keeps none.
+     *
+     * @return Result<int> Payload: 0, because no file was swept.
+     */
+    private function dropUnfinishedList(int $jobId): Result
+    {
+        $dropped = $this->jobListedFiles->dropList($jobId);
+        if ($dropped->isFailure()) {
+            return $dropped;
+        }
+        if ($this->reportUnits !== null) {
+            $units = $this->reportUnits->dropUnits($jobId);
+            if ($units->isFailure()) {
+                $this->logger->warning(sprintf('Could not remove the season or title rows of task run #%d, which ended while it was finding files: %s', $jobId, $units->getMessage()), LogCategory::forClass(self::class));
+            }
+        }
+
+        return Result::successWithInt(0, 'The run ended while it was finding files, so it keeps no file rows.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1213,6 +1263,27 @@ class TaskJobLifecycleRepository implements JobCancelRequests
                 ':id'           => [$jobId, SQLITE3_INTEGER],
             ],
             'updateResultTotal',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Writes a running job's stage list and nothing else, at once, so the list on the job row
+     * says where the run is before the run goes on. A batch run writes it before it lists its
+     * files and again once the list is whole, and while it says Find Files the Task Monitor shows
+     * no rows and a run that ends there keeps none. A finished job's row is left alone.
+     *
+     * @return Result<int>
+     */
+    public function updateStages(int $jobId, string $stagesJson): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE "jobs" SET progress_stages_json = :stages, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND finished_at IS NULL',
+            [
+                ':stages' => [$stagesJson, SQLITE3_TEXT],
+                ':id'     => [$jobId, SQLITE3_INTEGER],
+            ],
+            'updateStages',
             LogCategory::forClass(self::class),
         );
     }

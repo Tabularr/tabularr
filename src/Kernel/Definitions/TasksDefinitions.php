@@ -165,7 +165,12 @@ final class TasksDefinitions
             TaskClassScanner::class                           => autowire(),
             CliTaskCatalog::class                             => autowire(),
             BatchProcessorFactory::class                      => autowire()
-                ->constructorParameter('reportUnits', get(\App\Tasks\Batch\Processors\ReportUnits::class)),
+                ->constructorParameter('reportUnits', get(\App\Tasks\Batch\Processors\ReportUnits::class))
+                ->constructorParameter('runList', get(\App\Tasks\Batch\Processors\RunList::class))
+                ->constructorParameter('titlePathResolver', get(\App\Library\Paths\TitlePathResolver::class)),
+            \App\Tasks\Batch\Processors\RunList::class      => autowire(),
+            \App\Tasks\Batch\Processors\BatchFileDiscoverer::class => autowire()
+                ->constructorParameter('listingReader', get(\App\Library\Files\LibraryListingReader::class)),
             OutputFileReconciler::class => autowire()
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
                 ->constructorParameter('renumberedFiles', get(\App\Tasks\Batch\Processors\RenumberedFilesFollowUp::class)),

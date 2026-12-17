@@ -20,9 +20,11 @@ use App\Tasks\Execution\History\OutcomeTally;
 use App\Tasks\Execution\History\ReportUnitState;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\History\TaskMonitorTab;
+use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\TestCase;
+use SQLite3;
 use Tests\Support\AssertsResults;
 use Tests\Support\PrepareRecordingSqliteConnection;
 
@@ -55,7 +57,7 @@ final class JobReportUnitRepositoryTest extends TestCase
         $this->db->exec('CREATE TABLE staged_outputs (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER NOT NULL, media_file_id INTEGER NOT NULL, outputs_json TEXT NOT NULL)');
         $this->db->exec(\App\Core\Database\Schema\CurrentSchema::taskTrashCopiesDdl());
         $this->db->exec(\App\Core\Database\Schema\CurrentSchema::taskTrackRevertsDdl());
-        $this->db->exec("CREATE TABLE jobs(id INTEGER PRIMARY KEY, task_key TEXT, target_paths_json TEXT, retry_of_job_id INTEGER, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT)");
+        $this->db->exec("CREATE TABLE jobs(id INTEGER PRIMARY KEY, task_key TEXT, target_paths_json TEXT, retry_of_job_id INTEGER, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, progress_stages_json TEXT)");
         $this->db->exec("INSERT INTO jobs (id, task_key) VALUES (1, 'test'), (2, 'test')");
         $this->db->exec('CREATE TABLE media_entry_items(media_entry_id INTEGER, media_item_id INTEGER)');
         $this->db->exec('CREATE TABLE media_entries(id INTEGER PRIMARY KEY, media_volume_id INTEGER)');
@@ -142,6 +144,41 @@ final class JobReportUnitRepositoryTest extends TestCase
         $query = array_values(array_filter(array_slice($this->db->prepared, $start), static fn(string $sql): bool => str_contains($sql, 'job_data_groups')));
         self::assertCount(1, $query);
         self::assertStringContainsString('idx_job_data_groups_unit', $this->plan($query[0], TaskMonitorTab::Skipped));
+    }
+
+    /**
+     * A run that ended while its list was still being written, its Find Files stage not done,
+     * keeps no file and no season or title row, as a run that ended before it listed any keeps
+     * none, rather than rows not reached whose count is only how far the listing got.
+     */
+    public function testARunThatEndedWhileFindingFilesKeepsNoRows(): void
+    {
+        $this->seed();
+        $this->db->exec("UPDATE jobs SET task_key = 'test' WHERE id = 1");
+        $stages = new BatchRunStages();
+        $this->db->exec("UPDATE jobs SET progress_stages_json = '" . SQLite3::escapeString((string) json_encode($stages->snapshot()->toArray())) . "' WHERE id = 1");
+
+        self::assertSame(0, self::assertSucceeded($this->lifecycle->finalizeUnresolvedJobFiles(1, 'canceled')));
+
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM runtime.job_listed_files WHERE job_id = 1'));
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM runtime.job_files WHERE job_id = 1'));
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM runtime.job_data_groups WHERE job_id = 1 AND seq IS NOT NULL'));
+        self::assertSame('file', $this->db->querySingle('SELECT report_unit FROM jobs WHERE id = 1'));
+    }
+
+    /** A run whose list was whole when it ended keeps its rows, and those it never reached say so. */
+    public function testARunThatEndedAfterItFoundItsFilesKeepsItsRows(): void
+    {
+        $this->seed();
+        $this->db->exec("UPDATE jobs SET task_key = 'test' WHERE id = 1");
+        $stages = new BatchRunStages();
+        $stages->discovered();
+        $this->db->exec("UPDATE jobs SET progress_stages_json = '" . SQLite3::escapeString((string) json_encode($stages->snapshot()->toArray())) . "' WHERE id = 1");
+
+        self::assertGreaterThan(0, self::assertSucceeded($this->lifecycle->finalizeUnresolvedJobFiles(1, 'canceled')));
+
+        self::assertGreaterThan(0, $this->db->querySingle('SELECT count(*) FROM runtime.job_listed_files WHERE job_id = 1'));
+        self::assertGreaterThan(0, $this->db->querySingle('SELECT count(*) FROM runtime.job_data_groups WHERE job_id = 1 AND seq IS NOT NULL'));
     }
 
     public function testARetryOfAFailedFileTakesItsWholeUnit(): void

@@ -195,6 +195,46 @@ followed by the count's sentence, so they still read a whole sentence. A run tha
 system tasks counted stored no noun, so it reads as it did, "Completed" under its bar and its whole
 closing sentence under its name.
 
+### A run that works a page of titles at a time
+
+A batch run whose task takes the files as the search finds them works a page of whole titles at a
+time and holds no list of the whole run, so its memory does not grow with its scope.
+`BatchProcessor::runsByPage()` decides it: the processor provides none of its own files, narrows,
+orders, or settles none of the found files, carries no sidecars, finds no sources that moved, and
+has no `beforeRun()`, and the run's batches hold one file, a title, or a season. Every other run,
+and every run in batches of a folder or of every file, holds its whole list as before.
+
+Such a run keeps its files in `RunList`, temporary tables on the worker's own connection, which
+SQLite writes to a file of its own under the system's temporary folder and frees with the
+connection, however the worker ends. It works in three passes, with the same files, batches,
+order, rows, counts, and requests to other apps as a run with the whole list, which
+`BatchRunResultsTest` compares case by case:
+
+- The search. `BatchFileDiscoverer::listInto()` walks the run's scope with the walk's own rules and
+  spellings and hands each accepted file to the working table as it meets it, and a database read
+  reads the library on a read-only connection of its own (`LibraryListingReader`) one row at a
+  time. A named folder inside another named folder is walked once, as its own root. The table
+  gives the files back sorted byte by byte and each once, the order `sort()` gives the whole list,
+  with the named files that are gone after them.
+- The listing. The run numbers its files in that order with each one's title folder, names the
+  season or title row of each a page of whole titles at a time, and writes the Task Monitor's list
+  a few thousand files at a time. A row's place is the place of its first file, and rows that
+  share a name are named apart once all are written, as a run with the whole list names them.
+  Before the first row, `onListingStarted()` writes the run's stage list with Find Files still
+  on, and `onListComplete()` writes it done once the list is whole, with the counts and the
+  "Found N files" announcement. While Find Files is on, the Task Monitor shows no rows and
+  "Finding files", and a run that ends then, stopped, failed, or killed, keeps none of its rows:
+  `TaskJobLifecycleRepository::finalizeUnresolvedJobFiles()` removes its file rows and its season
+  or title rows, and its Task Monitor says the task was canceled, or stopped, while it was finding
+  files, so it has no file results. Stop is read between the listing's pages.
+- The work. The run reads a page of whole titles at a time in the order of each title's first
+  file, or of each season or title row's first file for a run that batches by them, or a page of
+  files in the list's order for batches of one file. A title takes its count from the whole list,
+  so a title whose files come apart in the list's order, such as the files outside every library
+  in two named folders, completes once, after its last file, which is when the run asks the media
+  manager and the media servers about it. Skip Processed Files reads the processed memory of each
+  page, and Stop is read between batches as before.
+
 ## Launch
 
 `TaskHandler::launch()` is the one launch path for the browser, the API, a trigger, a

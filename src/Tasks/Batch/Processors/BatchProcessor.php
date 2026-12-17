@@ -5,23 +5,32 @@ declare(strict_types=1);
 namespace App\Tasks\Batch\Processors;
 
 use App\Config\Cli\RunOptions;
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
 use App\Core\Process\RuntimeProcessContext;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PerfTrace;
+use App\Library\Paths\TitlePathResolver;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
+use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
 use App\Tasks\Batch\Contracts\LeavesScopeUncheckedInterface;
+use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
+use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
+use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Models\ReportUnitGroup;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Contracts\Task;
@@ -76,6 +85,9 @@ class BatchProcessor
         private readonly ?ReportUnits $reportUnits = null,
         /** Whether a named file that is gone is a row of the run, as a run the worker starts lists it. See {@see BatchFileDiscoverer::discover()}. */
         private readonly bool $listsGoneFiles = false,
+        /** The working table a run that works a page of titles at a time lists its files in, or null for a processor that holds its whole list. See {@see runsByPage()}. */
+        private readonly ?RunList $runList = null,
+        private readonly ?TitlePathResolver $titlePathResolver = null,
     ) {}
 
     /**
@@ -166,6 +178,12 @@ class BatchProcessor
                 $leftOut = $this->stoppedSidecarMoves->leftOut();
             }
 
+            if ($this->runsByPage()) {
+                $this->runByPage($jobId, $effectiveSearchMode, $codeStart);
+
+                return;
+            }
+
             $perfMark = PerfTrace::mark();
             $files = $this->fileDiscoverer->discover(
                 $this->processorInterface,
@@ -201,8 +219,7 @@ class BatchProcessor
             // would change files with no record of what it changed.
             $notListed = $this->progressListener->listNotWritten();
             if ($notListed !== '') {
-                $this->processState->markListNotWritten($notListed);
-                $this->logger->error('The list of the run\'s files could not be saved, so no file is worked on. ' . $notListed, LogCategory::forClass(self::class));
+                $this->listNotWritten($notListed);
                 return;
             }
             $unitTracker = $this->reportUnits?->track($jobId, $unitGroups, $unitIds) ?? ReportUnitTracker::none();
@@ -294,40 +311,7 @@ class BatchProcessor
                 PerfTrace::add('final_flush', $perfMark);
             }
 
-            // Flush library-level group completions. They are database-derived, so they cannot
-            // be completed inline: they accumulate during processing and fire here.
-            if ($this->processorInterface instanceof RunCompletionProcessorInterface) {
-                $this->processorInterface->afterRun();
-            }
-            if ($this->processorInterface instanceof ClosingNoteInterface) {
-                $this->processState->setClosingNote($this->processorInterface->closingNote());
-            }
-            // Asked after the note, which works out what the run left unchecked.
-            if ($this->processorInterface instanceof LeavesScopeUncheckedInterface) {
-                $this->processState->setScopeIncomplete($this->processorInterface->leftScopeUnchecked());
-            }
-
-            $perfMark = PerfTrace::mark();
-            $groupTracker->flushLibraryGroupCompletions();
-            PerfTrace::add('run_teardown', $perfMark);
-
-            // The lead is read after the group completions, which tell the media managers about
-            // the titles the run finished, so a manager that did not answer them is named too.
-            $lead = $this->processorInterface instanceof LeadsWithConnectionsNotReadInterface
-                ? $this->processorInterface->connectionsNotReadLead()
-                : '';
-            $marks = (new \ReflectionClass($this->processorInterface))->getAttributes(\App\Tasks\Contracts\ReadsConnections::class);
-            $consequence = $marks === [] ? null : $marks[0]->newInstance();
-            $this->processState->setClosingLead(trim($lead . ' ' . $this->libraryChangeBroadcaster->connectionsNotTold($consequence->one ?? '', $consequence->many ?? '')));
-
-            $this->reporter->displayScriptEnd($codeStart);
-
-            // Print the per-segment breakdown last, so it is one block to copy out of a console
-            // or task log when diagnosing a slow run.
-            foreach (PerfTrace::reportLines($this->monotonicClock->now() - $codeStart, 'batch_loop', self::BATCH_LOOP_CHILD_SEGMENTS) as $line) {
-                $this->logger->debug($line);
-            }
-            PerfTrace::end();
+            $this->finishRun($groupTracker, $codeStart);
         } finally {
             // Only a run whose limit stopped or skipped a file failed. A clock that passed
             // during the last file's install or the teardown stopped nothing.
@@ -339,6 +323,473 @@ class BatchProcessor
             // worker is ended with its process, and the background runner sends what it owed.
             $this->libraryChangeBroadcaster->endRun();
         }
+    }
+
+    /**
+     * Whether this run lists its files in the working table and works a page of whole titles at a
+     * time, so it holds no list of the whole run: a run whose processor takes the files as the
+     * search finds them and in the order the run sorts them, and whose batches hold a file, a
+     * title, or a season. A processor that provides its own files, narrows or orders the found
+     * files, carries sidecars, takes the whole list before the first file, or finds files that
+     * moved, and a run in batches of a folder or of every file, hold the whole list as before.
+     */
+    private function runsByPage(): bool
+    {
+        if ($this->runList === null || $this->titlePathResolver === null) {
+            return false;
+        }
+        $processor = $this->processorInterface;
+        if ($processor instanceof ProvidesOwnFilesInterface
+            || $processor instanceof NarrowsFoundFilesInterface
+            || $processor instanceof OrdersFoundFilesInterface
+            || $processor instanceof RunStartProcessorInterface
+            || $processor instanceof CarriesSidecarsInterface
+            || $processor instanceof RelocatesSourcesInterface) {
+            return false;
+        }
+
+        return in_array($this->effectiveMode(ReportUnits::of($processor)), [BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON], true);
+    }
+
+    /** The run's batch mode, raised to the unit a task reports by when the mode asked for would split one. */
+    private function effectiveMode(ReportUnit $unit): string
+    {
+        $mode = BatchMode::normalize($this->runOptions->getBatchMode())
+            ?? BatchMode::normalize($this->processorInterface->getDefaultBatchMode())
+            ?? BatchMode::SINGLE;
+        $unitMode = $unit->batchMode();
+
+        return $unitMode !== null && !$unit->keptWholeBy($mode) ? $unitMode : $mode;
+    }
+
+    /**
+     * Runs the batch by pages, as {@see run()} runs it with the whole list in hand, with the same
+     * files, order, batches, rows, counts, and requests to other apps.
+     *
+     * The search hands each file it accepts to the working table, which gives them back sorted
+     * and each once. A listing pass then numbers them in that order, names the season or title
+     * row of each, a page of whole titles at a time, and writes the run's list a few thousand
+     * files at a time, while the run's row says it is still finding files, so neither a Task
+     * Monitor nor a run that ends then shows any of it. The working pass then reads a page of
+     * whole titles at a time, or a page of files for batches of one file, in the order the batches
+     * of the whole list run in: by the place of each title's or each unit's first file. A title is
+     * asked about once, when the last of its files the run listed anywhere is done.
+     */
+    private function runByPage(int $jobId, string $effectiveSearchMode, float $codeStart): void
+    {
+        $list = $this->runList;
+        $titles = $this->titlePathResolver;
+        if ($list === null || $titles === null) {
+            return;
+        }
+        $unit = ReportUnits::of($this->processorInterface);
+        $asked = BatchMode::normalize($this->runOptions->getBatchMode())
+            ?? BatchMode::normalize($this->processorInterface->getDefaultBatchMode())
+            ?? BatchMode::SINGLE;
+        $effectiveMode = $this->effectiveMode($unit);
+        $unitMode = $unit->batchMode();
+        if ($unitMode !== null && !$unit->keptWholeBy($asked)) {
+            $this->logger->info(sprintf(
+                'This task reports by %s, so its batches hold whole %s rather than the "%s" batches asked for.',
+                $unit->noun(),
+                $unit->nouns(),
+                $asked,
+            ), LogCategory::forClass(self::class));
+        }
+        $groupsUnits = $this->reportUnits !== null && $unit->groupsFiles();
+
+        $opened = $list->open();
+        try {
+            $perfMark = PerfTrace::mark();
+            $found = $opened->isFailure() ? $opened : $this->fileDiscoverer->listInto($this->processorInterface, $effectiveSearchMode, $list, $this->listsGoneFiles);
+            PerfTrace::add('discover', $perfMark);
+            if ($found->isFailure()) {
+                $this->listNotWritten(ReaderMessage::of($found));
+
+                return;
+            }
+            if ($this->deadline->stopAsked()) {
+                $this->logger->info('Stop was asked while the run was finding its files, so it works on none of them.', LogCategory::forClass(self::class));
+
+                return;
+            }
+
+            // The listing pass: the files in the order the run sorts them, the gone files after.
+            $perfMark = PerfTrace::mark();
+            /** @var Result<null>|null $failure */
+            $failure = null;
+            $added = $list->eachFoundInOrder(static function (string $path) use ($list, $titles, &$failure): bool {
+                $kept = $list->add($path, $titles->getTitlePath($path));
+                if ($kept->isFailure()) {
+                    $failure = $kept;
+
+                    return false;
+                }
+
+                return true;
+            });
+            foreach ($found->getValue() as $gone) {
+                if ($failure === null) {
+                    $kept = $list->add((string) $gone, $titles->getTitlePath((string) $gone));
+                    $failure = $kept->isFailure() ? $kept : null;
+                }
+            }
+            $sealed = $failure ?? ($added->isFailure() ? $added : $list->seal());
+            if ($sealed->isFailure()) {
+                $this->listNotWritten(ReaderMessage::of($sealed));
+
+                return;
+            }
+            $total = $list->count();
+            $this->processState->setTotalItems($total);
+            $this->progressListener->onListingStarted();
+
+            $unitCount = $groupsUnits ? $this->listUnits($jobId, $unit, $list) : 0;
+            if ($unitCount === null) {
+                return;
+            }
+            if (!$this->listFiles($list)) {
+                return;
+            }
+            $this->progressListener->onListComplete($total, $this->processState->getScopeFileCount(), $total);
+            PerfTrace::add('seed_job_files', $perfMark);
+            $notListed = $this->progressListener->listNotWritten();
+            if ($notListed !== '') {
+                $this->listNotWritten($notListed);
+
+                return;
+            }
+
+            $unitBatches = $unitCount > 0 && $unitMode !== null && (!$unit->keptWholeBy($asked) || $asked === $unitMode);
+            $grouped = $effectiveMode !== BatchMode::SINGLE;
+            if ($grouped) {
+                $ordered = $list->orderBy($unitBatches);
+                if ($ordered->isFailure()) {
+                    $this->listNotWritten(ReaderMessage::of($ordered));
+
+                    return;
+                }
+            }
+
+            $groupTracker = $this->groupCompletionTrackerFactory->create();
+            $unitTracker = $unitCount > 0 && $this->reportUnits !== null ? $this->reportUnits->trackerForPages($jobId, $unitCount) : ReportUnitTracker::none();
+            $itemProcessor = $this->itemProcessorFactory->create(
+                $this->processorInterface,
+                $groupTracker,
+                $this->progressListener,
+                $jobId,
+                $unitTracker,
+            );
+            $itemProcessor->clearPriorResults();
+
+            $perfMark = PerfTrace::mark();
+            try {
+                $after = 0;
+                while (!$this->deadline->stopAsked()) {
+                    if ($grouped) {
+                        $page = $list->pageInOrder($after);
+                        $rows = $page->isSuccess() ? $page->getValue()['rows'] : [];
+                        $after = $page->isSuccess() ? $page->getValue()['last'] : $after;
+                    } else {
+                        $page = $list->rowsAfter($after);
+                        $rows = $page->isSuccess() ? $page->getValue() : [];
+                        $after = $rows === [] ? $after : $rows[count($rows) - 1]['seq'];
+                    }
+                    if ($page->isFailure()) {
+                        $this->logger->error('The run could not read its next files from its working table: ' . $page->getMessage(), LogCategory::forClass(self::class));
+                        break;
+                    }
+                    if ($rows === []) {
+                        break;
+                    }
+                    if (!$this->workPage($rows, $list, $total, $groupTracker, $unitTracker, $itemProcessor, $unit, $unitBatches, $effectiveMode)) {
+                        break;
+                    }
+                }
+                if ($this->deadline->stopAsked()) {
+                    $this->logger->info('Stop was asked, so the files that are left are not started.', LogCategory::forClass(self::class));
+                }
+            } finally {
+                PerfTrace::add('batch_loop', $perfMark);
+                $perfMark = PerfTrace::mark();
+                $itemProcessor->flushDeferredResolutions();
+                $unitTracker->finish();
+                if ($unitTracker->tracksUnits()) {
+                    $this->processState->setUnits($unit, $unitTracker->tally());
+                }
+                PerfTrace::add('final_flush', $perfMark);
+            }
+
+            $this->finishRun($groupTracker, $codeStart);
+        } finally {
+            $closed = $list->close();
+            if ($closed->isFailure()) {
+                $this->logger->warning('The run\'s working table could not be dropped, and the worker drops it when it ends: ' . $closed->getMessage(), LogCategory::forClass(self::class));
+            }
+        }
+    }
+
+    /**
+     * Works one page of the run: hands its files' title counts, library IDs, and season or title
+     * rows to the trackers, and runs its batches, as the whole list's batches would run them.
+     * Answers false when Stop was asked between two batches.
+     *
+     * @param list<array{seq: int, path: string, title: string, media_file_id: int, unit_id: int}> $rows
+     */
+    private function workPage(
+        array $rows,
+        RunList $list,
+        int $total,
+        GroupCompletionTracker $groupTracker,
+        ReportUnitTracker $unitTracker,
+        BatchItemProcessor $itemProcessor,
+        ReportUnit $unit,
+        bool $unitBatches,
+        string $effectiveMode,
+    ): bool {
+        $paths = array_map(static fn(array $row): string => $row['path'], $rows);
+        $totals = $list->titleTotals(array_map(static fn(array $row): string => $row['title'], $rows));
+        $groupTracker->addPage($paths, $totals->isSuccess() ? $totals->getValue() : [], $total);
+        $ids = [];
+        $unitOf = [];
+        foreach ($rows as $row) {
+            $ids[$row['path']] = $row['media_file_id'];
+            if ($row['unit_id'] > 0) {
+                $unitOf[$row['path']] = $row['unit_id'];
+            }
+        }
+        $this->progressListener->useListedIds($ids);
+        $itemProcessor->followRunOrder($paths);
+
+        $units = [];
+        if ($unitOf !== []) {
+            $read = $list->units(array_values($unitOf));
+            $units = $read->isSuccess() ? $read->getValue() : [];
+            $unitTracker->addPage($unitOf, array_map(static fn(array $one): string => $one['key'], $units));
+        }
+
+        if ($unitBatches) {
+            $byUnit = [];
+            foreach ($rows as $row) {
+                $byUnit[$row['unit_id']][] = $row['path'];
+            }
+            $batches = [];
+            foreach ($byUnit as $unitId => $unitPaths) {
+                $one = $units[$unitId] ?? ['key' => '', 'label' => '', 'titlePath' => '', 'seasonKey' => null];
+                $batches[] = new ReportUnitGroup($one['key'], $one['label'], $one['titlePath'], $one['seasonKey'], $unitPaths)->batch($unit);
+            }
+        } else {
+            $batches = $this->fileDiscoverer->buildBatches($paths, $effectiveMode);
+        }
+        foreach ($batches as $batch) {
+            if ($this->deadline->stopAsked()) {
+                return false;
+            }
+            $itemProcessor->processBatchPaths($batch['paths'], $batch['mode'], $batch['label'], $batch['meta']);
+        }
+
+        return true;
+    }
+
+    /**
+     * Names the season or title row of each listed file, a page of whole titles at a time, writes
+     * the rows, and names again the rows that share a name, as a run that groups all its files at
+     * once names them. Answers how many rows it wrote, 0 when it could not write them and the run
+     * goes on reporting by file as a run whose rows could not be written does, or null when the run
+     * ends here, because it could not keep what it learned or Stop was asked.
+     */
+    private function listUnits(int $jobId, ReportUnit $unit, RunList $list): ?int
+    {
+        $units = $this->reportUnits;
+        if ($units === null || $list->orderBy(false)->isFailure()) {
+            return 0;
+        }
+        $count = 0;
+        $after = 0;
+        while (true) {
+            if ($this->stoppedWhileListing()) {
+                return null;
+            }
+            $read = $list->pageInOrder($after);
+            if ($read->isFailure()) {
+                $this->listNotWritten(ReaderMessage::of($read));
+
+                return null;
+            }
+            $rows = $read->getValue()['rows'];
+            if ($rows === []) {
+                break;
+            }
+            $after = $read->getValue()['last'];
+            $seqOf = [];
+            foreach ($rows as $row) {
+                $seqOf[$row['path']] = $row['seq'];
+            }
+            $groups = $units->groupPage(array_keys($seqOf), $unit);
+            $seeded = $units->seedPage($jobId, $unit, $groups, $count + 1);
+            if ($seeded->isFailure()) {
+                $this->logger->warning('The run lists its files without their ' . $unit->nouns() . ', because the rows could not be written.', LogCategory::forClass(self::class));
+                $units->drop($jobId);
+
+                return 0;
+            }
+            $ids = $seeded->getValue();
+            $unitOf = [];
+            $kept = [];
+            foreach ($groups as $index => $group) {
+                $unitId = $ids[$group->key] ?? 0;
+                if ($unitId < 1) {
+                    continue;
+                }
+                $kept[] = [$unitId, $group->key, $group->label, $group->titlePath, $group->seasonKey, $group->seasonKey === null ? $group->key : $group->titlePath, $count + $index + 1];
+                foreach ($group->paths as $path) {
+                    $unitOf[$seqOf[$path]] = $unitId;
+                }
+            }
+            $count += count($groups);
+            $written = $list->setUnits($unitOf);
+            $written = $written->isFailure() ? $written : $list->addUnits($kept);
+            if ($written->isFailure()) {
+                $this->listNotWritten(ReaderMessage::of($written));
+
+                return null;
+            }
+        }
+        // A unit's place is that of its first file, as a run that groups all its files at once
+        // places it, which the pages of whole titles give for every unit but those of a title
+        // folder whose files come apart in the run's order.
+        $ordered = $list->orderBy(true);
+        $misplaced = $ordered->isFailure() ? $ordered : $list->misplacedUnits();
+        if ($misplaced->isFailure()) {
+            $this->listNotWritten(ReaderMessage::of($misplaced));
+
+            return null;
+        }
+        $units->place($jobId, $misplaced->getValue());
+        $shared = $list->sharedUnits();
+        if ($shared->isFailure()) {
+            $this->listNotWritten(ReaderMessage::of($shared));
+
+            return null;
+        }
+        $labels = $units->nameShared($jobId, $unit, $count, $shared->getValue());
+        $named = $list->relabel($labels);
+        if ($named->isFailure()) {
+            $this->listNotWritten(ReaderMessage::of($named));
+
+            return null;
+        }
+
+        return $count;
+    }
+
+    /**
+     * Writes the run's list of files in the order the run sorts them, each with its season or
+     * title row, a few thousand at a time, and keeps each file's library ID in the working table.
+     * Answers false when the run ends here, because the list could not be written or Stop was asked.
+     */
+    private function listFiles(RunList $list): bool
+    {
+        $after = 0;
+        while (true) {
+            if ($this->stoppedWhileListing()) {
+                return false;
+            }
+            $read = $list->rowsAfter($after, SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS);
+            if ($read->isFailure()) {
+                $this->listNotWritten(ReaderMessage::of($read));
+
+                return false;
+            }
+            $rows = $read->getValue();
+            if ($rows === []) {
+                return true;
+            }
+            $after = $rows[count($rows) - 1]['seq'];
+            $ids = $this->progressListener->onFilesListed(array_map(
+                static fn(array $row): array => ['path' => $row['path'], 'unitId' => $row['unit_id']],
+                $rows,
+            ));
+            if ($this->progressListener->listNotWritten() !== '') {
+                $this->listNotWritten($this->progressListener->listNotWritten());
+
+                return false;
+            }
+            $bySeq = [];
+            foreach ($rows as $row) {
+                $bySeq[$row['seq']] = $ids[$row['path']] ?? 0;
+            }
+            $kept = $list->setIds($bySeq);
+            if ($kept->isFailure()) {
+                $this->listNotWritten(ReaderMessage::of($kept));
+
+                return false;
+            }
+        }
+    }
+
+    /**
+     * Whether Stop was asked while the run lists its files. The run then ends before its list is
+     * whole, so its row still says it is finding files, and the end of the run keeps none of the
+     * rows it wrote.
+     */
+    private function stoppedWhileListing(): bool
+    {
+        if (!$this->deadline->stopAsked()) {
+            return false;
+        }
+        $this->logger->info('Stop was asked while the run was listing its files, so it works on none of them.', LogCategory::forClass(self::class));
+
+        return true;
+    }
+
+    /** Stops the run before its first file, because its list of files could not be saved. */
+    private function listNotWritten(string $why): void
+    {
+        $this->processState->markListNotWritten($why);
+        $this->logger->error('The list of the run\'s files could not be saved, so no file is worked on. ' . $why, LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Ends a run that worked its batches: the processor's own end, its closing note and lead, the
+     * library group completions, and the report.
+     */
+    private function finishRun(GroupCompletionTracker $groupTracker, float $codeStart): void
+    {
+        // Flush library-level group completions. They are database-derived, so they cannot
+        // be completed inline: they accumulate during processing and fire here.
+        if ($this->processorInterface instanceof RunCompletionProcessorInterface) {
+            $this->processorInterface->afterRun();
+        }
+        if ($this->processorInterface instanceof ClosingNoteInterface) {
+            $this->processState->setClosingNote($this->processorInterface->closingNote());
+        }
+        // Asked after the note, which works out what the run left unchecked.
+        if ($this->processorInterface instanceof LeavesScopeUncheckedInterface) {
+            $this->processState->setScopeIncomplete($this->processorInterface->leftScopeUnchecked());
+        }
+
+        $perfMark = PerfTrace::mark();
+        $groupTracker->flushLibraryGroupCompletions();
+        PerfTrace::add('run_teardown', $perfMark);
+
+        // The lead is read after the group completions, which tell the media managers about
+        // the titles the run finished, so a manager that did not answer them is named too.
+        $lead = $this->processorInterface instanceof LeadsWithConnectionsNotReadInterface
+            ? $this->processorInterface->connectionsNotReadLead()
+            : '';
+        $marks = (new \ReflectionClass($this->processorInterface))->getAttributes(\App\Tasks\Contracts\ReadsConnections::class);
+        $consequence = $marks === [] ? null : $marks[0]->newInstance();
+        $this->processState->setClosingLead(trim($lead . ' ' . $this->libraryChangeBroadcaster->connectionsNotTold($consequence->one ?? '', $consequence->many ?? '')));
+
+        $this->reporter->displayScriptEnd($codeStart);
+
+        // Print the per-segment breakdown last, so it is one block to copy out of a console
+        // or task log when diagnosing a slow run.
+        foreach (PerfTrace::reportLines($this->monotonicClock->now() - $codeStart, 'batch_loop', self::BATCH_LOOP_CHILD_SEGMENTS) as $line) {
+            $this->logger->debug($line);
+        }
+        PerfTrace::end();
     }
 
     /** Whether the processor's task declares that it writes files, as `Library Access: Read Only` reads it. */

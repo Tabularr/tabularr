@@ -1,0 +1,578 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Tasks\Batch\Processors;
+
+use App\Config\AppDataRoot;
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Config\Model\LibraryPath;
+use App\Config\Registry\LibraryRegistry;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\MigrationLock;
+use App\Core\Database\Migration\MigrationState;
+use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteConnectionFactory;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Progress\StageSnapshot;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\SystemMonotonicClock;
+use App\Kernel\Definitions;
+use App\Library\Paths\TitlePathResolver;
+use App\Library\Scanner\LibraryScanner;
+use App\Library\ValueObjects\ScanGates;
+use App\Library\ValueObjects\ScanStart;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ProcessState;
+use App\Tasks\Batch\Models\ReportUnit;
+use App\Tasks\Batch\Models\SearchMode;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\BatchProcessorFactory;
+use App\Tasks\Batch\Processors\GroupCompletionTracker;
+use App\Tasks\Batch\Processors\GroupCompletionTrackerFactory;
+use App\Tasks\Batch\Processors\RunList;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\Support\BatchRunStages;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\Support\TaskProgressReporterFactory;
+use App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\User\Rename\MediaManagerRenameLauncher;
+use DI\Container;
+use DI\ContainerBuilder;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\FastMonotonicClock;
+use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * A run that works a page of titles at a time gives the results a run that holds its whole list
+ * gives: the same batches in the same order, the same rows with the same states, the same season
+ * and title rows with their names, the same counts, and each title completed once, which is when
+ * the run asks another app about it. See docs/TASK_ENGINE.md "A run that works a page of titles at
+ * a time".
+ *
+ * Each case runs one task twice over one library, once by each flow, on the application's
+ * container, a migrated database, and real files, with pages of three files, so a title of seven
+ * files spans three pages and two work folders outside the library hold the files of one title
+ * folder, the empty one, on both sides of the library in the run's order.
+ */
+final class BatchRunResultsTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private const int JOB = 9;
+
+    private const array SHOWS = [
+        'Alpha (2020)/Season 01/Alpha - S01E01.mkv',
+        'Alpha (2020)/Season 01/Alpha - S01E02.mkv',
+        'Alpha (2020)/Season 02/Alpha - S02E01.mkv',
+        'Alpha (2020)/Alpha - S01E03.mkv',
+        'Beta (2019)/Season 01/Beta - S01E01.mkv',
+        'Beta (2019)/Season 01/Beta - S01E02.mkv',
+        'Big (2001)/Season 01/Big - S01E01.mkv',
+        'Big (2001)/Season 01/Big - S01E02.mkv',
+        'Big (2001)/Season 01/Big - S01E03.mkv',
+        'Big (2001)/Season 01/Big - S01E04.mkv',
+        'Big (2001)/Season 02/Big - S02E01.mkv',
+        'Big (2001)/Season 02/Big - S02E02.mkv',
+        'Big (2001)/Season 02/Big - S02E03.mkv',
+        'Gamma/Specials/Gamma - S00E01.mkv',
+        'Loose Episode.mkv',
+    ];
+
+    private string $root = '';
+    private string $shows = '';
+    private ?Container $container = null;
+    private ?SqliteConnection $db = null;
+    private SpyLogger $logger;
+    private string|false $previousDataDir = false;
+
+    /** @var list<string> The titles the last run completed, in the order it completed them. */
+    private array $titles = [];
+
+    protected function setUp(): void
+    {
+        $this->previousDataDir = getenv(AppDataRoot::ENV_VAR);
+        $this->openLibrary();
+        putenv('TASK_ID=run-results-test');
+        putenv('TASK_JOB_ID=' . self::JOB);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->container = null;
+        $this->db?->close();
+        $this->db = null;
+        putenv('TASK_ID');
+        putenv('TASK_JOB_ID');
+        putenv($this->previousDataDir === false ? AppDataRoot::ENV_VAR : AppDataRoot::ENV_VAR . '=' . $this->previousDataDir);
+        AppDataRoot::resetForTests();
+        parent::tearDown();
+    }
+
+    /** @return iterable<string, array{class-string<RunResultsTask>, string, string, string}> */
+    public static function runs(): iterable
+    {
+        foreach ([RunResultsFileTask::class, RunResultsTitleTask::class, RunResultsSeasonTask::class] as $task) {
+            foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON] as $mode) {
+                foreach (['every library on disk', 'every library from the database', 'folders around the library', 'a named folder with a named file and a gone file'] as $scope) {
+                    yield substr(strrchr($task, '\\') ?: $task, 1) . ', ' . $mode . ', ' . $scope => [$task, $mode, $scope, SearchMode::FILESYSTEM];
+                }
+            }
+        }
+    }
+
+    /** @param class-string<RunResultsTask> $class */
+    #[DataProvider('runs')]
+    public function testARunByPageGivesTheResultsOfARunWithTheWholeList(string $class, string $mode, string $scope, string $searchMode): void
+    {
+        $options = match ($scope) {
+            'every library on disk' => ['run_all' => true],
+            'every library from the database' => ['run_all' => true, 'file_source' => 'database'],
+            'folders around the library' => ['directories' => [$this->root . '/A-work', $this->shows, $this->root . '/Z-work']],
+            default => [
+                'directories' => [$this->shows . '/Big (2001)'],
+                'files' => [$this->shows . '/Big (2001)/Season 01/Big - S01E02.mkv', $this->shows . '/Gone (2000)/Gone.mkv', $this->shows . '/Beta (2019)/Season 01/Beta - S01E02.mkv'],
+            ],
+        };
+        $options += ['batch_mode' => $mode, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+
+        $whole = $this->runOnce($class, $searchMode, $options, false);
+        $byPage = $this->runOnce($class, $searchMode, $options, true);
+
+        self::assertNotSame([], $whole['batches'], 'The run works on some files.');
+        self::assertSame($whole, $byPage);
+        self::assertSame(array_values(array_unique($this->titles)), $this->titles, 'Each title completes once.');
+    }
+
+    /**
+     * Stop asked while the run lists its files ends the run before its list is whole, so its row
+     * still says it is finding files, and the end of the run keeps none of the rows it wrote.
+     */
+    public function testAStopWhileTheRunListsItsFilesKeepsNoRows(): void
+    {
+        $this->clearJob();
+        $this->service(RunOptions::class)->beginRun(['run_all' => true, 'batch_mode' => BatchMode::SEASON, 'check_file_use' => false, 'ask_connections_to_rescan' => false]);
+        $task = new RunResultsSeasonTask($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), SearchMode::FILESYSTEM);
+        $stop = function (): void {
+            $this->db()->exec('UPDATE jobs SET cancel_requested_at = CURRENT_TIMESTAMP WHERE id = ' . self::JOB);
+        };
+
+        $this->runStoppable($task, $stop, null);
+
+        self::assertSame([], $task->batches, 'The run works on no file.');
+        self::assertGreaterThan(0, (int) $this->db()->querySingle('SELECT count(*) FROM runtime.job_data_groups WHERE seq IS NOT NULL AND job_id = ' . self::JOB), 'The run wrote some season rows before Stop.');
+        self::assertTrue(self::stillFinding((string) $this->db()->querySingle('SELECT progress_stages_json FROM jobs WHERE id = ' . self::JOB)));
+
+        self::assertSame(0, $this->service(TaskJobLifecycleRepository::class)->finalizeUnresolvedJobFiles(self::JOB, 'canceled')->getValue());
+
+        self::assertSame([], $this->rows());
+        self::assertSame([], $this->units());
+    }
+
+    /**
+     * Stop asked while the run works ends it between two batches, with the files it never reached
+     * listed as not reached, and a run started again gives every row a full run gives.
+     */
+    public function testAStopWhileTheRunWorksLeavesTheRestNotReachedAndARunAgainEqualsAFullRun(): void
+    {
+        $options = ['run_all' => true, 'batch_mode' => BatchMode::SEASON, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+        $full = $this->runOnce(RunResultsSeasonTask::class, SearchMode::FILESYSTEM, $options, true);
+
+        $this->clearJob();
+        $this->service(RunOptions::class)->beginRun($options);
+        $task = new RunResultsSeasonTask($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), SearchMode::FILESYSTEM);
+        $this->runStoppable($task, null, function () use ($task): void {
+            if (count($task->batches) === 2) {
+                $this->db()->exec('UPDATE jobs SET cancel_requested_at = CURRENT_TIMESTAMP WHERE id = ' . self::JOB);
+            }
+        });
+        self::assertTrue($this->service(TaskJobLifecycleRepository::class)->finalizeUnresolvedJobFiles(self::JOB, 'canceled')->isSuccess());
+
+        self::assertCount(2, $task->batches, 'The run stops after the batch in work.');
+        $rows = $this->rows();
+        self::assertCount(count(self::SHOWS), $rows, 'The run keeps a row for every file it listed.');
+        $notReached = (int) $this->db()->querySingle("SELECT count(*) FROM runtime.job_listed_files l JOIN runtime.job_file_reasons r ON r.job_id = l.job_id AND r.reason_id = l.reason_id WHERE l.job_id = " . self::JOB . " AND r.summary = 'Not reached before the run was canceled'");
+        self::assertSame(count(self::SHOWS) - 4, $notReached, 'The files of the batches it never reached say so.');
+
+        $again = $this->runOnce(RunResultsSeasonTask::class, SearchMode::FILESYSTEM, $options, true);
+        self::assertSame($full, $again);
+    }
+
+    /**
+     * Runs a task by pages with a real stage list and a Stop the run reads at once: `$onUnits`
+     * runs after the run wrote the season rows of its first page of titles, and `$onBatch` after
+     * each batch it starts.
+     *
+     * @param (\Closure(): void)|null $onUnits
+     * @param (\Closure(): void)|null $onBatch
+     */
+    private function runStoppable(RunResultsTask $task, ?\Closure $onUnits, ?\Closure $onBatch): void
+    {
+        $container = $this->container;
+        self::assertNotNull($container);
+        $deadline = $container->make(TaskDeadline::class, ['clock' => new FastMonotonicClock(1_000_000.0)]);
+        self::assertInstanceOf(TaskDeadline::class, $deadline);
+        $deadline->bindJob(self::JOB, $this->service(TaskJobLifecycleRepository::class), $this->service(ResultHandler::class));
+        $list = $container->make(StoppingRunList::class, ['pageRows' => 3, 'onUnits' => $onUnits ?? static function (): void {}]);
+        $factory = $container->make(BatchProcessorFactory::class, ['runList' => $list, 'deadline' => $deadline]);
+        self::assertInstanceOf(BatchProcessorFactory::class, $factory);
+        $stages = new BatchRunStages();
+        $reporter = $this->service(TaskProgressReporterFactory::class)->create(self::JOB, 'run-results-test');
+        $reporter->setStageSnapshotProvider(static fn() => $stages->snapshot());
+        $listener = $this->service(WorkerBatchProgressListenerFactory::class)->create($reporter, self::JOB, 'run-results-test', null, $stages);
+        $task->onBatch = $onBatch;
+        ob_start();
+        try {
+            $factory->create($task, $listener, listsGoneFiles: true)->run(self::JOB);
+        } finally {
+            ob_end_clean();
+            $deadline->releaseJob();
+        }
+    }
+
+    private static function stillFinding(string $json): bool
+    {
+        $problem = null;
+
+        return BatchRunStages::stillFindingFiles(StageSnapshot::fromJson($json, $problem));
+    }
+
+    private function clearJob(): void
+    {
+        $this->db()->exec('DELETE FROM runtime.job_listed_files; DELETE FROM runtime.job_files; DELETE FROM runtime.job_data_groups; DELETE FROM runtime.job_file_reasons; DELETE FROM task_processed_files; DELETE FROM jobs');
+        $this->db()->exec("INSERT INTO jobs (id, task_key, status, worker_pid, started_at) VALUES (" . self::JOB . ", 'run-results-test', 'running', " . getmypid() . ', CURRENT_TIMESTAMP)');
+    }
+
+    /**
+     * @param class-string<RunResultsTask> $class
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    private function runOnce(string $class, string $searchMode, array $options, bool $byPage): array
+    {
+        $this->clearJob();
+        $this->service(RunOptions::class)->beginRun($options);
+        $task = new $class($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), $searchMode);
+        $tracker = new CountingTrackerFactory(
+            $this->service(TitlePathResolver::class),
+            $this->service(LibraryChangeBroadcaster::class),
+            $this->service(RunOptions::class),
+            $this->service(MediaManagerRenameLauncher::class),
+            $this->service(ResultHandler::class),
+        );
+        $container = $this->container;
+        self::assertNotNull($container);
+        $list = $byPage ? $container->make(RunList::class, ['pageRows' => 3]) : null;
+        $factory = $container->make(BatchProcessorFactory::class, [
+            'groupCompletionTrackerFactory' => $tracker,
+            'runList' => $list,
+        ]);
+        self::assertInstanceOf(BatchProcessorFactory::class, $factory);
+        $listener = $this->service(WorkerBatchProgressListenerFactory::class)->create(self::createStub(TaskProgressReporter::class), self::JOB, 'run-results-test', null);
+        ob_start();
+        try {
+            $factory->create($task, $listener, listsGoneFiles: true)->run(self::JOB);
+        } finally {
+            ob_end_clean();
+        }
+        $state = $this->service(ProcessState::class);
+        $this->titles = $tracker->titles;
+        if ($list instanceof RunList) {
+            self::assertSame($state->getTotalItems(), $list->count(), 'The run listed its files in the working table.');
+        }
+
+        return [
+            'batches' => $task->batches,
+            'rows' => $this->rows(),
+            'units' => $this->units(),
+            'job' => $this->job(),
+            'counts' => [$state->getTotalItems(), $state->getScopeFileCount(), $state->getUnseenFiles()],
+            'titles' => $tracker->titles,
+        ];
+    }
+
+    /** @return list<string> Each listed row as its path below the root, its state, and its unit's key. */
+    private function rows(): array
+    {
+        $result = $this->db()->query('SELECT COALESCE(mf.file_path, jf.file_path) AS path, l.state AS state, l.reason_id AS reason, g.group_key AS unit
+            FROM runtime.job_listed_files l LEFT JOIN media_files mf ON mf.id = l.media_file_id LEFT JOIN runtime.job_files jf ON jf.id = l.job_file_id
+            LEFT JOIN runtime.job_data_groups g ON g.id = l.unit_id
+            WHERE l.job_id = ' . self::JOB . ' ORDER BY l.seq');
+        self::assertNotFalse($result);
+        $rows = [];
+        while (is_array($row = $result->fetchArray(SQLITE3_ASSOC))) {
+            $rows[] = implode(' | ', [$this->below(RowCast::string($row['path'] ?? null)), RowCast::int($row['state'] ?? null), RowCast::int($row['reason'] ?? null), $this->below(RowCast::string($row['unit'] ?? null))]);
+        }
+
+        return $rows;
+    }
+
+    /** @return list<string> */
+    private function units(): array
+    {
+        $result = $this->db()->query('SELECT group_key, group_label, seq, state, counts_json, report_json FROM runtime.job_data_groups WHERE job_id = ' . self::JOB . ' AND seq IS NOT NULL ORDER BY seq');
+        self::assertNotFalse($result);
+        $units = [];
+        while (is_array($row = $result->fetchArray(SQLITE3_ASSOC))) {
+            $units[] = implode(' | ', [$this->below(RowCast::string($row['group_key'] ?? null)), RowCast::string($row['group_label'] ?? null), RowCast::int($row['seq'] ?? null), RowCast::int($row['state'] ?? null), RowCast::string($row['counts_json'] ?? null), RowCast::string($row['report_json'] ?? null)]);
+        }
+
+        return $units;
+    }
+
+    /** @return array<string, mixed> */
+    private function job(): array
+    {
+        $result = $this->db()->query('SELECT scope_file_count, result_total, report_unit, unit_counts_json FROM jobs WHERE id = ' . self::JOB);
+        self::assertNotFalse($result);
+        $row = $result->fetchArray(SQLITE3_ASSOC);
+        self::assertIsArray($row);
+
+        return $row;
+    }
+
+    private function below(string $path): string
+    {
+        return str_replace($this->root . '/', '', $path);
+    }
+
+    private function write(string $file): void
+    {
+        if (!is_dir(dirname($file))) {
+            mkdir(dirname($file), 0777, true);
+        }
+        file_put_contents($file, random_bytes(70_000));
+        touch($file, time() - 86400);
+    }
+
+    private function scan(): void
+    {
+        $runOptions = $this->service(Config::class)->runOptions();
+        $runOptions->beginRun(['run_all' => true, 'directories' => [], 'files' => []]);
+        $result = $this->service(LibraryScanner::class)->scan(new ScanGates(reconcileFiles: true), ScanStart::Person);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(count(self::SHOWS), (int) $this->db()->querySingle('SELECT count(*) FROM media_files WHERE deleted_at IS NULL'), 'The scan lists every file of the library.');
+    }
+
+    private function db(): SqliteConnection
+    {
+        self::assertNotNull($this->db);
+
+        return $this->db;
+    }
+
+    /**
+     * @template T of object
+     * @param class-string<T> $class
+     * @return T
+     */
+    private function service(string $class): object
+    {
+        self::assertNotNull($this->container);
+        $service = $this->container->get($class);
+        self::assertInstanceOf($class, $service);
+
+        return $service;
+    }
+
+    private function openLibrary(): void
+    {
+        $this->root = str_replace('\\', '/', $this->createTemporaryDirectory('run-results'));
+        $this->shows = $this->root . '/Shows';
+        mkdir($this->shows);
+        mkdir($this->root . '/trash');
+        putenv(AppDataRoot::ENV_VAR . '=' . $this->root);
+        AppDataRoot::resetForTests();
+        file_put_contents($this->root . '/config.json', json_encode([
+            'schema_version' => 4,
+            'global_config'  => ['db_dir' => $this->root, 'trash_dir' => $this->root . '/trash', 'library_cache_size_mb' => 0, 'library_read_only' => false],
+            'libraries'      => [],
+            'connections'    => [],
+        ], JSON_THROW_ON_ERROR) . "\n");
+        $this->logger = new SpyLogger();
+        $this->db = new SqliteConnection($this->root . '/tabularr.db');
+        (new SqliteConnectionFactory())->configure($this->db, $this->logger);
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $main->method('getDatabasePath')->willReturn($this->root . '/tabularr.db');
+        (new SchemaMigrator(
+            new SystemMonotonicClock(),
+            $main,
+            $this->logger,
+            new RuntimeDatabase($this->logger, $this->root),
+            new CacheSchema($this->logger),
+            new MigrationState($this->root . '/migration.json'),
+            new MigrationLock($this->root . '/migration.lock'),
+        ))->migrate();
+        $this->db->exec("INSERT INTO libraries (id, config_key, name) VALUES (1, 'library', 'Library')");
+        $this->db->exec("INSERT INTO library_paths (library_id, path, media_type, title_depth) VALUES (1, '" . $this->shows . "', 'series', 1)");
+        $builder = new ContainerBuilder();
+        $builder->addDefinitions(array_merge(
+            Definitions\BackupDefinitions::definitions(),
+            Definitions\ConnectionsDefinitions::definitions(),
+            Definitions\CoreDefinitions::definitions(),
+            Definitions\MediaInfoDefinitions::definitions(),
+            Definitions\LibraryDefinitions::definitions(),
+            Definitions\MediaServerDefinitions::definitions(),
+            Definitions\MetadataProviderDefinitions::definitions(),
+            Definitions\MediaProcessingDefinitions::definitions(),
+            Definitions\RealtimeDefinitions::definitions(),
+            Definitions\TasksDefinitions::definitions(),
+            Definitions\UpdatesDefinitions::definitions(),
+            Definitions\WebDefinitions::definitions(),
+            Definitions\MediaManagerDefinitions::definitions(),
+        ));
+        $builder->addDefinitions([
+            MainDatabase::class       => $main,
+            Config::class             => new Config([], $this->root . '/config.json'),
+            LoggerInterface::class    => $this->logger,
+            RuntimeDatabase::class    => new RuntimeDatabase($this->logger, $this->root),
+            CacheSchema::class        => new CacheSchema($this->logger),
+            LibraryRegistry::class    => FixedLibraryRegistry::withPaths([new LibraryPath($this->shows, 'series', 1, null, false)]),
+            ConnectionRegistry::class => StubConnectionRegistry::empty(),
+        ]);
+        $this->container = $builder->build();
+        foreach (self::SHOWS as $file) {
+            $this->write($this->shows . '/' . $file);
+        }
+        $this->scan();
+        foreach (['A-work/One.mkv', 'A-work/Sub/Two.mkv', 'Z-work/Three.mkv'] as $file) {
+            $this->write($this->root . '/' . $file);
+        }
+    }
+}
+
+/** Counts each title the run completes, by its folder, in the order it completes them. */
+final class CountingTrackerFactory extends GroupCompletionTrackerFactory
+{
+    /** @var list<string> */
+    public array $titles = [];
+
+    public function __construct(
+        private readonly TitlePathResolver $resolver,
+        private readonly LibraryChangeBroadcaster $broadcaster,
+        private readonly RunOptions $options,
+        private readonly MediaManagerRenameLauncher $launcher,
+        private readonly ResultHandler $handler,
+    ) {
+        parent::__construct($resolver, $broadcaster, $options, $launcher, $handler);
+    }
+
+    #[\Override]
+    public function create(): GroupCompletionTracker
+    {
+        $onTitle = function (string $title): void {
+            $this->titles[] = $title;
+        };
+
+        return new class ($this->resolver, $this->broadcaster, $this->options, $this->launcher, $this->handler, $onTitle) extends GroupCompletionTracker {
+            /** @param \Closure(string): void $onTitle */
+            public function __construct(TitlePathResolver $resolver, LibraryChangeBroadcaster $broadcaster, RunOptions $options, MediaManagerRenameLauncher $launcher, ResultHandler $handler, private readonly \Closure $onTitle)
+            {
+                parent::__construct($resolver, $broadcaster, $options, $launcher, $handler);
+            }
+
+            #[\Override]
+            protected function onGroupComplete(string $type, int $groupId): void
+            {
+                if ($type === 'title') {
+                    $title = \Closure::bind(fn(): string => $this->titlePathOf[$groupId] ?? '?', $this, GroupCompletionTracker::class)();
+                    ($this->onTitle)(is_string($title) ? $title : '?');
+                }
+                parent::onGroupComplete($type, $groupId);
+            }
+        };
+    }
+}
+
+/** A task that records its batches and says it read each file, in each report unit. */
+abstract class RunResultsTask extends AbstractBatchProcessor
+{
+    /** @var list<string> Each batch as its mode, label, and meta, and its files. */
+    public array $batches = [];
+
+    /** @var (\Closure(): void)|null What happens after each batch starts. */
+    public ?\Closure $onBatch = null;
+
+    public function __construct(Config $config, LoggerInterface $logger, ResultHandler $resultHandler, private readonly string $searchMode)
+    {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return $this->searchMode;
+    }
+
+    #[\Override]
+    protected function beforeBatch(BatchContext $batch): void
+    {
+        $this->batches[] = json_encode([
+            $batch->getBatchData(),
+            array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch->getTaskRunFiles()),
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        if ($this->onBatch !== null) {
+            ($this->onBatch)();
+        }
+    }
+
+    /** @return Result<ProcessOutcome> */
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        return Result::successWithObject(ProcessOutcome::unchanged(FileReport::summary('Read ' . basename($taskRunFile->getRealPath()))));
+    }
+}
+
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]
+final class RunResultsFileTask extends RunResultsTask {}
+
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false, reportUnit: ReportUnit::Title)]
+final class RunResultsTitleTask extends RunResultsTask {}
+
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false, reportUnit: ReportUnit::Season)]
+final class RunResultsSeasonTask extends RunResultsTask {}
+
+/** A working table that calls back once the run wrote the season or title rows of its first page. */
+final class StoppingRunList extends RunList
+{
+    private bool $called = false;
+
+    /** @param \Closure(): void $onUnits */
+    public function __construct(MainDatabase $mainDatabase, SqliteRunnerFactory $runnerFactory, LoggerInterface $logger, int $pageRows, private readonly \Closure $onUnits)
+    {
+        parent::__construct($mainDatabase, $runnerFactory, $logger, $pageRows);
+    }
+
+    #[\Override]
+    public function setUnits(array $unitOf): Result
+    {
+        $set = parent::setUnits($unitOf);
+        if (!$this->called) {
+            $this->called = true;
+            ($this->onUnits)();
+        }
+
+        return $set;
+    }
+}

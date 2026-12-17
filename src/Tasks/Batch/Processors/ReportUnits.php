@@ -6,6 +6,8 @@ namespace App\Tasks\Batch\Processors;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -65,6 +67,95 @@ class ReportUnits
         }
 
         return $seeded->getValue();
+    }
+
+    /**
+     * The units of a page of whole titles, each under its own name, for a run that lists a page
+     * of titles at a time and names the units that share a name with {@see nameShared()}.
+     *
+     * @param list<string> $files
+     * @return list<ReportUnitGroup>
+     */
+    public function groupPage(array $files, ReportUnit $unit): array
+    {
+        return $this->grouper->group($files, $unit, false);
+    }
+
+    /**
+     * Writes a queued row for each unit of a page, numbered from `$firstSeq`, without stamping
+     * the run, which {@see nameShared()} does once the run wrote its last unit.
+     *
+     * @param list<ReportUnitGroup> $groups
+     * @return Result<array<string, int>> Each unit's row id by its key.
+     */
+    public function seedPage(int $jobId, ReportUnit $unit, array $groups, int $firstSeq): Result
+    {
+        if ($jobId < 1 || $groups === []) {
+            return Result::successWithArray([], 'No units to list.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->repository->seedUnits($jobId, $unit, $groups, $firstSeq, false)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Names again the units that share a name with another unit of the run, as a run that groups
+     * all its files at once names them, and stamps the run with its unit and its count of units.
+     *
+     * @param array<int, array{string, string, ?string}> $shared each unit that shares its name, as
+     *        its name, the folder or file it names, and its season, by its row id
+     * @return array<int, string> Each of those units' new name by its row id.
+     */
+    public function nameShared(int $jobId, ReportUnit $unit, int $count, array $shared): array
+    {
+        $labels = [];
+        if ($shared !== []) {
+            $byKey = [];
+            foreach ($shared as $unitId => $place) {
+                $byKey['u' . $unitId] = $place;
+            }
+            foreach ($this->grouper->distinctLabels($byKey) as $key => $label) {
+                $labels[(int) substr($key, 1)] = $label;
+            }
+        }
+        if ($jobId < 1 || $count < 1) {
+            return $labels;
+        }
+        if ($labels !== []) {
+            $this->repository->relabelUnits($jobId, $labels)->log($this->resultHandler, __METHOD__);
+        }
+        $this->repository->stampUnits($jobId, $unit, $count)->log($this->resultHandler, __METHOD__);
+
+        return $labels;
+    }
+
+    /**
+     * Moves units of a run to the places of their first files in the run's order.
+     *
+     * @param array<int, int> $places Each unit's place by its row id.
+     */
+    public function place(int $jobId, array $places): void
+    {
+        if ($jobId > 0 && $places !== []) {
+            $this->repository->placeUnits($jobId, $places)->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /** Removes the units a run wrote, for a run that goes on without them. */
+    public function drop(int $jobId): void
+    {
+        if ($jobId > 0) {
+            $this->repository->dropUnits($jobId)->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /** A tracker for a run of `$unitCount` units that hands it a page of whole titles at a time. */
+    public function trackerForPages(int $jobId, int $unitCount): ReportUnitTracker
+    {
+        if ($jobId < 1 || $unitCount < 1) {
+            return ReportUnitTracker::none();
+        }
+
+        return ReportUnitTracker::forPages($jobId, $unitCount, $this->repository, $this->publisher, $this->resultHandler);
     }
 
     /**
