@@ -21,6 +21,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Http\TransferFailure;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Paths\TitlePathResolver;
@@ -605,6 +606,40 @@ final class RecentChangesSyncTest extends TestCase
         self::assertSame(2, $outcome->serverWaitsRead);
         self::assertTrue($outcome->didWork());
         self::assertStringContainsString('Read 2 titles again, because a media server that had not listed their files has scanned the library that holds them.', $outcome->sentence());
+    }
+
+    /**
+     * While a run reads the titles whose files wait on a server's library scan, and the titles
+     * whose media manager read is due, its line says so and how far it has come, where it kept
+     * the last connection's line, such as "Reading the recent changes of Plex Music, connection 7
+     * of 7: 500 changed items read.", for the whole read.
+     */
+    public function testARunSaysWhichTitlesItReadsAfterTheChanges(): void
+    {
+        $this->storeCursor(self::NOW - 900, []);
+        $this->answers[] = Result::successWithObject(new ConnectionChangePage([]));
+        $owedReads = $this->createMock(MediaManagerOwedReads::class);
+        $owedReads->method('due')->willReturn(['/lib/Held Show', '/lib/Other Show']);
+        $this->owedReads = $owedReads;
+        $this->serverWaits->expects(self::once())->method('runLibraryWaits')->willReturnCallback(static function (mixed $changes, ?\Closure $listenerFor): int {
+            $listener = $listenerFor?->__invoke('Jellyfin and Emby', 355);
+            self::assertInstanceOf(WorkProgressListener::class, $listener);
+            $listener->advance(12, 355, 'titles');
+
+            return 355;
+        });
+        $said = [];
+
+        $this->sync()->run(self::NOW, static fn(): bool => true, static function (string $line) use (&$said): void {
+            $said[] = $line;
+        });
+
+        self::assertSame([
+            'Reading the recent changes of Sonarr, connection 1 of 1.',
+            'Reading 2 titles again from Sonarr.',
+            'Reading 355 titles again from Jellyfin and Emby.',
+            'Reading titles again from Jellyfin and Emby: 12 of 355.',
+        ], $said);
     }
 
     /** A run stopped before its end leaves the waiting titles for the next run. */

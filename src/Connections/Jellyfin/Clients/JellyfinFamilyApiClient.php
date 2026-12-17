@@ -500,9 +500,9 @@ class JellyfinFamilyApiClient
         }
         $path = '/Items?' . http_build_query($query);
 
-        $result = $this->getJsonWithHeaders($baseUrl, $token, $path);
+        $result = $this->getJsonWithHeaders($baseUrl, $token, $path, refusalIsFinal: true);
         if ($result->isFailure()) {
-            return Result::runtimeFailure($result->getMessage(), LogLevel::Warning);
+            return self::pageFailure($result);
         }
 
         $body = $result->getValue()['data'];
@@ -586,9 +586,9 @@ class JellyfinFamilyApiClient
             'SortOrder'        => 'Ascending',
         ]);
 
-        $result = $this->getJson($baseUrl, $token, $path);
+        $result = $this->getJson($baseUrl, $token, $path, refusalIsFinal: true);
         if ($result->isFailure()) {
-            return Result::runtimeFailure($result->getMessage(), LogLevel::Warning);
+            return self::pageFailure($result);
         }
         $body = $result->getValue();
         // As in getItems(), a missing count is a protocol breach, because the pager would end
@@ -1782,8 +1782,9 @@ class JellyfinFamilyApiClient
         int $connectTimeout = SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
         int $fetchTimeout = SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
         bool $classifyNotFound = false,
+        bool $refusalIsFinal = false,
     ): Result {
-        $result = $this->getJsonWithHeaders($baseUrl, $token, $path, $connectTimeout, $fetchTimeout, $classifyNotFound);
+        $result = $this->getJsonWithHeaders($baseUrl, $token, $path, $connectTimeout, $fetchTimeout, $classifyNotFound, $refusalIsFinal);
         if ($result->isFailure()) {
             return $result;
         }
@@ -1800,6 +1801,11 @@ class JellyfinFamilyApiClient
      * every call's return shape for that would make the headers look like something callers
      * routinely read.
      *
+     * `$refusalIsFinal` makes a request the server refused, as
+     * {@see ConnectionFailure::refusesTheRequest()} reads it, an invalid argument failure, which
+     * tells the walk not to ask for that page of a listing again. Every other request keeps the
+     * runtime failure its callers read.
+     *
      * @return Result<array{data: array<array-key, mixed>, headers: array<string, string>, bytes: int}>
      */
     private function getJsonWithHeaders(
@@ -1810,6 +1816,7 @@ class JellyfinFamilyApiClient
         int $connectTimeout = SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
         int $fetchTimeout = SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
         bool $classifyNotFound = false,
+        bool $refusalIsFinal = false,
     ): Result {
         if (trim($token) === '') {
             return Result::invalidArgumentFailure('Missing API key.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
@@ -1835,9 +1842,10 @@ class JellyfinFamilyApiClient
             }
             if ($body === '' || $status < 200 || $status >= 300) {
                 $line = ConnectionFailure::lineFor($response, $this->label($url), 'GET', $url, $headers);
-
-                return Result::runtimeFailure($line, LogLevel::Warning)
-                    ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ($body === '' ? ConnectionFailure::Unreadable : ConnectionFailure::ServiceError))
+                $reason = ConnectionFailure::fromResponse($response) ?? ($body === '' ? ConnectionFailure::Unreadable : ConnectionFailure::ServiceError);
+                return ($refusalIsFinal && ConnectionFailure::refusesTheRequest($response)
+                    ? Result::invalidArgumentFailure($line, LogLevel::Warning, $reason)
+                    : Result::runtimeFailure($line, LogLevel::Warning)->withFailureReason($reason))
                     ->withCategory(LogCategory::forClass(self::class));
             }
 
@@ -1884,6 +1892,22 @@ class JellyfinFamilyApiClient
         return Result::runtimeFailure($line, LogLevel::Warning)
             ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The failure of one page of a listing, which keeps a request the server refused, the one
+     * invalid argument failure that carries the server's failure reason, an invalid argument
+     * failure, so the walk does not ask for the page again. Every other failure, a missing
+     * API key included, becomes a runtime failure, which the walk asks for once more.
+     *
+     * @param Result<mixed> $failed
+     * @return Result<never>
+     */
+    private static function pageFailure(Result $failed): Result
+    {
+        return $failed->isInvalidArgumentFailure() && $failed->getFailureReason() !== null
+            ? Result::invalidArgumentFailure($failed->getMessage(), LogLevel::Warning, $failed->getFailureReason())
+            : Result::runtimeFailure($failed->getMessage(), LogLevel::Warning);
     }
 
     /** The name of the connection at the URL's address, which a failed request's line names. */

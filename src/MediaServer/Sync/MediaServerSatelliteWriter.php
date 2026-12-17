@@ -1037,7 +1037,10 @@ final class MediaServerSatelliteWriter
      * {@see SettingsRegistry::MEDIASERVER_PAGE_RETRY_WAIT_SECONDS}, because one slow answer of a
      * server that answers every other page would otherwise leave the whole pass unfinished. The
      * first failure is logged at the info level, because only the second one decides the page,
-     * and the time is that of the answer the walk reads.
+     * and the time is that of the answer the walk reads. A page the server refused as a request,
+     * which its client returns as an invalid argument failure, is not asked for again, because
+     * the same request gets the same answer, as Jellyfin's HTTP 400 for a parent ID it does not
+     * hold did on every second request.
      *
      * @param callable(int, int): Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, bytes?: int}> $fetchPage
      * @return array{0: array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, bytes?: int}|null, 1: float}
@@ -1073,13 +1076,18 @@ final class MediaServerSatelliteWriter
 
     /**
      * Why a page is asked for once more, as the end of "The page at offset N …", or null when
-     * its answer stands: it failed, or it holds no items although its listing counts more items
-     * than its offset.
+     * its answer stands: it failed for a reason a second request can get past, or it holds no
+     * items although its listing counts more items than its offset. A request the server refused,
+     * such as with HTTP 400, or that names no API key, is an invalid argument failure, and its
+     * answer stands.
      *
      * @param Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, bytes?: int}> $result
      */
     private static function whyAskAgain(Result $result, int $start): ?string
     {
+        if ($result->isInvalidArgumentFailure()) {
+            return null;
+        }
         if ($result->isFailure()) {
             return 'failed: ' . rtrim($result->getMessage(), '.');
         }

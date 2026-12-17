@@ -173,13 +173,19 @@ class RecentChangesSync
         }
 
         if (!$outcome->stopped) {
-            $outcome->owedReads = $this->readOwedTitles();
+            $outcome->owedReads = $this->readOwedTitles($progress);
             // A file a media server has not listed waits on the server's next scan of its
             // library, and the run counts each scan the server made since, as a Library Scan
             // does, so the wait ends after the server's scans whatever started them.
             // docs/LIBRARY_SCAN_CONTRACT.md "A server that is not watching waits on its library's
-            // next scan" states the rule.
-            $outcome->serverWaitsRead = $this->serverWaits->runLibraryWaits();
+            // next scan" states the rule. The task's line says which servers it reads the titles
+            // from and how far it has come, as it does for the titles a connection's changes name.
+            $outcome->serverWaitsRead = $this->serverWaits->runLibraryWaits(null, $progress === null ? null : static function (string $servers, int $titles) use ($progress): WorkProgressListener {
+                $reader = new TitleReadProgress($servers, $titles, false, $progress);
+                $reader->start();
+
+                return $reader;
+            });
         }
 
         return $outcome;
@@ -1164,19 +1170,28 @@ class RecentChangesSync
      * Reads the owed media manager titles that are due, so the reads an hour and a day after a
      * change happen then rather than at the next scan. A run with nothing due costs one query.
      */
-    private function readOwedTitles(): int
+    /**
+     * Reads the titles whose read from a media manager is due, and returns how many of them were
+     * read. `$progress` hears the line that says so, from which media managers, before the read.
+     *
+     * @param ?\Closure(string, bool=): void $progress
+     */
+    private function readOwedTitles(?\Closure $progress = null): int
     {
         // With no usable media manager nothing reads the owed titles, so none is counted as read.
         $types = [];
+        $names = [];
         foreach ($this->connectionRegistry->getEnabledConnections() as $connection) {
             if (ConnectionRole::forType($connection->type) === ConnectionRole::MediaManager && $connection->isUsable()) {
                 $types[strtolower($connection->type)] = true;
+                $names[] = $connection->name;
             }
         }
         $due = $types === [] ? [] : $this->owedReads->due();
         if ($due === []) {
             return 0;
         }
+        $progress?->__invoke(sprintf('Reading %s again from %s.', CountFormatter::withNoun(count($due), 'title', 'titles'), ListWords::joined($names)), true);
 
         foreach (array_keys($types) as $type) {
             $this->mediaManagerSyncs->forType((string) $type)?->syncOwedTitles((string) $type, ScanFence::everyLibrary());

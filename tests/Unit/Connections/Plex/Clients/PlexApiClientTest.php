@@ -498,7 +498,9 @@ final class PlexApiClientTest extends TestCase
     }
 
     /**
-     * A batch or listing endpoint cannot infer a gone title from a 404.
+     * A batch or listing endpoint cannot infer a gone title from a 404. The leaves listing is a
+     * page of a walk, so its 404 is a refusal the walk does not ask for again, an invalid
+     * argument failure, and still never the file not found failure that names a gone title.
      * @param 'batch'|'children'|'leaves' $route
      */
     #[DataProvider('notFoundListingRoutes')]
@@ -514,7 +516,11 @@ final class PlexApiClientTest extends TestCase
         };
 
         self::assertTrue($result->isFailure());
-        self::assertSame([ResultSubtype::RuntimeFailure, LogLevel::Warning], [$result->getSubtype(), $result->getLogLevel()]);
+        self::assertFalse($result->isFileNotFoundFailure());
+        self::assertSame(
+            [$route === 'leaves' ? ResultSubtype::InvalidArgumentFailure : ResultSubtype::RuntimeFailure, LogLevel::Warning],
+            [$result->getSubtype(), $result->getLogLevel()],
+        );
     }
 
     /** @return iterable<string, array{string}> */

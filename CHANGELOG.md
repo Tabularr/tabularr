@@ -545,6 +545,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — A Jellyfin series that Jellyfin no longer holds no longer holds up Get Recent
+  Changes from Managers and Servers.** When Jellyfin gave a series a new ID, such as after its
+  folder moved, Tabularr asked Jellyfin for the episodes and seasons under the old ID, which
+  Jellyfin refuses with HTTP 400, asked again five seconds later, and kept the old series, so every
+  run asked for it again at about ten seconds a series, did not mark the titles it read as read,
+  and with a few hundred such series stopped at its one-hour time limit. Tabularr now asks for the
+  series first and removes a series Jellyfin no longer holds without asking for its episodes and
+  seasons. A request Plex, Jellyfin, or Emby refuses is no longer asked for again, and while the
+  task reads titles after the last connection, its line on the Tasks page says which titles it
+  reads and from which servers, where it kept the last connection's line.
 - **Connections — Jellyfin and Emby read a whole library once per task, not once per changed
   folder.** Jellyfin and Emby read a folder they do not hold, such as a new, renamed, or deleted title
   folder or a title they never had, through a library scan of the whole library, and Jellyfin reads
