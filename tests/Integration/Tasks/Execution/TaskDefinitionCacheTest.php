@@ -121,6 +121,32 @@ final class TaskDefinitionCacheTest extends TestCase
         }
     }
 
+    /**
+     * On Windows a file another process has open cannot be replaced, and a worker that starts
+     * reads the file while the web server's threads and the background runner write it when they
+     * boot. A write that meets a reader waits for it, rather than failing with a warning the
+     * person sees on the Events page. Elsewhere the rename never waits.
+     */
+    public function testAWriteWaitsForAWorkerThatIsReadingTheFile(): void
+    {
+        $definitions = new TaskRegistry()->userTaskDefinitions();
+        self::assertTrue($this->cache(readHere: false)->write($definitions)->isSuccess());
+        $file = (glob($this->runtimeDir . '/task-definitions-*') ?: [''])[0];
+        $opened = $file . '.opened';
+        $reader = proc_open([PHP_BINARY, '-r', '$h = fopen($argv[1], "rb"); touch($argv[2]); usleep(150000); fclose($h);', $file, $opened], [], $pipes);
+        self::assertIsResource($reader);
+        for ($i = 0; $i < 200 && !is_file($opened); $i++) {
+            usleep(10000);
+        }
+        self::assertFileExists($opened, 'fixture assumption: the reader holds the file open');
+
+        $written = $this->cache(readHere: false)->write(array_reverse($definitions));
+        proc_close($reader);
+
+        self::assertTrue($written->isSuccess(), $written->getMessage());
+        self::assertEquals(array_reverse($definitions), $this->cache(readHere: true)->read());
+    }
+
     /** A worker never writes the file, so its own reading cannot replace the classes' reading. */
     public function testAWorkersSyncWritesNoFile(): void
     {

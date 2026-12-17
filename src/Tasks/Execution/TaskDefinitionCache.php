@@ -44,6 +44,12 @@ final class TaskDefinitionCache
         __DIR__ . '/../Contracts/Task.php',
     ];
 
+    /**
+     * How many times a write tries to replace the file, waiting 10, 20, 40, 80, and 160 ms between
+     * tries, about a third of a second in all, which outlasts a worker's read of the file many times.
+     */
+    private const int WRITE_ATTEMPTS = 6;
+
     /** The stamp of the code this process runs, worked out once. */
     private ?string $stamp = null;
 
@@ -132,16 +138,27 @@ final class TaskDefinitionCache
             return Result::fileSystemFailure('Tabularr could not create the folder ' . LogText::path($this->runtimeDir) . ' for the task definitions file, so each task worker reads every task class.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        // Written beside its name and renamed over it, so a worker never reads half a file.
-        $temporary = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (@file_put_contents($temporary, $contents, LOCK_EX) === false || !@rename($temporary, $path)) {
+        // Written beside its name and renamed over it, so a worker never reads half a file. On
+        // Windows a file that another process has open cannot be replaced, and the web server's
+        // threads and the background runner write this file when they boot while the workers they
+        // start read it, so a rename that fails is tried again after a short wait, which outlasts
+        // a worker's read of the file, and a file that another of them filled with the same
+        // definitions meanwhile counts as written.
+        for ($attempt = 1; ; $attempt++) {
+            $temporary = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
+            if (@file_put_contents($temporary, $contents, LOCK_EX) !== false && @rename($temporary, $path)) {
+                return Result::success('Wrote the task definitions file.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            }
             @unlink($temporary);
-
-            return Result::fileSystemFailure('Tabularr could not write the task definitions file ' . LogText::path($path) . ', so each task worker reads every task class.', LogLevel::Warning)
-                ->withCategory(LogCategory::forClass(self::class));
+            if (@file_get_contents($path) === $contents) {
+                return Result::success('Another process wrote the same task definitions file.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            }
+            if ($attempt === self::WRITE_ATTEMPTS) {
+                return Result::fileSystemFailure('Tabularr could not write the task definitions file ' . LogText::path($path) . ', so each task worker reads every task class.', LogLevel::Warning)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            usleep(10000 * 2 ** ($attempt - 1));
         }
-
-        return Result::success('Wrote the task definitions file.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** The file of this program folder. */
