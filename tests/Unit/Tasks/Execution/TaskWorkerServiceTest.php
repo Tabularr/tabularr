@@ -652,9 +652,38 @@ final class TaskWorkerServiceTest extends TestCase
         $peaks = array_values(array_filter($logger->messagesAt(LogLevel::Debug), static fn(string $line): bool => str_contains($line, ' peaked at ')));
         self::assertCount(1, $peaks);
         self::assertMatchesRegularExpression(
-            '/^Run #42 peaked at \d+ MB of PHP memory, against its PHP memory limit of \S+\. The whole process used more, which the memory panel shows\.$/',
+            '/^Run #42 peaked at \d+ MB of PHP memory, (against its PHP memory limit of [\d,]+ MB|which no PHP memory limit bounds)\. The whole process used more, which the memory panel shows\.$/',
             $peaks[0],
         );
+    }
+
+    /**
+     * The peak and the limit are named in one unit, so the line never reads "74 MB" against
+     * "768M", and a process with no PHP memory limit says so rather than "-1".
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('memoryLimits')]
+    public function testThePeakLineNamesThePeakAndTheLimitInOneUnit(string $limit, string $named): void
+    {
+        $previous = (string) ini_get('memory_limit');
+        ini_set('memory_limit', $limit);
+        try {
+            $logger = new \Tests\Support\Logging\SpyLogger();
+            self::assertSucceeded($this->runWithExecuteResult(Result::success('', LogLevel::Debug), logger: $logger));
+        } finally {
+            ini_set('memory_limit', $previous);
+        }
+
+        $peaks = array_values(array_filter($logger->messagesAt(LogLevel::Debug), static fn(string $line): bool => str_contains($line, ' peaked at ')));
+        self::assertCount(1, $peaks);
+        self::assertStringContainsString(' MB of PHP memory, ' . $named . '. The whole process', $peaks[0]);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function memoryLimits(): iterable
+    {
+        yield 'megabytes' => ['768M', 'against its PHP memory limit of 768 MB'];
+        yield 'gigabytes' => ['2G', 'against its PHP memory limit of 2,048 MB'];
+        yield 'no limit' => ['-1', 'which no PHP memory limit bounds'];
     }
 
     /**
