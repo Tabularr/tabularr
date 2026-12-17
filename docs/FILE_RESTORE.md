@@ -130,15 +130,24 @@ moves and writes nothing.
    sentence, which Restore File Version adds to its message, says which came back and which
    stayed. A restore that stopped after its move and before its record change brings them back
    when the next restore finishes it.
-   A video or an audio file brings back the NFO files a trash move took with it. Move to Trash
-   takes what `VideoNfoFiles` decides, which is an NFO file named for the video, and the folder's
-   `movie.nfo` when the video was the last video in its folder. Delete Title takes what
-   `TitleNfoFiles` decides once the title's files stayed in the trash, which is every NFO file of a
-   folder in which no video or audio file stays, in it or below it, each with the first file the run
-   moved from that folder or below it, and from a folder that holds another title's files only the NFO
-   files named for a video it moved. Each is a `task_trash_copies` row of role `trashed_with` with the
-   file's `media_file_id` and its `original_path`, which Record Trash Moves writes from the owed
-   record once the run ended, a few seconds later. The restore records the owed moves of the file it
+   A video, a disc image, or an audio file brings back the NFO files a trash move took with it.
+   Move to Trash takes what `VideoNfoFiles` decides, which is an NFO file named for the video, and
+   the folder's `movie.nfo` when the video was the last video or disc image in its folder. Delete
+   Title takes what `TitleNfoFiles` decides once the title's files stayed in the trash, which is
+   every NFO file of a folder in which no video, disc image, or audio file stays, in it or below it,
+   or in a linked folder below it, each with the first file the run moved from that folder or below
+   it, and from a folder that holds another title's files, or from a library's own folder, only the
+   NFO files named for a video it moved. A library that lists NFO files as files of their own hands
+   Delete Title each of the title's NFO files as an item of the run, which goes to the trash with
+   the file `TitleNfoFiles::ownerAmong()` chooses among the run's files, the same way. Each is a
+   `task_trash_copies` row of role `trashed_with` with the file's `media_file_id` and its
+   `original_path`, which Record Trash Moves writes from the owed record once the run ended, a few
+   seconds later. That holds where the library lists the NFO file too: `OutputFileReconciler`
+   soft-deletes the NFO file's own row with no trash entry when the item carries
+   `OutputFileReconciler::TRASHED_WITH_ITEM`, and `OwedTrashRecordSettler` soft-deletes it the same
+   way when the row is still live, so the Trash page lists the copy once, as trashed with its video,
+   and `RestoredNfoFiles` makes the row live again through
+   `MediaFileLifecycleRepository::restoreTrashedWithAt()` once the file is back. The restore records the owed moves of the file it
    restores first, through `OwedTrashMovesOfFile`, as Record Trash Moves would, each move whose run
    ended and that no Staged Files row holds, so a restore in those seconds finds them too. Settings,
    Trash names such a copy "Trashed with" and the video's file name, where a copy of another role says

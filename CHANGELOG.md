@@ -990,12 +990,15 @@ All notable changes to this project are documented here. The format follows
   a `tvshow.nfo` or `season.nfo`, stay where they are. Delete Title takes every NFO file of a folder in
   which no video or audio file of another title stays, as a series' `tvshow.nfo`, its `season.nfo`
   files, its episodes' NFO files, a film's `movie.nfo`, and an album's `album.nfo`, and from a folder
-  that holds another title's files only the NFO files named for a file it deleted. Both do so whether
-  Allow Tabularr to Write NFO Files is on or off. Restoring a file, or every file of a title, puts its
-  NFO files back, and an NFO file whose path another file took since stays in the trash. Where the
-  library does not list NFO files as files of their own, such an NFO file says "Trashed with" and the
-  name of its video on Settings, Trash, its tooltip says that restoring that file puts it back, and a
-  restore right after the task ended puts it back too.
+  that holds another title's files, or from a library's own folder, only the NFO files named for a file
+  it deleted. A disc image takes its NFO files as a video does, and keeps the folder's `movie.nfo` while
+  it stays. Both do so whether Allow Tabularr to Write NFO Files is on or off, and whether the library
+  lists NFO files as files of their own, as it does unless Extensions Kept Out of the Library names
+  them. Restoring a file,
+  or every file of a title, puts its NFO files back, and an NFO file whose path another file took since
+  stays in the trash. On Settings, Trash such an NFO file says "Trashed with" and the file name of its
+  video, its tooltip says that restoring that file puts it back, and a restore right after the task
+  ended puts it back too.
 - **Processing — Keep Every Line no longer shows the lines it holds at the start all at once.** Lines
   a sync would move to before the start of the video were each held at 0:00 for their own length, so
   several showed at the same time, and the signs of a cold open, which the check reads as lines of a
