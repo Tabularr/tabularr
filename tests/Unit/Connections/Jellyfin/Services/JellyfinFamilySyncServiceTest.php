@@ -2901,6 +2901,56 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         self::assertSame(0, $this->rowCount("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = 'series-gone'"));
     }
 
+    /** @return iterable<string, array{int}> */
+    public static function refusals(): iterable
+    {
+        foreach ([400, 401, 403, 404] as $status) {
+            yield 'HTTP ' . $status => [$status];
+        }
+    }
+
+    /**
+     * A show whose reads the server refuses for any other reason than that it no longer holds it,
+     * such as a wrong API key (401 or 403), a path a proxy does not know (404), or a request it
+     * cannot parse (400), keeps its row and counts its pages as failed, so the run does not mark it
+     * read, because only the server's own answer to the read of the series by its ID, an empty one,
+     * says the series is gone.
+     */
+    #[DataProvider('refusals')]
+    public function testAShowWhoseReadsAreRefusedKeepsItsRowAndIsNotRead(int $status): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (3, 'Show', '/media/Movies/Show', 'series', '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (3, 3, 1, '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (3, 3, 3, 1, '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, created_at, updated_at) VALUES (3, 3, 1, '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (3, 3, 3, 1, '{$this->old}')");
+        $db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+                   VALUES (3, 3, '/media/Movies/Show/S01E01.mkv', 'S01E01.mkv', 'mkv', 1024, 1700000000, '{$this->old}')");
+        $db->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at)
+                   VALUES (3, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'series-held', 'series', '{$this->old}', '{$this->old}')");
+        $line = 'Jellyfin at 127.0.0.1:8096 refused the request. HTTP ' . $status;
+
+        $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn($this->librariesPayload());
+        $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
+        $api->method('getItemsByIds')->willReturn(Result::runtimeFailure($line, LogLevel::Warning));
+        $api->method('getItems')->willReturn(Result::invalidArgumentFailure($line, LogLevel::Warning));
+
+        $stats = $this->syncScopedForPaths(
+            $this->service($api),
+            MediaServerService::from('jellyfin'),
+            ['/media/Movies/Show'],
+            sweep: false,
+        )['jellyfin_main'];
+
+        self::assertGreaterThan(0, $stats->getPagesFailed());
+        self::assertSame([], $stats->getGoneTitleIds());
+        self::assertSame(1, $this->rowCount("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = 'series-held'"));
+        self::assertSame(1, $this->rowCount('SELECT COUNT(*) FROM media_titles WHERE id = 3'));
+        self::assertSame(1, $this->rowCount('SELECT COUNT(*) FROM media_files WHERE id = 3 AND deleted_at IS NULL'));
+    }
+
     /** Music is not targetable. An album scope still takes the library walk. */
     public function testAMusicScopeIsNotTargeted(): void
     {
