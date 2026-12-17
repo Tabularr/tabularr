@@ -42,7 +42,7 @@ $ready = $panel['state'] === 'ready';
                 <div class="sm-vl-notes" data-edit-warnings aria-live="polite"></div>
                 <div class="sm-vl-kinds sm-edit-tools" role="toolbar" aria-label="Edit the cues">
                     <span class="sm-edit-group">
-                        <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-undo" aria-label="Undo" aria-keyshortcuts="Control+Z" data-tooltip="Undo (Ctrl+Z)" disabled><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
+                        <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-undo" aria-label="Undo" aria-keyshortcuts="Control+Z" data-tooltip="Undo (Ctrl+Z)" disabled><?= Icon::Undo->html() ?></button>
                         <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-redo" aria-label="Redo" aria-keyshortcuts="Control+Y" data-tooltip="Redo (Ctrl+Y)" disabled><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
                     </span>
                     <span class="sm-edit-group">

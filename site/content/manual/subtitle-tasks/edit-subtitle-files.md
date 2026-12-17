@@ -3,11 +3,11 @@ title: Edit Subtitle Files
 description: Edit Subtitle Files writes the cues you changed by hand in the Edit step of Edit Subtitles into each SRT or ASS file, and keeps the original in the trash.
 order: 17
 covers:
-  - task:b3e5a917
+  - task:364c2758
   - src/Tasks/User/Subtitles/EditSubtitleFiles.php
   - src/MediaProcessing/Subtitles/Editing/SubtitleCueEditor.php
 help:
-  - task:b3e5a917
+  - task:364c2758
 ---
 
 ## When to use it
@@ -20,7 +20,7 @@ Some fixes no option makes, such as a cue that holds an advertisement and a line
 
 ## How it works
 
-<!-- task:summary b3e5a917 -->
+<!-- task:summary 364c2758 -->
 
 1. It takes the files the *Edit* step lists, each with every cue as you left it. A file that changed since the *Edit* step read it is skipped, so your changes never land on text you did not see.
 2. A file whose cues are as the file holds them is counted as needing no change.
@@ -38,25 +38,25 @@ With *Auto-accept Output* on, the task copies the original subtitle to [the tras
 
 ## What it needs
 
-<!-- task:needs b3e5a917 -->
+<!-- task:needs 364c2758 -->
 
 It needs no outside tool. It needs the cues of the *Edit* step of *Edit Subtitles*, so it runs only from there.
 
 ## Options
 
-<!-- task:options b3e5a917 -->
+<!-- task:options 364c2758 -->
 
 The task takes no options of its own, because the *Edit* step holds every change. It takes *Skip Files in Use* and *Ask Connections to Rescan* from the launch.
 
 ## What it skips
 
-<!-- task:skips b3e5a917 -->
+<!-- task:skips 364c2758 -->
 
 A skipped file keeps its text.
 
 ## What overrides it
 
-<!-- task:overrides b3e5a917 -->
+<!-- task:overrides 364c2758 -->
 
 The options every other task shares are hidden, because the *Edit* step names each file and each cue.
 

@@ -57,7 +57,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
  * the orchestrator a fact about what happened to the file.
  */
 #[Task(
-    key                  : 'b3e5a917',
+    key                  : '364c2758',
     label                : 'Edit Subtitle Files',
     writesFiles          : true,
     schedulable          : Schedulable::NeedsAPlan,

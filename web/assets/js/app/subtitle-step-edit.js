@@ -18,6 +18,8 @@
 import {registerActions} from "app/actions";
 import {toast} from "app/toast";
 import {calloutHtml} from "app/callout";
+import {iconHtml} from "app/icons";
+import {countNoun, countText, formatCount} from "app/count-formatter";
 import {cuesOf, focusKey, requestStepRender, setCues} from "app/subtitle-step-table";
 import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
 
@@ -309,7 +311,7 @@ function paintTable(root, key) {
             mark.setAttribute("role", "img");
             mark.setAttribute("aria-label", warnings[index].join(" "));
             mark.dataset.tooltip = warnings[index].join(" ");
-            mark.innerHTML = '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>';
+            mark.innerHTML = iconHtml("status-warning");
             play.append(mark);
         }
         row.insertCell().append(timeField(cue.start, "start", number));
@@ -415,7 +417,7 @@ function paintWarnings(root, warnings) {
         [count(WARN_OVERLAP), "cue overlaps the cue after it", "cues overlap the cue after each"],
         [count(WARN_BACKWARDS), "cue ends before it starts", "cues end before they start"],
         [count(WARN_EMPTY), "cue has no text, so saving leaves it out", "cues have no text, so saving leaves them out"],
-    ].filter(([n]) => Number(n) > 0).map(([n, one, many]) => `${n === 1 ? "1 " + one : `${n} ${many}`}.`);
+    ].filter(([n]) => Number(n) > 0).map(([n, one, many]) => `${formatCount(Number(n))} ${countNoun(Number(n), String(one), String(many))}.`);
     host.replaceChildren();
     if (lines.length > 0) {
         host.innerHTML = calloutHtml(lines.join(" "), {tone: "warning", small: true, extra: "sm-note", tag: "p"});
@@ -774,7 +776,7 @@ registerActions({
             return;
         }
         commit(at.root, replaced.cues, null);
-        toast.success(`Replaced ${replaced.count === 1 ? "1 match" : `${replaced.count} matches`} in ${replaced.changed === 1 ? "1 cue" : `${replaced.changed} cues`}.`);
+        toast.success(`Replaced ${countText(replaced.count, "match", "matches")} in ${countText(replaced.changed, "cue", "cues")}.`);
     },
 });
 

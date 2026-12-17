@@ -670,7 +670,7 @@ final class FixPreviewTest extends TestCase
      * A cue a person edited keeps the person's text and times whatever the options, and a cue the
      * fix lengthened into it ends where the edited cue starts.
      */
-    public function testAnEditedCueKeepsThePersonsTextAndItsNeighbourEndsBeforeIt(): void
+    public function testAnEditedCueKeepsThePersonsTextAndItsNeighborEndsBeforeIt(): void
     {
         $source = "1\n00:00:01,000 --> 00:00:01,300\nHi.\n\n"
             . "2\n00:00:01,500 --> 00:00:03,000\nan ad line\nand the dialogue\n\n"

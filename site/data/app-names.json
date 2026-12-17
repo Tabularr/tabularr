@@ -1707,6 +1707,11 @@
             "description": "A pinned FFmpeg, MediaInfo, or MKVToolNix build is downloaded from its official source and installed in Tabularr's data folder. This runs on Windows only.",
             "icon": "fa-screwdriver-wrench"
         },
+        "364c2758": {
+            "label": "Edit Subtitle Files",
+            "description": "Subtitle files are written with the cues edited in Edit Subtitles, and the originals are copied to the trash.",
+            "icon": "fa-pen"
+        },
         "397a792f": {
             "label": "Restore File Version",
             "description": "An earlier version of a file moves back to its path and becomes the current file. Before that, the version that replaced it and any file at the path move to the trash, so the restore can be undone. For a track edit made in place, the old track values are written back instead.",
@@ -2056,11 +2061,6 @@
             "label": "Get Latest from Emby",
             "description": "Emby data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Jellyfin work runs.",
             "icon": "fa-network-wired"
-        },
-        "b3e5a917": {
-            "label": "Edit Subtitle Files",
-            "description": "Subtitle files are written with the cues edited in Edit Subtitles, and the originals are copied to the trash.",
-            "icon": "fa-pen"
         },
         "b3fc5052": {
             "label": "Retime Embedded Subtitles",

@@ -125,6 +125,8 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\Staging\StagedOutputInstaller::archive' => 'Archives the original under its internal staged archive name.',
         'App\Tasks\User\Audio\FixAudioDelay::processItem' => 'The direct transfer archives rejected output. FileInstaller owns the final library name.',
         'App\Tasks\User\Check\CheckSubtitleLanguages::backUp' => 'Copies the original subtitle into the internal trash.',
+        'App\Tasks\User\Subtitles\EditSubtitleFiles::install' => 'Archives the original subtitle and rewrites its unchanged library path.',
+        'App\Tasks\User\Subtitles\EditSubtitleFiles::stage' => 'OutputTempPathProvider supplies the internal staged name.',
         'App\Tasks\User\Subtitles\EmbedSubtitles::trashSidecar' => 'Moves a consumed sidecar into the internal trash.',
         'App\Tasks\User\Subtitles\FixSubtitleFiles::fixWorkingCopy' => 'Copies the subtitle to an internal working path.',
         'App\Tasks\User\Subtitles\FixSubtitleFiles::install' => 'Archives the original subtitle and rewrites its unchanged library path.',

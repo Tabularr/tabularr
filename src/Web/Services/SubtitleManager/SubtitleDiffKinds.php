@@ -66,7 +66,7 @@ final class SubtitleDiffKinds
         return [
             ...self::fix(),
             self::edited(),
-            new DiffKind(self::UNDONE, 'Undone', DiffTone::None, '<i class="fa-solid fa-rotate-left" aria-hidden="true"></i>', 'A change you left out, which the fix does not make', onlyWhenFound: true),
+            new DiffKind(self::UNDONE, 'Undone', DiffTone::None, Icon::Undo->html(), 'A change you left out, which the fix does not make', onlyWhenFound: true),
         ];
     }
 

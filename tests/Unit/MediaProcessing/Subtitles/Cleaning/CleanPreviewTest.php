@@ -486,10 +486,10 @@ final class CleanPreviewTest extends TestCase
         self::assertStringContainsString('outside Subtitle Languages to Clean', $result->getValue()['skipped']);
     }
 
-    /** @return array{CleanPreview, SubtitleCleaner} */
     /**
-     * The owner's case: the cleaner removes a cue of an ad and a line of dialogue, and the person
-     * cuts the ad out. The cue stays with the person's text, as Edited, and the run writes it so.
+     * A cue that holds an ad line and a line of dialogue, which the cleaner removes whole, and
+     * which the person cuts the ad out of. The cue stays with the person's text, as Edited, and
+     * the run writes it so.
      */
     public function testACueAPersonEditedIsKeptWithThePersonsText(): void
     {
