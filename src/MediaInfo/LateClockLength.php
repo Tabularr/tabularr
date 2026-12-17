@@ -117,11 +117,16 @@ final class LateClockLength
      * rate, rounded, for a track whose start comes from its source delay, or null when the track has
      * no source length or no frame rate. MediaInfo counts the frames of an MP4 whose edit list starts
      * late from 0 of its clock, 17,263 for the 2,877 frames of 2 minutes at 23.976 that start at
-     * 10:00, while the average frame rate it gives a variable frame rate track is over the track's own
-     * length, so the product counts the frames the file holds in both.
+     * 10:00. A variable frame rate track keeps its count, and this is null for it, because MediaInfo
+     * counts the frames it holds, 2,400 of 2,400 in the lab's copy, while its frame rate is that count
+     * over the track's own length rounded to three decimals, so two hours of 172,805 frames read
+     * 24.001 frames a second, whose product with 7,200 s is 172,807.
      */
     private static function framesOfOwnLength(MediaInfoVideo $track): ?int
     {
+        if (strtoupper(trim((string) $track->frameRateMode)) === 'VFR') {
+            return null;
+        }
         $length = self::number($track->misc['Source_Duration'] ?? $track->extra['Source_Duration'] ?? null);
         $rate = $track->frameRate;
         if ($length === null || $length <= 0 || $rate === null || !is_finite($rate) || $rate <= 0) {
