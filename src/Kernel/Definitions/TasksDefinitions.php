@@ -107,7 +107,19 @@ final class TasksDefinitions
             // PHP-DI never autowires an optional parameter, and without the catalog the
             // registry serves the built-in tasks alone.
             TaskRegistry::class                               => autowire()
-                ->constructorParameter('scriptTasks', get(\App\Tasks\Scripts\ScriptTaskCatalog::class)),
+                ->constructorParameter('scriptTasks', get(\App\Tasks\Scripts\ScriptTaskCatalog::class))
+                ->constructorParameter('definitionCache', get(\App\Tasks\Execution\TaskDefinitionCache::class)),
+            // A task worker reads the user tasks' definitions from the file the processes that
+            // start runs write, so it loads only the class of the run it runs.
+            \App\Tasks\Execution\TaskDefinitionCache::class  => factory(static fn(\App\Config\Config $config): \App\Tasks\Execution\TaskDefinitionCache => new \App\Tasks\Execution\TaskDefinitionCache(
+                \App\Config\AppDataRoot::runtimeDir(),
+                $config->getAppDir(),
+                TaskRegistry::userTaskDir(),
+                \App\Tasks\Execution\TaskDefinitionCache::runsInATaskWorker(),
+            )),
+            \App\Tasks\Execution\TaskCatalogTable::class     => autowire()
+                ->constructorParameter('definitionCache', get(\App\Tasks\Execution\TaskDefinitionCache::class))
+                ->constructorParameter('resultHandler', get(\App\Core\Utils\ResultHandler::class)),
             TaskCatalogRepository::class                      => autowire(),
             TaskPresetRepository::class                       => autowire(),
             \App\Tasks\Triggers\TriggerRepository::class        => autowire(),

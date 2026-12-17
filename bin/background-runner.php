@@ -12,6 +12,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\Scanner\FileNameIndexPause;
+use App\Tasks\Execution\TaskCatalogTable;
 use App\Tasks\Execution\TaskPresetBuiltInSync;
 use App\Tasks\Jobs\ActiveLibraryScans;
 
@@ -35,6 +36,13 @@ $builtInPresets = $container->get(TaskPresetBuiltInSync::class);
 /** @var ResultHandler $resultHandler */
 $resultHandler = $container->get(ResultHandler::class);
 $builtInPresets->sync()->log($resultHandler, 'background-runner');
+
+// runtime.tasks follows the registry, so a query over jobs can read task labels, and the task
+// definitions file follows the task classes, so a worker this runner starts reads only the class
+// of its run. The web server does the same when it boots.
+/** @var TaskCatalogTable $taskCatalog */
+$taskCatalog = $container->get(TaskCatalogTable::class);
+$taskCatalog->sync()->log($resultHandler, 'background-runner');
 
 // The start settled the rows stopped backups left, all but those whose whole file needs the
 // integrity check, which reads every page. This process checks them, off the web's start.

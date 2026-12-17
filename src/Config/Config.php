@@ -672,6 +672,16 @@ class Config
         return SettingsRegistry::LIBRARY_CACHE_AUTO_MB;
     }
 
+    /**
+     * Whether `library_cache_size_mb` is Automatic, so the size is Tabularr's to choose rather
+     * than a value a person set. A task worker holds the library's page cache lower while it is,
+     * and follows a value a person set as it is.
+     */
+    public function libraryCacheSizeIsAutomatic(): bool
+    {
+        return $this->libraryCacheSizeMbAuto;
+    }
+
     /** `task_log_level`, the task-history capture threshold, owned by config.json as minimum_log_level is. */
     public function getTaskLogLevel(): string
     {

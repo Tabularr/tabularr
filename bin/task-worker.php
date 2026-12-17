@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Core\Utils\ResultHandler;
-use App\Tasks\Execution\TaskCatalogTable;
+use App\Config\Config;
+use App\Config\SettingsRegistry;
+use App\Core\Database\PageCacheCeiling;
 use App\Tasks\Execution\TaskWorkerRunner;
 
 require_once __DIR__ . '/_cli_bootstrap.php';
@@ -12,12 +13,20 @@ require_once __DIR__ . '/_cli_bootstrap.php';
     'formatting' => false,  // no terminal in background worker
 ]);
 
-// runtime.tasks follows the registry, so a query over jobs can read task labels.
-/** @var TaskCatalogTable $taskCatalogTable */
-$taskCatalogTable = $container->get(TaskCatalogTable::class);
-/** @var ResultHandler $resultHandler */
-$resultHandler = $container->get(ResultHandler::class);
-$taskCatalogTable->sync()->log($resultHandler, 'task-worker');
+// The worker never draws the folder view the Automatic library cache size is sized for, so while
+// the size is Automatic it holds its own cache lower before its run reads the library. A size a
+// person set is followed as it is. See SettingsRegistry::TASK_WORKER_CACHE_MB.
+/** @var Config $config */
+$config = $container->get(Config::class);
+if ($config->libraryCacheSizeIsAutomatic()) {
+    /** @var PageCacheCeiling $pageCache */
+    $pageCache = $container->get(PageCacheCeiling::class);
+    $pageCache->holdPageCacheTo(SettingsRegistry::TASK_WORKER_CACHE_MB);
+}
+
+// The worker does not bring runtime.tasks up to the registry, because that reads every task
+// class. The web server and the background runner, which start every run, do it when they boot,
+// and write the task definitions this worker reads, so it loads only the class of each run.
 
 /** @var TaskWorkerRunner $runner */
 $runner = $container->get(TaskWorkerRunner::class);

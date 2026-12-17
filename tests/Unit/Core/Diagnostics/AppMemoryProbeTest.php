@@ -140,20 +140,22 @@ final class AppMemoryProbeTest extends TestCase
         );
     }
 
-    /** Run rows that answer {@see $workerRuns} and record what they were asked. */
+    /** Run rows that answer {@see $workerRuns} and record what they were asked in {@see $askedWorkers}. */
     private function fakeWorkerRuns(): TaskWorkerRuns
     {
-        return new class ($this->workerRuns, $this->askedWorkers) implements TaskWorkerRuns {
+        return new class ($this->workerRuns, function (array $pids): void {
+            $this->askedWorkers[] = $pids;
+        }) implements TaskWorkerRuns {
             /**
              * @param array<int, string> $runs
-             * @param list<list<int>> $asked
+             * @param \Closure(list<int>): void $asked
              */
-            public function __construct(private readonly array $runs, private array &$asked) {}
+            public function __construct(private readonly array $runs, private readonly \Closure $asked) {}
 
             #[\Override]
             public function describe(array $pids): array
             {
-                $this->asked[] = $pids;
+                ($this->asked)($pids);
 
                 return array_intersect_key($this->runs, array_flip($pids));
             }
