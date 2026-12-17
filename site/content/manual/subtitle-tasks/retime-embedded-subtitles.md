@@ -42,7 +42,7 @@ A synced track that {page:NewSubtitles} lists waits there until you mark it as c
 
 ### Undo
 
-With *Finished Output* at *Always Wait*, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash. At *Wait When Unsure*, a video synced *Against the Audio* waits there only when the match of a track is weak, which the *Sync to Audio* step of *Edit Subtitles* calls *Fairly sure*: the lines fit the place Tabularr found less than 5 times better than anywhere else. Its row names the track and says how much better its lines fit. Every other new video is installed at once.
 
 *Open in Edit Subtitles*, in the *Outputs* of the row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output), opens [Edit Subtitles](/manual/media-table/edit-subtitles) on the original, on the step the run used, *Basic Sync* or *Sync to Audio*, with the options of the run, so you can change an option and apply it again. The new video takes the place of the one that waits in *Staged Files*.
 

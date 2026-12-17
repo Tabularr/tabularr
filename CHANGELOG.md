@@ -64,6 +64,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Trim at the Joins cuts a stretch out of a joined file that waits in Staged Files.** The
+  button, beside Choose Parts in the row's Outputs, opens a timeline of the joined file with a blue
+  line at each join, where the next part starts. Add a mark on each side of a stretch, such as a
+  recap or credits that one part repeats, clear its Keep box, and Apply runs Join Video Parts again
+  without it, cutting the same stretch out of the joined subtitles and moving the chapters after it
+  earlier. Nothing finds the stretch for you. The new file waits in Staged Files or is installed at
+  once, as you choose beside Apply.
+- **Tasks — Open in Edit Tracks adjusts an Edit Tracks output that waits in Staged Files.** The
+  button in the row's Outputs opens the Edit Tracks dialog on the original video with the presets
+  of the run and the edits the new file holds, and Apply Edits runs Edit Tracks again, so the new
+  file waits in Staged Files in place of the one that waited, which goes to the trash once the new
+  one exists.
+- **Tasks — Wait When Unsure holds a clean that removed a cue at the threshold, and a weak sync
+  against the audio.** Clean Subtitle Files and Clean Embedded Subtitles hold an output whose
+  cleaner removed a cue with a score of exactly the Removal Score Threshold, and the row names the
+  cue by its time and its words. Retime Subtitle Files and Retime Embedded Subtitles hold a sync
+  Against the Audio whose match the Sync to Audio step calls Fairly sure, and the row says how much
+  better the lines fit the place Tabularr found than anywhere else.
 - **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in
   Staged Files.** Keep Tracks, in the row's Outputs of Remove Audio Tracks, Remove Subtitle Tracks,
   Remove Audio in Other Languages, and Remove Subtitles in Other Languages, lists each track the task
@@ -297,6 +315,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Clean Subtitle Files can wait in Staged Files, as Fix Subtitle Files does.** With
+  Finished Output at Always Wait, it cleans a copy of the subtitle, the copy waits in Staged Files,
+  and the subtitle stays as it is until you accept the copy. Open in Edit Subtitles, in the row's
+  Outputs, opens the Clean step on the original with the run's options. At Install, the default,
+  it cleans the file where it stands as before.
+- **Tasks — Fix Audio Sync Delay starts at Wait When Unsure.** If you never set its Finished
+  Output, a fixed file whose audio delay only one of mkvmerge and MediaInfo reads now waits in
+  Staged Files with a sentence that names the track and the reader, and every other fixed file is
+  installed at once, as before. A preset, a schedule, or a run that sets Finished Output keeps its
+  value, and Finished Output on Settings, Tasks no longer decides it for this task, as it does not
+  for Split Multi-Episode Files and Join Video Parts.
 - **Library — The Delete, Move, and Copy dialogs list 1,000 files and warn of the rest.** The list
   of the files a dialog acts on named the first 50, or 200 of each folder in the Folders and Titles
   choices of Move and Copy, and counted the rest in a line such as "and 301 more files" inside the
