@@ -66,7 +66,7 @@ use App\Tasks\Facts\LiveFileQuery;
     ]),
     description     : 'Videos with Dolby Vision profile 7, which many players cannot play as Dolby Vision, are rewritten as profile 8.1 without re-encoding the picture.',
     changeVerb      : 'converted',
-    icon            : 'fa-wand-magic-sparkles',
+    icon            : 'fa-palette',
     category        : 'convert',
     defaults        : [
         'include_extensions'     => ['mkv', 'mp4', 'm4v', 'mov'],

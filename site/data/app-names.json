@@ -1840,7 +1840,7 @@
         "56e572fc": {
             "label": "Convert Dolby Vision Profile 7 to 8.1",
             "description": "Videos with Dolby Vision profile 7, which many players cannot play as Dolby Vision, are rewritten as profile 8.1 without re-encoding the picture.",
-            "icon": "fa-wand-magic-sparkles"
+            "icon": "fa-palette"
         },
         "57ce6efd": {
             "label": "Remove Audio Tracks",
@@ -1970,7 +1970,7 @@
         "8b800b18": {
             "label": "Remove Dolby Vision Layer",
             "description": "The Dolby Vision data is removed from videos and their HDR10, HLG, or SDR picture is kept, for players that show Dolby Vision badly.",
-            "icon": "fa-eraser"
+            "icon": "fa-circle-half-stroke"
         },
         "8dd9d4f9": {
             "label": "Upload Subtitles",

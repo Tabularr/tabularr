@@ -73,7 +73,7 @@ All notable changes to this project are documented here. The format follows
   the data. Both copy every picture as it is, in MKV, MP4, M4V, and MOV files, and keep the other
   tracks and the chapters. By default a file whose enhancement layer either task drops, a full one
   for the conversion and any profile 7 one for the removal, waits in Staged Files for you to accept.
-- **Media Tools — Tabularr installs dovi_tool on Windows, Linux, and macOS.** Convert Dolby Vision
+- **Settings — Media Tools installs dovi_tool on Windows, Linux, and macOS.** Convert Dolby Vision
   Profile 7 to 8.1 needs dovi_tool, which no package manager carries, so the Media Tools page of
   Settings offers it with an Install button on every system, and the container image includes it.
 
