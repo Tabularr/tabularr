@@ -411,7 +411,9 @@ emptied over a week ago or holds more than 300 MB, and says so. Each process loa
 shared memory of its own, under a cache ID no other process has, because with the file cache alone
 PHP keeps a copy of a file for every time a process includes it, about 32 KB for each include of a
 view that calls functions, and a class that draws a view thousands of times runs out of memory
-among the fast classes while it passes alone.
+among the fast classes while it passes alone. Each segment holds 384 MB and 32 MB of strings,
+because a group of 97 classes filled PHP's default 128 MB and 8 MB, and a full segment caches no
+more files, so each one after it is kept for every include again.
 
 `composer security` is not among them. Its audits fetch advisory databases, so without a
 network most of them report a clean result while checking nothing.

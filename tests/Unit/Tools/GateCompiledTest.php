@@ -125,6 +125,9 @@ final class GateCompiledTest extends TestCase
             }
         }
         self::assertContains('opcache.enable_cli=1', $flags, 'the group keeps its compiled PHP');
+        // A group of 97 classes filled 128 MB and 8 MB of strings, and a full segment keeps a copy of each file it no longer caches.
+        self::assertContains('opcache.memory_consumption=384', $flags);
+        self::assertContains('opcache.interned_strings_buffer=32', $flags);
         // A view calls functions and methods, whose run-time cache PHP gives each loaded copy.
         file_put_contents($this->tree . '/view.php', "<?php\n\$list = new \\ArrayObject([1]);\n" . implode("\n", array_map(static fn(int $n): string => '$v' . $n . ' = $list->count() + strlen(str_repeat("x", ' . $n . ')); echo $v' . $n . ';', range(1, 120))) . "\n");
         file_put_contents($this->tree . '/draw.php', '<?php
