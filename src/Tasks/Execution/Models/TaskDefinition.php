@@ -100,6 +100,7 @@ class TaskDefinition
      * @param array<string, string> $sharedOptionDescriptions What a master option does in this task, by key.
      * @param bool $resultListsRemovedFiles Whether the results view lists every file the run settled, removed ones included.
      * @param bool $removesFiles Whether the task takes its files out of the library and puts nothing made from them in their place.
+     * @param bool $removesOnlyWhatItFinds Whether such a task takes out only the files it finds to be of its kind among those it is given.
      * @param bool $movesFiles Whether the task declares that it renames, moves, or deletes the files it is given.
      * @param bool $neverGoesAhead Whether a run of the task never starts ahead of an earlier run that waits on the same files.
      * @param bool $targetNotices Whether the Run Task panel asks what to say of the chosen files above the options.
@@ -177,6 +178,7 @@ class TaskDefinition
         private readonly bool $targetsTableView = false,
         private readonly bool $removesFiles = false,
         private readonly bool $movesFiles = false,
+        private readonly bool $removesOnlyWhatItFinds = false,
         private readonly bool $neverGoesAhead = false,
         private readonly bool $targetNotices = false,
         private readonly string $fixedTarget = '',
@@ -415,6 +417,17 @@ class TaskDefinition
     public function removesFiles(): bool
     {
         return $this->removesFiles;
+    }
+
+    /**
+     * Whether a launch on a folder that holds a whole library, or on every library, is refused,
+     * because the task takes out every file it is given, as Move to Trash does. A task that takes out
+     * only the files it finds to be of its kind, as Remove Release Leftover Files does, is made for
+     * such a run.
+     */
+    public function refusesWholeLibraries(): bool
+    {
+        return $this->removesFiles && !$this->removesOnlyWhatItFinds;
     }
 
     /**

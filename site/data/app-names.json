@@ -1647,6 +1647,11 @@
             "description": "Lists subtitles whose text reads as a different language from their tag.",
             "icon": "fa-language"
         },
+        "1cd7fc9a": {
+            "label": "Move Episodes into Season Folders",
+            "description": "Each episode that sits loose in its series folder is moved into the folder of its season, with its subtitles and other sidecars, and keeps its file name. Sonarr names a new season folder for a series it manages.",
+            "icon": "fa-folder-tree"
+        },
         "1d5e6e3f": {
             "label": "Set Audio Languages in Media Manager",
             "description": "The audio languages Sonarr or Radarr lists for each file are set to the ones MediaInfo reads.",
@@ -2157,6 +2162,11 @@
             "description": "Cover images and other still images stored as video tracks are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container.",
             "icon": "fa-image"
         },
+        "c68ca265": {
+            "label": "Remove Release Leftover Files",
+            "description": "Files a release brought that no player or media manager reads, such as .txt, .url, and .exe files and sample videos, are moved to the trash. NFO files, subtitles, pictures, and audio files stay.",
+            "icon": "fa-hand-sparkles"
+        },
         "c89a360c": {
             "label": "Edit Tracks",
             "description": "Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags. With Convert Unsupported Videos to MKV on, other videos are converted to MKV as they are edited.",
@@ -2166,6 +2176,11 @@
             "label": "Move to Trash",
             "description": "Files are moved to the trash folder inside their library, or to the Trash Folder set on the Settings → Trash page.",
             "icon": "fa-trash"
+        },
+        "cc2632c1": {
+            "label": "Remove Empty Title Folders",
+            "description": "Series, season, and movie folders that hold no file are removed. A folder that holds a picture, an NFO file, a subtitle, or any other file stays.",
+            "icon": "fa-folder-closed"
         },
         "cdcdeb71": {
             "label": "Find Renamed Title Folders",

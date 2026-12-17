@@ -2883,7 +2883,7 @@ not added, and the task takes the listed one.
 | Read | Reads what the library lacks |
 | Rebuild | Works out stored statistics or metadata again from their source |
 | Record | Writes the records the app owes |
-| Remove | Takes tracks, tags, or files out |
+| Remove | Takes tracks, tags, files, or folders out |
 | Remux | Writes a file again in its own container without re-encoding |
 | Rename | Changes the names of files or folders |
 | Repair | Makes a damaged file whole, so a tool reads it right |

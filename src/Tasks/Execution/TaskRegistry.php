@@ -487,6 +487,7 @@ class TaskRegistry implements TaskLabels
             resultListsRemovedFiles: $attr->resultListsRemovedFiles,
             removesFiles: $attr->removesFiles,
             movesFiles: $attr->movesFiles,
+            removesOnlyWhatItFinds: $attr->removesOnlyWhatItFinds,
             neverGoesAhead: $attr->neverGoesAhead,
             targetNotices: $attr->targetNotices,
             toolsFor: $attr->toolsFor,

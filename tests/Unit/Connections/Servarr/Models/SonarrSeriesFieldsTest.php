@@ -62,4 +62,13 @@ final class SonarrSeriesFieldsTest extends TestCase
         self::assertSame(SonarrSeriesType::Anime, SonarrSeriesFields::seriesType(['seriesType' => 'anime']));
         self::assertNull(SonarrSeriesFields::seriesType(['title' => 'A Movie']));
     }
+
+    /** Use Season Folders is a series' own setting, and Radarr's movie carries none. */
+    public function testUseSeasonFoldersIsReadOnlyWhenSonarrAnswersIt(): void
+    {
+        self::assertTrue(SonarrSeriesFields::seasonFolders(['seasonFolder' => true]));
+        self::assertFalse(SonarrSeriesFields::seasonFolders(['seasonFolder' => false]));
+        self::assertNull(SonarrSeriesFields::seasonFolders(['title' => 'A Movie']));
+        self::assertNull(SonarrSeriesFields::seasonFolders(['seasonFolder' => 'yes']));
+    }
 }

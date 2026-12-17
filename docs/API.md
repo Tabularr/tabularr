@@ -559,8 +559,9 @@ same tasks when it is saved, and also refuses to be turned on for a task whose `
   names, and `"runAll": true` runs it over its whole scope, every library under File List Source's
   Automatic walk. A call that sends both answers `400` `validation_failed` on `/runAll` with
   the code `conflict`.
-- A task that takes files out of the library, Move to Trash or Delete Title, runs on the titles
-  a call names and never over every library. `"runAll": true` for one answers `400`
+- A task that takes the files it is given out of the library, Move to Trash or Delete Title, runs
+  on the titles a call names and never over every library. Remove Release Leftover Files, which
+  takes out only the leftovers it finds, runs over every library like any other task. `"runAll": true` for one answers `400`
   `validation_failed` on `/runAll` with the code `unsupported`, as a folder that holds a library
   is refused, and the message of a call that names nothing does not name `runAll`.
 - A task that needs a target and gets neither answers `400` `validation_failed` on

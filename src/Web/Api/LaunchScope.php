@@ -99,7 +99,7 @@ final class LaunchScope
         }
         // A task that takes files out of the library runs on the titles a caller names, and never
         // over every library, as TaskHandler::launch() refuses it for every caller.
-        if ($runAll && $definition !== null && $definition->removesFiles()) {
+        if ($runAll && $definition !== null && $definition->refusesWholeLibraries()) {
             return Problem::invalidField($fieldPrefix . 'runAll', 'unsupported', LibraryPathGuard::everyLibraryRefusal($definition->getLabel()));
         }
         if ($namesPaths || $runAll || $definition === null || !$definition->takesRunAll()) {
