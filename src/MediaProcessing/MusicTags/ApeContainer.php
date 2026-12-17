@@ -16,7 +16,10 @@ namespace App\MediaProcessing\MusicTags;
  * name, a zero, and the picture's bytes. An APEv1 tag of version 1000 has no header and only text.
  *
  * A write copies the audio, writes the tag again as version 2000 with a header and a footer, with
- * every item the edit leaves alone as it was, and copies an ID3v1 tag after it as it was.
+ * every item the edit leaves alone as it was, and copies an ID3v1 tag after it as it was. An MP3
+ * file can carry an APEv2 tag too, which mp3gain writes its ReplayGain values in, so
+ * {@see copyFrom()} takes the fields an edit replaces out of it, and players that read APEv2 first
+ * find no older value there.
  */
 final class ApeContainer implements MusicTagContainer
 {
@@ -58,9 +61,25 @@ final class ApeContainer implements MusicTagContainer
     #[\Override]
     public function write($in, int $size, $out, MusicTagFormat $format, MusicTagEdit $edit): ?string
     {
+        return $this->copyFrom($in, $size, $out, 0, $edit, true);
+    }
+
+    /**
+     * Copies the file from `$from` to its end with the edit made in its APEv2 tag. With `$adds` off
+     * the edit only takes items out, as an MP3 file's APEv2 tag needs when its own tags are written
+     * in ID3v2, and a tag left with no items is left out.
+     *
+     * @param resource $in
+     * @param resource $out
+     */
+    public function copyFrom($in, int $size, $out, int $from, MusicTagEdit $edit, bool $adds): ?string
+    {
         $tag = $this->tag($in, $size);
         if (is_string($tag)) {
             return $tag;
+        }
+        if ($tag['start'] < $from) {
+            return 'its APEv2 tag overlaps its other tags';
         }
         $items = '';
         $count = 0;
@@ -70,25 +89,27 @@ final class ApeContainer implements MusicTagContainer
                 continue;
             }
             $picture = $text ? null : self::picture($item);
-            if ($picture !== null && $edit->dropsPicture($picture)) {
+            if ($adds && $picture !== null && $edit->dropsPicture($picture)) {
                 continue;
             }
             $items .= pack('VV', strlen($item['value']), $item['flags']) . $item['key'] . "\x00" . $item['value'];
             $count++;
         }
-        foreach ($edit->set as $key => $value) {
-            $items .= pack('VV', strlen($value), 0) . $key . "\x00" . $value;
-            $count++;
-        }
-        if ($edit->cover !== null) {
-            $value = 'cover.' . ($edit->cover->mime === 'image/png' ? 'png' : 'jpg') . "\x00" . $edit->cover->bytes;
-            $items .= pack('VV', strlen($value), self::BINARY) . self::FRONT_COVER . "\x00" . $value;
-            $count++;
+        if ($adds) {
+            foreach ($edit->set as $key => $value) {
+                $items .= pack('VV', strlen($value), 0) . $key . "\x00" . $value;
+                $count++;
+            }
+            if ($edit->cover !== null) {
+                $value = 'cover.' . ($edit->cover->mime === 'image/png' ? 'png' : 'jpg') . "\x00" . $edit->cover->bytes;
+                $items .= pack('VV', strlen($value), self::BINARY) . self::FRONT_COVER . "\x00" . $value;
+                $count++;
+            }
         }
         $tagSize = strlen($items) + 32;
         $frame = static fn(int $flags): string => self::PREAMBLE . pack('VVVV', 2000, $tagSize, $count, $flags) . str_repeat("\x00", 8);
-        $bytes = $frame(self::HAS_HEADER | self::IS_HEADER) . $items . $frame(self::HAS_HEADER);
-        if (!Streams::copy($in, $out, 0, $tag['start']) || !Streams::write($out, $bytes)) {
+        $bytes = $count === 0 && !$adds ? '' : $frame(self::HAS_HEADER | self::IS_HEADER) . $items . $frame(self::HAS_HEADER);
+        if (!Streams::copy($in, $out, $from, $tag['start'] - $from) || !Streams::write($out, $bytes)) {
             return 'the new copy could not be written';
         }
 

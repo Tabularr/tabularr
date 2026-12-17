@@ -43,6 +43,25 @@ final class Id3Mp4ApeChunkTagsTest extends MusicTagFilesTestCase
         ], $out['frames']);
     }
 
+    public function testAnMp3LosesTheOldGainsOfItsApeTagAndKeepsItsOtherItems(): void
+    {
+        $ape = MusicFixtures::apeTag(['REPLAYGAIN_TRACK_GAIN' => '+3.00 dB', 'MP3GAIN_MINMAX' => '100,200']);
+        $path = $this->file('mp3gain.mp3', MusicFixtures::id3v23([['TIT2', "\x00Song"]]) . MusicFixtures::AUDIO . $ape . MusicFixtures::id3v1());
+
+        $bytes = $this->write($path, self::gains());
+
+        $out = MusicFixtures::readId3($bytes);
+        self::assertStringStartsWith(MusicFixtures::AUDIO . MusicFixtures::apeTag(['MP3GAIN_MINMAX' => '100,200']), $out['rest']);
+        self::assertStringEndsWith(MusicFixtures::id3v1(), $bytes);
+    }
+
+    public function testAnMp3ApeTagWithNothingLeftIsLeftOut(): void
+    {
+        $path = $this->file('only-gain.mp3', MusicFixtures::AUDIO . MusicFixtures::apeTag(['replaygain_track_gain' => '+3.00 dB']));
+
+        self::assertSame(MusicFixtures::AUDIO, MusicFixtures::readId3($this->write($path, self::gains()))['rest']);
+    }
+
     public function testAnMp3WithNoTagTakesAVersion23Tag(): void
     {
         $path = $this->file('bare.mp3', MusicFixtures::AUDIO);

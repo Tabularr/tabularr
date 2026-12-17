@@ -7,7 +7,9 @@ namespace App\MediaProcessing\MusicTags;
 /**
  * The tags of an MP3 or other MPEG audio file, which are the ID3v2 tag at its start. A write puts
  * the edited tag, or a new version 2.3 tag when the file has none, in front of the frames and copies
- * the rest of the file as it was, an ID3v1 or APEv2 tag at its end included.
+ * the rest of the file as it was, an ID3v1 tag at its end included. An APEv2 tag at the end, which
+ * mp3gain writes its ReplayGain values in, loses the fields the edit replaces and keeps the rest,
+ * so a player that reads APEv2 before ID3v2 finds no older value.
  */
 final class MpegContainer implements MusicTagContainer
 {
@@ -36,8 +38,10 @@ final class MpegContainer implements MusicTagContainer
         if (!Streams::write($out, $edited->bytes())) {
             return 'the new copy could not be written';
         }
+        // The fields the edit replaces leave an APEv2 tag at the end too, and nothing is added there.
+        $drops = new MusicTagEdit([], [...array_map('strval', array_keys($edit->set)), ...$edit->remove]);
 
-        return Streams::copy($in, $out, $tag[1], $size - $tag[1]) ? null : 'its audio could not be copied';
+        return (new ApeContainer())->copyFrom($in, $size, $out, $tag[1], $drops, false);
     }
 
     /**

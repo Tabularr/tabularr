@@ -43,7 +43,7 @@ An Opus file takes `R128_TRACK_GAIN` and `R128_ALBUM_GAIN` instead, the tags the
 2. It reads the tags of each file. With *Existing ReplayGain Tags* at *Skip*, a file that already has a track gain, and an album gain when *Write Album Gain* is on, is passed over without being measured.
 3. FFmpeg decodes the file and measures its loudness in steps of 0.4 seconds, leaving out silence, as the ITU-R BS.1770 standard that ReplayGain 2.0 uses asks. The gain is the difference between that loudness and *Target Loudness*, which is -18 LUFS.
 4. With *Write Album Gain* on, it measures every audio file of the album once and pools them, so the album gain is the loudness of the whole album, not an average of its songs.
-5. It writes a copy of the file with the new tags in the tags each format keeps: Vorbis comments in FLAC, Ogg, and Opus, ID3v2 frames in MP3, WAV, and AIFF, iTunes items in M4A, APEv2 items in WavPack, Monkey's Audio, Musepack, and TAK, and attributes in WMA. The audio is copied byte for byte, and every other tag stays as it was.
+5. It writes a copy of the file with the new tags in the tags each format keeps: Vorbis comments in FLAC, Ogg, and Opus, ID3v2 frames in MP3, WAV, and AIFF, iTunes items in M4A, APEv2 items in WavPack, Monkey's Audio, Musepack, and TAK, and attributes in WMA. The audio is copied byte for byte, and every other tag stays as it was. An MP3 file's APEv2 tag, where mp3gain wrote its gains, loses its old ReplayGain values, so a player that reads it first finds the new ones.
 6. It reads the copy back to check every tag is there, and the copy takes the file's place.
 
 ### Undo
