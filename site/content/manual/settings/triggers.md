@@ -1,7 +1,7 @@
 ---
 title: Triggers
 description: Triggers lists each web address another app calls to start a task, with the task and preset it runs and what its latest request did.
-order: 13
+order: 14
 where:
   - Settings → Triggers
 covers:

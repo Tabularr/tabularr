@@ -1,7 +1,7 @@
 ---
 title: Desktop
 description: Desktop holds what opening a file does, and the settings of the desktop app on the computer in front of you, such as which of your own programs it can open files with, what closing its window does, and which title bar the window has.
-order: 16
+order: 17
 where:
   - Settings → Desktop
 covers:

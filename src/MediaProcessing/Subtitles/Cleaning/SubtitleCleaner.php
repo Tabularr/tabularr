@@ -75,7 +75,7 @@ class SubtitleCleaner
         array $lineOverrides = [],
         array $cueEdits = [],
     ): Result {
-        $options ??= new SubtitleCleaningOptions();
+        $options = $this->withSavedStrings($options);
 
         $languageSkip = $this->languageSkipResult($subtitleFile, $options);
         if ($languageSkip !== null) {
@@ -170,7 +170,7 @@ class SubtitleCleaner
         array $lineOverrides = [],
         array $cueEdits = [],
     ): Result {
-        $options ??= new SubtitleCleaningOptions();
+        $options = $this->withSavedStrings($options);
 
         $languageSkip = $this->languageSkipResult($subtitleFile, $options);
         if ($languageSkip !== null) {
@@ -282,6 +282,15 @@ class SubtitleCleaner
         }
 
         return Result::success();
+    }
+
+    /**
+     * `$options` with the Strings to Keep and Strings to Remove saved on Settings, Subtitles joined
+     * before its own, which every clean reads, a run that lists its own strings included.
+     */
+    public function withSavedStrings(?SubtitleCleaningOptions $options): SubtitleCleaningOptions
+    {
+        return (new SavedCleaningStrings($this->config))->joinedWith($options);
     }
 
     /**

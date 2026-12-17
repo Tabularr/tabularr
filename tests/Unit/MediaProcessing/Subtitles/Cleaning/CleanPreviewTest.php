@@ -318,6 +318,35 @@ final class CleanPreviewTest extends TestCase
         self::assertStringContainsString('Another normal line.', $after, 'A blank string removes nothing.');
     }
 
+    /**
+     * The strings on Settings, Subtitles join the run's own lists, in every clean and in the
+     * preview alike, so a string saved there keeps or removes a cue whose run lists nothing.
+     */
+    public function testTheSavedStringsJoinTheRunsOwnLists(): void
+    {
+        [$preview, $cleaner] = $this->pipeline(saved: ["opensubtitles.org\n\n  \nwatching, mom", 'thanks for watching, ']);
+        $source = "1\n00:00:10,000 --> 00:00:11,000\nwww.opensubtitles.org\n\n"
+            . "2\n00:00:30,000 --> 00:00:32,000\nThanks for\nWATCHING, friends!\n\n"
+            . "3\n00:00:50,000 --> 00:00:51,000\nA normal dialogue line.\n\n"
+            . "4\n00:01:10,000 --> 00:01:11,000\nThanks for watching, Mom.\n\n"
+            . "5\n00:01:30,000 --> 00:01:31,000\nAnother normal line.\n\n";
+
+        $options = new SubtitleCleaningOptions(stringsToRemove: ['another normal']);
+        $result = $preview->fromText($source, 'Show.en.srt', $options);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([
+            ['protected', 1, 'The cue holds a string from Strings to Keep.'],
+            ['removed', 2, 'The cue holds a string from Strings to Remove.'],
+            ['protected', 4, 'The cue holds a string from Strings to Keep.'],
+            ['removed', 5, 'The cue holds a string from Strings to Remove.'],
+        ], array_map(static fn(array $change): array => [$change['kind'], $change['originalIndex'], $change['reason']], $result->getValue()['changes']));
+        $path = $this->createTemporaryDirectory('clean-saved-strings') . '/Show.en.srt';
+        file_put_contents($path, $source);
+        self::assertTrue($cleaner->cleanSubtitle(new SubtitleFile($path, new SubtitleCleanerFileData()), $options)->isSuccess());
+        self::assertSame($result->getValue()['afterText'], file_get_contents($path), 'The clean writes what the preview shows.');
+    }
+
     /** In an ASS file, a string matches the text a viewer reads, without the override tags. */
     public function testAStringMatchesAnAssCueWithoutItsOverrideTags(): void
     {
@@ -520,13 +549,21 @@ final class CleanPreviewTest extends TestCase
         self::assertTrue($result->isFailure());
     }
 
-    /** @return array{CleanPreview, SubtitleCleaner} */
-    private function pipeline(bool $dryRun = false): array
+    /**
+     * @param array{string, string}|null $saved what Settings, Subtitles holds in Strings to Keep and Strings to Remove
+     * @return array{CleanPreview, SubtitleCleaner}
+     */
+    private function pipeline(bool $dryRun = false, ?array $saved = null): array
     {
         $logger = self::createStub(LoggerInterface::class);
         $handler = self::createStub(ResultHandler::class);
         $config = self::createStub(Config::class);
         $config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
+        $config->method('settingString')->willReturnCallback(static fn(string $key): string => match ($key) {
+            'subtitles.strings_to_keep' => $saved[0] ?? '',
+            'subtitles.strings_to_remove' => $saved[1] ?? '',
+            default => '',
+        });
         $strings = new StringUtils($logger);
         $normalizer = new SubtitleTextNormalizer($logger);
         $reader = new SubtitleFileReader($logger, $normalizer);

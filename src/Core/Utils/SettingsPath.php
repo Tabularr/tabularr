@@ -36,6 +36,7 @@ enum SettingsPath: string
     case FileNaming = "Settings\u{00A0}→\u{00A0}File\u{00A0}Naming";
     case Trash = "Settings\u{00A0}→\u{00A0}Trash";
     case Tasks = "Settings\u{00A0}→\u{00A0}Tasks";
+    case Subtitles = "Settings\u{00A0}→\u{00A0}Subtitles";
     case TaskPresets = "Settings\u{00A0}→\u{00A0}Task\u{00A0}Presets";
     case ScriptTasks = "Settings\u{00A0}→\u{00A0}Script\u{00A0}Tasks";
     case Schedules = "Settings\u{00A0}→\u{00A0}Schedules";

@@ -1,7 +1,7 @@
 ---
 title: About
 description: About thanks the open source projects Tabularr is built on, credits the metadata sources, names the projects it learned from, and opens the license text of everything an install bundles.
-order: 27
+order: 28
 where:
   - Settings → About
 covers:

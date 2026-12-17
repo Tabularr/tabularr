@@ -2479,6 +2479,10 @@
             "label": "Settings → Status",
             "icon": "fa-circle-info"
         },
+        "Settings.Subtitles": {
+            "label": "Settings → Subtitles",
+            "icon": "fa-closed-captioning"
+        },
         "Settings.SystemSchedules": {
             "label": "Settings → System Schedules",
             "icon": "fa-calendar-check"
@@ -2592,6 +2596,9 @@
         },
         "Settings.Status": {
             "label": "Settings → Status"
+        },
+        "Settings.Subtitles": {
+            "label": "Settings → Subtitles"
         },
         "Settings.SystemSchedules": {
             "label": "Settings → System Schedules"

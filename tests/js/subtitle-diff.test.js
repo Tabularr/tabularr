@@ -7,10 +7,12 @@ import {installActionDelegation} from 'app/actions';
 import {postJson} from 'app/csrf';
 import {clearResults, NOTHING_TO_APPLY, paintStep, resetDiff, shownStepBoxes, STEP_DIFF_SCOPE} from 'app/subtitle-diff';
 import {diffState} from 'app/diff-view';
-import {beginStep, endStep, focusKey, setFocus, STEP_RENDER_EVENT, stepRequest} from 'app/subtitle-step-table';
+import {beginStep, endStep, focusKey, setFocus, STEP_RENDER_EVENT, stepOptions, stepRequest} from 'app/subtitle-step-table';
+import {toast} from 'app/toast';
 
 vi.mock('app/subtitle-step-player', () => ({showVideo: vi.fn()}));
 vi.mock('app/csrf', () => ({postJson: vi.fn()}));
+vi.mock('app/toast', () => ({toast: {success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn()}}));
 
 /**
  * One row of the diff: `same` rows carry their run.
@@ -372,6 +374,38 @@ describe('the diff of a step 2 preview', () => {
 
         expect(listener).toHaveBeenCalledTimes(1);
         expect(stepRequest().sources[0].line_overrides).toEqual({'id-0': 'keep'});
+        document.removeEventListener(STEP_RENDER_EVENT, listener);
+    });
+
+    it('saves Always Keep to Settings, Subtitles, says where, and asks for step 2 again with the step\'s options as they were', async () => {
+        const listener = vi.fn();
+        document.addEventListener(STEP_RENDER_EVENT, listener);
+        const root = drawStep();
+        root.querySelector('.diff-view__row[data-pos="0"] .diff-view__note').insertAdjacentHTML('beforeend',
+            '<button class="btn" data-action="subtitles.step-teach" data-list="strings_to_keep" data-text="Harbor Lights">Always Keep</button>');
+        vi.mocked(postJson).mockResolvedValue(/** @type {Response} */ ({ok: true, json: async () => ({ok: true, message: 'Added “Harbor Lights” to Strings to Keep on Settings → Subtitles.'})}));
+
+        /** @type {HTMLElement} */ (root.querySelector('[data-action="subtitles.step-teach"]')).click();
+
+        await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
+        expect(vi.mocked(postJson).mock.calls[0].slice(0, 2)).toEqual(['/settings/subtitles/add-string', {list: 'strings_to_keep', text: 'Harbor Lights'}]);
+        expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Added “Harbor Lights” to Strings to Keep on Settings → Subtitles.');
+        expect(stepOptions().strings_to_keep).toBeUndefined();
+        document.removeEventListener(STEP_RENDER_EVENT, listener);
+    });
+
+    it('says why Always Remove could not be saved and keeps the preview', async () => {
+        const listener = vi.fn();
+        document.addEventListener(STEP_RENDER_EVENT, listener);
+        const root = drawStep();
+        root.querySelector('.diff-view__row[data-pos="0"] .diff-view__note').insertAdjacentHTML('beforeend',
+            '<button class="btn" data-action="subtitles.step-teach" data-list="strings_to_remove" data-text="Visit our site">Always Remove</button>');
+        vi.mocked(postJson).mockResolvedValue(/** @type {Response} */ ({ok: false, json: async () => ({ok: false, message: 'Strings to Remove could not be saved.'})}));
+
+        /** @type {HTMLElement} */ (root.querySelector('[data-action="subtitles.step-teach"]')).click();
+
+        await vi.waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Strings to Remove could not be saved.'));
+        expect(listener).not.toHaveBeenCalled();
         document.removeEventListener(STEP_RENDER_EVENT, listener);
     });
 

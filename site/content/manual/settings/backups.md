@@ -1,7 +1,7 @@
 ---
 title: Backups
 description: Backups keeps copies of the database and puts one back, writes a list of every title and file to rebuild from, and moves your settings to another install as a settings file.
-order: 21
+order: 22
 where:
   - Settings → Backups
 covers:

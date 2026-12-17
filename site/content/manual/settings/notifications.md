@@ -1,7 +1,7 @@
 ---
 title: Notifications
 description: Notifications lists every place Tabularr sends its events to, such as Discord, ntfy, Apprise, a webhook, or a script, with the events each one takes and whether it was reached.
-order: 18
+order: 19
 where:
   - Settings → Notifications
 covers:

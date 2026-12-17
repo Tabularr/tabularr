@@ -1,7 +1,7 @@
 ---
 title: Schedules
 description: Schedules lists your own timed tasks, with when each runs next and last ran. Tabularr's own timed work is on System Schedules.
-order: 12
+order: 13
 where:
   - Settings → Schedules
 covers:

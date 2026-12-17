@@ -12,7 +12,7 @@ import {initAutomaticSettingFields} from "app/settings-automatic";
  */
 export function registerSettingsPageInitializers(settingsPageIds) {
     // Settings forms install document listeners even without a form, so their page list stays explicit.
-    ["general", "database", "backups", "task-config", "file-naming", "media-table-settings", "scanning", "tools", "events", "logs", "trash", "file-icons", "connections", "metadata", "developer", "security"]
+    ["general", "database", "backups", "task-config", "subtitles", "file-naming", "media-table-settings", "scanning", "tools", "events", "logs", "trash", "file-icons", "connections", "metadata", "developer", "security"]
         .forEach(function (p) {
             registerPageInit(p, initSettingsForms);
         });

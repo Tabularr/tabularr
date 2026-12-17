@@ -317,6 +317,28 @@ final readonly class SubtitleCleaningOptions
         return $kept;
     }
 
+    /**
+     * The same options with `$keep` and `$remove` before their own Strings to Keep and Strings to
+     * Remove, as {@see SavedCleaningStrings} joins the strings saved for every run.
+     *
+     * @param list<string> $keep
+     * @param list<string> $remove
+     */
+    public function withStringsBefore(array $keep, array $remove): self
+    {
+        return new self(
+            $this->purgeThreshold,
+            $this->adBlockGapSeconds,
+            $this->openingGraceSeconds,
+            $this->languages,
+            $this->corrections,
+            $this->disabledRegexCategories,
+            $this->removeAdvertisements,
+            [...$keep, ...$this->stringsToKeep],
+            [...$remove, ...$this->stringsToRemove],
+        );
+    }
+
     /** The same options with the language gate off, for a caller that has already applied it. */
     public function withoutLanguageGate(): self
     {

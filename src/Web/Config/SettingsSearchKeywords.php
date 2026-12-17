@@ -122,6 +122,10 @@ final class SettingsSearchKeywords
             'tasks.prune.enabled' => ['delete old tasks', 'cleanup task history', 'clean up results'],
             'history' => ['task log'],
         ],
+        'subtitles' => [
+            'subtitles.strings_to_keep' => ['always keep', 'whitelist', 'allow list', 'subtitle ads', 'clean subtitles'],
+            'subtitles.strings_to_remove' => ['always remove', 'blacklist', 'block list', 'subtitle ads', 'clean subtitles'],
+        ],
         'task-presets' => [
             'task-presets' => ['saved tasks', 'task templates'],
         ],

@@ -90,7 +90,7 @@ The *Clean* and *Fix* steps show each change, and you can take one back or make 
 
 - *Undo* on a change of *Fix*, such as a merge, a split, a wrap, a move, a retime, a rewrite, or a removal, leaves that one change out. The preview runs again without it, so you see what that does to the cues beside it, and the row shows *Undone* with *Redo* to bring the change back.
 - The pencil on a cue of the *After* side edits its text in place. It shows when you point at the row or move to it with the Tab key. Ctrl+Enter saves the text, and Esc cancels. The row then shows *Edited*, and neither a rerun with other options nor the run itself changes the cue again. *Undo* on it gives the cue back to the clean or the fix. A cue that a change made from several cues has no pencil, so undo the change first.
-- *Always Keep* on a cue *Clean* removes adds its text to *Strings to Keep* in the step's *Clean Options*, and *Always Remove* on a cue you removed adds it to *Strings to Remove*. The preview runs again with the string, and the button's tooltip names the text it adds.
+- *Always Keep* on a cue *Clean* removes adds its text to *Strings to Keep* on [Settings → Subtitles](../settings/subtitles.md), and *Always Remove* on a cue you removed adds it to *Strings to Remove* there, so every task that cleans subtitles keeps or removes such a cue in every run. The preview runs again with the string, and the button's tooltip names the text it adds.
 
 The run takes every one of these choices with the step's options. *Clear the Choices and Edits* in the *Clean* step takes them all back for the subtitle shown.
 

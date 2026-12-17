@@ -21,6 +21,7 @@ enum SettingsDestination: string
     case FileNaming = 'file-naming';
     case Trash = 'trash';
     case Tasks = 'tasks';
+    case Subtitles = 'subtitles';
     case TaskPresets = 'task-presets';
     case ScriptTasks = 'script-tasks';
     case Schedules = 'schedules';
@@ -64,6 +65,7 @@ enum SettingsDestination: string
             self::Metadata => Icon::MetadataPage,
             self::Tags => Icon::TitleTags,
             self::Tasks => Icon::Tasks,
+            self::Subtitles => Icon::TaskCategorySubtitles,
             self::TaskPresets => Icon::TaskPresetsPage,
             self::ScriptTasks => Icon::ScriptTasksPage,
             self::FileNaming => Icon::FileNamingPage,
@@ -92,7 +94,7 @@ enum SettingsDestination: string
         return match ($this) {
             self::Index, self::About => null,
             self::MediaTable, self::Libraries, self::Scanning, self::Connections, self::Metadata, self::Tags, self::FileNaming, self::Trash => SettingsSidebarGroup::MediaAndLibrary,
-            self::Tasks, self::TaskPresets, self::ScriptTasks, self::Schedules, self::Triggers => SettingsSidebarGroup::Tasks,
+            self::Tasks, self::Subtitles, self::TaskPresets, self::ScriptTasks, self::Schedules, self::Triggers => SettingsSidebarGroup::Tasks,
             self::General, self::Keyboard, self::Desktop, self::Security, self::Notifications, self::Tools, self::Database, self::Backups, self::SystemSchedules => SettingsSidebarGroup::System,
             self::Status, self::Events, self::Logs, self::Developer => SettingsSidebarGroup::Status,
         };

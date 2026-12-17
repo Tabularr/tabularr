@@ -13,6 +13,7 @@ use App\Config\Deployment\StartedWebServerSize;
 use App\Config\Deployment\WebServerSize;
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
+use App\Web\Config\SettingsDestination;
 use App\Config\SettingsStoreReader;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\MissingApiKeyText;
@@ -301,6 +302,17 @@ class SettingsController
         ]);
 
         return Response::html($html);
+    }
+
+    /** GET /settings/subtitles, the strings every clean of a subtitle keeps or removes. */
+    public function subtitlesSettings(Request $request): Response
+    {
+        $content = $this->viewRenderer->render('pages/settings/subtitles.php', [
+            'values' => $this->loadSettingsForPage(SettingsPage::Subtitles->keys()),
+            'defaults' => SettingsRegistry::definitions(),
+        ]);
+
+        return $this->settingsLayout('Subtitles', SettingsDestination::Subtitles->pageId(), $content);
     }
 
     public function fileNamingSettings(Request $request): Response

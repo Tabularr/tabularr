@@ -1,7 +1,7 @@
 ---
 title: Keyboard
 description: Keyboard lists every command that has a key, and gives any of them the key you want. A change saves at once.
-order: 15
+order: 16
 where:
   - Settings → Keyboard
 covers:

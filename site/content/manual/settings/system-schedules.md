@@ -1,7 +1,7 @@
 ---
 title: System Schedules
 description: System Schedules lists Tabularr's own timed work, such as scans, cleanups, and backups, with when each runs next.
-order: 22
+order: 23
 where:
   - Settings → System Schedules
 covers:

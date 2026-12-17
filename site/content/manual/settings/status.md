@@ -1,7 +1,7 @@
 ---
 title: Status
 description: Status lists what needs your attention now, where Tabularr keeps its data and how large it is, what Tabularr runs on, and whether a newer release is out.
-order: 23
+order: 24
 where:
   - Settings → Status
 covers:
