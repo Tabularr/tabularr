@@ -24,7 +24,6 @@ use App\Tasks\Execution\Support\StepStages;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tools\Provisioning\OcrModel;
-use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModelInstaller;
 use App\Tools\Provisioning\OcrModelSet;
 use App\Tools\Provisioning\ToolDownloadCatalog;

@@ -272,7 +272,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
                 $notes[] = $name . ' is tagged undetermined, so Tabularr does not know which language to read it in. Set Languages of Undetermined Subtitle Tracks reads its language.';
                 continue;
             }
-            $code = $this->languageUtils->normalizeToIso2($track->getLanguageTag()) ?? '';
+            $code = strtolower($this->languageUtils->normalizeToIso2($track->getLanguageTag()) ?? '');
             $language = $code === '' ? $track->getLanguageTag() : $this->languageUtils->displayName($code);
             if ($chosen !== [] && !$this->languageMatcher->matches($code, $chosen)) {
                 $notes[] = $name . ' is in ' . $language . ', which Track Languages to Convert leaves out.';
