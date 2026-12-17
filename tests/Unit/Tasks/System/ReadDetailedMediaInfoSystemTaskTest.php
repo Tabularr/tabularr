@@ -57,7 +57,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         $summary = $result->getValue();
         self::assertInstanceOf(TaskRunSummary::class, $summary);
         self::assertSame([3, 3, 0], [$summary->total, $summary->changed, $summary->failed]);
-        self::assertSame('Detailed MediaInfo read for 3 files: 3 read, 0 failed, and 0 left as they are.', $result->getMessage());
+        self::assertSame('3 files read.', $result->getMessage());
     }
 
     public function testTheBackgroundReadEndsWhenALibraryScanBecomesActive(): void
@@ -66,7 +66,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([31], $this->read);
-        self::assertSame('Paused for a library scan after 1 of 3 files: 1 read, 0 failed, and 0 left as they are. The next run goes on after the scan.', $result->getMessage());
+        self::assertSame('Paused for a library scan. The next run goes on after the scan. 1 file read.', $result->getMessage());
         $paused = $result->getValue();
         self::assertInstanceOf(TaskRunSummary::class, $paused);
         self::assertSame($result->getMessage(), $paused->terminalMessage(), 'The last line of the run on the Tasks page is the sentence of the task, which says the run paused and how far it got.');
@@ -108,7 +108,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         self::assertInstanceOf(TaskRunSummary::class, $summary);
         self::assertSame([3, 2, 0], [$summary->total, $summary->changed, $summary->failed]);
         self::assertSame('completed', $summary->terminalStatus());
-        self::assertSame('Detailed MediaInfo read for 3 files: 2 read, 0 failed, and 1 left as they are.', $result->getMessage());
+        self::assertSame('One was left as it was. 2 of 3 files read.', $result->getMessage());
     }
 
     /**
@@ -128,8 +128,8 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         self::assertInstanceOf(TaskRunSummary::class, $summary);
         self::assertSame([4, 2, 0, 'completed'], [$summary->total, $summary->changed, $summary->failed, $summary->terminalStatus()]);
         self::assertSame(
-            'Detailed MediaInfo read for 4 files: 2 read, 0 failed, and 2 left as they are. '
-            . '/media/Films stopped answering for 2 minutes, so the 2 files under it were left for the next run.',
+            '2 were left as they were. '
+            . '/media/Films stopped answering for 2 minutes, so the 2 files under it were left for the next run. 2 of 4 files read.',
             $result->getMessage(),
         );
         self::assertSame([['/media/Films', SettingsRegistry::SCAN_SILENT_FOLDER_LIMIT_SECONDS]], $this->recorded, 'The share it gave up is recorded as silent for every process.');
@@ -161,7 +161,6 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame($ids, $this->read);
         self::assertSame([SettingsRegistry::READ_DETAILED_MEDIAINFO_ROW_BATCH, 5], $this->batches);
-        self::assertContains('Read 1 of 205 files, measuring with 2 reads at once.', $this->lines);
         self::assertContains('Read 205 of 205 files, measuring with 2 reads at once.', $this->lines);
     }
 
