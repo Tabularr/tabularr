@@ -64,6 +64,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — Add Stereo AAC Track and Add AC3 Track from DTS or TrueHD add a track that more
+  players and sound systems play.** Add Stereo AAC Track adds a stereo AAC track made from a video's
+  main audio track, for TVs, phones, and browsers that cannot play the main track's format or
+  channels, and Add AC3 Track from DTS or TrueHD adds an AC3 track made from a main DTS or TrueHD
+  track, for TVs and soundbars that cannot pass those formats to the speakers. Every other track is
+  kept as it is, a file that already has such a track keeps its tracks, and Choose New Tracks on a
+  file that waits in Staged Files runs the task again with the source tracks you check.
+- **Processing — Mark Commentary Tracks sets the commentary flag on commentary audio tracks.** A track
+  whose title names a commentary, such as "Director's Commentary", is marked, so a player never picks
+  it as the main audio. The Default track, the only audio track, and a title such as "No
+  Commentary" are left and listed with the reason.
+- **Processing — Set Languages of Undetermined Audio Tracks gives an undetermined track the title's
+  original language when Sonarr or Radarr confirms it.** Every other undetermined track is listed with
+  the language Tabularr found and why it was left, and Set Unconfirmed Languages, after a dry run,
+  sets a language nothing confirms.
+
 - **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in
   Staged Files.** Keep Tracks, in the row's Outputs of Remove Audio Tracks, Remove Subtitle Tracks,
   Remove Audio in Other Languages, and Remove Subtitles in Other Languages, lists each track the task

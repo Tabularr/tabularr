@@ -2872,7 +2872,7 @@ not added, and the task takes the listed one.
 | List | Lists the files the library holds or held, from its history, without judging them |
 | Lock | Holds a value on a media server against its refresh |
 | Look for | Asks a service and a media server to read a title again, so a choice they now offer shows |
-| Mark | Records a person's decision on what a page of Tabularr lists for review |
+| Mark | Records what something is: a person's decision on what a page of Tabularr lists for review, or a track's role, such as commentary, in its file |
 | Measure | Records the sizes of folders |
 | Move | Moves files into another folder or the trash |
 | Optimize | Compacts the databases |
@@ -2890,7 +2890,7 @@ not added, and the task takes the listed one.
 | Restore | Puts a saved copy or state back |
 | Retime | Moves or stretches subtitle cues in time |
 | Save | Writes state to a file the app reads back |
-| Set | Sets a value on a media server or a media manager |
+| Set | Sets a value on a media server, a media manager, or a file's tracks |
 | Shorten | Shortens names |
 | Show | Shows a value for every file, without judging it |
 | Split | Splits one file into several |

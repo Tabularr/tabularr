@@ -164,7 +164,11 @@
         "54e25720": "Compress Update Backups",
         "a37d48ec": "Rebuild File Added Dates",
         "a858a242": "Save Posters",
-        "364c2758": "Edit Subtitle Files"
+        "364c2758": "Edit Subtitle Files",
+        "ee4009d0": "Add Stereo AAC Track",
+        "a0c5135a": "Add AC3 Track from DTS or TrueHD",
+        "1bc47f76": "Mark Commentary Tracks",
+        "cf3a9da4": "Set Languages of Undetermined Audio Tracks"
     },
     "retired": [
         "3cde026f",

@@ -18,6 +18,8 @@ final class StagedAdjustmentDeclarationTest extends TestCase
 {
     /** Each task that stages its output, with the kind of adjustment it offers. */
     private const array KINDS = [
+        'Add AC3 Track from DTS or TrueHD'          => StagedAdjustmentKind::ChooseItems,
+        'Add Stereo AAC Track'                      => StagedAdjustmentKind::ChooseItems,
         'Clean Embedded Subtitles'                  => StagedAdjustmentKind::OpenEditor,
         'Convert Embedded ASS to SRT'               => StagedAdjustmentKind::None,
         'Convert Embedded VTT to SRT'               => StagedAdjustmentKind::None,

@@ -30,7 +30,11 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
 {
     /** The keys of the tasks that read or rewrite the tracks of a video, and nothing else. */
     private const array VIDEO_ONLY = [
+        'a0c5135a' => 'Add AC3 Track from DTS or TrueHD',
         'e14e526a' => 'Add Blank Forced Subtitle Tracks',
+        'ee4009d0' => 'Add Stereo AAC Track',
+        '1bc47f76' => 'Mark Commentary Tracks',
+        'cf3a9da4' => 'Set Languages of Undetermined Audio Tracks',
         '5184af5c' => 'Add Release Group Tags',
         'ae01d58d' => 'Add Streaming Service Tags',
         'f87fd7d4' => 'Check Browser Stream Skips',

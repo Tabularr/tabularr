@@ -1647,6 +1647,11 @@
             "description": "Lists subtitles whose text reads as a different language from their tag.",
             "icon": "fa-language"
         },
+        "1bc47f76": {
+            "label": "Mark Commentary Tracks",
+            "description": "The commentary flag is set on audio tracks whose title says they are a commentary, so a player never picks one as the main audio, in MKV, MP4, and M4V files.",
+            "icon": "fa-microphone-lines"
+        },
         "1d5e6e3f": {
             "label": "Set Audio Languages in Media Manager",
             "description": "The audio languages Sonarr or Radarr lists for each file are set to the ones MediaInfo reads.",
@@ -1987,6 +1992,11 @@
             "description": "TVDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TVDB connection is enabled.",
             "icon": "fa-tv"
         },
+        "a0c5135a": {
+            "label": "Add AC3 Track from DTS or TrueHD",
+            "description": "An AC3 track made from the main DTS or TrueHD track is added beside it, because many TVs and soundbars cannot pass DTS or TrueHD to the speakers. MKV, MP4, M4V, and MOV files keep their container.",
+            "icon": "fa-volume-high"
+        },
         "a3596770": {
             "label": "Read Missing MediaInfo",
             "description": "MediaInfo is read for live files that have none or changed since their last read. No file discovery runs.",
@@ -2147,6 +2157,11 @@
             "description": "Lists files with an audio or subtitle track that runs past the video by more than the tolerance.",
             "icon": "fa-hourglass-end"
         },
+        "cf3a9da4": {
+            "label": "Set Languages of Undetermined Audio Tracks",
+            "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.",
+            "icon": "fa-earth-americas"
+        },
         "cff71ed8": {
             "label": "Rename Files in Media Manager",
             "description": "Files are renamed to the names Sonarr or Radarr suggests, and the subtitles and other sidecars beside them follow.",
@@ -2256,6 +2271,11 @@
             "label": "Rename Files",
             "description": "Selected files are renamed in place.",
             "icon": "fa-i-cursor"
+        },
+        "ee4009d0": {
+            "label": "Add Stereo AAC Track",
+            "description": "A stereo AAC track made from the main audio track is added beside it, for TVs, phones, and browsers that cannot play the main track's format or channels. MKV, MP4, M4V, and MOV files keep their container.",
+            "icon": "fa-headphones"
         },
         "ee46c31f": {
             "label": "Find Unrecorded Trash Files",
@@ -4090,6 +4110,7 @@
         "Open tag settings in Radarr"
     ],
     "built_names": [
+        "Keep This New track",
         "Keep This Track",
         "Keep This Part",
         "Play Around the Cut",

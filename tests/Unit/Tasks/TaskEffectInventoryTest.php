@@ -34,7 +34,11 @@ final class TaskEffectInventoryTest extends TestCase
         'CheckVideoTruncation'            => 'report-only',
         'CleanEmbeddedSubtitles'          => 'modifies',
         'CleanSubtitleFiles'              => 'modifies',
+        'AddAc3TrackFromDtsOrTrueHd'      => 'modifies',
+        'AddStereoAacTrack'               => 'modifies',
         'CleanTrackTitles'                => 'modifies',
+        'MarkCommentaryTracks'            => 'modifies',
+        'SetUndeterminedAudioLanguages'   => 'modifies',
         'ConvertAssToSrt'                 => 'modifies',
         'ConvertSubtitles'                => 'modifies',
         'ConvertToMkv'                    => 'modifies',
@@ -115,7 +119,7 @@ final class TaskEffectInventoryTest extends TestCase
     ];
 
     /** The tasks that re-encode audio or video. */
-    private const array LOSSY = ['FixAudioDelay', 'FixIncompatibleAac'];
+    private const array LOSSY = ['AddAc3TrackFromDtsOrTrueHd', 'AddStereoAacTrack', 'FixAudioDelay', 'FixIncompatibleAac'];
 
     /** The calls that change a file where it stands without trashing a copy. */
     private const string IN_PLACE_EDIT = '/\bMkvPropEditProcessor\b|->renameInPlace\(/';
@@ -189,7 +193,7 @@ final class TaskEffectInventoryTest extends TestCase
         sort($declared);
         sort($recording);
 
-        self::assertSame(['CleanTrackTitles', 'EditTracks'], $recording, 'the scan must find the tasks that record a track revert');
+        self::assertSame(['CleanTrackTitles', 'EditTracks', 'MarkCommentaryTracks', 'SetUndeterminedAudioLanguages'], $recording, 'the scan must find the tasks that record a track revert');
         self::assertSame($recording, $declared, 'fileHistoryRestores says Restore in File History writes the in-place edits of a run back, which it does for the tasks that record their track properties.');
     }
 

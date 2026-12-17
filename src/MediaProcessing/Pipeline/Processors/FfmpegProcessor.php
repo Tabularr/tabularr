@@ -26,7 +26,9 @@ use App\Core\Utils\TempPathProvider;
 use App\MediaInfo\Worker\MediaFileReferences;
 use App\MediaProcessing\Metadata\Analyzers\SubtitleContainerAnalyzer;
 use App\MediaProcessing\Pipeline\Contracts\RemuxProcessorInterface;
+use App\MediaProcessing\Pipeline\Models\AddedAudioTrack;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackTitles;
@@ -449,6 +451,120 @@ class FfmpegProcessor implements RemuxProcessorInterface
         }
 
         return Result::success('AAC 6-channel layout fix is complete.');
+    }
+
+    /**
+     * Writes the file again with `$added` after its own audio tracks, each encoded from one of
+     * them, and every other stream copied as it is, in the file's own container. The output
+     * waits at the temp path {@see getTempFile()} names, and the caller installs it with
+     * {@see finalize()} once it has checked it.
+     *
+     * @param int $audioCount how many audio tracks the file holds
+     * @param list<AddedAudioTrack> $added
+     * @return Result<null>
+     */
+    public function addAudioTracks(TaskRunFile $taskRunFile, int $audioCount, array $added): Result
+    {
+        if ($added === []) {
+            return Result::noOp('No audio track to add.', LogLevel::Debug);
+        }
+        $tempResult = $this->claimTempFile($taskRunFile, null);
+        if ($tempResult->isFailure()) {
+            return $tempResult;
+        }
+        if ($this->isDryRun) {
+            return Result::dryRunNoOp('Dry run: would add the audio tracks.');
+        }
+
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-y', '-i', $taskRunFile->getRealPath())
+            ->withAll(self::addedAudioArguments($audioCount, $added))
+            ->withWhen($this->isMp4FamilyContainer($this->tempExtension()) || $this->tempExtension() === 'mov', '-movflags', '+faststart')
+            ->with($this->tempFile);
+        // An MP4 keeps each copied track's title through Mp4StreamCopy, which reads the maps and
+        // would give a new track its source's title, so the new tracks' titles are said again after it.
+        $prepared = $this->streamCopy->prepare($command, $taskRunFile->getRealPath(), $this->tempExtension())->log($this->resultHandler, __METHOD__);
+        if ($prepared->isFailure()) {
+            return $prepared;
+        }
+        $titles = [];
+        foreach (array_values($added) as $offset => $track) {
+            array_push($titles, '-metadata:s:a:' . ($audioCount + $offset), 'title=' . $track->title);
+        }
+        $command = FfmpegStreamMap::withOutputOptions($prepared->getValue(), $titles);
+        $this->logger->verbose(['FFmpeg Add Audio Command' => CommandRedactor::redact($command->render())]);
+
+        $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
+        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
+            if ($interrupted) {
+                $this->cleanup();
+            }
+            return Result::commandFailure('Adding the audio tracks failed: ' . $execResult->getMessage());
+        }
+        $unread = $this->unreadSource();
+        if ($unread !== null) {
+            return $unread;
+        }
+        $problem = ProducedFile::problem($this->tempFile, 'Output file was not created or is empty.');
+        if ($problem !== null) {
+            return Result::fileSystemFailure($problem);
+        }
+
+        return Result::success('The audio tracks are added.');
+    }
+
+    /**
+     * The FFmpeg arguments between the input and the output that copy every stream and add
+     * `$added` after the file's own audio tracks. It is pure.
+     *
+     * Each new track takes no metadata from its source, so it carries no copy of the source's
+     * title or of the statistics mkvmerge wrote for it, and takes only the language and the title
+     * given here. It is not a Default track unless it is asked to be, and then no other audio
+     * track stays one.
+     *
+     * @param list<AddedAudioTrack> $added
+     * @return list<string>
+     */
+    public static function addedAudioArguments(int $audioCount, array $added): array
+    {
+        $arguments = ['-map', '0:v?', '-map', '0:a?'];
+        foreach ($added as $track) {
+            array_push($arguments, '-map', '0:a:' . $track->sourceAudioIndex);
+        }
+        // The attachments too, so an MKV keeps the fonts its ASS subtitles draw with.
+        array_push($arguments, '-map', '0:s?', '-map', '0:d?', '-map', '0:t?', '-c', 'copy');
+        $makesDefault = array_any($added, static fn(AddedAudioTrack $track): bool => $track->isDefault);
+        for ($index = 0; $makesDefault && $index < $audioCount; $index++) {
+            array_push($arguments, '-disposition:a:' . $index, '-default');
+        }
+        foreach (array_values($added) as $offset => $track) {
+            $output = $audioCount + $offset;
+            array_push(
+                $arguments,
+                '-map_metadata:s:a:' . $output, '-1',
+                '-c:a:' . $output, $track->encoder,
+                '-b:a:' . $output, $track->bitrateKbps . 'k',
+                '-ac:a:' . $output, (string) $track->channels,
+            );
+            if ($track->filter !== '') {
+                array_push($arguments, '-filter:a:' . $output, $track->filter);
+            }
+            if ($track->sampleRate > 0) {
+                array_push($arguments, '-ar:a:' . $output, (string) $track->sampleRate);
+            }
+            if ($track->language !== '') {
+                array_push($arguments, '-metadata:s:a:' . $output, 'language=' . $track->language);
+            }
+            array_push(
+                $arguments,
+                '-metadata:s:a:' . $output, 'title=' . $track->title,
+                '-disposition:a:' . $output, $track->isDefault ? 'default' : '0',
+            );
+        }
+        array_push($arguments, '-max_muxing_queue_size', '9999');
+
+        return $arguments;
     }
 
     /** @return Result<string> */

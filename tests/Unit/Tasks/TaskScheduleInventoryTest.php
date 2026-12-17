@@ -26,7 +26,11 @@ final class TaskScheduleInventoryTest extends TestCase
     /** Each task's answer, keyed by its label. */
     private const array ANSWERS = [
         'Accept Staged Output'                         => Schedulable::NeedsAPlan,
+        'Add AC3 Track from DTS or TrueHD'             => Schedulable::Yes,
         'Add Blank Forced Subtitle Tracks'             => Schedulable::Yes,
+        'Add Stereo AAC Track'                         => Schedulable::Yes,
+        'Mark Commentary Tracks'                       => Schedulable::Yes,
+        'Set Languages of Undetermined Audio Tracks'   => Schedulable::Yes,
         'Add Release Group Tags'                       => Schedulable::Yes,
         'Add Streaming Service Tags'                   => Schedulable::Yes,
         'Add Titles Back to Media Manager'             => Schedulable::UndoesAChoice,
