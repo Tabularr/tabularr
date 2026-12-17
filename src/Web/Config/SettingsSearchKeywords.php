@@ -190,7 +190,7 @@ final class SettingsSearchKeywords
             'tools.mkvmerge_path' => ['mkvtoolnix'],
             'tools.mkvextract_path' => ['mkvtoolnix'],
             'tools.mkvpropedit_path' => ['mkvtoolnix'],
-            'tools.dovi_tool_path' => ['dolby vision', 'dovi'],
+            'tools.dovi_tool_path' => ['dolby vision'],
             'external-tools' => ['installed tools', 'missing tools', 'tool version'],
         ],
         'database' => [

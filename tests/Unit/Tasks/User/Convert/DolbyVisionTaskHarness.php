@@ -82,7 +82,10 @@ abstract class DolbyVisionTaskHarness extends TestCase
         return $installer;
     }
 
-    /** @param Result<\App\MediaProcessing\DolbyVision\RewrittenVideo>|null $remove */
+    /**
+     * @param Result<\App\MediaProcessing\DolbyVision\RewrittenVideo>|null $convert
+     * @param Result<\App\MediaProcessing\DolbyVision\RewrittenVideo>|null $remove
+     */
     protected function rewriter(?Result $convert = null, ?Result $remove = null, bool $fullLayer = false, bool $av1Filter = true): DolbyVisionRewriter
     {
         $rewriter = self::createStub(DolbyVisionRewriter::class);
