@@ -34,6 +34,8 @@ use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\OutputFile;
+use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
@@ -248,7 +250,8 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
             return Result::fileSystemFailure('Could not write the edited subtitle')->withCause($written);
         }
 
-        return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->report($report)->build());
+        // The library records no waiting file, so it is declared as a file it does not track.
+        return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->withOutput(new OutputFile($realPath, OutputKind::AddUntracked))->report($report)->build());
     }
 
     /**
