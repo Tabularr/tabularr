@@ -290,6 +290,12 @@ final class SiteTaskBlocksTest extends TestCase
         $data['skips']['hidden']['when'] = 'Changed.';
         self::assertSame(['task:aaaa0001', 'task:aaaa0002', 'task:aaaa0003'], (new TaskCatalog($data))->changedIds($before));
 
+        // The run options are one map that every task reads by key, so the same options in
+        // another order change no task, as a new task that declares one first would order them.
+        $reordered = $before->toArray();
+        $reordered['run_options'] = array_reverse($reordered['run_options'], true);
+        self::assertSame([], (new TaskCatalog($reordered))->changedIds($before));
+
         self::assertSame(['task:aaaa0001'], $before->idsOfClassFiles(['src/Split.php', 'src/Unrelated.php']));
     }
 

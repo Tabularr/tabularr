@@ -68,6 +68,7 @@ These tasks have a measure of their own:
 - {task:5819ec84}: a join waits when one part is a fifth of the longest part or shorter, because such a part may be a sample or an extra.
 - {task:0add3a7e}: a fixed file waits when only one of mkvmerge and MediaInfo reads the delay of an audio track.
 - {task:e40c0c9c}: a new MP4 waits when it leaves out a subtitle it cannot hold, or keeps the words of an ASS or SSA subtitle without its styling.
+- {task:ee4009d0} and {task:a0c5135a}: a file with a new track waits when no audio track is marked Default and more than one track could have been the main one, because the first is then only a guess.
 
 Every other task installs every new file under *Wait When Unsure*.
 
@@ -121,10 +122,11 @@ A task that offers a way to adjust its output shows a button for it in a row's *
 |---|---|---|
 | *Adjust Cuts* | {task:0dd0c39e} | Opens a timeline of the original where you move, add, or remove the cuts and run the split again with them, as [its page](../manage-tasks/split-multi-episode-files.md#adjust-the-cuts) explains |
 | *Keep Tracks* | {task:57ce6efd}, {task:8ee24614}, {task:3bb18fdb}, {task:5cf91dee} | Lists the tracks the task removed, each with the reason, and runs the task again keeping each track you check |
+| *Choose New Tracks* | {task:ee4009d0}, {task:a0c5135a} | Lists a new track for each audio track the task could make one from, the ones it added checked, and runs the task again adding each new track you check. Keeping none is the original, which *Reject* keeps |
 | *Choose Parts* | {task:5819ec84} | Lists the parts in the order they were joined, and runs the join again with the parts you check, in the order you set with the arrows. The first part stays first, because the joined file takes its place |
 | *Open in Edit Subtitles* | {task:d306d14d}, {task:dca621c0}, {task:2b024fe0}, {task:e4fe9391}, {task:b3fc5052} | Opens [Edit Subtitles](../media-table/edit-subtitles.md) on the original, on the task's own step with the options of the run, where you change an option or a cue's choice and apply it |
 
-Each of them runs the task again and replaces the output that waits here as *Run Again with Other Options* does, so a run that fails, is stopped, or skips the file leaves it as it was. *Keep Tracks* and *Choose Parts* ask beside *Apply* whether the new output waits here or is installed at once, and *Open in Edit Subtitles* keeps the new output here. *Changes* on a row of a track removal lists each track the task removed with *Keep This Track*, which opens *Keep Tracks* with that track checked.
+Each of them runs the task again and replaces the output that waits here as *Run Again with Other Options* does, so a run that fails, is stopped, or skips the file leaves it as it was. *Keep Tracks*, *Choose New Tracks*, and *Choose Parts* ask beside *Apply* whether the new output waits here or is installed at once, and *Open in Edit Subtitles* keeps the new output here. *Changes* on a row of a track removal lists each track the task removed with *Keep This Track*, which opens *Keep Tracks* with that track checked.
 
 ## Accept
 
