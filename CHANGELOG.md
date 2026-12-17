@@ -757,6 +757,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** PHP 8.6.1 and FrankenPHP 1.14.2,
+  both released on December 17, 2026, fix 15 vulnerabilities in PHP and 13 in FrankenPHP, and Go
+  1.27.5, which builds them, fixes 2 in its web server. Two of PHP's reach Tabularr: a web server
+  worker could crash while pages load scripts the server has not compiled yet, as right after an
+  update, and on a Linux or macOS system set to a Chinese or Japanese legacy character set, a file
+  name made for it could break the quoting of one command Tabularr runs. The hub that updates open
+  pages is Mercure 1.1.9.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could

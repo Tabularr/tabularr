@@ -124,8 +124,15 @@ final class PinnedRuntimeDownloadTest extends TestCase
         }
         // The downloaders are replaced, so both addresses are named and neither is asked.
         $mac = $this->runMac(['curl() { return 6; }', 'export -f curl']);
-        self::assertSame(!isset($pin['macos']['build']), str_contains($mac['text'], 'https://github.com/php/frankenphp/releases/download/v' . $pin['version'] . '/frankenphp-mac-arm64 could not be read'));
-        self::assertMatchesRegularExpression('~https://github\.com/tabularr/tabularr/releases/download/v\d+\.\d+\.\d+(-[a-z]+)?/' . preg_quote($pin['macos']['published_as'], '~') . ' could not be read~', $mac['text']);
+        // A pin that waits for GitHub's macOS build names no file, and the fetch says why and asks nobody.
+        if (isset($pin['macos']['pending'])) {
+            self::assertIsString($pin['macos']['pending']);
+            self::assertStringContainsString('deploy/frankenphp.json pins no macOS runtime for FrankenPHP ' . $pin['version'] . ' yet. ' . $pin['macos']['pending'], $mac['text']);
+            self::assertStringNotContainsString('could not be read', $mac['text']);
+        } else {
+            self::assertSame(!isset($pin['macos']['build']), str_contains($mac['text'], 'https://github.com/php/frankenphp/releases/download/v' . $pin['version'] . '/frankenphp-mac-arm64 could not be read'));
+            self::assertMatchesRegularExpression('~https://github\.com/tabularr/tabularr/releases/download/v\d+\.\d+\.\d+(-[a-z]+)?/' . preg_quote($pin['macos']['published_as'], '~') . ' could not be read~', $mac['text']);
+        }
 
         if (PHP_OS_FAMILY === 'Windows') {
             $windows = $this->runWindows('function Invoke-WebRequest { throw "off" }');

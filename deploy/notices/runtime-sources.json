@@ -1,43 +1,43 @@
 {
-    "frankenphp": "1.14.1",
-    "php": "8.6.0",
+    "frankenphp": "1.14.2",
+    "php": "8.6.1",
     "archive": {
-        "name": "frankenphp-1.14.1-windows-sources.tar",
-        "sha256": "0af9acb005bfd504ba3995daca76f0ab09390e6f9a9234698cf6e8946a5dbfc6"
+        "name": "frankenphp-1.14.2-windows-sources.tar",
+        "sha256": "65a4f150c9bbc17ca1381e04938bf62b362d3f404159d95a442afee7f0ee3ce2"
     },
     "sources": [
         {
-            "file": "frankenphp-1.14.1.tar.gz",
+            "file": "frankenphp-1.14.2.tar.gz",
             "name": "FrankenPHP",
-            "version": "1.14.1",
+            "version": "1.14.2",
             "license": "MIT",
             "linked_by": [
                 "windows"
             ],
-            "url": "https://github.com/php/frankenphp/archive/5254154b4d361a40eb8ba938d7989e53b54fd1b7.tar.gz",
-            "sha256": "f70a1e2a68b50bd9787e76d20bd40377a10348decd873c880a4f1ed945682364"
+            "url": "https://github.com/php/frankenphp/archive/8a98937b7884166142b1afa02639fc14145cc34e.tar.gz",
+            "sha256": "dcd50aa993dc6e5297f2273fa1ef5d74cb2cd60e83ca6d992bd13c81ec489895"
         },
         {
-            "file": "php-8.6.0.tar.xz",
+            "file": "php-8.6.1.tar.xz",
             "name": "PHP, with libmbfl and libbcmath",
-            "version": "8.6.0",
+            "version": "8.6.1",
             "license": "PHP-3.01, with libmbfl under LGPL-2.1-only and libbcmath under LGPL-2.1-or-later",
             "linked_by": [
                 "windows"
             ],
-            "url": "https://www.php.net/distributions/php-8.6.0.tar.xz",
-            "sha256": "5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087"
+            "url": "https://www.php.net/distributions/php-8.6.1.tar.xz",
+            "sha256": "0f10e14e6ba8727db99623ec63f71db63f7057bb64553b6da5b6332673cb95dd"
         },
         {
-            "file": "libiconv-1.19-1-winlibs.tar.gz",
+            "file": "libiconv-1.19.1-winlibs.tar.gz",
             "name": "GNU libiconv",
-            "version": "1.19-1",
+            "version": "1.19.1",
             "license": "LGPL-2.1-or-later",
             "linked_by": [
                 "windows"
             ],
-            "url": "https://github.com/winlibs/libiconv/archive/accac417318a3eef7402685a268cab8037e62ba1.tar.gz",
-            "sha256": "431cc47e65488b929bdeb3688b773209eeb9dfd39584b4eb21fb39172398b839"
+            "url": "https://github.com/winlibs/libiconv/archive/b2633f4be429132608522c2d958eb47fef7b60ad.tar.gz",
+            "sha256": "ad6d4641256718aaee2ef14c3cc7eaab0e1c05bc5f65f88c583ac784f89c9d3b"
         },
         {
             "file": "libheif-1.23.7-winlibs.tar.gz",
@@ -62,20 +62,20 @@
             "sha256": "9867d0197491f8d23e30da46b6d81384b361b321e4bb75e86f185a1ff3838b7a"
         },
         {
-            "file": "glib-2.90.1-winlibs.tar.gz",
+            "file": "glib-2.90.2-1-winlibs.tar.gz",
             "name": "GLib",
-            "version": "2.90.1",
+            "version": "2.90.2-1",
             "license": "LGPL-2.1-or-later",
             "linked_by": [
                 "windows"
             ],
-            "url": "https://github.com/winlibs/glib/archive/3d33aa2203f1686cb7ff8ff63c707855c019b5b1.tar.gz",
-            "sha256": "61234c11001b3bf8519b452253b7196866cd6f15ab51e58ce6167dd7cc92ea9a"
+            "url": "https://github.com/winlibs/glib/archive/a7fcdb195694b7dd881430059945f790fdce7dc8.tar.gz",
+            "sha256": "27280c3215fc22d5b0788a047220e3e693c3066b057759a3c2e3e5686a0d0380"
         },
         {
-            "file": "enchant-2.8.21-1-winlibs.tar.gz",
+            "file": "enchant-2.8.21-3-winlibs.tar.gz",
             "name": "Enchant, with Hunspell",
-            "version": "2.8.21-1",
+            "version": "2.8.21-3",
             "license": "LGPL-2.1-or-later, with Hunspell under MPL-1.1 OR GPL-2.0-or-later OR LGPL-2.1-or-later",
             "linked_by": [
                 "windows"

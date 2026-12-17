@@ -77,13 +77,15 @@ def main(arguments):
     run("php", "deploy/macos/check-runtime.php", "--binary=%s" % binary)
 
     pin = json.loads(PIN.read_text(encoding="utf-8"))
-    before = pin["macos"]["sha256"]
+    # A pin that waits for GitHub's macOS build holds `pending` in place of a SHA-256, and the
+    # signature test holds the word pending for it.
+    before = "'%s'" % pin["macos"].get("sha256", "pending")
     pin["macos"] = pinned(pin, binary, sources)
     PIN.write_bytes((json.dumps(pin, indent=4) + "\n").encode())
     test = SIGNATURE_TEST.read_bytes().decode()
     if test.count(before) != 1:
         refuse("%s does not hold the SHA-256 the pin had once" % SIGNATURE_TEST)
-    SIGNATURE_TEST.write_bytes(test.replace(before, pin["macos"]["sha256"]).encode())
+    SIGNATURE_TEST.write_bytes(test.replace(before, "'%s'" % pin["macos"]["sha256"]).encode())
     run(sys.executable, "deploy/notices/build.py", "collect-go")
     run(sys.executable, "deploy/notices/build.py", "build")
     run(sys.executable, "deploy/notices/runtime-sources.py")
