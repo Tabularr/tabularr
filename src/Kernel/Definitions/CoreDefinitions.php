@@ -25,6 +25,7 @@ use App\Core\Database\MainConnection;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\MigrationCoordinator;
 use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\Migration\SharedCopyHold;
 use App\Core\Database\Migration\UpdateBackup;
 use App\Core\Database\PageCacheCeiling;
 use App\Core\Database\PendingSchemaMigration;
@@ -539,6 +540,13 @@ final class CoreDefinitions
                     AppDataRoot::runtimeDir() . '/' . DatabaseEpoch::FILE_NAME,
                 );
             },
+            // Whether this code is held on the shared database copy it opens, from the data root,
+            // the program folder, and the database this process opens, which TABULARR_DB_PATH can name.
+            SharedCopyHold::class          => static fn(Container $container): SharedCopyHold => new SharedCopyHold(
+                AppDataRoot::resolve(),
+                AppDataRoot::programRoot(),
+                MainDatabase::pathFor(self::resolve($container, Config::class)),
+            ),
             OpcacheStatusSource::class     => autowire(OpcacheStatusReader::class),
             MemoryCompositionProbe::class  => autowire(),
             MemoryReclaimer::class         => autowire(),

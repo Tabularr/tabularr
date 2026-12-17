@@ -268,6 +268,23 @@ final class MusicFixtures
         return 'ID3' . "\x03\x00\x00" . self::synchsafe(strlen($body)) . $body;
     }
 
+    /**
+     * A DSF file of a DSD chunk, a format chunk, and a data chunk holding `$samples`, followed by
+     * `$tag`, an ID3v2 tag the DSD chunk points at, when one is given. The header says the size the
+     * file has, unless `$statedSize` says another.
+     */
+    public static function dsf(string $samples, ?string $tag = null, ?int $statedSize = null): string
+    {
+        $fmt = 'fmt ' . pack('P', 52) . pack('V', 1) . pack('V', 0) . pack('V', 2) . pack('V', 2)
+            . pack('V', 2822400) . pack('V', 1) . pack('P', strlen($samples) * 4) . pack('V', 4096) . pack('V', 0);
+        $data = 'data' . pack('P', 12 + strlen($samples)) . $samples;
+        $audioEnd = 28 + strlen($fmt) + strlen($data);
+        $size = $audioEnd + strlen($tag ?? '');
+
+        return 'DSD ' . pack('P', 28) . pack('P', $statedSize ?? $size) . pack('P', $tag === null ? 0 : $audioEnd)
+            . $fmt . $data . ($tag ?? '');
+    }
+
     public static function synchsafe(int $value): string
     {
         return chr(($value >> 21) & 0x7F) . chr(($value >> 14) & 0x7F) . chr(($value >> 7) & 0x7F) . chr($value & 0x7F);

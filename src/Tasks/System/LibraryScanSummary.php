@@ -148,4 +148,21 @@ final class LibraryScanSummary
     {
         return array_any($stats->getEnrichmentOutcomes(), static fn(EnrichmentOutcome $outcome): bool => $outcome->unlisted->hintsAtAPathMapping());
     }
+
+    /**
+     * The counts a finished scan's step list shows under it.
+     *
+     * @return list<array{label: string, value: int}>
+     */
+    public static function metrics(ScanStats $stats): array
+    {
+        return [
+            ['label' => 'Scanned', 'value' => $stats->getTotalScanned()],
+            ['label' => 'Added', 'value' => $stats->getNewFiles()],
+            ['label' => 'Renamed', 'value' => $stats->getRenamed()],
+            ['label' => 'Moved', 'value' => $stats->getMoved()],
+            ['label' => 'Changed', 'value' => $stats->getChanged()],
+            ['label' => 'Missing', 'value' => $stats->getMissing()],
+        ];
+    }
 }

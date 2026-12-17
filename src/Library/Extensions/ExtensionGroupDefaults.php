@@ -33,9 +33,9 @@ class ExtensionGroupDefaults
             'wmx', 'xvid',
         ],
         'audio'    => [
-            'aac', 'ac3', 'aif', 'aiff', 'alac', 'ape', 'dts', 'eac3', 'flac',
-            'm4a', 'mka', 'mp2', 'mp3', 'oga', 'ogg', 'opus', 'ra', 'truehd', 'wav',
-            'wma', 'wv',
+            'aac', 'ac3', 'aif', 'aifc', 'aiff', 'alac', 'ape', 'dsf', 'dts', 'eac3',
+            'flac', 'm4a', 'm4b', 'mka', 'mp2', 'mp3', 'mpc', 'ofr', 'oga', 'ogg',
+            'opus', 'ra', 'spx', 'tak', 'truehd', 'wav', 'wma', 'wv',
         ],
         'subtitle' => [
             'ass', 'dfxp', 'idx', 'lrc', 'pgs', 'sbv', 'smi', 'srt', 'ssa',

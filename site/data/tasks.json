@@ -4524,11 +4524,7 @@
                 },
                 {
                     "reason": "The file is not in a music format Tabularr can write tags in",
-                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, or WMA, as its first bytes say."
-                },
-                {
-                    "reason": "Tabularr cannot write tags in {format} files",
-                    "when": "The file is a DSF file, whose tags Tabularr cannot write yet."
+                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, WMA, or DSF, as its first bytes say."
                 }
             ]
         },
@@ -12108,11 +12104,7 @@
                 },
                 {
                     "reason": "The file is not in a music format Tabularr can write tags in",
-                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, or WMA, as its first bytes say."
-                },
-                {
-                    "reason": "Tabularr cannot write tags in {format} files",
-                    "when": "The file is a DSF file, whose tags Tabularr cannot write yet."
+                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, WMA, or DSF, as its first bytes say."
                 }
             ]
         },
@@ -13042,10 +13034,6 @@
                     "when": "*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title's folder."
                 },
                 {
-                    "reason": "The file is not inside a title folder",
-                    "when": "The file sits directly in a library root, or outside every library, so it has no title folder to rename."
-                },
-                {
                     "reason": "No media manager owns this title",
                     "when": "No Sonarr or Radarr connection has a root folder over the title, or its kind of title has no folder rename."
                 },
@@ -13068,6 +13056,18 @@
                 {
                     "reason": "{manager} holds the wrong title for this folder",
                     "when": "The folder's own ID names a live title, and the media manager holds another one, so its suggested name is the other title's. The details name both titles and say what to fix or check."
+                },
+                {
+                    "reason": "The file sits directly in the library's folder, in no title folder",
+                    "when": "The file sits directly in a library's folder rather than in a title folder of its own, so it has no title folder."
+                },
+                {
+                    "reason": "The file sits in a folder of the library above its title folders, in no title folder",
+                    "when": "The file sits in a folder of a library above the level of its title folders, as in a library whose title folders are two levels down, so it has no title folder."
+                },
+                {
+                    "reason": "The file is in no library, so it has no title folder",
+                    "when": "No library holds the file, so it has no title folder."
                 }
             ]
         },
@@ -18810,10 +18810,6 @@
             ],
             "own_skips": [
                 {
-                    "reason": "The file is not inside a title folder",
-                    "when": "The file sits directly in a library root, or outside every library, so it has no title folder to compare."
-                },
-                {
                     "reason": "This report covers series and movies",
                     "when": "The title is music or another kind that no Sonarr or Radarr folder format names."
                 },
@@ -18840,6 +18836,18 @@
                 {
                     "reason": "{option} gave the folder name, which is kept on purpose",
                     "when": "The folder still has the folder name that *Replace Special Characters* or *Shorten Long Titles* of a task that renames title folders gave it, its ID is unchanged, and *Include Kept Folder Names* is off."
+                },
+                {
+                    "reason": "The file sits directly in the library's folder, in no title folder",
+                    "when": "The file sits directly in a library's folder rather than in a title folder of its own, so it has no title folder."
+                },
+                {
+                    "reason": "The file sits in a folder of the library above its title folders, in no title folder",
+                    "when": "The file sits in a folder of a library above the level of its title folders, as in a library whose title folders are two levels down, so it has no title folder."
+                },
+                {
+                    "reason": "The file is in no library, so it has no title folder",
+                    "when": "No library holds the file, so it has no title folder."
                 }
             ]
         },
@@ -20261,10 +20269,6 @@
                     "when": "*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title's folder."
                 },
                 {
-                    "reason": "The file is not inside a title folder",
-                    "when": "The file sits directly in a library root, or outside every library, so it has no title folder to rename."
-                },
-                {
                     "reason": "The title is not in the library",
                     "when": "No file of the title has a library record, as when no library scan has found it yet, so the format has no title or year to fill in."
                 },
@@ -20283,6 +20287,18 @@
                 {
                     "reason": "The folder already has the name of its folder format",
                     "when": "The title folder and its season folders already have the names the formats give."
+                },
+                {
+                    "reason": "The file sits directly in the library's folder, in no title folder",
+                    "when": "The file sits directly in a library's folder rather than in a title folder of its own, so it has no title folder."
+                },
+                {
+                    "reason": "The file sits in a folder of the library above its title folders, in no title folder",
+                    "when": "The file sits in a folder of a library above the level of its title folders, as in a library whose title folders are two levels down, so it has no title folder."
+                },
+                {
+                    "reason": "The file is in no library, so it has no title folder",
+                    "when": "No library holds the file, so it has no title folder."
                 },
                 {
                     "reason": "The title's {provider} match must be confirmed first",

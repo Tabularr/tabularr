@@ -802,6 +802,8 @@ class JoinVideoParts extends AbstractBatchProcessor
         return [
             'kind' => StagedAdjustmentKind::Timeline->value,
             'duration' => round($joined->outputSeconds(), 3),
+            // The length of the parts joined whole, so Choose Parts can name a stretch cut out at the end.
+            'whole' => round($joined->durationSeconds, 3),
             'joins' => array_values(array_unique($joins, SORT_REGULAR)),
             'kept' => $joined->kept,
             'trims' => $trims,

@@ -264,6 +264,7 @@ final class CliTaskRunnerExecutionTest extends TestCase
             self::createStub(\App\Config\Registry\LibraryRegistry::class),
             self::jobSettings(),
             new \App\Tasks\Execution\WorkerMemoryLimit(self::createStub(\App\Core\Logging\LoggerInterface::class), new \App\Core\Diagnostics\HostResources('', '')),
+            self::createStub(\App\MediaServer\Notify\LibraryChangeBroadcaster::class),
         );
         $hydrator = self::createStub(ConfigSettingsHydrator::class);
         $hydrator->method('hydrate')->willReturn(Result::success());

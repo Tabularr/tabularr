@@ -399,13 +399,13 @@ final class RecentChangesSyncTest extends TestCase
     }
 
     /**
-     * A run whose read of the changed titles fails a page keeps the cursor and queues no scan of
-     * the folder the same changes name, because the next run reads those changes again and would
-     * queue the folder again, and a queued scan ends in more runs of the task a minute later. The
-     * run that reads the titles queues the folder once, and a run after it queues nothing.
+     * A run whose read of the changed titles fails a page keeps the cursor, but the first run that
+     * reads the changes queues a scan of the folder they name at once and records the changes in
+     * the cursor, so the runs after it, which read the same changes again, queue nothing, and the
+     * run that reads the titles moves the cursor past them.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('mediaServerTypes')]
-    public function testRunsWhoseTitleReadFailsQueueNoScanUntilARunReadsTheTitles(string $type): void
+    public function testRunsWhoseTitleReadFailsQueueTheFolderOnceAtTheFirstRun(string $type): void
     {
         $key = $type . '_main';
         $this->connections = [self::connection($key, $type)];
@@ -433,9 +433,9 @@ final class RecentChangesSyncTest extends TestCase
         for ($run = 0; $run < 4; $run++) {
             $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u']));
             $this->sync()->run(self::NOW);
+            self::assertSame([['/lib/New Film']], $queued, sprintf('run %d: the first run queues the folder, and the runs after it read its change as queued', $run + 1));
         }
 
-        self::assertSame([['/lib/New Film']], $queued, 'two runs that failed queue nothing, the third queues the folder, and the fourth reads the changes as taken');
         self::assertSame([[$key, self::NOW - 40, '["a:e","b:e"]']], $this->cursorRows());
     }
 
@@ -571,9 +571,15 @@ final class RecentChangesSyncTest extends TestCase
         return $failure;
     }
 
-    private function cursorState(): string
+    private function cursorState(string $key = 'sonarr_main'): string
     {
-        $state = $this->db->querySingle("SELECT state_json FROM runtime.connection_change_cursors WHERE connection_config_key = 'sonarr_main'");
+        $statement = $this->db->prepare('SELECT state_json FROM runtime.connection_change_cursors WHERE connection_config_key = :key');
+        self::assertNotFalse($statement);
+        $statement->bindValue(':key', $key, SQLITE3_TEXT);
+        $result = $statement->execute();
+        self::assertNotFalse($result);
+        $row = $result->fetchArray(SQLITE3_NUM);
+        $state = is_array($row) ? $row[0] : null;
 
         return is_string($state) ? $state : '';
     }
@@ -1920,14 +1926,15 @@ final class RecentChangesSyncTest extends TestCase
 
     /**
      * Scans in a row that read the same changes queue a scan of a folder Tabularr does not hold
-     * once, and only the scan whose pass read every title it was handed, which saves the
-     * cursor, queues it. A scan whose server did not answer for its titles keeps the cursor and
-     * queues nothing, because the next reader of the same changes queues the folder then. On lab
-     * guest 1400 on 2026-12-17 every scan queued the next one while Plex's read of a title went
-     * unanswered, 1,173 library scans of the same 5 folders in 12 minutes.
+     * once, and the first scan that reads the changes queues it, also when its pass does not read
+     * the titles it was handed and it keeps the cursor, because the cursor records the changes
+     * whose folder was queued. On lab guest 1400 on 2026-12-17 every scan queued the next one while
+     * Plex's read of a title went unanswered, 1,173 library scans of the same 5 folders in 12
+     * minutes, and on guests 1429 and 1430 a scan that kept the cursor left the folder to a run of
+     * Get Recent Changes from Managers and Servers up to 15 minutes later.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('mediaServerTypes')]
-    public function testScansInARowQueueAFolderOnceAndOnlyTheScanThatSavesTheCursor(string $type): void
+    public function testScansInARowQueueAFolderOnceAtTheFirstScanThatReadsItsChange(string $type): void
     {
         $key = $type . '_main';
         $this->connections = [self::connection($key, $type)];
@@ -1937,8 +1944,8 @@ final class RecentChangesSyncTest extends TestCase
             new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv'], titleItemId: 'movie-7'),
         ];
         $queued = [];
-        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
-            $queued[] = $folders;
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders, array $ids) use (&$queued): Result {
+            $queued[] = [$folders, $ids];
 
             return Result::successWithInt(80 + count($queued));
         });
@@ -1949,27 +1956,27 @@ final class RecentChangesSyncTest extends TestCase
             $read = $sync->readForScan($this->connections[0], $fence, self::NOW);
             $sync->finishScanRead($read, false);
         }
-        self::assertSame([], $queued, 'a scan that keeps the cursor queues nothing, so a server that does not answer queues no scan');
+        self::assertSame([[['/lib/New Film'], [$key => ['/lib/New Film' => ['movie-7']]]]], $queued, 'the first scan queues the folder with its id, though it keeps the cursor, and the scans after it read the change as queued');
         self::assertSame([[$key, self::NOW - 900, '[]']], $this->cursorRows());
 
         $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u']));
         $read = $sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW);
         $sync->finishScanRead($read, true);
-        self::assertSame([['/lib/New Film']], $queued, 'the scan that takes the changes queues the folder');
+        self::assertCount(1, $queued, 'the scan that takes the changes queues nothing more');
         self::assertSame([[$key, self::NOW - 40, '["a:e","b:e"]']], $this->cursorRows());
 
         $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u']));
         $read = $sync->readForScan($this->connections[0], ScanFence::selected(['/lib/New Film']), self::NOW);
         $sync->finishScanRead($read, true);
-        self::assertSame([['/lib/New Film']], $queued, 'the queued scan reads the same changes as taken and queues nothing');
+        self::assertCount(1, $queued, 'the queued scan reads the same changes as taken and queues nothing');
     }
 
     /**
-     * A scan over selected paths whose changes name a title outside them keeps the cursor, so it
-     * queues no folder either, however many such scans run, and Get Recent Changes from Managers
-     * and Servers, which takes the changes, queues the folder once.
+     * A scan over selected paths whose changes name a title outside them keeps the cursor, and the
+     * first such scan queues the folder the changes name at once, so the scans after it and Get
+     * Recent Changes from Managers and Servers, which takes the changes, queue nothing more.
      */
-    public function testScansThatKeepTheCursorForATitleOutsideThemQueueNothing(): void
+    public function testScansThatKeepTheCursorForATitleOutsideThemQueueTheFolderOnce(): void
     {
         $this->connections = [self::connection('plex_main', 'plex')];
         $this->db->exec("INSERT INTO media_titles VALUES (2, '/lib/Other Show')");
@@ -1993,11 +2000,13 @@ final class RecentChangesSyncTest extends TestCase
             $read = $sync->readForScan($this->connections[0], ScanFence::selected([$folder]), self::NOW);
             $sync->finishScanRead($read, true);
         }
-        self::assertSame([], $queued);
+        self::assertSame([['/lib/New Film']], $queued, 'the first scan queues the folder, though it keeps the cursor');
+        self::assertSame([['plex_main', self::NOW - 900, '[]']], $this->cursorRows());
 
         $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u']));
         $sync->run(self::NOW);
-        self::assertSame([['/lib/New Film']], $queued);
+        self::assertSame([['/lib/New Film']], $queued, 'the run takes the changes and queues nothing more');
+        self::assertSame([['plex_main', self::NOW - 40, '["a:e","b:e"]']], $this->cursorRows());
     }
 
     /**
@@ -2123,9 +2132,10 @@ final class RecentChangesSyncTest extends TestCase
     /**
      * Scans in a row, of every library and of the folder itself, alternately, while the server
      * answers nothing, answers too slowly, answers with an error, answers a part of the changes
-     * and then fails, or goes away while the scan reads the titles its changes name, queue no
-     * folder, and the first scan that takes the changes queues each folder once. A scan in lanes
-     * reads the feed and finishes it through the same two calls, so this holds it too.
+     * and then fails, or goes away while the scan reads the titles its changes name, queue each
+     * folder once: a scan whose read of the changes failed queues nothing, and the first scan that
+     * reads the changes queues the folder, whether or not it then takes them. A scan in lanes reads
+     * the feed and finishes it through the same two calls, so this holds it too.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('serversThatFail')]
     public function testScansInARowWhileTheServerFailsQueueEachFolderOnce(string $type, string $failure): void
@@ -2168,14 +2178,18 @@ final class RecentChangesSyncTest extends TestCase
             $read = $sync->readForScan($this->connections[0], $fence, self::NOW + $index);
             $sync->finishScanRead($read, $titlesRead);
         }
-        self::assertSame([], $queued, 'no scan that failed to take the changes queued a folder');
+        self::assertSame(
+            $failure === 'goes away while its titles are read' ? [['/lib/New Film']] : [],
+            $queued,
+            'a scan that read the changes queued the folder once, and a scan that read none queued nothing',
+        );
 
         foreach ([ScanFence::everyLibrary(), ScanFence::selected(['/lib/New Film']), ScanFence::everyLibrary()] as $index => $fence) {
             $this->answers[] = $page();
             $read = $sync->readForScan($this->connections[0], $fence, self::NOW + 10 + $index);
             $sync->finishScanRead($read, true);
         }
-        self::assertSame([['/lib/New Film']], $queued, 'the scan that took the changes queued the folder once, and the scans after it read the changes as taken');
+        self::assertSame([['/lib/New Film']], $queued, 'the folder was queued once, and the scans after it read the changes as queued or taken');
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -2216,6 +2230,140 @@ final class RecentChangesSyncTest extends TestCase
         }
 
         self::assertSame([['/lib/Film A', '/lib/Film B']], $queued);
+    }
+
+    /**
+     * A change the server makes again to a folder already queued, a change with a new key, queues
+     * the folder once more, because the server saved the item again, and a read after it queues
+     * nothing.
+     */
+    public function testANewChangeOfAQueuedFolderQueuesItOnceMore(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $held = new ConnectionChange('a:e', self::NOW - 60, ['/lib/Held Show/S01E01.mkv']);
+        $first = new ConnectionChange('7:' . (self::NOW - 40), self::NOW - 40, ['/lib/New Film/Film.mkv']);
+        $again = new ConnectionChange('7:' . (self::NOW - 20), self::NOW - 20, ['/lib/New Film/Film.mkv']);
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+
+        foreach ([[$held, $first], [$held, $first, $again], [$held, $first, $again]] as $index => $changes) {
+            $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 20, ['user' => 'u']));
+            $read = $sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW + $index);
+            $sync->finishScanRead($read, false);
+        }
+
+        self::assertSame([['/lib/New Film'], ['/lib/New Film']], $queued);
+    }
+
+    /**
+     * A read that queued a folder and then could not record its changes in the cursor, as a worker
+     * killed between the two leaves it, lost no folder, and the next read queues the folder once
+     * more and records it, so the read after that queues nothing.
+     */
+    public function testAFolderWhoseChangesWereNotRecordedIsQueuedOnceMoreByTheNextRead(): void
+    {
+        $this->connections = [self::connection('jellyfin_main', 'jellyfin')];
+        $this->storeCursor(self::NOW - 900, [], 'jellyfin_main');
+        $changes = [
+            new ConnectionChange('a:e', null, ['/lib/Held Show/S01E01.mkv']),
+            new ConnectionChange('b:e', null, ['/lib/New Film/Film.mkv'], titleItemId: 'movie-7'),
+        ];
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+            if (count($queued) === 1) {
+                $this->refuseCursorWrites();
+            }
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+
+        foreach ([0, 1, 2] as $index) {
+            $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 30, ['user' => 'u']));
+            $read = $sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW + $index);
+            $sync->finishScanRead($read, false);
+            $this->allowCursorWrites();
+        }
+
+        self::assertSame([['/lib/New Film'], ['/lib/New Film']], $queued);
+        self::assertSame([['jellyfin_main', self::NOW - 900, '[]']], $this->cursorRows());
+    }
+
+    /**
+     * The cursor keeps the keys of the changes whose folder was queued apart from the state the
+     * feed keeps, so the feed never sees them, and drops them once a read takes those changes,
+     * because no later read lists them again.
+     */
+    public function testTheQueuedChangesAreKeptApartFromTheFeedsStateAndDroppedOnceTaken(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $changes = [
+            new ConnectionChange('a:e', self::NOW - 60, ['/lib/Held Show/S01E01.mkv']),
+            new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv']),
+        ];
+        $this->scanQueue->method('queue')->willReturn(Result::successWithInt(81));
+        $sync = $this->sync();
+
+        $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u']));
+        $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW), false);
+        self::assertSame('{"' . ConnectionChangeCursor::QUEUED_SCANS . '":"{\"b:e\":' . (self::NOW - 40) . '}"}', $this->cursorState('plex_main'));
+
+        $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u']));
+        $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW + 1), true);
+        self::assertSame([], $this->queries[1]->state, 'the feed never sees the queued changes');
+        self::assertSame('{"user":"u"}', $this->cursorState('plex_main'), 'a read that takes the changes drops them');
+    }
+
+    /**
+     * A folder that Get Recent Changes from Managers and Servers queued while a scan read the same
+     * server is not queued again once the scan saves its cursor, because the scan's save keeps the
+     * changes another read recorded that it did not take itself.
+     */
+    public function testAFolderARunQueuedWhileAScanReadTheSameServerIsNotQueuedAgain(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $held = new ConnectionChange('a:e', self::NOW - 60, ['/lib/Held Show/S01E01.mkv']);
+        $newFilm = new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv']);
+        $laterFilm = new ConnectionChange('c:e', self::NOW - 10, ['/lib/Later Film/Film.mkv']);
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $failed = new MediaServerSyncStats();
+        $failed->incrementPagesFailed();
+        $this->mediaServers->method('syncScopedForPaths')->willReturn(['plex_main' => $failed]);
+        $sync = $this->sync();
+
+        $this->answers[] = Result::successWithObject(new ConnectionChangePage([$held, $newFilm], self::NOW - 40, ['user' => 'u']));
+        $scan = $sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW);
+        $this->answers[] = Result::successWithObject(new ConnectionChangePage([$held, $newFilm, $laterFilm], self::NOW - 10, ['user' => 'u']));
+        $sync->run(self::NOW + 5);
+        $sync->finishScanRead($scan, true);
+        self::assertSame([['/lib/New Film'], ['/lib/Later Film']], $queued);
+        self::assertSame([['plex_main', self::NOW - 40, '["a:e","b:e"]']], $this->cursorRows());
+
+        $this->answers[] = Result::successWithObject(new ConnectionChangePage([$laterFilm], self::NOW - 10, ['user' => 'u']));
+        $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW + 10), false);
+        self::assertSame([['/lib/New Film'], ['/lib/Later Film']], $queued, 'the change the run recorded is still recorded');
+    }
+
+    /** The runtime database takes writes of a cursor again. */
+    private function allowCursorWrites(): void
+    {
+        foreach (['insert', 'update'] as $what) {
+            $this->db->exec('DROP TRIGGER IF EXISTS runtime.refuse_cursor_' . $what);
+        }
     }
 
     /** The runtime database refuses every write of a cursor from here on, as a read-only file does. */

@@ -106,6 +106,18 @@ final class MediaRowPresenterMutationTest extends TestCase
         self::assertStringNotContainsString('SCANNING', $html);
     }
 
+    /** A Bitrate cell whose figure is not MediaInfo's own carries the sentence that says where it comes from. */
+    public function testABitrateCellCarriesWhereItsFigureComesFrom(): void
+    {
+        $meta = ['video.bit_rate' => ['row_key' => 'col_video_bit_rate', 'display' => ['type' => 'bitrate']]];
+        $html = $this->presenter()->renderCellFromMetadata('video.bit_rate', ['id' => 1, 'col_video_bit_rate' => '2117488', 'col_video_bit_rate_why' => "The file's overall bitrate less its audio."], $meta, []);
+        $plain = $this->presenter()->renderCellFromMetadata('video.bit_rate', ['id' => 1, 'col_video_bit_rate' => '2117488'], $meta, []);
+
+        self::assertStringStartsWith('<span data-tooltip="The file&#039;s overall bitrate less its audio.">', $html);
+        self::assertStringEndsWith($plain . '</span>', $html);
+        self::assertStringNotContainsString('data-tooltip', $plain);
+    }
+
     /** Presenter fixtures isolate environment services and pin formatting collaborators. */
     private function presenter(): MediaRowPresenter
     {

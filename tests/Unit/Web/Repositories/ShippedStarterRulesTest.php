@@ -9,6 +9,7 @@ use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\Steps\V346VideoBitrateFigures;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -452,6 +453,12 @@ final class ShippedStarterRulesTest extends TestCase
             $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, video_count, audio_count, text_count, created_at, updated_at)
                 VALUES ({$id}, 1, 10, {$video}, {$audio}, {$text}, '{$now}', '{$now}')");
         }
+        // Each video track's bitrate as Tabularr reads it, which the Bitrate field reads, as the step
+        // that added it stores it for a library read before it.
+        $logger = self::createStub(LoggerInterface::class);
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        self::assertTrue((new V346VideoBitrateFigures())->apply($this->db, new SchemaDdlOperations($main, $logger), $logger)->isSuccess());
     }
 
     private function exec(string $sql): void

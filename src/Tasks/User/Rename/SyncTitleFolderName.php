@@ -19,6 +19,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
+use App\Library\Paths\TitleFolderPlace;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerFolderRenamer;
 use App\MediaManager\MediaManagerFolderRenamers;
@@ -94,6 +95,8 @@ use App\Tasks\User\Manage\MovedAlong;
 )]
 class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProcessorInterface
 {
+    use LeavesFilesInNoTitleFolder;
+
     public const string OPTION_RENAME_KEPT = 'rename_kept';
 
     #[SkipReason(when: 'The folder still has the name you kept on purpose in Find Renamed Title Folders, and *Rename Kept Folder Names* is off.')]
@@ -110,9 +113,6 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
 
     #[SkipReason(when: '*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title\'s folder.', blocked: true)]
     private const string SAME_NEW_NAME = 'Another title of this run would get the same folder name';
-
-    #[SkipReason(when: 'The file sits directly in a library root, or outside every library, so it has no title folder to rename.', blocked: true)]
-    private const string NO_TITLE_FOLDER = 'The file is not inside a title folder';
 
     #[SkipReason(when: 'No Sonarr or Radarr connection has a root folder over the title, or its kind of title has no folder rename.', blocked: true)]
     private const string NO_MEDIA_MANAGER = 'No media manager owns this title';
@@ -233,11 +233,14 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
     public function beforeBatch(BatchContext $batch): void
     {
         $titlePath = '';
+        $place = null;
         $itemsForTitle = [];
 
         foreach ($batch->getTaskRunFiles() as $taskRunFile) {
-            if ($titlePath === '') {
+            if ($place === null) {
                 $titlePath = $this->titlePathResolver->getTitlePath($taskRunFile->getRealPath());
+                $place = TitleFolderPlace::ofTitlePath($this->titlePathResolver, $taskRunFile->getRealPath(), $titlePath);
+                $titlePath = $place === TitleFolderPlace::InTitleFolder ? $titlePath : '';
             }
 
             // The array is built here to stay in step with RenameFilesInMediaManager' filtering.
@@ -247,8 +250,9 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         if ($itemsForTitle === []) {
             return;
         }
-        if ($titlePath === '') {
-            $this->setOutcomes($batch, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_TITLE_FOLDER)));
+        $noFolder = $place === null ? null : self::noTitleFolder($place);
+        if ($noFolder !== null || $titlePath === '') {
+            $this->setOutcomes($batch, ProcessOutcome::skipped()->withReport($noFolder ?? TaskSkip::of(self::OUTSIDE_LIBRARIES)));
             return;
         }
         $context = $this->pathContexts->contextFor($titlePath);

@@ -1355,8 +1355,11 @@ focus rule.
 disk image.
 
 - The window builds on a Mac, for `aarch64-apple-darwin`, because it links against the macOS
-  SDK. `deploy/macos/build-app.sh` builds it with the pinned compiler, refuses a warning in
-  Tabularr's own crate, assembles the bundle, signs it ad hoc, and makes the `.dmg`.
+  SDK. A release's window is built on GitHub's macOS runner by `.github/workflows/runtimes.yml`,
+  with the pinned compiler and no warning allowed in Tabularr's own crate, and
+  `deploy/macos/assemble-app.sh` puts the bundle and the `.dmg` together on the build rig. On a
+  Mac, `deploy/macos/build-app.sh` builds the window the same way, assembles the bundle, signs it
+  ad hoc, and makes the `.dmg`. PACKAGING.md "The macOS app" has both routes.
 - Every `target_os = "linux"` arm in `desktop/src` has a `target_os = "macos"` arm beside it.
   AppKit calls live in `appkit.rs` and run on the main thread.
 - The data root is `~/Library/Application Support/Tabularr`, the agent's, or `TABULARR_DATA_DIR`. The

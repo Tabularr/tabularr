@@ -1766,7 +1766,28 @@ final class MediaInfoRepositoryTest extends TestCase
         'createdAt'     => 'written by the repository from DbClock, never by the caller',
         'updatedAt'     => 'written by the repository from DbClock, never by the caller',
         'mediainfoHash' => 'upsertGeneral() takes the hash as its own argument, not off the model',
+        'bitRateFigure' => 'written from VideoBitrate over the whole record, never off the model; testAVideoTrackStoresTheBitrateTabularrReads reads it',
+        'bitRateFigureSource' => 'written from VideoBitrate over the whole record, never off the model',
     ];
+
+    /**
+     * A stored video track holds the bitrate VideoBitrate works out over the whole record beside
+     * MediaInfo's own, so the Bitrate column and Find Low Bitrate for Resolution read one figure.
+     */
+    public function testAVideoTrackStoresTheBitrateTabularrReads(): void
+    {
+        $fileId = $this->seedLiveFile($this->tempDir . '/copied-statistics.mkv');
+        self::assertTrue($this->repo->replaceRecord(new MediaInfoRecord(
+            general: new MediaInfoGeneral(mediaFileId: $fileId, format: 'Matroska', overallBitRate: 2_117_488, encodedApplication: 'Lavf60.16.100'),
+            videoTracks: [new MediaInfoVideo(mediaFileId: $fileId, streamOrder: 0, format: 'AVC', bitRate: 3_071_294, width: 1920, height: 1080, streamSize: 23_057_744)],
+            audioTracks: [new MediaInfoAudio(mediaFileId: $fileId, streamOrder: 1, format: 'AAC', bitRate: 448_000, streamSize: 3_363_584)],
+        ))->isSuccess());
+
+        $video = $this->repo->findRecordByMediaFileId($fileId)->getValue()?->videoTracks[0] ?? null;
+        self::assertSame(3_071_294, $video?->bitRate, "MediaInfo's own figure stays");
+        self::assertSame(2_117_488, $video->bitRateFigure);
+        self::assertSame('file_copied', $video->bitRateFigureSource);
+    }
 
     public function testEveryPersistedMediaInfoColumnSurvivesTheWriteReadRoundTrip(): void
     {

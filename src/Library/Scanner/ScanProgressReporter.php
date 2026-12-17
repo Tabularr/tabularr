@@ -450,6 +450,13 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
     private string $groupTail = '';
 
     /**
+     * Whether the group's tail is the wait for the lanes still working once its own lane ended,
+     * which {@see groupTailText()} words from the lanes open at each publish, so it names one
+     * fewer as each lane ends.
+     */
+    private bool $tailWaitsForLanes = false;
+
+    /**
      * Phases that have run to completion, keyed by value.
      *
      * The percent arithmetic does not need this, because it derives that earlier phases are
@@ -1306,6 +1313,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
                 return;
             }
             $this->groupTail = $detail;
+            $this->tailWaitsForLanes = false;
             $this->lastChangeAt = $this->clock->now();
             $this->publishGroup();
             return;
@@ -1441,7 +1449,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             $stages[] = $changedFolders;
         }
 
-        return new StageSnapshot($stages, $this->groupTail);
+        return new StageSnapshot($stages, $this->groupTailText());
     }
 
     /**
@@ -2008,6 +2016,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         $this->phase = null;
         $this->groupPhases = $members;
         $this->groupTail = '';
+        $this->tailWaitsForLanes = false;
         $this->lanes = [];
         foreach ($members as $member) {
             $this->lanes[$member->value] = [
@@ -2206,6 +2215,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         // A named lane is running again, so the group is no longer in its tail. The pass's
         // liveness counts from its own start, never from the lane's last change in wave 1.
         $this->groupTail = '';
+        $this->tailWaitsForLanes = false;
         $this->lastChangeAt = $this->clock->now();
         $this->stageChangedAt[$phase->value] = $this->lastChangeAt;
     }
@@ -2583,6 +2593,38 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
     }
 
     /**
+     * Says that the group's own lane has ended and the scan waits for the lanes still working,
+     * which the line names, as in "waiting for Plex and Emby", until the next note or until each
+     * has ended.
+     */
+    public function waitForLanes(): void
+    {
+        if ($this->groupPhases === []) {
+            return;
+        }
+        $this->groupTail = '';
+        $this->tailWaitsForLanes = true;
+        $this->lastChangeAt = $this->clock->now();
+        $this->publishGroup();
+    }
+
+    /** The group's tail as the line shows it, with the lanes a wait for them names as they are now. */
+    private function groupTailText(): string
+    {
+        if (!$this->tailWaitsForLanes) {
+            return $this->groupTail;
+        }
+        $working = [];
+        foreach ($this->groupPhases as $phase) {
+            if (isset($this->lanes[$phase->value]) && !$this->lanes[$phase->value]['closed']) {
+                $working[] = $phase->laneLabel();
+            }
+        }
+
+        return $working === [] ? '' : 'waiting for ' . ListWords::joined($working);
+    }
+
+    /**
      * Closes the group, moving the bar to the last member's boundary. It is the group's
      * equivalent of {@see endPhase()} and the only emit allowed to claim that boundary.
      *
@@ -2641,6 +2683,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         $this->lanePasses = [];
         $this->waveTwoAtOnce = 1;
         $this->groupTail = '';
+        $this->tailWaitsForLanes = false;
         $this->detail = '';
 
         // Read after the teardown, so a scan spent by time counts the group by its own length.
@@ -3199,8 +3242,9 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         $finished = [];
         // The group's own tail leads the line, because when it is set every lane has closed and
         // it is the only thing running.
-        if ($this->groupTail !== '') {
-            $working[] = $this->groupTail;
+        $tail = $this->groupTailText();
+        if ($tail !== '') {
+            $working[] = $tail;
         }
         $walk = $this->changedFoldersSegment(true);
         if ($walk !== '') {

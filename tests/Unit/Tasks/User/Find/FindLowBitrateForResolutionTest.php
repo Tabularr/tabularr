@@ -156,6 +156,33 @@ final class FindLowBitrateForResolutionTest extends TestCase
     }
 
     /**
+     * An ffmpeg encode of a file mkvmerge wrote keeps the source's statistics tags, so MediaInfo
+     * gives its streams the source's bitrates, as MediaInfo 24.01 read them on lab guest 1433: 3.07
+     * Mbps for an x264 stream of 1.98 and 448 kbps for 128 kbps AAC. Every track bitrate of such a
+     * file is unknown, but a constant bitrate an AC-3 stream's headers give, and the file's overall
+     * bitrate stands in, with unknown audio counted as video. A file mkvmerge wrote keeps its own.
+     */
+    public function testAFileThatKeptAnotherFilesStatisticsTagsUsesItsOwnFigure(): void
+    {
+        $copied = static fn(string $application, MediaInfoAudio $audio, int $overall): MediaInfoRecord => new MediaInfoRecord(
+            general: new MediaInfoGeneral(format: 'Matroska', overallBitRate: $overall, encodedApplication: $application),
+            videoTracks: [new MediaInfoVideo(streamOrder: 0, format: 'AVC', bitRate: 3_071_294, width: 1920, height: 1080, frameRate: 23.976, streamSize: 23_057_744, duration: 60.0)],
+            audioTracks: [$audio],
+        );
+        $aac = new MediaInfoAudio(format: 'AAC', bitRate: 448_000, streamSize: 3_363_584);
+        $outcome = $this->decide($copied('Lavf60.16.100', $aac, 2_117_488));
+        self::assertSame('2.1 Mbps, under the lowest bitrate of 6.0 Mbps for 1080p H.264', $outcome->report?->summary);
+        self::assertContains(['Bitrate', ["The file's overall bitrate less its audio, because the file kept the statistics tags of the file it was made from, so MediaInfo's track bitrates are that file's"]], self::tags($outcome));
+
+        $ac3 = new MediaInfoAudio(format: 'AC-3', bitRateMode: 'CBR', bitRate: 640_000, streamSize: 3_363_584);
+        self::assertSame('2.0 Mbps, under the lowest bitrate of 6.0 Mbps for 1080p H.264', $this->decide($copied('Lavf60.16.100', $ac3, 2_627_991))->report?->summary);
+
+        $own = $this->decide($copied("mkvmerge v82.0 ('I'm The President') 64-bit", $aac, 3_507_899));
+        self::assertSame('3.1 Mbps, under the lowest bitrate of 6.0 Mbps for 1080p H.264', $own->report?->summary);
+        self::assertNotContains('Bitrate', array_column(self::tags($own), 0));
+    }
+
+    /**
      * The track's own bitrate stands when it is within a tenth of the file's, and when the file has a
      * second picture stream, which the file's figure would count as the video too.
      */

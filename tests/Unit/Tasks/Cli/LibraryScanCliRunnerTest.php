@@ -47,6 +47,7 @@ use Throwable;
  */
 final class LibraryScanCliRunnerTest extends TestCase
 {
+    use \Tests\Support\Scanner\BuildsScanProgressReporterFactories;
     use CreatesTemporaryDirectories;
 
     private const int JOB_ID = 9;
@@ -65,6 +66,14 @@ final class LibraryScanCliRunnerTest extends TestCase
 
     /** @var list<array{int, string, int, string}> */
     private array $progress = [];
+
+    /** @var list<?string> Each progress write's step list, or null for a write that keeps the stored one. */
+    private array $stagesWritten = [];
+
+    /** The listener the run gave the scanner last. */
+    private ?\App\Library\Contracts\ScanProgressListener $scanListener = null;
+
+    private \Tests\Support\Clock\SettableMonotonicClock $clock;
 
     /** @var list<array{int, array<string, mixed>}> */
     private array $published = [];
@@ -91,6 +100,7 @@ final class LibraryScanCliRunnerTest extends TestCase
         $this->originalTaskJobId = getenv('TASK_JOB_ID');
         $this->originalMemoryLimit = (string) ini_get('memory_limit');
         putenv('TASK_JOB_ID');
+        $this->clock = new \Tests\Support\Clock\SettableMonotonicClock(100.0);
         $this->live = new LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), $this->createTemporaryDirectory('scan-live'));
     }
 
@@ -154,6 +164,33 @@ final class LibraryScanCliRunnerTest extends TestCase
             [EventType::TaskStarted, "Started '$this->taskLabel' on 1 folder.", self::JOB_ID],
             [EventType::TaskFinished, "'$this->taskLabel' finished: 2 files modified.", self::JOB_ID],
         ], $this->events);
+    }
+
+    /**
+     * A scan this process opened writes its opening line with the scan's steps, the scan's own
+     * lines as it goes, and its finished step list, as a scan the task worker runs does, so the
+     * Tasks page follows it to its end rather than showing it stuck at its start.
+     */
+    public function testAnOwnedRunWritesItsLinesAndItsStepsAsTheWorkersScanDoes(): void
+    {
+        $stats = new ScanStats();
+        $stats->incrementTotalScanned();
+        $runner = $this->runner(Result::successWithObject($stats), during: function (): void {
+            $this->clock->advance(10.0);
+            self::assertNotNull($this->scanListener, 'the scan reports to the run');
+            $this->scanListener->onScanProgress(\App\Library\ValueObjects\ScanPhase::mediaInfo(), 40, 'Reading MediaInfo 1 of 4 files');
+        });
+
+        self::assertSame(0, $runner->run(null));
+
+        $lines = array_column($this->progress, 3);
+        self::assertStringStartsWith('Library scan starts with', $lines[1] ?? '', implode(' | ', $lines));
+        self::assertContains('Reading MediaInfo 1 of 4 files', $lines);
+        self::assertContains('Finishing the library scan.', $lines);
+        $written = array_values(array_filter($this->stagesWritten, static fn(?string $json): bool => $json !== null));
+        self::assertNotSame([], $written, 'the run writes its step list');
+        self::assertStringContainsString('"Scanned"', $written[count($written) - 1], 'the last step list carries the run\'s counts');
+        self::assertInstanceOf(\App\Library\Scanner\NullScanProgressListener::class, $this->scanListener, 'the scanner reports to nobody once the run ends');
     }
 
     /**
@@ -338,7 +375,7 @@ final class LibraryScanCliRunnerTest extends TestCase
      * @param Result<ScanStats|null>|Throwable $outcome
      * @param list<string> $directories The CLI's --dir values; empty is a whole-library run.
      */
-    private function runner(Result|Throwable $outcome, bool $rowUpdates = false, array $directories = [' /media/tv ', '']): LibraryScanCliRunner
+    private function runner(Result|Throwable $outcome, bool $rowUpdates = false, array $directories = [' /media/tv ', ''], ?\Closure $during = null): LibraryScanCliRunner
     {
         $registry = new TaskRegistry();
         $definition = $registry->get(TaskKeys::scan('scan-and-update'));
@@ -354,8 +391,9 @@ final class LibraryScanCliRunnerTest extends TestCase
             $this->finished[] = [$jobId, $status, $error];
             return Result::successWithInt(1, '', LogLevel::Debug);
         });
-        $repository->method('updateProgress')->willReturnCallback(function (int $jobId, string $status, int $percent, string $message): Result {
-            $this->progress[] = [$jobId, $status, $percent, $message];
+        $repository->method('updateProgress')->willReturnCallback(function (int $jobId, string $status, int $percent, ?string $message, ?string $rawOutput = null, ?string $stagesJson = null): Result {
+            $this->progress[] = [$jobId, $status, $percent, (string) $message];
+            $this->stagesWritten[] = $stagesJson;
             return Result::successWithInt(1, '', LogLevel::Debug);
         });
         $repository->method('updateResultCounts')->willReturnCallback($this->captureCounts(...));
@@ -379,12 +417,24 @@ final class LibraryScanCliRunnerTest extends TestCase
         $scanCall = $scan->expects($this->once())->method('run')->with(self::equalTo(ScanGates::scanAndUpdate()));
         if ($outcome instanceof Throwable) {
             $scanCall->willThrowException($outcome);
+        } elseif ($during !== null) {
+            $scanCall->willReturnCallback(static function () use ($during, $outcome): Result {
+                $during();
+
+                return $outcome;
+            });
         } else {
             $scanCall->willReturn($outcome);
         }
         $scanner = $this->createMock(LibraryScanner::class);
         $scanner->expects($rowUpdates ? $this->once() : $this->never())->method('setRowUpdatePublisher')
             ->with(self::isInstanceOf(MercureRowUpdatePublisher::class));
+        $scanner->method('setProgressListener')->willReturnCallback(function (\App\Library\Contracts\ScanProgressListener $listener): void {
+            $this->scanListener = $listener;
+        });
+        $scanner->method('stageSnapshot')->willReturnCallback(fn(): \App\Core\Progress\StageSnapshot => $this->scanListener instanceof \App\Library\Scanner\NullScanProgressListener || $this->scanListener === null
+            ? \App\Core\Progress\StageSnapshot::empty()
+            : \App\Library\Scanner\ScanProgressReporter::pendingSnapshot(\App\Library\ValueObjects\ScanPlan::fromGates(ScanGates::scanAndUpdate(), ['plex'])));
         $factory = new RowUpdatePublisherFactory(
             new \App\Core\Utils\SystemMonotonicClock(),
             $publisher,
@@ -407,6 +457,8 @@ final class LibraryScanCliRunnerTest extends TestCase
                 $this->announced[] = [$jobId, $taskName, $startTitleId, Cast::toStringList($paths)];
             },
         );
+
+        $scanProgress = self::buildScanProgressReporterFactory(\Tests\Support\StubConnectionRegistry::allScanProviders()->providers(), $logger);
 
         // Every run syncs config.json first, as the web boot does, so a data root the web
         // never booted has its libraries before the scan reads them.
@@ -448,6 +500,9 @@ final class LibraryScanCliRunnerTest extends TestCase
                     ($this->counted)();
                 }
             }]),
+            new \App\Tasks\Execution\Support\TaskProgressReporterFactory($this->clock, $repository, $publisher, $handler, self::createStub(\App\Core\Events\EventFlusher::class)),
+            $scanProgress,
+            new \App\Tasks\Execution\Support\TaskScanProgressListenerFactory(),
         );
     }
 
@@ -513,16 +568,14 @@ final class LibraryScanCliRunnerTest extends TestCase
     }
 
     /**
-     * Both stored progress and its published event close at 100 percent.
+     * Both stored progress and its published event close at 100 percent, after the opening lines.
      */
     private function assertClosingProgress(string $status, string $message): void
     {
-        self::assertSame([
-            [self::JOB_ID, 'running', 5, 'CLI task started.'],
-            [self::JOB_ID, $status, 100, $message],
-        ], $this->progress);
-        self::assertCount(2, $this->published);
-        [$jobId, $event] = $this->published[1];
+        self::assertSame([self::JOB_ID, 'running', 5, 'CLI task started.'], $this->progress[0] ?? null);
+        self::assertStringStartsWith('Library scan starts with', $this->progress[1][3] ?? '', 'the run names its steps, as the worker\'s scan does');
+        self::assertSame([self::JOB_ID, $status, 100, $message], $this->progress[count($this->progress) - 1]);
+        [$jobId, $event] = $this->published[count($this->published) - 1];
         self::assertSame(self::JOB_ID, $jobId);
         self::assertSame($status, $event['status']);
         self::assertSame($status === 'failed' ? 37 : 100, $event['percent'], 'a completed run closes at 100 and a failed one at the percent it reached');

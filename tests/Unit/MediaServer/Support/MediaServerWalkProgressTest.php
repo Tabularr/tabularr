@@ -56,8 +56,8 @@ final class MediaServerWalkProgressTest extends TestCase
 
     public function testStageLinesShareThePageLinesSubject(): void
     {
-        self::assertSame('Music: removing stale rows', MediaServerWalkProgress::stage('Music', 'removing stale rows'));
-        self::assertSame('removing stale rows', MediaServerWalkProgress::stage('', 'removing stale rows'));
+        self::assertSame('Music: forgetting the items the server no longer lists', MediaServerWalkProgress::stage('Music', 'forgetting the items the server no longer lists'));
+        self::assertSame('forgetting the items the server no longer lists', MediaServerWalkProgress::stage('', 'forgetting the items the server no longer lists'));
     }
 
     // The vocabulary, which is the reason both services share this class

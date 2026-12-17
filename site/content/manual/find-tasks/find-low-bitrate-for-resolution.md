@@ -97,7 +97,11 @@ A bitrate says how much data the picture has, not how good it looks. A cartoon o
 
 When the video track carries no bitrate and no size, as in an MKV file that FFmpeg wrote, the task takes the file's overall bitrate less the audio. An audio track with no bitrate of its own then counts as video, so the estimate is high, and such a file is listed only when it is low even then.
 
-MediaInfo can give a video track a bitrate that is not the stream's. On a clip of a few seconds it gives the target the encoder was set to, and a file that FFmpeg encoded from an MKV that mkvmerge wrote keeps the statistics of the old stream, so MediaInfo reports the old bitrate. When the track's figure is more than a tenth away from the file's overall bitrate less its audio, the task takes the latter, as "The file's overall bitrate less its audio, because the video track's 4.0 Mbps is far from it" under *Bitrate*. It does so only where the file has one picture, because the file's figure would count a second one as the video too.
+MediaInfo can give a video track a bitrate that is not the stream's. On a clip of a few seconds it gives the target the encoder was set to. When the track's figure is more than a tenth away from the file's overall bitrate less its audio, the task takes the latter, as "The file's overall bitrate less its audio, because the video track's 4.0 Mbps is far from it" under *Bitrate*. It does so only where the file has one picture, because the file's figure would count a second one as the video too.
+
+An MKV file that FFmpeg, HandBrake, Tdarr, or Unmanic wrote from an MKV that mkvmerge wrote keeps the statistics tags of the old file, so MediaInfo gives every track of it the old file's bitrate, the audio tracks' too. Such a file is one whose muxing application is not mkvmerge and whose tracks still hold statistics. The task takes every track bitrate of it as unknown, but the constant bitrate an AC-3 or DTS track's own headers give, and uses the file's overall bitrate less the audio it knows, as "The file's overall bitrate less its audio, because the file kept the statistics tags of the file it was made from, so MediaInfo's track bitrates are that file's" under *Bitrate*. An AAC track counts as video then, so the figure is a little high.
+
+The *Bit Rate* column of the *Video* group on the Media page shows, sorts, and filters by the same figure, so a sort by it lists the files this task lists, and its tooltip says where a figure that is not MediaInfo's own comes from.
 
 ## Examples
 

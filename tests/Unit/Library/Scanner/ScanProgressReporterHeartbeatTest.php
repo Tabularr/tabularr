@@ -134,7 +134,7 @@ final class ScanProgressReporterHeartbeatTest extends TestCase
             $reporter->advanceLane(ScanPhases::of('plex'), 1, 4, 'walking Movies');
         });
 
-        $reporter->note('waiting for the satellite lanes');
+        $reporter->note('reconciling metadata');
 
         self::assertSame(2, $beats, 'the note beat once, and the lane event it triggered beat once');
     }

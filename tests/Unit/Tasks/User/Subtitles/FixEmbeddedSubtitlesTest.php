@@ -148,6 +148,76 @@ final class FixEmbeddedSubtitlesTest extends TestCase
     }
 
     /**
+     * With Subtitle Cleaning on and Finished Output at Wait When Unsure, a track whose clean removed
+     * a cue at exactly the Removal Score Threshold holds the video with the reason Clean Embedded
+     * Subtitles gives, and the hold is set before the install, which reads it.
+     */
+    public function testWaitWhenUnsureHoldsAVideoWhoseCleanRemovedACueAtTheThreshold(): void
+    {
+        [$outcome, $heldAtInstall] = $this->fixAtWaitWhenUnsure('www.example.com');
+
+        self::assertTrue($heldAtInstall, 'The install reads the hold.');
+        self::assertSame(
+            'Finished Output is Wait When Unsure, and the cleaner removed the cue at 0:01 of track 2, eng, "www.example.com", whose score is exactly the Removal Score Threshold of 3 points, so the fixed file waits in Staged Files.',
+            $outcome->reviewReason,
+        );
+    }
+
+    public function testWaitWhenUnsureInstallsAVideoWhoseCleanRemovedNoCueAtTheThreshold(): void
+    {
+        // This ad scores far above the threshold, so the clean is sure of it.
+        [$outcome, $heldAtInstall] = $this->fixAtWaitWhenUnsure('Support us and become VIP member to remove all ads from www.OpenSubtitles.org');
+
+        self::assertFalse($heldAtInstall);
+        self::assertNull($outcome->reviewReason);
+        self::assertTrue($outcome->changed);
+    }
+
+    /**
+     * Fixes one English track whose first cue is `$ad`, or none, with Subtitle Cleaning on and
+     * Finished Output at Wait When Unsure, and answers the outcome and whether the item held its
+     * output when the workflow installed it.
+     *
+     * @return array{ProcessOutcome, bool}
+     */
+    private function fixAtWaitWhenUnsure(string $ad): array
+    {
+        $this->runOptions->method('getFinishedOutputValue')->willReturn('wait-when-unsure');
+        $this->taskRunOptions->initialize(['clean_first' => true, 'shorten_long_duration' => true]);
+        $track = $this->extractedTrack(2, 'eng');
+        $text = ($ad === '' ? '' : "1\n00:00:01,000 --> 00:00:03,000\n" . $ad . "\n\n")
+            . "2\n00:00:05,000 --> 00:00:07,000\nWhere were you last night?\n\n3\n00:00:08,000 --> 00:00:09,000\nI was at home, reading the paper by the fire.\n";
+        $this->primeMkvTracks([$track]);
+        $this->containerTracks->method('read')->willReturn(Result::successWithObject(new SubtitleTrackCollection([$track])));
+        $this->workflow->expects($this->once())->method('extractFixEmbed')->willReturnCallback(
+            static function (TaskRunFile $file, SubtitleTrackCollection $tracks, ?PlannedTracks $plan, callable $fixTrack, bool $finalize = true) use ($track, $text): Result {
+                self::assertFalse($finalize, 'At Wait When Unsure the task installs once it knows whether it holds.');
+                $fixed = $fixTrack($track, $text);
+                self::assertInstanceOf(Result::class, $fixed);
+                self::assertTrue($fixed->isSuccess(), $fixed->getMessage());
+
+                return Result::successWithObject(EmbeddedFixOutcome::embedded([SubtitleTrackSummary::of($track)], [], '/media/.tmp/x.mkv'));
+            },
+        );
+        $heldAtInstall = null;
+        $this->workflow->expects($this->once())->method('finalize')->willReturnCallback(
+            static function (TaskRunFile $file) use (&$heldAtInstall): Result {
+                $heldAtInstall = $file->holdsOutput();
+
+                return Result::success();
+            },
+        );
+
+        $result = $this->task()->processItem(new TaskRunFile('/media/Show - S01E04.mkv'));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+
+        return [$outcome, $heldAtInstall === true];
+    }
+
+    /**
      * An MP4 shows one cue at a time, so a sound description the fix moves to the top beside
      * its dialogue is merged into it, as the preview for an MP4 shows. An MKV keeps both cues.
      */

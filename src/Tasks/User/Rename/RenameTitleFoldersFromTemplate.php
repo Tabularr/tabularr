@@ -97,6 +97,7 @@ use App\Tasks\User\Manage\MovedAlong;
 )]
 class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements RunStartProcessorInterface
 {
+    use LeavesFilesInNoTitleFolder;
     use SkipsSearchMatchedTitles;
 
     public const string OPTION_RENAME_SEASONS = 'rename_season_folders';
@@ -117,9 +118,6 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
 
     #[SkipReason(when: '*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title\'s folder.', blocked: true)]
     private const string SAME_NEW_NAME = 'Another title of this run would get the same folder name';
-
-    #[SkipReason(when: 'The file sits directly in a library root, or outside every library, so it has no title folder to rename.', blocked: true)]
-    private const string NO_TITLE_FOLDER = 'The file is not inside a title folder';
 
     #[SkipReason(when: 'No file of the title has a library record, as when no library scan has found it yet, so the format has no title or year to fill in.', blocked: true)]
     private const string NOT_IN_LIBRARY = 'The title is not in the library';
@@ -227,11 +225,12 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
         if ($files === []) {
             return;
         }
-        $titlePath = $this->folders->titlePathOf($files[0]->getRealPath());
-        if ($titlePath === '') {
-            $this->setOutcomes($batch, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_TITLE_FOLDER)));
+        $noFolder = self::noTitleFolder($this->folders->placeOf($files[0]->getRealPath()));
+        if ($noFolder !== null) {
+            $this->setOutcomes($batch, ProcessOutcome::skipped()->withReport($noFolder));
             return;
         }
+        $titlePath = $this->folders->titlePathOf($files[0]->getRealPath());
 
         // The whole folder moves, so a safety policy on any file in it decides.
         $refusal = $this->folderRefusal($titlePath)->log($this->resultHandler, __METHOD__);
@@ -314,7 +313,7 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
             TitleFolderTemplateState::Kept              => ProcessOutcome::unchanged(TaskSkip::of(self::KEPT)),
             TitleFolderTemplateState::Shortened         => ProcessOutcome::unchanged(TaskSkip::of(self::SHORTENED)),
             TitleFolderTemplateState::GivenByOption     => ProcessOutcome::unchanged(TaskSkip::of(self::GIVEN_BY_OPTION, option: $plan->detail)),
-            TitleFolderTemplateState::NoTitleFolder     => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_TITLE_FOLDER)),
+            TitleFolderTemplateState::NoTitleFolder     => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::IN_LIBRARY_FOLDER)),
             TitleFolderTemplateState::NotInLibrary      => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NOT_IN_LIBRARY)),
             TitleFolderTemplateState::MatchNotConfirmed => ProcessOutcome::skipped()->withReport($this->searchMatchSkipFor($plan->detail)),
             TitleFolderTemplateState::NoFormat          => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_FORMAT)),

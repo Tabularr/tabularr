@@ -24,6 +24,9 @@ final class BatchRunStages
     /** Discovery is announced once per batch, and only the first announcement moves the list. */
     private bool $discovered = false;
 
+    /** The run's line once every file was worked through, while its results are written. */
+    public const string FINALIZING_LINE = 'Task processing is complete. Finalizing the task.';
+
     public function __construct(bool $askConnections = false)
     {
         $definitions = [

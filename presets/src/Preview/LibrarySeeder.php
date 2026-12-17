@@ -9,6 +9,11 @@ use App\Core\Database\SqlIdentifier;
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
+use App\MediaInfo\Models\MediaInfoAudio;
+use App\MediaInfo\Models\MediaInfoGeneral;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Models\MediaInfoVideo;
+use App\MediaInfo\VideoBitrate;
 use RuntimeException;
 
 /**
@@ -323,6 +328,7 @@ final class LibrarySeeder
                 $this->insert('mediainfo_' . $grain . '_tracks', $row);
             }
         }
+        $this->storeVideoBitrates($id);
         $music = $this->map($data, 'music');
         if ($music !== []) {
             $place = $this->places[$this->text($data, 'title')]['data'];
@@ -332,6 +338,41 @@ final class LibrarySeeder
                 'track_title'            => substr(pathinfo($this->text($data, 'name'), PATHINFO_FILENAME), 5), 'genre' => implode(' / ', Cast::toStringList($this->map($place, 'details')['genres'] ?? [])), 'label' => 'Lowtide Records',
                 'musicbrainz_release_id' => $place['musicbrainz_release_id'] ?? null, 'barcode' => isset($place['musicbrainz_release_id']) ? '0000000000017' : null, 'catalog_number' => isset($place['musicbrainz_release_id']) ? 'LTR-016' : null,
             ]);
+        }
+    }
+
+    /**
+     * Stores each video track's bitrate as a MediaInfo read stores it, from the file's rows read back
+     * through the models, so the Bitrate column and its filters read what they read in the app.
+     */
+    private function storeVideoBitrates(int $id): void
+    {
+        $rows = [];
+        foreach (['mediainfo_general_tracks', 'mediainfo_video_tracks', 'mediainfo_audio_tracks'] as $table) {
+            $result = $this->db->query('SELECT * FROM ' . SqlIdentifier::quote($table) . ' WHERE media_file_id = ' . $id . ' ORDER BY id');
+            while ($result !== false && ($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+                $rows[$table][] = $row;
+            }
+        }
+        $general = $rows['mediainfo_general_tracks'][0] ?? null;
+        $videos = array_map(static fn(array $row): MediaInfoVideo => MediaInfoVideo::fromRow($row)->getValue(), $rows['mediainfo_video_tracks'] ?? []);
+        $record = new MediaInfoRecord(
+            general: $general === null ? null : MediaInfoGeneral::fromRow($general)->getValue(),
+            videoTracks: $videos,
+            audioTracks: array_map(static fn(array $row): MediaInfoAudio => MediaInfoAudio::fromRow($row)->getValue(), $rows['mediainfo_audio_tracks'] ?? []),
+        );
+        foreach ($videos as $video) {
+            $figure = VideoBitrate::of($video, $record);
+            $update = $this->db->prepare('UPDATE mediainfo_video_tracks SET bit_rate_figure = :figure, bit_rate_figure_source = :source WHERE id = :id');
+            if ($update === false) {
+                throw new RuntimeException('mediainfo_video_tracks: ' . $this->db->lastErrorMsg());
+            }
+            $update->bindValue(':figure', $figure->stored(), $figure->stored() === null ? SQLITE3_NULL : SQLITE3_INTEGER);
+            $update->bindValue(':source', $figure->source?->value, $figure->source === null ? SQLITE3_NULL : SQLITE3_TEXT);
+            $update->bindValue(':id', $video->id, SQLITE3_INTEGER);
+            if ($update->execute() === false) {
+                throw new RuntimeException('mediainfo_video_tracks: ' . $this->db->lastErrorMsg());
+            }
         }
     }
 

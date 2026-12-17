@@ -16,10 +16,12 @@ declare(strict_types=1);
  * command that starts PHP, runs the command with this console, and exits with its code. `tools/preview-server-core.php` holds the rules.
  *
  * On the main checkout's data root it writes `shared-copy.json`, which names the main checkout as
- * the checkout whose code owns the root's database copy. A worktree's preview there refuses to
- * start when the copy is newer than the worktree's code, or when the worktree holds a schema step
- * that develop does not have, because only develop's steps may update that copy, and
- * `App\Core\Database\Migration\SharedCopyGuard` holds every later start on that root to the same rule.
+ * the checkout whose code owns the root's database copy, into the data root and into the folder of
+ * that copy, so a data root that names the copy's folder in `db_dir` is held as the main one is. A
+ * worktree's preview on either refuses to start when the copy is newer than the worktree's code, or
+ * when the worktree holds a schema step that develop does not have, because only develop's steps
+ * may update that copy, and `App\Core\Database\Migration\SharedCopyGuard` holds every later start
+ * on such a root to the same rule.
  */
 
 use App\Core\Database\DatabaseFileInspector;
@@ -81,24 +83,27 @@ if (PreviewServer::needsExistingRoot($dataDir, $appRoot, $mainCheckout, $caseIns
     previewServerFail("there is no config.json at {$dataRoot}. Start the main checkout once, or set TABULARR_DATA_DIR.");
 }
 
-// The main checkout's data root names the checkout whose code owns its database copy, so every
-// start on that root, a preview's or a script's, holds a worktree's code to the schema steps the
-// trunk has. A preview of any checkout on that root writes the marker. See SharedCopyGuard.
+// The main checkout's data root and the folder of its database copy name the checkout whose code
+// owns the copy, so every start on that root, or on another root that names the copy's folder, a
+// preview's or a script's, holds a worktree's code to the schema steps the trunk has. A preview of
+// any checkout on that root writes both markers, the folder's once the folder exists. See SharedCopyGuard.
+$configJson = (string) @file_get_contents($dataRoot . '/config.json');
 if (PreviewServer::isMainRoot($dataRoot, $mainCheckout, HostPlatform::current(), (string) getenv('HOME'), $caseInsensitive)
     && is_file($dataRoot . '/config.json')) {
-    $reference = SharedCopyGuard::referenceCheckout($dataRoot);
-    if (($reference === null || !PreviewServer::samePath($reference, $mainCheckout, $caseInsensitive))
-        && !SharedCopyGuard::writeMarker($dataRoot, $mainCheckout)) {
-        previewServerFail('cannot write ' . SharedCopyGuard::MARKER_FILE_NAME . " in {$dataRoot}, which names the checkout whose code owns its database copy.");
+    foreach (PreviewServer::markedFolders($dataRoot, $configJson) as $markedFolder) {
+        $reference = SharedCopyGuard::markerIn($markedFolder);
+        if (($reference === null || !PreviewServer::samePath($reference, $mainCheckout, $caseInsensitive))
+            && !SharedCopyGuard::writeMarker($markedFolder, $mainCheckout)) {
+            previewServerFail('cannot write ' . SharedCopyGuard::MARKER_FILE_NAME . " in {$markedFolder}, which names the checkout whose code owns the main checkout's database copy.");
+        }
     }
 }
 
-// A worktree held on that root fails here, before anything starts, for the reasons the app holds
-// it for at every start.
+// A worktree held on that root, or on a root that names the copy's folder, fails here, before
+// anything starts, for the reasons the app holds it for at every start.
 $codeRoot = PreviewServer::codeRoot($command, $appRoot, $mainCheckout);
-if (SharedCopyGuard::holds($dataRoot, $codeRoot)) {
-    $configJson = (string) @file_get_contents($dataRoot . '/config.json');
-    $mainPath = PreviewServer::databasePath($dataRoot, $configJson, (string) getenv(MainDatabase::PATH_ENVIRONMENT_VARIABLE));
+$mainPath = PreviewServer::databasePath($dataRoot, $configJson, (string) getenv(MainDatabase::PATH_ENVIRONMENT_VARIABLE));
+if (SharedCopyGuard::holds($dataRoot, $codeRoot, $mainPath)) {
     $guard = new SharedCopyGuard(new DatabaseFileInspector(null), new TrunkSchemaSteps());
     $versions = $guard->versions($mainPath);
     $refusal = $guard->refusalFor($dataRoot, $codeRoot, $mainPath, PreviewServer::databasePath($dataRoot, $configJson, ''), $versions);

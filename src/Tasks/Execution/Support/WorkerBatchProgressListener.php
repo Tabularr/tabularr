@@ -166,7 +166,7 @@ final class WorkerBatchProgressListener implements BatchProgressListener
     {
         $this->stages?->updateStarted($titlePath);
         $this->reporter->forceNextStageFlush();
-        $this->reporter->emit('running', $this->lastJobPercent, 'Asking connections to rescan ' . LogText::name(basename($titlePath)) . '…');
+        $this->reporter->emit('running', $this->lastJobPercent, ConnectionUpdateLines::started($titlePath));
     }
 
     /**
@@ -178,16 +178,14 @@ final class WorkerBatchProgressListener implements BatchProgressListener
     {
         $this->stages?->updateWaits();
         $this->reporter->forceNextStageFlush();
-        $this->reporter->emit('running', $this->lastJobPercent, $titles === 1
-            ? sprintf('Waiting for %s to list 1 moved title at its new folder before it refreshes it.', $app)
-            : sprintf('Waiting for %s to list %s moved titles at their new folders before it refreshes them.', $app, CountFormatter::format($titles)));
+        $this->reporter->emit('running', $this->lastJobPercent, ConnectionUpdateLines::waits($titles, $app));
     }
 
     public function onUpdateFinished(): void
     {
         $this->stages?->updateFinished();
         $this->reporter->forceNextStageFlush();
-        $this->reporter->emit('running', $this->lastJobPercent, 'Connections asked.');
+        $this->reporter->emit('running', $this->lastJobPercent, ConnectionUpdateLines::finished());
     }
 
     /**

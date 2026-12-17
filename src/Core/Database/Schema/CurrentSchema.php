@@ -1575,6 +1575,9 @@ final class CurrentSchema
         // Which VobSub files New Subtitles still reads the languages of. See V339VobSubLanguagesOwed.
         $this->ddl->addColumnIfMissing('media_new_subtitles', 'owes_languages', self::NEW_SUBTITLE_OWES_LANGUAGES);
         $this->db->exec(self::NEW_SUBTITLE_OWES_LANGUAGES_INDEX);
+        // The bitrate Tabularr reads for each video track and where it comes from. See V346VideoBitrateFigures.
+        $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure', 'INTEGER');
+        $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure_source', 'TEXT');
     }
 
     /**

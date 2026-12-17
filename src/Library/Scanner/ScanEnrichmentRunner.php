@@ -1255,7 +1255,7 @@ class ScanEnrichmentRunner
             // Join. The lanes usually finish first on a large scan, where media info is the
             // long pole, and last on a repeat scan, which is the case this exists for. The
             // providers' lanes run on through wave 2 and the unlisted check.
-            $this->progress->note('waiting for the satellite lanes');
+            $this->progress->waitForLanes();
             $started->join($onEvent, null, $sources);
             $this->logLaneOutcomes($started, $sources);
             $this->noteLaneServerReads($started);
@@ -2604,10 +2604,10 @@ class ScanEnrichmentRunner
                 $this->noteExamined('reconciling music tags', $examined);
             },
         )->log($this->resultHandler, __METHOD__);
-        $this->progress->note('routing people credits');
+        $this->progress->note('reading the credits in music tags');
         $this->peopleCreditRouter->sweepAll(
             function (int $examined): void {
-                $this->noteExamined('routing people credits', $examined);
+                $this->noteExamined('reading the credits in music tags', $examined);
             },
         )->log($this->resultHandler, __METHOD__);
         // No merge runs here. A force pass re-reads mediainfo for its whole scope, so a title's

@@ -374,8 +374,9 @@ final class PresetDrawerTest extends TestCase
         self::assertContains('src/MediaTable/Presets/FilterValueCheck.php', $record['files']);
         self::assertContains('src/Library/Exclusions/ExtensionListParser.php', $record['files'], 'A tag set whose rule names its files, as the starter rules that come with Tabularr do, cannot be drawn on the host.');
         self::assertContains('src/Core/Database/LikePattern.php', $record['files'], 'A filter rule escapes the text it matches through the one LIKE helper.');
-        // 260 is the 259 files a drawing loaded before the LIKE helper, which the filter rules use, and that helper.
-        self::assertLessThan(261, count($record['files']), 'A drawing loads much more of the app than it did.');
+        // 260 is the 259 files a drawing loaded before the LIKE helper, which the filter rules use, and that
+        // helper, and 262 adds the two that give a Bitrate cell the tooltip that says where its figure comes from.
+        self::assertLessThan(263, count($record['files']), 'A drawing loads much more of the app than it did.');
         self::assertIsArray($record['refused']);
         self::assertSame(
             ['Rule 1: “file.file_size” has no value.', 'Rule 1: “file.file_mtime” cannot read its value, because “1080p” is not a date.'],
