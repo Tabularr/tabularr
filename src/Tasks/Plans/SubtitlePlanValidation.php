@@ -89,6 +89,73 @@ final class SubtitlePlanValidation
         return Result::successWithArray($overrides, 'Line overrides parsed.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
     }
 
+    /** The longest text a person may give one cue, far past any cue a player shows. */
+    public const int CUE_EDIT_MAX_LENGTH = 2000;
+
+    /**
+     * The text a person wrote for each cue, keyed by the cue's identity. Absent means none.
+     *
+     * @return Result<array<string, string>>
+     */
+    public static function cueEdits(mixed $raw, string $at): Result
+    {
+        if ($raw === null || $raw === []) {
+            return Result::successWithArray([], 'No cue edits.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+        }
+        if (!is_array($raw) || array_is_list($raw)) {
+            return self::refuse('The cue edits at ' . $at . ' must be an object.');
+        }
+
+        $edits = [];
+        foreach ($raw as $identity => $text) {
+            if (!is_string($identity) || trim($identity) === '') {
+                return self::refuse('A cue edit at ' . $at . ' has no cue identity.');
+            }
+            if (!is_string($text) || trim($text) === '') {
+                return self::refuse('A cue edit at ' . $at . ' needs text.');
+            }
+            if (mb_strlen($text) > self::CUE_EDIT_MAX_LENGTH) {
+                return self::refuse('A cue edit at ' . $at . ' is longer than ' . self::CUE_EDIT_MAX_LENGTH . ' characters.');
+            }
+            $edits[$identity] = str_replace(["\r\n", "\r"], "\n", $text);
+        }
+
+        return Result::successWithArray($edits, 'Cue edits parsed.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+    }
+
+    /**
+     * The changes of a fix a person left out, each as the identities of the cues it took. Absent
+     * means none.
+     *
+     * @return Result<list<list<string>>>
+     */
+    public static function undoneChanges(mixed $raw, string $at): Result
+    {
+        if ($raw === null || $raw === []) {
+            return Result::successWithArray([], 'No changes left out.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+        }
+        if (!is_array($raw) || !array_is_list($raw)) {
+            return self::refuse('The changes left out at ' . $at . ' must be a list.');
+        }
+
+        $changes = [];
+        foreach ($raw as $change) {
+            if (!is_array($change) || !array_is_list($change) || $change === []) {
+                return self::refuse('A change left out at ' . $at . ' must list its cues.');
+            }
+            $identities = [];
+            foreach ($change as $identity) {
+                if (!is_string($identity) || trim($identity) === '') {
+                    return self::refuse('A change left out at ' . $at . ' has no cue identity.');
+                }
+                $identities[] = $identity;
+            }
+            $changes[] = $identities;
+        }
+
+        return Result::successWithArray($changes, 'Changes left out parsed.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+    }
+
     /** @return Result<never> */
     public static function refuse(string $message): Result
     {

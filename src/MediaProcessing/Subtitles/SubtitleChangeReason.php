@@ -25,6 +25,7 @@ enum SubtitleChangeReason: string
     case CueTextRewritten = 'cue text rewritten';
     case TrimmedToVideoDuration = 'trimmed to video duration';
     case AdBlocksRemoved = 'ad cues removed';
+    case CuesEditedByHand = 'cues edited by hand';
 
     /**
      * True when the change is only how the file is read: LF endings, no byte order mark, and

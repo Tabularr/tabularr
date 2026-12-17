@@ -61,6 +61,8 @@ readonly class SubtitleApplyRouter
     public const string REASON_UNREADABLE = 'This subtitle could not be read.';
 
     public const string REASON_LINE_CHOICES = 'Cue choices apply only to Clean, and kept lines only to Sync to Audio.';
+    public const string REASON_CUE_EDITS = 'Cues edited by hand apply only to Clean and Fix.';
+    public const string REASON_UNDONE_CHANGES = 'Changes left out apply only to Fix.';
 
     public const string REASON_UNKNOWN_LANGUAGE = 'This language is not one Tabularr knows.';
 
@@ -288,6 +290,12 @@ readonly class SubtitleApplyRouter
         if ($selection->lineOverrides !== [] && !$action->acceptsLineOverrides() && !self::keepsLinesOfASync($action, $selection, $options)) {
             return self::REASON_LINE_CHOICES;
         }
+        if ($selection->cueEdits !== [] && !$action->acceptsCueEdits()) {
+            return self::REASON_CUE_EDITS;
+        }
+        if ($selection->undoneChanges !== [] && !$action->acceptsUndoneChanges()) {
+            return self::REASON_UNDONE_CHANGES;
+        }
         $language = $selection->nameChange->language ?? '';
         if ($action->changesNames() && $language !== '' && $this->languages->getNameFromIso2($language) === null) {
             return self::REASON_UNKNOWN_LANGUAGE;
@@ -340,6 +348,7 @@ readonly class SubtitleApplyRouter
                 'path' => $source->path,
                 'fingerprint' => self::fingerprintArray($fingerprint),
                 'line_overrides' => $selection->lineOverrides,
+                ...self::holdsOf($selection),
             ];
             $outcome = $outcomes[$selection->key] ?? null;
             if ($outcome !== null) {
@@ -374,11 +383,26 @@ readonly class SubtitleApplyRouter
                 'stream_order' => $source->streamOrder,
                 'unique_id' => $source->uniqueId,
                 'line_overrides' => $selection->lineOverrides,
+                ...self::holdsOf($selection),
             ];
             $keys[] = $selection->key;
         }
 
         return $this->newRoute($taskKey, $definition, SubtitleOrigin::Embedded, $keys, count($videos), array_values($videos), 1);
+    }
+
+    /**
+     * The cues a selection edited and the changes it left out, as a plan entry carries them, or
+     * nothing when it has neither, so a plan of another task stays as it was.
+     *
+     * @return array{cue_edits?: array<string, string>, undone_changes?: list<list<string>>}
+     */
+    private static function holdsOf(SubtitleApplySelection $selection): array
+    {
+        return [
+            ...($selection->cueEdits === [] ? [] : ['cue_edits' => $selection->cueEdits]),
+            ...($selection->undoneChanges === [] ? [] : ['undone_changes' => $selection->undoneChanges]),
+        ];
     }
 
     /**

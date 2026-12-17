@@ -74,6 +74,18 @@ enum SubtitleApplyAction: string
         return $this === self::Clean;
     }
 
+    /** Whether a plan entry of this action may carry the cues a person edited by hand. */
+    public function acceptsCueEdits(): bool
+    {
+        return $this === self::Clean || $this === self::Fix;
+    }
+
+    /** Whether a plan entry of this action may carry the changes a person left out. */
+    public function acceptsUndoneChanges(): bool
+    {
+        return $this === self::Fix;
+    }
+
     /** Whether a selection of this action carries a name change, and an image track may take one. */
     public function changesNames(): bool
     {

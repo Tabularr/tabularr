@@ -116,7 +116,7 @@ final class SubtitleCleanPanelPresenterTest extends TestCase
         $without = $this->present($this->file->key(), $failed);
 
         self::assertTrue($withChoices['resetChoices']);
-        self::assertSame('The Keep and Remove choices no longer match this subtitle, which changed after they were made.', $withChoices['reason']);
+        self::assertSame('The choices and edits you made no longer match this subtitle, which changed after you made them.', $withChoices['reason']);
         self::assertFalse($without['resetChoices']);
         self::assertSame('A subtitle line override no longer matches one source cue.', $without['reason']);
     }

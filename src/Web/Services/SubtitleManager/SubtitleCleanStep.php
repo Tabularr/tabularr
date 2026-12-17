@@ -54,6 +54,7 @@ final readonly class SubtitleCleanStep
         $keys = [];
         $kinds = [];
         $choices = [];
+        $edits = [];
         foreach ($request->selections as $selection) {
             $source = $inventory->find($selection->key);
             if ($source === null) {
@@ -63,6 +64,7 @@ final readonly class SubtitleCleanStep
             if (isset($routed[$selection->key]) && !in_array($selection->key, $excluded, true)) {
                 $keys[] = $selection->key;
                 $choices[$selection->key] = $selection->lineOverrides;
+                $edits[$selection->key] = $selection->cueEdits;
             }
         }
 
@@ -84,9 +86,9 @@ final readonly class SubtitleCleanStep
         }
         $preview = $source === null || $video === null
             ? null
-            : $this->previewer->preview($video, $source, $request->options, $choices[$focus] ?? []);
+            : $this->previewer->preview($video, $source, $request->options, $choices[$focus] ?? [], $edits[$focus] ?? []);
 
-        $panel = $this->presenter->present($inventory, $keys, $focus, $preview, $options, $choices[$focus] ?? []);
+        $panel = $this->presenter->present($inventory, $keys, $focus, $preview, $options, $choices[$focus] ?? [], $edits[$focus] ?? []);
 
         return [
             'panel' => $panel,

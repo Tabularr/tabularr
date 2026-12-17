@@ -20,9 +20,14 @@ use App\MediaProcessing\Subtitles\Naming\SubtitleNameConflict;
  *   "entries": [
  *     { "video_id": 12, "path": "D:/TV/Show/Season 01/Show - S01E04.en.srt",
  *       "fingerprint": { "size": 41213, "mtime": 1790000000 },
- *       "line_overrides": { "<cue identity>": "keep" } }
+ *       "line_overrides": { "<cue identity>": "keep" },
+ *       "cue_edits": { "<cue identity>": "The text a person wrote" },
+ *       "undone_changes": [ [ "<cue identity>", "<cue identity>" ] ] }
  *   ] }
  * ```
+ *
+ * `cue_edits` holds the cues a person edited in Clean or Fix, and `undone_changes` the changes of
+ * a Fix a person left out, each by the cues it took. A run leaves both as the person left them.
  *
  * A Name and language entry carries `new_name`, the file's new name in its own folder, and
  * `on_conflict`, what the rename does when that name is taken.
@@ -32,7 +37,7 @@ use App\MediaProcessing\Subtitles\Naming\SubtitleNameConflict;
  */
 final readonly class SubtitleFilePlan implements PlanInterface
 {
-    private const array ENTRY_KEYS = ['video_id', 'path', 'fingerprint', 'line_overrides', 'new_name', 'on_conflict'];
+    private const array ENTRY_KEYS = ['video_id', 'path', 'fingerprint', 'line_overrides', 'cue_edits', 'undone_changes', 'new_name', 'on_conflict'];
 
     /** @param list<SubtitleFileEntry> $entries */
     private function __construct(private array $entries) {}
@@ -98,6 +103,14 @@ final readonly class SubtitleFilePlan implements PlanInterface
         if ($overrides->isFailure()) {
             return $overrides;
         }
+        $edits = SubtitlePlanValidation::cueEdits($raw['cue_edits'] ?? null, $at);
+        if ($edits->isFailure()) {
+            return $edits;
+        }
+        $undone = SubtitlePlanValidation::undoneChanges($raw['undone_changes'] ?? null, $at);
+        if ($undone->isFailure()) {
+            return $undone;
+        }
         $newName = trim(Cast::toString($raw['new_name'] ?? ''));
         if ($newName !== '' && !self::isNameBeside($newName, $path)) {
             return SubtitlePlanValidation::refuse('The ' . $at . ' needs a new name in its own folder with its own extension.');
@@ -116,6 +129,8 @@ final readonly class SubtitleFilePlan implements PlanInterface
                 $overrides->getValue(),
                 $newName,
                 $onConflict,
+                $edits->getValue(),
+                $undone->getValue(),
             ),
         );
     }

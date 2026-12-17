@@ -18,6 +18,14 @@ final class SubtitleDiffKinds
     /** The kind of a Cover row whose gap the bridge closed. */
     public const string BRIDGED = 'bridged';
 
+    /** The kind of a row whose cue a person edited by hand. */
+    public const string EDITED = 'edited';
+
+    /** The kind of a Fix row whose change a person left out. */
+    public const string UNDONE = 'undone';
+
+    private const string PENCIL = '<i class="fa-solid fa-pencil" aria-hidden="true"></i>';
+
     private const string SPELL_CHECK = '<i class="fa-solid fa-spell-check" aria-hidden="true"></i>';
 
     /** @return list<DiffKind> */
@@ -30,6 +38,7 @@ final class SubtitleDiffKinds
             new DiffKind('always_warn', 'Always warn', DiffTone::Warning, Icon::SubtitleDiffWarning->html(), 'Matches a pattern that is always flagged, and kept', dashed: true),
             new DiffKind('protected', 'Protected', DiffTone::Info, Icon::Security->html(), 'Matches the keep list or was kept by choice, so it is never removed'),
             new DiffKind('corrected', 'Corrected', DiffTone::Info, self::SPELL_CHECK, 'Text repaired by the text corrections, and kept'),
+            self::edited(),
         ];
     }
 
@@ -44,6 +53,26 @@ final class SubtitleDiffKinds
             new DiffKind('removed', 'Removed', DiffTone::Danger, Icon::DeleteItem->html(), 'Removed by the clean the task runs after converting'),
             new DiffKind('corrected', 'Corrected', DiffTone::Info, self::SPELL_CHECK, 'Text repaired by the text corrections a conversion makes'),
         ];
+    }
+
+    /**
+     * The kinds of the Fix step: the kinds of change Fix makes, a cue a person edited, and a
+     * change a person left out.
+     *
+     * @return list<DiffKind>
+     */
+    public static function fixStep(): array
+    {
+        return [
+            ...self::fix(),
+            self::edited(),
+            new DiffKind(self::UNDONE, 'Undone', DiffTone::None, '<i class="fa-solid fa-rotate-left" aria-hidden="true"></i>', 'A change you left out, which the fix does not make', onlyWhenFound: true),
+        ];
+    }
+
+    private static function edited(): DiffKind
+    {
+        return new DiffKind(self::EDITED, 'Edited', DiffTone::Info, self::PENCIL, 'A cue you edited, which the run writes as you left it', onlyWhenFound: true);
     }
 
     /** @return list<DiffKind> */
