@@ -43,6 +43,7 @@ final class SearchMatchFileWritersTest extends TestCase
         'Tasks/User/Manage/RenameFiles.php' => self::HOLDS,
         'Tasks/User/Metadata/WriteNfoFiles.php' => self::HOLDS,
         'Tasks/User/Metadata/ExportArtwork.php' => self::HOLDS,
+        'Tasks/User/Convert/SetFileTitlesFromMediaTitles.php' => self::HOLDS,
         'Tasks/User/Rename/RenameToEpisodeOrder.php' => self::HOLDS,
         'Tasks/User/Rename/RenameTitleFoldersFromTemplate.php' => self::HOLDS,
         'Web/Controllers/FileDialogController.php' => self::HOLDS,

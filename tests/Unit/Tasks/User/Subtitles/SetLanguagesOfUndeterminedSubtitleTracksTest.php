@@ -1,0 +1,319 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Subtitles;
+
+use App\Config\Config;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\LanguageMatcher;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
+use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageVocabulary;
+use App\MediaProcessing\Subtitles\Analysis\Language\SubtitleTextStripper;
+use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
+use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
+use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
+use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
+use App\MediaProcessing\Subtitles\Metadata\ContainerTrackFailure;
+use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
+use App\MediaProcessing\Subtitles\SubtitleCleanerFileData;
+use App\MediaProcessing\Subtitles\SubtitleFile;
+use App\MediaProcessing\Subtitles\SubtitleHelper;
+use App\MediaProcessing\Subtitles\SubtitleTrack;
+use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\TrackEdit\TrackPropertyRecorder;
+use App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleTracks;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\RunOptionsFactory;
+use Tests\Support\Subtitles\CueListLoaderFactory;
+use Tests\Support\Tasks\LiveFileQueryFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * Set Languages of Undetermined Subtitle Tracks tags each text track tagged undetermined with the
+ * language its text reads as, and leaves a picture subtitle and a track it is not sure of tagged
+ * as they are, each named in the result for a person to set in Edit Tracks. The detector is the
+ * real one, and the writers are doubles that record what they were asked to write.
+ */
+#[AllowMockObjectsWithoutExpectations]
+final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private const string ENGLISH_FIXTURE = __DIR__ . '/../../../../Fixtures/LanguageDetection/The Harbor House (2020).en.srt';
+    private const string SPANISH_FIXTURE = __DIR__ . '/../../../../Fixtures/LanguageDetection/La Casa del Puerto (2020).fr.srt';
+    private const string SHORT_TEXT = "1\n00:00:01,000 --> 00:00:02,000\nHello there.\n";
+
+    private string $dir;
+
+    /** @var list<array{track: string, language: string}> */
+    private array $mkvLanguages = [];
+
+    /** @var list<array<int, string>> */
+    private array $ffmpegLanguages = [];
+
+    protected function setUp(): void
+    {
+        $this->dir = $this->createTemporaryDirectory('undetermined-subtitle-tracks');
+    }
+
+    public function testAnUndeterminedEnglishTrackOfAnMkvIsTaggedEnglishWhereTheFileStands(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [$this->track(2, 'und', self::english(), uid: '9001')]);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame([['track' => '9001', 'language' => 'en']], $this->mkvLanguages);
+        self::assertSame([], $this->ffmpegLanguages);
+        self::assertSame('Set the language of 1 subtitle track', $outcome->report?->summary);
+        self::assertSame(['Subtitle 2: English'], self::tags($outcome));
+    }
+
+    /**
+     * An MP4's timed text is read through the container reader, which numbers a track among the
+     * subtitle streams for FFmpeg's extraction and gives its place among every stream for the
+     * language, and an MP4 keeps a language only as three letters.
+     */
+    public function testAnMp4IsCopiedWithTheThreeLetterLanguageOnTheTracksStream(): void
+    {
+        $track = $this->track(0, 'und', self::spanish(), uid: '');
+        $track->setStreamOrder(3);
+        $track->setTextSubtitles(false);
+
+        $outcome = $this->runOn('Movie.mp4', [$track]);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame([[3 => 'spa']], $this->ffmpegLanguages);
+        self::assertSame([], $this->mkvLanguages);
+    }
+
+    /** mkvmerge says nothing of whether a WebVTT track holds text, so its format decides. */
+    public function testAWebVttTrackMkvmergeDoesNotFlagAsTextIsRead(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'und', self::english(), 'vtt', uid: '9004', isText: false)]);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame([['track' => '9004', 'language' => 'en']], $this->mkvLanguages);
+    }
+
+    /** A non-MKV video whose stored media information is older than the file is left, because its tracks may not be the file's. */
+    public function testAnMp4WithStaleMediaInfoIsLeft(): void
+    {
+        $outcome = $this->runOn('Movie.mp4', [], staleMediaInfo: true);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('The stored media information is older than the file', $outcome->report?->summary);
+        self::assertSame([], $this->ffmpegLanguages);
+    }
+
+    public function testATaggedTrackIsLeftAlone(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [$this->track(2, 'eng', self::spanish())]);
+
+        self::assertFalse($outcome->changed);
+        self::assertSame('No subtitle track is undetermined', $outcome->report?->summary);
+        self::assertSame([], $this->mkvLanguages);
+    }
+
+    /** A picture subtitle has no text to read, so it keeps its tag and the result says so. */
+    public function testAPictureSubtitleKeepsItsTagAndIsNamed(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [$this->track(4, 'und', '', 'sup', isText: false)]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('Every undetermined subtitle track is a picture subtitle, which has no text to read', $outcome->report?->summary);
+        self::assertSame([
+            'Subtitle 4 is a picture subtitle (PGS), which has no text to read, so it stays undetermined.',
+            'To choose a language, select the video and open Edit Tracks.',
+        ], self::lines($outcome));
+        self::assertSame([], $this->mkvLanguages);
+    }
+
+    /** A language Tabularr is not sure of is never written: the track keeps its tag and its line says why. */
+    public function testATrackTooShortToTellIsListedForAPerson(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'und', self::SHORT_TEXT)]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('Tabularr is not sure of the language of any undetermined subtitle track', $outcome->report?->summary);
+        self::assertStringStartsWith('Subtitle 3: Tabularr is not sure which language the text is in, because there is too little text to tell.', self::lines($outcome)[0] ?? '');
+        self::assertSame([], $this->mkvLanguages);
+    }
+
+    public function testASureTrackIsSetAndAnUnsureOneBesideItIsListed(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [
+            $this->track(2, 'und', self::english(), uid: '9001'),
+            $this->track(3, 'und', self::SHORT_TEXT, uid: '9002'),
+            $this->track(4, 'und', '', 'sup', uid: '9003', isText: false),
+        ]);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame([['track' => '9001', 'language' => 'en']], $this->mkvLanguages);
+        $lines = self::lines($outcome);
+        self::assertCount(3, $lines);
+        self::assertStringStartsWith('Subtitle 4 is a picture subtitle (PGS)', $lines[0]);
+        self::assertStringStartsWith('Subtitle 3: Tabularr is not sure', $lines[1]);
+        self::assertSame('To choose a language Tabularr left, select the video and open Edit Tracks.', $lines[2]);
+    }
+
+    public function testALanguageOutsideLanguagesToSetKeepsTheTag(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [$this->track(2, 'und', self::spanish())], ['languages' => ['en']]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('No undetermined subtitle track reads as a language in Languages to Set', $outcome->report?->summary);
+        self::assertSame([], $this->mkvLanguages);
+    }
+
+    public function testADryRunSaysWhatItWouldSetAndWritesNothing(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [$this->track(2, 'und', self::english())], dryRun: true);
+
+        self::assertTrue($outcome->wouldChange);
+        self::assertSame('Would set the language of 1 subtitle track', $outcome->report?->summary);
+        self::assertSame([], $this->mkvLanguages);
+    }
+
+    /**
+     * @param list<SubtitleTrack> $tracks
+     * @param array<string, mixed> $options
+     */
+    private function runOn(string $video, array $tracks, array $options = [], bool $dryRun = false, bool $staleMediaInfo = false): ProcessOutcome
+    {
+        $path = $this->dir . '/' . $video;
+        file_put_contents($path, 'video');
+        $result = $this->task($tracks, $options, $dryRun, $staleMediaInfo)->processItem(new TaskRunFile($path));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+
+        return $outcome;
+    }
+
+    /**
+     * @param list<SubtitleTrack> $tracks
+     * @param array<string, mixed> $options
+     */
+    private function task(array $tracks, array $options, bool $dryRun, bool $staleMediaInfo = false): SetLanguagesOfUndeterminedSubtitleTracks
+    {
+        $containerTracks = self::createStub(ContainerSubtitleTracks::class);
+        $containerTracks->method('read')->willReturn($staleMediaInfo
+            ? Result::invalidMetadataFailure('stale')->withFailureReason(ContainerTrackFailure::StaleMediaInfo)
+            : Result::successWithObject(new SubtitleTrackCollection($tracks), 'ok'));
+        $config = self::createStub(Config::class);
+        $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun]));
+        $taskOptions = new TaskRunOptions();
+        $taskOptions->initialize($options);
+        $languageUtils = new LanguageUtils();
+
+        $provider = self::createStub(SubtitleTrackProvider::class);
+        $provider->method('getTrackCollection')->willReturn(Result::successWithObject(new SubtitleTrackCollection($tracks), 'ok'));
+        $mkvMerge = self::createStub(MkvMergeProvider::class);
+        $mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $mkvExtractor = self::createStub(SubtitleExtractorUsingMkvMerge::class);
+        $mkvExtractor->method('extractSubtitles')->willReturn(Result::success());
+        $ffmpegExtractor = self::createStub(SubtitleExtractorUsingFfmpeg::class);
+        $ffmpegExtractor->method('extractSubtitles')->willReturn(Result::success());
+
+        $mkvPropEdit = $this->createMock(MkvPropEditProcessor::class);
+        $mkvPropEdit->method('setTrackLanguage')->willReturnCallback(function (string $track, string $language) use (&$mkvPropEdit): MkvPropEditProcessor {
+            $this->mkvLanguages[] = ['track' => $track, 'language' => $language];
+
+            return $mkvPropEdit;
+        });
+        $mkvPropEdit->method('applyTrackProperties')->willReturn(Result::success());
+        $ffmpeg = $this->createMock(FfmpegProcessor::class);
+        $ffmpeg->method('updateTrackLanguages')->willReturnCallback(function (TaskRunFile $file, array $languages): Result {
+            /** @var array<int, string> $languages */
+            $this->ffmpegLanguages[] = $languages;
+
+            return Result::success();
+        });
+        $ffmpeg->method('finalize')->willReturn(Result::success());
+        $recorder = self::createStub(TrackPropertyRecorder::class);
+        $recorder->method('read')->willReturn(Result::successWithArray([]));
+
+        return new SetLanguagesOfUndeterminedSubtitleTracks(
+            $config,
+            self::createStub(LoggerInterface::class),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            $mkvMerge,
+            $provider,
+            $containerTracks,
+            self::createStub(SubtitleHelper::class),
+            $mkvExtractor,
+            $ffmpegExtractor,
+            CueListLoaderFactory::real(),
+            new LanguageTagChecker(new TextLanguageDetector(new SubtitleTextStripper(), new LanguageVocabulary()), $languageUtils),
+            $languageUtils,
+            new LanguageMatcher($languageUtils),
+            $mkvPropEdit,
+            $ffmpeg,
+            $recorder,
+            LiveFileQueryFactory::create(),
+            $taskOptions,
+        );
+    }
+
+    /** A subtitle track whose extracted copy already holds the given text. */
+    private function track(int $id, string $language, string $text, string $extension = 'srt', string $uid = '', bool $isText = true): SubtitleTrack
+    {
+        $track = new SubtitleTrack();
+        $track->setId($id);
+        $track->setStreamOrder($id);
+        $track->setSourcePosition($id - 1, 4);
+        $track->setUid($uid);
+        $track->setLanguage($language);
+        $track->setExtension($extension);
+        $track->setTextSubtitles($isText);
+        $path = $this->dir . '/track' . $id . '.' . $extension;
+        file_put_contents($path, $text);
+        $track->setSubtitleFile(new SubtitleFile($path, new SubtitleCleanerFileData()));
+
+        return $track;
+    }
+
+    private static function english(): string
+    {
+        return (string) file_get_contents(self::ENGLISH_FIXTURE);
+    }
+
+    private static function spanish(): string
+    {
+        return (string) file_get_contents(self::SPANISH_FIXTURE);
+    }
+
+    /** @return list<string> */
+    private static function lines(ProcessOutcome $outcome): array
+    {
+        return array_values(array_map(
+            static fn(FileReportDetail $detail): string => $detail->text,
+            array_filter($outcome->report->details ?? [], static fn(FileReportDetail $detail): bool => $detail->kind === FileReportDetail::TEXT),
+        ));
+    }
+
+    /** @return list<string> */
+    private static function tags(ProcessOutcome $outcome): array
+    {
+        $tags = [];
+        foreach ($outcome->report->details ?? [] as $detail) {
+            foreach ($detail->kind === FileReportDetail::TAGS ? $detail->items : [] as $item) {
+                $tags[] = $item['text'];
+            }
+        }
+
+        return $tags;
+    }
+}

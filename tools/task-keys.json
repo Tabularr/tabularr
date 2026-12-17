@@ -168,7 +168,11 @@
         "f75a07c5": "Find Interlaced Videos",
         "ee821e77": "Find Low Bitrate for Resolution",
         "b055f6c7": "Find Duplicate Episode Files",
-        "b54ea11e": "Find Duplicate Movie Files"
+        "b54ea11e": "Find Duplicate Movie Files",
+        "f9075c79": "Set Languages of Undetermined Subtitle Files",
+        "de89cee9": "Set Languages of Undetermined Subtitle Tracks",
+        "3294319a": "Name Tracks from MediaInfo",
+        "49e33208": "Set File Titles from Media Titles"
     },
     "retired": [
         "3cde026f",

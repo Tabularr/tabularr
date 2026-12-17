@@ -20,7 +20,7 @@ final class TaskMovesFilesInventoryTest extends TestCase
     private const array MOVES_FILES = [
         'AcceptStagedOutput', 'DeleteTitle', 'ImportFiles', 'JoinVideoParts', 'MoveFiles', 'MoveToTrash',
         'RenameFiles', 'RenameFilesInMediaManager', 'RenameFromMediaInfo', 'RenameFromTemplate', 'RenameSubtitles',
-        'RenameTemporaryEpisodeNames', 'RenameTitleFoldersFromTemplate', 'RenameToEpisodeOrder', 'ShortenFilenames',
+        'RenameTemporaryEpisodeNames', 'RenameTitleFoldersFromTemplate', 'RenameToEpisodeOrder', 'SetLanguagesOfUndeterminedSubtitleFiles', 'ShortenFilenames',
         'SplitMultiEpisodeFile', 'StripSpecialCharacters', 'SyncTitleFolderName',
     ];
 
@@ -28,9 +28,10 @@ final class TaskMovesFilesInventoryTest extends TestCase
         'AddBlankForcedSubtitleTracks', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles', 'ConvertAssToSrt',
         'ConvertSubtitles', 'ConvertToMkv', 'ConvertToMp4', 'ConvertVttToSrt', 'CoverBurnedInSubtitles', 'EditSubtitleFiles', 'EditTracks',
         'EmbedSubtitles', 'FixAssSubtitlePlayback', 'FixAudioDelay', 'FixEmbeddedSubtitles', 'FixIncompatibleAac', 'FixIsStreamable',
-        'FixSubtitleFiles', 'RebuildFrameCountMetadata', 'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt',
+        'FixSubtitleFiles', 'NameTracksFromMediaInfo', 'RebuildFrameCountMetadata', 'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt',
         'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks', 'RemoveImageTracks', 'RemoveNonEnglishAudio', 'RemoveNonEnglishSubtitles',
         'RemovePlexmatchFiles', 'RemoveSubtitleTracks', 'Remux', 'RepairDurationMismatch', 'RepairUnreadableContainers',
+        'SetFileTitlesFromMediaTitles', 'SetLanguagesOfUndeterminedSubtitleTracks',
         'SyncEmbeddedSubtitles', 'SyncSubtitleFiles', 'TrimSubtitlesToVideoDuration', 'WriteNfoFiles',
     ];
 
