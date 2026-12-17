@@ -34,7 +34,7 @@ final class FastReadFacts
      * Whether the detailed read can change any field of `$need` for these fast-read tracks.
      *
      * @param list<array<string, string>> $audio Each audio track's `format`, `format_commercial_if_any`, `channel_layout`, and `service_kind`.
-     * @param list<array<string, string>> $video Each video track's `format`, `hdr_format`, and `frame_count`.
+     * @param list<array<string, string>> $video Each video track's `format`, `hdr_format`, `frame_count`, and `delay`.
      */
     public static function canHideAny(DetailedMediaInfoNeed $need, array $audio, array $video): bool
     {
@@ -74,6 +74,10 @@ final class FastReadFacts
             DetailedMediaInfoField::AudioDelay, DetailedMediaInfoField::VideoFrameRate, DetailedMediaInfoField::VideoDelay => true,
             // A fast read that stored a frame count stored the detailed read's.
             DetailedMediaInfoField::VideoFrameCount => ($track['frame_count'] ?? '') === '',
+            // A fast read that left the video track's delay empty kept the length that counts
+            // from 0 of a clock that may start far from it, and one that stored the delay kept
+            // the length the file plays for.
+            DetailedMediaInfoField::Length => ($track['delay'] ?? '') === '',
             // A fast read gives Dolby Vision without the HDR10 fallback the detailed read adds.
             DetailedMediaInfoField::VideoHdrFormat => str_contains($track['hdr_format'] ?? '', 'Dolby Vision')
                 && !str_contains($track['hdr_format'] ?? '', 'SMPTE ST 2086'),

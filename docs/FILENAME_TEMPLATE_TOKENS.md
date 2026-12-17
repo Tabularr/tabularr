@@ -164,8 +164,9 @@ the file's detailed read. `TemplateDetailedMediaInfoNeed` maps each such token t
 The naming tokens are the audio codec tokens with `{MediaInfo Simple}` and `{MediaInfo Full}`,
 which hold the audio codec, `{MediaInfo AudioChannels}`, and the two dynamic range tokens. The
 `{group.field}` tokens are those of the audio format, channel layout, bit rate, delay, and service
-kind columns, and of the video frame rate, frame count, delay, and HDR format columns, such as
-`{audio.bit_rate}` or `{video.frame_rate}`. A template with none of them never waits.
+kind columns, of the video frame rate, frame count, delay, and HDR format columns, and of the
+file's length, `{general.duration}`, which waits only while the fast read left the video delay
+empty, such as `{audio.bit_rate}` or `{video.frame_rate}`. A template with none of them never waits.
 [MEDIAINFO_PARSE_SPEED.md](MEDIAINFO_PARSE_SPEED.md#tasks-that-need-detailed-mediainfo) has the
 rule and what a waiting file's run does.
 

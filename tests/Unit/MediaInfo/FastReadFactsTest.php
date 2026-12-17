@@ -57,6 +57,12 @@ final class FastReadFactsTest extends TestCase
         yield 'Dolby Vision with its fallback does not wait' => [$hdr, ['format' => 'HEVC', 'hdr_format' => 'Dolby Vision / SMPTE ST 2086'], false];
         yield 'HDR10 does not wait' => [$hdr, ['format' => 'HEVC', 'hdr_format' => 'SMPTE ST 2086'], false];
         yield 'no HDR does not wait' => [$hdr, ['format' => 'HEVC', 'hdr_format' => ''], false];
+
+        $length = DetailedMediaInfoField::Length;
+        yield 'a length waits while the video track has no delay' => [$length, ['format' => 'AVC', 'delay' => ''], true];
+        yield 'a length waits for a video track whose delay was not asked' => [$length, ['format' => 'AVC'], true];
+        yield 'a length read with the video delay is final' => [$length, ['format' => 'AVC', 'delay' => '600.005'], false];
+        yield 'a length read with a video delay of 0 is final' => [$length, ['format' => 'HEVC', 'delay' => '0'], false];
     }
 
     /** @param array<string, string> $track */

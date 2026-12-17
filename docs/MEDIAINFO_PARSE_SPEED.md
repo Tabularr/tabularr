@@ -167,6 +167,15 @@ So a track of any format waits for a delay or a frame rate, a video track waits 
 count only when the fast read stored none, and a video track waits for its HDR format only when
 the fast read stored Dolby Vision without SMPTE ST 2086.
 
+A file's length, and each of its subtitle tracks' lengths, wait for the detailed read while the fast
+read left the video track's delay empty, because `LateClockLength` takes the start of a clock that
+starts far from 0 off those lengths only once a read gave that start, and a fast read that stored the
+delay stored the length the file plays for. A fast read leaves it empty on an MKV whose attachments,
+such as fonts of some megabytes, stand before its first cluster, where mkvmerge writes them: on lab
+guest 1379 (2026-12-17) a fast read gave no video delay to such an MKV whose clock starts at 20
+minutes, and the detailed read gave 1200.000. A `{general.duration}` filename token and a File Filters
+condition on the General Duration name that field, `DetailedMediaInfoField::Length`.
+
 ## Tasks that need Detailed MediaInfo
 
 Nothing shown waits for a detailed read: columns, the Media Table's filters, statistics, and

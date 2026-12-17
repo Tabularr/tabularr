@@ -333,7 +333,7 @@ class LibraryScanSystemTask implements ExecutableTask
         if ($narrowedToPaths) {
             $this->refreshedPictures->askAgain($gates, array_values($resolvedPaths));
         }
-        $this->stillWrittenScans?->queue($stats->getStillWrittenPaths());
+        $this->stillWrittenScans?->queue($stats->getStillWrittenPaths(), $context->getJobId());
         // A library is settled only when this run walked all of its paths.
         $this->owedRefreshSettler->settleScan($gates, array_values($resolvedPaths));
         $this->libraryChangeBroadcaster->afterScanLedger(

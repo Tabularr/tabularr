@@ -536,6 +536,18 @@ those series alone again after the update and a copy of an episode's file named 
 is judged then. It changes no match, and every other series keeps its key. METADATA_PROVIDERS.md
 "Copies of an episode's file" has the rules of a copy.
 
+`V341LengthsOnThePlayersClock` takes the start of a clock that starts half a second or more from 0
+off the stored length of each file, and off its subtitle tracks' lengths, where that length holds
+the start and the longest video or audio track, as `LateClockLength` does for a MediaInfo read, so an
+MKV that ffmpeg cut out of a longer recording keeps the length it plays for, and gives such a file the
+bit rate of that length, which MediaInfo gives as the file's size over its length.
+
+`V342StartsOfLateEditLists` gives each stored video and audio track that MediaInfo gave no delay the
+`Source_Delay` and `Source_Duration` its read stored, which is how MediaInfo gives the start of an MP4
+whose edit list starts late, and then takes that start off the file's length, and gives the file the
+bit rate of that length, by V341's rule. It reads every stored video and audio track once, which takes
+well under a second on a large library.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
