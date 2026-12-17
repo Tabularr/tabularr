@@ -169,6 +169,20 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         $this->reporter->emit('running', $this->lastJobPercent, 'Asking connections to rescan ' . LogText::name(basename($titlePath)) . '…');
     }
 
+    /**
+     * The card's line while the end of the run waits for `$app` to list `$titles` moved titles at
+     * their new folders before it sends each its metadata refresh, which can take a minute, in place
+     * of the first title's folder that {@see onUpdateStarted()} named.
+     */
+    public function onUpdateWaits(int $titles, string $app): void
+    {
+        $this->stages?->updateWaits();
+        $this->reporter->forceNextStageFlush();
+        $this->reporter->emit('running', $this->lastJobPercent, $titles === 1
+            ? sprintf('Waiting for %s to list 1 moved title at its new folder before it refreshes it.', $app)
+            : sprintf('Waiting for %s to list %s moved titles at their new folders before it refreshes them.', $app, CountFormatter::format($titles)));
+    }
+
     public function onUpdateFinished(): void
     {
         $this->stages?->updateFinished();

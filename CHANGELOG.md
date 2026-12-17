@@ -412,6 +412,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Write .plexmatch Files and Remove .plexmatch Files name their option Scan Series in
+  Plex.** The option was Refresh Series in Plex, but it sends Plex a library scan of each series
+  folder and no metadata refresh, and that library scan puts the episodes at the numbers the file
+  gives, for a series Plex already holds and for one it does not hold yet. Its descriptions, the
+  reason a series waits with an emptied file, and the run's lines say so, and presets and schedules
+  keep their value of the option.
+- **Tasks — A title that Check Modification Time put off says why in one sentence.** Its row in the
+  task monitor reads, for example, "Deferred: Castle.en.srt is in use, because it was modified 599
+  seconds ahead of this server's clock, so it is taken as still being written.", and every reason
+  of the check says "seconds" where it said "s".
+- **Library — The Library Scan names a folder that is no longer on disk only when it marked files
+  missing there.** A folder that held no file Tabularr indexed, such as the old folder of a title
+  the library already followed to its new folder name, is no longer named in the closing sentence,
+  which said that the files indexed under it were marked missing.
 - **Tasks — Clean Subtitle Files can wait in Staged Files, as Fix Subtitle Files does.** With
   Finished Output at Always Wait, it cleans a copy of the subtitle, the copy waits in Staged Files,
   and the subtitle stays as it is until you accept the copy. Open in Edit Subtitles, in the row's
@@ -697,6 +711,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — The card says what a run waits for while Plex lists the titles it moved.** Where the
+  folder times were not set, the end of a run waits for Plex to list each moved title at its new
+  folder before it sends that title's metadata refresh, which can take a minute. The card and the
+  task monitor now say "Waiting for Plex to list 10 moved titles at their new folders before it
+  refreshes them." with the run's own count, where they showed the last file or the first title's
+  folder.
 - **Tasks — Join Video Parts joins parts that have subtitle files again.** A join whose parts had
   subtitle files beside them read the subtitle files in place of the parts, so it failed with "The
   joined file does not have the tracks of part 1" and joined nothing. It now reads the parts.

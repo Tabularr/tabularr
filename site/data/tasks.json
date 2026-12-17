@@ -2149,9 +2149,9 @@
                 },
                 {
                     "key": "refresh_in_plex",
-                    "label": "Refresh Series in Plex",
+                    "label": "Scan Series in Plex",
                     "type": "checkbox",
-                    "description": "Plex scans and refreshes each series after its file is written. When this is off, Plex reads the file at its next scan, and some episodes wait for a refresh.",
+                    "description": "Plex scans each series folder after its file is written, which puts the episodes at the numbers the file gives. When this is off, Plex reads the file at its next scan.",
                     "default": true,
                     "folded": true
                 }
@@ -2273,8 +2273,8 @@
                     "when": "Tabularr wrote no .plexmatch for the series."
                 },
                 {
-                    "reason": "Its .plexmatch is empty and waits for a run that refreshes Plex",
-                    "when": "An earlier run emptied the file, and only a run with *Refresh Series in Plex* on sees Plex read it and then deletes it. Plex keeps what a file deleted before that said."
+                    "reason": "Its .plexmatch is empty and waits for a run that has Plex scan the series",
+                    "when": "An earlier run emptied the file, and only a run with *Scan Series in Plex* on sees Plex read it and then deletes it. Plex keeps what a file deleted before that said."
                 }
             ]
         },
@@ -12338,9 +12338,9 @@
                 },
                 {
                     "key": "refresh_in_plex",
-                    "label": "Refresh Series in Plex",
+                    "label": "Scan Series in Plex",
                     "type": "checkbox",
-                    "description": "Plex scans and refreshes each series after its file is emptied, and the file is then deleted. When this is off, the emptied file stays in the folder until a later run refreshes the series in Plex.",
+                    "description": "Plex scans each series folder after its file is emptied, and the file is then deleted. When this is off, the emptied file stays in the folder until a later run has Plex scan the series.",
                     "default": true
                 }
             ],
@@ -12468,8 +12468,8 @@
                     "when": "Tabularr wrote no .plexmatch for the series."
                 },
                 {
-                    "reason": "Its .plexmatch is empty and waits for a run that refreshes Plex",
-                    "when": "An earlier run emptied the file, and only a run with *Refresh Series in Plex* on sees Plex read it and then deletes it. Plex keeps what a file deleted before that said."
+                    "reason": "Its .plexmatch is empty and waits for a run that has Plex scan the series",
+                    "when": "An earlier run emptied the file, and only a run with *Scan Series in Plex* on sees Plex read it and then deletes it. Plex keeps what a file deleted before that said."
                 }
             ]
         },

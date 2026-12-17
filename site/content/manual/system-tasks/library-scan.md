@@ -241,10 +241,12 @@ On a library of four files. Each line is the run's closing line in the task moni
 | A first scan | Completed: 4 checked, 4 changed of 4. |
 | Nothing new | Completed: 4 checked of 4. |
 | One new file and one renamed file | Completed: 5 checked, 2 changed of 5. |
-| A folder named in the run that is gone | Completed, but 1 scanned folder is no longer on disk: `/lib/Series/Gone`. The files indexed under it were marked missing rather than left behind. Identity and history are kept, so putting it back restores them on the next scan. |
+| A folder named in the run that is gone, with indexed files under it | Completed, but 1 scanned folder is no longer on disk: `/lib/Series/Gone`. The files indexed under it were marked missing rather than left behind. Identity and history are kept, so putting it back restores them on the next scan. |
 | A folder named in the run that is gone, with its library path also gone | Completed: Nothing to scan. None of these paths could be opened: `/lib/Series/Gone`: The folder does not exist. The deepest part of that path that does exist is `/lib`, so everything below that is missing. That is usually a drive or network share that is not mounted here. No files were indexed and nothing was removed from the library. |
 | *Include All Libraries* with no library set up | Failed: Nothing to scan. No library folder is set up for this scan, so no file was indexed and nothing was removed. Add a library in *Settings → Libraries*, then scan again. |
 | A run of one library, which has been removed | Failed: Nothing to scan. The library this scan covers has been removed, so no file was indexed. Make what starts the scan name a library in *Settings → Libraries*, then scan again. |
 | A library path named in the run that cannot be opened | Failed: Nothing to scan. None of these paths could be opened, followed by the path and why. No files were indexed and nothing was removed from the library. |
+
+A folder named in the run that is gone but held no indexed file, as the old folder of a title the library already followed to its new folder, is not named in the closing line, because no file was marked missing there.
 
 A run with no folders and neither option set does not start, and says "This scan covers nothing. Add a path under Target Paths, or turn on Include All Libraries". A script or an API call that asks for such a run is refused before it is queued, with a `400` that names `targetPaths` and `runAll`, as [Your first API call](../../guides/scripts/your-first-api-call.md) shows.

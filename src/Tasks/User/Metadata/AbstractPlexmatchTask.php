@@ -116,8 +116,8 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: 'Tabularr wrote no .plexmatch for the series.')]
     private const string NONE_WRITTEN = 'Tabularr wrote no .plexmatch here';
 
-    #[SkipReason(when: 'An earlier run emptied the file, and only a run with *Refresh Series in Plex* on sees Plex read it and then deletes it. Plex keeps what a file deleted before that said.')]
-    private const string WAITS_FOR_A_REFRESH = 'Its .plexmatch is empty and waits for a run that refreshes Plex';
+    #[SkipReason(when: 'An earlier run emptied the file, and only a run with *Scan Series in Plex* on sees Plex read it and then deletes it. Plex keeps what a file deleted before that said.')]
+    private const string WAITS_FOR_A_REFRESH = 'Its .plexmatch is empty and waits for a run that has Plex scan the series';
 
     private ?PlexmatchRun $run = null;
 

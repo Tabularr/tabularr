@@ -2708,6 +2708,7 @@ class ScannedFilePipeline
         }
 
         $this->retireExcludedPaths($excludedPaths, $state);
+        $state->noteFoundMissing($missingPaths);
 
         if ($behindUnreadable !== []) {
             // This logs at warning rather than debug, because the run is about to report
