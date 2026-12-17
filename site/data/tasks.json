@@ -2963,7 +2963,7 @@
                 },
                 {
                     "key": "include_subtitles",
-                    "label": "Mark Subtitle Tracks Too",
+                    "label": "Include Subtitle Tracks",
                     "type": "checkbox",
                     "description": "Subtitle tracks whose title names a commentary are marked too, so a player does not show the commentary's subtitles in place of the film's.",
                     "default": false,
@@ -13198,7 +13198,7 @@
                 },
                 {
                     "key": "make_default",
-                    "label": "Set as Default Track",
+                    "label": "Use as Default Track",
                     "type": "checkbox",
                     "description": "The new track becomes the file's Default audio track, so a player that picks the Default track plays it.",
                     "default": false,
@@ -17154,7 +17154,7 @@
             "options": [
                 {
                     "key": "set_unconfirmed",
-                    "label": "Set Unconfirmed Languages",
+                    "label": "Allow Unconfirmed Languages",
                     "type": "checkbox",
                     "description": "A track also takes the original language when nothing confirms it but nothing names another language, such as the only audio track of a file no media manager lists.",
                     "default": false,
@@ -21553,7 +21553,7 @@
                 },
                 {
                     "key": "make_default",
-                    "label": "Set as Default Track",
+                    "label": "Use as Default Track",
                     "type": "checkbox",
                     "description": "The new track becomes the file's Default audio track, so a player that picks the Default track plays it.",
                     "default": false,

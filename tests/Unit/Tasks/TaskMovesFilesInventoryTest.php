@@ -25,12 +25,12 @@ final class TaskMovesFilesInventoryTest extends TestCase
     ];
 
     private const array KEEPS_FILES_IN_PLACE = [
-        'AddAc3TrackFromDtsOrTrueHd', 'AddBlankForcedSubtitleTracks', 'AddStereoAacTrack', 'MarkCommentaryTracks', 'SetUndeterminedAudioLanguages', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles', 'ConvertAssToSrt',
+        'AddAc3TrackFromDtsOrTrueHd', 'AddBlankForcedSubtitleTracks', 'AddStereoAacTrack', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles', 'ConvertAssToSrt',
         'ConvertSubtitles', 'ConvertToMkv', 'ConvertToMp4', 'ConvertVttToSrt', 'CoverBurnedInSubtitles', 'EditSubtitleFiles', 'EditTracks',
         'EmbedSubtitles', 'FixAssSubtitlePlayback', 'FixAudioDelay', 'FixEmbeddedSubtitles', 'FixIncompatibleAac', 'FixIsStreamable',
-        'FixSubtitleFiles', 'RebuildFrameCountMetadata', 'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt',
+        'FixSubtitleFiles', 'MarkCommentaryTracks', 'RebuildFrameCountMetadata', 'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt',
         'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks', 'RemoveImageTracks', 'RemoveNonEnglishAudio', 'RemoveNonEnglishSubtitles',
-        'RemovePlexmatchFiles', 'RemoveSubtitleTracks', 'Remux', 'RepairDurationMismatch', 'RepairUnreadableContainers',
+        'RemovePlexmatchFiles', 'RemoveSubtitleTracks', 'Remux', 'RepairDurationMismatch', 'RepairUnreadableContainers', 'SetUndeterminedAudioLanguages',
         'SyncEmbeddedSubtitles', 'SyncSubtitleFiles', 'TrimSubtitlesToVideoDuration', 'WriteNfoFiles',
     ];
 

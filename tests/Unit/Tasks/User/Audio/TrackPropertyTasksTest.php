@@ -322,7 +322,7 @@ final class TrackPropertyTasksTest extends TestCase
         self::assertSame([], $this->set);
         self::assertSame('Left 1 audio track undetermined, for the reason the report gives', $left->report?->summary);
         self::assertStringContainsString('It may be in Japanese, the title\'s original language, but no media manager lists', implode("\n", self::lines($left)));
-        self::assertStringContainsString('Set Unconfirmed Languages sets it.', implode("\n", self::lines($left)));
+        self::assertStringContainsString('Allow Unconfirmed Languages sets it.', implode("\n", self::lines($left)));
 
         $set = self::outcome($this->setLanguages(self::record([self::audio(1, '', format: 'AAC')]), 'Japanese', [], ['set_unconfirmed' => true]));
         self::assertSame(['101 language=ja'], $this->set);

@@ -36,7 +36,7 @@ The task encodes the main DTS or TrueHD track again as AC3, 5.1 at most, and add
 1. It reads the file's audio tracks from MediaInfo, from the library or from the file itself.
 2. It finds the main audio track: the one the file marks as Default, or else the first, leaving out commentaries and audio descriptions.
 3. It leaves the file as it was when the main track is not DTS or TrueHD, when it is already AC3, or when another track in its language is AC3. An E-AC-3 track does not count, because some devices that play AC3 do not play E-AC-3.
-4. FFmpeg writes a new file in the same container with every stream copied as it is and the new track added after the file's own audio tracks. A track of 7 or 8 channels is mixed into 5.1, which is the most AC3 holds, and a track faster than 48 kHz is written at 48 kHz. The new track takes the main track's language, the title in *Track Title*, and is not the Default track unless *Set as Default Track* is on.
+4. FFmpeg writes a new file in the same container with every stream copied as it is and the new track added after the file's own audio tracks. A track of 7 or 8 channels is mixed into 5.1, which is the most AC3 holds, and a track faster than 48 kHz is written at 48 kHz. The new track takes the main track's language, the title in *Track Title*, and is not the Default track unless *Use as Default Track* is on.
 5. It checks that the new file holds every track of the old one, that the new track is AC3 with the channels it asked for, and that it runs as long as the main track, within a second. If a check fails, the new file is deleted and the old one stays.
 6. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
@@ -88,7 +88,7 @@ AC3 holds no Atmos, so the new track carries the 5.1 mix alone. A receiver that 
 
 ### A player may keep playing the main track
 
-A player picks the Default track or the one in your language, so it may still choose the DTS or TrueHD track first. Choose the AC3 track in the player, or turn on *Set as Default Track*.
+A player picks the Default track or the one in your language, so it may still choose the DTS or TrueHD track first. Choose the AC3 track in the player, or turn on *Use as Default Track*.
 
 ## Examples
 

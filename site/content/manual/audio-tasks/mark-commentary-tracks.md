@@ -58,7 +58,7 @@ A run on a library or a folder looks in the library database for files with a tr
 
 The list holds the word for a commentary in English, German, French, Italian, Spanish, Portuguese, Dutch, and Polish. A word matches anywhere in a title, so Commentary matches "Director's Commentary" and "Commentary by the Cast". Add the word your releases use if it is not there.
 
-### Mark Subtitle Tracks Too
+### Include Subtitle Tracks
 
 A subtitle track of a commentary is often named so as well, such as "English (Commentary)". With this on, such subtitle tracks are marked too, so a player does not show the commentary's subtitles in place of the film's. The Default subtitle track is left, as the Default audio track is.
 

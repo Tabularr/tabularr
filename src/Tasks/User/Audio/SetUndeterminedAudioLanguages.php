@@ -59,7 +59,7 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
  * Tabularr hears no speech, so a track's language comes from what the library knows of its title
  * alone, and a dub in another language looks the same. A run therefore sets only a language a
  * media manager confirms, and lists every other undetermined track with the language it found, if
- * any, and why it left the track. With Set Unconfirmed Languages on, it also sets a language
+ * any, and why it left the track. With Allow Unconfirmed Languages on, it also sets a language
  * nothing confirms but nothing names another for, which a person turns on after reading what a
  * dry run lists, and the dry run's check boxes leave out a file whose track is a dub.
  *
@@ -87,7 +87,7 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
         [
             'key'         => 'set_unconfirmed',
             'type'        => 'checkbox',
-            'label'       => 'Set Unconfirmed Languages',
+            'label'       => 'Allow Unconfirmed Languages',
             'description' => 'A track also takes the original language when nothing confirms it but nothing names another language, such as the only audio track of a file no media manager lists.',
             'warning'     => 'A dub takes the original language too, because Tabularr cannot hear which language a track speaks. Run a dry run first and clear the check box of each file whose track is a dub.',
             'folded'      => true,
@@ -296,7 +296,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
                     . TrackLabel::language($this->languageUtils, $answer->language) . ', but ' . $answer->why . '.',
                 default => 'Left ' . $track . ' undetermined. It may be in ' . TrackLabel::language($this->languageUtils, $answer->language)
                     . ', the title\'s original language, but ' . $answer->why . '.'
-                    . ($setUnconfirmed ? '' : ' Set Unconfirmed Languages sets it.'),
+                    . ($setUnconfirmed ? '' : ' Allow Unconfirmed Languages sets it.'),
             };
             $lines[] = FileReportDetail::text($line);
         }

@@ -90,7 +90,7 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
         [
             'key'         => 'include_subtitles',
             'type'        => 'checkbox',
-            'label'       => 'Mark Subtitle Tracks Too',
+            'label'       => 'Include Subtitle Tracks',
             'description' => 'Subtitle tracks whose title names a commentary are marked too, so a player does not show the commentary\'s subtitles in place of the film\'s.',
             'folded'      => true,
         ],

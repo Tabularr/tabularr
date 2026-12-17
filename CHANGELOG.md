@@ -77,7 +77,7 @@ All notable changes to this project are documented here. The format follows
   Commentary" are left and listed with the reason.
 - **Processing — Set Languages of Undetermined Audio Tracks gives an undetermined track the title's
   original language when Sonarr or Radarr confirms it.** Every other undetermined track is listed with
-  the language Tabularr found and why it was left, and Set Unconfirmed Languages, after a dry run,
+  the language Tabularr found and why it was left, and Allow Unconfirmed Languages, after a dry run,
   sets a language nothing confirms.
 
 - **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in

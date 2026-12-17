@@ -39,7 +39,7 @@ Many releases outside the United States carry only a dubbed track, such as a Ger
 1. It reads the file's audio tracks from MediaInfo, from the library or from the file itself, and picks each one tagged `und` or with no language.
 2. It reads the title's original language from the library, and the languages Sonarr or Radarr lists for the file.
 3. For each undetermined track it finds the language and whether it is confirmed, as [What it decides](#what-it-decides) says.
-4. It sets each confirmed language, and with *Set Unconfirmed Languages* on, each one nothing confirms and nothing contradicts. An MKV is edited where it stands with mkvpropedit, and an MP4 or an M4V is written again by FFmpeg with every stream copied as it is.
+4. It sets each confirmed language, and with *Allow Unconfirmed Languages* on, each one nothing confirms and nothing contradicts. An MKV is edited where it stands with mkvpropedit, and an MP4 or an M4V is written again by FFmpeg with every stream copied as it is.
 
 The task monitor reports "Set the language of 1 audio track to Japanese", with a line for each track it left.
 
@@ -52,7 +52,7 @@ The task monitor reports "Set the language of 1 audio track to Japanese", with a
 | A track beside another one already in the original language | Leaves it, because it is in another language |
 | A track whose title, file name, or media manager names another language, or a dub | Leaves it and says what names the other language |
 | The only track, which Sonarr or Radarr lists in the original language | Sets the original language |
-| The only track of a file no media manager lists, or a track beside tracks in other languages | Leaves it and says it may be in the original language, unless *Set Unconfirmed Languages* is on |
+| The only track of a file no media manager lists, or a track beside tracks in other languages | Leaves it and says it may be in the original language, unless *Allow Unconfirmed Languages* is on |
 
 ### Undo
 
@@ -68,11 +68,11 @@ A run on a library or a folder looks in the library database for files with an u
 
 <!-- task:options cf3a9da4 -->
 
-### Set Unconfirmed Languages
+### Allow Unconfirmed Languages
 
 With this on, a track also takes the original language when nothing confirms it and nothing names another language, such as the only audio track of a file that no media manager lists. A dub then takes the original language too.
 
-Run it as a dry run first. The task monitor lists each file it would change, and clearing the check box beside a file whose track is a dub leaves that file out of *Run for Real on the Files It Found*.
+Run it as a dry run first. The task monitor lists each file it would change, and clearing the check box beside a file whose track is a dub leaves that file out when you press *Run for Real*.
 
 ## What it skips
 
@@ -86,7 +86,7 @@ Run it as a dry run first. The task monitor lists each file it would change, and
 
 ### Most undetermined tracks are left at the defaults
 
-A track is confirmed only when Sonarr or Radarr lists its file. A library without them gets its languages set only with *Set Unconfirmed Languages* on, after a dry run.
+A track is confirmed only when Sonarr or Radarr lists its file. A library without them gets its languages set only with *Allow Unconfirmed Languages* on, after a dry run.
 
 ### A media server reads the language at its next scan
 

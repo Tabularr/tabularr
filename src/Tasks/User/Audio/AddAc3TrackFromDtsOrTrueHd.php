@@ -74,7 +74,7 @@ use App\Tasks\TrackEdit\TrackSnapshot;
         [
             'key'         => 'make_default',
             'type'        => 'checkbox',
-            'label'       => 'Set as Default Track',
+            'label'       => 'Use as Default Track',
             'description' => 'The new track becomes the file\'s Default audio track, so a player that picks the Default track plays it.',
             'folded'      => true,
         ],
