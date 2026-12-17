@@ -4,17 +4,33 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Batch;
 
+use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\LanguageMatcher;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\LiveFileSnapshotRepository;
+use App\MediaInfo\Filter\FilterSqlCompiler;
+use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Pipeline\Utils\QueryPathFilter;
 use App\MediaServer\NfoReads\NfoReadLedgers;
 use App\MediaServer\NfoReads\NfoReadRun;
 use App\MediaServer\NfoReads\NfoReadServers;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Facts\ScopedLiveFiles;
+use App\Tasks\User\Find\FindInterlacedVideos;
 use App\Tasks\User\Manage\AskConnectionsToRescan;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Tasks\User\Rename\ShortenClosingNote;
 use App\Tasks\User\Rename\TitleFolderPlan;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\RunOptionsFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -49,6 +65,7 @@ final class ClosingNoteLengthTest extends TestCase
         'CleanSubtitleFiles'     => 'testTheSubtitleTasksOfEditSubtitles',
         'EditSubtitleFiles'      => 'testTheSubtitleTasksOfEditSubtitles',
         'FixSubtitleFiles'       => 'testTheSubtitleTasksOfEditSubtitles',
+        'FindInterlacedVideos'   => 'testFindInterlacedVideos',
     ];
 
     public function testShortenLongPathsForWindows(): void
@@ -93,6 +110,29 @@ final class ClosingNoteLengthTest extends TestCase
         foreach ([true, false] as $dryRun) {
             self::assertShort((string) AskConnectionsToRescan::closingSentenceOf($dryRun, $this->names(), $notAsked));
         }
+    }
+
+    /** Find Interlaced Videos counts the HEVC videos it did not check and names none of them. */
+    public function testFindInterlacedVideos(): void
+    {
+        $paths = array_map(static fn(string $name): string => '/media/Series/' . $name . '/' . $name . ' - S01E01.mkv', $this->names());
+        $repository = self::createStub(LiveFileSnapshotRepository::class);
+        $repository->method('getLiveFilePathsFromQuery')->willReturn(Result::successWithArray($paths));
+        $runOptions = RunOptionsFactory::with(['run_all' => true]);
+        $config = self::createStub(Config::class);
+        $config->method('runOptions')->willReturn($runOptions);
+        $liveFileQuery = new LiveFileQuery($runOptions, new QueryPathFilter());
+        $task = new FindInterlacedVideos(
+            $config,
+            self::createStub(LoggerInterface::class),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            self::createStub(MediaInfoService::class),
+            new TaskRunOptions(),
+            $liveFileQuery,
+            new ScopedLiveFiles($liveFileQuery, $repository, new FilterSqlCompiler(new LanguageMatcher(new LanguageUtils())), $runOptions),
+        );
+
+        self::assertShort($task->closingNote());
     }
 
     /** Edit, Clean, and Fix Subtitle Files name the files that changed after Edit Subtitles read them. */

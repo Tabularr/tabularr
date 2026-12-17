@@ -16,7 +16,7 @@ Use it when some of a series' episodes sit in the series folder itself rather th
 
 ## What it does
 
-It moves each loose episode into the folder of its season, with its subtitles, its NFO file, its thumbnail, and every other file named after it. The file keeps its name. The season comes from the file name, such as `S02E05`, the way a library scan reads it.
+It moves each loose episode, a video or a disc image such as an ISO file, into the folder of its season, with its subtitles, its NFO file, its thumbnail, and every other file named after it. The file keeps its name. The season comes from the file name, such as `S02E05`, the way a library scan reads it.
 
 The folder is the one the series already has for that season, whatever its spelling, so a series with `Season 1` keeps using `Season 1` and no season is split across two folders. A season without a folder gets one:
 
@@ -32,7 +32,7 @@ Season 0 goes to `Specials`, as Sonarr and Plex name it.
 
 <!-- task:summary 1cd7fc9a -->
 
-1. It keeps the videos of your series libraries that sit right in their series folder, and leaves out every other file before the run counts them.
+1. It keeps the videos and disc images of your series libraries that sit right in their series folder, and leaves out every other file before the run counts them.
 2. It reads the season and the episodes from the file name. A file whose name gives no season stays.
 3. For a series Sonarr manages, it asks Sonarr once whether *Use Season Folders* is on for the series. When it is off, the series stays as it is, because Sonarr keeps it in one folder on purpose.
 4. It checks that a library scan reads the file as the same episode in its new folder, and that no file of the same name is there.

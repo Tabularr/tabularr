@@ -26,7 +26,7 @@ The task reads each subtitle's text, decides which language the words are in, an
 
 1. For a video, it finds the subtitle files beside it that share its name and the text tracks inside it, or only one of the two when *Subtitle Sources* says so. A subtitle file selected on its own is checked as well.
 2. It keeps the subtitles whose format is in *Subtitle Formats to Check* and whose tag is in *Tagged Languages to Check*.
-3. It extracts each embedded track it keeps, with mkvextract for an MKV and with FFmpeg for any other container, and reads each subtitle file as it is.
+3. It extracts each embedded track it keeps, with mkvextract for an MKV and with FFmpeg for any other container, and reads each subtitle file as it is. An MP4's or an M4V's timed text track is extracted as SRT, so `srt` in *Subtitle Formats to Check* covers it.
 4. It reads which language the text is in and compares it with the tag. Only a clear reading counts: a subtitle whose text is too short or too mixed to decide is passed over, and so is one tagged in a language the check cannot read.
 5. A subtitle that reads as another language is flagged, and so is an untagged one that reads clearly as one language. The flagged subtitles are listed in the *Reads As* column, such as "Track 3: Tagged French, but the text reads as English".
 6. With *Copy Flagged to Trash* on, a copy of each flagged embedded track goes to the trash, so you can open it and read it. A dry run copies none.
@@ -102,7 +102,7 @@ A movie with an English track tagged French, an English file named for Spanish, 
 | Track 2 | `fre` | English | Flagged as "Track 2: Tagged French, but the text reads as English" |
 | Track 3 | `eng` | English | Passed |
 
-The video's line in the task monitor joins both, files beside the video first, "Movie (2010).es.srt: Tagged Spanish, but the text reads as English; Track 2: Tagged French, but the text reads as English", under the result *Mislabeled*. The track numbers are mkvmerge's, counted from 0, so a movie with one video and one audio track numbers its subtitles from 2.
+The video's line in the task monitor joins both, files beside the video first, "Movie (2010).es.srt: Tagged Spanish, but the text reads as English; Track 2: Tagged French, but the text reads as English", under the result *Mislabeled*. The track numbers count the file's streams from 0, as mkvmerge numbers them, so a movie with one video and one audio track numbers its subtitles from 2, in an MP4 as in an MKV.
 
 A video whose only English track reads as English is listed under *Matches tag* with "The subtitle's text matches its English tag". A subtitle file run on its own needs no name in its line, so an English file named for Spanish reads "Tagged Spanish, but the text reads as English".
 

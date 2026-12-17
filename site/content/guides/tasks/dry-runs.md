@@ -64,9 +64,9 @@ The new dry run gets its own row on the {page:Tasks} and its own *Run for Real*.
 
 ## Run it for real
 
-When the dry run has finished, the colored button at the foot of the task monitor runs the task for real on the files it found, with the same options and the dry run turned off. It counts them, as "Run for Real on 5 Files", or counts the seasons or title folders of a task that works on whole ones, as "Run for Real on 2 Title Folders". It takes the files the dry run would change, and the files it could not judge: the ones that failed and the ones it put off, such as a file still being copied. It never reads the files the dry run found unchanged, so a dry run over a whole library that found 5 files runs for real on those 5 files alone. It asks once, because this run changes files, and its question says which files it takes.
+When the dry run has finished, the colored button at the foot of the task monitor runs the task for real on the files it found, with the same options and the dry run turned off. It counts them, as "Run for Real on 5 Files", or counts the seasons or title folders of a task that works on whole ones, as "Run for Real on 2 Title Folders", and the folders of a task whose rows are folders, as "Run for Real on 2 Folders". It takes the files the dry run would change, and the files it could not judge: the ones that failed and the ones it put off, such as a file still being copied. It never reads the files the dry run found unchanged, so a dry run over a whole library that found 5 files runs for real on those 5 files alone. It asks once, because this run changes files, and its question says which files it takes.
 
-*Run for Real on Every File*, before it, runs the task over every file and folder the dry run was given, as the dry run did, so it reads every file again. A dry run that found nothing to change and nothing it could not judge offers only this button.
+*Run for Real on Every File*, before it, which reads *Every Folder* or *Every Title Folder* where the other button counts those, runs the task over every file and folder the dry run was given, as the dry run did, so it reads every file again. A dry run that found nothing to change and nothing it could not judge offers only this button.
 
 ### Leave a file out
 
