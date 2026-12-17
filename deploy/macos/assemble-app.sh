@@ -183,7 +183,7 @@ echo "$LIBDMG_SHA256  /work/libdmg.tar.gz" | sha256sum -c - >/dev/null
 mkdir -p /tmp/libdmg && tar -xzf /work/libdmg.tar.gz -C /tmp/libdmg --strip-components=1
 cmake -S /tmp/libdmg -B /tmp/libdmg/build -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build /tmp/libdmg/build -j"$(nproc)" >/dev/null 2>&1
-mkdir -p /tmp/image && tar -xzf /work/image.tar -C /tmp/image
+mkdir -p /tmp/image && tar -xf /work/image.tar -C /tmp/image
 size=$(( $(du -sk /tmp/image | cut -f1) * 1024 * 12 / 10 + 16 * 1024 * 1024 ))
 truncate -s "$size" /tmp/volume.hfs
 mkfs.hfsplus -v Tabularr /tmp/volume.hfs >/dev/null
