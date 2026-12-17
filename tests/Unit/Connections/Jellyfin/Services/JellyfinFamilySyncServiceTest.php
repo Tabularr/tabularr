@@ -811,7 +811,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $this->syncConnection($this->service($api), $this->connection(), progress: $progress);
 
         self::assertContains('Music: counting items on the server', $progress->lines);
-        self::assertContains('removing stale rows', $progress->lines);
+        self::assertContains('forgetting the items the server no longer lists', $progress->lines);
         self::assertContains('merging metadata', $progress->lines);
         // ...and stops naming it once it is done, because a note is sticky and would
         // otherwise ride the rest of the phase. (The per-chunk counter is not visible

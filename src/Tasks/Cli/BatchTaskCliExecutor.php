@@ -13,6 +13,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Processors\BatchProcessorFactory;
 use App\Tasks\Batch\Progress\NullBatchProgressListener;
@@ -20,6 +21,7 @@ use App\Tasks\Execution\History\JobSettingsRepository;
 use App\Tasks\Execution\LaunchOptionSanitizer;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
+use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\TaskJobLifecycle;
 use App\Tasks\Execution\WorkerMemoryLimit;
@@ -46,6 +48,7 @@ final class BatchTaskCliExecutor
         private readonly LibraryRegistry       $libraryRegistry,
         private readonly JobSettingsRepository $jobSettingsRepository,
         private readonly WorkerMemoryLimit     $memoryLimit,
+        private readonly LibraryChangeBroadcaster $libraryChangeBroadcaster,
     ) {}
 
     /**
@@ -136,8 +139,25 @@ final class BatchTaskCliExecutor
             $this->logger->debug("[CLI] Reusing existing task run id=$taskJobId for task=$taskKey.");
         }
 
+        // A run this process owns writes the step list a run of the task worker writes, and its
+        // card says what it asks the connections and what it waits for, as BatchTaskAdapter has it.
+        $stages = $ownsTaskJob && $taskJobId !== null
+            ? new BatchRunStages($definition->mutatesFiles() && $this->runOptions->isAskConnectionsToRescan())
+            : null;
+
         // Register the progress bridge as the run's live-update listener.
-        $progressListener = $this->resolveProgressListener($taskJobId, $taskKey, $targetPaths);
+        $progressListener = $this->resolveProgressListener($taskJobId, $taskKey, $targetPaths, $stages);
+        if ($stages !== null) {
+            $bridge = $this->progressBridge;
+            $this->libraryChangeBroadcaster->setUpdateObserver(
+                static function (bool $starting, string $path) use ($bridge): void {
+                    $starting ? $bridge->onUpdateStarted($path) : $bridge->onUpdateFinished();
+                },
+                static function (int $titles, string $app) use ($bridge): void {
+                    $bridge->onUpdateWaits($titles, $app);
+                },
+            );
+        }
 
         // Run the BatchProcessor.
         try {
@@ -147,15 +167,19 @@ final class BatchTaskCliExecutor
             // @phpstan-ignore-next-line (delegated to handleBatchException, which logs + re-throws)
         } catch (\Throwable $e) {
             return $this->handleBatchException($e, $taskKey, $targetPaths, $taskJobId, $ownsTaskJob);
+        } finally {
+            if ($stages !== null) {
+                $this->libraryChangeBroadcaster->setUpdateObserver(null);
+            }
         }
 
         // Browser row mutations are published per batch from typed mutation facts during
         // the run, through App\Tasks\Batch\Progress\TaskRowMutationDispatcher, so there is
         // no final history-rescan pass here.
-
-        // Tear down the progress bridge, releasing the signal handlers and the output
-        // buffer.
-        $this->progressBridge->teardown();
+        if ($stages !== null) {
+            $stages->processed();
+            $this->progressBridge->writeSteps(95, BatchRunStages::FINALIZING_LINE);
+        }
 
         // Finalize. finalize() flushes the job-log buffer and hands back the run summary,
         // and it marks no terminal status. See the BatchTaskFinalizer docblock. It always
@@ -166,6 +190,11 @@ final class BatchTaskCliExecutor
                 ->log($this->resultHandler, __METHOD__);
 
             $value = $finalizeResult->isSuccess() ? $finalizeResult->getValue() : null;
+            // The finished step list goes out before the closing write, which keeps it.
+            if ($stages !== null) {
+                $stages->finished();
+                $this->progressBridge->writeSteps(95, BatchRunStages::FINALIZING_LINE);
+            }
             // The closing line counts the rows and names the blocked ones in the task's own
             // words, as a run the worker starts does through BatchTaskAdapter.
             $summary = $value instanceof TaskRunSummary ? $value->failingUnseenFiles()->inWords($definition->getResultWording()) : null;
@@ -188,6 +217,10 @@ final class BatchTaskCliExecutor
             }
         }
 
+        // Tear down the progress bridge, releasing the signal handlers and the output buffer,
+        // once the run's last step is written.
+        $this->progressBridge->teardown();
+
         // The job's closing event and the file list say what failed, so this line adds no event.
         $verdict = TaskTerminalVerdict::fromOutcome($summary ?? $this->finalizer->summary()->failingUnseenFiles()->inWords($definition->getResultWording()));
 
@@ -203,13 +236,13 @@ final class BatchTaskCliExecutor
      *
      * @param string[] $targetPaths
      */
-    private function resolveProgressListener(?int $taskJobId, string $taskKey, array $targetPaths): BatchProgressListener
+    private function resolveProgressListener(?int $taskJobId, string $taskKey, array $targetPaths, ?BatchRunStages $stages): BatchProgressListener
     {
         if ($taskJobId === null) {
             return new NullBatchProgressListener();
         }
 
-        $this->progressBridge->register($taskJobId, $taskKey, $targetPaths);
+        $this->progressBridge->register($taskJobId, $taskKey, $targetPaths, $stages);
         return $this->progressBridge;
     }
 

@@ -16,9 +16,10 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
-use App\MediaInfo\Models\MediaInfoRecord;
-use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaInfo\VideoBitrate;
+use App\MediaInfo\VideoBitrateFigure;
+use App\MediaInfo\VideoBitrateSource;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -252,22 +253,8 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
     /** MediaInfo's Format of H.264, which the figures are for. */
     private const string AVC = 'avc';
 
-    /** The bitrate's source when the video track gives none and the file's overall bitrate is used. */
-    private const string ESTIMATED = "The file's overall bitrate less its audio";
-
-    /** The bitrate's source when the video track's own figure is too far from the file's to be the stream's. */
-    private const string DISAGREES = "The file's overall bitrate less its audio, because the video track's %s is far from it";
-
-    /**
-     * How far a video track's bitrate may lie from the file's overall bitrate less its audio, as a
-     * share of the latter, before the track's figure is taken as unknown. On lab guest 1425, with
-     * MediaInfo 24.01 and 25.04, every figure that was the stream's own, from mkvmerge's statistics
-     * tags or an MP4, lay within 1% of it, and every one that was not, the encoder's target on a
-     * short clip or a source's statistics tags that an ffmpeg encode kept, lay 11% or more away.
-     * Attachments and subtitle tracks, which the file's figure counts too, add a few percent, and so
-     * does an audio track with no bitrate, which counts as video.
-     */
-    public const float FARTHEST_SHARE = 0.10;
+    /** The column of a video track that stores the figure {@see VideoBitrate} works out. */
+    private const string FIGURE_COLUMN = 'bit_rate_figure';
 
     #[SkipReason(when: "The video's bitrate is at or over the lowest bitrate the run sets for its resolution and codec.")]
     private const string ENOUGH = '{bitrate}, at or over the lowest bitrate of {lowest} for {kind}';
@@ -297,8 +284,8 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
 
     /**
      * The files with a video stream whose bitrate is under the run's lowest bitrate for its
-     * resolution and codec, the bitrate worked out as {@see bitrate()} works it out: the track's
-     * own, its stream size over its length, or the file's overall bitrate less its audio.
+     * resolution and codec, the bitrate {@see VideoBitrate} works out, which each video track
+     * stores, so the search and the Media Table's Bitrate column read the same figure.
      */
     #[\Override]
     public function getSearchQuery(): ?BuiltQuery
@@ -319,17 +306,9 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
             $bindings += $share->bindings;
         }
         $format = 'LOWER(' . LiveFileQuery::trimmed("COALESCE(mv.format, '')") . ')';
-        $overall = '(SELECT MAX(g.overall_bit_rate) FROM mediainfo_general_tracks g WHERE g.media_file_id = mv.media_file_id)';
-        $audio = '(SELECT COALESCE(SUM(MAX(COALESCE(a.bit_rate, 0), 0)), 0) FROM mediainfo_audio_tracks a WHERE a.media_file_id = mv.media_file_id)';
-        // The file's figure stands in for the track's only where the file has one picture stream.
-        $trusted = "{$overall} > {$audio}"
-            . ' AND (SELECT COUNT(*) FROM mediainfo_video_tracks pv WHERE pv.media_file_id = mv.media_file_id AND (pv.width > 0 OR pv.height > 0) AND (' . VideoPictures::streamSql('pv') . ')) = 1';
-        $far = SqlFragment::placeholders([self::FARTHEST_SHARE], $allocator, SQLITE3_FLOAT);
-        $bindings += $far->bindings;
-        $bitrate = "CASE WHEN mv.bit_rate > 0 AND {$trusted} AND ABS(mv.bit_rate - ({$overall} - {$audio})) > {$far->sql} * ({$overall} - {$audio}) THEN {$overall} - {$audio}"
-            . ' WHEN mv.bit_rate > 0 THEN mv.bit_rate'
-            . ' WHEN mv.stream_size > 0 AND mv.duration > 0 THEN mv.stream_size * 8.0 / mv.duration'
-            . " WHEN {$overall} > {$audio} THEN {$overall} - {$audio} END";
+        // The figure each video track stores, which VideoBitrate worked out when the read was stored
+        // and processItem() works out again, so the search lists the files the run lists.
+        $bitrate = 'mv.' . self::FIGURE_COLUMN;
         $condition = new SqlFragment(
             '(mv.width > 0 OR mv.height > 0) AND (' . VideoPictures::streamSql('mv') . ')'
             . " AND ({$bitrate}) < (CASE {$label} " . implode(' ', $lowest) . ' END) * (CASE ' . $format . ' ' . implode(' ', $shares) . ' ELSE 1.0 END)',
@@ -355,7 +334,9 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         if ($video === null || $tier === null) {
             return ItemResult::skipped(TaskSkip::of(self::NO_VIDEO));
         }
-        [$bitrate, $estimated, $trackFigure] = self::bitrate($video, $record);
+        $figure = VideoBitrate::of($video, $record);
+        $bitrate = $figure->bitsPerSecond;
+        $estimated = $figure->source !== null && $figure->source !== VideoBitrateSource::StreamSize;
         if ($bitrate === null) {
             return ItemResult::skipped(TaskSkip::of(self::NO_BITRATE));
         }
@@ -367,7 +348,7 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         if ($bitrate >= $lowest) {
             $reason = TaskSkip::of(self::ENOUGH, bitrate: self::mbps($bitrate), lowest: self::mbps($lowest), kind: $kind);
 
-            return ItemResult::unchanged($estimated ? $reason->withDetail(self::sourceDetail($trackFigure)) : $reason);
+            return ItemResult::unchanged($estimated ? $reason->withDetail(self::sourceDetail($figure)) : $reason);
         }
 
         $this->recordFileResult($taskRunFile, null, [
@@ -378,7 +359,7 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         $report = FileReport::summary(self::mbps($bitrate) . ', under the lowest bitrate of ' . self::mbps($lowest) . ' for ' . $kind)
             ->withDetail(FileReportDetail::tags('Share of the lowest bitrate', TitleComparisonReport::tags([(string) (int) round(100 * $bitrate / $lowest) . '%']), FileReportTagTone::Found));
         if ($estimated) {
-            $report = $report->withDetail(self::sourceDetail($trackFigure));
+            $report = $report->withDetail(self::sourceDetail($figure));
         }
 
         return Result::successWithObject(ProcessOutcome::matched()->withReport($report), 'The video bitrate is low for its resolution.', LogLevel::Debug)
@@ -428,46 +409,10 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         return [$codec === self::AVC ? 'H.264' : ($format === '' ? 'video' : $format), 1.0];
     }
 
-    /**
-     * The video's bitrate in bits a second, whether it is worked out from the whole file, and the
-     * track's own figure when the file's took its place: the track's own, its stream size over its
-     * length, or the file's overall bitrate less its audio tracks' bitrates. An audio track with no
-     * bitrate leaves the estimate high, so a file is listed by it only when it is low with that audio
-     * counted as video. A track's own figure more than {@see FARTHEST_SHARE} away from the file's is
-     * not the stream's, so the file's takes its place where the file has one picture stream, which
-     * the file's figure would otherwise count twice. An audio track with no bitrate counts as video
-     * here too, because on the lab no file gave the video a bitrate of its own and an audio track
-     * none, but one whose video figure was the encoder's target on a short clip.
-     *
-     * @return array{?float, bool, ?int}
-     */
-    private static function bitrate(MediaInfoVideo $video, MediaInfoRecord $record): array
-    {
-        $overall = $record->general->overallBitRate ?? 0;
-        $audio = 0;
-        foreach ($record->audioTracks as $track) {
-            $audio += max(0, $track->bitRate ?? 0);
-        }
-        $fromFile = $overall > $audio ? (float) ($overall - $audio) : null;
-
-        if (($video->bitRate ?? 0) > 0) {
-            if ($fromFile !== null && count(VideoPictures::pictureStreams($record)) === 1 && abs($video->bitRate - $fromFile) > self::FARTHEST_SHARE * $fromFile) {
-                return [$fromFile, true, $video->bitRate];
-            }
-
-            return [(float) $video->bitRate, false, null];
-        }
-        if (($video->streamSize ?? 0) > 0 && ($video->duration ?? 0.0) > 0.0) {
-            return [$video->streamSize * 8 / $video->duration, false, null];
-        }
-
-        return $fromFile !== null && $overall > 0 ? [$fromFile, true, null] : [null, false, null];
-    }
-
     /** Where the bitrate came from, with the track's own figure when the file's took its place. */
-    private static function sourceDetail(?int $trackFigure): FileReportDetail
+    private static function sourceDetail(VideoBitrateFigure $figure): FileReportDetail
     {
-        $source = $trackFigure === null ? self::ESTIMATED : sprintf(self::DISAGREES, self::mbps($trackFigure));
+        $source = $figure->source?->sentence($figure->trackFigure === null ? null : self::mbps($figure->trackFigure)) ?? '';
 
         return FileReportDetail::tags('Bitrate', TitleComparisonReport::tags([$source]), FileReportTagTone::Fact);
     }

@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\MediaTypeClassifier;
+use App\Library\Paths\TitleFolderPlace;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerFolderRenamers;
 use App\MediaManager\MediaManagerNoItemReason;
@@ -109,6 +110,8 @@ use App\Tasks\Logging\BatchLogPresenter;
 )]
 class TitleFolderReport extends AbstractBatchProcessor
 {
+    use LeavesFilesInNoTitleFolder;
+
     public const string RESULT_DIFFERENCES = 'differences';
     public const string RESULT_PRIORITY = 'priority';
     public const string RESULT_FOLDER = 'folder';
@@ -131,9 +134,6 @@ class TitleFolderReport extends AbstractBatchProcessor
 
     /** The Kept column's value for a folder whose name both options gave it, kept on purpose for that reason. */
     public const string CHARACTERS_AND_LENGTH_VALUE = 'Kept, Special Characters Replaced and Long Title Shortened';
-
-    #[SkipReason(when: 'The file sits directly in a library root, or outside every library, so it has no title folder to compare.', blocked: true)]
-    private const string NO_TITLE_FOLDER = 'The file is not inside a title folder';
 
     #[SkipReason(when: 'The title is music or another kind that no Sonarr or Radarr folder format names.')]
     private const string NOT_SERIES_OR_MOVIE = 'This report covers series and movies';
@@ -196,9 +196,11 @@ class TitleFolderReport extends AbstractBatchProcessor
 
         $first = $files[0];
         $titlePath = $this->titlePathResolver->getTitlePath($first->getRealPath());
+        $noFolder = self::noTitleFolder(TitleFolderPlace::ofTitlePath($this->titlePathResolver, $first->getRealPath(), $titlePath));
+        $titlePath = $noFolder === null ? $titlePath : '';
         $kind = $titlePath === '' ? null : $this->mediaTypeClassifier->getMediaKind($titlePath);
         $outcome = match (true) {
-            $titlePath === ''                                           => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_TITLE_FOLDER)),
+            $noFolder !== null                                          => ProcessOutcome::skipped()->withReport($noFolder),
             $kind !== MediaKind::Series && $kind !== MediaKind::Movie   => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NOT_SERIES_OR_MOVIE)),
             default                                                     => $this->titleOutcome($files, $titlePath),
         };

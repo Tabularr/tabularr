@@ -53,7 +53,7 @@ It changes no media file, so there is nothing to undo. It only updates Tabularr'
 
 A file a run names is scanned on its own. A run whose libraries have no folder fails with "Nothing to scan" and changes nothing, and when every library it names has been removed, the message says so.
 
-A run from the command line first reads the libraries in `config.json`, as Tabularr's web server does when it starts. So on a data folder Tabularr's web server has never opened, it scans the libraries `config.json` lists.
+A run from the command line first reads the libraries in `config.json`, as Tabularr's web server does when it starts. So on a data folder Tabularr's web server has never opened, it scans the libraries `config.json` lists. The run shows its line and its steps on the {page:Tasks} as a scan you start there does, while the command line prints its own lines.
 
 ## What it skips
 

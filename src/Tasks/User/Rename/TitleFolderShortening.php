@@ -13,6 +13,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Paths\TitleFolderPlace;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\ShortenedFileNameRepository;
@@ -86,7 +87,7 @@ class TitleFolderShortening
     /** The plan of the title whose folder holds `$path`, or null when none was made this run. */
     public function planOf(string $path): ?TitleFolderPlan
     {
-        $titlePath = $this->titlePaths->getTitlePath($path);
+        $titlePath = TitleFolderPlace::titleFolderOf($this->titlePaths, $path);
 
         return $titlePath === '' ? null : ($this->plans[PathNormalizer::onDiskKey($titlePath)] ?? null);
     }
@@ -125,7 +126,7 @@ class TitleFolderShortening
      */
     public function plan(string $path, int $pathLimit, TitleCutRules $rules, int $folderFloor): TitleFolderPlan
     {
-        $titlePath = $this->titlePaths->getTitlePath($path);
+        $titlePath = TitleFolderPlace::titleFolderOf($this->titlePaths, $path);
         if ($titlePath === '') {
             return TitleFolderPlan::kept(dirname($path), 'the file is not inside a title folder');
         }

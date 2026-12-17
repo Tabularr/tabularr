@@ -19,6 +19,7 @@ use App\MediaTable\Fields\FieldValueNames;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\MediaTable\Fields\PageResolvedFields;
+use App\MediaTable\Fields\VideoBitrateColumn;
 use App\MetadataProvider\NextEpisode\NextEpisode;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
@@ -758,6 +759,16 @@ final class MediaRowPresenter
 
             return '<span' . ($why !== '' ? ' data-tooltip="' . ViewEscape::escape($why) . '"' : '') . '>'
                 . $this->decorateResultValue(ViewEscape::escape($text), $columnKey, $text, $mediaFileId) . '</span>';
+        }
+
+        // The Bitrate column says where a figure that is not MediaInfo's own comes from.
+        if ($columnKey === VideoBitrateColumn::KEY) {
+            $why = Cast::toString($row[$rowKey . PageResolvedFields::WHY] ?? '');
+            if ($why !== '') {
+                unset($row[$rowKey . PageResolvedFields::WHY]);
+
+                return '<span data-tooltip="' . ViewEscape::escape($why) . '">' . $this->renderCellFromMetadata($columnKey, $row, $metadataByKey, $columnConfigByKey) . '</span>';
+            }
         }
 
         // --- Pseudo-column overrides: compute display value from raw row data ---

@@ -10,6 +10,8 @@ covers:
   - deploy/macos/frankenphp-build.json
   - deploy/macos/check-runtime.php
   - deploy/macos/pin-runtime.py
+  - deploy/macos/assemble-app.sh
+  - deploy/macos/macho-minimum.py
   - .github/workflows/runtimes.yml
   - .github/ci/runtime-build.sh
   - .github/ci/runtime-checks.sh
@@ -88,8 +90,8 @@ supervisors act on, and [DATA_DIRECTORY.md](DATA_DIRECTORY.md) the data root.
 | Arch `.pkg.tar.zst` | `deploy/arch/build-arch.sh` | the same binary | `deploy/run-app.sh` | systemd, the same unit | `/var/lib/tabularr` |
 | Docker image | `deploy/docker/Dockerfile` | the trimmed runtime for its architecture on Debian 13 slim, the base pinned by digest. amd64 runs the `.deb`'s runtime | `deploy/run-app.sh` under tini | the container runtime | `/data` |
 | Podman quadlet | `deploy/podman/tabularr.container` | the same image | the same | systemd through the quadlet | `/data` |
-| macOS tarball | `deploy/macos/stage-payload.sh` | FrankenPHP `frankenphp-mac-arm64`, pinned by hash | `deploy/run-app.sh` | a per-user launch agent, `com.tabularr.tabularr.server`, written by `brew services` or `deploy/macos/tabularr-agent.sh` | `~/Library/Application Support/Tabularr` |
-| macOS `Tabularr.app` in a `.dmg` | `deploy/macos/build-app.sh`, on a Mac | the macOS tarball, in `Contents/Resources/server` | `deploy/run-app.sh` | a per-user launchd agent, `com.tabularr.tabularr.server` | `~/Library/Application Support/Tabularr` |
+| macOS tarball | `deploy/macos/stage-payload.sh` | the runtime of "The macOS build", `frankenphp-mac-arm64`, pinned by hash | `deploy/run-app.sh` | a per-user launch agent, `com.tabularr.tabularr.server`, written by `brew services` or `deploy/macos/tabularr-agent.sh` | `~/Library/Application Support/Tabularr` |
+| macOS `Tabularr.app` in a `.dmg` | `deploy/macos/assemble-app.sh` on the build rig, from the window GitHub's macOS runner builds, or `deploy/macos/build-app.sh` on a Mac | the macOS tarball, in `Contents/Resources/server` | `deploy/run-app.sh` | a per-user launchd agent, `com.tabularr.tabularr.server` | `~/Library/Application Support/Tabularr` |
 | Manual | a copy of a checkout | the operator's FrankenPHP | `deploy/run-app.sh` | the operator's unit | `TABULARR_DATA_DIR`, else `<app>/data` |
 
 `deploy/build.ps1 -Target windows|deb|rpm|arch|all|docker|macos|release` is the one entry point.
@@ -131,10 +133,10 @@ the script asks with this menu:
   `tools/prepare-release.php` would refuse.
 - Before it builds anything, the release's check says in one sentence each what this PC cannot
   build. Without the arm64 runtime, that is the arm64 image and its runtime's sources, and the run
-  builds the amd64 image alone rather than nothing. The Mac app and its disk image always need a
-  Mac.
+  builds the amd64 image alone rather than nothing. The Mac app and its disk image are made
+  afterwards, from the window GitHub's macOS runner builds, as "The macOS app" says.
 - The release run ends with what the release still needs and where each is made: the signed and
-  notarized disk image from `deploy/macos/build-app.sh`, the arm64 image when the run left it out,
+  notarized disk image from `deploy/macos/assemble-app.sh`, the arm64 image when the run left it out,
   the `.rpm`'s signature from `deploy\repository\repository.ps1 sign`, and the release tag when
   the commit does not carry it. It then gives the `tools/prepare-release.php` command, which
   [VERSIONING.md "Publish a release"](VERSIONING.md#publish-a-release) describes.
@@ -247,7 +249,7 @@ that neither the list nor the build put there stops it.
 `deploy/check-frankenphp-pin.php` refuses a binary whose checksum differs, and the Linux
 stager, `build-installer.ps1`, and the image build run it. The pin names each platform, so the
 two Linux runtimes are `linux-x86_64` and `linux-aarch64`. An aarch64 entry carries `pending`
-in place of `sha256` while no arm64 machine has built the recipe, and the check then refuses
+in place of `sha256` while no arm64 runner has built the recipe, and the check then refuses
 every binary with that reason, so the arm64 image cannot ship an older runtime. The Docker base is pinned by digest
 in the default of `ARG DEBIAN_IMAGE`, and `DockerPayloadTest` fails an outside image named
 without one.
@@ -260,9 +262,9 @@ build, and an install. "Runtime updates" below says when a new release is taken.
 | Platform | Runtime |
 |---|---|
 | Linux packages and the amd64 image | built here from FrankenPHP's source for x86_64, with only the extensions `composer.json` declares. See "The Linux build" below. |
-| arm64 image | the same recipe built on an arm64 machine for aarch64 |
+| arm64 image | the same recipe built for aarch64 on GitHub's arm64 runner. See "The GitHub build of the macOS and arm64 runtimes" below. |
 | Windows installer | FrankenPHP's Windows release, with only the extension DLLs `deploy/php.windows.ini` loads |
-| macOS | FrankenPHP's macOS release, unchanged, or the runtime of "The macOS build" below. The pin names one of the two. |
+| macOS | the same recipe built for Apple silicon on GitHub's macOS runner. See "The macOS build" below. |
 
 `composer.json` names every extension the code uses, in `require` or in `suggest`. A suggestion
 is an extension the app runs without, and its description says what is lost.
@@ -316,8 +318,9 @@ as root with Podman, in about 20 minutes on 32 cores. It builds for the machine 
 writes `deploy/linux/dist/frankenphp-linux-x86_64` or `frankenphp-linux-aarch64`, named by
 `uname -m`, and keeps it while the recipe, `composer.json`, the two build scripts, and the PHP
 patch are unchanged. `deploy/build.ps1` runs it before a Linux package or the amd64 image. The
-rig is x86_64, so the aarch64 runtime is built on an arm64 machine and copied into
-`deploy/linux/dist` with its sources tar before an arm64 image builds.
+rig is x86_64, so GitHub's arm64 runner builds the aarch64 runtime, and the runtime and its sources
+tar are copied into `deploy/linux/dist` once their attestation is checked, before an arm64 image
+builds.
 
 An Apple silicon Mac builds it under Docker Desktop, where the script runs as root in a Linux
 container that reaches Docker Desktop's engine and hands each `podman` command to `docker`. The
@@ -489,8 +492,10 @@ extension does not load. The trim takes 18.7 MB off the install folder, 28 exten
 ### The macOS build
 
 `deploy/macos/build-frankenphp.sh` builds the macOS runtime from the Linux recipe, on a Mac with Apple
-silicon. FrankenPHP's macOS release links JBIG-KIT, which is GPL, beside PHP, whose license the GPL
-does not go with, and ImageMagick brought it in. This runtime has neither.
+silicon, which is GitHub's macOS runner, as "The GitHub build of the macOS and arm64 runtimes" below
+says. FrankenPHP's macOS release links JBIG-KIT, which is GPL, beside PHP, whose license the GPL
+does not go with, and ImageMagick brought it in. This runtime has neither, and no package ships
+FrankenPHP's macOS release.
 
 | Part | What it is |
 |---|---|
@@ -653,11 +658,14 @@ upstream releases on this rule.
 | A PHP security release of the pinned minor version | promptly, on every platform |
 | A new FrankenPHP or PHP minor version | once its first patch release is out, or two weeks after its release, whichever comes first |
 
-The Linux recipe builds a PHP release from php.net's source the day it is published. The
-Windows and macOS pins take upstream's assets, which carry the PHP upstream builds them with,
-so those platforms take a PHP security release in the first FrankenPHP release that embeds it.
-A FrankenPHP minor version that also moves its assets to a new PHP minor version, as 1.14.0
-moved them from 8.5 to 8.6, waits for both.
+The Linux and macOS runtimes are built from the recipe, so they take a PHP release from php.net's
+source the day it is published, the aarch64 and macOS ones on GitHub's runners. The Windows pin
+takes upstream's zip, which carries the PHP for Windows that FrankenPHP's `windows.yaml` downloads
+when it builds, so Windows takes a PHP security release in the first FrankenPHP release that
+embeds it, or in the nightly rebuild of the newest release's zip, which upstream runs at 08:00 UTC
+and which the three checks of "Re-pinning a replaced asset" admit. A FrankenPHP minor version that
+also moves its assets to a new PHP minor version, as 1.14.0 moved them from 8.5 to 8.6, waits for
+both.
 
 Every production package starts with a check of the pins against upstream.
 
@@ -1912,12 +1920,29 @@ DATABASE_RESTORE.md "Going back to an older version" has what the older build th
 
 ## The macOS app
 
-`deploy/macos/build-app.sh --payload <tarball>` builds `Tabularr.app` and
-`Tabularr-<version>.dmg` on a Mac, from the macOS server tarball and the window. It builds the
-window with cargo unless `--window` names one, with the Rust version `desktop/rust-toolchain.toml`
-pins, and stops on a warning in Tabularr's own crate, as DESKTOP.md "The Rust toolchain" says.
-The window links against the macOS SDK, whose license ties it to Apple hardware, so the whole
-step runs on a Mac.
+The project has no Mac, so a release's `Tabularr.app` and `Tabularr-<version>.dmg` are put together
+on the Linux build rig from the window GitHub's macOS runner builds. The window links against the
+macOS SDK, whose license ties it to Apple hardware, so it is compiled on the runner, which is a Mac,
+with the Rust version `desktop/rust-toolchain.toml` pins and no warning allowed in Tabularr's own
+crate, as DESKTOP.md "The Rust toolchain" says. The rig lays the files out, signs them, and packs
+them. The release commit is on GitHub before the runner builds from it.
+
+| Where | Command | Makes |
+|---|---|---|
+| GitHub | the Runtimes workflow, `.github/workflows/runtimes.yml`, on the release commit | the macOS runtime, the window `TabularrShell`, and the agent's launcher `launcher/Tabularr`, each attested |
+| Rig | `sigstore verify github` on each file, as "The GitHub build of the macOS and arm64 runtimes" says | nothing, and a file that fails is not used |
+| Rig | `deploy/build.ps1 -Target release`, which runs `stage-payload.sh` and `sign-app.sh --server` | `tabularr-<version>-macos-arm64.tar.gz`, signed |
+| Rig | `deploy/macos/assemble-app.sh --payload <tarball> --window TabularrShell --launcher Tabularr` | `Tabularr-<version>.app.tar.gz`, not signed |
+| Rig | `deploy/macos/sign-app.sh --app Tabularr-<version>.app.tar.gz` | `Tabularr-<version>.signed.tar.gz` |
+| Rig | `deploy/macos/assemble-app.sh --signed-app Tabularr-<version>.signed.tar.gz` | `Tabularr-<version>.dmg` |
+| Rig | `deploy/macos/sign-app.sh --image Tabularr-<version>.dmg` | the same image, signed, notarized, and stapled |
+
+`deploy/macos/build-app.sh --payload <tarball>` builds the same app and image on a Mac, and builds
+the window with cargo unless `--window` names one. `assemble-app.sh` writes the `Info.plist` that
+`build-app.sh` writes, read from that script, and checks every Mach-O file against its
+`MINIMUM_MACOS` with `deploy/macos/macho-minimum.py`, because no `otool` runs on Linux. The runtime
+cannot run on the rig, so the runner runs `check-update-keys.php` on it, against the checkout, in
+place of the run `build-app.sh` makes on the Mac.
 
 - The bundle is `Contents/MacOS/Tabularr`, the window, `Contents/Resources/server`, the
   tarball's `tabularr/` folder, and `Contents/Resources/Tabularr.icns`, the tarball's server
@@ -1931,9 +1956,10 @@ step runs on a Mac.
   not, with a slice whose `LC_BUILD_VERSION` names a newer macOS. The Homebrew formula's
   `depends_on macos: :sequoia` states the same release, and `MacosPayloadTest` holds the two
   together.
-- Every Mach-O file in the server, executable or not, is signed ad hoc, then the bundle, because
-  Apple silicon runs nothing unsigned. This build is not notarized. "Developer ID signing" below
-  is the build that is.
+- On a Mac, every Mach-O file in the server, executable or not, is signed ad hoc, then the bundle,
+  because Apple silicon runs nothing unsigned. That build is not notarized. `assemble-app.sh` signs
+  nothing, because `sign-app.sh --app` signs every file with the Developer ID, which "Developer ID
+  signing" below describes.
 - The `.dmg` holds the app and a link to `/Applications`, compressed with `hdiutil`, and
   `deploy/macos/dmg-window.DS_Store` as the folder's `.DS_Store`, which lays out Finder's
   window: 600 by 360 points with no toolbar or sidebar, and 128-point icons with Tabularr on the
@@ -1942,6 +1968,11 @@ step runs on a Mac.
   the file with Python's standard library alone, so the layout changes in that script and the
   build needs neither Python nor Finder. `MacosDiskImageWindowTest` reads the file's records as
   Finder does and holds them to the names in the image's folder.
+- On the rig, where `hdiutil` does not run, `assemble-app.sh --signed-app` makes the same folder in
+  a Fedora 43 container pinned by digest: `mkfs.hfsplus` makes an HFS+ volume named Tabularr,
+  Mozilla's libdmg-hfsplus, pinned by commit and SHA-256, adds the folder to it keeping each file's
+  mode and adds the link to `/Applications`, and its `dmg build` writes the compressed UDIF image, as
+  Mozilla makes Firefox's disk image on Linux.
 
 A `.dmg` downloaded in a browser carries the quarantine flag. A released image is notarized, so
 its first open asks only whether to open an app downloaded from the internet, with an Open button.
@@ -1957,8 +1988,10 @@ background without showing it. DESKTOP.md "macOS" covers the window.
 
 A Developer ID build signs every Mach-O file with the hardened runtime and notarizes the
 `.dmg`, so a downloaded image opens with no Open Anyway. Every released image is one. The private
-key stays on the Linux build rig, where `rcodesign` signs, so the build crosses between the Mac and
-the rig twice. The four steps take about 12 minutes, of which Apple's notary service takes about 4.
+key stays on the Linux build rig, where `rcodesign` signs. On the route of "The macOS app" above
+everything after GitHub's build runs on the rig. A build on a Mac crosses between the Mac and the
+rig twice, in the four steps below, which take about 12 minutes, of which Apple's notary service
+takes about 4.
 
 | Where | Command | Makes |
 |---|---|---|

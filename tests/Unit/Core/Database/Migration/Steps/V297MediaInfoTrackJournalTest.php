@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\Migration\Steps\V297MediaInfoTrackJournal;
+use App\Core\Database\Migration\Steps\V346VideoBitrateFigures;
 use App\Core\Database\Schema\MediaChangeJournal;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Utils\RowCast;
@@ -29,7 +30,12 @@ final class V297MediaInfoTrackJournalTest extends LibraryMutationDatabaseTest
 
         self::assertStringNotContainsString('MediaChangeJournal::TABLES', (string) file_get_contents($file), 'The step reads the live list of tables.');
         $tables = (new \ReflectionClassConstant(V297MediaInfoTrackJournal::class, 'TABLES'))->getValue();
-        self::assertSame(array_intersect_key(MediaChangeJournal::TABLES, self::TRACK_TABLES), $tables, 'The step writes the triggers a fresh database has.');
+        // V346 adds the two columns of the bitrate Tabularr reads to the video tracks' list.
+        $fresh = array_intersect_key(MediaChangeJournal::TABLES, self::TRACK_TABLES);
+        $fresh['mediainfo_video_tracks']['columns'] = array_values(array_diff($fresh['mediainfo_video_tracks']['columns'], ['bit_rate_figure', 'bit_rate_figure_source']));
+        self::assertSame($fresh, $tables, 'The step writes the triggers a fresh database had at the step.');
+        $later = (new \ReflectionClassConstant(V346VideoBitrateFigures::class, 'TABLES'))->getValue();
+        self::assertSame(array_intersect_key(MediaChangeJournal::TABLES, ['mediainfo_video_tracks' => true]), $later, 'V346 writes the video tracks\' triggers a fresh database has.');
     }
 
     public function testTheStepBuildsWhatAFreshDatabaseHas(): void
@@ -44,6 +50,8 @@ final class V297MediaInfoTrackJournalTest extends LibraryMutationDatabaseTest
         self::assertSame(297, $step->targetVersion());
         foreach ([1, 2] as $run) {
             self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess(), 'Run ' . $run);
+            // V346 then writes the video tracks' change trigger with its two new columns.
+            self::assertTrue((new V346VideoBitrateFigures())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess(), 'Run ' . $run);
             self::assertSame($fresh, $this->triggers(), 'Run ' . $run);
         }
     }

@@ -280,7 +280,7 @@ final class TitleFolderReportTest extends TestCase
 
         [$batch, $first] = $this->batch();
         $this->task(titlePath: '')->processBatch($batch);
-        self::assertSame('The file is not inside a title folder', $batch->getOutcome($first)?->report?->summary);
+        self::assertSame('The file is in no library, so it has no title folder', $batch->getOutcome($first)?->report?->summary);
     }
 
     public function testAKeptNameIsListedOnlyWhenTheRunIncludesKeptNames(): void
