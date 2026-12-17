@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -24,6 +25,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
@@ -284,6 +286,9 @@ class ConvertToMp4 extends AbstractBatchProcessor implements ScheduleOptionGuard
         // Measured before the install replaces the source.
         $tempFile = $this->ffmpegProcessor->getTempFile();
         $report = ConversionReport::of($originalPath, $tempFile, ConversionReport::sizeOf($originalPath), ConversionReport::sizeOf($tempFile));
+        // A subtitle the MP4 leaves out or keeps as plain text is what Wait When Unsure holds for
+        // a look, because the conversion loses it.
+        $reviewReason = $this->holdWhenUnsure($taskRunFile, $this->subtitlesLost($taskRunFile), 'the converted file waits');
 
         $finalizeResult = $this->ffmpegProcessor->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($finalizeResult->isFailure()) {
@@ -292,13 +297,37 @@ class ConvertToMp4 extends AbstractBatchProcessor implements ScheduleOptionGuard
 
         // The install choke point recorded the replacement on the item, and the reconciler
         // derives the lineage from it. The task declares no path.
-        return Result::successWithObject(
-            (new ProcessOutcomeBuilder())
-                ->markChanged()
-                ->markNeedsUpdate()
-                ->report($report)
-                ->build(),
-        );
+        $outcome = (new ProcessOutcomeBuilder())
+            ->markChanged()
+            ->markNeedsUpdate()
+            ->report($reviewReason === null ? $report : $report->withDetail(FileReportDetail::text($reviewReason)))
+            ->build();
+
+        return Result::successWithObject($reviewReason === null ? $outcome : $outcome->needingALook($reviewReason));
+    }
+
+    /**
+     * What the conversion loses of the file's subtitles, as a clause, or null when it loses
+     * nothing: the tracks Drop Tracks leaves out because an MP4 cannot hold them, and the styled
+     * tracks an MP4 keeps as plain text.
+     */
+    private function subtitlesLost(TaskRunFile $taskRunFile): ?string
+    {
+        $read = $this->mediainfoService->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return null;
+        }
+        $clauses = [];
+        $dropped = $this->incompatibleSubtitlesOption() === self::SUBTITLES_DROP ? SubtitleContainerAnalyzer::mp4IncompatibleSubtitles($read->getValue()) : [];
+        if ($dropped !== []) {
+            $clauses[] = 'the MP4 leaves out ' . ListWords::joined($dropped) . ', which it cannot hold';
+        }
+        $flattened = SubtitleContainerAnalyzer::mp4FlattenedSubtitles($read->getValue());
+        if ($flattened !== []) {
+            $clauses[] = 'the MP4 keeps the words of ' . ListWords::joined($flattened) . ' but not the styling';
+        }
+
+        return $clauses === [] ? null : implode(', and ', $clauses);
     }
 
     private function incompatibleSubtitlesOption(): string

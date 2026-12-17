@@ -118,6 +118,9 @@ class JoinVideoParts extends AbstractBatchProcessor
 {
     private const string CONTAINER = 'mkv';
 
+    /** A part this many times shorter than the longest part, or more, is one Wait When Unsure holds. */
+    private const int SHORT_PART_SHARE = 5;
+
     #[SkipReason(when: 'The library has no record of the file, as when it arrived after the last scan.', blocked: true)]
     private const string NOT_IN_LIBRARY = 'The file is not in the library yet';
 
@@ -412,6 +415,13 @@ class JoinVideoParts extends AbstractBatchProcessor
             return Result::successWithObject(ProcessOutcome::staged(...$files)
                 ->withReport(self::waiting($report)->withDetail(FileReportDetail::text($reason)))->needingALook($reason));
         }
+        $unsure = $this->holdWhenUnsure($taskRunFile, self::shortPart($joined, $parts), 'the joined file waits');
+        if ($unsure !== null) {
+            $this->logger->info('Join completed. ' . $unsure);
+
+            return Result::successWithObject(ProcessOutcome::staged(...$files)
+                ->withReport(self::waiting($report)->withDetail(FileReportDetail::text($unsure)))->needingALook($unsure));
+        }
         if ($taskRunFile->holdsOutput()) {
             $this->logger->info('Join completed. Finished Output is Always Wait, so the joined file waits in Staged Files.');
 
@@ -655,6 +665,29 @@ class JoinVideoParts extends AbstractBatchProcessor
             $subtitles,
             $labels,
         );
+    }
+
+    /**
+     * The part a join is unsure of, as a clause, or null: a part a fifth as long as the longest
+     * part or shorter, which may be a sample or an extra rather than a part of the film or the
+     * episode.
+     *
+     * @param non-empty-list<string> $parts
+     */
+    private static function shortPart(JoinedParts $joined, array $parts): ?string
+    {
+        $lengths = [];
+        foreach (array_keys($parts) as $index) {
+            $lengths[$index] = $joined->lengthOf($index);
+        }
+        $longest = max($lengths);
+        foreach ($lengths as $index => $length) {
+            if ($longest > 0 && $length <= $longest / self::SHORT_PART_SHARE) {
+                return sprintf('%s is %s long, a fifth of the longest part or less, so it may be a sample or an extra', basename($parts[$index]), DurationFormatter::position($length));
+            }
+        }
+
+        return null;
     }
 
     /** The report of a join that waits for Accept. */

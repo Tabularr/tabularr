@@ -859,6 +859,26 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         return $this->taskStagesOutput() && $this->finishedOutput() === FinishedOutput::WaitWhenUnsure && !$this->runOptions->isDryRun();
     }
 
+    /**
+     * Holds the output of `$taskRunFile` in Staged Files when this run waits when unsure and
+     * `$unsure` says why the task is unsure of it, and returns the review reason the outcome
+     * carries through {@see ProcessOutcome::needingALook()}, or null when the output installs.
+     * Call it before the install, because the installer reads the hold.
+     *
+     * @param string|null $unsure what the task is unsure of, a clause such as "nothing confirms
+     *        the cut at 1:40", or null when it is sure
+     * @param string $waits what waits, such as "the converted file waits"
+     */
+    protected function holdWhenUnsure(TaskRunFile $taskRunFile, ?string $unsure, string $waits): ?string
+    {
+        if ($unsure === null || $unsure === '' || !$this->waitsWhenUnsure()) {
+            return null;
+        }
+        $taskRunFile->setHoldsOutput(true);
+
+        return 'Finished Output is Wait When Unsure, and ' . $unsure . ', so ' . $waits . ' in Staged Files.';
+    }
+
     /** The run's Finished Output, read as its stored value so a value that names no choice reads as Install. */
     private function finishedOutput(): FinishedOutput
     {
