@@ -116,7 +116,7 @@ After Sonarr imported one episode the library had not found.
 1 change on 6 connections: 0 titles read again and 1 folder queued for a scan.
 ```
 
-When a connection did not answer, the closing line names it first, with the address it was asked at and why, and the run ends Completed with errors. Connections that failed the same way are named together in one sentence. A connection the connection monitor already found unavailable is not asked, and the closing line says since when and why.
+When a connection did not answer, the closing line names it first, with the address it was asked at and why, and the run ends Completed with errors. Connections that failed the same way are named together in one sentence. A connection the connection monitor already found unavailable is not asked, and the closing line says since when and why. A media server that stops answering while the run reads the titles it named, or the titles whose new files it has listed since, also ends the run Completed with errors, and the closing line says how many requests it did not answer and that the next run reads those titles again.
 
 ```text title="Closing line"
 Sonarr, Radarr, and Lidarr did not answer, so their recent changes are read again on the next run. Nothing is accepting connections at 127.0.0.1:8989, 127.0.0.1:7878, or 127.0.0.1:8686. No connection was read.
