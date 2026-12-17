@@ -73,6 +73,14 @@ All notable changes to this project are documented here. The format follows
   the size you choose, so players and devices that read no image beside the music still show it.
   Both sit under Metadata in Run Task, copy the audio byte for byte, keep every other tag, and can
   wait in Staged Files.
+- **Tasks — Find Low Bitrate for Resolution, Find Interlaced Videos, Find Duplicate Episode Files, and
+  Find Duplicate Movie Files.** Find Low Bitrate for Resolution lists videos whose bitrate is under the
+  lowest bitrate set for their resolution, with figures from Apple's streaming guidance for H.264 and a
+  smaller share of them for HEVC, AV1, and VP9, which you can change in its options. Find Interlaced
+  Videos lists videos that MediaInfo reads as interlaced, or as partly interlaced. Find Duplicate
+  Episode Files and Find Duplicate Movie Files list the files of an episode or a film that another file
+  holds too in the same picture, and leave out a copy at another resolution, in HDR beside SDR, or of
+  another edition, such as a director's cut, because you keep those on purpose.
 - **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in
   Staged Files.** Keep Tracks, in the row's Outputs of Remove Audio Tracks, Remove Subtitle Tracks,
   Remove Audio in Other Languages, and Remove Subtitles in Other Languages, lists each track the task

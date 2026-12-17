@@ -77,6 +77,10 @@ final class TaskTriggerInventoryTest extends TestCase
         'Find Mixed Video Quality'                      => Triggerable::Yes,
         'Find Renamed Title Folders'                    => Triggerable::Yes,
         'Find Tracks Longer Than Video'                 => Triggerable::Yes,
+        'Find Duplicate Episode Files'                  => Triggerable::Yes,
+        'Find Duplicate Movie Files'                    => Triggerable::Yes,
+        'Find Interlaced Videos'                        => Triggerable::Yes,
+        'Find Low Bitrate for Resolution'               => Triggerable::Yes,
         'Find Unrecorded Trash Files'                   => Triggerable::WorksOnAFixedTarget,
         'Find Untracked Episode Files'                  => Triggerable::Yes,
         'Find Upgradable Format Score'                  => Triggerable::Yes,
@@ -211,7 +215,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(86, $offered);
+        self::assertCount(90, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void
