@@ -10,6 +10,7 @@ use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\FileUseVerdict;
 use App\Tasks\Batch\Locking\FolderClaim;
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileUseCheckReport;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\User\Manage\MovedAlong;
 
@@ -43,13 +44,17 @@ final readonly class TitleFolderFileUse
         return null;
     }
 
-    /** The outcome each file of a title gets when the file at `$path` holds its folder. */
+    /**
+     * The outcome each file of a title gets when the file at `$path` holds its folder, whose row
+     * names the file and what the check found, such as the media server that plays it.
+     */
     public static function deferral(string $path, FileUseVerdict $verdict): ProcessOutcome
     {
         $sentence = self::sentence($path, $verdict);
 
         return ProcessOutcome::deferred($verdict->cause, $verdict->connectionType, $sentence)
-            ->withReport(FileReport::summary('Deferred: the title folder waits for ' . basename($path)));
+            ->withReport(FileReport::summary('Deferred: the title folder waits for ' . basename($path) . ', which is in use: ' . $verdict->describe())
+                ->withCode(FileUseCheckReport::code($verdict->cause)));
     }
 
     /** The outcome each file of a title gets when another run kept a file in its folder for as long as this one waited. */

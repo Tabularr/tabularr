@@ -11,6 +11,7 @@ use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileUseCheckReport;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
@@ -171,6 +172,8 @@ if ($report !== null && $report->summary !== '' && !in_array($group, ['queued', 
     $resultLine = $effect === 'rejected' ? 'Rejected: ' . $report->summary : $report->summary;
 }
 $reportDetails = $report !== null ? $report->details : [];
+// A file a check of Skip Files in Use deferred names that check and where it is set in a tooltip.
+$fileUseCheck = FileUseCheckReport::tooltip($report);
 // The original this run replaced was put back afterward, by Restore Original or in File History.
 $restored = (int) ($row['restored'] ?? 0) === 1;
 // A deferred or failed file that Retry handed to a later task names that task, so the row says
@@ -615,7 +618,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                 </div>
             <?php endif; ?>
         </div>
-        <div class="tmr-result tmr-result--<?= ViewEscape::escape($rowStatus->value) ?>"><?= ViewEscape::escape($resultLine) ?></div>
+        <div class="tmr-result tmr-result--<?= ViewEscape::escape($rowStatus->value) ?>"<?= $fileUseCheck !== '' ? ' data-tooltip="' . ViewEscape::escape($fileUseCheck) . '"' : '' ?>><?= ViewEscape::escape($resultLine) ?></div>
         <?php if ($rowStatus === TaskMonitorRowStatus::Restored): ?>
             <div class="tmr-mark tmr-mark--restored" data-restored-mark><i class="<?= Icon::Undo->classes() ?>" aria-hidden="true"></i> Original restored</div>
         <?php endif; ?>

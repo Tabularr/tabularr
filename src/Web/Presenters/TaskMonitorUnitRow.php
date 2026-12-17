@@ -9,6 +9,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\RowCast;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileUseCheckReport;
 use App\Tasks\Execution\History\OutcomeTally;
 use App\Tasks\Execution\History\ReportUnitState;
 use App\Tasks\Execution\History\TaskMonitorTab;
@@ -25,7 +26,11 @@ use App\Tasks\User\Rename\RenameReport;
  */
 final readonly class TaskMonitorUnitRow
 {
-    /** @param list<FileReportDetail> $details */
+    /**
+     * @param list<FileReportDetail> $details
+     * @param string $checkTooltip The tooltip of the result line of a title a check of Skip Files in
+     *        Use deferred, which names that check and where it is set, or ''.
+     */
     public function __construct(
         public int                  $id,
         public string               $name,
@@ -36,6 +41,7 @@ final readonly class TaskMonitorUnitRow
         public int                  $fileCount,
         public array                $details,
         public bool                 $open,
+        public string               $checkTooltip = '',
     ) {}
 
     /**
@@ -72,6 +78,7 @@ final readonly class TaskMonitorUnitRow
             $files->total(),
             $details,
             (bool) ($row['open'] ?? false),
+            FileUseCheckReport::tooltip($report),
         );
     }
 

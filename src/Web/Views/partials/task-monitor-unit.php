@@ -70,7 +70,7 @@ $unitFoundChoice = ($foundChoice ?? null) instanceof FoundFilesChoice && Outcome
                 <?= Icon::ExpandRow->html('tmr-unit-chevron') ?>
                 <span class="tmr-name"<?= ValueTitle::attribute($unitName) ?>><span class="tmr-name-head"><?php if ($unitRow->newName !== ''): ?><del><?= ViewEscape::name($unitRow->name) ?></del> <ins><?= ViewEscape::name($unitRow->newName) ?></ins><?php else: ?><?= ViewEscape::name($unitRow->name) ?><?php endif; ?></span></span>
             </button>
-            <div class="tmr-result tmr-result--<?= ViewEscape::escape($unitRow->status->value) ?>"><?= ViewEscape::escape($unitRow->resultLine()) ?></div>
+            <div class="tmr-result tmr-result--<?= ViewEscape::escape($unitRow->status->value) ?>"<?= $unitRow->checkTooltip !== '' ? ' data-tooltip="' . ViewEscape::escape($unitRow->checkTooltip) . '"' : '' ?>><?= ViewEscape::escape($unitRow->resultLine()) ?></div>
             <?php if ($unitRow->showsFilesLine()): ?>
                 <div class="tmr-unit-mix"><?= ViewEscape::escape($unitRow->filesLine()) ?></div>
             <?php endif; ?>

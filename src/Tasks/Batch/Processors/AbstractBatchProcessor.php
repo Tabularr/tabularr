@@ -37,6 +37,7 @@ use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Progress\NullBatchProgressListener;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileUseCheckReport;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ShortenedNameReport;
@@ -301,7 +302,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                             match (true) {
                                 $this->itemFileUseVerdict !== null => ProcessOutcome::deferredFor($this->itemFileUseVerdict),
                                 $cause instanceof FileUseCause => ProcessOutcome::deferred($cause, reason: $processResult->getMessage())
-                                    ->withReport(FileReport::summary('Deferred: ' . $cause->phrase())),
+                                    ->withReport(FileReport::summary('Deferred: ' . $cause->phrase())->withCode(FileUseCheckReport::code($cause))),
                                 default => ProcessOutcome::deferred()->withReport(FileReport::summary(FileReport::REASON_IN_USE)),
                             },
                         );

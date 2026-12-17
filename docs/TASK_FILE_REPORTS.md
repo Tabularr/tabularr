@@ -192,6 +192,12 @@ row. A skip carries one with `TaskSkip::withCode()`, and a dry run of Write NFO 
 `CODE_NFO_COMPARE`, which opens Compare. `CODE_WHOLE_NAME` shows the file's whole name, wrapping
 rather than cut at the row's edge, with the report's details shown without the Details toggle,
 which Shorten Long Paths for Windows uses for a name it shortened or could not shorten enough.
+A file or a title that a check of Skip Files in Use deferred carries the code
+`FileUseCheckReport::CODE_PREFIX` followed by the cause's value, as `file_use:playback`, and its row's
+result line gets a tooltip that names the check, as `FileUseCause::checkName()` gives it, and says
+it is set at Settings → Tasks → File Use Checks. The code keeps the cause rather than the sentence,
+so the sentence is written when the row is drawn. A title whose folder waits for a file in use says
+in its own line which file and what the check found, such as the media server that plays it.
 
 A `.plexmatch` or NFO file a run wrote opens read only from the row, through
 `WrittenFileReader`. A file beside a library file is the `sidecar_written` event the run recorded,
