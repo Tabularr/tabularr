@@ -33,6 +33,20 @@ final readonly class ConnectionChangeCursor
     public const string WALKED_THROUGH = 'tabularr_walked_through';
 
     /**
+     * The key of the stored state that holds `$queued`, as a JSON object of each key and its stamp.
+     * It is stored with the adapter's state because the row has no column of its own for it, and
+     * {@see fromRow()} takes it out, so no adapter reads or answers it.
+     */
+    public const string QUEUED_SCANS = 'tabularr_queued_scans';
+
+    /**
+     * The most changes `$queued` holds. A read takes the changes it recorded and drops them, so the
+     * list stays short, and this bounds it when reads that keep the cursor record more than reads
+     * take.
+     */
+    public const int QUEUED_SCANS_KEPT = 5000;
+
+    /**
      * @param int $since the newest change taken in, as Unix seconds in the service's clock
      * @param list<string> $seen the keys of the changes taken in inside the overlap before `$since`
      * @param array<string, string> $state what the adapter keeps between reads
@@ -40,12 +54,16 @@ final readonly class ConnectionChangeCursor
      *        read that is not finished took in, within the overlap before the newest of them, which
      *        the finished read counts as seen and moves the cursor past, because its last part
      *        holds only some of them
+     * @param array<string, int|null> $queued the key and stamp of each change whose folder a read
+     *        queued for a scan of its own before any read took the change, so a read that lists the
+     *        change again does not queue the folder again
      */
     public function __construct(
         public int $since,
         public array $seen = [],
         public array $state = [],
         public array $taken = [],
+        public array $queued = [],
     ) {}
 
     /** The runs in a row whose read ran out of time while the answer arrived. */
@@ -63,7 +81,7 @@ final readonly class ConnectionChangeCursor
             $state[self::TIMED_OUT_READS] = (string) $count;
         }
 
-        return new self($this->since, $this->seen, $state, $this->taken);
+        return new self($this->since, $this->seen, $state, $this->taken, $this->queued);
     }
 
     /**
@@ -86,25 +104,44 @@ final readonly class ConnectionChangeCursor
             $state[self::WALKED_THROUGH] = (string) $moment;
         }
 
-        return new self($this->since, $this->seen, $state, $this->taken);
+        return new self($this->since, $this->seen, $state, $this->taken, $this->queued);
     }
 
     /**
-     * The state a row stores: the adapter's state, and `$taken` under {@see TAKEN_IN_PARTS}
-     * while a read is not finished, or null when `$taken` cannot be encoded.
+     * The same cursor with `$queued` as the changes whose folder a read queued. Only the newest
+     * {@see QUEUED_SCANS_KEPT} of them are kept, in the order they were recorded.
+     *
+     * @param array<string, int|null> $queued
+     */
+    public function withQueued(array $queued): self
+    {
+        if (count($queued) > self::QUEUED_SCANS_KEPT) {
+            $queued = array_slice($queued, -self::QUEUED_SCANS_KEPT, null, true);
+        }
+
+        return new self($this->since, $this->seen, $this->state, $this->taken, $queued);
+    }
+
+    /**
+     * The state a row stores: the adapter's state, `$taken` under {@see TAKEN_IN_PARTS} while a
+     * read is not finished, and `$queued` under {@see QUEUED_SCANS} while it holds a change, or
+     * null when either cannot be encoded.
      *
      * @return array<string, string>|null
      */
     public function storedState(): ?array
     {
         $state = $this->state;
-        unset($state[self::TAKEN_IN_PARTS]);
-        if ($this->taken !== []) {
-            $taken = Json::encodeValue((object) $this->taken);
-            if ($taken === null) {
+        unset($state[self::TAKEN_IN_PARTS], $state[self::QUEUED_SCANS]);
+        foreach ([self::TAKEN_IN_PARTS => $this->taken, self::QUEUED_SCANS => $this->queued] as $name => $changes) {
+            if ($changes === []) {
+                continue;
+            }
+            $encoded = Json::encodeValue((object) $changes);
+            if ($encoded === null) {
                 return null;
             }
-            $state[self::TAKEN_IN_PARTS] = $taken;
+            $state[$name] = $encoded;
         }
 
         return $state;
@@ -125,14 +162,27 @@ final readonly class ConnectionChangeCursor
                 $state[(string) $name] = (string) $value;
             }
         }
-        $taken = [];
-        foreach (RowCast::jsonToMap($state[self::TAKEN_IN_PARTS] ?? null, $problem) as $key => $stamp) {
+        $taken = self::changesIn($state[self::TAKEN_IN_PARTS] ?? null);
+        $queued = self::changesIn($state[self::QUEUED_SCANS] ?? null);
+        unset($state[self::TAKEN_IN_PARTS], $state[self::QUEUED_SCANS]);
+
+        return new self(RowCast::int($row['since'] ?? null), $seen, $state, $taken, $queued);
+    }
+
+    /**
+     * The key and stamp of each change a stored JSON object holds.
+     *
+     * @return array<string, int|null>
+     */
+    private static function changesIn(?string $json): array
+    {
+        $changes = [];
+        foreach (RowCast::jsonToMap($json, $problem) as $key => $stamp) {
             if ($key !== '' && (is_int($stamp) || $stamp === null)) {
-                $taken[(string) $key] = $stamp;
+                $changes[(string) $key] = $stamp;
             }
         }
-        unset($state[self::TAKEN_IN_PARTS]);
 
-        return new self(RowCast::int($row['since'] ?? null), $seen, $state, $taken);
+        return $changes;
     }
 }

@@ -43,9 +43,9 @@ use App\MediaServer\Sync\MediaServerWalkCover;
  *
  * A title the library holds is read again from the connection that reported it. A file the
  * library has not walked, or still holds after the service removed it, queues a plain scan of
- * its title folder through {@see ChangeScanQueue}. Each run also works the owed media manager
- * reads that are due. A cursor moves only past changes that were acted on, and a run that
- * finds nothing writes nothing. docs/LIBRARY_SCAN_CONTRACT.md "Get Recent Changes from Managers and Servers reads what
+ * its title folder through {@see ChangeScanQueue}, once, by the first read that lists the change.
+ * Each run also works the owed media manager reads that are due. A cursor moves only past changes
+ * that were acted on, and a run that finds nothing writes nothing. docs/LIBRARY_SCAN_CONTRACT.md "Get Recent Changes from Managers and Servers reads what
  * a service says changed" states what it may and may not conclude.
  */
 class RecentChangesSync
@@ -193,11 +193,11 @@ class RecentChangesSync
 
     /**
      * Reads at most one part of a media server connection's changes for a scan, under a limit of
-     * {@see SettingsRegistry::RECENT_CHANGES_SCAN_READ_LIMIT_SECONDS}, and hands back each folder
-     * they name that Tabularr does not hold, which {@see finishScanRead()} queues for a scan of
-     * its own when it saves the cursor, as a run of the task does. A scan reads the feed after its
-     * walk, so a folder under the scan's own folders that Tabularr still does not hold arrived
-     * after the walk passed it, and it is queued too.
+     * {@see SettingsRegistry::RECENT_CHANGES_SCAN_READ_LIMIT_SECONDS}, and queues a scan of each
+     * folder they name that Tabularr does not hold at once, as a run of the task does, through
+     * {@see queueOnce()}. A scan reads the feed after its walk, so a folder under the scan's own
+     * folders that Tabularr still does not hold arrived after the walk passed it, and it is queued
+     * too.
      *
      * The titles Tabularr holds that the changes name are handed back for the scan's own pass,
      * with the server's id of each title where a change gave one, and the cursor is saved only
@@ -211,7 +211,9 @@ class RecentChangesSync
      * `$fence` holds the scan's own folders. Only the titles it holds are handed back, and when
      * the changes name a title Tabularr holds outside it, the cursor is not saved at all, so Get
      * Recent Changes from Managers and Servers, or a scan that covers that title, reads those
-     * changes again.
+     * changes again. A folder this read queued is not queued again by that read, because the
+     * cursor records the changes that named it. A read whose folders could not be queued, or whose
+     * record of them the database did not take, keeps the cursor, so the next read queues them.
      * docs/LIBRARY_SCAN_CONTRACT.md "A scan over selected paths stays inside them" states the rule.
      */
     public function readForScan(Connection $connection, ScanFence $fence, ?int $now = null): ScanFeedRead
@@ -258,6 +260,7 @@ class RecentChangesSync
         }
 
         $upToPresent = $read->asked && $read->complete;
+        $queued = $this->queueOnce($read, new RecentChangesOutcome());
         $readTitles = $fence->keep($read->readTitles);
         $leftOut = count($read->readTitles) - count($readTitles);
         if ($leftOut > 0) {
@@ -274,14 +277,13 @@ class RecentChangesSync
             array_intersect_key($read->titleItemIds, array_fill_keys($readTitles, true)),
             array_values(array_unique([...$read->readTitles, ...$read->scanTitles])),
             $upToPresent,
-            $leftOut === 0 ? $read->cursor : null,
+            $leftOut === 0 && $queued ? $read->cursor : null,
             $read->changes,
-            $read->scanTitles,
-            array_intersect_key($read->titleItemIds, array_fill_keys($read->scanTitles, true)),
+            $read->takenKeys,
         );
         if ($read->changes > 0) {
             $this->logger->verbose(sprintf(
-                'A scan read %s of %s%s: %s to read in the scan, and %s to queue for a scan of its own.',
+                'A scan read %s of %s%s: %s to read in the scan, and %s that need a scan of their own.',
                 CountFormatter::withNoun($read->changes, 'recent change', 'recent changes'),
                 LogText::name($connection->name),
                 $upToPresent ? ' up to the present' : ', a part of them',
@@ -301,61 +303,114 @@ class RecentChangesSync
      * Saves the cursor of a scan's read once the scan's pass read its titles, which
      * `$titlesRead` says: the pass of that connection failed no page, was not stopped, and was
      * not paused. A pass that did not read them keeps the cursor, so the next reader reads the
-     * same changes again.
-     *
-     * The folders the changes name that Tabularr does not hold are queued for a scan of their own
-     * here, just before the cursor is saved, because the read that takes the changes acts on them
-     * and no other read does. A scan that keeps the cursor queues nothing, so the next reader of
-     * the same changes queues those folders, and scans that read the same changes in a row, while
-     * a server does not answer for their titles or while the changes name a title outside their
-     * folders, never queue one another. A queue that refuses the folders keeps the cursor too, and
-     * so does a cursor the database does not take a write of, as {@see queueAndSave()} says. The
-     * queued scan carries every id the server's changes gave each folder, as a folder Get Recent
-     * Changes from Managers and Servers queues does.
+     * same changes again. The folders the changes name that Tabularr does not hold were queued by
+     * {@see readForScan()} already, so a scan that keeps the cursor leaves no folder waiting.
      */
     public function finishScanRead(ScanFeedRead $read, bool $titlesRead): void
     {
         if ($read->cursor === null || (!$titlesRead && $read->titlePaths !== [])) {
-            if ($read->scanFolders !== []) {
-                $this->logger->verbose(sprintf(
-                    'The scan leaves the recent changes of %s to the next read of them, so that read, and not this scan, queues a scan of the %s they name that Tabularr does not hold.',
-                    LogText::name($read->connection->name),
-                    CountFormatter::withNoun(count($read->scanFolders), 'folder', 'folders'),
-                ), LogCategory::forClass(self::class));
-            }
-
             return;
         }
-        $this->queueAndSave(new RecentChangeRead($read->connection, $read->cursor, $read->scanFolders, titleItemIds: $read->scanFolderItemIds), new RecentChangesOutcome());
+        $this->saveTaking($read->connection, $read->cursor, $read->takenKeys);
     }
 
     /**
-     * Queues a scan of the folders a read's changes name that Tabularr does not hold, and then
-     * saves the read's cursor, so the read that takes the changes is the one that acts on them,
-     * and answers whether it saved the cursor.
+     * Queues a scan of each folder a read's changes name that Tabularr does not hold, unless an
+     * earlier read queued it for the same changes, and records those changes in the stored cursor,
+     * and answers whether the read may go on to save its cursor.
+     *
+     * The first read that lists a change queues its folder at once, whether it then takes the
+     * change or keeps the cursor, as a scan whose server did not answer for the titles or whose
+     * changes name a title outside its folders keeps it, and no later read of the same changes
+     * queues the folder again, because the cursor holds their keys until a read takes them. A
+     * change the server makes again carries a new key, so it queues the folder once more. The
+     * queued scan carries every id the server's changes gave each folder, so it fetches the
+     * folder's title by them.
      *
      * Before it queues anything it asks the database to take a write of the stored cursor, because
-     * a cursor that cannot be saved leaves the same changes to the next read, which would queue
-     * the same folders again, and so would each scan it queued, one scan after another for as
-     * long as the database refuses the write. A read whose cursor the database does not take, or
-     * whose folders the queue refused, queues nothing more and keeps the cursor. A read that stops
-     * between the queue and the save, as a worker that is killed does, has queued the folders and
-     * leaves the changes to the next read, which queues them once more, so no folder is lost and
-     * a scan still waiting in the queue takes the second request in.
+     * a record that cannot be saved leaves the folders to the next read, which would queue them
+     * again, and so would each scan it queued, one scan after another for as long as the database
+     * refuses the write. A read whose cursor the database does not take, or whose folders the queue
+     * refused, queues nothing more and keeps the cursor, so the next read queues them. A read that
+     * stops between the queue and the record, as a worker that is killed does, has queued the
+     * folders and leaves the changes to the next read, which queues them once more, so no folder is
+     * lost and a scan still waiting in the queue takes the second request in.
      */
-    private function queueAndSave(RecentChangeRead $read, RecentChangesOutcome $outcome): bool
+    private function queueOnce(RecentChangeRead $read, RecentChangesOutcome $outcome): bool
     {
-        if ($read->cursor === null) {
+        if ($read->scanTitles === []) {
+            return true;
+        }
+        $known = $read->cursor->queued ?? [];
+        $folders = [];
+        foreach ($read->scanTitles as $folder) {
+            $changes = $read->scanTitleChanges[$folder] ?? [];
+            if ($changes === [] || array_diff_key($changes, $known) !== []) {
+                $folders[] = $folder;
+            }
+        }
+        $again = count($read->scanTitles) - count($folders);
+        if ($again > 0) {
+            $this->logger->verbose(sprintf(
+                'The recent changes of %s name %s whose scan an earlier read queued for the same changes, so this read queues %s again.',
+                LogText::name($read->connection->name),
+                CountFormatter::withNoun($again, 'folder', 'folders'),
+                $again === 1 ? 'it not' : 'none of them',
+            ), LogCategory::forClass(self::class));
+        }
+        if ($folders === []) {
+            return true;
+        }
+        if ($this->cursors->confirmWritable($read->connection->id)->log($this->resultHandler, __METHOD__)->isFailure()) {
             return false;
         }
-        if ($read->scanTitles !== [] && $this->cursors->confirmWritable($read->connection->id)->log($this->resultHandler, __METHOD__)->isFailure()) {
+        $queuedFolders = $this->queueScans($read, $folders, $outcome);
+        if ($queuedFolders === null) {
             return false;
         }
-        if (!$this->queueScans([$read], $outcome)) {
+        $keys = [];
+        foreach ($queuedFolders as $folder) {
+            $keys += $read->scanTitleChanges[$folder] ?? [];
+        }
+
+        return $keys === [] || $this->recordQueued($read->connection, $keys);
+    }
+
+    /**
+     * Adds the changes whose folders a read queued to the stored cursor's record of them, and
+     * changes nothing else in it, so a read that keeps the cursor still holds them for the next
+     * read. False means the database did not take the write.
+     *
+     * @param array<string, int|null> $keys
+     */
+    private function recordQueued(Connection $connection, array $keys): bool
+    {
+        $found = $this->cursors->find($connection->id)->log($this->resultHandler, __METHOD__);
+        $stored = $found->isSuccess() ? $found->getValue() : null;
+        if ($stored === null) {
             return false;
         }
 
-        return $this->cursors->save($read->connection->id, $read->cursor)->log($this->resultHandler, __METHOD__)->isSuccess();
+        return $this->cursors->save($connection->id, $stored->withQueued($stored->queued + $keys))->log($this->resultHandler, __METHOD__)->isSuccess();
+    }
+
+    /**
+     * Saves a read's cursor, and answers whether the database took it. The record of queued
+     * changes it saves is the stored one as it is now, which another read may have added to since
+     * this read began, less the changes this read takes in and those stamped before the overlap
+     * the next read asks from, because no later read lists them again.
+     *
+     * @param list<string> $takenKeys the keys of the changes the cursor takes in
+     */
+    private function saveTaking(Connection $connection, ConnectionChangeCursor $cursor, array $takenKeys): bool
+    {
+        $found = $this->cursors->find($connection->id)->log($this->resultHandler, __METHOD__);
+        $queued = $found->isSuccess() ? ($found->getValue()->queued ?? []) : $cursor->queued;
+        $queued = array_diff_key($queued, array_fill_keys($takenKeys, true));
+        $oldest = $cursor->since - SettingsRegistry::RECENT_CHANGES_OVERLAP_SECONDS;
+        $queued = array_filter($queued, static fn(?int $stamp): bool => $stamp === null || $stamp >= $oldest);
+
+        return $this->cursors->save($connection->id, $cursor->withQueued($queued))->log($this->resultHandler, __METHOD__)->isSuccess();
     }
 
     /**
@@ -408,6 +463,13 @@ class RecentChangesSync
             if (!$counted) {
                 $outcome->connections++;
                 $counted = true;
+            }
+            // The part's folders that Tabularr does not hold are queued at once, and their changes
+            // recorded in the cursor, so a run that keeps the cursor leaves no folder waiting and
+            // the next run that reads the part again queues none of them again. A part whose folders
+            // could not be queued or recorded keeps the cursor, so the next run queues them.
+            if (!$this->queueOnce($read, $outcome)) {
+                return;
             }
             // The titles it named were not read again, so the next run reads this part again.
             if ($read->readTitles !== [] && $mayGoOn !== null && !$mayGoOn()) {
@@ -472,10 +534,7 @@ class RecentChangesSync
             if ($stats !== null) {
                 $readKeys->absorb($stats->readKeys());
             }
-            // The part's folders that Tabularr does not hold are queued only now, once its titles
-            // were read and its cursor is saved, because a part the next run reads again would
-            // queue them again, and a scan queued for them ends in more runs of this task.
-            if (!$this->queueAndSave($read, $outcome)) {
+            if ($read->cursor === null || !$this->saveTaking($connection, $read->cursor, $read->takenKeys)) {
                 return;
             }
             if ($read->complete) {
@@ -578,7 +637,7 @@ class RecentChangesSync
     private function saveCursor(RecentChangeRead $read): void
     {
         if ($read->cursor !== null) {
-            $this->cursors->save($read->connection->id, $read->cursor)->log($this->resultHandler, __METHOD__);
+            $this->saveTaking($read->connection, $read->cursor, $read->takenKeys);
         }
     }
 
@@ -749,9 +808,10 @@ class RecentChangesSync
             ), LogCategory::forClass(self::class));
         }
 
+        $notTaken = $leftKeys + $unseenKeys;
         $read = new RecentChangeRead(
             $connection,
-            self::advance($cursor, $answer, $overlap, $leftKeys + $unseenKeys, $walkedThrough),
+            self::advance($cursor, $answer, $overlap, $notTaken, $walkedThrough),
             $scanTitles,
             $readTitles,
             count($fresh),
@@ -761,6 +821,11 @@ class RecentChangesSync
             answeredTitles: $answered,
             leftTitles: count(array_unique(array_values($leftKeys))),
             walkedFoldersNamed: $foldersNamed,
+            scanTitleChanges: array_intersect_key($titleChanges, array_fill_keys($scanTitles, true)),
+            takenKeys: array_values(array_filter(
+                array_map(static fn(ConnectionChange $change): string => $change->key, $answer->changes),
+                static fn(string $key): bool => !isset($notTaken[$key]),
+            )),
         );
         if ($fresh !== []) {
             $this->logger->verbose(sprintf(
@@ -800,7 +865,7 @@ class RecentChangesSync
             );
         }
 
-        $this->cursors->save($connection->id, new ConnectionChangeCursor($now - SettingsRegistry::RECENT_CHANGES_FIRST_READ_LOOKBACK_SECONDS, [], $cursor->state, $cursor->taken))
+        $this->cursors->save($connection->id, new ConnectionChangeCursor($now - SettingsRegistry::RECENT_CHANGES_FIRST_READ_LOOKBACK_SECONDS, [], $cursor->state, $cursor->taken, $cursor->queued))
             ->log($this->resultHandler, __METHOD__);
         $this->logger->notice(sprintf(
             'The recent changes of %s took longer than %s to arrive in %d runs in a row, so they are read from an hour ago on.',
@@ -853,7 +918,7 @@ class RecentChangesSync
                 $keptFrom = min($keptFrom, $walkedThrough);
             }
 
-            return (new ConnectionChangeCursor($cursor->since, $cursor->seen, $answer->state, self::within($taken, $keptFrom, $overlap)))->withWalkedThrough($walkedThrough);
+            return (new ConnectionChangeCursor($cursor->since, $cursor->seen, $answer->state, self::within($taken, $keptFrom, $overlap), $cursor->queued))->withWalkedThrough($walkedThrough);
         }
         $through = $answer->through ?? $newest;
         $since = max($cursor->since, $through ?? $cursor->since);
@@ -861,7 +926,7 @@ class RecentChangesSync
             $since = max($cursor->since, min($since, $walkedThrough));
         }
 
-        return new ConnectionChangeCursor($since, array_map(strval(...), array_keys(self::within($taken, $since, $overlap))), $answer->state);
+        return new ConnectionChangeCursor($since, array_map(strval(...), array_keys(self::within($taken, $since, $overlap))), $answer->state, [], $cursor->queued);
     }
 
     /**
@@ -1109,33 +1174,27 @@ class RecentChangesSync
     }
 
     /**
-     * Queues one scan of every folder a change left unwalked. A folder of a library whose first
-     * scan has not started is left to that scan. False means the queue refused it, and the
-     * connections that reported those folders keep their cursors.
+     * Queues one scan of `$folders`, folders a read's changes left unwalked, and answers the
+     * folders it queued. A folder of a library whose first scan has not started is left to that
+     * scan. Null means the queue refused them, and the connection that reported them keeps its
+     * cursor.
      *
      * The scan carries every id a media server's changes gave each folder, by connection, so it
-     * fetches the folder's title by them, because this read takes the change and the scan's own
+     * fetches the folder's title by them, because this read took the change and the scan's own
      * read of the feed then names nothing. A media manager's ids are its own and go with none.
      *
-     * @param list<RecentChangeRead> $reads
+     * @param list<string> $folders
+     * @return list<string>|null
      */
-    private function queueScans(array $reads, RecentChangesOutcome $outcome): bool
+    private function queueScans(RecentChangeRead $read, array $folders, RecentChangesOutcome $outcome): ?array
     {
-        $folders = [];
-        foreach ($reads as $read) {
-            array_push($folders, ...$read->scanTitles);
-        }
         $folders = $this->scanQueue->foldersToScan(array_values(array_unique($folders)));
         if ($folders === []) {
-            return true;
+            return [];
         }
-        $queuedFolders = array_fill_keys($folders, true);
         $feedItemIds = [];
-        foreach ($reads as $read) {
-            if (ConnectionRole::forType(strtolower($read->connection->type)) === ConnectionRole::MediaManager) {
-                continue;
-            }
-            $ids = array_intersect_key($read->titleItemIds, $queuedFolders, array_fill_keys($read->scanTitles, true));
+        if (ConnectionRole::forType(strtolower($read->connection->type)) !== ConnectionRole::MediaManager) {
+            $ids = array_intersect_key($read->titleItemIds, array_fill_keys($folders, true));
             if ($ids !== []) {
                 $feedItemIds[$read->connection->id] = $ids;
             }
@@ -1143,12 +1202,12 @@ class RecentChangesSync
 
         $queued = $this->scanQueue->queue($folders, $feedItemIds)->log($this->resultHandler, __METHOD__);
         if ($queued->isFailure()) {
-            return false;
+            return null;
         }
         $outcome->scannedFolders = count($folders);
         $outcome->scanJobId = $queued->getValue();
 
-        return true;
+        return $folders;
     }
 
     /**

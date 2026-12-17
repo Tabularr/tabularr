@@ -6161,6 +6161,13 @@ final class SettingsRegistry
         'truehd' => 'fa-file-audio-#308850',  // darkest green, Dolby TrueHD lossless
         'wv' => 'fa-file-audio-#38a05a',   // deep green, WavPack lossless
         'ape' => 'fa-file-audio-#2f9050',   // darker green, Monkey's Audio lossless
+        'mpc' => 'fa-file-audio-#58a46a',   // medium green, Musepack
+        'spx' => 'fa-file-audio-#62ac72',   // light green, Speex speech
+        'tak' => 'fa-file-audio-#349858',   // deep green, TAK lossless
+        'ofr' => 'fa-file-audio-#2c8c4e',   // darkest lossless green, OptimFROG
+        'm4b' => 'fa-file-audio-#70b480',   // medium-light, audiobook in MP4
+        'aifc' => 'fa-file-audio-#78b888',   // same as aiff, AIFF-C
+        'dsf' => 'fa-file-audio-#449c5c',   // deep green, DSD audio
 
         // Text / info (slate family).
         'nfo' => 'fa-file-lines-#7eb8d4',   // info slate-blue
