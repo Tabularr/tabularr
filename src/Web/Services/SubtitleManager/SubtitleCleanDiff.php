@@ -11,8 +11,8 @@ use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\Diff\CueDiffBuilder;
 use App\Web\Presenters\Diff\CueDiffChoice;
 use App\Web\Presenters\Diff\CueDiffEdit;
-use App\Web\Presenters\Diff\CueDiffTeach;
 use App\Web\Presenters\Diff\CueDiffGroup;
+use App\Web\Presenters\Diff\CueDiffTeach;
 
 /**
  * Pairs a Clean preview's cues for the shared diff: every source cue in file order, with what
