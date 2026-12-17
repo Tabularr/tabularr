@@ -97,7 +97,7 @@ A bitrate says how much data the picture has, not how good it looks. A cartoon o
 
 When the video track carries no bitrate and no size, as in an MKV file that FFmpeg wrote, the task takes the file's overall bitrate less the audio. An audio track with no bitrate of its own then counts as video, so the estimate is high, and such a file is listed only when it is low even then.
 
-MediaInfo can give a video track a bitrate that is not the stream's. On a clip of a few seconds it gives the target the encoder was set to, and a file that FFmpeg encoded from an MKV that mkvmerge wrote keeps the statistics of the old stream, so MediaInfo reports the old bitrate. When the track's figure is more than a tenth away from the file's overall bitrate less its audio, the task takes the latter, as "The file's overall bitrate less its audio, because the video track's 4.0 Mbps is far from it" under *Bitrate*. It does so only where every audio track has a bitrate and the file has one picture, because otherwise the file's figure counts more than the video.
+MediaInfo can give a video track a bitrate that is not the stream's. On a clip of a few seconds it gives the target the encoder was set to, and a file that FFmpeg encoded from an MKV that mkvmerge wrote keeps the statistics of the old stream, so MediaInfo reports the old bitrate. When the track's figure is more than a tenth away from the file's overall bitrate less its audio, the task takes the latter, as "The file's overall bitrate less its audio, because the video track's 4.0 Mbps is far from it" under *Bitrate*. It does so only where the file has one picture, because the file's figure would count a second one as the video too.
 
 ## Examples
 

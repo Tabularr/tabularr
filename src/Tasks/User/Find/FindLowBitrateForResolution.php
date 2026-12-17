@@ -264,7 +264,8 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
      * MediaInfo 24.01 and 25.04, every figure that was the stream's own, from mkvmerge's statistics
      * tags or an MP4, lay within 1% of it, and every one that was not, the encoder's target on a
      * short clip or a source's statistics tags that an ffmpeg encode kept, lay 11% or more away.
-     * Attachments and subtitle tracks, which the file's figure counts too, add a few percent.
+     * Attachments and subtitle tracks, which the file's figure counts too, add a few percent, and so
+     * does an audio track with no bitrate, which counts as video.
      */
     public const float FARTHEST_SHARE = 0.10;
 
@@ -320,9 +321,8 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         $format = 'LOWER(' . LiveFileQuery::trimmed("COALESCE(mv.format, '')") . ')';
         $overall = '(SELECT MAX(g.overall_bit_rate) FROM mediainfo_general_tracks g WHERE g.media_file_id = mv.media_file_id)';
         $audio = '(SELECT COALESCE(SUM(MAX(COALESCE(a.bit_rate, 0), 0)), 0) FROM mediainfo_audio_tracks a WHERE a.media_file_id = mv.media_file_id)';
-        // The file's figure stands in for the track's only where it counts nothing but the video.
+        // The file's figure stands in for the track's only where the file has one picture stream.
         $trusted = "{$overall} > {$audio}"
-            . ' AND NOT EXISTS (SELECT 1 FROM mediainfo_audio_tracks a WHERE a.media_file_id = mv.media_file_id AND COALESCE(a.bit_rate, 0) <= 0)'
             . ' AND (SELECT COUNT(*) FROM mediainfo_video_tracks pv WHERE pv.media_file_id = mv.media_file_id AND (pv.width > 0 OR pv.height > 0) AND (' . VideoPictures::streamSql('pv') . ')) = 1';
         $far = SqlFragment::placeholders([self::FARTHEST_SHARE], $allocator, SQLITE3_FLOAT);
         $bindings += $far->bindings;
@@ -434,8 +434,10 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
      * length, or the file's overall bitrate less its audio tracks' bitrates. An audio track with no
      * bitrate leaves the estimate high, so a file is listed by it only when it is low with that audio
      * counted as video. A track's own figure more than {@see FARTHEST_SHARE} away from the file's is
-     * not the stream's, so the file's takes its place, but only where the file's counts the video
-     * alone: every audio track has a bitrate and the file has one picture stream.
+     * not the stream's, so the file's takes its place where the file has one picture stream, which
+     * the file's figure would otherwise count twice. An audio track with no bitrate counts as video
+     * here too, because on the lab no file gave the video a bitrate of its own and an audio track
+     * none, but one whose video figure was the encoder's target on a short clip.
      *
      * @return array{?float, bool, ?int}
      */
@@ -443,15 +445,13 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
     {
         $overall = $record->general->overallBitRate ?? 0;
         $audio = 0;
-        $audioKnown = true;
         foreach ($record->audioTracks as $track) {
             $audio += max(0, $track->bitRate ?? 0);
-            $audioKnown = $audioKnown && ($track->bitRate ?? 0) > 0;
         }
         $fromFile = $overall > $audio ? (float) ($overall - $audio) : null;
 
         if (($video->bitRate ?? 0) > 0) {
-            if ($fromFile !== null && $audioKnown && count(VideoPictures::pictureStreams($record)) === 1 && abs($video->bitRate - $fromFile) > self::FARTHEST_SHARE * $fromFile) {
+            if ($fromFile !== null && count(VideoPictures::pictureStreams($record)) === 1 && abs($video->bitRate - $fromFile) > self::FARTHEST_SHARE * $fromFile) {
                 return [$fromFile, true, $video->bitRate];
             }
 

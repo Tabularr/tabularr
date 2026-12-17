@@ -134,15 +134,16 @@ final class FindLowBitrateForResolutionTest extends TestCase
      */
     public function testAVideoBitrateFarFromTheFilesIsTakenAsUnknown(): void
     {
-        // A 3-second x264 clip at -b:v 4M that ran at 16 Mbps, with its AAC audio's bitrate known.
+        // A 3-second x264 clip at -b:v 4M that ran at 16 Mbps, its AAC audio with no bitrate, as
+        // MediaInfo reads an MKV that ffmpeg wrote.
         $clip = new MediaInfoRecord(
             general: new MediaInfoGeneral(overallBitRate: 16_240_000),
             videoTracks: [self::video('AVC', 1920, 1080, 4_000_000)],
-            audioTracks: [new MediaInfoAudio(bitRate: 128_000)],
+            audioTracks: [new MediaInfoAudio(bitRate: null)],
         );
         $outcome = $this->decide($clip);
-        self::assertFalse($outcome->matched, 'The clip runs at 16.1 Mbps, far over the 6.0 Mbps of 1080p H.264.');
-        self::assertSame('16.1 Mbps, at or over the lowest bitrate of 6.0 Mbps for 1080p H.264', $outcome->report?->summary);
+        self::assertFalse($outcome->matched, 'The clip runs at 16.2 Mbps, far over the 6.0 Mbps of 1080p H.264.');
+        self::assertSame('16.2 Mbps, at or over the lowest bitrate of 6.0 Mbps for 1080p H.264', $outcome->report?->summary);
         self::assertContains(['Bitrate', ["The file's overall bitrate less its audio, because the video track's 4.0 Mbps is far from it"]], self::tags($outcome));
 
         // A source's statistics tags kept by an ffmpeg encode: 9.0 Mbps on the track of a file that runs at 3.0.
@@ -155,10 +156,8 @@ final class FindLowBitrateForResolutionTest extends TestCase
     }
 
     /**
-     * The track's own bitrate stands when it is within a tenth of the file's, and whenever the file's
-     * cannot be worked out without a guess: an audio track with no bitrate, such as FLAC or TrueHD in
-     * an MKV without statistics tags, or a second picture stream, would make the file's figure count
-     * what is no video.
+     * The track's own bitrate stands when it is within a tenth of the file's, and when the file has a
+     * second picture stream, which the file's figure would count as the video too.
      */
     public function testAVideoBitrateStandsWhereTheFilesCannotBeTrusted(): void
     {
@@ -169,13 +168,6 @@ final class FindLowBitrateForResolutionTest extends TestCase
         );
         self::assertSame('4.0 Mbps, under the lowest bitrate of 6.0 Mbps for 1080p H.264', $this->decide($close)->report?->summary);
         self::assertNotContains('Bitrate', array_column(self::tags($this->decide($close)), 0));
-
-        $unknownAudio = new MediaInfoRecord(
-            general: new MediaInfoGeneral(overallBitRate: 7_000_000),
-            videoTracks: [self::video('AVC', 1920, 1080, 2_000_000)],
-            audioTracks: [new MediaInfoAudio(bitRate: null)],
-        );
-        self::assertSame('2.0 Mbps, under the lowest bitrate of 6.0 Mbps for 1080p H.264', $this->decide($unknownAudio)->report?->summary);
 
         $twoPictures = new MediaInfoRecord(
             general: new MediaInfoGeneral(overallBitRate: 9_000_000),
