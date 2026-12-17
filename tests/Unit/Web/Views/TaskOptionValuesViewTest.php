@@ -114,7 +114,7 @@ final class TaskOptionValuesViewTest extends TestCase
         self::assertSame('Split Multi-Episode Files Always Wait The task', $rows['Split Multi-Episode Files'] ?? null);
         self::assertSame('Join Video Parts Always Wait The task', $rows['Join Video Parts'] ?? null);
         self::assertSame('Remux Wait When Unsure This setting', $rows['Remux'] ?? null);
-        self::assertCount(31, $rows);
+        self::assertCount(33, $rows);
 
         $row = self::nodes($xpath, 'ancestor::div[contains(concat(" ", normalize-space(@class), " "), " settings-row ")][1]', $list)->item(0);
         self::assertInstanceOf(DOMElement::class, $row);
