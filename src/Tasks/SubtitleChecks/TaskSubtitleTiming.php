@@ -28,7 +28,7 @@ final class TaskSubtitleTiming
     public const array TIMING_KEPT = [
         'AcceptStagedOutput', 'AddBlankForcedSubtitleTracks', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles',
         'ConvertAssToSrt', 'ConvertSubtitles', 'ConvertToMkv', 'ConvertToMp4', 'ConvertVttToSrt', 'CopyFiles',
-        'CoverBurnedInSubtitles', 'DeleteTitle', 'EditTracks', 'EmbedSubtitles', 'ExportArtwork', 'ExtractAudio',
+        'CoverBurnedInSubtitles', 'DeleteTitle', 'EditTracks', 'EmbedCoverArtInMusicFiles', 'EmbedSubtitles', 'ExportArtwork', 'ExtractAudio',
         'ExtractSubtitles', 'ExtractVideo', 'FixAssSubtitlePlayback', 'FixEmbeddedSubtitles', 'FixIncompatibleAac',
         'FixIsStreamable', 'ImportFiles', 'MoveFiles', 'MoveToTrash', 'RebuildFrameCountMetadata',
         'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt', 'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks',
@@ -37,7 +37,7 @@ final class TaskSubtitleTiming
         'RenameSubtitles', 'RenameTemporaryEpisodeNames', 'RenameTitleFoldersFromTemplate', 'RenameToEpisodeOrder', 'RepairDurationMismatch',
         'RepairUnreadableContainers', 'Remux', 'ShortenFilenames', 'StripSpecialCharacters', 'SyncEmbeddedSubtitles',
         'SyncTitleFolderName', 'TrimSubtitlesToVideoDuration', 'UploadFiles', 'UploadSubtitles', 'WriteNfoFiles',
-        'WritePlexmatchFiles',
+        'WritePlexmatchFiles', 'WriteReplayGainTags',
     ];
 
     /**

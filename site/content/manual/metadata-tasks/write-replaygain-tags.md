@@ -80,7 +80,7 @@ A file FFmpeg cannot decode fails with FFmpeg's reason, and the rest of the albu
 
 *Skip Processed Files* is off, because the tags in each file say whether it is done, and *Existing ReplayGain Tags* decides what happens to it.
 
-With *Finished Output* at *Wait When Unsure*, a file waits in Staged Files when FFmpeg reported errors while it decoded the file, so its loudness may be off, or when its album gain leaves out another file of the album that could not be measured. The reason shows on the Staged Files page.
+With *Finished Output* at *Wait When Unsure*, a file waits in *Staged Files* when FFmpeg reported errors while it decoded the file, so its loudness may be off, or when its album gain leaves out another file of the album that could not be measured. The reason shows on the *Staged Files* page.
 
 ## Pitfalls and quirks
 

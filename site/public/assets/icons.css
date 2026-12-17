@@ -1,6 +1,6 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 205 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 206 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: b5fdb703cc113903e015762721b6085bc1d91427073d70405991808e14cb9324 */
+   icons.woff2 sha256: 6a8d1992d7cf33ef4b534181ecca0b78d8d331ce7ae6b826fe71e5050809ea29 */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -61,6 +61,7 @@
 .fa-comment-dots::before { content: "\f4ad"; }
 .fa-comment-slash::before { content: "\f4b3"; }
 .fa-comments::before { content: "\f086"; }
+.fa-compact-disc::before { content: "\f51f"; }
 .fa-compress::before { content: "\f066"; }
 .fa-copy::before { content: "\f0c5"; }
 .fa-couch::before { content: "\f4b8"; }

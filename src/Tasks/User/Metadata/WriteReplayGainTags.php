@@ -62,7 +62,7 @@ use App\Tasks\Execution\TaskRunOptions;
     schedulable: Schedulable::Yes,
     triggerable: Triggerable::Yes,
     description: 'Track and album ReplayGain tags are written in music files, so a player plays every song and every album at the same loudness.',
-    icon: 'fa-sliders',
+    icon: 'fa-volume-high',
     category: 'metadata',
     defaults: self::DEFAULTS,
     optionsSchema: self::OPTIONS_SCHEMA,

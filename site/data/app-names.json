@@ -1690,7 +1690,7 @@
         "278169b7": {
             "label": "Write ReplayGain Tags",
             "description": "Track and album ReplayGain tags are written in music files, so a player plays every song and every album at the same loudness.",
-            "icon": "fa-sliders"
+            "icon": "fa-volume-high"
         },
         "2b024fe0": {
             "label": "Fix Embedded Subtitles",

@@ -70,7 +70,7 @@ A song outside a music library, such as a series' theme song, belongs to no albu
 
 *Skip Processed Files* is off, because the tags in each file say whether it has a cover, and *Existing Covers* decides what happens to it.
 
-With *Finished Output* at *Wait When Unsure*, a file waits in Staged Files when *Replace* would put a smaller cover in place of a larger one and *Largest Cover Size* did not make it smaller, because the cover the file had may be the better one. The reason shows on the Staged Files page.
+With *Finished Output* at *Wait When Unsure*, a file waits in *Staged Files* when *Replace* would put a smaller cover in place of a larger one and *Largest Cover Size* did not make it smaller, because the cover the file had may be the better one. The reason shows on the *Staged Files* page.
 
 ## Pitfalls and quirks
 

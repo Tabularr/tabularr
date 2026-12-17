@@ -7,6 +7,7 @@ namespace App\Tasks\User\Metadata;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
+use App\Core\Files\FolderListing;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -332,7 +333,7 @@ final class EmbedCoverArtInMusicFiles extends AbstractMusicTagTask
             if ($folder === '') {
                 continue;
             }
-            $names = @scandir(WindowsLongPath::forPhp($folder));
+            $names = @FolderListing::scan(WindowsLongPath::forPhp($folder));
             $byName = [];
             foreach ($names === false ? [] : $names as $name) {
                 $byName[strtolower($name)] ??= $name;
