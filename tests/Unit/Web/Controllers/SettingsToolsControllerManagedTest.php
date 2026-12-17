@@ -217,6 +217,21 @@ final class SettingsToolsControllerManagedTest extends TestCase
         self::assertSame(['Not installed', true, 'Optional. Reads picture subtitles in Spanish.'], [$languages['badge'][2], $languages['actionable'], $languages['desc']]);
     }
 
+    /** A Tesseract that runs without its English model says what Install beside it downloads. */
+    public function testATesseractWithoutItsEnglishModelSaysWhatInstallDownloads(): void
+    {
+        $program = PortableExecutable::plant($this->root, 'tesseract', PortableExecutable::SUBSYSTEM_CONSOLE);
+        $catalog = new OcrModelCatalog(['eng' => ['English', hash('sha256', 'english'), 7, OcrModelSet::English]]);
+
+        $this->controller(paths: ['tesseract' => $program], ocrCatalog: $catalog)->managedToolsPartial(new Request('GET', '/managed-tools'));
+        [$tesseract] = $this->ocrRows();
+
+        self::assertSame(
+            ['English model not installed', true, 'Optional. Install downloads the model Tesseract reads English picture subtitles with.', null],
+            [$tesseract['badge'][2], $tesseract['actionable'], $tesseract['desc'], $tesseract['instruction']],
+        );
+    }
+
     /** Each model set installs on every system, because Tabularr downloads the models itself. */
     public function testTheOtherLanguagesButtonQueuesTheirModels(): void
     {

@@ -382,6 +382,8 @@ final class SettingsToolsController
             $instruction = $this->packageManager->distribution === \App\Tools\Provisioning\HostDistribution::Windows
                 ? self::windowsTesseractInstruction()
                 : $this->packageManager->instruction([HostPackage::Tesseract]);
+        } elseif (!$english) {
+            $desc = 'Optional. Install downloads the model Tesseract reads English picture subtitles with.';
         }
 
         return [
