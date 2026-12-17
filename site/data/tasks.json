@@ -6228,6 +6228,7 @@
                 "write_log_file"
             ],
             "run_defaults": {
+                "finished_output": "always-wait",
                 "include_extensions": [
                     "mkv",
                     "m2ts",

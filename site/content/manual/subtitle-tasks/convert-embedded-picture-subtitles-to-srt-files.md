@@ -35,7 +35,7 @@ The task monitor's line says "Read 1 picture subtitle track as text", with a lin
 
 ### Undo
 
-Every SRT file waits in *Staged Files*, and nothing beside the video changes until you accept it. *Reject* deletes the waiting file. After you accept it, the SRT file is a subtitle file of its own, which you delete or move to the trash as any other.
+Every SRT file waits in [Staged Files](/manual/tasks/staged-files), and nothing beside the video changes until you accept it. *Reject* moves the waiting file to [the trash](/manual/tasks/trash), or deletes it when the trash can't take it. After you accept it, the SRT file is a subtitle file of its own, which you delete or move to the trash as any other, and once the library lists it, it has a [File History](/manual/tasks/file-history) of its own.
 
 ## What it needs
 
