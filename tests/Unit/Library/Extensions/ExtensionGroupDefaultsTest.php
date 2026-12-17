@@ -9,6 +9,7 @@ use App\Library\Exclusions\ExtensionListParser;
 use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Extensions\ExtensionGroupDefaults;
 use App\Library\Extensions\FileTypeService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\DeclaredCatalogs;
 
@@ -133,6 +134,27 @@ final class ExtensionGroupDefaultsTest extends TestCase
         self::assertContains('ape', $audioExts);
         self::assertTrue(FileTypeService::isPrimaryMediaExtension('wv'));
         self::assertTrue(FileTypeService::isPrimaryMediaExtension('ape'));
+    }
+
+    /**
+     * The music formats the music tag tasks write are audio on both sides, so a scan indexes them
+     * without a person adding them to the `audio` group.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function musicTagExtensions(): iterable
+    {
+        foreach (['mpc', 'spx', 'tak', 'ofr', 'm4b', 'aifc', 'dsf'] as $extension) {
+            yield $extension => [$extension];
+        }
+    }
+
+    #[DataProvider('musicTagExtensions')]
+    public function testEveryMusicTagFormatIsAudio(string $extension): void
+    {
+        self::assertContains($extension, ExtensionGroupDefaults::BUILT_IN_GROUPS['audio']);
+        self::assertSame(FileTypeService::CATEGORY_AUDIO, FileTypeService::getCategory($extension));
+        self::assertTrue(FileTypeService::isPrimaryAudioExtension($extension));
     }
 
     // isBuiltIn()

@@ -10,8 +10,8 @@ namespace App\MediaProcessing\MusicTags;
  *
  * FLAC, Ogg, and Speex keep Vorbis comments, MPEG audio, WAV, and AIFF keep an ID3v2 tag, MP4 keeps
  * its items in the `ilst` box, and WavPack, Monkey's Audio, Musepack, TAK, and OptimFROG keep an
- * APEv2 tag at the end, and WMA keeps attributes in its ASF header. Tabularr writes tags in all of
- * them, and in no DSF file yet, which {@see writable()} says.
+ * APEv2 tag at the end, WMA keeps attributes in its ASF header, and DSF keeps an ID3v2 tag at the
+ * offset its header names. Tabularr writes tags in all of them.
  */
 enum MusicTagFormat: string
 {
@@ -59,12 +59,6 @@ enum MusicTagFormat: string
             self::Asf => 'WMA',
             self::Dsf => 'DSF',
         };
-    }
-
-    /** Whether Tabularr writes tags in this format. */
-    public function writable(): bool
-    {
-        return $this !== self::Dsf;
     }
 
     /** Whether the format keeps an APEv2 tag at the end of the file. */

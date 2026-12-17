@@ -215,13 +215,66 @@ final class Id3Mp4ApeChunkTagsTest extends MusicTagFilesTestCase
         self::assertFileDoesNotExist($target);
     }
 
-    public function testADsfFileIsNotWritten(): void
+    public function testADsfFileWithoutATagTakesOneAtItsEndAndItsHeaderPointsAtIt(): void
     {
-        $path = $this->file('song.dsf', 'DSD ' . MusicFixtures::AUDIO);
+        $samples = str_repeat("\x69\x96", 2048);
+        $original = MusicFixtures::dsf($samples);
+        $path = $this->file('song.dsf', $original);
 
-        $written = (new MusicTagFiles())->write($path, $path . '.out', MusicTagFormat::Dsf, new MusicTagEdit(['A' => 'B']));
+        $bytes = $this->write($path, self::gains(self::cover()));
+
+        $audioEnd = strlen($original);
+        self::assertSame(substr($original, 28), substr($bytes, 28, $audioEnd - 28));
+        self::assertSame(strlen($bytes), MusicFixtures::int('P', $bytes, 12));
+        self::assertSame($audioEnd, MusicFixtures::int('P', $bytes, 20));
+        self::assertSame(['TXXX', 'TXXX', 'APIC'], array_column(MusicFixtures::readId3(substr($bytes, $audioEnd))['frames'], 0));
+        self::assertSame('-6.20 dB', $this->read($path . '.out')->value('REPLAYGAIN_TRACK_GAIN'));
+    }
+
+    public function testADsfTagKeepsItsOtherFramesAndTheAudioStaysAsItWas(): void
+    {
+        $samples = str_repeat("\x55\xAA\x0F", 1500);
+        $tag = MusicFixtures::id3v23([
+            ['TIT2', "\x00Song"],
+            ['TXXX', MusicFixtures::txxx('replaygain_track_gain', '+1.00 dB')],
+            ['APIC', MusicFixtures::apic(3, 'OLD')],
+        ], 400);
+        $original = MusicFixtures::dsf($samples, $tag);
+        $path = $this->file('tagged.dsf', $original);
+        $audioEnd = strlen($original) - strlen($tag);
+
+        $bytes = $this->write($path, self::gains(self::cover()));
+
+        self::assertSame(substr($original, 28, $audioEnd - 28), substr($bytes, 28, $audioEnd - 28));
+        self::assertSame(strlen($bytes), MusicFixtures::int('P', $bytes, 12));
+        self::assertSame($audioEnd, MusicFixtures::int('P', $bytes, 20));
+        self::assertSame([
+            ['TIT2', "\x00Song"],
+            ['TXXX', MusicFixtures::txxx('REPLAYGAIN_TRACK_GAIN', '-6.20 dB')],
+            ['TXXX', MusicFixtures::txxx('REPLAYGAIN_TRACK_PEAK', '0.988556')],
+            ['APIC', MusicFixtures::apic(3, self::cover())],
+        ], MusicFixtures::readId3(substr($bytes, $audioEnd))['frames']);
+        self::assertSame('+1.00 dB', $this->read($path)->value('REPLAYGAIN_TRACK_GAIN'));
+    }
+
+    public function testADsfFileWhoseHeaderNamesTheWrongSizeIsWrittenWithItsRealSize(): void
+    {
+        $original = MusicFixtures::dsf(str_repeat("\x69", 512), null, 99);
+        $path = $this->file('short.dsf', $original);
+
+        $bytes = $this->write($path, self::gains());
+
+        self::assertSame(strlen($bytes), MusicFixtures::int('P', $bytes, 12));
+    }
+
+    public function testADsfFileWhoseDataRunsPastItsEndIsNotWritten(): void
+    {
+        $path = $this->file('cut.dsf', substr(MusicFixtures::dsf(str_repeat("\x69", 512)), 0, 300));
+
+        $written = (new MusicTagFiles())->write($path, $path . '.out', MusicTagFormat::Dsf, self::gains());
 
         self::assertTrue($written->isFailure());
-        self::assertSame('Tabularr cannot write tags in DSF files', $written->getMessage());
+        self::assertStringContainsString('its data chunk runs past the end of the file', $written->getMessage());
+        self::assertFileDoesNotExist($path . '.out');
     }
 }

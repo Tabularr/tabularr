@@ -4508,11 +4508,7 @@
                 },
                 {
                     "reason": "The file is not in a music format Tabularr can write tags in",
-                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, or WMA, as its first bytes say."
-                },
-                {
-                    "reason": "Tabularr cannot write tags in {format} files",
-                    "when": "The file is a DSF file, whose tags Tabularr cannot write yet."
+                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, WMA, or DSF, as its first bytes say."
                 }
             ]
         },
@@ -12071,11 +12067,7 @@
                 },
                 {
                     "reason": "The file is not in a music format Tabularr can write tags in",
-                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, or WMA, as its first bytes say."
-                },
-                {
-                    "reason": "Tabularr cannot write tags in {format} files",
-                    "when": "The file is a DSF file, whose tags Tabularr cannot write yet."
+                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, WMA, or DSF, as its first bytes say."
                 }
             ]
         },

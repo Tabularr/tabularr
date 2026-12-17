@@ -32,11 +32,8 @@ use App\Tasks\Batch\Results\TaskSkip;
  */
 abstract class AbstractMusicTagTask extends AbstractBatchProcessor
 {
-    #[SkipReason(when: 'The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey\'s Audio, Musepack, TAK, OptimFROG, WAV, AIFF, or WMA, as its first bytes say.')]
+    #[SkipReason(when: 'The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey\'s Audio, Musepack, TAK, OptimFROG, WAV, AIFF, WMA, or DSF, as its first bytes say.')]
     protected const string NOT_MUSIC = 'The file is not in a music format Tabularr can write tags in';
-
-    #[SkipReason(when: 'The file is a DSF file, whose tags Tabularr cannot write yet.')]
-    protected const string FORMAT_NOT_WRITTEN = 'Tabularr cannot write tags in {format} files';
 
     /** The output temp path of the file being written, which the cleanup removes if it is still there. */
     private ?string $tempFile = null;
@@ -68,9 +65,6 @@ abstract class AbstractMusicTagTask extends AbstractBatchProcessor
         $format = $detected->getValue();
         if ($format === null) {
             return TaskSkip::of(self::NOT_MUSIC);
-        }
-        if (!$format->writable()) {
-            return TaskSkip::of(self::FORMAT_NOT_WRITTEN, format: $format->label());
         }
         $read = $this->musicTags->read($path, $format)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
