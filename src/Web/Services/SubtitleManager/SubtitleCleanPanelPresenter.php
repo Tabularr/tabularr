@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
-use App\Core\Utils\LanguageUtils;
 use App\Config\Config;
+use App\Core\Utils\LanguageUtils;
 use App\MediaProcessing\Subtitles\Cleaning\SavedCleaningStrings;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
