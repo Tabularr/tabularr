@@ -7,12 +7,12 @@ namespace Tests\Unit\MediaServer\Sync;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\MediaServer\MediaServerService;
+use App\MediaServer\Support\MediaServerSyncStats;
 use App\MediaServer\Sync\MediaServerOwedReadBatch;
 use App\MediaServer\Sync\MediaServerOwedReadRunner;
 use App\MediaServer\Sync\MediaServerOwedReads;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
-use App\MediaServer\Support\MediaServerSyncStats;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RecordingWorkProgress;
 
