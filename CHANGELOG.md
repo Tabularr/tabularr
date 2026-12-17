@@ -528,6 +528,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **MediaInfo — An MP4 whose edit list starts late counts the frames it holds.** MediaInfo counts the
+  frames of such a file from 0 of its clock, as 17,263 frames for two minutes of film that start at
+  10:00, and the Frame Count column and a filter on it showed that number. A read now counts the
+  frames of the video's own length at its frame rate, 2,877 there, and the update corrects the stored
+  files without reading them again.
 - **Tasks — A deferred title says what holds it.** In a task's title list, a title whose folder waits
   for a file in use now names the file and what was found, such as the media server playing it,
   where it named only the file. The result line of a file or title that Skip Files in Use deferred

@@ -302,4 +302,10 @@ final readonly class MediaInfoVideo
     {
         return clone($this, ['delay' => $delay, 'delaySource' => $delaySource, 'duration' => $duration]);
     }
+
+    /** A copy holding `$frameCount` frames, which {@see \App\MediaInfo\LateClockLength} counts from the track's own length. */
+    public function withFrameCount(?int $frameCount): self
+    {
+        return clone($this, ['frameCount' => $frameCount]);
+    }
 }

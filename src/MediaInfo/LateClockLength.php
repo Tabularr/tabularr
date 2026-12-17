@@ -33,7 +33,9 @@ use App\Streaming\SourceFacts;
  * minutes on, no delay at all, and 12:00 as its length and as each of its tracks' lengths. It gives
  * the start and each track's own length only as the track's source delay, in milliseconds, and its
  * source length, so a track with no delay takes those first, and the rule above then reads the file
- * as it reads the MKV.
+ * as it reads the MKV. Such a video track also takes the frames of its own length at its frame rate,
+ * because MediaInfo counts its frames from 0 of the clock, and the file takes that count where it
+ * held the video's old one.
  */
 final class LateClockLength
 {
@@ -43,11 +45,24 @@ final class LateClockLength
     /** Takes the start off the file's length and its subtitle tracks' lengths when they count from 0 of its clock. */
     public static function apply(MediaInfoRecordBuilder $record): void
     {
+        $firstVideo = $record->videoTracks === [] ? null : $record->videoTracks[array_key_first($record->videoTracks)];
         $record->setVideoTracks(array_map(static function (MediaInfoVideo $track): MediaInfoVideo {
             $times = self::sourceTimes($track);
+            if ($times === null) {
+                return $track;
+            }
+            $timed = $track->withSourceTimes(...$times);
+            $frames = self::framesOfOwnLength($track);
 
-            return $times === null ? $track : $track->withSourceTimes(...$times);
+            return $frames === null ? $timed : $timed->withFrameCount($frames);
         }, $record->videoTracks));
+        // MediaInfo gives a file the frame count of its first video track, so the file keeps the count
+        // that track now holds where it held the track's old one.
+        $video = $record->videoTracks === [] ? null : $record->videoTracks[array_key_first($record->videoTracks)];
+        if ($record->general !== null && $firstVideo !== null && $video !== null && $video->frameCount !== $firstVideo->frameCount
+            && $record->general->frameCount === $firstVideo->frameCount) {
+            $record->setGeneral($record->general->withFrameCount($video->frameCount));
+        }
         $record->setAudioTracks(array_map(static function (MediaInfoAudio $track): MediaInfoAudio {
             $times = self::sourceTimes($track);
 
@@ -95,6 +110,25 @@ final class LateClockLength
             is_string($source) && trim($source) !== '' ? trim($source) : $track->delaySource,
             $length !== null && $length > 0 ? $length : $track->duration,
         ];
+    }
+
+    /**
+     * The frames of the video track's own length at its frame rate, `Source_Duration` times the frame
+     * rate, rounded, for a track whose start comes from its source delay, or null when the track has
+     * no source length or no frame rate. MediaInfo counts the frames of an MP4 whose edit list starts
+     * late from 0 of its clock, 17,263 for the 2,877 frames of 2 minutes at 23.976 that start at
+     * 10:00, while the average frame rate it gives a variable frame rate track is over the track's own
+     * length, so the product counts the frames the file holds in both.
+     */
+    private static function framesOfOwnLength(MediaInfoVideo $track): ?int
+    {
+        $length = self::number($track->misc['Source_Duration'] ?? $track->extra['Source_Duration'] ?? null);
+        $rate = $track->frameRate;
+        if ($length === null || $length <= 0 || $rate === null || !is_finite($rate) || $rate <= 0) {
+            return null;
+        }
+
+        return (int) round($length * $rate);
     }
 
     /** A finite number MediaInfo wrote as text or as a number, or null for anything else. */
