@@ -222,7 +222,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(94, $offered);
+        self::assertCount(96, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void
