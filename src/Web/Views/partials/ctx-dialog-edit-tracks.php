@@ -284,7 +284,7 @@ foreach ($files as $file) {
             <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" id="et-title-format-config" data-lang-names><?= ViewEscape::jsonElement($titleFormatConfig) ?></script>
 
             <div class="et-body-region">
-            <div class="et-body" id="edit-tracks-root" data-scroll-host<?= Cast::toInt($replacesStaged ?? 0) > 0 ? ' data-replaces-staged="' . Cast::toInt($replacesStaged) . '"' : '' ?>>
+            <div class="et-body" id="edit-tracks-root" data-scroll-host<?= Cast::toInt($replacesStaged ?? 0) > 0 ? ' data-replaces-staged="' . Cast::toInt($replacesStaged ?? 0) . '"' : '' ?>>
                 <?php if (($opening ?? null) !== null): ?>
                     <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-et-opening><?= ViewEscape::jsonElement($opening) ?></script>
                 <?php endif; ?>
