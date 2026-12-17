@@ -48,7 +48,10 @@ final class PlexmatchScanSeriesOptionTest extends TestCase
         self::assertSame('waits_for_a_refresh', PlexmatchRefusal::WaitsForARefresh->value, 'The stored value stays, so older rows read the same.');
     }
 
-    /** @param class-string $class @return array<string, mixed> */
+    /**
+     * @param class-string $class
+     * @return array<string, mixed>
+     */
     private static function field(string $class): array
     {
         $task = (new \ReflectionClass($class))->getAttributes(Task::class)[0]->newInstance();
