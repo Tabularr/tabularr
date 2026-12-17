@@ -14,8 +14,9 @@ use App\Core\ScriptTaskApi;
  * again by {@see \App\Tasks\Staging\StagedRerun}, so a task declares a kind with parameters and
  * writes no code of its own for it. Timeline moves times on the original, such as the cuts of a
  * split. Choose Items keeps, leaves out, or orders items, such as tracks or the parts of a join.
- * Open Editor opens an editor Tabularr has, such as Edit Subtitles or Edit Tracks, on the file.
- * None offers no adjustment, and the row still offers Run Again with Other Options.
+ * Open Editor opens an editor Tabularr has, such as Edit Subtitles, on the original. None offers
+ * no adjustment and gives the reason a reviewer reads for it, and the row still offers Run Again
+ * with Other Options.
  *
  * See docs/TASK_ENGINE.md "Adjusting a staged output".
  */

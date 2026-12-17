@@ -67,6 +67,8 @@ final class StagedOutputNoteTest extends TestCase
 
         self::assertSame($expected, self::note(false)->noun($action, $routes));
         self::assertSame('', self::note(true)->noun($action, $routes), 'With Finished Output set to Install nothing waits.');
+        // An Apply that Open in Edit Subtitles opened runs Always Wait whatever the setting says.
+        self::assertSame($expected, self::note(true)->noun($action, $routes, replacesStaged: true));
     }
 
     public function testEditTracksCanStage(): void
@@ -98,6 +100,15 @@ final class StagedOutputNoteTest extends TestCase
         self::assertSame(
             'Each new video waits in <span class="option-name">Staged Files</span>, because <span class="option-name">Finished Output</span> is Always Wait.',
             (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_staged-output-note.php', ['stagedNoun' => 'video']),
+        );
+    }
+
+    /** An Apply that Open in Edit Subtitles opened replaces the output it was opened from. */
+    public function testTheSentenceOfAnApplyThatReplacesAStagedOutput(): void
+    {
+        self::assertSame(
+            'The new file takes the place of the output waiting in <span class="option-name">Staged Files</span>.',
+            (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_staged-output-note.php', ['stagedNoun' => 'file', 'stagedReplaces' => true]),
         );
     }
 

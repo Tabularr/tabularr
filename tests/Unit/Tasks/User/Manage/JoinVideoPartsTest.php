@@ -67,6 +67,11 @@ final class JoinVideoPartsTest extends TestCase
     private array $latestStarts = [0.0, 14.026];
     private int $joins = 0;
 
+    /** @var list<float> Where each part starts in the joined file, in seconds. */
+    private array $joinedStarts = [0.0, 10.026];
+
+    private string $finishedOutput = '';
+
     /** @var \Closure(): void|null Runs while mkvmerge would. */
     private ?\Closure $duringJoin = null;
 
@@ -114,6 +119,35 @@ final class JoinVideoPartsTest extends TestCase
         self::assertTrue($outcome->changed);
         self::assertCount(1, $this->installs);
         self::assertSame('Joined 2 parts into Movie (1999).mkv', $outcome->report?->summary);
+    }
+
+    /**
+     * Wait When Unsure holds a join with a part a fifth of the longest part or shorter, which may
+     * be a sample or an extra, and installs a join whose parts are alike in length.
+     */
+    public function testWaitWhenUnsureHoldsAJoinWithAVeryShortPart(): void
+    {
+        $this->finishedOutput = 'wait-when-unsure';
+        $this->joinedStarts = [0.0, 16.0];
+
+        $outcome = $this->outcome(autoAccept: true);
+
+        self::assertTrue($outcome->isStaged());
+        self::assertSame([], $this->installs);
+        self::assertSame(
+            'Finished Output is Wait When Unsure, and Movie (1999) - cd2.avi may be a sample or an extra, because it is 0:02 long, a fifth of the longest part or less, so the joined file waits in Staged Files.',
+            $outcome->reviewReason,
+        );
+    }
+
+    public function testWaitWhenUnsureInstallsAJoinOfPartsAlikeInLength(): void
+    {
+        $this->finishedOutput = 'wait-when-unsure';
+
+        $outcome = $this->outcome(autoAccept: true);
+
+        self::assertTrue($outcome->changed);
+        self::assertCount(1, $this->installs);
     }
 
     /** A mkvmerge warning stages the join whatever Finished Output says. */
@@ -476,6 +510,7 @@ final class JoinVideoPartsTest extends TestCase
     {
         $runOptions = self::createStub(RunOptions::class);
         $runOptions->method('isDryRun')->willReturn($dryRun);
+        $runOptions->method('getFinishedOutputValue')->willReturnCallback(fn(): string => $this->finishedOutput);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($runOptions);
         $logger = FileTransferFactory::silentLogger();
@@ -545,7 +580,7 @@ final class JoinVideoPartsTest extends TestCase
             file_put_contents($temp, 'joined');
             ($this->duringJoin ?? static function (): void {})();
 
-            return Result::successWithObject(new JoinedParts($temp, [0.0, 10.026], 18.05, $this->warnings, $this->leftOut));
+            return Result::successWithObject(new JoinedParts($temp, $this->joinedStarts, 18.05, $this->warnings, $this->leftOut));
         });
         $joiner->method('discard')->willReturnCallback(static function (string $temp): void {
             @unlink($temp);

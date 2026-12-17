@@ -1541,8 +1541,10 @@ draws the dialog from the report and runs the task again through `StagedRerun` w
 `TaskPlanRegistry::entryForPath()`. A track removal keeps every track the plan keeps, whatever
 its options say, and lists it as kept as the person chose, and a join joins the kept parts in the
 plan's order after part 1 and leaves a part out in its folder. Apply refuses a choice that is what
-the output already has, and a choice that keeps every item of a task that kept none, which is the
-original as it is and which Reject keeps. The Changes panel of a Choose Items row lists each item
+the output already has. A report whose items are what the task takes out of the file, as a track
+removal's are, says so with `keeping_all_is_original`, `ItemsAdjustment::KEEPING_ALL_IS_ORIGINAL`,
+and there Apply also refuses a choice that keeps every item, which is the original as it is and
+which Reject keeps, while every part of a join kept is the whole join. The Changes panel of a Choose Items row lists each item
 the task left out with Keep This and the item's name, such as Keep This Track, which opens the
 dialog with that item checked.
 
@@ -1552,7 +1554,8 @@ on the declared step, which is Sync to Audio for a retime whose method is agains
 the staging run's own options. The dialog carries the row, and the run its Apply starts names it in
 `replaces_staged` with Finished Output `always-wait`, so `StagedReplacement` sends the old output
 to the trash once the new one waits beside it, and only for a run of the same task on the same
-file.
+file. Each step the dialog draws sends the row too, so the sentence beside Apply says the new file
+takes the place of the output waiting in Staged Files, in place of where the originals go.
 
 The file menu's Edit, Episode Cuts shows only on a video whose split waits in Staged Files or
 whose last run with a timeline skipped it. The menu asks `GET /ui/timeline/offered` when it opens,

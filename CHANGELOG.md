@@ -64,6 +64,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in
+  Staged Files.** Keep Tracks, in the row's Outputs of Remove Audio Tracks, Remove Subtitle Tracks,
+  Remove Audio in Other Languages, and Remove Subtitles in Other Languages, lists each track the task
+  removed with the reason, and runs the task again keeping the tracks you check. Changes on such a
+  row offers Keep This Track beside each removed track. Choose Parts, on a join, runs Join Video
+  Parts again with the parts you check in the order you set. Open in Edit Subtitles, on Clean
+  Embedded Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, and Retime
+  Embedded Subtitles, opens Edit Subtitles on the original, on the task's step with the options of
+  the run, and its Apply replaces the output that waits. A run again that fails, is stopped, or
+  skips the file leaves the old output as it was.
+- **Tasks — Wait When Unsure holds a join with a very short part, an audio delay one reader sees,
+  and an MP4 that loses a subtitle or its styling.** Join Video Parts holds a join when one part is
+  a fifth of the longest part or shorter, Fix Audio Sync Delay holds a fix when only one of mkvmerge
+  and MediaInfo reads a track's delay, and Convert to MP4 holds an MP4 that leaves out a subtitle it
+  cannot hold or keeps the words of an ASS or SSA subtitle without its styling. Each says why in
+  Staged Files.
 - **Tasks — Adjust Cuts moves, adds, or removes the cuts of a split that waits in Staged Files.**
   The button in the row's Outputs opens a timeline of the original with the cuts, each cut's search
   window with the black screens and chapter marks found in it, and the keyframes near the selected
@@ -73,8 +89,9 @@ All notable changes to this project are documented here. The format follows
   again with your cuts, and the new parts wait in Staged Files or are installed at once, as you
   choose beside Apply. The parts that wait now go to the trash only once the new parts exist.
 - **Tasks — Choose Where to Cut sets the cuts of a file Split Multi-Episode Files skipped.** A file
-  skipped because nothing confirms a cut offers it on its row in the task monitor, and a video's
-  right-click menu offers the same timeline under Edit as Episode Cuts.
+  skipped because nothing confirms a cut offers it on its row in the task monitor, and the
+  right-click menu of such a video, or of one whose split waits in Staged Files, offers the same
+  timeline under Edit as Episode Cuts.
 - **Tasks — Run Again with Other Options runs a staged file's task again.** The button in a Staged
   Files row's Outputs opens Run Task on the original with the options of the run that staged it,
   and the bar at the bottom offers it for several files of one task. The new output replaces the one

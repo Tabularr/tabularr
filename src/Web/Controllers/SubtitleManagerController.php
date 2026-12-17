@@ -21,6 +21,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\MediaServer\Notify\AskConnectionsOptionsResolver;
 use App\Tasks\Execution\EditorAdjustment;
+use App\Tasks\Jobs\TaskJob;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
 use App\Tasks\SubtitleApply\SubtitleApplyRouter;
@@ -344,6 +345,9 @@ final class SubtitleManagerController
         $videoPaths = array_map(static fn($video): string => $video->path, $inventory->getValue()->videos);
         $answers = $this->askConnectionsOptions->resolveWithRename($videoPaths);
 
+        // A step opened by Open in Edit Subtitles runs the task again for an output waiting in
+        // Staged Files, and its new output takes that one's place.
+        $replacesStaged = TaskJob::replacedStagedIdsOf($body) !== [];
         $presented = $this->stepPresenter->present(
             $action,
             $routing,
@@ -356,7 +360,8 @@ final class SubtitleManagerController
             $ownPanel !== null ? $ownPanel['results'] : $actionPanel['results'] ?? [],
             $ownPanel !== null ? $ownPanel['focus'] : $actionPanel['focus'] ?? '',
             $previewRefused,
-            $this->stagedOutputNote->noun($action, $routing->routes),
+            $this->stagedOutputNote->noun($action, $routing->routes, $replacesStaged),
+            $replacesStaged,
         );
         if ($stepAction === SubtitleAction::SpeechSync) {
             $presented['action'] = $stepAction->value;

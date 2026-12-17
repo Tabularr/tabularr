@@ -683,7 +683,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         $longest = max($lengths);
         foreach ($lengths as $index => $length) {
             if ($longest > 0 && $length <= $longest / self::SHORT_PART_SHARE) {
-                return sprintf('%s is %s long, a fifth of the longest part or less, so it may be a sample or an extra', basename($parts[$index]), DurationFormatter::position($length));
+                return sprintf('%s may be a sample or an extra, because it is %s long, a fifth of the longest part or less', basename($parts[$index]), DurationFormatter::position($length));
             }
         }
 
@@ -733,7 +733,8 @@ class JoinVideoParts extends AbstractBatchProcessor
             $items[] = [
                 'id' => 'part:' . $part,
                 'label' => basename($path),
-                'detail' => sprintf('Starts at %s, %s long', DurationFormatter::position($joined->starts[$index] ?? 0.0), DurationFormatter::position($joined->lengthOf($index)))
+                // The length alone, because the dialog moves parts and a start would go stale.
+                'detail' => DurationFormatter::position($joined->lengthOf($index)) . ' long'
                     . ($part === 1 ? ', and stays first because the joined file takes its place' : ''),
                 'kept' => true,
                 'fixed' => $part === 1,

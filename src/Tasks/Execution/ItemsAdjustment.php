@@ -32,6 +32,14 @@ use App\Tasks\Staging\StagedOutputRepository;
  */
 class ItemsAdjustment
 {
+    /**
+     * The key of a report's adjustment that says every item kept leaves the original as it is,
+     * which holds where the items are what the task takes out of the file, such as the tracks a
+     * track removal removes, and not where they are what the task puts together, such as the
+     * parts of a join.
+     */
+    public const string KEEPING_ALL_IS_ORIGINAL = 'keeping_all_is_original';
+
     public function __construct(
         private readonly StagedOutputRepository $stagedOutputs,
         private readonly TaskRegistry           $taskRegistry,
@@ -62,6 +70,7 @@ class ItemsAdjustment
             'orders' => $declared->flag('orders'),
             'file_name' => PathNormalizer::baseName($row->sourcePath),
             'items' => $items,
+            'keeping_all_is_original' => $staged->getValue()['keepingAllIsOriginal'],
         ], 'Read the items of the staged output.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -79,7 +88,7 @@ class ItemsAdjustment
         if ($staged->isFailure()) {
             return $staged;
         }
-        ['row' => $row, 'adjustment' => $declared, 'items' => $items] = $staged->getValue();
+        ['row' => $row, 'adjustment' => $declared, 'items' => $items, 'keepingAllIsOriginal' => $keepingAllIsOriginal] = $staged->getValue();
         $known = array_map(static fn(array $item): string => $item['id'], $items);
         $given = array_map(static fn(array $item): string => $item['id'], $chosen);
         $sortedKnown = $known;
@@ -99,8 +108,9 @@ class ItemsAdjustment
             return self::refusal('These are the ' . $declared->text('items') . ' the output already has, so nothing runs again.');
         }
 
-        // Every item the task left out kept again is the original as it is, which Reject keeps.
-        if (!array_any($items, static fn(array $item): bool => $item['kept']) && array_all($chosen, static fn(array $item): bool => $item['kept'])) {
+        // Where the items are what the task takes out of the file, every one kept is the original
+        // as it is, which Reject keeps, while every part of a join kept is the whole join.
+        if ($keepingAllIsOriginal && array_all($chosen, static fn(array $item): bool => $item['kept'])) {
             return self::refusal('Keeping every ' . $declared->text('item') . ' leaves the original as it is, so reject the output instead.');
         }
 
@@ -115,7 +125,7 @@ class ItemsAdjustment
      * carries, or the refusal of a row that is gone, being installed, of a task that offers no
      * items, or of a row staged before its task offered them.
      *
-     * @return Result<array{row: StagedOutput, definition: TaskDefinition, adjustment: StagedAdjustment, items: list<array{id: string, label: string, detail: string, kept: bool, fixed: bool}>}>
+     * @return Result<array{row: StagedOutput, definition: TaskDefinition, adjustment: StagedAdjustment, items: list<array{id: string, label: string, detail: string, kept: bool, fixed: bool}>, keepingAllIsOriginal: bool}>
      */
     private function stagedRow(int $stagedId): Result
     {
@@ -145,17 +155,15 @@ class ItemsAdjustment
             return self::refusal('This output was staged before ' . $definition->getLabel() . ' kept its ' . $declared->text('items') . ', so they cannot be chosen here. Run Again with Other Options runs it again.');
         }
 
-        return Result::successWithArray(['row' => $row, 'definition' => $definition, 'adjustment' => $declared, 'items' => $items]);
+        return Result::successWithArray(['row' => $row, 'definition' => $definition, 'adjustment' => $declared, 'items' => $items, 'keepingAllIsOriginal' => Cast::toBool($row->report->adjustment[self::KEEPING_ALL_IS_ORIGINAL] ?? false)]);
     }
 
     /**
      * The items a report's adjustment carries, each with an ID, or none for an adjustment of
-     * another kind.
+     * another kind. A fixed item stays where the task put it and stays kept, as a join's part 1
+     * does, because the joined file takes its place.
      *
      * @param array<string, mixed> $adjustment
-     * A fixed item stays where the task put it and stays kept, as a join's part 1 does, because the
-     * joined file takes its place.
-     *
      * @return list<array{id: string, label: string, detail: string, kept: bool, fixed: bool}>
      */
     public static function itemsOf(array $adjustment): array

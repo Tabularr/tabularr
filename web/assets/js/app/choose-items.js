@@ -24,7 +24,7 @@ const THEN_KEY = "tabularr.choose-items.then";
 /**
  * @typedef {{id: string, label: string, detail: string, kept: boolean, fixed?: boolean}} ChosenItem
  * @typedef {{staged_id: number, title: string, task_label: string, item: string, items_name: string, orders: boolean,
- *     file_name: string, items: ChosenItem[]}} ItemsData
+ *     file_name: string, items: ChosenItem[], keeping_all_is_original?: boolean}} ItemsData
  */
 
 /** @type {{data: ItemsData|null, items: ChosenItem[], applying: boolean, opener: HTMLElement|null}} */
@@ -83,13 +83,14 @@ function unchanged() {
 }
 
 /**
- * Whether the person keeps every item of a task that kept none, which leaves the original as it
- * is, so Reject does it and Apply has nothing to run.
+ * Whether the person keeps every item where the items are what the task takes out of the file,
+ * such as the tracks a track removal removes, which leaves the original as it is, so Reject does
+ * it and Apply has nothing to run.
  * @returns {boolean}
  */
 function keepsWhatWasLeftOut() {
     const data = dialog.data;
-    return data !== null && data.items.every((item) => !item.kept) && dialog.items.every((item) => item.kept);
+    return data !== null && data.keeping_all_is_original === true && dialog.items.every((item) => item.kept);
 }
 
 /** Draws the dialog from its state. */
@@ -127,10 +128,9 @@ function draw() {
     footer.innerHTML = "<div class=\"tla-footer\"><fieldset class=\"tla-then\"><legend>New output</legend>"
         + `<label><input type="radio" name="cia-then" value="wait"${then === "wait" ? " checked" : ""}> Wait in Staged Files</label>`
         + `<label><input type="radio" name="cia-then" value="install"${then === "install" ? " checked" : ""}> Install at Once</label></fieldset>`
-        + `<span class="tla-problem" role="status">${escapeHtml(reason)}</span>`
-        + "<span class=\"tla-spacer\"></span>"
-        + '<button type="button" class="btn" data-action="items.close">Cancel</button>'
-        + `<button type="button" class="btn btn--primary" data-action="items.apply"${reason !== "" || dialog.applying ? " disabled" : ""}>Apply</button></div>`;
+        + '<span class="cia-actions"><button type="button" class="btn" data-action="items.close">Cancel</button>'
+        + `<button type="button" class="btn btn--primary" data-action="items.apply"${reason !== "" || dialog.applying ? " disabled" : ""}>Apply</button></span>`
+        + `<span class="tla-problem cia-status" role="status">${escapeHtml(reason)}</span></div>`;
 }
 
 /** @param {Event} event */

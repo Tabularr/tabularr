@@ -529,7 +529,7 @@ async function renderStep() {
     let html = "";
     let failed = false;
     try {
-        const response = await postJson(`/partials/subtitles/step/${encodeURIComponent(action)}`, {...stepRequest(), ...launchBoxes(root)});
+        const response = await postJson(`/partials/subtitles/step/${encodeURIComponent(action)}`, {...stepRequest(), ...launchBoxes(root), ...replacedStaged(root)});
         html = await response.text();
         failed = !response.ok;
     } catch {

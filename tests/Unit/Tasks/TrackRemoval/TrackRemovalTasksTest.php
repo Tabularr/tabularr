@@ -141,14 +141,19 @@ final class TrackRemovalTasksTest extends TestCase
         $this->plans->initialize($plan, ['/library/Movie.mkv' => $plan->entries()[0]]);
 
         $kept = $this->decide($audio, ['languages_to_keep' => ['ja']], self::track($audio, 'fr', 3), dry: false);
+        self::assertTrue($kept->isSuccess(), $kept->getMessage());
         $outcome = $kept->getValue();
 
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertSame([$audio ? 1 : 2], $this->writtenOrders, 'the English track goes and the French track the person kept stays');
-        $items = $outcome->report?->adjustment['items'] ?? [];
+        self::assertNotNull($outcome->report);
+        $items = $outcome->report->adjustment['items'] ?? [];
+        self::assertIsArray($items);
         self::assertSame(['stream:' . ($audio ? 1 : 2), 'stream:3'], array_column($items, 'id'));
         self::assertSame([false, true], array_column($items, 'kept'));
-        self::assertContains('Kept as you chose', array_map(static fn($detail): string => $detail->label, $outcome->report?->details ?? []));
+        // Every track kept is the original, which the dialog and Apply refuse for a removal.
+        self::assertTrue($outcome->report->adjustment[\App\Tasks\Execution\ItemsAdjustment::KEEPING_ALL_IS_ORIGINAL] ?? null);
+        self::assertContains('Kept as you chose', array_map(static fn($detail): string => $detail->label, $outcome->report->details));
     }
 
     /**

@@ -25,7 +25,7 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * @var string $actionIconHtml The action's icon, from `SubtitleAction::iconHtml()`.
  */
 
-/** @var array{action: string, previewable?: bool, pickable?: bool, status: string, groups: list<array{videoName: string, title: string, rows: list<array{key: string, external: bool, name: string, number: string, included: bool, focused?: bool, chips: list<array{text: string, kind: string}>, changed?: bool|null, fingerprint?: string}>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings?: list<string>, stagedNoun?: string, applyCount: int, applyLabel: string, panel: array<string, mixed>|null, actionPanel?: array<string, mixed>|null, uploadPlan?: array<string, mixed>} $step */
+/** @var array{action: string, previewable?: bool, pickable?: bool, status: string, groups: list<array{videoName: string, title: string, rows: list<array{key: string, external: bool, name: string, number: string, included: bool, focused?: bool, chips: list<array{text: string, kind: string}>, changed?: bool|null, fingerprint?: string}>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings?: list<string>, stagedNoun?: string, stagedReplaces?: bool, applyCount: int, applyLabel: string, panel: array<string, mixed>|null, actionPanel?: array<string, mixed>|null, uploadPlan?: array<string, mixed>} $step */
 /** @var SubtitleAction|null $stepAction */
 // One result of a step on a subtitle. A note is a sentence and reads as text, and every
 // other result is a small badge in its tone.
@@ -170,6 +170,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
         <span class="sm-foot-note is-warning" role="status"><?= Icon::StatusWarning->html() ?> <span><?= ViewEscape::escape(implode(' ', $step['footerWarnings'] ?? [])) ?></span></span>
     <?php endif; ?>
     <?php $stagedNoun = $step['stagedNoun'] ?? '';
+    $stagedReplaces = $step['stagedReplaces'] ?? false;
     if ($stagedNoun !== ''): ?>
         <span class="sm-foot-note"><?= Icon::StatusInfo->html() ?> <span><?php include __DIR__ . '/_staged-output-note.php'; ?></span></span>
     <?php endif; ?>

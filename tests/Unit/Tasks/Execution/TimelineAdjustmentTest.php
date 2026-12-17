@@ -132,6 +132,19 @@ final class TimelineAdjustmentTest extends TestCase
         self::assertSame('manual', $launch['origin']);
     }
 
+    /**
+     * The file menu shows Episode Cuts only on a video whose split waits in Staged Files or whose
+     * latest split skipped it, so it asks once the menu is open.
+     */
+    public function testEpisodeCutsIsOfferedOnlyWhereASplitWaitsOrSkipped(): void
+    {
+        self::assertTrue(self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), waiting: true)->offeredFor(40)));
+        self::assertTrue(self::assertSucceeded($this->adjustment(null, latestSkipped: true)->offeredFor(40)));
+        self::assertFalse(self::assertSucceeded($this->adjustment(null)->offeredFor(40)));
+        self::assertFalse(self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), waiting: true)->offeredFor(41)));
+        self::assertFalse(self::assertSucceeded($this->adjustment(null, latestSkipped: true)->offeredFor(0)));
+    }
+
     public function testATaskWithoutATimelineIsRefused(): void
     {
         $row = new StagedOutput(4, 3, TaskKeys::of(ConvertToMkv::class), 40, '/tv/a.mp4', 8, 1, [], 4, '2026-12-01 10:00:00', FileReport::summary('Converted')->withAdjustment(self::TIMELINE));
@@ -154,7 +167,7 @@ final class TimelineAdjustmentTest extends TestCase
     }
 
     /** @param array<string, mixed> $skipTimeline */
-    private function adjustment(?StagedOutput $row, array $skipTimeline = [], bool $waiting = false): TimelineAdjustment
+    private function adjustment(?StagedOutput $row, array $skipTimeline = [], bool $waiting = false, bool $latestSkipped = false): TimelineAdjustment
     {
         $staged = self::createStub(StagedOutputRepository::class);
         $staged->method('find')->willReturn(Result::successWithNullableObject($row, StagedOutput::class));
@@ -162,6 +175,7 @@ final class TimelineAdjustmentTest extends TestCase
         $staged->method('idsBeingAccepted')->willReturn(Result::successWithArray([]));
         $history = self::createStub(TaskFileHistoryRepository::class);
         $history->method('findLatestTimelineJob')->willReturn(Result::successWithInt(9));
+        $history->method('latestTimelineSkipped')->willReturn(Result::successWithBool($latestSkipped));
         $history->method('findFileReport')->willReturn(Result::successWithArray([
             'path' => '/tv/Show/old name.mkv',
             'report' => FileReport::summary('Nothing confirms the cut')->withAdjustment($skipTimeline),

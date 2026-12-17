@@ -9,6 +9,7 @@ use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoText;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Contracts\StagedAdjustmentKind;
+use App\Tasks\Execution\ItemsAdjustment;
 use App\Tasks\Plans\ChosenItemsEntry;
 use App\Tasks\Plans\TaskPlanRegistry;
 
@@ -88,6 +89,6 @@ final class ChosenTracks
             $items[] = ['id' => $id, 'label' => $name, 'detail' => 'Kept because you chose to keep it', 'kept' => true];
         }
 
-        return ['kind' => StagedAdjustmentKind::ChooseItems->value, 'items' => $items];
+        return ['kind' => StagedAdjustmentKind::ChooseItems->value, 'items' => $items, ItemsAdjustment::KEEPING_ALL_IS_ORIGINAL => true];
     }
 }
