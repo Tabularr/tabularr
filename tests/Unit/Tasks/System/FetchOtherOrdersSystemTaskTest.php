@@ -63,7 +63,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame(['tmdb 0', 'tmdb 40', 'tvdb 0', 'tvdb 70'], $this->asked);
-        self::assertSame('Tabularr fetched the episode orders of 4 series from TMDB and TVDB, in 15 requests.', $ran->getMessage(), 'A series both providers answered for counts once.');
+        self::assertSame('Tabularr asked TMDB and TVDB for the episode orders in 15 requests. 4 series fetched.', $ran->getMessage(), 'A series both providers answered for counts once.');
         self::assertSame(['Asking TMDB for the orders of 2 of 2 series…', 'Asking TVDB for the orders of 3 of 3 series…'], $this->lines);
         self::assertInstanceOf(SystemTaskOutcome::class, $ran->getValue());
     }
@@ -110,7 +110,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         $outcome = $ran->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
-            ['completed_with_errors', 'Tabularr fetched the episode orders of 1 series from TMDB, in 6 requests. 2 series still wait for an answer from TMDB and 1 from TVDB, so Tabularr asks for their episode orders again by itself after a wait.'],
+            ['completed_with_errors', 'Tabularr asked TMDB for the episode orders in 6 requests. TMDB still owes 2 more and TVDB still owes 1 more, so Tabularr asks for their episode orders again by itself after a wait. 1 series fetched.'],
             [$outcome->terminalStatus(), $outcome->terminalMessage()],
         );
 
@@ -119,7 +119,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         $this->awaiting = ['tvdb' => 1];
         $later = $this->runTask($pages, ['tmdb' => 2])->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $later);
-        self::assertStringEndsWith('1 series still waits for an answer from TVDB, so a later run of Fetch Other Orders asks for its episode orders again.', $later->terminalMessage());
+        self::assertStringEndsWith('TVDB still owes 1 more, so a later run of Fetch Other Orders asks for its episode orders again. 1 series fetched.', $later->terminalMessage());
         self::assertSame(['0'], $this->owedWrites, 'A run nobody owes owes nothing after it either.');
     }
 
@@ -128,7 +128,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         $ran = $this->runTask(['tmdb 0' => ['last' => 0, 'series' => 0, 'fetched' => [], 'requests' => 0, 'stopped' => false, 'failure' => null], 'tvdb 0' => ['last' => 0, 'series' => 0, 'fetched' => [], 'requests' => 0, 'stopped' => false, 'failure' => null]], []);
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
-        self::assertSame('Every series holds the episode orders its metadata providers offer, so nothing was fetched.', $ran->getMessage());
+        self::assertSame('Every series holds the episode orders its metadata providers offer, so nothing was fetched. No changes needed.', $ran->getMessage());
     }
 
     public function testAProviderThatEndsTheRunLeavesTheRestForTheNextOne(): void
@@ -140,7 +140,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame(['tmdb 0', 'tvdb 0'], $this->asked, 'TMDB is not asked again after it ended the run, and TVDB still is.');
-        self::assertSame('Tabularr fetched the episode orders of 1 series from TMDB, in 6 requests. TMDB ended the run before every series was asked, so the next run fetches the rest.', $ran->getMessage());
+        self::assertSame('Tabularr asked TMDB for the episode orders in 6 requests. TMDB ended the run before Tabularr had asked about them all, so the next run asks for the rest. 1 series fetched.', $ran->getMessage());
     }
 
     /**
@@ -160,7 +160,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         self::assertSame(
             [
                 'completed_with_errors',
-                'TMDB and TVDB did not answer, so the orders they offer are fetched on the next run. '
+                'TMDB and TVDB did not answer, so the next run asks them again. '
                 . 'Nothing is accepting connections at api.themoviedb.org or api4.thetvdb.com.',
             ],
             [$outcome->terminalStatus(), $outcome->terminalMessage()],
@@ -187,8 +187,8 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         self::assertSame(
             'TMDB did not answer, so Tabularr asks for the orders it offers again by itself after a wait. '
             . 'Nothing is accepting connections at api.themoviedb.org. '
-            . 'Tabularr fetched the episode orders of 3 series from TVDB, in 11 requests. '
-            . '2 series still wait for an answer from TMDB.',
+            . 'Tabularr asked TVDB for the episode orders in 11 requests. '
+            . 'TMDB still owes 2 more. 3 series fetched.',
             $outcome->terminalMessage(),
         );
 
@@ -198,7 +198,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         self::assertSame(
             'TMDB did not answer, so Tabularr asks for the orders it offers again by itself after a wait. '
             . 'Nothing is accepting connections at api.themoviedb.org. '
-            . '2 series still wait for an answer from TMDB.',
+            . 'TMDB still owes 2 more.',
             $outcome->terminalMessage(),
         );
 
@@ -206,10 +206,10 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         $outcome = $this->runTask($pages, ['tmdb' => 2, 'tvdb' => 3])->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
-            'TMDB did not answer, so the orders it offers are fetched on the next run. '
+            'TMDB did not answer, so the next run asks it again. '
             . 'Nothing is accepting connections at api.themoviedb.org. '
-            . 'Tabularr fetched the episode orders of 3 series from TVDB, in 11 requests. '
-            . '2 series still wait for an answer from TMDB.',
+            . 'Tabularr asked TVDB for the episode orders in 11 requests. '
+            . 'TMDB still owes 2 more. 3 series fetched.',
             $outcome->terminalMessage(),
         );
     }
@@ -232,9 +232,9 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         self::assertSame(
             [
                 'completed_with_errors',
-                UnbrokenTimes::in('TMDB was left out, so the orders it offers are fetched on the next run, because it has been unavailable since 2026-12-09 15:14:00. ')
+                UnbrokenTimes::in('TMDB was left out, so the next run asks it again, because it has been unavailable since 2026-12-09 15:14:00. ')
                 . 'TMDB did not answer at api.themoviedb.org; the name api.themoviedb.org could not be found. '
-                . 'Tabularr fetched the episode orders of 1 series from TVDB, in 3 requests.',
+                . 'Tabularr asked TVDB for the episode orders in 3 requests. 1 series fetched.',
             ],
             [$outcome->terminalStatus(), $outcome->terminalMessage()],
         );
@@ -257,7 +257,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         self::assertSame(['tmdb 0', 'tvdb 0'], $this->asked, 'TMDB is not asked for the page after 40.');
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
         self::assertStringStartsWith(
-            'TMDB did not answer, so the orders it offers are fetched on the next run. Nothing is accepting connections at api.themoviedb.org.',
+            'TMDB did not answer, so the next run asks it again. Nothing is accepting connections at api.themoviedb.org.',
             $outcome->terminalMessage(),
         );
     }

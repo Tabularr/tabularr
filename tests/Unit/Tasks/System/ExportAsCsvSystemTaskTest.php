@@ -72,7 +72,7 @@ final class ExportAsCsvSystemTaskTest extends TestCase
         $size = filesize($path);
         self::assertIsInt($size);
         self::assertSame(
-            'Saved 2 rows to media-table-4321.csv, ' . (new ByteFormatter())->format($size) . '. Download it from this run\'s Task Monitor.',
+            'Wrote media-table-4321.csv, ' . (new ByteFormatter())->format($size) . '. Download it from this run\'s Task Monitor. 2 rows saved.',
             $outcome->terminalMessage(),
         );
     }
