@@ -26,7 +26,7 @@ Come here to tell every subtitle clean about a line it gets wrong, such as a fan
 
 A string matches anywhere in a cue, and capital and small letters are the same. A cue's lines are joined by a space first, so a string can run across a line break.
 
-Each task's own *Strings to Keep* and *Strings to Remove*, set in its options, a preset, or a run, count too: a run uses the strings saved here and its own together, and a string in both lists counts once. *Always Keep* and *Always Remove* on a cue in the *Clean* step of Edit Subtitles add the cue's text to these lists.
+Each task's own *Strings to Keep* and *Strings to Remove*, set in its options, a preset, or a run, count too: a run uses the strings saved here and its own together, and a string in both lists counts once. *Always Keep* and *Always Remove* on a cue in the *Clean* step of *Edit Subtitles* add the cue's text to these lists.
 
 ## Pitfalls
 

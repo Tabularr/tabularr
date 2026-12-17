@@ -52,7 +52,7 @@ final class SettingsNavigationViewTest extends TestCase
         $xpath = $this->xpath($this->render('general'));
         $expected = [
             'media-and-library' => ['/settings/media-table', '/settings/libraries', '/settings/scanning', '/settings/connections', '/settings/metadata', '/settings/tags', '/settings/file-naming', '/settings/trash'],
-            'tasks' => ['/settings/tasks', '/settings/task-presets', '/settings/script-tasks', '/settings/schedules', '/settings/triggers'],
+            'tasks' => ['/settings/tasks', '/settings/subtitles', '/settings/task-presets', '/settings/script-tasks', '/settings/schedules', '/settings/triggers'],
             'system' => ['/settings/general', '/settings/keyboard', '/settings/desktop', '/settings/security', '/settings/notifications', '/settings/tools', '/settings/database', '/settings/backups', '/settings/system-schedules'],
             'status' => ['/settings/status', '/settings/events', '/settings/logs', '/settings/developer'],
         ];
@@ -115,6 +115,7 @@ final class SettingsNavigationViewTest extends TestCase
             'metadata',
             'title-tags',
             'task-config',
+            'subtitles',
             'task-presets',
             'script-tasks',
             'file-naming',
