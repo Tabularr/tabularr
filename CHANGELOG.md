@@ -280,6 +280,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Diagnostics — The memory panel names the run each task worker holds.** A task worker's row reads
+  "Task worker: Library Scan (run #45934)" where it read "Task worker task #45934", "Task worker:
+  between runs" for a worker that has finished its run and not yet taken the next, and "Task worker:
+  run #45934" for a run whose task name cannot be read. Its tooltip says that a task worker runs one
+  task and ends when its runs end, and the debug line written at the end of each run says that its
+  peak is PHP memory and that the whole process used more.
+- **Tasks — A task worker loads only the task it runs.** Each run's process now reads the definitions
+  of the tasks from a file the web server and the background runner write when they start, and loads
+  the class of its own task alone, so every run starts with about 11 MB less memory. A task that was
+  added or changed, a user task included, still reaches the task list, because those two processes
+  read every task class as before.
 - **Tasks — Finished Output replaces Auto-accept Output and adds Wait When Unsure.** Install, the
   default, puts a verified new file in place of the original at once, and Always Wait keeps it in
   Staged Files until you accept or reject it, as on and off did. Wait When Unsure installs a new file
