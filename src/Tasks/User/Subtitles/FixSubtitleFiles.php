@@ -504,7 +504,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor
     {
         $preview = $this->fixPreview->fromText($source, $realPath, $taskOptions, false, $holds)->log($this->resultHandler, __METHOD__);
         if ($preview->isFailure()) {
-            return $preview;
+            return Result::commandFailure('Could not fix the subtitle')->withCause($preview);
         }
         $fix = $preview->getValue();
         if ($fix['refused'] !== '') {

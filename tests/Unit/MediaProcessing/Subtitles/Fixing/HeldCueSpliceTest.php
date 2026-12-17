@@ -91,10 +91,11 @@ final class HeldCueSpliceTest extends TestCase
     /** @param array{int, int, string} ...$cues */
     private static function cues(array ...$cues): CueList
     {
-        return new CueList(array_map(
-            static fn(array $cue, int $offset): Cue => new Cue($offset + 1, $cue[0], $cue[1], $cue[2], $cue[2], false, false, false),
-            $cues,
-            array_keys($cues),
-        ));
+        $list = [];
+        foreach (array_values($cues) as $offset => $cue) {
+            $list[] = new Cue($offset + 1, $cue[0], $cue[1], $cue[2], $cue[2], false, false, false);
+        }
+
+        return new CueList($list);
     }
 }

@@ -520,6 +520,7 @@ final class CleanPreviewTest extends TestCase
         self::assertTrue($result->isFailure());
     }
 
+    /** @return array{CleanPreview, SubtitleCleaner} */
     private function pipeline(bool $dryRun = false): array
     {
         $logger = self::createStub(LoggerInterface::class);

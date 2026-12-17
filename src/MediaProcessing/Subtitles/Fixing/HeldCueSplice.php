@@ -180,7 +180,7 @@ final class HeldCueSplice
                 $sourceEnds[] = $source->endMs;
             }
         }
-        if ($sourceStarts === []) {
+        if ($sourceStarts === [] || $sourceEnds === []) {
             return $output;
         }
         $sourceStart = min($sourceStarts);
