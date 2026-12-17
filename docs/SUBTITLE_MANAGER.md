@@ -551,7 +551,7 @@ renames an external file to match.
 
 `SubtitleStepPresenter::originalsNote()` says beside Apply, for Clean, Fix, Basic Sync, Convert, and
 Cover, whether each original stays or is kept in the trash, from the options the tasks run with.
-With Auto-accept Output off, `StagedOutputNote` says beside Apply, here and in Edit Tracks, that each
+With Finished Output at Always Wait, `StagedOutputNote` says beside Apply, here and in Edit Tracks, that each
 new file or video waits in [Staged Files](TASK_ENGINE.md#staged-output). A label change of an MKV
 track is made in place, so it says nothing.
 After an Apply, step 1's note names each task that did not start with its reason and counts the

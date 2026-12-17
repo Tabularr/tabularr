@@ -127,7 +127,7 @@ $releases = $view->releases;
         <div class="row-split">
             <div class="copy">
                 <h3>Check what a task made</h3>
-                <p>The task monitor lists every file a run touched and what it did. With Auto-accept Output off, a split waits in Staged Files with each part named and timed, until you accept it.</p>
+                <p>The task monitor lists every file a run touched and what it did. A split waits in Staged Files with each part named and timed, until you accept it or move a cut.</p>
                 <ul>
                     <li>Every run keeps its options and its file list</li>
                     <li>Details and full paths show each part and where it starts</li>
@@ -150,7 +150,7 @@ $releases = $view->releases;
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('ctx-runtask', 'The right-click menu with Run Task open') ?><h3>Run a task from any row</h3><p>Right-click a file, a season, or a whole show, and your pinned tasks are one step away.</p></div>
-            <div class="feat"><?= $shots->frameHtml('staged', 'The Staged Files page with the outputs of four tasks waiting') ?><h3>Staged before it lands</h3><p>Turn off Auto-accept Output, and a modified file waits on Staged Files, where you preview the changes, until you accept or reject it.</p></div>
+            <div class="feat"><?= $shots->frameHtml('staged', 'The Staged Files page with the outputs of four tasks waiting') ?><h3>Staged before it lands</h3><p>Set Finished Output to Always Wait, and a modified file waits on Staged Files, where you preview the changes, until you accept or reject it.</p></div>
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('edit-tracks', 'The Edit Tracks dialog') ?><h3>Edit Tracks</h3><p>Reorder, rename, flag, and remove audio and subtitle tracks across a whole season, with presets for the rules you repeat.</p></div>

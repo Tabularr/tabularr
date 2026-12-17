@@ -38,11 +38,11 @@ The task joins the parts end to end into one Matroska file, such as `Movie (1999
 5. From here until the join is done, no other task can change a part or a part's subtitle file. If another task is changing one, the join waits until it is done. It reads the titles, languages, and flags of part 1's tracks with mkvmerge, FFprobe, and, for an MP4, M4V, or MOV file, MediaInfo, because mkvmerge reads few of them from containers other than Matroska. It joins the parts with mkvmerge into the `.tmp` folder beside part 1, sets what it read, and then reads the result back. If the joined file's tracks do not match part 1's, or its length is off from the parts' total by more than a second per part, it is deleted and the file fails. The same happens when the parts could not be read completely, such as from a failing disk.
 6. It writes the chapters. Each part's own chapters are kept and shifted to where that part starts in the joined file. A part with no chapter within a second of its start gets one named "Part 1", "Part 2", and so on.
 7. It writes the joined subtitles, with each later part's times shifted to where that part starts. They are saved as UTF-8, whatever encoding the parts used. When a part is saved in an older code page that neither its words nor a language tag in its name identify, the parts are left as they are.
-8. With *Auto-accept Output* off, this task's default, the joined file waits in [Staged Files](../tasks/staged-files.md) until you press *Accept*. With *Auto-accept Output* on, it is installed straight away. When a run with *Auto-accept Output* on stops while it puts the joined file in place, the join waits in *Staged Files*, as [A join that stopped partway](#a-join-that-stopped-partway) describes.
+8. With *Finished Output* at *Always Wait*, this task's default, the joined file waits in [Staged Files](../tasks/staged-files.md) until you press *Accept*. At *Install* or *Wait When Unsure*, it is installed straight away, because this task has no measure of its own for being unsure of a join. When a run that installs the joined file stops while it puts the joined file in place, the join waits in *Staged Files*, as [A join that stopped partway](#a-join-that-stopped-partway) describes.
 
 The joined file becomes the next version of part 1, so it keeps part 1's place in the library, its tags, and its [File History](../tasks/file-history.md). Part 1's other files with the same name, such as a poster or an `.nfo`, are renamed to match. Those files of a later part keep their old names, and you can delete them yourself.
 
-A join waits in *Staged Files* even with *Auto-accept Output* on, and its row says why, in three cases:
+A join waits in *Staged Files* whatever *Finished Output* says, and its row says why, in three cases:
 
 - mkvmerge warned that the result may not play well, which happens when the parts were encoded with different settings. Play it across the point where the parts meet before you accept it.
 - An audio or subtitle track has a different language in a later part, such as when the languages are in another order or one part has a language the other lacks. mkvmerge joins the parts' tracks by position, so the joined track would switch language partway. The row names each track, such as "Audio track 1 is English in part 1 and Japanese in part 2." Reject it, put the parts' tracks in the same order with {task:c89a360c}, and join again. A track whose language is tagged in only one part counts as a different language.
@@ -82,7 +82,7 @@ After the join, every part and every part's subtitles are in the trash. *Restore
 
 ### A join that stopped partway
 
-With *Auto-accept Output* on, the join records itself in *Staged Files* before it moves anything, and takes the row away once the joined file is in place and every part is in the trash. It works in this order:
+When the joined file is installed straight away, the join records itself in *Staged Files* before it moves anything, and takes the row away once the joined file is in place and every part is in the trash. It works in this order:
 
 1. It puts the joined subtitles and the joined file beside part 1.
 2. It moves the later parts and every part's subtitles to the trash.
@@ -113,7 +113,7 @@ A file with no part number, or one the library does not know as a part, is liste
 
 <!-- task:overrides 5819ec84 -->
 
-*Auto-accept Output* starts off for this task, whatever {setting:tasks.default_auto_accept} says, because the parts leave the library once the joined file is in. *Ask Connections to Rescan* starts on, and *Skip Processed Files* starts off.
+*Finished Output* starts at *Always Wait* for this task, whatever {setting:tasks.default_finished_output} says, because the parts leave the library once the joined file is in. *Ask Connections to Rescan* starts on, and *Skip Processed Files* starts off.
 
 Some settings outside the options affect a join too:
 
@@ -125,7 +125,7 @@ Some settings outside the options affect a join too:
 ## Pitfalls and quirks
 
 - The joined file is always Matroska, so AVI and MP4 parts become one `.mkv`. A device that cannot play Matroska needs it converted afterwards.
-- A run that reads the disk with *Auto-accept Output* on reaches the later parts after part 1 has already joined them. They are listed as joined into the new file, or as not found if the run had not read them yet, and the joined file holds them.
+- A run that reads the disk and installs each joined file straight away reaches the later parts after part 1 has already joined them. They are listed as joined into the new file, or as not found if the run had not read them yet, and the joined file holds them.
 - Two films whose names differ only by the part number, such as `Kill Part 1.mkv` and `Kill Part 2.mkv` in one folder, are two titles in the library, so they are not joined. Two whole films inside one title's folder would be joined, so look at the joined file before you accept it.
 - `Part 1` and `Part 2` in an episode's title, such as `S01E05 - The Trip Part 1.mkv` and `S01E06 - The Trip Part 2.mkv`, are not parts, because the episode numbers differ too.
 - When the number is stuck to the end of a longer word, such as `Depart1.mkv`, only the number is dropped, and the join is named `Depart.mkv`.

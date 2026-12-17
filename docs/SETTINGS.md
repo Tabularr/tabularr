@@ -317,8 +317,8 @@ Presets with `ui.online_presets`, which is off until a person turns it on becaus
 setting that lets Tabularr ask presets.tabularr.com for anything by itself. List Embedded
 Subtitles, `new_subtitles.list_embedded`, is left out of the step because its
 `FeatureSetting::$inSetup` is false, so it is shown and saved only on the Scanning page, and a save
-of the step leaves its value as it is. Accepting task results
-by default, `tasks.default_auto_accept`, stays on the Tasks page only, because it is how a task
+of the step leaves its value as it is. What a task does
+with a finished output by default, `tasks.default_finished_output`, stays on the Tasks page only, because it is how a task
 behaves rather than a feature. A feature's first setting is its switch and the settings after it
 dim while it is off, except that `Feature::switches()` gives both guard settings, which each turn
 one kind of wrong episode on and off, so the feature has no other setting and neither switch dims

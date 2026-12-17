@@ -42,6 +42,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ShortenedNameReport;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\Models\TimeLimit;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Results\TaskResultRecorder;
@@ -839,11 +840,29 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
 
     /**
      * Whether this run holds each verified output for Accept or Reject in Staged Files: a
-     * live run of a task that declares `stagesOutput`, with Auto-accept Output off.
+     * live run of a task that declares `stagesOutput`, with Finished Output set to Always Wait.
      */
     protected function holdsOutput(): bool
     {
-        return $this->taskStagesOutput() && !$this->runOptions->isAutoAccept() && !$this->runOptions->isDryRun();
+        return $this->taskStagesOutput() && $this->finishedOutput() === FinishedOutput::AlwaysWait && !$this->runOptions->isDryRun();
+    }
+
+    /**
+     * Whether this run holds an output the task is unsure of in Staged Files and installs the
+     * rest: a live run of a task that declares `stagesOutput`, with Finished Output set to Wait
+     * When Unsure. The task decides what it is unsure of by its own measure, which its manual
+     * page gives, and holds such an output with {@see ProcessOutcome::needingALook()} and the
+     * sentence that says why. A task with no measure of its own installs every output.
+     */
+    protected function waitsWhenUnsure(): bool
+    {
+        return $this->taskStagesOutput() && $this->finishedOutput() === FinishedOutput::WaitWhenUnsure && !$this->runOptions->isDryRun();
+    }
+
+    /** The run's Finished Output, read as its stored value so a value that names no choice reads as Install. */
+    private function finishedOutput(): FinishedOutput
+    {
+        return FinishedOutput::fromStored($this->runOptions->getFinishedOutputValue()) ?? FinishedOutput::registered();
     }
 
     /**

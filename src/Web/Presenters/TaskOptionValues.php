@@ -22,10 +22,13 @@ final readonly class TaskOptionValues
 {
     /**
      * @param list<TaskOptionValue> $tasks Every task that has the option, by label.
+     * @param list<string> $dark The values of a picked option whose dot is not lit.
      */
     private function __construct(
         public array $tasks,
         public bool $switchOn,
+        private string $chosenLabel = '',
+        private array $dark = [],
     ) {}
 
     /**
@@ -54,6 +57,54 @@ final readonly class TaskOptionValues
         return new self($tasks, $switchOn);
     }
 
+    /**
+     * The values of a run option with more than two values, such as Finished Output, which a
+     * picker sets rather than a switch. `$choices` are the option's values and labels in order,
+     * and `$dark` names the values whose dot is not lit.
+     *
+     * @param array<string, TaskDefinition> $definitions
+     * @param list<array{value: string, label: string}> $choices
+     * @param list<string> $dark
+     */
+    public static function ofChoice(string $key, array $definitions, string $chosen, array $choices, array $dark = []): self
+    {
+        $labels = array_column($choices, 'label', 'value');
+        $tasks = [];
+        foreach ($definitions as $definition) {
+            if (!self::offers($definition, $key)) {
+                continue;
+            }
+            $defaults = $definition->getDefaultOptions();
+            $own = array_key_exists($key, $defaults) && is_string($defaults[$key]) && isset($labels[$defaults[$key]]);
+            $value = $own ? (string) $defaults[$key] : $chosen;
+            $tasks[] = new TaskOptionValue(
+                $definition->getKey(),
+                $definition->getLabel(),
+                !in_array($value, $dark, true),
+                !$own,
+                $labels[$value] ?? $value,
+            );
+        }
+        usort($tasks, static fn(TaskOptionValue $a, TaskOptionValue $b): int => strcasecmp($a->label, $b->label));
+
+        return new self($tasks, !in_array($chosen, $dark, true), $labels[$chosen] ?? $chosen, array_values($dark));
+    }
+
+    /**
+     * The list's `data-dark-values` attribute, which names for the page's script the values whose
+     * dot is not lit, or an empty string for a switch.
+     */
+    public function darkValues(): string
+    {
+        return implode(' ', $this->dark);
+    }
+
+    /** What the list calls the control that sets the value of the tasks that follow it. */
+    public function control(): string
+    {
+        return $this->chosenLabel !== '' ? 'setting' : 'switch';
+    }
+
     /** How many of the tasks follow the switch. */
     public function followCount(): int
     {
@@ -77,12 +128,13 @@ final readonly class TaskOptionValues
         $total = count($this->tasks);
         $follow = $this->followCount();
         $own = $this->ownCount();
-        $state = '<span data-task-option-switch>' . ($this->switchOn ? 'On' : 'Off') . '</span>';
+        $state = '<span data-task-option-switch>' . ViewEscape::escape($this->chosenLabel !== '' ? $this->chosenLabel : ($this->switchOn ? 'On' : 'Off')) . '</span>';
+        $control = $this->control();
         if ($follow === 0) {
-            return 'Each of the ' . self::number($total) . ' tasks that have this option keeps a value of its own, so this switch changes none of them.';
+            return 'Each of the ' . self::number($total) . ' tasks that have this option keeps a value of its own, so this ' . $control . ' changes none of them.';
         }
         $sentence = self::number($follow) . ' of the ' . self::number($total)
-            . ' tasks that have this option ' . ($follow === 1 ? 'follows' : 'follow') . ' this switch, which is ' . $state . ' now';
+            . ' tasks that have this option ' . ($follow === 1 ? 'follows' : 'follow') . ' this ' . $control . ', which is ' . $state . ' now';
         if ($own > 0) {
             $sentence .= ', and ' . self::number($own) . ($own === 1 ? ' keeps a value of its own' : ' keep a value of their own');
         }

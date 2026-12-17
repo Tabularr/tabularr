@@ -191,7 +191,7 @@ final class TaskManualPagesTest extends TestCase
     }
 
     /** The Undo part of a task that writes and stages, linking every place it names. */
-    private const string WRITER_UNDO = 'With *Auto-accept Output* off, [Staged Files](/manual/tasks/staged-files) holds the new file. '
+    private const string WRITER_UNDO = 'With *Finished Output* set to Always Wait, [Staged Files](/manual/tasks/staged-files) holds the new file. '
         . 'After, [the trash](/manual/tasks/trash) keeps the old one and [File History](../tasks/file-history.md#restore-a-version) restores it.';
 
     /**

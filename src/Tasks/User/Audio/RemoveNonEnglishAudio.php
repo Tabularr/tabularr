@@ -32,6 +32,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -48,6 +50,7 @@ use App\Tasks\User\Subtitles\SubtitleConversionReport;
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     stagesOutput: true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description: 'Audio tracks in languages other than the ones to keep, English by default, are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container and at least one audio track.',
     notice: [
         'message' => 'A video is never left without audio. A run on a library or a folder leaves out a video whose every audio track would be removed, and a run that names the video skips it.',

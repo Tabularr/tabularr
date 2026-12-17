@@ -35,13 +35,13 @@ A container that falls short of the picture is reported and left as it was, beca
 4. On an MKV with SRT or ASS subtitles, in any language, it cuts them at the video's end. A line that starts after the end is dropped, and one that spans it is shortened. When nothing then runs past the video, the result is kept and the task is done.
 5. Otherwise FFmpeg copies the file, with the subtitles cut in step 4, and stops every track at the video's length. That drops the sound and the subtitle lines after it. When the copy's container or a track still runs past, it cuts one second shorter and tries again, up to five times.
 6. It keeps what could be read of a file that cannot be read whole, and its line says that a part could not be read.
-7. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.
+7. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
 The task monitor reports what fixed the file: "Remuxed to restore the missing durations", "Trimmed 1 subtitle to the video's duration", or "Trimmed the file to 42:30". A trim lists the subtitle attempt under it, and *Past the video* lists the container and each track that ran past, and by how much. It names a track and its language as {task:ced1521b} does, such as "Audio 2 (English) +40.0 s".
 
 ### Undo
 
-With *Auto-accept Output* off, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
 
 Once installed, the old file is in [the trash](/manual/tasks/trash) with its full length. Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back.
 
@@ -91,7 +91,7 @@ Only SRT and ASS subtitles are cut line by line. A PGS, VobSub, or other picture
 
 ### A held remux is not trimmed in the same run
 
-With *Auto-accept Output* off, the remux that restores a missing duration waits in *Staged Files*, and the original stays in place. The task reports "Remuxed to restore the missing durations" and stops there, because a trim made now would start from the original. Accept the remux and run the task again to trim a file that still reads long.
+With *Finished Output* at *Always Wait*, the remux that restores a missing duration waits in *Staged Files*, and the original stays in place. The task reports "Remuxed to restore the missing durations" and stops there, because a trim made now would start from the original. Accept the remux and run the task again to trim a file that still reads long.
 
 ## Examples
 
@@ -135,7 +135,7 @@ A file whose container claims three minutes more than its picture.
 The difference of 180 s is over the 60 s that is trimmed automatically
 ```
 
-An MKV that a stream recorder wrote with no length in its header, with *Auto-accept Output* off.
+An MKV that a stream recorder wrote with no length in its header, with *Finished Output* at *Always Wait*.
 
 ```text title="Before"
 Episode.mkv

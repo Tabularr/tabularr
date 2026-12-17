@@ -434,7 +434,7 @@ final class TaskOptionSchemaContractTest extends TestCase
             }
         }
 
-        self::assertGreaterThanOrEqual(5, $checked, 'The guard found almost no master checkbox settings, so it reads the wrong map.');
+        self::assertGreaterThanOrEqual(4, $checked, 'The guard found almost no master checkbox settings, so it reads the wrong map.');
         self::assertSame([], $offenders, "These settings name a master option differently:\n  " . implode("\n  ", $offenders));
     }
 

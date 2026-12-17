@@ -27,13 +27,13 @@ The task remuxes such a file with mkvmerge, which counts the frames and writes t
 2. It reads the file's frame count from MediaInfo, from the library or from the file itself. A file that has one is left as it was.
 3. mkvmerge remuxes the file into a new MKV.
 4. It reads the new file with MediaInfo, which must now find a frame count, or the original stays.
-5. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.
+5. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
 The task monitor reports "Rebuilt the frame count", with the count under it, such as "61,384 frames".
 
 ### Undo
 
-With *Auto-accept Output* off, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
 
 Once installed, the old file is in [the trash](/manual/tasks/trash). Its [File History](/manual/tasks/file-history) shows the remux, and *Restore* on the old version puts it back.
 

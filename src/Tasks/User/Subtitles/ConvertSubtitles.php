@@ -30,6 +30,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
@@ -48,6 +50,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     stagesOutput: true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description: 'External subtitle files are converted to SRT or styled ASS.',
     changeVerb: 'converted',
     icon: 'fa-right-left',

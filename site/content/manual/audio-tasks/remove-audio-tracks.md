@@ -45,7 +45,7 @@ The task takes out the tracks your options name, keeps the rest in their order w
 
 3. With *Audio Positions to Remove* set, only the tracks at those positions can go. With no other rule, every track at those positions goes.
 4. When every audio track would go, it leaves the file as it was. A file always keeps one audio track.
-5. It rewrites the file without those tracks: an MKV with mkvmerge, an MP4, M4V, or MOV with FFmpeg, each in its own container. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.
+5. It rewrites the file without those tracks: an MKV with mkvmerge, an MP4, M4V, or MOV with FFmpeg, each in its own container. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
 The task monitor reports:
 
@@ -55,7 +55,7 @@ The task monitor reports:
 
 ### Undo
 
-With *Auto-accept Output* off, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
 
 Once installed, the old file is in [the trash](/manual/tasks/trash) with every track it had. Its [File History](/manual/tasks/file-history) shows "Removed 2 audio tracks" between the two versions, and *Restore* on the old version puts it back.
 

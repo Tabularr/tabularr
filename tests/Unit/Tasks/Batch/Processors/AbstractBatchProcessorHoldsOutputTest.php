@@ -13,12 +13,13 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\Models\FinishedOutput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * FileInstaller holds an item's output only on a live run of a task that declares
- * `stagesOutput` with Auto-accept Output off. The flag is set on each item before the task
+ * `stagesOutput` with Finished Output set to Always Wait. The flag is set on each item before the task
  * sees it, so a worker that drains many runs through one processor never carries it over.
  */
 final class AbstractBatchProcessorHoldsOutputTest extends TestCase
@@ -26,8 +27,8 @@ final class AbstractBatchProcessorHoldsOutputTest extends TestCase
     /** @return iterable<string, array{bool, bool, bool, bool}> */
     public static function runs(): iterable
     {
-        yield 'a staging task with auto-accept off' => [true, false, false, true];
-        yield 'a staging task with auto-accept on' => [true, true, false, false];
+        yield 'a staging task that always waits' => [true, false, false, true];
+        yield 'a staging task that installs' => [true, true, false, false];
         yield 'a dry run writes nothing to hold' => [true, false, true, false];
         yield 'a task that never stages, whatever the default' => [false, false, false, false];
     }
@@ -59,7 +60,7 @@ final class AbstractBatchProcessorHoldsOutputTest extends TestCase
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($runOptions);
-        $runOptions->method('isAutoAccept')->willReturn($autoAccept);
+        $runOptions->method('getFinishedOutputValue')->willReturn(($autoAccept ? FinishedOutput::Install : FinishedOutput::AlwaysWait)->value);
         $runOptions->method('isDryRun')->willReturn($dryRun);
         $config->method('settingInt')->willReturn(0);
 

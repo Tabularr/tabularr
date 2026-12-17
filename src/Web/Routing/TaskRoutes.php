@@ -55,6 +55,13 @@ final class TaskRoutes
         // Staged Files: Accept enqueues the install, Reject deletes the output.
         $router->post('/ui/staged/accept', fn(Request $request): Response => $stagedFilesController->accept($request));
         $router->post('/ui/staged/reject', fn(Request $request): Response => $stagedFilesController->reject($request));
+        $router->getWithPostedQuery('/ui/staged/rerun-options', fn(Request $request): Response => $stagedFilesController->rerunOptions($request), '/ui/staged/rerun-options');
+        $router->post('/ui/staged/rerun', fn(Request $request): Response => $stagedFilesController->rerun($request));
+        $router->get('/ui/timeline/staged/{id}', fn(Request $request): Response => $stagedFilesController->stagedTimeline($request));
+        $router->post('/ui/timeline/staged/{id}', fn(Request $request): Response => $stagedFilesController->applyStagedTimeline($request));
+        $router->get('/ui/timeline/skipped', fn(Request $request): Response => $stagedFilesController->skippedTimeline($request));
+        $router->post('/ui/timeline/skipped', fn(Request $request): Response => $stagedFilesController->applySkippedTimeline($request));
+        $router->get('/ui/timeline/keyframes', fn(Request $request): Response => $stagedFilesController->timelineKeyframes($request));
         $router->getWithPostedQuery('/ui/staged/rejections', fn(Request $request): Response => $stagedFilesController->rejectionCount($request), '/ui/staged/rejections');
         $router->get('/staged', fn(Request $request): Response => $stagedFilesPageController->page($request));
         $router->get('/partials/staged', fn(Request $request): Response => $stagedFilesPageController->content($request));

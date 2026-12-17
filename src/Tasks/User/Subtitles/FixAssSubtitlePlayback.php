@@ -36,6 +36,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Facts\LiveFileQuery;
@@ -59,6 +61,7 @@ use DI\NotFoundException;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description  : 'MKV files with ASS subtitles are remuxed when their track statistics carry a language tag, which stops some TVs from playing the subtitles. mkvmerge 21 to 55 wrote these tags.',
     changeVerb   : 'remuxed',
     icon         : 'fa-display',

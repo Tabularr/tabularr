@@ -11,6 +11,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Rename\SidecarFiles;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Staging\SplitOriginalInTrash;
@@ -36,7 +37,7 @@ use App\Web\Config\Icon;
  *
  * @phpstan-type StagedSubtitleView array{name: string, path: string, size: string, missing: bool}
  * @phpstan-type StagedOutputView array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, subtitles: list<StagedSubtitleView>}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustment: array{label: string, tip: string}|null, rerunnable: bool}
  */
 final class StagedFilesPresenter
 {
@@ -258,6 +259,35 @@ final class StagedFilesPresenter
             'installing'   => $installing,
             'trashed'      => $trashed,
             'originalInTrash' => $this->originalInTrash($row),
+            'adjustment'   => $accepting || $installing ? null : $this->adjustment($row),
+            'rerunnable'   => !$accepting && !$installing && ($this->taskRegistry->get($row->taskKey)?->isTaskPickerEligible() ?? false),
+        ];
+    }
+
+    /**
+     * The button of the adjustment the row's task offers on its staged output, such as Adjust Cuts
+     * on a split, with its tooltip, or null when the task declares none or the row's report
+     * carries nothing for it, as a row staged before the task offered it carries nothing.
+     *
+     * @return array{label: string, tip: string}|null
+     */
+    private function adjustment(StagedOutput $row): ?array
+    {
+        $definition = $this->taskRegistry->get($row->taskKey);
+        $declared = $definition?->stagedAdjustment();
+        if ($definition === null || $declared === null || $declared->kind === StagedAdjustmentKind::None) {
+            return null;
+        }
+        $carried = $row->report === null ? [] : $row->report->adjustment;
+        if (($carried['kind'] ?? null) !== $declared->kind->value) {
+            return null;
+        }
+
+        return [
+            'label' => $declared->text('label'),
+            'tip' => $declared->kind === StagedAdjustmentKind::Timeline
+                ? 'Move, add, or remove the ' . $declared->text('marks') . ' on the timeline of the original, and run ' . $definition->getLabel() . ' again'
+                : 'Change the output and run ' . $definition->getLabel() . ' again',
         ];
     }
 

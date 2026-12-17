@@ -90,9 +90,9 @@ The task monitor's line for a fixed file says *Fixed the subtitle*, or what the 
 
 ### Undo
 
-With *Auto-accept Output* off, the fixed subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* installs the fixed text and keeps a copy of the original, and *Reject* moves the fixed copy to the trash, so nothing has changed.
+With *Finished Output* at *Always Wait*, the fixed subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* installs the fixed text and keeps a copy of the original, and *Reject* moves the fixed copy to the trash, so nothing has changed.
 
-With *Auto-accept Output* on, the task copies the original subtitle to [the trash](/manual/tasks/trash) before it writes, in the folder of its title. [File History](/manual/tasks/file-history) records the fix as a new version of the subtitle, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back. The copy lasts as long as the trash keeps it. A run that stopped after it copied the original leaves that copy in the trash, and the next run takes it rather than copying the original again. A subtitle that is read only, or that another program has locked, fails on its own with the reason and stays as it was. A write that stops partway, as on a full disk, puts back what the file held.
+Unless *Finished Output* is *Always Wait*, the task copies the original subtitle to [the trash](/manual/tasks/trash) before it writes, in the folder of its title. [File History](/manual/tasks/file-history) records the fix as a new version of the subtitle, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back. The copy lasts as long as the trash keeps it. A run that stopped after it copied the original leaves that copy in the trash, and the next run takes it rather than copying the original again. A subtitle that is read only, or that another program has locked, fails on its own with the reason and stays as it was. A write that stops partway, as on a full disk, puts back what the file held.
 
 ## What it needs
 
@@ -163,9 +163,9 @@ The numbers sit under *Advanced*, grouped as *Reading Speed*, *Timing*, *Merging
 
 <!-- task:skips dca621c0 -->
 
-A subtitle with a second name on disk, such as a file Sonarr hard-linked from its downloads, follows *Hard-Linked Files* on {page:Settings.Tasks}. At the default, *Edit a Copy*, the task gives the subtitle its own copy before it writes, so the other name keeps the original. *Skip* leaves the file with "The hard-linked file was skipped, because Hard-Linked Files is set to Skip", and the next run tries it again. A staged fix replaces the file later and leaves its links alone, so the setting applies only with *Auto-accept Output* on.
+A subtitle with a second name on disk, such as a file Sonarr hard-linked from its downloads, follows *Hard-Linked Files* on {page:Settings.Tasks}. At the default, *Edit a Copy*, the task gives the subtitle its own copy before it writes, so the other name keeps the original. *Skip* leaves the file with "The hard-linked file was skipped, because Hard-Linked Files is set to Skip", and the next run tries it again. A staged fix replaces the file later and leaves its links alone, so the setting applies only unless *Finished Output* is *Always Wait*.
 
-A subtitle can also be a symbolic link, a name that points at a file kept somewhere else. With *Auto-accept Output* on, the task fixes it only when that file is in a library or a work folder too, and leaves a link to a file outside every library as it is, with the task monitor saying where it leads. A staged fix replaces the link itself and leaves the file it points to alone.
+A subtitle can also be a symbolic link, a name that points at a file kept somewhere else. Unless *Finished Output* is *Always Wait*, the task fixes it only when that file is in a library or a work folder too, and leaves a link to a file outside every library as it is, with the task monitor saying where it leads. A staged fix replaces the link itself and leaves the file it points to alone.
 
 A subtitle outside *Subtitle Languages to Clean* is not skipped. Only its cleaning is, and the task monitor's log for the file says so.
 

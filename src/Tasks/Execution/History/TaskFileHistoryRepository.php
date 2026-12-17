@@ -934,6 +934,61 @@ class TaskFileHistoryRepository
     }
 
     /**
+     * The run whose row for this library file last carried a timeline, which a skip leaves for
+     * Choose Where to Cut, or 0 when no run's row does. The file's menu opens the dialog on it.
+     *
+     * @return Result<int>
+     */
+    public function findLatestTimelineJob(int $mediaFileId): Result
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT job_id FROM "runtime"."job_files"
+             WHERE media_file_id = :media_file_id
+               AND CASE WHEN json_valid(report_json) THEN json_extract(report_json, \'$.adjustment.kind\') END = \'timeline\'
+             ORDER BY id DESC',
+            [':media_file_id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'findLatestTimelineJob',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+        $row = $fetchResult->getValue();
+
+        return Result::successWithInt(is_array($row) ? Cast::toInt($row['job_id'] ?? 0) : 0, 'Read the run that left a timeline for the file.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The report of a job's row for one library file, with the row's path, or an empty array when
+     * the job has no row for the file. Choose Where to Cut reads the timeline a skip left in it.
+     *
+     * @return Result<array{path: string, report: FileReport|null}|array{}>
+     */
+    public function findFileReport(int $jobId, int $mediaFileId): Result
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT file_path, report_json FROM "runtime"."job_files"
+             WHERE job_id = :job_id AND media_file_id = :media_file_id
+             ORDER BY id DESC',
+            [':job_id' => [$jobId, SQLITE3_INTEGER], ':media_file_id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'findFileReport',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+        $row = $fetchResult->getValue();
+        if (!is_array($row)) {
+            return Result::successWithArray([], 'No row of the job for the file.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $report = FileReport::fromJson(is_string($row['report_json'] ?? null) ? $row['report_json'] : null, $problem);
+
+        return Result::successWithArray(['path' => Cast::toString($row['file_path'] ?? ''), 'report' => $report], 'Read the report of the file.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Returns one `job_files` row of a job, which the task log modal names by its id.
      *
      * @return Result<array<mixed>>

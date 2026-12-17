@@ -21,7 +21,7 @@ final class SiteTaskBlocksTest extends TestCase
     public function testSummaryAndNeedsSayWhatTheTaskChangesAndWhatItNeeds(): void
     {
         self::assertSame(
-            "\nSplit changes each file where it stands. With *Auto-accept Output* off, the new version waits in "
+            "\nSplit changes each file where it stands. With *Finished Output* set to Always Wait, the new version waits in "
             . "[Staged Files](/manual/tasks/staged-files) until you accept it. Start it from [*Run Task*](/manual/tasks/run-task).\n",
             $this->expand('summary', 'aaaa0001'),
         );
@@ -113,7 +113,7 @@ final class SiteTaskBlocksTest extends TestCase
             "\nSplit changes the files you give it and keeps a way back: the original goes to the trash, the run can be undone, or Restore in File History writes its edits back. "
             . 'It encodes audio or video again, which can lower the quality. It is experimental. Its cut detection is new. '
             . 'It is deprecated, which means that it still runs but that you should not start using it. Nothing hands it back. '
-            . 'With *Auto-accept Output* off, the new version waits in [Staged Files](/manual/tasks/staged-files) until you accept it. '
+            . 'With *Finished Output* set to Always Wait, the new version waits in [Staged Files](/manual/tasks/staged-files) until you accept it. '
             . "Start it from [*Run Task*](/manual/tasks/run-task).\n",
             $blocks->expand('<!-- task:summary aaaa0001 -->')['markdown'],
         );
@@ -235,7 +235,7 @@ final class SiteTaskBlocksTest extends TestCase
         self::assertStringContainsString('this task\'s own default, {page:Settings.Tasks}, and the value Tabularr is built with.', $markdown);
         self::assertStringContainsString("| Run option | Default |\n|---|---|\n"
             . "| *Log Per-File Reasoning* | Built in |\n"
-            . "| *Auto-accept Output* | Off, for this task |\n"
+            . "| *Finished Output* | Always Wait, for this task |\n"
             . "| *Skip Files in Use* | The {setting:tasks.default_check_file_use} setting |\n", $markdown);
         self::assertStringNotContainsString('Required Extensions', $markdown, 'A filter is not a run option with a default.');
         self::assertStringContainsString('The [file filters](/manual/tasks/run-task#set-the-options) in [*Run Task*](/manual/tasks/run-task) apply too.', $markdown);
@@ -303,7 +303,7 @@ final class SiteTaskBlocksTest extends TestCase
         return new TaskCatalog([
             'run_options' => [
                 'log_reasoning'  => ['label' => 'Log Per-File Reasoning', 'type' => 'checkbox', 'section' => 'processing', 'folded' => true, 'unit' => '', 'setting' => ''],
-                'auto_accept'    => ['label' => 'Auto-accept Output', 'type' => 'checkbox', 'section' => 'processing', 'folded' => false, 'unit' => '', 'setting' => 'tasks.default_auto_accept'],
+                'finished_output' => ['label' => 'Finished Output', 'type' => 'select', 'section' => 'processing', 'folded' => false, 'unit' => '', 'setting' => 'tasks.default_finished_output', 'choices' => [['value' => 'always-wait', 'label' => 'Always Wait'], ['value' => 'wait-when-unsure', 'label' => 'Wait When Unsure'], ['value' => 'install', 'label' => 'Install']]],
                 'check_file_use' => ['label' => 'Skip Files in Use', 'type' => 'checkbox', 'section' => 'selection', 'folded' => false, 'unit' => '', 'setting' => 'tasks.default_check_file_use'],
                 'include_extensions'   => ['label' => 'Required Extensions', 'type' => 'tag-input', 'section' => 'filters', 'folded' => false, 'unit' => '', 'setting' => ''],
                 'dry_run'        => ['label' => 'Dry Run', 'type' => 'checkbox', 'section' => 'mode', 'folded' => false, 'unit' => '', 'setting' => ''],
@@ -326,8 +326,8 @@ final class SiteTaskBlocksTest extends TestCase
                         ['key' => 'languages', 'label' => 'Languages', 'type' => 'tag-input', 'description' => 'Which languages.', 'default' => ['en', 'und'], 'in_picker' => false],
                         ['key' => 'share', 'label' => 'Share', 'type' => 'number', 'description' => 'A share.', 'default' => 0.98, 'min' => 0.5, 'max' => 1, 'heading' => 'Black Detection', 'folded' => true],
                     ],
-                    'run_options'     => ['dry_run', 'log_reasoning', 'auto_accept', 'check_file_use', 'include_extensions'],
-                    'run_defaults'    => ['auto_accept' => false],
+                    'run_options'     => ['dry_run', 'log_reasoning', 'finished_output', 'check_file_use', 'include_extensions'],
+                    'run_defaults'    => ['finished_output' => 'always-wait'],
                     'presets'         => [['key' => 'quick', 'name' => 'Quick', 'description' => 'Pads less.', 'changes' => ['intro_padding_seconds' => 10, 'codec' => 'aac']]],
                     'requires_one_of' => ['intro_padding_seconds', 'codec'],
                     'skips'           => ['not-found', 'hidden'],

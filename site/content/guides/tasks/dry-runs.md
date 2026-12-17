@@ -79,7 +79,7 @@ The real run decides each file again, so a file that changed after the dry run i
 |---|---|
 | Writes, renames, moves, or deletes the file | Lists the file under *Would Change* |
 | Moves a replaced file to the trash | Leaves the trash as it is |
-| Holds output in {page:Staged} when *Auto-accept Output* is off | Stages nothing, so the option is hidden |
+| Holds output in {page:Staged} when *Finished Output* is *Always Wait* | Stages nothing, so the option is hidden |
 | Asks Sonarr, Radarr, and your media servers to rescan | Sends them nothing |
 | Remembers the file, so *Skip Processed Files* skips it next time | Remembers nothing, so the next run reads the file again |
 

@@ -20,6 +20,7 @@ covers:
   - src/Web/Presenters/TaskLabels.php
   - src/Tasks/Execution/TaskHandler.php
   - src/Tasks/Execution/QueuedJobGate.php
+  - src/Tasks/Execution/Models/FinishedOutput.php
   - src/Tasks/Batch/Processors/MovedFileFollower.php
   - src/Tasks/Execution/Support/StaleTargetResolver.php
   - setting:library_read_only
@@ -45,6 +46,7 @@ Where you open *Run Task* decides what the task runs on.
 | The *Media Table*'s toolbar | The folders you choose after the task |
 | The {page:Tasks} | The folders you choose after the task |
 | *Edit Options…* in a dry run's task monitor | The dry run's files and folders, with its task and options already chosen |
+| *Run Again with Other Options* on [Staged Files](staged-files.md#run-a-task-again) | The originals of the staged files, with the task and the options of the run that staged them already chosen. The dialog names the run it was filled from |
 
 While a filter or a search narrows the *Media Table*, a folder you select or right-click only covers the files in it that the table shows, the ones the selection band counts, and the task runs on those files alone. The dialog counts those files, so a folder with one matching file is counted as one file. A folder with none of them starts nothing. Without a filter, a folder covers every file in it, and the dialog counts the folder.
 
@@ -141,7 +143,7 @@ Each task shows only the run options that apply to it. *Update Filename Version 
 |---|---|
 | *Skip Processed Files* | Skips a file this task already handled |
 | *Skip Files in Use* | Skips a file another program is writing, encoding, or playing |
-| *Auto-accept Output* | When it is on, a new file replaces the original as soon as it passes verification. When it is off, each new file waits in [Staged Files](staged-files.md) until you accept it. Only a task that writes a new file over the original shows it. |
+| *Finished Output* | What happens to a new file once it passes verification. *Install* puts it in place of the original at once. *Always Wait* keeps it in [Staged Files](staged-files.md) until you accept or reject it, and *Wait When Unsure* keeps only a new file the task is unsure of, as [Staged Files](staged-files.md#hold-a-tasks-output) explains. Only a task that writes a new file over the original shows it. |
 | *Delay Between Files* | Pauses between files, so a long run leaves the computer responsive |
 | *Time Limit Per File* and *Time Limit Per Run* | Stop a file, or the whole run, that takes longer. 0 means no limit, which the field, the summary under the options, and the *Task Monitor* show as *No Limit*. |
 | *Ask Connections to Rescan* | Asks the connections that cover the changed files, such as Sonarr and Plex, to rescan their titles |

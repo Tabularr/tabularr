@@ -1314,6 +1314,11 @@ function showContextMenu(x, y, targetIds, label, cellInfo) {
         // disables its actions with the library's reason instead.
         + ctxItem("edit-subtitles", `<i class="${iconClasses("edit-subtitles")}"></i> Subtitles`, d(true, subtitleScope.reason), dt(true, subtitleScope.reason))
         + ctxItem("release-info", `<i class="${iconClasses("release-info")}"></i> Release Info`, d(true, noWrite), dt(true, noWrite))
+        // Choose Where to Cut opens on the cuts the last split of this video expected, which a
+        // run that skipped it because nothing confirmed a cut left.
+        + (isSingle && String(firstRowEl?.dataset.fileCategory || "").toLowerCase() === "video"
+            ? ctxItem("choose-cuts", `<i class="${iconClasses("staged-adjust")}"></i> Episode Cuts`, d(true, noWrite), dt(true, noWrite))
+            : "")
         + TITLE_SLOT_EDIT,
     );
 
@@ -2499,6 +2504,12 @@ function handleContextMenuAction(action, taskKey, targetIds, label, isSingle, fi
             break;
         case "release-info":
             openReleaseInfoDialog(targetIds);
+            break;
+        case "choose-cuts":
+            if (isSingle) {
+                // The dialog loads when it is first opened, so the page fetches it only then.
+                void import("app/timeline-adjust").then((timeline) => timeline.openSkippedTimeline(0, Number(firstId)));
+            }
             break;
         case "edit-subtitles":
             openSubtitleManager(targetIds);

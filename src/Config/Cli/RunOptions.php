@@ -7,6 +7,7 @@ namespace App\Config\Cli;
 use App\Config\CliOptions;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
+use App\Tasks\Execution\Models\FinishedOutput;
 
 /**
  * The per-run master options, and the single owner of every value that belongs to one run
@@ -258,7 +259,7 @@ class RunOptions
         'tasks.version_tag.enabled' => 'update_version_tag',
         // Rename defaults apply before task, preset and run choices.
         'tasks.default_rename_in_media_manager' => 'rename_in_media_manager',
-        'tasks.default_auto_accept' => 'auto_accept',
+        FinishedOutput::SETTING => FinishedOutput::OPTION,
     ];
 
     /**
@@ -529,6 +530,24 @@ class RunOptions
     }
 
     /**
+     * The staged outputs this run replaces, as Run Again with Other Options and Adjust Cuts name
+     * them, or none. The staging skip lets their files through, and each is rejected once the run's
+     * new output for its file exists.
+     *
+     * @return list<int>
+     */
+    public function getReplacedStagedIds(): array
+    {
+        return $this->cliOptions->getReplacedStagedIds();
+    }
+
+    /** @param list<int> $replacedStagedIds */
+    public function setReplacedStagedIds(array $replacedStagedIds): void
+    {
+        $this->cliOptions->setReplacedStagedIds($replacedStagedIds);
+    }
+
+    /**
      * Record the run this run retries. A worker calls it with the job's own record, and
      * {@see beginRun()} clears it for the next run.
      */
@@ -631,12 +650,19 @@ class RunOptions
     }
 
     /**
-     * Whether a verified output is installed at once, or held in Staged Files for Accept or
-     * Reject. Only a task that declares `stagesOutput` reads it.
+     * What happens to a verified output: installed at once, held in Staged Files for Accept or
+     * Reject, or held only when the task is unsure of it. Only a task that declares
+     * `stagesOutput` reads it, and a value that names no choice reads as Install, the baseline.
      */
-    public function isAutoAccept(): bool
+    public function getFinishedOutput(): FinishedOutput
     {
-        return $this->cliOptions->isAutoAccept();
+        return FinishedOutput::fromStored($this->cliOptions->getFinishedOutput()) ?? FinishedOutput::registered();
+    }
+
+    /** {@see getFinishedOutput()} as its stored value, which the option panel shows. */
+    public function getFinishedOutputValue(): string
+    {
+        return $this->getFinishedOutput()->value;
     }
 
     /** The run's Write to Log File option. What a log file takes now is {@see logsToFile()}. */

@@ -1,0 +1,199 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Execution;
+
+use App\Core\Files\UnreachableRootGuard;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\MediaFileRepository;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Execution\History\TaskFileHistoryRepository;
+use App\Tasks\Execution\StagedRerun;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Execution\TimelineAdjustment;
+use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Staging\StagedFile;
+use App\Tasks\Staging\StagedFileRole;
+use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\StagedOutputRepository;
+use App\Tasks\User\Convert\ConvertToMkv;
+use App\Tasks\User\Manage\SplitMultiEpisodeFile;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
+use Tests\Support\Tasks\TaskKeys;
+
+/**
+ * Adjust Cuts and Choose Where to Cut open on the timeline the split's report carries, with the
+ * cuts it used and every place it found in each cut's window, and Apply runs the split with a plan
+ * of the person's cuts in milliseconds, under the Finished Output the person chose beside Apply.
+ */
+final class TimelineAdjustmentTest extends TestCase
+{
+    use AssertsResults;
+
+    private const array TIMELINE = [
+        'kind' => 'timeline', 'duration' => 2700.0, 'cuts' => [1350.2], 'expected' => [1350.0],
+        'windows' => [[1215.0, 1485.0]], 'blacks' => [[1300.0, 1301.5], [1350.0, 1350.4]], 'chapters' => [1320.0],
+        'season' => 1, 'parts' => [1, 2], 'episodes' => [['number' => 1, 'title' => 'Pilot'], ['number' => 2, 'title' => 'Second'], ['number' => 3, 'title' => '']],
+    ];
+
+    /** @var list<array<string, mixed>> */
+    private array $launches = [];
+
+    /** @var list<array{list<int>, array<string, mixed>, array<string, mixed>}> */
+    private array $reruns = [];
+
+    public function testAStagedSplitOpensOnItsCutsWithEveryPlaceFound(): void
+    {
+        $dialog = self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE))->forStaged(4));
+
+        self::assertSame('Adjust Cuts', $dialog['title']);
+        self::assertSame([1350.2], $dialog['cuts']);
+        self::assertSame([[1300.0, 1301.5], [1350.0, 1350.4]], $dialog['blacks']);
+        self::assertSame([1320.0], $dialog['chapters']);
+        self::assertSame([1, 2], $dialog['parts']);
+        self::assertSame(3, count($dialog['episodes']));
+        self::assertTrue($dialog['adds']);
+        self::assertTrue($dialog['keyframes']);
+        self::assertSame(['file_id' => 40, 'staged_id' => 4, 'index' => null, 'ext' => 'mkv'], $dialog['play']);
+    }
+
+    public function testARowStagedWithoutATimelineSaysSo(): void
+    {
+        $result = $this->adjustment($this->stagedRow([]))->forStaged(4);
+
+        self::assertTrue($result->isFailure());
+        self::assertStringStartsWith('This output was staged before Split Multi-Episode Files kept its timeline', $result->getMessage());
+    }
+
+    public function testApplyRunsTheSplitAgainWithThePersonsCutsAndChoice(): void
+    {
+        self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE))->applyStaged(4, [1300500, 2000000], [1, 2, 3], TimelineAdjustment::THEN_INSTALL));
+
+        [$ids, $options, $plan] = $this->reruns[0];
+        self::assertSame([4], $ids);
+        self::assertSame(['finished_output' => 'install'], $options);
+        $entry = $plan['entries'][0];
+        self::assertSame([1300500, 2000000], $entry['cuts_ms']);
+        self::assertSame([1, 2, 3], $entry['episodes']);
+        self::assertSame(40, $entry['media_file_id']);
+        self::assertSame([[1300.0, 1301.5], [1350.0, 1350.4]], $entry['hints']['blacks']);
+    }
+
+    public function testWaitIsTheChoiceUnlessInstallIsChosen(): void
+    {
+        $adjustment = $this->adjustment($this->stagedRow(self::TIMELINE));
+        $adjustment->applyStaged(4, [1300500], [1, 2], TimelineAdjustment::THEN_WAIT);
+        $adjustment->applyStaged(4, [1300500], [1, 2], 'anything');
+
+        self::assertSame('always-wait', $this->reruns[0][1]['finished_output']);
+        self::assertSame('always-wait', $this->reruns[1][1]['finished_output']);
+    }
+
+    public function testASkippedFileOpensOnTheCutsTheRunExpected(): void
+    {
+        $dialog = self::assertSucceeded($this->adjustment(null, self::TIMELINE + ['label' => 'Choose Where to Cut'])->forSkipped(9, 40));
+
+        self::assertSame('Choose Where to Cut', $dialog['title']);
+        self::assertSame('skipped', $dialog['source']);
+        self::assertSame([1350.2], $dialog['cuts']);
+    }
+
+    /**
+     * The file menu names no run, so it opens the split that waits in Staged Files for the file
+     * when there is one, and the latest run that left a timeline when there is none. The row of an
+     * earlier run that skipped the file opens the waiting split too, because Apply must replace it.
+     */
+    public function testAFileWhoseSplitWaitsOpensThatSplit(): void
+    {
+        $staged = self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), self::TIMELINE + ['label' => 'Choose Where to Cut'], waiting: true)->forSkipped(0, 40));
+        $fromRow = self::assertSucceeded($this->adjustment($this->stagedRow(self::TIMELINE), self::TIMELINE + ['label' => 'Choose Where to Cut'], waiting: true)->forSkipped(9, 40));
+        $skipped = self::assertSucceeded($this->adjustment(null, self::TIMELINE + ['label' => 'Choose Where to Cut'])->forSkipped(0, 40));
+
+        self::assertSame(['staged', 4, 'Adjust Cuts'], [$staged['source'], $staged['staged_id'], $staged['title']]);
+        self::assertSame(['staged', 4], [$fromRow['source'], $fromRow['staged_id']]);
+        self::assertSame(['skipped', 9, 'Choose Where to Cut'], [$skipped['source'], $skipped['job_id'], $skipped['title']]);
+    }
+
+    public function testApplyOnASkippedFileRunsTheSplitWithThePlanOnItsPathNow(): void
+    {
+        self::assertSucceeded($this->adjustment(null, self::TIMELINE)->applySkipped(9, 40, [1350000], [1, 2], TimelineAdjustment::THEN_WAIT));
+
+        $launch = $this->launches[0];
+        self::assertSame(['/tv/Show/Show S01E01-E02.mkv'], $launch['target_paths']);
+        self::assertSame('always-wait', $launch['options']['finished_output']);
+        self::assertFalse($launch['options']['allow_unconfirmed_cuts']);
+        self::assertSame([1350000], $launch['plan']['entries'][0]['cuts_ms']);
+        self::assertSame('manual', $launch['origin']);
+    }
+
+    public function testATaskWithoutATimelineIsRefused(): void
+    {
+        $row = new StagedOutput(4, 3, TaskKeys::of(ConvertToMkv::class), 40, '/tv/a.mp4', 8, 1, [], 4, '2026-12-01 10:00:00', FileReport::summary('Converted')->withAdjustment(self::TIMELINE));
+
+        $result = $this->adjustment($row)->forStaged(4);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('Convert to MKV offers no timeline to adjust.', $result->getMessage());
+    }
+
+    /** @param array<string, mixed> $timeline */
+    private function stagedRow(array $timeline): StagedOutput
+    {
+        $source = '/tv/Show/Show S01E01-E02.mkv';
+
+        return new StagedOutput(4, 3, TaskKeys::of(SplitMultiEpisodeFile::class), 40, $source, 8, 1, [
+            new StagedFile('/tv/Show/.tmp/a.mkv', '/tv/Show/Show S01E01.mkv', StagedFileRole::Part),
+            new StagedFile($source, '/trash/Show S01E01-E02.mkv', StagedFileRole::Archive),
+        ], 4, '2026-12-01 10:00:00', FileReport::summary('Split into 2 parts')->withAdjustment($timeline));
+    }
+
+    /** @param array<string, mixed> $skipTimeline */
+    private function adjustment(?StagedOutput $row, array $skipTimeline = [], bool $waiting = false): TimelineAdjustment
+    {
+        $staged = self::createStub(StagedOutputRepository::class);
+        $staged->method('find')->willReturn(Result::successWithNullableObject($row, StagedOutput::class));
+        $staged->method('listWaiting')->willReturn(Result::successWithArray($waiting && $row !== null ? [$row] : []));
+        $staged->method('idsBeingAccepted')->willReturn(Result::successWithArray([]));
+        $history = self::createStub(TaskFileHistoryRepository::class);
+        $history->method('findLatestTimelineJob')->willReturn(Result::successWithInt(9));
+        $history->method('findFileReport')->willReturn(Result::successWithArray([
+            'path' => '/tv/Show/old name.mkv',
+            'report' => FileReport::summary('Nothing confirms the cut')->withAdjustment($skipTimeline),
+        ]));
+        $job = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 9, 'task_key' => TaskKeys::of(SplitMultiEpisodeFile::class), 'status' => 'completed',
+            'trigger_source' => 'schedule', 'origin' => 'schedule', 'target_paths_json' => json_encode(['/tv']),
+            'options_json' => json_encode(['allow_unconfirmed_cuts' => false, 'finished_output' => 'install']),
+        ]));
+        $jobs = self::createStub(TaskJobRepository::class);
+        $jobs->method('getById')->willReturn(Result::successWithObject($job));
+        $rerun = self::createStub(StagedRerun::class);
+        $rerun->method('launch')->willReturnCallback(function (array $ids, array $options, array $presetIds = [], array $plan = []): Result {
+            $this->reruns[] = [$ids, $options, $plan];
+
+            return Result::successWithArray(['job_id' => 99]);
+        });
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(function (array $input): Result {
+            $launch = [];
+            foreach ($input as $key => $value) {
+                $launch[(string) $key] = $value;
+            }
+            $this->launches[] = $launch;
+
+            return Result::successWithArray(['job_id' => 100]);
+        });
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findLiveFilePathsByIds')->willReturn(Result::successWithArray([40 => '/tv/Show/Show S01E01-E02.mkv']));
+        $guard = self::createStub(UnreachableRootGuard::class);
+        $guard->method('fileExists')->willReturn(true);
+
+        return new TimelineAdjustment($staged, $history, $jobs, new TaskRegistry(), $rerun, $handler, $files, self::createStub(FfprobeClient::class), $guard, self::createStub(ResultHandler::class));
+    }
+}

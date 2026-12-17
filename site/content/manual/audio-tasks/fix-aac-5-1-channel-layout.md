@@ -42,13 +42,13 @@ The task encodes each such track again with 6 channels in the standard 5.1 layou
 2. It picks each AAC track with 6 channels whose layout is in *Channel Layouts to Fix*. A file with none is left as it was.
 3. FFmpeg writes a new file in the same container. Each picked track is encoded again in *Output Audio Codec* with 6 channels, at *Output Audio Bitrate*, else at the track's own bitrate, else at *Fallback Audio Bitrate*. The video, the other audio tracks, the subtitles, the data tracks, and the attachments such as fonts are copied as they are. If the file cannot be read to the end, as on a share that drops or a failing disk, it stays as it was.
 4. It checks that the new file has a 6-channel track in the output codec and no AAC track left in a listed layout. If the check fails, the new file is deleted and the original stays.
-5. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.
+5. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
 The task monitor reports "Re-encoded 1 audio track to AAC", with a tag for each track, such as "Track 2, L R C Cb Lb Rb".
 
 ### Undo
 
-With *Auto-accept Output* off, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
 
 Once installed, the old file is in [the trash](/manual/tasks/trash) with its original audio. Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back.
 

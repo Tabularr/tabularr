@@ -1,0 +1,435 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution;
+
+use App\Core\Files\UnreachableRootGuard;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\MediaFileRepository;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
+use App\Tasks\Execution\History\TaskFileHistoryRepository;
+use App\Tasks\Execution\Models\FinishedOutput;
+use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Staging\SplitOriginalInTrash;
+use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\StagedOutputRepository;
+
+/**
+ * The Timeline kind of a staged output's adjustment, {@see StagedAdjustmentKind::Timeline}: the
+ * dialog that shows a file's marks on its timeline with the places the task found for them, and
+ * runs the task again with the marks a person set. Split Multi-Episode Files offers it as Adjust
+ * Cuts on a staged split, and as Choose Where to Cut on a file it skipped because nothing
+ * confirmed a cut.
+ *
+ * The task carries what the dialog draws in its file report as the adjustment, the timeline its
+ * run read: the file's length, the marks it used, the marks it expected, each mark's search window,
+ * and the black stretches and chapter marks in them. The dialog opens on the marks the task used,
+ * and picks none of the places for the person. The keyframes near a mark are read when the dialog
+ * asks, because a stream copy starts a part on the first keyframe at or after its cut.
+ *
+ * Apply runs the task with a plan of the person's marks in milliseconds and the episode each part
+ * becomes, which the task's planClass reads. A staged output is replaced through
+ * {@see StagedRerun}, so its old parts go to the trash only once the new parts exist. Beside Apply
+ * the person chooses whether the new parts wait in Staged Files or are installed at once, which
+ * the run takes as its Finished Output.
+ */
+class TimelineAdjustment
+{
+    /** How far on each side of a mark the dialog reads keyframes, in seconds. */
+    public const float KEYFRAME_REACH_SECONDS = 15.0;
+
+    /** Apply's choice that the new parts wait in Staged Files. */
+    public const string THEN_WAIT = 'wait';
+
+    /** Apply's choice that the new parts are installed at once. */
+    public const string THEN_INSTALL = 'install';
+
+    public function __construct(
+        private readonly StagedOutputRepository    $stagedOutputs,
+        private readonly TaskFileHistoryRepository $fileHistory,
+        private readonly TaskJobRepository         $taskJobRepository,
+        private readonly TaskRegistry              $taskRegistry,
+        private readonly StagedRerun               $rerun,
+        private readonly TaskHandler               $taskHandler,
+        private readonly MediaFileRepository       $mediaFileRepository,
+        private readonly FfprobeClient             $ffprobe,
+        private readonly UnreachableRootGuard      $rootGuard,
+        private readonly ResultHandler             $resultHandler,
+    ) {}
+
+    /**
+     * What the dialog draws for staged row `$stagedId`, which opens on the marks the row was cut at.
+     *
+     * @return Result<array<string, mixed>>
+     */
+    public function forStaged(int $stagedId): Result
+    {
+        $staged = $this->stagedRow($stagedId);
+        if ($staged->isFailure()) {
+            return $staged;
+        }
+        ['row' => $row, 'definition' => $definition, 'adjustment' => $declared] = $staged->getValue();
+        $timeline = self::timelineOf($row->report);
+        if ($timeline === null) {
+            return self::refusal('This output was staged before ' . $definition->getLabel() . ' kept its timeline, so its ' . $declared->text('marks') . ' cannot be adjusted here. Run Again with Other Options runs it again.');
+        }
+        $inTrash = $this->originalInTrash($row);
+
+        return Result::successWithArray(self::dialog($definition, $declared, $declared->text('label'), $timeline) + [
+            'source' => 'staged',
+            'staged_id' => $row->id,
+            'file_name' => PathNormalizer::baseName($row->sourcePath),
+            'play' => ['file_id' => $inTrash === null ? $row->mediaFileId : 0, 'staged_id' => $row->id, 'index' => $inTrash, 'ext' => strtolower(pathinfo($row->sourcePath, PATHINFO_EXTENSION))],
+        ], 'Read the timeline of the staged output.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * What the dialog draws for the file `$mediaFileId` that run `$jobId` skipped, which opens on
+     * the marks the run expected. With `$jobId` 0, as the file's menu asks, the run is the last one
+     * that left a timeline for the file.
+     *
+     * @return Result<array<string, mixed>>
+     */
+    public function forSkipped(int $jobId, int $mediaFileId): Result
+    {
+        // A file whose split waits in Staged Files now opens on the cuts of that output, from the
+        // file menu and from the row of an earlier run that skipped it alike, so Apply replaces
+        // the output rather than meeting the staging skip.
+        $waiting = $mediaFileId > 0 ? $this->waitingTimelineRow($mediaFileId) : Result::successWithNullableInt(null);
+        if ($waiting->isFailure() || $waiting->getValue() !== null) {
+            return $waiting->isFailure() ? $waiting : $this->forStaged(Cast::toInt($waiting->getValue()));
+        }
+        if ($jobId < 1 && $mediaFileId > 0) {
+            $latest = $this->fileHistory->findLatestTimelineJob($mediaFileId)->log($this->resultHandler, __METHOD__);
+            if ($latest->isFailure()) {
+                return $latest;
+            }
+            $jobId = $latest->getValue();
+            if ($jobId < 1) {
+                return self::refusal('No run of Split Multi-Episode Files has left cuts to choose from for this file yet. Run the task on it, and a file it skips because nothing confirms a cut opens here.');
+            }
+        }
+        $skipped = $this->skippedFile($jobId, $mediaFileId);
+        if ($skipped->isFailure()) {
+            return $skipped;
+        }
+        ['path' => $path, 'definition' => $definition, 'adjustment' => $declared, 'timeline' => $timeline] = $skipped->getValue();
+
+        return Result::successWithArray(self::dialog($definition, $declared, Cast::toString($timeline['label'] ?? $declared->text('label')), $timeline) + [
+            'source' => 'skipped',
+            'job_id' => $jobId,
+            'media_file_id' => $mediaFileId,
+            'file_name' => PathNormalizer::baseName($path),
+            'play' => ['file_id' => $mediaFileId, 'staged_id' => 0, 'index' => null, 'ext' => strtolower(pathinfo($path, PATHINFO_EXTENSION))],
+        ], 'Read the timeline of the skipped file.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The id of the staged row of library file `$mediaFileId` that waits with a timeline to adjust,
+     * or null when none does.
+     *
+     * @return Result<int|null>
+     */
+    private function waitingTimelineRow(int $mediaFileId): Result
+    {
+        $waiting = $this->stagedOutputs->listWaiting()->log($this->resultHandler, __METHOD__);
+        if ($waiting->isFailure()) {
+            return $waiting;
+        }
+        foreach ($waiting->getValue() as $row) {
+            if ($row->mediaFileId === $mediaFileId && ($row->report?->adjustment['kind'] ?? null) === StagedAdjustmentKind::Timeline->value) {
+                return Result::successWithNullableInt($row->id);
+            }
+        }
+
+        return Result::successWithNullableInt(null);
+    }
+
+    /**
+     * The keyframes within {@see KEYFRAME_REACH_SECONDS} of `$at` in the original of staged row
+     * `$stagedId`, or, with `$stagedId` 0, in library file `$mediaFileId`, and the length of one
+     * frame, which the dialog's arrow keys step by.
+     *
+     * @return Result<array{times: list<float>, frame: float}>
+     */
+    public function keyframes(int $stagedId, int $mediaFileId, float $at): Result
+    {
+        if ($stagedId > 0) {
+            $staged = $this->stagedRow($stagedId);
+            if ($staged->isFailure()) {
+                return $staged;
+            }
+            $row = $staged->getValue()['row'];
+            $inTrash = $this->originalInTrash($row);
+            $path = $inTrash === null ? $row->sourcePath : $row->files[$inTrash]->finalPath;
+        } else {
+            $paths = $this->mediaFileRepository->findLiveFilePathsByIds([$mediaFileId])->log($this->resultHandler, __METHOD__);
+            if ($paths->isFailure()) {
+                return $paths;
+            }
+            $path = $paths->getValue()[$mediaFileId] ?? '';
+            if ($path === '') {
+                return Result::fileNotFoundFailure('The file is no longer in the library.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+
+        return $this->ffprobe->keyframeTimes($path, $at - self::KEYFRAME_REACH_SECONDS, $at + self::KEYFRAME_REACH_SECONDS)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Runs the task again for staged row `$stagedId` with the person's marks, and the old output
+     * goes to the trash once the new one exists.
+     *
+     * @param list<int> $cutsMs
+     * @param list<int> $episodes
+     * @return Result<mixed>
+     */
+    public function applyStaged(int $stagedId, array $cutsMs, array $episodes, string $then): Result
+    {
+        $staged = $this->stagedRow($stagedId);
+        if ($staged->isFailure()) {
+            return $staged;
+        }
+        $row = $staged->getValue()['row'];
+        $plan = self::plan($row->mediaFileId, $row->sourcePath, $cutsMs, $episodes, self::timelineOf($row->report) ?? []);
+
+        return $this->rerun->launch([$row->id], [FinishedOutput::OPTION => self::finishedOutput($then)], [], $plan);
+    }
+
+    /**
+     * Runs the task on the file run `$jobId` skipped, with the person's marks.
+     *
+     * @param list<int> $cutsMs
+     * @param list<int> $episodes
+     * @return Result<mixed>
+     */
+    public function applySkipped(int $jobId, int $mediaFileId, array $cutsMs, array $episodes, string $then): Result
+    {
+        $skipped = $this->skippedFile($jobId, $mediaFileId);
+        if ($skipped->isFailure()) {
+            return $skipped;
+        }
+        ['path' => $path, 'definition' => $definition, 'timeline' => $timeline, 'options' => $options] = $skipped->getValue();
+
+        return $this->taskHandler->launch([
+            'task_key' => $definition->getKey(),
+            'target_paths' => [$path],
+            'trigger_source' => TaskLifecycleService::PERSON,
+            'origin' => TaskLifecycleService::PERSON,
+            'options' => array_replace($options, ['dry_run' => false, FinishedOutput::OPTION => self::finishedOutput($then)]),
+            'plan' => self::plan($mediaFileId, $path, $cutsMs, $episodes, $timeline),
+        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * The staged row, its task, and the task's Timeline declaration, or the refusal of a row that
+     * is gone, being installed, or of a task that offers no timeline.
+     *
+     * @return Result<array{row: StagedOutput, definition: TaskDefinition, adjustment: StagedAdjustment}>
+     */
+    private function stagedRow(int $stagedId): Result
+    {
+        $found = $this->stagedOutputs->find($stagedId)->log($this->resultHandler, __METHOD__);
+        if ($found->isFailure()) {
+            return $found;
+        }
+        $row = $found->getValue();
+        if (!$row instanceof StagedOutput) {
+            return Result::fileNotFoundFailure('This file no longer waits in Staged Files, because it was accepted or rejected.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $busy = $this->stagedOutputs->idsBeingAccepted()->log($this->resultHandler, __METHOD__);
+        if ($busy->isFailure()) {
+            return $busy;
+        }
+        if (isset($busy->getValue()[$row->id])) {
+            return self::refusal(PathNormalizer::baseName($row->sourcePath) . ' is being installed now, so it cannot be adjusted.');
+        }
+        $declared = $this->timelineTask($row->taskKey);
+        if ($declared->isFailure()) {
+            return $declared;
+        }
+
+        return Result::successWithArray(['row' => $row] + $declared->getValue());
+    }
+
+    /**
+     * The file a run skipped with a timeline, its path now, its task and declaration, the timeline,
+     * and the run's options.
+     *
+     * @return Result<array{path: string, definition: TaskDefinition, adjustment: StagedAdjustment, timeline: array<string, mixed>, options: array<string, mixed>}>
+     */
+    private function skippedFile(int $jobId, int $mediaFileId): Result
+    {
+        if ($jobId < 1 || $mediaFileId < 1) {
+            return self::refusal('Invalid task run or file ID.');
+        }
+        $job = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
+        if ($job->isFailure()) {
+            return Result::fileNotFoundFailure('Task not found: #' . $jobId, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $declared = $this->timelineTask($job->getValue()->taskKey);
+        if ($declared->isFailure()) {
+            return $declared;
+        }
+        $read = $this->fileHistory->findFileReport($jobId, $mediaFileId)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $timeline = self::timelineOf($read->getValue()['report'] ?? null);
+        if ($timeline === null) {
+            return self::refusal('Task run #' . $jobId . ' left no timeline for this file, so its cuts cannot be set here.');
+        }
+        $paths = $this->mediaFileRepository->findLiveFilePathsByIds([$mediaFileId])->log($this->resultHandler, __METHOD__);
+        if ($paths->isFailure()) {
+            return $paths;
+        }
+        $path = $paths->getValue()[$mediaFileId] ?? '';
+        if ($path === '') {
+            return Result::fileNotFoundFailure('The file is no longer in the library.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $options = $job->getValue()->taskOptions();
+
+        return Result::successWithArray(['path' => $path, 'timeline' => $timeline, 'options' => $options] + $declared->getValue());
+    }
+
+    /**
+     * The task and its Timeline declaration, or the refusal of a task that offers none.
+     *
+     * @return Result<array{definition: TaskDefinition, adjustment: StagedAdjustment}>
+     */
+    private function timelineTask(string $taskKey): Result
+    {
+        $definition = $this->taskRegistry->get($taskKey);
+        $declared = $definition?->stagedAdjustment();
+        if ($definition === null || $declared === null || $declared->kind !== StagedAdjustmentKind::Timeline) {
+            return self::refusal(($definition?->getLabel() ?? 'This task') . ' offers no timeline to adjust.');
+        }
+
+        return Result::successWithArray(['definition' => $definition, 'adjustment' => $declared]);
+    }
+
+    /**
+     * The timeline a report carries, or null for a report that carries none.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function timelineOf(?FileReport $report): ?array
+    {
+        $adjustment = $report === null ? [] : $report->adjustment;
+
+        return ($adjustment['kind'] ?? null) === StagedAdjustmentKind::Timeline->value && is_numeric($adjustment['duration'] ?? null) ? $adjustment : null;
+    }
+
+    /**
+     * The dialog's data the timeline and the declaration give.
+     *
+     * @param array<string, mixed> $timeline
+     * @return array<string, mixed>
+     */
+    private static function dialog(TaskDefinition $definition, StagedAdjustment $declared, string $title, array $timeline): array
+    {
+        return [
+            'title' => $title,
+            'task_label' => $definition->getLabel(),
+            'mark' => $declared->text('mark'),
+            'marks' => $declared->text('marks'),
+            'adds' => $declared->flag('adds'),
+            'keyframes' => $declared->flag('keyframes'),
+            'duration' => Cast::toFloat($timeline['duration'] ?? 0),
+            'cuts' => self::floats($timeline['cuts'] ?? []),
+            'expected' => self::floats($timeline['expected'] ?? []),
+            'windows' => self::pairs($timeline['windows'] ?? []),
+            'blacks' => self::pairs($timeline['blacks'] ?? []),
+            'chapters' => self::floats($timeline['chapters'] ?? []),
+            'season' => Cast::toInt($timeline['season'] ?? 0),
+            'parts' => array_map(Cast::toInt(...), is_array($timeline['parts'] ?? null) ? array_values($timeline['parts']) : []),
+            'episodes' => array_values(array_filter(array_map(
+                static fn(mixed $episode): ?array => is_array($episode) ? ['number' => Cast::toInt($episode['number'] ?? 0), 'title' => Cast::toString($episode['title'] ?? '')] : null,
+                is_array($timeline['episodes'] ?? null) ? array_values($timeline['episodes']) : [],
+            ))),
+        ];
+    }
+
+    /**
+     * The plan of one file, with the timeline's places as its hints so the new output keeps them.
+     *
+     * @param list<int> $cutsMs
+     * @param list<int> $episodes
+     * @param array<string, mixed> $timeline
+     * @return array<string, mixed>
+     */
+    private static function plan(int $mediaFileId, string $path, array $cutsMs, array $episodes, array $timeline): array
+    {
+        return [
+            'version' => 1,
+            'entries' => [[
+                'media_file_id' => $mediaFileId,
+                'path' => $path,
+                'cuts_ms' => array_values($cutsMs),
+                'episodes' => array_values($episodes),
+                'hints' => [
+                    'expected' => self::floats($timeline['expected'] ?? []),
+                    'windows' => self::pairs($timeline['windows'] ?? []),
+                    'blacks' => self::pairs($timeline['blacks'] ?? []),
+                    'chapters' => self::floats($timeline['chapters'] ?? []),
+                ],
+            ]],
+        ];
+    }
+
+    /** The Finished Output Apply's choice runs with. */
+    private static function finishedOutput(string $then): string
+    {
+        return $then === self::THEN_INSTALL ? FinishedOutput::Install->value : FinishedOutput::AlwaysWait->value;
+    }
+
+    /**
+     * The index of the entry the original of a stopped split is at in the trash, or null when the
+     * original is in its folder, as the Staged Files page decides it.
+     */
+    private function originalInTrash(StagedOutput $row): ?int
+    {
+        $index = SplitOriginalInTrash::archiveIndexOf($row);
+        if ($index === null) {
+            return null;
+        }
+
+        return $this->rootGuard->fileExists($row->sourcePath) === false && $this->rootGuard->fileExists($row->files[$index]->finalPath) === true ? $index : null;
+    }
+
+    /** @return list<float> */
+    private static function floats(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_map(Cast::toFloat(...), array_filter($value, is_numeric(...)))) : [];
+    }
+
+    /** @return list<array{float, float}> */
+    private static function pairs(mixed $value): array
+    {
+        $pairs = [];
+        foreach (is_array($value) ? $value : [] as $pair) {
+            if (is_array($pair) && is_numeric($pair[0] ?? null) && is_numeric($pair[1] ?? null)) {
+                $pairs[] = [Cast::toFloat($pair[0]), Cast::toFloat($pair[1])];
+            }
+        }
+
+        return $pairs;
+    }
+
+    /** @return Result<never> */
+    private static function refusal(string $message): Result
+    {
+        return Result::invalidArgumentFailure($message, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+    }
+}

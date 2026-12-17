@@ -199,7 +199,7 @@ enum SettingsPage: string
                 'tasks.file_use.playback_enabled',
                 'tasks.default_skip_processed',
                 'tasks.default_rename_in_media_manager',
-                'tasks.default_auto_accept',
+                'tasks.default_finished_output',
                 'tasks.default_delay_seconds',
                 'tasks.default_file_time_limit_seconds',
                 'tasks.default_run_time_limit_seconds',

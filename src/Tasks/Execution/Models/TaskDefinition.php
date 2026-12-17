@@ -11,6 +11,8 @@ use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Library\TitleTags\TitleTagRunEffect;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\TaskCategories;
@@ -182,6 +184,7 @@ class TaskDefinition
         private readonly ?string $providerType = null,
         private readonly ?TaskEffect $systemEffect = null,
         private readonly ?ConnectionChange $mediaServerChange = null,
+        private readonly ?StagedAdjustment $stagedAdjustment = null,
     ) {
         $this->requiredTools = array_values(array_filter(
             $requiredTools,
@@ -500,11 +503,31 @@ class TaskDefinition
 
     /**
      * Whether this task can hold its output in Staged Files instead of installing it, which
-     * is what the `auto_accept` master option decides per run.
+     * is what the `finished_output` master option decides per run.
      */
     public function stagesOutput(): bool
     {
         return $this->stagesOutput;
+    }
+
+    /**
+     * The adjustment this task's staged output offers, as its #[Task] attribute declares it, or
+     * null for a task that stages nothing. A task that stages output and declares none offers
+     * None, which StagedAdjustmentDeclarationTest keeps from happening to a built-in task.
+     */
+    public function stagedAdjustment(): ?StagedAdjustment
+    {
+        if (!$this->stagesOutput) {
+            return null;
+        }
+
+        return $this->stagedAdjustment ?? new StagedAdjustment(StagedAdjustmentKind::None);
+    }
+
+    /** Whether this task's own #[Task] attribute names the adjustment its staged output offers. */
+    public function declaresStagedAdjustment(): bool
+    {
+        return $this->stagedAdjustment !== null;
     }
 
     /**
@@ -568,7 +591,7 @@ class TaskDefinition
      * task that touches the broadcaster; every other one has zero references. Verify that
      * still holds before widening this rule.
      *
-     * `auto_accept` is hidden from every task that does not declare `stagesOutput`, because
+     * `finished_output` is hidden from every task that does not declare `stagesOutput`, because
      * only such a task reads it. `update_version_tag` is hidden from a task that never
      * mutates a file, and `remove_temp_tracks` from every task outside
      * {@see MasterOptions::TEMP_TRACK_TASKS}, so the panel and the API list only what the
@@ -584,7 +607,7 @@ class TaskDefinition
 
         $derived = $this->mutatesFiles() ? [] : ['ask_connections_to_rescan', 'rename_in_media_manager', 'update_version_tag'];
         if (!$this->stagesOutput()) {
-            $derived[] = 'auto_accept';
+            $derived[] = FinishedOutput::OPTION;
         }
         if (!in_array($this->className, MasterOptions::TEMP_TRACK_TASKS, true)) {
             $derived[] = 'remove_temp_tracks';
@@ -1033,6 +1056,7 @@ class TaskDefinition
             'requires_plan'                 => $this->requiresPlan,
             'writes_files'                  => $this->writesFiles,
             'stages_output'                 => $this->stagesOutput,
+            'staged_adjustment'             => $this->stagedAdjustment()?->toArray(),
             'task_picker_eligible'          => $this->isTaskPickerEligible(),
             'targets_table_view'            => $this->targetsTableView,
             'fixed_target'                  => $this->fixedTarget,

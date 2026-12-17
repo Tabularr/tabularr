@@ -6,6 +6,7 @@ namespace App\Web\Services;
 
 use App\Config\Config;
 use App\Core\Utils\Cast;
+use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRoute;
@@ -13,15 +14,13 @@ use App\Tasks\User\Convert\EditTracks;
 
 /**
  * What the sentence beside Apply in Edit Subtitles and Edit Tracks says waits in Staged Files.
- * The sentence shows while the Auto-accept Output setting is off.
+ * The sentence shows while the Finished Output setting is Always Wait.
  *
  * Neither dialog sends the option or offers a preset that holds it, so the setting decides the
  * run. Edit Tracks changes an MKV's languages, titles, and flags in place and stages nothing.
  */
 final readonly class StagedOutputNote
 {
-    private const string SETTING = 'tasks.default_auto_accept';
-
     /** The one container whose labels are changed in place. Any other video gets a new file. */
     private const string EDITED_IN_PLACE = 'mkv';
 
@@ -33,14 +32,15 @@ final readonly class StagedOutputNote
     /** Whether a task's new file waits in Staged Files. */
     public function isOn(): bool
     {
-        return !$this->config->settingBool(self::SETTING);
+        return FinishedOutput::fromStored($this->config->settingString(FinishedOutput::SETTING)) === FinishedOutput::AlwaysWait;
     }
 
     /**
      * Whether a run of this task that a dialog launches with no preset and no option of its own
-     * keeps its new file in Staged Files: the task stages its output, and neither its own default
-     * nor, where it declares none, the Auto-accept Output setting accepts it, because a task's
-     * declared default comes after the setting in the order run options resolve in.
+     * keeps its new file in Staged Files: the task stages its output, and its own default or,
+     * where it declares none, the Finished Output setting is Always Wait, because a task's
+     * declared default comes after the setting in the order run options resolve in. Wait When
+     * Unsure holds only the output a task is unsure of, which no dialog knows before the run.
      */
     public function holdsOutputOf(string $taskKey): bool
     {
@@ -48,9 +48,10 @@ final readonly class StagedOutputNote
         if ($definition?->stagesOutput() !== true) {
             return false;
         }
-        $declared = $definition->getDefaultOptions()['auto_accept'] ?? null;
+        $declared = $definition->getDefaultOptions()[FinishedOutput::OPTION] ?? null;
+        $value = FinishedOutput::fromStored($declared ?? $this->config->settingString(FinishedOutput::SETTING));
 
-        return !($declared === null ? $this->config->settingBool(self::SETTING) : Cast::toBool($declared));
+        return $value === FinishedOutput::AlwaysWait;
     }
 
     /**

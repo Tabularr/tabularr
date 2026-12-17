@@ -11,7 +11,7 @@ covers:
   - setting:tasks.default_check_file_use
   - setting:tasks.default_skip_processed
   - setting:tasks.default_rename_in_media_manager
-  - setting:tasks.default_auto_accept
+  - setting:tasks.default_finished_output
   - setting:tasks.default_delay_seconds
   - setting:tasks.default_file_time_limit_seconds
   - setting:tasks.default_run_time_limit_seconds
@@ -49,14 +49,14 @@ Come here to change how every task runs at once: which files it skips, where it 
 
 ## Default Run Options
 
-These are the defaults a run starts with. A task with its own default keeps it whatever the setting says, and every other task follows the setting. The list under {setting:tasks.default_check_file_use}, {setting:tasks.default_skip_processed}, and {setting:tasks.default_auto_accept} shows every task that has the option, the value it runs with, and whether the switch or the task sets it, and the line above the list says how many tasks follow the switch and what the switch is set to.
+These are the defaults a run starts with. A task with its own default keeps it whatever the setting says, and every other task follows the setting. The list under {setting:tasks.default_check_file_use}, {setting:tasks.default_skip_processed}, and {setting:tasks.default_finished_output} shows every task that has the option, the value it runs with, and whether the setting or the task sets it, and the line above the list says how many tasks follow the setting and what the setting is set to.
 
 | Setting | What it does |
 |---|---|
 | {setting:tasks.default_check_file_use} | A file still being written, encoded, or played is skipped and picked up by a later run, using the checks under *File Use Checks*. On unless you turn it off. |
 | {setting:tasks.default_skip_processed} | A file the task already processed is skipped. A file that failed, or whose new version you rejected, is tried again. On unless you turn it off. |
 | {setting:tasks.default_rename_in_media_manager} | After the rescan, the files a task changed are renamed to the names Sonarr or Radarr choose. The renaming happens only when *Ask Connections to Rescan* is on for the run. |
-| {setting:tasks.default_auto_accept} | A verified new file replaces the original at once. When this setting is off, the new file waits in [Staged Files](../tasks/staged-files.md) for you to accept or reject it. |
+| {setting:tasks.default_finished_output} | What happens to a verified new file. *Install*, the default, puts it in place of the original at once. *Always Wait* keeps it in [Staged Files](../tasks/staged-files.md) until you accept or reject it, and *Wait When Unsure* keeps only a new file the task is unsure of. *Install* is the default because a new file that waits takes its disk space a second time, and a scheduled run whose files wait installs nothing until you come back. {task:0dd0c39e} and {task:5819ec84} start at *Always Wait* whatever this setting says. |
 | {setting:tasks.default_delay_seconds} | A pause between files, to spare a busy machine. The default is 0 seconds, and the field takes 0 to 3,600. Advanced. |
 | {setting:tasks.default_file_time_limit_seconds} | Work on a file still going after this long is stopped, and the run moves on to the next file. 0 means no limit, and the field then reads *No Limit*. The default is 3,600 seconds, and the field takes 0 to 604,800. Advanced. |
 | {setting:tasks.default_run_time_limit_seconds} | A run still going after this long stops, and the files it didn't reach wait for the next run. 0, the default, means no limit, and the field then reads *No Limit*. Advanced. |

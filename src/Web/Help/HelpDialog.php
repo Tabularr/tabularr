@@ -88,6 +88,7 @@ enum HelpDialog: string
     case StylePresetBuilder = 'style-preset-builder';
     case TagAppearance = 'tag-appearance';
     case TagEditor = 'tag-editor';
+    case TimelineAdjust = 'timeline-adjust';
     case TagGroup = 'tag-group';
     case TagPolicy = 'tag-policy';
     case TagRule = 'tag-rule';
@@ -220,6 +221,7 @@ enum HelpDialog: string
             self::TagTitles => 'Tag Titles',
             self::TagWorkspace => 'Workspace',
             self::TaskLog => 'Task Log',
+            self::TimelineAdjust => 'Adjust Cuts',
             self::TaskMonitor => 'Task Monitor',
             self::TaskPreset => 'Task Preset',
             self::TitleTagsError => 'Title Tags',

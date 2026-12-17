@@ -977,7 +977,10 @@ class BatchItemProcessor
     /** The run's lazily loaded staging skips. */
     private function stagingSkipSet(): StagingSkipSet
     {
-        return $this->stagingSkipSet ??= $this->stagingSkips->forTask($this->taskRunHistory->currentTaskKey());
+        return $this->stagingSkipSet ??= $this->stagingSkips->forTask(
+            $this->taskRunHistory->currentTaskKey(),
+            $this->runOptions->getReplacedStagedIds(),
+        );
     }
 
     /**
@@ -1319,6 +1322,8 @@ class BatchItemProcessor
                 $this->jobId,
                 $this->taskRunHistory->currentTaskKey(),
             );
+        } elseif ($outcome->changed && $this->runOptions->getReplacedStagedIds() !== []) {
+            $outcome = $this->stagedOutputHolder->replacedByInstall($outcome, $originalMediaFileId, $this->taskRunHistory->currentTaskKey());
         }
         $status = $outcome->resolution->value;
         $reportJson = $this->withRowSubject($taskRunFile, $outcome->report)?->toJson();

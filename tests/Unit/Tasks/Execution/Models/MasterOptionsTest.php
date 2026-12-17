@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Execution\Models;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\Models\MasterOptions;
 use PHPUnit\Framework\TestCase;
 
@@ -23,7 +24,7 @@ final class MasterOptionsTest extends TestCase
     {
         // The master keys, in schema order (also the order baselineFor()'s match arms follow).
         self::assertSame([
-            'dry_run', 'log_reasoning', 'auto_accept', 'skip_processed', 'check_file_use', 'file_source', 'delay_seconds',
+            'dry_run', 'log_reasoning', 'finished_output', 'skip_processed', 'check_file_use', 'file_source', 'delay_seconds',
             'file_time_limit_seconds', 'run_time_limit_seconds', 'include_extensions', 'exclude_extensions', 'include_filenames',
             'exclude_filenames', 'include_paths', 'exclude_paths', 'required_title_tags',
             'excluded_title_tags', 'required_title_tag_mode', 'remove_temp_tracks', 'update_version_tag',
@@ -49,7 +50,7 @@ final class MasterOptionsTest extends TestCase
     public function testOnlyAutoAcceptSkipProcessedAndCheckFileUseStayOutOfTheFold(): void
     {
         // Run options shows these three and folds the rest. The run mode and the filters are
-        // placed elsewhere in the panel, so neither folds. Auto-accept shows only on a task
+        // placed elsewhere in the panel, so neither folds. Finished Output shows only on a task
         // that can stage, where it decides whether the run installs anything at all.
         $unfolded = [];
         foreach (MasterOptions::SCHEMA as $field) {
@@ -61,7 +62,7 @@ final class MasterOptionsTest extends TestCase
             }
         }
 
-        self::assertSame(['auto_accept', 'skip_processed', 'check_file_use'], $unfolded);
+        self::assertSame(['finished_output', 'skip_processed', 'check_file_use'], $unfolded);
     }
 
     /** The option deletes what a task extracted and touches no folder, so its name says files. */
@@ -149,12 +150,12 @@ final class MasterOptionsTest extends TestCase
             'required_title_tag_mode' => ['getRequiredTitleTagMode', 'all'],
             'remove_temp_tracks' => ['isRemoveTempTracks', true], 'update_version_tag' => ['isUpdateVersionTag', false],
             'ask_connections_to_rescan' => ['isAskConnectionsToRescan', true], 'rename_in_media_manager' => ['isRenameInMediaManager', true],
-            'auto_accept' => ['isAutoAccept', true], 'write_log_file' => ['isWriteLogFile', false],
+            'finished_output' => ['getFinishedOutputValue', FinishedOutput::WaitWhenUnsure->value], 'write_log_file' => ['isWriteLogFile', false],
         ];
         $expected = [];
         foreach ($values as $key => [$getter, $value]) {
             $options->method($getter)->willReturn($value);
-            $expected[$key] = $value;
+            $expected[$key] = $value instanceof FinishedOutput ? $value->value : $value;
         }
         $resolved = MasterOptions::resolveDefaults([], $options);
         self::assertCount(23, $resolved);

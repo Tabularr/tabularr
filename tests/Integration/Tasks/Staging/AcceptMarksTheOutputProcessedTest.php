@@ -30,7 +30,7 @@ use Tests\Support\Web\ControllerDatabaseTest;
 /**
  * A replacement that a person accepts in Staged Files is marked as processed for the task that
  * made it, on the file that the accept put in the library, when that task declares
- * `outputIsProcessed`, as a live run with Auto-accept Output on marks it. Otherwise the next run
+ * `outputIsProcessed`, as a live run with Finished Output set to Install marks it. Otherwise the next run
  * of Remux takes its own accepted output for a new file and remuxes it again.
  */
 final class AcceptMarksTheOutputProcessedTest extends ControllerDatabaseTest

@@ -57,8 +57,11 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Facts\LiveFileQuery;
 use App\Tasks\Staging\StagedDecisionReport;
 use App\Tasks\Staging\StagedFile;
@@ -90,7 +93,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
         'include_extensions'              => ['@video'],
         // The parts leave the library once the joined file is in, so it waits in Staged Files
         // unless the run says otherwise.
-        'auto_accept'               => false,
+        FinishedOutput::OPTION               => 'always-wait',
         // The file Radarr, Sonarr, or a media server listed is gone after a join.
         'ask_connections_to_rescan' => true,
     ],
@@ -98,8 +101,9 @@ use App\Tasks\Staging\StagedOutputInstaller;
     leavesDiscTreesWhole : true,
     requiredTools        : [ExternalTool::MkvMerge, ExternalTool::MkvExtract, ExternalTool::MkvPropEdit, ExternalTool::Ffprobe, ExternalTool::MediaInfo],
     stagesOutput         : true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     notice               : [
-        'message' => 'A join always waits in Staged Files for review, even when Auto-accept Output is on, when mkvmerge warned about it, when it left out an audio or subtitle track, or when its parts differ in an audio or subtitle language.',
+        'message' => 'A join waits in Staged Files for review, whatever Finished Output says, when mkvmerge warned about it, when it left out an audio or subtitle track, or when its parts differ in an audio or subtitle language.',
         'type' => 'info',
     ],
     movesFiles: true,
@@ -390,7 +394,7 @@ class JoinVideoParts extends AbstractBatchProcessor
                 ->withReport(self::waiting($report)->withDetail(FileReportDetail::text($reason)))->needingALook($reason));
         }
         if ($taskRunFile->holdsOutput()) {
-            $this->logger->info('Join completed. Auto-accept is off, so the joined file waits in Staged Files.');
+            $this->logger->info('Join completed. Finished Output is Always Wait, so the joined file waits in Staged Files.');
 
             return Result::successWithObject(ProcessOutcome::staged(...$files)->withReport(self::waiting($report)));
         }

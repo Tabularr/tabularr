@@ -18,7 +18,7 @@ use App\Web\Presenters\ViewEscape;
  * @var TaskOptionValues $optionValues
  */
 ?>
-<details class="reference-disclosure settings-row-extra" data-task-default="<?= ViewEscape::escape($taskDefaultKey) ?>">
+<details class="reference-disclosure settings-row-extra" data-task-default="<?= ViewEscape::escape($taskDefaultKey) ?>" data-dark-values="<?= ViewEscape::escape($optionValues->darkValues()) ?>">
     <summary>Each Task's Value (<?= ViewEscape::escape(CountFormatter::format(count($optionValues->tasks))) ?>)</summary>
     <table class="data-table data-table--sm data-table--flush">
         <thead>
@@ -32,8 +32,8 @@ use App\Web\Presenters\ViewEscape;
         <?php foreach ($optionValues->tasks as $task): ?>
             <tr data-task-key="<?= ViewEscape::escape($task->key) ?>"<?= $task->followsSwitch ? ' data-follows-switch' : '' ?>>
                 <th scope="row" class="data-table__fill"<?= ValueTitle::attribute($task->label) ?>><?= ViewEscape::escape($task->label) ?></th>
-                <td class="data-table__fit"><?= StateDot::html($task->on ? StateDotTone::Live : StateDotTone::Muted) ?> <span data-task-option-value><?= $task->on ? 'On' : 'Off' ?></span></td>
-                <td class="data-table__fit"><?= $task->followsSwitch ? 'This switch' : 'The task' ?></td>
+                <td class="data-table__fit"><?= StateDot::html($task->on ? StateDotTone::Live : StateDotTone::Muted) ?> <span data-task-option-value><?= ViewEscape::escape($task->shown()) ?></span></td>
+                <td class="data-table__fit"><?= ViewEscape::escape($task->followsSwitch ? 'This ' . $optionValues->control() : 'The task') ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

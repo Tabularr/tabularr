@@ -665,7 +665,7 @@ final class FixPreviewTest extends TestCase
         $staged = $work . '/staged.srt';
 
         $runOptions = new RunOptions([]);
-        $runOptions->setScriptDefaults(['auto_accept' => false]);
+        $runOptions->setScriptDefaults(['finished_output' => 'always-wait']);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($runOptions);
         $config->method('getTrashDir')->willReturn($work . '/trash');

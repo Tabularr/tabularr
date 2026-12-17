@@ -28,13 +28,13 @@ The task removes every audio track whose language is outside *Audio Languages to
 1. It reads the file's audio tracks from MediaInfo, from the library or from the file itself.
 2. It marks a track for removal when its language is not in *Audio Languages to Keep*. A track with no language, or tagged `und`, stays unless *Remove Undetermined Audio* is on.
 3. A file with nothing to remove is left as it was. It skips a file that is not an MKV, MP4, M4V, or MOV, and a file that would lose every audio track.
-4. It rewrites the file without those tracks: an MKV with mkvmerge, an MP4, M4V, or MOV with FFmpeg, each in its own container. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.
+4. It rewrites the file without those tracks: an MKV with mkvmerge, an MP4, M4V, or MOV with FFmpeg, each in its own container. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
 The task monitor reports "Removed 1 audio track", with a tag for each track that went, named by its language.
 
 ### Undo
 
-With *Auto-accept Output* off, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
 
 Once installed, the old file is in [the trash](/manual/tasks/trash) with every track it had. Its [File History](/manual/tasks/file-history) shows the removal between the two versions, and *Restore* on the old version puts it back.
 

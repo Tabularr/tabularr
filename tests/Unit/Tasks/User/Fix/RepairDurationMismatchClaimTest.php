@@ -26,6 +26,7 @@ use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\TrackLabels;
+use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Jobs\TaskQueueRepository;
@@ -189,7 +190,7 @@ final class RepairDurationMismatchClaimTest extends TestCase
         $options->method('isDryRun')->willReturn($dryRun);
         // A remux and a trim run in one item only when the remux installs, so the output is
         // not held for Staged Files.
-        $options->method('isAutoAccept')->willReturn(true);
+        $options->method('getFinishedOutputValue')->willReturn(FinishedOutput::Install->value);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($options);
         $config->method('settingInt')->willReturn(0);

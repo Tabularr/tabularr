@@ -30,6 +30,13 @@ final readonly class TaskJob
     public const string WATCHED_FILES_OPTION = 'watched_files';
 
     /**
+     * The staged outputs a run replaces, by `staged_outputs.id`, which Run Again with Other Options
+     * and Adjust Cuts name through {@see \App\Tasks\Staging\StagedRerun}. It is engine plumbing that
+     * lands on the job past the option sanitizer, and a retry or a repeat of the run leaves it out.
+     */
+    public const string REPLACES_STAGED_OPTION = 'replaces_staged';
+
+    /**
      * The option that holds the names of the libraries a schedule's scan left out, because
      * their first scan has not started. It is engine plumbing, as `scan_gates` is, and the scan
      * names them in its task log.
@@ -328,6 +335,22 @@ final readonly class TaskJob
     }
 
     /**
+     * The staged outputs a run replaces, from its options, as ids above zero.
+     *
+     * @param array<array-key, mixed> $options
+     * @return list<int>
+     */
+    public static function replacedStagedIdsOf(array $options): array
+    {
+        $ids = $options[self::REPLACES_STAGED_OPTION] ?? [];
+        if (!is_array($ids)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(array_map(Cast::toInt(...), $ids), static fn(int $id): bool => $id > 0)));
+    }
+
+    /**
      * The names of the libraries a schedule's scan left out, from a run's options, as non-empty
      * strings.
      *
@@ -457,7 +480,7 @@ final readonly class TaskJob
     public function taskOptions(): array
     {
         $options = $this->options;
-        unset($options['run_all'], $options['scan_gates'], $options[self::WATCHED_FILES_OPTION], $options[self::LEFT_OUT_LIBRARIES_OPTION], $options[self::FEED_ITEM_IDS_OPTION], $options[self::DECIDED_TITLES_OPTION]);
+        unset($options['run_all'], $options['scan_gates'], $options[self::REPLACES_STAGED_OPTION], $options[self::WATCHED_FILES_OPTION], $options[self::LEFT_OUT_LIBRARIES_OPTION], $options[self::FEED_ITEM_IDS_OPTION], $options[self::DECIDED_TITLES_OPTION]);
 
         return $options;
     }

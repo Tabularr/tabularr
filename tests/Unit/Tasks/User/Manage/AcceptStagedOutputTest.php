@@ -53,7 +53,7 @@ use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Accept installs a staged split or replacement the way a live run with auto-accept would,
+ * Accept installs a staged split or replacement the way a live run with Finished Output set to Install would,
  * writes the processed row a replacement's live run would have, and refuses an original
  * that changed after its output was staged.
  */

@@ -84,7 +84,7 @@ Under its rows, *Label* lists the number, start time, and text of each cue of th
 
 The options of *Clean* and *Fix* are those of their tasks, and the result updates as you change one, while the options panel stays scrolled where it was. An option under a master switch, such as *Merge Fast Cues* under *Merge and Split Cues*, is folded away while its master switch is off, and so is *More Options* when every option in it is, as for *Clean* while *Advertisements* is off. A button that would do nothing is turned off, with the reason when you point at it: *Apply* while no checked subtitle would change, as for a subtitle that needs no cleaning, and a chip whose kind of cue has none to show.
 
-With {setting:tasks.default_auto_accept} off, a note beside *Apply* says each new file will wait in [Staged Files](/manual/tasks/staged-files). An action that writes no new file, such as a *Label* change in an MKV, takes effect at once.
+With {setting:tasks.default_finished_output} at *Always Wait*, a note beside *Apply* says each new file will wait in [Staged Files](/manual/tasks/staged-files). An action that writes no new file, such as a *Label* change in an MKV, takes effect at once.
 
 ### Watch the result
 
