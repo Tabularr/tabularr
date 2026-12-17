@@ -43,6 +43,7 @@ final class RemoveEmptyTitleFoldersTest extends TestCase
         $this->folder('/tv/Carnivale (2003)/Season 01');
         $this->file('/tv/Carnivale (2003)/Thumbs.db');
         $this->file('/tv/Carnivale (2003)/Season 01/.DS_Store');
+        $this->file('/tv/Carnivale (2003)/Season 01/._Carnivale (2003) - S01E01.mkv');
         $this->file('/tv/Carnivale (2003)/@eaDir/poster.jpg@SynoEAStream');
         $this->file('/tv/Firefly (2002)/Season 01/Firefly (2002) - S01E01.mkv');
         $this->folder('/tv/Firefly (2002)/Season 02');
