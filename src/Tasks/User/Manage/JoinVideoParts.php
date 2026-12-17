@@ -106,6 +106,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
     stagesOutput         : true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::ChooseItems, [
         'label' => 'Choose Parts', 'item' => 'part', 'items' => 'parts', 'orders' => true,
+        'kept' => 'Joined when you apply', 'left' => 'Left out when you apply, so it stays in the folder',
     ]),
     planClass            : ChosenItemsPlan::class,
     notice               : [

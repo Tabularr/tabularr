@@ -3,7 +3,9 @@
  * removal and Choose Parts on a staged join, in Staged Files.
  *
  * The dialog lists the items the task chose for the file, each as the task left it with the line
- * that says why, so it opens on what the task did and changes nothing for the person. A checked
+ * that says why, so it opens on what the task did and changes nothing for the person. An item
+ * whose box the person changed says what Apply does with it instead, such as Kept when you apply,
+ * and gets the task's line back once its box is set back. A checked
  * item is kept, and a task that declares an order also takes the list's order, which the arrows
  * change. Apply runs the task again on the original with the person's choice, and the choice
  * beside it says whether the new output waits in Staged Files or is installed at once, which the
@@ -24,7 +26,7 @@ const THEN_KEY = "tabularr.choose-items.then";
 /**
  * @typedef {{id: string, label: string, detail: string, kept: boolean, fixed?: boolean}} ChosenItem
  * @typedef {{staged_id: number, title: string, task_label: string, item: string, items_name: string, orders: boolean,
- *     file_name: string, items: ChosenItem[], keeping_all_is_original?: boolean}} ItemsData
+ *     file_name: string, items: ChosenItem[], keeping_all_is_original?: boolean, kept_line: string, left_line: string}} ItemsData
  */
 
 /** @type {{data: ItemsData|null, items: ChosenItem[], applying: boolean, opener: HTMLElement|null}} */
@@ -104,6 +106,7 @@ function draw() {
         return;
     }
     const last = dialog.items.length - 1;
+    const asTheTaskLeftIt = new Map(data.items.map((item) => [item.id, item.kept]));
     const rows = dialog.items.map((item, index) => {
         const name = escapeHtml(item.label);
         // A fixed item stays where it is, so nothing moves past it either.
@@ -115,23 +118,28 @@ function draw() {
                 + `<button type="button" class="btn btn--sm btn--icon" data-action="items.move" data-index="${index}" data-step="1"${downBlocked ? " disabled" : ""} aria-label="Move ${name} down">${iconHtml("move-down")}</button>`
                 + "</span>"
             : "";
+        // An item whose box the person changed says what Apply does with it, not why the task chose otherwise.
+        const detail = asTheTaskLeftIt.get(item.id) === item.kept ? item.detail : (item.kept ? data.kept_line : data.left_line);
         return `<li class="cia-item${item.kept ? "" : " is-left-out"}">`
             + `<label class="cia-keep"><input type="checkbox" data-cia-index="${index}"${item.kept ? " checked" : ""}${item.fixed === true ? " disabled" : ""} aria-label="Keep ${name}"></label>`
-            + `<span class="cia-text"><span class="cia-label">${nameHtml(item.label)}</span>${item.detail === "" ? "" : `<span class="cia-detail">${escapeHtml(item.detail)}</span>`}</span>`
+            + `<span class="cia-text"><span class="cia-label">${nameHtml(item.label)}</span>${detail === "" ? "" : `<span class="cia-detail">${escapeHtml(detail)}</span>`}</span>`
             + arrows + "</li>";
     }).join("");
     body.innerHTML = `<p class="tla-file">${nameHtml(data.file_name)}</p>`
         + `<p class="cia-lead">Each checked ${escapeHtml(data.item)} is kept${data.orders ? ", in the order of this list" : ""}. ${escapeHtml(data.task_label)} runs again with your choice.</p>`
         + `<ul class="cia-list">${rows}</ul>`;
     const then = rememberedThen();
-    const reason = unchanged() ? `Change a ${data.item} to run ${data.task_label} again.`
-        : keepsWhatWasLeftOut() ? `Keeping every ${data.item} leaves the original as it is, so reject the output instead.` : "";
+    // Asking for a change is a hint, because a dialog that opens on what the task did is in no
+    // trouble, while a choice Apply refuses is a problem and takes the warning color.
+    const hint = unchanged() ? `Change a ${data.item} to run ${data.task_label} again.` : "";
+    const problem = hint === "" && keepsWhatWasLeftOut() ? `Keeping every ${data.item} leaves the original as it is, so reject the output instead.` : "";
+    const reason = hint || problem;
     footer.innerHTML = "<div class=\"tla-footer\"><fieldset class=\"tla-then\"><legend>New output</legend>"
         + `<label><input type="radio" name="cia-then" value="wait"${then === "wait" ? " checked" : ""}> Wait in Staged Files</label>`
         + `<label><input type="radio" name="cia-then" value="install"${then === "install" ? " checked" : ""}> Install at Once</label></fieldset>`
         + '<span class="cia-actions"><button type="button" class="btn" data-action="items.close">Cancel</button>'
         + `<button type="button" class="btn btn--primary" data-action="items.apply"${reason !== "" || dialog.applying ? " disabled" : ""}>Apply</button></span>`
-        + `<span class="tla-problem cia-status" role="status">${escapeHtml(reason)}</span></div>`;
+        + `<span class="${problem === "" ? "cia-hint" : "tla-problem"} cia-status" role="status">${escapeHtml(reason)}</span></div>`;
 }
 
 /** @param {Event} event */

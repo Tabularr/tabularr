@@ -1537,7 +1537,7 @@ an Open Editor that names an editor Tabularr does not have, and a parameter a ki
 | Kind | Parameters | Tasks | What a person does |
 |---|---|---|---|
 | `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes` | Split Multi-Episode Files | Moves, adds, or removes marks on the original's timeline |
-| `ChooseItems` | `label`, `item`, `items`, `orders` | Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
+| `ChooseItems` | `label`, `item`, `items`, `orders`, and `kept` and `left`, the lines an item whose box the person changed shows | Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
 | `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles | Opens the editor on the original with the staging run's options |
 | `None` | `reason` | Every other stager | Run Again with Other Options only |
 

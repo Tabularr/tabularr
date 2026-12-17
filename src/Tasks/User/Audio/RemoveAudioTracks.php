@@ -42,6 +42,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     stagesOutput: true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::ChooseItems, [
         'label' => 'Keep Tracks', 'item' => 'track', 'items' => 'tracks', 'orders' => false,
+        'kept' => 'Kept when you apply', 'left' => 'Removed when you apply',
     ]),
     planClass: ChosenItemsPlan::class,
     mutatesFiles: true,

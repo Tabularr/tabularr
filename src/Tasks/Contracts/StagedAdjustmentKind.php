@@ -48,8 +48,10 @@ enum StagedAdjustmentKind: string
             // each marker lands on the first keyframe at or after it, as a stream copy cuts.
             self::Timeline => ['label' => true, 'mark' => true, 'marks' => true, 'adds' => true, 'keyframes' => true],
             // label names the button and the dialog, item and items name one of what is chosen
-            // and several, and orders says whether a person also puts the items in another order.
-            self::ChooseItems => ['label' => true, 'item' => true, 'items' => true, 'orders' => true],
+            // and several, orders says whether a person also puts the items in another order, and
+            // kept and left are the lines an item whose box the person changed shows in place of
+            // the task's own, saying what Apply does with it when it is checked and when it is not.
+            self::ChooseItems => ['label' => true, 'item' => true, 'items' => true, 'orders' => true, 'kept' => true, 'left' => true],
             // label names the button, editor names the editor it opens, one of EDITORS, and step
             // names the step of Edit Subtitles it opens on, one of STEPS.
             self::OpenEditor => ['label' => true, 'editor' => true, 'step' => false],
