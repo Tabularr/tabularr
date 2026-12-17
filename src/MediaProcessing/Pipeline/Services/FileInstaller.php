@@ -907,7 +907,7 @@ class FileInstaller
         $moved = $this->fileTransfer->move($path, $trashPath, $this->transferOptions($taskRunFile, 'trash-subtitle'))
             ->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {
-            return Result::fileSystemFailure('Could not move ' . basename($path) . ' to the trash: ' . $moved->getMessage());
+            return Result::fileSystemFailure('Could not move ' . LogText::name(basename($path)) . ' to the trash: ' . $moved->getMessage());
         }
         $taskRunFile->addTrashFile('original_subtitle', $this->trashPathProvider->toTrashRelative($trashPath), originalPath: $path);
         $this->logger->info('Moved to the trash: ' . LogText::path($path), LogCategory::forClass(self::class));

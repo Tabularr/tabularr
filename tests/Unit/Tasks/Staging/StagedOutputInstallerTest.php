@@ -265,7 +265,7 @@ final class StagedOutputInstallerTest extends TestCase
         ))->install([$beside], new TaskRunFile($this->source));
 
         self::assertTrue($result->isFailure());
-        self::assertSame('The output was not installed, and the original stays where it is. Show - S01E01-E02.en.ass changed after the output was staged. Reject the output and run the task again.', $result->getMessage());
+        self::assertSame('The output was not installed, and the original stays where it is. ' . \App\Core\Logging\LogText::name('Show - S01E01-E02.en.ass') . ' changed after the output was staged. Reject the output and run the task again.', $result->getMessage());
         self::assertSame('a styled subtitle that arrived since', file_get_contents($cover));
     }
 

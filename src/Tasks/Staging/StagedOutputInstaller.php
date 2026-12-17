@@ -200,7 +200,7 @@ class StagedOutputInstaller
         foreach ($files as $file) {
             if ($file->role === StagedFileRole::Beside && !self::nameAsStaged($file)) {
                 return Result::logicFailure(
-                    'The output was not installed, and the original stays where it is. ' . basename($file->finalPath)
+                    'The output was not installed, and the original stays where it is. ' . LogText::name(basename($file->finalPath))
                     . ' changed after the output was staged. Reject the output and run the task again.',
                 )->withCategory(LogCategory::forClass(self::class));
             }
