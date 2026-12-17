@@ -28,4 +28,17 @@ final class LanguageEvidenceTest extends TestCase
         self::assertSame($reasons, array_values(array_unique($reasons)));
         self::assertSame('too little text', LanguageEvidence::TooShort->reason());
     }
+
+    /**
+     * The tasks that set a language from a subtitle's text say why they left one for a person, so
+     * each case has its own clause, and it reads after "because".
+     */
+    public function testEachEvidenceSaysWhyALanguageIsLeftOpen(): void
+    {
+        $clauses = array_map(static fn(LanguageEvidence $evidence): string => $evidence->whyUnsure(), LanguageEvidence::cases());
+
+        self::assertSame($clauses, array_values(array_unique($clauses)));
+        self::assertSame('there is too little text to tell', LanguageEvidence::TooShort->whyUnsure());
+        self::assertSame('two languages share the lines', LanguageEvidence::Mixed->whyUnsure());
+    }
 }

@@ -5182,6 +5182,182 @@
                 }
             ]
         },
+        "3294319a": {
+            "label": "Name Tracks from MediaInfo",
+            "description": "The audio and subtitle tracks of video files are titled from what MediaInfo reads, such as English 5.1 DTS-HD MA.",
+            "notice": "",
+            "category": "edit",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Detailed MediaInfo",
+                    "tone": "muted",
+                    "title": "Waits for a file's Detailed MediaInfo before it titles the audio tracks with their format, because a fast read can give DTS for a DTS-HD Master Audio track and TrueHD for a TrueHD track with Atmos."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Convert/NameTracksFromMediaInfo.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "mkvpropedit",
+                                "setting": "tools.mkvpropedit_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "Any other file",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file with no stored media information, or one changed since it was read",
+                        "tools": [
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file MediaInfo reads no tracks from",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v"
+                ]
+            },
+            "options": [
+                {
+                    "key": "audio_title_template",
+                    "label": "Audio Track Title",
+                    "type": "text",
+                    "description": "Each audio track is titled with this text, in which {language_name} is the language, {channels} the channels such as 5.1, {codec_full} the format such as DTS-HD MA, and {properties} words such as Commentary. Leave it blank to keep the titles of audio tracks.",
+                    "default": "{language_name} {channels} {codec_full} {properties}"
+                },
+                {
+                    "key": "subtitle_title_template",
+                    "label": "Subtitle Track Title",
+                    "type": "text",
+                    "description": "Each subtitle track is titled with this text, in which {language_name} is the language, {properties} words such as SDH and Forced, and {codec} the format such as SRT or PGS. Leave it blank to keep the titles of subtitle tracks.",
+                    "default": "{language_name} {properties}"
+                },
+                {
+                    "key": "video_title_template",
+                    "label": "Video Track Title",
+                    "type": "text",
+                    "description": "Each video track is titled with this text, in which {resolution} is the resolution such as 1080p, {codec} the format such as HEVC, and {hdr} the HDR format such as Dolby Vision. It starts blank, which keeps the titles of video tracks, because a player seldom shows them.",
+                    "default": ""
+                },
+                {
+                    "key": "tracks_to_name",
+                    "label": "Tracks to Title",
+                    "type": "select",
+                    "description": "Every Track replaces each title, which loses words MediaInfo cannot read, such as the names in a commentary title. Tracks with No Title leaves every title a track already has.",
+                    "default": "every",
+                    "names": [
+                        "Tracks with No Title",
+                        "Every Track"
+                    ],
+                    "choices": [
+                        {
+                            "value": "every",
+                            "label": "Every Track"
+                        },
+                        {
+                            "value": "untitled",
+                            "label": "Tracks with No Title"
+                        }
+                    ]
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "Every track already has its title",
+                    "when": "Each track the templates title already has the title its template gives, or *Tracks to Title* is Tracks with No Title and each such track has a title."
+                }
+            ]
+        },
         "344efb6d": {
             "label": "Read Detailed MediaInfo",
             "description": "Each file that a scan read fast is read in detail, newest files first and as many at once as a library scan reads them, so the audio and video details a fast read can leave empty or wrong are set right. With no target paths, every such file in every library is read, and the run pauses while a library scan runs.",
@@ -8079,6 +8255,193 @@
                 "gone",
                 "run-time-limit",
                 "tool"
+            ]
+        },
+        "49e33208": {
+            "label": "Set File Titles from Media Titles",
+            "description": "The title stored inside each video file is set to its episode or movie title, or cleared.",
+            "notice": "",
+            "category": "edit",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Convert/SetFileTitlesFromMediaTitles.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "mkvpropedit",
+                                "setting": "tools.mkvpropedit_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "Any other file",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file with no stored media information, or one changed since it was read",
+                        "tools": [
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v"
+                ]
+            },
+            "options": [
+                {
+                    "key": "file_title",
+                    "label": "File Title",
+                    "type": "select",
+                    "description": "Episode or Movie Title writes the title Tabularr holds for the file. No Title clears the title, so a player shows the file name or its own title.",
+                    "default": "media",
+                    "names": [
+                        "Episode or Movie Title",
+                        "No Title"
+                    ],
+                    "choices": [
+                        {
+                            "value": "media",
+                            "label": "Episode or Movie Title"
+                        },
+                        {
+                            "value": "clear",
+                            "label": "No Title"
+                        }
+                    ]
+                },
+                {
+                    "key": "episode_title_form",
+                    "label": "Episode Title Form",
+                    "type": "select",
+                    "description": "Episode Title writes the episode title alone, such as Pilot. Series, Number, and Episode Title writes it as Breaking Bad - S01E01 - Pilot.",
+                    "default": "episode",
+                    "names": [
+                        "Series, Number, and Episode Title",
+                        "Episode Title"
+                    ],
+                    "folded": true,
+                    "choices": [
+                        {
+                            "value": "episode",
+                            "label": "Episode Title"
+                        },
+                        {
+                            "value": "series_number_episode",
+                            "label": "Series, Number, and Episode Title"
+                        }
+                    ]
+                },
+                {
+                    "key": "add_movie_year",
+                    "label": "Add Movie Years",
+                    "type": "checkbox",
+                    "description": "A movie title is written with its year after it, such as Heat (1995).",
+                    "default": false,
+                    "folded": true
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "The file already has this title",
+                    "when": "The title stored in the file is already the one the run writes, or the file has no title and *File Title* is No Title."
+                },
+                {
+                    "reason": "Tabularr holds no episode or movie title for this file",
+                    "when": "The library holds no episode or movie title for the file, as for a file of a music library or a folder no library covers, or a file no scan matched to an episode."
+                },
+                {
+                    "reason": "The movie title is not this file's own",
+                    "when": "The file is a film's extra, such as a trailer, or one of a disc's own files, so the film's title is not its own."
+                },
+                {
+                    "reason": "The title's {provider} match must be confirmed first",
+                    "when": "TMDB or TVDB found the title by searching its folder name, and no app, media server, NFO file, folder ID, or confirmed match names it, so the task writes no file from that guess. Confirm the match in the *Metadata Matches* dialog, which the *Edit* menu of the title's right-click menu opens, and run the task again."
+                },
+                {
+                    "reason": "Whether the title's match is confirmed could not be read",
+                    "when": "The library could not be read to learn whether the title's match is confirmed, so the task writes nothing for it. The cause is in the log."
+                }
             ]
         },
         "49f1f2b8": {
@@ -19523,6 +19886,153 @@
             "requires_one_of": [],
             "skips": []
         },
+        "de89cee9": {
+            "label": "Set Languages of Undetermined Subtitle Tracks",
+            "description": "A text subtitle track tagged undetermined is tagged with the language its text reads as.",
+            "notice": "",
+            "category": "subtitles",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Subtitles/SetLanguagesOfUndeterminedSubtitleTracks.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "mkvmerge",
+                                "setting": "tools.mkvmerge_path"
+                            },
+                            {
+                                "name": "mkvextract",
+                                "setting": "tools.mkvextract_path"
+                            },
+                            {
+                                "name": "mkvpropedit",
+                                "setting": "tools.mkvpropedit_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "Any other file",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            },
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v"
+                ]
+            },
+            "options": [
+                {
+                    "key": "languages",
+                    "label": "Languages to Set",
+                    "type": "tag-input",
+                    "description": "A track is tagged only when its text reads as one of these languages. Leave it blank to set whichever language the text reads as.",
+                    "default": []
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "remove_temp_tracks",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "No subtitle track is undetermined",
+                    "when": "Every subtitle track of the video carries a language, or the video has no subtitle track."
+                },
+                {
+                    "reason": "Every undetermined subtitle track is a picture subtitle, which has no text to read",
+                    "when": "Each undetermined subtitle track is a picture subtitle, such as PGS or VobSub, which has no text to read. Edit Tracks sets its language by hand."
+                },
+                {
+                    "reason": "Tabularr is not sure of the language of any undetermined subtitle track",
+                    "when": "Tabularr is not sure of the language of any undetermined text track, because each is too short, holds two languages, reads alike in two close languages, or holds too few words of a language it knows. The lines below the result name each track and why, and Edit Tracks sets the language by hand."
+                },
+                {
+                    "reason": "No undetermined subtitle track reads as a language in Languages to Set",
+                    "when": "Each undetermined text track reads as a language that *Languages to Set* leaves out."
+                },
+                {
+                    "reason": "The stored media information is older than the file",
+                    "when": "The video is not a Matroska file, and its stored media information was read before the file last changed, so its subtitle tracks may not be the file's."
+                }
+            ]
+        },
         "df67aee3": {
             "label": "Scan & Update",
             "description": "Files are reconciled, missing MediaInfo is filled, and every title is refreshed from the media managers, the media servers, TMDB, and TVDB. Jellyfin and Emby are read only for what changed since their last full read.",
@@ -22817,6 +23327,117 @@
                 {
                     "reason": "{skips} found, {seconds} in all, within the limit of {limit}",
                     "when": "The video has skips, and no more than *Stream Skip Limit*. The details list them as for a match."
+                }
+            ]
+        },
+        "f9075c79": {
+            "label": "Set Languages of Undetermined Subtitle Files",
+            "description": "A subtitle file whose name names no language is renamed with the language its text reads as.",
+            "notice": "",
+            "category": "subtitles",
+            "labels": [
+                {
+                    "text": "Renames",
+                    "tone": "neutral",
+                    "title": "Changes file or folder names and leaves their contents as they are."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Subtitles/SetLanguagesOfUndeterminedSubtitleFiles.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": [
+                    "srt",
+                    "ass",
+                    "ssa",
+                    "vtt"
+                ]
+            },
+            "options": [
+                {
+                    "key": "languages",
+                    "label": "Languages to Set",
+                    "type": "tag-input",
+                    "description": "A subtitle file is renamed only when its text reads as one of these languages. Leave it blank to set whichever language the text reads as.",
+                    "default": []
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "include_extensions": [
+                    "srt",
+                    "ass",
+                    "ssa",
+                    "vtt"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "The file name already names a language",
+                    "when": "The name of the subtitle file already carries a language, such as en in Show.en.srt, so the run leaves it."
+                },
+                {
+                    "reason": "Tabularr is not sure which language the text is in, because {reason}",
+                    "when": "The text is too short, holds two languages, reads alike in two close languages, or holds too few words of a language Tabularr knows, so the run writes no language and lists the file. The reason follows, and Edit Subtitles sets the language by hand."
+                },
+                {
+                    "reason": "The text reads as {language}, which is not in Languages to Set",
+                    "when": "The text reads as a language that *Languages to Set* leaves out."
+                },
+                {
+                    "reason": "A file named {name} exists",
+                    "when": "The text reads as one language, and another file in the folder already has the name the subtitle file would take. Edit Subtitles can keep both files or replace the other one."
                 }
             ]
         },

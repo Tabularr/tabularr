@@ -571,6 +571,52 @@ final class ScanProgressReporterTest extends TestCase
         }
     }
 
+    /**
+     * A first pass held for the libraries an earlier scan left unfinished names its scope, not its
+     * units, so a finished lane says what it read in a whole sentence. 704's lab scan's Radarr row
+     * read "Radarr read 7 all but the unfinished libraries, then 162 titles not yet answered."
+     */
+    public function testAFinishedLaneSaysWhatAHeldFirstPassReadInAWholeSentence(): void
+    {
+        $radarr = ScanPhases::of('radarr');
+        $reporter = $this->reporter(ScanGates::scan());
+        $reporter->sizeFill(['radarr' => 60.0]);
+        $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), $radarr], ScanPhase::mediaInfo());
+        $reporter->advanceLane($radarr, 3, 7);
+        self::assertSame('Pass 1: all but the unfinished libraries', $this->stage($reporter, 'radarr')->note, 'the running pass keeps its name');
+        $reporter->advanceLane($radarr, 7, 7);
+        $reporter->endLane($radarr);
+        $reporter->endLane(ScanPhase::mediaInfo());
+        $reporter->setParentLane($radarr, 'titles not yet answered');
+        $reporter->advanceLane($radarr, 162, 162);
+        $reporter->endLane($radarr);
+        $reporter->endConcurrentGroup();
+
+        self::assertSame('Radarr read 7 titles in every library but the unfinished ones, then 162 titles not yet answered.', $this->stage($reporter, 'radarr')->note);
+    }
+
+    /**
+     * A media server lane that ran in a process of its own says what it read on its row as soon as
+     * its summary arrives, where its row kept its last note, "Finishing up", until every lane had
+     * joined at the end of the scan.
+     */
+    public function testAMediaServerLaneSaysWhatItReadOnceItsSummaryArrives(): void
+    {
+        $jellyfin = ScanPhases::of('jellyfin');
+        $plex = ScanPhases::of('plex');
+        $reporter = $this->reporter(ScanGates::scan());
+        $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), $jellyfin, $plex], ScanPhase::mediaInfo());
+        $coordinator = (new \ReflectionClass(\App\Library\Scanner\Parallel\ParallelEnrichmentCoordinator::class))->newInstanceWithoutConstructor();
+        $coordinator->forwardEvent($reporter, $jellyfin, 'advance', 4, 4, 'finishing up');
+        $coordinator->forwardEvent($reporter, $jellyfin, 'end', 0, 0, '');
+        $coordinator->forwardEvent($reporter, $jellyfin, 'read', 4, 12, '');
+        $coordinator->forwardEvent($reporter, $plex, 'advance', 1, 4, 'titles');
+
+        $row = $this->stage($reporter, 'jellyfin');
+        self::assertSame('4 titles, 12 files', $row->figure);
+        self::assertStringNotContainsStringIgnoringCase('finishing up', $row->note);
+    }
+
     /** A pass that stopped short says how far it got, beside the pass that finished. */
     public function testAPassThatStoppedShortSaysHowFarItGot(): void
     {
