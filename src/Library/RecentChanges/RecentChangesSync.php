@@ -649,10 +649,17 @@ class RecentChangesSync
         $cursor = $cursor->withWalkedThrough(null);
 
         $overlap = SettingsRegistry::RECENT_CHANGES_OVERLAP_SECONDS;
-        $mapper = (new PathMapper($connection->pathMappings, $this->libraryRoots()))->withRefusalLog($this->resultHandler, __METHOD__);
-        $titles = ConnectionRole::forType($connection->type) === ConnectionRole::MediaServer
+        $roots = $this->libraryRoots();
+        $mapper = (new PathMapper($connection->pathMappings, $roots))->withRefusalLog($this->resultHandler, __METHOD__);
+        $isServer = ConnectionRole::forType($connection->type) === ConnectionRole::MediaServer;
+        $titles = $isServer
             ? new ChangedTitles(SettingsRegistry::RECENT_CHANGES_READ_PART_TITLES, fn(string $remote): ?string => $this->localPath($mapper, $remote)[1] ?? null)
             : null;
+        // A media server lists its changes library by library, so it is told which of its folders a
+        // library path covers, and lists no library that holds no file Tabularr reads. The check
+        // asks a mapper that logs nothing, because a folder of a library Tabularr does not read
+        // is no fault, and the read asks it of every library each time.
+        $covering = new PathMapper($connection->pathMappings, $roots);
         $page = $feed->changesSince($connection, new ConnectionChangeQuery(
             $cursor->since - $overlap,
             $cursor->state,
@@ -660,6 +667,7 @@ class RecentChangesSync
             $mayReadOn,
             $tell,
             $titles,
+            $isServer ? static fn(string $remote): bool => self::overlapsALibrary($covering, $roots, $remote) : null,
         ))
             ->log($this->resultHandler, __METHOD__);
         if ($page->isFailure()) {
@@ -1060,6 +1068,34 @@ class RecentChangesSync
         }
 
         return null;
+    }
+
+    /**
+     * Whether a folder as a service names it overlaps one of the library paths `$roots`: one of its
+     * local paths overlaps a library path, or one of a library path's paths on the service lies
+     * inside it or holds it. The second covers a path mapping that names only a folder deep inside
+     * a library of the service, which maps none of the library's own folder.
+     *
+     * @param list<string> $roots
+     */
+    private static function overlapsALibrary(PathMapper $mapper, array $roots, string $remote): bool
+    {
+        foreach ($mapper->toLocalCandidates($remote) as $local) {
+            foreach ($roots as $root) {
+                if (PathNormalizer::pathsOverlap($local, $root)) {
+                    return true;
+                }
+            }
+        }
+        foreach ($roots as $root) {
+            foreach ($mapper->toRemoteCandidates($root) as $remoteRoot) {
+                if (PathNormalizer::pathsOverlap($remoteRoot, $remote)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /** @return list<string> */

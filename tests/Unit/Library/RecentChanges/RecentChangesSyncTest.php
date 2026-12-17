@@ -2090,6 +2090,36 @@ final class RecentChangesSyncTest extends TestCase
         self::assertSame(['series-9'], $read->titleItemIds['/lib/Held Show'] ?? [], 'the held title keeps its own id for the scan\'s pass');
     }
 
+    /**
+     * A media server's read tells the feed which of the server's folders a library path covers,
+     * so Plex lists only those sections. A folder counts when one of its local paths overlaps a
+     * library path, and when a library path's path on the server lies inside it, because a path
+     * mapping that names only a folder deep inside a server's library maps none of the library's
+     * own folder. A media manager's read lists no libraries, so it is told nothing.
+     */
+    public function testAMediaServersReadTellsTheFeedWhichFoldersALibraryPathCovers(): void
+    {
+        $this->libraryPaths = ['/lib/Kids', '/tv'];
+        $this->connections = [new Connection('plex_main', 'Plex', 'plex', true, '127.0.0.1', 32400, false, '', 'key-for-a-test', '', [
+            ['remote' => '/srv/movies/Kids', 'local' => '/lib/Kids'],
+        ]), self::connection('sonarr_main', 'sonarr')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $this->storeCursor(self::NOW - 900, []);
+
+        $this->sync()->run(self::NOW);
+
+        self::assertCount(2, $this->queries);
+        $reads = $this->queries[0]->readsFolder;
+        self::assertNotNull($reads);
+        self::assertTrue($reads('/srv/movies'), 'the library path covers a part of this folder');
+        self::assertTrue($reads('/srv/movies/Kids'));
+        self::assertTrue($reads('/srv/movies/Kids/Cartoons'));
+        self::assertTrue($reads('/tv/Anime'), 'a folder no mapping names is read as it is');
+        self::assertFalse($reads('/srv/movies2'));
+        self::assertFalse($reads('/srv/music'));
+        self::assertNull($this->queries[1]->readsFolder);
+    }
+
     /** The runtime database refuses every write of a cursor from here on, as a read-only file does. */
     private function refuseCursorWrites(): void
     {
