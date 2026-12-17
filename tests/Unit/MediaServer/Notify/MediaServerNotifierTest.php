@@ -2353,22 +2353,8 @@ final class MediaServerNotifierTest extends TestCase
         self::assertCount(1, array_filter($this->spyLogger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'more than 25 folders')));
     }
 
-    private function folderTimesSpy(bool $refuse = false): \App\Core\Files\FolderTimes
+    private function folderTimesSpy(bool $refuse = false): \Tests\Support\Files\RecordingFolderTimes
     {
-        return new class ($refuse) extends \App\Core\Files\FolderTimes {
-            /** @var list<string> */
-            public array $set = [];
-
-            public function __construct(private readonly bool $refuse) {}
-
-            public function setToNow(string $folder): Result
-            {
-                $this->set[] = $folder;
-
-                return $this->refuse
-                    ? Result::fileSystemFailure('The modified time of ' . $folder . ' was not set, because the folder did not allow it.', LogLevel::Warning)
-                    : Result::successWithInt(1);
-            }
-        };
+        return new \Tests\Support\Files\RecordingFolderTimes($refuse);
     }
 }
