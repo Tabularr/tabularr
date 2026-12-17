@@ -97,9 +97,12 @@ A subtitle source is one of two kinds, and every layer names it by one key,
   refuses an entry whose fingerprint changed since, with "{file} changed after Edit Subtitles
   read it, so it was left as it is. Open it in Edit Subtitles again" in the file's report,
   because the user approved a result that no longer applies. Edit Subtitle Files, Clean
-  Subtitle Files, and Fix Subtitle Files say it in the run's closing line too, which the toast
-  shows, and compare the fingerprint again once they hold the file, in place of the two-minute
-  wait for a recently written file, as FILE_USE.md "A plan from Edit Subtitles" says. The fingerprint
+  Subtitle Files, and Fix Subtitle Files say it in the run's closing line too, through
+  `ChangedFilesNote`, and compare the fingerprint again once they hold the file, in place of the
+  two-minute wait for a recently written file, as FILE_USE.md "A plan from Edit Subtitles" says.
+  Once such a run the dialog started has ended, `GET /ui/subtitles/changed` answers the same
+  sentence from the run's file list, which `SubtitleChangedFiles` reads, and the dialog shows it
+  in a warning toast. The fingerprint
   is checked first, so a changed file gets that reason even when its entry also carries
   Keep or Remove choices a task other than Clean Subtitle Files refuses.
 - An embedded track is numbered by its stream order, as mkvmerge and MKVToolNix number it,

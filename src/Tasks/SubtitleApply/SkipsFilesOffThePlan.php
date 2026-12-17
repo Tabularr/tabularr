@@ -19,7 +19,8 @@ use App\Tasks\Batch\Results\TaskSkip;
  * {@see PlanRefusal}, and {@see planSkip()} turns it into the file's result. A file that changed
  * since the dialog read it is named in its row, and a task that implements
  * {@see \App\Tasks\Batch\Contracts\ClosingNoteInterface} names it in the run's closing line too,
- * which the toast shows, with {@see changedFilesNote()}.
+ * with {@see changedFilesNote()}. Edit Subtitles reads the rows once the run ends and says the
+ * same in a toast.
  */
 trait SkipsFilesOffThePlan
 {

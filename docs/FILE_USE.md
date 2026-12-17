@@ -185,8 +185,8 @@ the probe leaves those files to the task. The task writes a file only while its 
 modified time are what the dialog read, asked before it reads the file and again once it holds
 it, so a write since the person looked at the file fails the comparison where the wait would
 only have guessed at it. A person who saves twice within a minute has the second edit written,
-and a file another program changed is left as it is, with a row and a closing line that name it
-and say to open it in Edit Subtitles again. Every other run, and every file the plan does not
+and a file another program changed is left as it is, with a row, a closing line, and a toast in
+Edit Subtitles that name it and say to open it in Edit Subtitles again. Every other run, and every file the plan does not
 name, keeps the wait. The next job's `initializeFromJob()` forgets the files.
 
 ### Writer handover
