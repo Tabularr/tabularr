@@ -336,6 +336,8 @@ to Failed with the reason.
 | `Tasks\Batch\Results\TrackLabels` | Names a file's audio and subtitle tracks in a report as the built-in tasks do. |
 | `Tasks\Contracts\ReadsConnections` | The runner names the connections the run could not read, in the words the mark gives. |
 | `Tasks\Contracts\Schedulable` | The attribute's schedulable takes it. |
+| `Tasks\Contracts\StagedAdjustment` | The attribute's stagedAdjustment takes it. |
+| `Tasks\Contracts\StagedAdjustmentKind` | The attribute's stagedAdjustment takes it. |
 | `Tasks\Contracts\Task` | The attribute is the task's registration. |
 | `Tasks\Contracts\Triggerable` | The attribute's triggerable takes it. |
 | `Tasks\Execution\Models\TaskResultProfile` | The attribute's resultProfile takes it. |

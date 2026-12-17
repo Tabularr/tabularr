@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
  * Every task that stages its output names the adjustment that output offers in Staged Files, so
  * a new task offers its adjustment through one of the shared kinds and never drifts into one of
  * its own. The list holds each task's kind by label, so a changed kind is a reviewed diff. See
- * docs/TASK_ENGINE.md "Adjusting staged output".
+ * docs/TASK_ENGINE.md "Adjusting a staged output".
  */
 final class StagedAdjustmentDeclarationTest extends TestCase
 {
@@ -60,7 +60,7 @@ final class StagedAdjustmentDeclarationTest extends TestCase
             }
         }
 
-        self::assertSame([], $undeclared, 'A task that stages its output declares stagedAdjustment in its #[Task] attribute, None included. Read docs/TASK_ENGINE.md "Adjusting staged output".');
+        self::assertSame([], $undeclared, 'A task that stages its output declares stagedAdjustment in its #[Task] attribute, None included. Read docs/TASK_ENGINE.md "Adjusting a staged output".');
     }
 
     public function testNoTaskThatStagesNothingDeclaresAnAdjustment(): void

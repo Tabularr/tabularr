@@ -350,8 +350,8 @@ class Task
         // Files, as a kind with parameters and no code of its own, such as the Timeline of a
         // split's cuts. Every task that declares stagesOutput declares one, None included, and
         // StagedAdjustmentDeclarationTest fails a task that leaves it out, so no task builds an
-        // adjustment of its own beside the shared kinds. See docs/TASK_ENGINE.md "Adjusting
-        // staged output".
+        // adjustment of its own beside the shared kinds. See docs/TASK_ENGINE.md
+        // "Adjusting a staged output".
         public readonly ?StagedAdjustment  $stagedAdjustment = null,
     ) {}
 }

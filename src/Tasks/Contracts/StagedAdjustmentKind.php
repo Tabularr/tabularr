@@ -17,7 +17,7 @@ use App\Core\ScriptTaskApi;
  * Open Editor opens an editor Tabularr has, such as Edit Subtitles or Edit Tracks, on the file.
  * None offers no adjustment, and the row still offers Run Again with Other Options.
  *
- * See docs/TASK_ENGINE.md "Adjusting staged output".
+ * See docs/TASK_ENGINE.md "Adjusting a staged output".
  */
 #[ScriptTaskApi("The attribute's stagedAdjustment takes it.")]
 enum StagedAdjustmentKind: string
