@@ -308,6 +308,10 @@ All notable changes to this project are documented here. The format follows
   the class of its own task alone, so every run starts with about 11 MB less memory. A task that was
   added or changed, a user task included, still reaches the task list, because those two processes
   read every task class as before.
+- **Tasks — A task that only reads files no longer loads the library rows of its whole scope first.**
+  The Find tasks and every other task that writes no files look each file up as they reach it, so a
+  run over a library of up to 100,000 files uses about 100 MB less memory and finishes a few seconds
+  sooner.
 - **Tasks — Finished Output replaces Auto-accept Output and adds Wait When Unsure.** Install, the
   default, puts a verified new file in place of the original at once, and Always Wait keeps it in
   Staged Files until you accept or reject it, as on and off did. Wait When Unsure installs a new file
