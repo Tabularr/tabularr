@@ -5858,6 +5858,10 @@
                     "when": "Every audio track is in Audio Languages to Keep or has no language tag, and Remove Undetermined Audio is off, so the untagged tracks stay."
                 },
                 {
+                    "reason": "Every audio track these options would remove is one you chose to keep",
+                    "when": "Every audio track outside the languages to keep is one a person chose to keep in Keep Tracks on the staged output of an earlier run."
+                },
+                {
                     "reason": "The file has no audio tracks",
                     "when": "MediaInfo lists no audio track in the file."
                 },
@@ -9782,6 +9786,10 @@
                     "when": "No track matches the options, and the report says why each track stays."
                 },
                 {
+                    "reason": "Every {kind} track these options would remove is one you chose to keep",
+                    "when": "Every track the options would remove is one a person chose to keep in Keep Tracks on the staged output of an earlier run."
+                },
+                {
                     "reason": "{tracks} are removed from MKV, MP4, M4V, and MOV files only. Convert this video to MKV first",
                     "when": "The file is in a container the task cannot rewrite, such as AVI or WebM."
                 },
@@ -9925,6 +9933,10 @@
                 {
                     "reason": "The name holds only the part number",
                     "when": "The file name holds nothing but the part number, such as `pt1.avi`, so nothing is left to name the joined file."
+                },
+                {
+                    "reason": "Only part 1 is chosen, so there is nothing to join",
+                    "when": "A person left every part but part 1 out in Choose Parts on the staged output of an earlier run."
                 },
                 {
                     "reason": "Joins with part 1, {file}",
@@ -10547,6 +10559,10 @@
                 {
                     "reason": "Every subtitle track is in {languages} or is kept for the reason listed below",
                     "when": "Every subtitle track is in a language of *Subtitle Languages to Keep*, or is kept by *Keep Forced Subtitles* or by *Remove Undetermined Subtitles* being off, and at least one is kept by those options. The details name the tracks they kept."
+                },
+                {
+                    "reason": "Every subtitle track these options would remove is one you chose to keep",
+                    "when": "Every subtitle track outside the languages to keep is one a person chose to keep in Keep Tracks on the staged output of an earlier run."
                 },
                 {
                     "reason": "The file has no subtitle tracks",
@@ -12759,6 +12775,10 @@
                 {
                     "reason": "No {kind} track matches these options",
                     "when": "No track matches the options, and the report says why each track stays."
+                },
+                {
+                    "reason": "Every {kind} track these options would remove is one you chose to keep",
+                    "when": "Every track the options would remove is one a person chose to keep in Keep Tracks on the staged output of an earlier run."
                 },
                 {
                     "reason": "{tracks} are removed from MKV, MP4, M4V, and MOV files only. Convert this video to MKV first",

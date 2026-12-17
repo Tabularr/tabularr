@@ -575,6 +575,33 @@ final class MediaServerSatelliteWriterTest extends TestCase
         self::assertSame([SettingsRegistry::MEDIASERVER_PAGE_RETRY_WAIT_SECONDS], $this->waits);
     }
 
+    /**
+     * A page the server refused as a request, such as Jellyfin's HTTP 400 for a parent ID it does
+     * not hold, is not asked for again, because the same request gets the same answer.
+     */
+    public function testAPageTheServerRefusedIsNotAskedAgain(): void
+    {
+        $stats = new MediaServerSyncStats();
+        $asked = 0;
+
+        $this->writer()->eachPage(
+            $stats,
+            2,
+            static function () use (&$asked): Result {
+                $asked++;
+
+                return Result::invalidArgumentFailure('Jellyfin answered with an error of its own. HTTP 400 Error processing request.', LogLevel::Warning)->withCategory('test');
+            },
+            static function (array $item): void {},
+            false,
+            self::itemKey(...),
+        );
+
+        self::assertSame(1, $asked);
+        self::assertSame(1, $stats->getPagesFailed());
+        self::assertSame([], $this->waits);
+    }
+
     /** A page that comes back with no items although its listing counts more is asked for once more, in a walk of tied pages too. */
     public function testAnEmptyPageBeforeTheEndOfItsListingIsAskedAgain(): void
     {

@@ -44,7 +44,9 @@ use App\Tasks\Facts\LiveFileQuery;
     schedulable               : Schedulable::Yes,
     triggerable               : Triggerable::Yes,
     stagesOutput              : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It copies every track into MKV as it is, and MP4 timed text becomes SRT with its words and times, so the output holds no choice a person could correct.',
+    ]),
     description               : 'Videos in other containers are converted to MKV without re-encoding their video or audio.',
     changeVerb                : 'converted',
     icon                      : 'fa-box',

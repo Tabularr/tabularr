@@ -56,13 +56,14 @@ final readonly class StagedOutputNote
 
     /**
      * What an Apply of these routes stages: `file` or `video`, or an empty string when it stages
-     * nothing. It is `video` when only videos wait.
+     * nothing. It is `video` when only videos wait. An Apply that replaces an output waiting in
+     * Staged Files, `$replacesStaged`, stages whatever the setting, because its run is Always Wait.
      *
      * @param list<SubtitleApplyRoute> $routes
      */
-    public function noun(SubtitleApplyAction $action, array $routes): string
+    public function noun(SubtitleApplyAction $action, array $routes, bool $replacesStaged = false): string
     {
-        $staged = $this->isOn()
+        $staged = $this->isOn() || $replacesStaged
             ? array_filter($routes, fn(SubtitleApplyRoute $route): bool => $this->stages($action, $route))
             : [];
 

@@ -67,6 +67,27 @@ class SubtitleContainerAnalyzer
         return $incompatible;
     }
 
+    /**
+     * The styled subtitle tracks of a record, ASS and SSA, such as "subtitle 1 (ASS)", counted
+     * from 1 among the subtitles, which an MP4 holds as plain text: the words and times stay,
+     * and the styling, positions, and effects are lost.
+     *
+     * @return list<string>
+     */
+    public static function mp4FlattenedSubtitles(MediaInfoRecord $record): array
+    {
+        $flattened = [];
+        foreach (array_values($record->textTracks) as $position => $track) {
+            $format = strtoupper($track->format ?? '');
+            $codecId = strtoupper($track->codecId ?? '');
+            if (str_contains($format, 'ASS') || str_contains($format, 'SSA') || str_contains($codecId, 'S_TEXT/ASS') || str_contains($codecId, 'S_TEXT/SSA')) {
+                $flattened[] = 'subtitle ' . ($position + 1) . ' (' . ($track->format ?? $track->codecId ?? 'ASS') . ')';
+            }
+        }
+
+        return $flattened;
+    }
+
     private static function isTextSubtitleConvertibleToMp4(string $format, string $codecId): bool
     {
         if (str_contains($format, 'WEBVTT') || str_contains($codecId, 'WEBVTT')) {

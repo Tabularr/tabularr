@@ -50,7 +50,9 @@ use DI\NotFoundException;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It rebuilds the container and copies every track as it is, so the output holds no choice a person could correct.',
+    ]),
     description  : 'Videos whose audio or video track MediaInfo cannot see are reported, and remuxed when Rebuild Unreadable Containers is on.',
     icon         : 'fa-bandage',
     category     : 'fix',

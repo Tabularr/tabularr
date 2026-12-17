@@ -49,7 +49,9 @@ use DI\NotFoundException;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It writes frame counts it measures, not guesses, so the output holds no choice a person could correct.',
+    ]),
     description  : 'Missing frame count metadata is rebuilt in MKV files.',
     icon         : 'fa-film',
     category     : 'fix',

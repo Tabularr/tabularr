@@ -11,6 +11,9 @@ use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Contracts\StagedAdjustmentKind;
+use App\Tasks\Execution\ItemsAdjustment;
+use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutput;
@@ -46,6 +49,7 @@ class StagedFilesPageController
         private readonly MercureSettings        $mercureSettings,
         private readonly ResultHandler          $resultHandler,
         private readonly LoggerInterface        $logger,
+        private readonly TaskRegistry           $taskRegistry,
     ) {}
 
     /** GET /staged, with `?job=` to open filtered to one run. */
@@ -113,7 +117,30 @@ class StagedFilesPageController
             'subtitleError' => $subtitleError,
             'stagedId' => $row->id,
             'compareUrl' => $comparable && $changes['subtitle'] === null ? '/partials/staged/' . $row->id . '/compare' : '',
+            'leftOut' => $this->leftOut($row),
         ]));
+    }
+
+    /**
+     * The items a task left out of a staged output that offers Choose Items, such as the tracks a
+     * track removal removed, each with the button that keeps it, or none for another task.
+     *
+     * @return array{item: string, items: list<array{id: string, label: string}>}
+     */
+    private function leftOut(StagedOutput $row): array
+    {
+        $declared = $this->taskRegistry->get($row->taskKey)?->stagedAdjustment();
+        if ($declared === null || $declared->kind !== StagedAdjustmentKind::ChooseItems) {
+            return ['item' => '', 'items' => []];
+        }
+        $items = [];
+        foreach (ItemsAdjustment::itemsOf($row->report === null ? [] : $row->report->adjustment) as $item) {
+            if (!$item['kept']) {
+                $items[] = ['id' => $item['id'], 'label' => $item['label']];
+            }
+        }
+
+        return ['item' => $declared->text('item'), 'items' => $items];
     }
 
     /** @return array<string, mixed> */

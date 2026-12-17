@@ -60,6 +60,9 @@ final class TaskRoutes
         $router->post('/ui/staged/rerun', fn(Request $request): Response => $stagedFilesController->rerun($request));
         $router->get('/ui/timeline/staged/{id}', fn(Request $request): Response => $stagedFilesController->stagedTimeline($request));
         $router->post('/ui/timeline/staged/{id}', fn(Request $request): Response => $stagedFilesController->applyStagedTimeline($request));
+        $router->get('/ui/timeline/offered', fn(Request $request): Response => $stagedFilesController->timelineOffered($request));
+        $router->get('/ui/items/staged/{id}', fn(Request $request): Response => $stagedFilesController->stagedItems($request));
+        $router->post('/ui/items/staged/{id}', fn(Request $request): Response => $stagedFilesController->applyStagedItems($request));
         $router->get('/ui/timeline/skipped', fn(Request $request): Response => $stagedFilesController->skippedTimeline($request));
         $router->post('/ui/timeline/skipped', fn(Request $request): Response => $stagedFilesController->applySkippedTimeline($request));
         $router->get('/ui/timeline/keyframes', fn(Request $request): Response => $stagedFilesController->timelineKeyframes($request));

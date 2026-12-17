@@ -65,7 +65,9 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     schedulable: Schedulable::NeedsAJudgment,
     triggerable : Triggerable::NeedsAJudgment,
     stagesOutput: true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
+        'label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'sync',
+    ]),
     description: 'Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the audio of its video.',
     changeVerb: 'synced',
     icon: 'fa-stopwatch',

@@ -133,6 +133,7 @@ final class FixAudioDelayTest extends TestCase
         ?ResultHandler $resultHandler = null,
         string $mode = '',
         array $laterTracks = [],
+        string $finishedOutput = '',
     ): Result {
         $mkvMergeProvider = self::createStub(MkvMergeProvider::class);
         $mediainfoService = self::createStub(MediaInfoService::class);
@@ -180,6 +181,7 @@ final class FixAudioDelayTest extends TestCase
         $masterOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($masterOptions);
         $masterOptions->method('isDryRun')->willReturn($dryRun);
+        $masterOptions->method('getFinishedOutputValue')->willReturn($finishedOutput);
 
         $runOptions = new TaskRunOptions();
         $runOptions->initialize($options);
@@ -415,6 +417,39 @@ final class FixAudioDelayTest extends TestCase
         self::assertTrue($outcome->changed, 'a verified delay fix must report changed');
         self::assertTrue($outcome->needsUpdate);
         self::assertTrue($outcome->isEvaluated());
+    }
+
+    /**
+     * Wait When Unsure holds a fix whose delay only one reader sees, because mkvmerge and
+     * MediaInfo disagree about it, and installs one both readers see.
+     */
+    public function testWaitWhenUnsureHoldsADelayOnlyOneReaderSees(): void
+    {
+        $this->audioProcessor->method('extractFixDelayEmbed')->willReturn(Result::successWithString($this->tempFile));
+        $this->audioProcessor->expects($this->once())->method('finalize')->willReturn(Result::success());
+
+        $result = $this->process(0.5, outputMkvMergeData: $this->fixedMkvMergeData(3598.8), finishedOutput: 'wait-when-unsure');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($this->item?->holdsOutput());
+        self::assertSame('Finished Output is Wait When Unsure, and audio track 1 has a 0.5 s delay that only mkvmerge reads, so the fixed file waits in Staged Files.', $outcome->reviewReason);
+    }
+
+    public function testWaitWhenUnsureInstallsADelayBothReadersSee(): void
+    {
+        $this->audioProcessor->method('extractFixDelayEmbed')->willReturn(Result::successWithString($this->tempFile));
+        $this->audioProcessor->expects($this->once())->method('finalize')->willReturn(Result::success());
+        $bothRead = new MediaInfoRecord(audioTracks: [new MediaInfoAudio(trackId: 1, delay: 0.5, duration: 3000.0)]);
+
+        $result = $this->process(0.5, outputMkvMergeData: $this->fixedMkvMergeData(3598.8), inputInfo: $bothRead, finishedOutput: 'wait-when-unsure');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertFalse($this->item?->holdsOutput());
+        self::assertNull($outcome->reviewReason);
     }
 
     /** No delay over the threshold is a real no-op that never runs the audio processor. */

@@ -46,6 +46,8 @@ The task monitor's line says "Cleaned 2 subtitles", with a *Cleaned* tag for eac
 
 With *Finished Output* at *Always Wait*, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash, so nothing has changed.
 
+*Open in Edit Subtitles*, in the *Outputs* of the row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output), opens [Edit Subtitles](/manual/media-table/edit-subtitles) on the original, on the *Clean* step with the options of the run, so you can change an option or keep a cue the cleaner removed and apply it again. The new video takes the place of the one that waits in *Staged Files*.
+
 Unless *Finished Output* is *Always Wait*, the original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the new video as the next version, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back while the trash keeps it. The trash holds a whole copy of the video for each cleaned file, so a run over a season takes as much room in the trash as the season.
 
 Either way, the trash also keeps a copy of each cleaned track as it was before the cleaning and after it.

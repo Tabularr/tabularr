@@ -41,6 +41,7 @@ use App\Web\Services\SubtitleManager\SubtitleTree;
  * @var string $openStep The step the dialog opens on, which a click on an alert of New Subtitles names, or empty.
  * @var array<string, mixed> $openOptions The options the step opens with, which only Text errors names for Fix, or none.
  * @var array<string, string> $openLabelValues The values Label's row of the strip's subtitle opens with, or none.
+ * @var int $replacesStaged The staged output the dialog was opened from, which the run Apply starts replaces, or 0.
  * @var bool $conversionsWait Whether a video Edit Tracks converts waits in Staged Files. Embed Subtitles stages nothing.
  */
 
@@ -64,6 +65,7 @@ $collapsed = $viewState['preview_collapsed'];
          <?= is_array($openOptions ?? null) && $openOptions !== [] ? 'data-open-options="' . ViewEscape::jsonAttribute($openOptions) . '"' : '' ?>
          <?= is_array($openLabelValues ?? null) && $openLabelValues !== [] ? 'data-open-label-values="' . ViewEscape::jsonAttribute($openLabelValues) . '"' : '' ?>
          <?= ($conversionsWait ?? false) ? 'data-conversions-wait="1"' : '' ?>
+         <?= is_int($replacesStaged ?? null) && $replacesStaged > 0 ? 'data-replaces-staged="' . ViewEscape::escape((string) $replacesStaged) . '"' : '' ?>
          data-on-mount="subtitles.mount">
         <div class="modal-header">
             <?= ModalChrome::titleIcon(Icon::EditSubtitles) ?>

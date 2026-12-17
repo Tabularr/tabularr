@@ -298,9 +298,9 @@ class PlexApiClient
             max(0, $start),
             max(1, $size),
         );
-        $result = $this->getContainer($baseUrl, $token, $path);
+        $result = $this->getContainer($baseUrl, $token, $path, refusalIsFinal: true);
         if ($result->isFailure()) {
-            return Result::runtimeFailure($result->getMessage(), LogLevel::Warning);
+            return self::pageFailure($result);
         }
         return Result::successWithArray($this->page($result->getValue()));
     }
@@ -352,9 +352,9 @@ class PlexApiClient
             max(0, $start),
             max(1, $size),
         );
-        $result = $this->getContainer($baseUrl, $token, $path);
+        $result = $this->getContainer($baseUrl, $token, $path, refusalIsFinal: true);
         if ($result->isFailure()) {
-            return Result::runtimeFailure($result->getMessage(), LogLevel::Warning);
+            return self::pageFailure($result);
         }
         return Result::successWithArray($this->page($result->getValue()));
     }
@@ -420,9 +420,9 @@ class PlexApiClient
             max(0, $start),
             max(1, $size),
         );
-        $result = $this->getContainer($baseUrl, $token, $path);
+        $result = $this->getContainer($baseUrl, $token, $path, refusalIsFinal: true);
         if ($result->isFailure()) {
-            return Result::runtimeFailure($result->getMessage(), LogLevel::Warning);
+            return self::pageFailure($result);
         }
 
         return Result::successWithArray($this->page($result->getValue()));
@@ -448,9 +448,9 @@ class PlexApiClient
             max(0, $start),
             max(1, $size),
         );
-        $result = $this->getContainer($baseUrl, $token, $path);
+        $result = $this->getContainer($baseUrl, $token, $path, refusalIsFinal: true);
         if ($result->isFailure()) {
-            return Result::runtimeFailure($result->getMessage(), LogLevel::Warning);
+            return self::pageFailure($result);
         }
 
         return Result::successWithArray($this->page($result->getValue()));
@@ -607,7 +607,7 @@ class PlexApiClient
      */
     public function getAllLeaves(string $baseUrl, #[\SensitiveParameter] string $token, int $ratingKey, int $start, int $size, bool $classifyNotFound = false): Result
     {
-        return $this->leavesPage($this->getContainer($baseUrl, $token, self::allLeavesPath($ratingKey, $start, $size), classifyNotFound: $classifyNotFound));
+        return $this->leavesPage($this->getContainer($baseUrl, $token, self::allLeavesPath($ratingKey, $start, $size), classifyNotFound: $classifyNotFound, refusalIsFinal: true));
     }
 
     /**
@@ -637,7 +637,7 @@ class PlexApiClient
         foreach ($asks as $key => $ask) {
             $pages[$key] = trim($ask['token']) === ''
                 ? Result::invalidArgumentFailure('Missing Plex token.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))
-                : $this->leavesPage($this->containerOf($answers[$key] ?? ['status' => 0, 'body' => ''], $requests[$key]['url'] ?? '', $ask['token'], true));
+                : $this->leavesPage($this->containerOf($answers[$key] ?? ['status' => 0, 'body' => ''], $requests[$key]['url'] ?? '', $ask['token'], true, true));
         }
 
         return $pages;
@@ -649,13 +649,29 @@ class PlexApiClient
     }
 
     /**
+     * The failure of one page of a listing, which keeps a request the server refused, the one
+     * invalid argument failure that carries the server's failure reason, an invalid argument
+     * failure, so the walk does not ask for the page again. Every other failure, a missing
+     * token included, becomes a runtime failure, which the walk asks for once more.
+     *
+     * @param Result<mixed> $failed
+     * @return Result<never>
+     */
+    private static function pageFailure(Result $failed): Result
+    {
+        return $failed->isInvalidArgumentFailure() && $failed->getFailureReason() !== null
+            ? Result::invalidArgumentFailure($failed->getMessage(), LogLevel::Warning, $failed->getFailureReason())
+            : Result::runtimeFailure($failed->getMessage(), LogLevel::Warning);
+    }
+
+    /**
      * @param Result<array<string, mixed>> $result
      * @return Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, section: string}>
      */
     private function leavesPage(Result $result): Result
     {
         if ($result->isFailure()) {
-            return $result->isFileNotFoundFailure() ? $result : Result::runtimeFailure($result->getMessage(), LogLevel::Warning);
+            return $result->isFileNotFoundFailure() ? $result : self::pageFailure($result);
         }
         $container = $result->getValue();
         return Result::successWithArray($this->page($container) + ['section' => Cast::toString($container['librarySectionID'] ?? '')]);
@@ -1011,6 +1027,8 @@ class PlexApiClient
 
     /**
      * Returns the decoded container and classifies a missing single item when requested.
+     * `$refusalIsFinal` is {@see containerOf()}'s.
+     *
      * @return Result<array<string, mixed>>
      */
     private function getContainer(
@@ -1021,6 +1039,7 @@ class PlexApiClient
         int $connectTimeout = SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
         int $fetchTimeout = SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
         bool $classifyNotFound = false,
+        bool $refusalIsFinal = false,
     ): Result {
         if (trim($token) === '') {
             return Result::invalidArgumentFailure('Missing Plex token.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
@@ -1042,7 +1061,7 @@ class PlexApiClient
             return Result::runtimeFailure('Request failed: ' . $detail)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $this->containerOf($response, $url, $token, $classifyNotFound);
+        return $this->containerOf($response, $url, $token, $classifyNotFound, $refusalIsFinal);
     }
 
     /** @return list<string> */
@@ -1057,10 +1076,14 @@ class PlexApiClient
      * Plex, its address, and why, then the request and the transfer library's words, and its
      * caller logs it, so the Events page shows one row for the request.
      *
+     * `$refusalIsFinal` makes a request Plex refused, as {@see ConnectionFailure::refusesTheRequest()}
+     * reads it, an invalid argument failure, which tells the walk not to ask for that page of a
+     * listing again. Every other request keeps the runtime failure its callers read.
+     *
      * @param array{status: int, body: string, error?: string|null, errno?: int} $response
      * @return Result<array<string, mixed>>
      */
-    private function containerOf(array $response, string $url, #[\SensitiveParameter] string $token, bool $classifyNotFound): Result
+    private function containerOf(array $response, string $url, #[\SensitiveParameter] string $token, bool $classifyNotFound, bool $refusalIsFinal = false): Result
     {
         $body = $response['body'];
         $status = $response['status'];
@@ -1075,9 +1098,9 @@ class PlexApiClient
             // caller can ask again for a smaller batch.
             $failure = ConnectionFailure::fromResponse($response) ?? ($body === '' ? ConnectionFailure::Unreadable : ConnectionFailure::ServiceError);
             $line = ConnectionFailure::lineFor($response, $this->label($url), 'GET', $url, $headers, 'token');
-
-            return Result::runtimeFailure($line, LogLevel::Warning)
-                ->withFailureReason($failure)
+            return ($refusalIsFinal && ConnectionFailure::refusesTheRequest($response)
+                ? Result::invalidArgumentFailure($line, LogLevel::Warning, $failure)
+                : Result::runtimeFailure($line, LogLevel::Warning)->withFailureReason($failure))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         try {

@@ -50,6 +50,9 @@ final class TrackRemovalTasksTest extends TestCase
     /** @var list<?int> */
     private array $writtenOrders = [];
 
+    /** The plan of the run, which Keep Tracks sets for a run again, or none. */
+    private ?\App\Tasks\Plans\TaskPlanRegistry $plans = null;
+
     /**
      * @param array<string, mixed> $options
      * @param Result<mixed>|null $planned what the installer answers for the new version's name
@@ -106,6 +109,7 @@ final class TrackRemovalTasksTest extends TestCase
             $taskOptions,
             new AudioTrackRemovalSelector($languages, $roles, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
             new SubtitleTrackRemovalSelector($languages, $roles, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
+            $this->plans ?? new \App\Tasks\Plans\TaskPlanRegistry(),
         );
         $file = new TaskRunFile('/library/Movie.' . $container);
         $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 42]);
@@ -120,6 +124,36 @@ final class TrackRemovalTasksTest extends TestCase
         $this->writes++;
         $this->writtenOrders = $orders;
         return Result::success();
+    }
+
+    /**
+     * A track a person kept in Keep Tracks on the staged output of an earlier run stays, whatever
+     * the options say, the report names it as kept as the person chose, and the next Keep Tracks
+     * lists it, kept, beside the tracks the run removed.
+     */
+    #[DataProvider('bothKinds')]
+    public function testATrackThePersonKeptStaysAndTheReportSaysSo(bool $audio): void
+    {
+        $this->plans = new \App\Tasks\Plans\TaskPlanRegistry();
+        $plan = \App\Tasks\Plans\ChosenItemsPlan::fromArray(['version' => 1, 'entries' => [
+            ['media_file_id' => 42, 'path' => '/library/Movie.mkv', 'items' => [['id' => 'stream:3', 'kept' => true]]],
+        ]])->getValue();
+        $this->plans->initialize($plan, ['/library/Movie.mkv' => $plan->entries()[0]]);
+
+        $kept = $this->decide($audio, ['languages_to_keep' => ['ja']], self::track($audio, 'fr', 3), dry: false);
+        self::assertTrue($kept->isSuccess(), $kept->getMessage());
+        $outcome = $kept->getValue();
+
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame([$audio ? 1 : 2], $this->writtenOrders, 'the English track goes and the French track the person kept stays');
+        self::assertNotNull($outcome->report);
+        $items = $outcome->report->adjustment['items'] ?? [];
+        self::assertIsArray($items);
+        self::assertSame(['stream:' . ($audio ? 1 : 2), 'stream:3'], array_column($items, 'id'));
+        self::assertSame([false, true], array_column($items, 'kept'));
+        // Every track kept is the original, which the dialog and Apply refuse for a removal.
+        self::assertTrue($outcome->report->adjustment[\App\Tasks\Execution\ItemsAdjustment::KEEPING_ALL_IS_ORIGINAL] ?? null);
+        self::assertContains('Kept as you chose', array_map(static fn($detail): string => $detail->label, $outcome->report->details));
     }
 
     /**

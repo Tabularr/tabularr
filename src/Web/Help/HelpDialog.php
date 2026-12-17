@@ -89,6 +89,7 @@ enum HelpDialog: string
     case TagAppearance = 'tag-appearance';
     case TagEditor = 'tag-editor';
     case TimelineAdjust = 'timeline-adjust';
+    case ChooseItems = 'choose-items';
     case TagGroup = 'tag-group';
     case TagPolicy = 'tag-policy';
     case TagRule = 'tag-rule';
@@ -222,6 +223,7 @@ enum HelpDialog: string
             self::TagWorkspace => 'Workspace',
             self::TaskLog => 'Task Log',
             self::TimelineAdjust => 'Adjust Cuts',
+            self::ChooseItems => 'Keep Tracks and Choose Parts',
             self::TaskMonitor => 'Task Monitor',
             self::TaskPreset => 'Task Preset',
             self::TitleTagsError => 'Title Tags',

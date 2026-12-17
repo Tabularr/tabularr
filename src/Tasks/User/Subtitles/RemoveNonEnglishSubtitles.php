@@ -41,6 +41,9 @@ use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Plans\ChosenItemsPlan;
+use App\Tasks\Plans\TaskPlanRegistry;
+use App\Tasks\TrackRemoval\ChosenTracks;
 use App\Tasks\TrackRemoval\TrackRemovalReport;
 
 /** @return Result<null> */
@@ -51,7 +54,10 @@ use App\Tasks\TrackRemoval\TrackRemovalReport;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::ChooseItems, [
+        'label' => 'Keep Tracks', 'item' => 'track', 'items' => 'tracks', 'orders' => false,
+    ]),
+    planClass: ChosenItemsPlan::class,
     description  : 'Subtitle tracks in languages other than the ones to keep, English by default, are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container.',
     icon         : 'fa-comment-dots',
     category     : 'subtitles',
@@ -116,6 +122,9 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
     #[SkipReason(when: 'Every subtitle track is in a language of *Subtitle Languages to Keep*, or is kept by *Keep Forced Subtitles* or by *Remove Undetermined Subtitles* being off, and at least one is kept by those options. The details name the tracks they kept.')]
     private const string NOTHING_TO_REMOVE_OR_KEPT = 'Every subtitle track is in {languages} or is kept for the reason listed below';
 
+    #[SkipReason(when: 'Every subtitle track outside the languages to keep is one a person chose to keep in Keep Tracks on the staged output of an earlier run.')]
+    private const string EVERY_REMOVAL_KEPT = 'Every subtitle track these options would remove is one you chose to keep';
+
     #[SkipReason(when: 'MediaInfo lists no subtitle track in the file.')]
     private const string NO_SUBTITLES = 'The file has no subtitle tracks';
 
@@ -146,6 +155,7 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
         private readonly TrackRemovalWriter $removalWriter,
         private readonly LanguageMatcher $languageMatcher,
         private readonly LiveFileQuery $liveFileQuery,
+        private readonly TaskPlanRegistry $taskPlans,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -208,6 +218,8 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
         $removedTracks = [];
         $forcedKept = [];
         $untaggedKept = [];
+        $becauses = [];
+        $keptByPerson = [];
 
         $keepForced = $this->keepForced();
         $removeUntagged = $this->removeUntagged();
@@ -224,13 +236,22 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
                 continue;
             }
             if ($untagged || !$this->languageMatcher->matches($trackLang, $languagesToKeep)) {
+                // A track the person kept in Keep Tracks on an earlier output stays.
+                if (ChosenTracks::kept($this->taskPlans, $taskRunFile->getRealPath(), $track)) {
+                    $keptByPerson[] = $track;
+                    continue;
+                }
                 $non_english_subtitles[] = $untagged ? 'Undetermined' : strtoupper($trackLang);
                 $removedTracks[] = $track;
+                $becauses[] = $untagged ? 'it has no language tag and Remove Undetermined Subtitles is on' : 'its language is not in Subtitle Languages to Keep';
             }
         }
 
         if ($mediainfoResult->getValue()->textTracks === []) {
             return ItemResult::unchanged(TaskSkip::of(self::NO_SUBTITLES));
+        }
+        if (empty($non_english_subtitles) && $keptByPerson !== []) {
+            return ItemResult::unchanged(TaskSkip::of(self::EVERY_REMOVAL_KEPT));
         }
         if (empty($non_english_subtitles)) {
             return ItemResult::unchanged($this->keptReport($languagesToKeep, $forcedKept, $untaggedKept));
@@ -288,7 +309,7 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
             (new ProcessOutcomeBuilder())
                 ->markChanged()
                 ->markNeedsUpdate()
-                ->report(TrackRemovalReport::build($this->languageUtils, $removedTracks, false, 'subtitle'))
+                ->report(ChosenTracks::reportOf($this->languageUtils, TrackRemovalReport::build($this->languageUtils, $removedTracks, false, 'subtitle'), $removedTracks, $becauses, $keptByPerson))
                 ->build(),
         );
     }

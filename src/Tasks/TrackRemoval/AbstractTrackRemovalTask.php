@@ -28,6 +28,7 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Execution\TaskOptionRequirements;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackFileSnapshot;
 use App\Tasks\TrackEdit\TrackSnapshotService;
@@ -41,6 +42,9 @@ abstract class AbstractTrackRemovalTask extends AbstractBatchProcessor
 
     #[SkipReason(when: 'No track matches the options, and the report says why each track stays.')]
     private const string NO_MATCH = 'No {kind} track matches these options';
+
+    #[SkipReason(when: 'Every track the options would remove is one a person chose to keep in Keep Tracks on the staged output of an earlier run.')]
+    private const string EVERY_REMOVAL_KEPT = 'Every {kind} track these options would remove is one you chose to keep';
 
     #[SkipReason(when: 'The file is in a container the task cannot rewrite, such as AVI or WebM.', blocked: true)]
     private const string OTHER_CONTAINER = '{tracks} are removed from MKV, MP4, M4V, and MOV files only. Convert this video to MKV first';
@@ -78,6 +82,7 @@ abstract class AbstractTrackRemovalTask extends AbstractBatchProcessor
         protected readonly TaskRunOptions $taskRunOptions,
         protected readonly AudioTrackRemovalSelector $audioSelector,
         protected readonly SubtitleTrackRemovalSelector $subtitleSelector,
+        private readonly TaskPlanRegistry $taskPlans,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -138,14 +143,26 @@ abstract class AbstractTrackRemovalTask extends AbstractBatchProcessor
         $removed = [];
         $orders = [];
         $reasons = [];
+        $becauses = [];
+        $keptByPerson = [];
         foreach ($selection->removed as $match) {
             $source = $sources[$match->track->streamKindOrder] ?? null;
             if ($source === null) {
                 return Result::invalidMetadataFailure('Could not identify a track to remove');
             }
+            // A track the person kept in Keep Tracks on an earlier output stays, whatever the
+            // options say, because the person chose it by name.
+            if (ChosenTracks::kept($this->taskPlans, $taskRunFile->getRealPath(), $source)) {
+                $keptByPerson[] = $source;
+                continue;
+            }
             $removed[] = $source;
             $orders[] = $source->streamOrder;
             $reasons[] = $match->reason;
+            $becauses[] = $match->because;
+        }
+        if ($removed === []) {
+            return ItemResult::unchanged(TaskSkip::of(self::EVERY_REMOVAL_KEPT, kind: $kind));
         }
         $refusal = count($removed) === count($tracks) ? $this->everyTrackRemoved($reasons) : null;
         if ($refusal !== null) {
@@ -160,6 +177,7 @@ abstract class AbstractTrackRemovalTask extends AbstractBatchProcessor
             return ItemResult::skipped($selection->notice === null ? $refusal : $refusal->withDetail(FileReportDetail::text($selection->notice)));
         }
         $report = $this->withNotice(TrackRemovalReport::build($this->languageUtils, $removed, $this->runOptions->isDryRun(), $kind, $reasons), $selection);
+        $report = ChosenTracks::reportOf($this->languageUtils, $report, $removed, $becauses, $keptByPerson);
         if (!TrackRemovalWriter::hasValidOrders($orders)) {
             return Result::invalidMetadataFailure(
                 'Could not remove the ' . $kind . " tracks\nMediaInfo reports no stream order for a " . $kind . ' track to remove, so the file was left unchanged.',

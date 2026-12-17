@@ -63,6 +63,9 @@ use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Plans\ChosenItemsEntry;
+use App\Tasks\Plans\ChosenItemsPlan;
+use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Staging\StagedDecisionReport;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
@@ -101,7 +104,10 @@ use App\Tasks\Staging\StagedOutputInstaller;
     leavesDiscTreesWhole : true,
     requiredTools        : [ExternalTool::MkvMerge, ExternalTool::MkvExtract, ExternalTool::MkvPropEdit, ExternalTool::Ffprobe, ExternalTool::MediaInfo],
     stagesOutput         : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::ChooseItems, [
+        'label' => 'Choose Parts', 'item' => 'part', 'items' => 'parts', 'orders' => true,
+    ]),
+    planClass            : ChosenItemsPlan::class,
     notice               : [
         'message' => 'A join waits in Staged Files for review, whatever Finished Output says, when mkvmerge warned about it, when it left out an audio or subtitle track, or when its parts differ in an audio or subtitle language.',
         'type' => 'info',
@@ -111,6 +117,9 @@ use App\Tasks\Staging\StagedOutputInstaller;
 class JoinVideoParts extends AbstractBatchProcessor
 {
     private const string CONTAINER = 'mkv';
+
+    /** A part this many times shorter than the longest part, or more, is one Wait When Unsure holds. */
+    private const int SHORT_PART_SHARE = 5;
 
     #[SkipReason(when: 'The library has no record of the file, as when it arrived after the last scan.', blocked: true)]
     private const string NOT_IN_LIBRARY = 'The file is not in the library yet';
@@ -132,6 +141,9 @@ class JoinVideoParts extends AbstractBatchProcessor
 
     #[SkipReason(when: 'The file name holds nothing but the part number, such as `pt1.avi`, so nothing is left to name the joined file.', blocked: true)]
     private const string NO_NAME = 'The name holds only the part number';
+
+    #[SkipReason(when: 'A person left every part but part 1 out in Choose Parts on the staged output of an earlier run.')]
+    private const string ONE_PART_CHOSEN = 'Only part 1 is chosen, so there is nothing to join';
 
     #[SkipReason(when: 'The run reached a later part. The parts join when the run reaches part 1.')]
     private const string JOINS_WITH_FIRST = 'Joins with part 1, {file}';
@@ -204,6 +216,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         private readonly LanguageUtils          $languages,
         private readonly StagedOutputHolder     $stagedOutputHolder,
         private readonly StagedInstallPreparer  $preparer,
+        private readonly TaskPlanRegistry       $taskPlans,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -265,7 +278,15 @@ class JoinVideoParts extends AbstractBatchProcessor
         if ($stack->part !== 1) {
             return ItemResult::unchanged(TaskSkip::of(self::JOINS_WITH_FIRST, file: basename($stack->paths[1] ?? '')));
         }
-        $parts = array_values($stack->paths);
+        // A person who chose the parts in Choose Parts on an earlier output joins those parts in
+        // that order, with part 1 first, because the joined file takes part 1's place.
+        $chosen = $this->taskPlans->entryForPath($filePath);
+        $paths = $chosen instanceof ChosenItemsEntry ? self::chosenParts($stack->paths, $chosen) : $stack->paths;
+        $leftOut = array_diff_key($stack->paths, $paths);
+        if ($chosen instanceof ChosenItemsEntry && count($paths) < 2) {
+            return ItemResult::unchanged(TaskSkip::of(self::ONE_PART_CHOSEN));
+        }
+        $parts = array_values($paths);
         if ($parts === []) {
             return ItemResult::unchanged(TaskSkip::of(self::NO_OTHER_PART));
         }
@@ -292,7 +313,7 @@ class JoinVideoParts extends AbstractBatchProcessor
             }
         }
 
-        $identifiedResult = $this->partJoiner->identify($stack->paths)->log($this->resultHandler, __METHOD__);
+        $identifiedResult = $this->partJoiner->identify($paths)->log($this->resultHandler, __METHOD__);
         if ($identifiedResult->isFailure()) {
             return Result::commandFailure('Could not read the parts')->withCause($identifiedResult);
         }
@@ -384,7 +405,8 @@ class JoinVideoParts extends AbstractBatchProcessor
             return Result::logicFailure('A part changed while the parts were joined')->withCategory(LogCategory::forClass(self::class));
         }
 
-        $report = $this->joinedReport($joined, $parts, $installedPath, array_values($subtitlePaths), $labels);
+        $report = $this->joinedReport($joined, $parts, $installedPath, array_values($subtitlePaths), $labels)
+            ->withAdjustment(self::partsAdjustment($paths, $leftOut, $joined));
         $reasons = [...$languageReason === '' ? [] : [$languageReason], ...$joined->warnings === [] ? [] : ['mkvmerge warned: ' . implode(' ', $joined->warnings)], ...$joined->leftOut === '' ? [] : [$joined->leftOut]];
         if ($reasons !== []) {
             $reason = implode(' ', $reasons);
@@ -392,6 +414,13 @@ class JoinVideoParts extends AbstractBatchProcessor
 
             return Result::successWithObject(ProcessOutcome::staged(...$files)
                 ->withReport(self::waiting($report)->withDetail(FileReportDetail::text($reason)))->needingALook($reason));
+        }
+        $unsure = $this->holdWhenUnsure($taskRunFile, self::shortPart($joined, $parts), 'the joined file waits');
+        if ($unsure !== null) {
+            $this->logger->info('Join completed. ' . $unsure);
+
+            return Result::successWithObject(ProcessOutcome::staged(...$files)
+                ->withReport(self::waiting($report)->withDetail(FileReportDetail::text($unsure)))->needingALook($unsure));
         }
         if ($taskRunFile->holdsOutput()) {
             $this->logger->info('Join completed. Finished Output is Always Wait, so the joined file waits in Staged Files.');
@@ -638,10 +667,85 @@ class JoinVideoParts extends AbstractBatchProcessor
         );
     }
 
+    /**
+     * The part a join is unsure of, as a clause, or null: a part a fifth as long as the longest
+     * part or shorter, which may be a sample or an extra rather than a part of the film or the
+     * episode.
+     *
+     * @param non-empty-list<string> $parts
+     */
+    private static function shortPart(JoinedParts $joined, array $parts): ?string
+    {
+        $lengths = [];
+        foreach (array_keys($parts) as $index) {
+            $lengths[$index] = $joined->lengthOf($index);
+        }
+        $longest = max($lengths);
+        foreach ($lengths as $index => $length) {
+            if ($longest > 0 && $length <= $longest / self::SHORT_PART_SHARE) {
+                return sprintf('%s may be a sample or an extra, because it is %s long, a fifth of the longest part or less', basename($parts[$index]), DurationFormatter::position($length));
+            }
+        }
+
+        return null;
+    }
+
     /** The report of a join that waits for Accept. */
     private static function waiting(FileReport $report): FileReport
     {
-        return new FileReport($report->summary . ', waiting in Staged Files', $report->details);
+        return (new FileReport($report->summary . ', waiting in Staged Files', $report->details))->withAdjustment($report->adjustment);
+    }
+
+    /**
+     * The parts a person chose in Choose Parts, by part number, in the person's order with part 1
+     * first, and a part the person left out or that was not offered left out.
+     *
+     * @param array<int, string> $paths
+     * @return array<int, string>
+     */
+    private static function chosenParts(array $paths, ChosenItemsEntry $chosen): array
+    {
+        $ordered = isset($paths[1]) ? [1 => $paths[1]] : [];
+        foreach ($chosen->keptInOrder() as $id) {
+            $part = (int) substr($id, strlen('part:'));
+            if ($part > 1 && isset($paths[$part]) && str_starts_with($id, 'part:')) {
+                $ordered[$part] = $paths[$part];
+            }
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * What Choose Parts opens on: each part the join joined, in the join's order, with where it
+     * starts, and each part it left out at the end. Part 1 stays first and joined, because the
+     * joined file takes its place.
+     *
+     * @param array<int, string> $paths
+     * @param array<int, string> $leftOut
+     * @return array<string, mixed>
+     */
+    private static function partsAdjustment(array $paths, array $leftOut, JoinedParts $joined): array
+    {
+        $items = [];
+        $index = 0;
+        foreach ($paths as $part => $path) {
+            $items[] = [
+                'id' => 'part:' . $part,
+                'label' => basename($path),
+                // The length alone, because the dialog moves parts and a start would go stale.
+                'detail' => DurationFormatter::position($joined->lengthOf($index)) . ' long'
+                    . ($part === 1 ? ', and stays first because the joined file takes its place' : ''),
+                'kept' => true,
+                'fixed' => $part === 1,
+            ];
+            $index++;
+        }
+        foreach ($leftOut as $part => $path) {
+            $items[] = ['id' => 'part:' . $part, 'label' => basename($path), 'detail' => 'Left out, so it stays in the folder', 'kept' => false];
+        }
+
+        return ['kind' => StagedAdjustmentKind::ChooseItems->value, 'items' => $items];
     }
 
     /**

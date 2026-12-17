@@ -57,7 +57,9 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     stagesOutput: true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
+        'label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'clean',
+    ]),
     description: 'Ads and credits are removed from the subtitle tracks inside videos, and their text is corrected.',
     icon: 'fa-broom-ball',
     category: 'subtitles',

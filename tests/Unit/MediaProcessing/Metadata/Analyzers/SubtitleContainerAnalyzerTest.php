@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Metadata\Analyzers;
 
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Models\MediaInfoText;
 use App\MediaProcessing\Metadata\Analyzers\SubtitleContainerAnalyzer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -40,6 +42,23 @@ final class SubtitleContainerAnalyzerTest extends TestCase
 
         $this->assertSame([0, 1], $plan['includeIndexes']);
         $this->assertArrayHasKey(2, $plan['skipped']);
+    }
+
+    /**
+     * An MP4 keeps the words of an ASS or SSA track as plain text, so Convert to MP4 names those
+     * tracks when Wait When Unsure holds its output, counted among the subtitles alone.
+     */
+    public function testTheStyledTracksAnMp4FlattensAreNamed(): void
+    {
+        $record = new MediaInfoRecord(textTracks: [
+            new MediaInfoText(format: 'UTF-8', codecId: 'S_TEXT/UTF8'),
+            new MediaInfoText(format: 'ASS', codecId: 'S_TEXT/ASS'),
+            new MediaInfoText(format: null, codecId: 'S_TEXT/SSA'),
+            new MediaInfoText(format: 'PGS', codecId: 'S_HDMV/PGS'),
+        ]);
+
+        $this->assertSame(['subtitle 2 (ASS)', 'subtitle 3 (S_TEXT/SSA)'], SubtitleContainerAnalyzer::mp4FlattenedSubtitles($record));
+        $this->assertSame([], SubtitleContainerAnalyzer::mp4FlattenedSubtitles(new MediaInfoRecord(textTracks: [new MediaInfoText(format: 'UTF-8', codecId: 'S_TEXT/UTF8')])));
     }
 
     public function testPlanMp4SubtitleMappingHandlesNoTextTracks(): void

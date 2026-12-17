@@ -89,6 +89,21 @@ enum ConnectionFailure: string
     }
 
     /**
+     * Whether the service refused the request itself, so the same request gets the same answer
+     * again: a client error other than 408, 425, and 429, which a later request can get past, as
+     * {@see \App\Notifications\NotificationRetryPolicy} reads them too. Jellyfin answers HTTP 400
+     * to a listing under a parent ID it does not hold, every time, measured on 10.11.11 and 12.4.0.
+     *
+     * @param array{status: int} $response
+     */
+    public static function refusesTheRequest(array $response): bool
+    {
+        $status = $response['status'];
+
+        return $status >= 400 && $status < 500 && !in_array($status, [408, 425, 429], true);
+    }
+
+    /**
      * The kind a failed Result carries as its reason, on itself or on a Result it was
      * translated from, or null when none of them carries one.
      *

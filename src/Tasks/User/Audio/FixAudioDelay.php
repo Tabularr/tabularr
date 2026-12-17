@@ -19,6 +19,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
@@ -70,7 +71,9 @@ use DI\NotFoundException;
     triggerable  : Triggerable::Yes,
     lossy        : true,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It reads each audio track\'s delay from the container, where mkvmerge and MediaInfo must not disagree, and pads the audio by that delay, so it guesses no time a person could move.',
+    ]),
     description  : 'Audio delay issues are fixed in MKV files. A video in another format is fixed only when the Convert Video to MKV option is on, because mkvmerge writes the fixed tracks into an MKV file.',
     icon         : 'fa-arrows-left-right',
     category     : 'audio',
@@ -339,6 +342,8 @@ class FixAudioDelay extends AbstractBatchProcessor
         // Align the tracks and check the delays from both sources.
         $maxDelay = $this->maximumDelay();
         $hasDelays = false;
+        // A delay that one reader sees and the other does not is the one this task is unsure of.
+        $oneReader = [];
         $trackDelaysResult = $this->getAlignedTrackDelays($mkvMergeData, $mediaInfo);
         if ($trackDelaysResult->isFailure()) {
             return $trackDelaysResult;
@@ -361,6 +366,9 @@ class FixAudioDelay extends AbstractBatchProcessor
             if ($mkvMergeDelay > $threshold || $mediaInfoDelay > $threshold) {
                 $hasDelays = true;
                 $track->setDelay(max($mkvMergeDelay, $mediaInfoDelay));
+                if (($mkvMergeDelay > $threshold) !== ($mediaInfoDelay > $threshold)) {
+                    $oneReader[] = sprintf('audio track %d has a %s s delay that only %s reads', $index + 1, self::seconds(max($mkvMergeDelay, $mediaInfoDelay)), $mkvMergeDelay > $threshold ? 'mkvmerge' : 'MediaInfo');
+                }
             } else {
                 // Encoding a track again for a delay nobody hears would only cost quality.
                 $track->setKeptDelay(max(0.0, $track->getDelay()));
@@ -458,6 +466,10 @@ class FixAudioDelay extends AbstractBatchProcessor
         // A track mkvmerge cannot read is in the original alone, which goes to the trash.
         if ($leftOut !== '') {
             $taskRunFile->setHoldsOutput(true);
+        }
+        $unsure = $leftOut === '' ? $this->holdWhenUnsure($taskRunFile, $oneReader === [] ? null : ListWords::joined($oneReader), 'the fixed file waits') : null;
+        if ($unsure !== null) {
+            $leftOut = $unsure;
         }
         $finalizeResult = $this->audioProcessor->finalize($taskRunFile, $tracks, $tempFile)->log($this->resultHandler, __METHOD__);
         if ($finalizeResult->isFailure()) {
@@ -658,10 +670,16 @@ class FixAudioDelay extends AbstractBatchProcessor
         return Result::unexpectedValueFailure("The audio delay is over the limit\n" . 'Delay: ' . $delay . ' s, limit: ' . $limit . ' s');
     }
 
+    /** A delay in seconds as the task writes it, to the millisecond with no trailing zeros. */
+    private static function seconds(float $delay): string
+    {
+        return rtrim(rtrim(number_format($delay, 3, '.', ''), '0'), '.');
+    }
+
     /** The largest delay removed, with the container change when requested. */
     private function delayReport(float $delay, bool $convertToMkv, bool $dryRun): FileReport
     {
-        $seconds = rtrim(rtrim(number_format($delay, 3, '.', ''), '0'), '.');
+        $seconds = self::seconds($delay);
         $removed = ($dryRun ? 'Would remove' : 'Removed') . ' a ' . $seconds . ' s audio delay';
         if (!$convertToMkv) {
             return FileReport::summary($removed);

@@ -113,6 +113,19 @@ final readonly class SubtitleManagerScope
         return new self($this->fileIds, $this->folderPath, $this->openedFileIds, $this->openedTrackKeys, true);
     }
 
+    /**
+     * The scope an editor opens on for a staged output: its video, or the folder of its subtitle
+     * file, with that file or the video's embedded tracks checked.
+     *
+     * @param list<int> $videoIds
+     * @param list<int> $openedFileIds
+     * @param list<string> $openedTrackKeys
+     */
+    public static function opening(array $videoIds, string $folder, array $openedFileIds, array $openedTrackKeys): self
+    {
+        return new self($folder === '' ? $videoIds : [], $folder, $openedFileIds, $openedTrackKeys);
+    }
+
     public static function ofFiles(int ...$fileIds): self
     {
         return new self(array_values($fileIds), '');

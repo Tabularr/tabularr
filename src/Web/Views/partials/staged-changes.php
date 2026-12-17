@@ -24,6 +24,8 @@ use App\Web\Presenters\ViewEscape;
  *     subtitle: array{original: string, output: string}|null,
  * } $changes
  * @param CueDiff|null $subtitleDiff
+ * @param array{item: string, items: list<array{id: string, label: string}>} $leftOut the items a task
+ *        that offers Choose Items left out, each with Keep This and its item, such as Keep This Track
  */
 
 /** @var array{rows: list<array{label: string, removed: list<string>, added: list<string>, plain: list<string>, from: string, to: string, note: string}>, footnote: string, subtitle: array{original: string, output: string}|null} $changes */
@@ -31,6 +33,8 @@ $subtitleDiff = ($subtitleDiff ?? null) instanceof CueDiff ? $subtitleDiff : nul
 $subtitleError = Cast::toString($subtitleError ?? '');
 $stagedId = Cast::toInt($stagedId ?? 0);
 $compareUrl = Cast::toString($compareUrl ?? '');
+/** @var array{item: string, items: list<array{id: string, label: string}>} $leftOut */
+$leftOut = is_array($leftOut ?? null) ? $leftOut : ['item' => '', 'items' => []];
 ?>
 <h4 class="sf-fold-head">
     <i class="<?= Icon::StagedChanges->classes() ?>" aria-hidden="true"></i> Changes
@@ -42,6 +46,20 @@ $compareUrl = Cast::toString($compareUrl ?? '');
 </h4>
 <?php $changeRows = $changes['rows']; ?>
 <?php include __DIR__ . '/_change-list.php'; ?>
+<?php if ($leftOut['items'] !== []): ?>
+    <ul class="sf-left-out">
+        <?php foreach ($leftOut['items'] as $item): ?>
+            <li>
+                <span class="sf-left-out-name"><?= ViewEscape::escape($item['label']) ?></span>
+                <button type="button" class="btn btn--sm" data-action="staged.keep-item" data-id="<?= ViewEscape::escape($stagedId) ?>"
+                        data-focus-item="<?= ViewEscape::escape($item['id']) ?>"
+                        data-tooltip="Keep it in the output, and choose how the task runs again">
+                    <?= Icon::StagedAdjust->html() ?> Keep This <?= ViewEscape::escape(ucfirst($leftOut['item'])) ?>
+                </button>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+<?php endif; ?>
 <?php if ($subtitleDiff !== null): ?>
     <div class="sf-subtitle-diff">
         <?php

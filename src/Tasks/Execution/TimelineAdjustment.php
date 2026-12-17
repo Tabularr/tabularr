@@ -135,6 +135,26 @@ class TimelineAdjustment
     }
 
     /**
+     * Whether the file menu offers Episode Cuts on library file `$mediaFileId`: its split waits in
+     * Staged Files, or the last run that left a timeline for it skipped it because nothing
+     * confirmed a cut. The menu asks when it opens, so the Media Table reads nothing for it.
+     *
+     * @return Result<bool>
+     */
+    public function offeredFor(int $mediaFileId): Result
+    {
+        if ($mediaFileId < 1) {
+            return Result::successWithBool(false);
+        }
+        $waiting = $this->waitingTimelineRow($mediaFileId);
+        if ($waiting->isFailure() || $waiting->getValue() !== null) {
+            return $waiting->isFailure() ? $waiting : Result::successWithBool(true);
+        }
+
+        return $this->fileHistory->latestTimelineSkipped($mediaFileId)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * The id of the staged row of library file `$mediaFileId` that waits with a timeline to adjust,
      * or null when none does.
      *

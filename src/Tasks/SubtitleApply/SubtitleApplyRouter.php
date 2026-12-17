@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
+use App\Config\Cli\FinishedOutput;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -30,6 +31,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJob;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
 use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
 
@@ -652,11 +654,21 @@ readonly class SubtitleApplyRouter
         }
 
         $targets = $route->plan === [] ? ['target_paths' => $route->targetPaths] : ['plan' => $route->plan];
+        // Opened from a staged output, the run replaces it once its new output exists, and that
+        // output waits in Staged Files beside the others the person is reviewing there.
+        $replaces = $request->replacesStaged !== [] && $definition->stagesOutput()
+            ? [TaskJob::REPLACES_STAGED_OPTION => $request->replacesStaged]
+            : [];
         $launch = $this->taskHandler->launch([
             'task_key' => $route->taskKey,
             ...$targets,
-            'options' => [...$this->launchOptions($definition, $request), ...self::convertedExtensions($route, $definition)],
+            'options' => [
+                ...$this->launchOptions($definition, $request),
+                ...self::convertedExtensions($route, $definition),
+                ...($replaces === [] ? [] : [FinishedOutput::OPTION => FinishedOutput::AlwaysWait->value]),
+            ],
             'trigger_source' => 'manual',
+            ...$replaces,
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
             $this->logger->notice('Apply could not launch ' . LogText::name($definition->getLabel()) . ': ' . $launch->getMessage(), LogChannel::SUBTITLE_APPLY);

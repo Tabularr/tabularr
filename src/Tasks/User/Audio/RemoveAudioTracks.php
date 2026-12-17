@@ -22,6 +22,7 @@ use App\Tasks\Contracts\TaskOptionValidator;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Contracts\TriggerOptionGuard;
+use App\Tasks\Plans\ChosenItemsPlan;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackFileSnapshot;
 use App\Tasks\TrackRemoval\AbstractTrackRemovalTask;
@@ -39,7 +40,10 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     stagesOutput: true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::ChooseItems, [
+        'label' => 'Keep Tracks', 'item' => 'track', 'items' => 'tracks', 'orders' => false,
+    ]),
+    planClass: ChosenItemsPlan::class,
     mutatesFiles: true,
     leavesDiscTreesWhole: true,
     changeVerb: 'edited',

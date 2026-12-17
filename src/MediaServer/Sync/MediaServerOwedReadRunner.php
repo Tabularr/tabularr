@@ -6,6 +6,8 @@ namespace App\MediaServer\Sync;
 
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionsNotRead;
+use App\Core\Progress\WorkProgressListener;
+use App\Core\Utils\ListWords;
 use App\Library\Identity\ChangedRows;
 use App\MediaServer\MediaServerService;
 
@@ -59,16 +61,24 @@ class MediaServerOwedReadRunner
      * it, so a server's scans count between two Library Scans. It takes no row a timed read owes.
      *
      * @param ChangedRows|null $changes Takes every row the reads changed.
+     * @param ?\Closure(string, int): WorkProgressListener $listenerFor Gives the listener that
+     *        hears how far the read of one media server type has come, from the names of the
+     *        connections it reads, joined as a sentence names them, and the number of titles it
+     *        reads from them, so the task that runs it says what it reads.
      */
-    public function runLibraryWaits(?ChangedRows $changes = null): int
+    public function runLibraryWaits(?ChangedRows $changes = null, ?\Closure $listenerFor = null): int
     {
         $batch = $this->owedReads->due(libraryScans: true, timed: false);
 
-        return $batch->libraryRows === [] ? 0 : $this->read($batch, $changes, null);
+        return $batch->libraryRows === [] ? 0 : $this->read($batch, $changes, null, $listenerFor);
     }
 
-    /** Reads each connection's titles of the batch and settles the batch. */
-    private function read(MediaServerOwedReadBatch $batch, ?ChangedRows $changes, ?ConnectionsNotRead $notRead): int
+    /**
+     * Reads each connection's titles of the batch and settles the batch.
+     *
+     * @param ?\Closure(string, int): WorkProgressListener $listenerFor
+     */
+    private function read(MediaServerOwedReadBatch $batch, ?ChangedRows $changes, ?ConnectionsNotRead $notRead, ?\Closure $listenerFor = null): int
     {
         $titles = 0;
         $readKeys = [];
@@ -77,12 +87,17 @@ class MediaServerOwedReadRunner
             if ($pathsByConnection === []) {
                 continue;
             }
+            $names = [];
+            foreach (array_keys($pathsByConnection) as $connectionId) {
+                $names[] = $this->connectionRegistry->getConnection((string) $connectionId)->name ?? (string) $connectionId;
+            }
             $stats = $this->sync->syncScopedForPaths($service, [], new MediaServerSyncRequest(
                 sweep: false,
                 respectWatermark: true,
                 fullWalk: false,
                 pendingTitlePaths: $pathsByConnection,
                 sweepsAfterCountCheck: true,
+                progress: $listenerFor?->__invoke(ListWords::joined($names), array_sum(array_map(count(...), $pathsByConnection))),
             ));
             $unread = [];
             foreach ($stats as $connectionId => $read) {
