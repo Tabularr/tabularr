@@ -18,7 +18,9 @@ use RecursiveIteratorIterator;
  * client of that server, which holds it for the end of the run, and by its NFO reader, which holds it
  * for the end of the run of Write NFO Files. Tabularr sends no metadata
  * refresh of a library at all, which `MediaServerRequestMustStayOnOneTitleRule` holds, and no method
- * that could send one exists.
+ * that could send one exists. The metadata refresh of one item is pinned to its callers too, Set
+ * Episode Order, Write NFO Files, and Confirm on Metadata Matches, because a new caller in a loop
+ * would refresh the metadata of every item it reached.
  */
 final class ServerScanRequestsPassTheGuardTest extends TestCase
 {
@@ -32,6 +34,13 @@ final class ServerScanRequestsPassTheGuardTest extends TestCase
             'src/Connections/Jellyfin/Notify/JellyfinFamilyNfoReader.php',
             'src/Connections/Jellyfin/Notify/JellyfinFamilyNotifyClient.php',
         ]];
+        yield 'a metadata refresh of one item' => ['->refreshItem(', [
+            'src/Connections/Jellyfin/EpisodeOrders/JellyfinFamilyShowOrders.php',
+            'src/Connections/Plex/Notify/PlexNfoReader.php',
+            'src/Connections/Plex/ProviderSetup/PlexProviderSetup.php',
+        ]];
+        yield 'a Plex metadata refresh of one show' => ['->putRefresh(', ['src/Connections/Plex/EpisodeOrders/PlexShowOrders.php']];
+        yield 'a metadata refresh of the items of one confirmed title' => ['->refreshItems(', ['src/MediaServer/ProviderSetup/ProviderTextRefresh.php']];
         yield 'a Plex metadata refresh of a whole library, which no code sends' => ['->refreshAll(', [
             // These refresh Tabularr's own cached identities of the servers, and send no request.
             'src/Library/Services/LibraryConfigSyncService.php',

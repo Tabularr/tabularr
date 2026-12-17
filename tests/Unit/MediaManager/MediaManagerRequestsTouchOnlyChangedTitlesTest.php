@@ -30,6 +30,9 @@ final class MediaManagerRequestsTouchOnlyChangedTitlesTest extends TestCase
         ]];
         yield 'the command with no title named' => ['->rescanEverything(', ['src/Connections/Servarr/Services/ServarrLibraryRescan.php']];
         yield 'a rescan after a change' => ['servarrProcessor->rescan(', ['src/Connections/Servarr/Updates/ServarrSyncCoordinator.php']];
+        // Lidarr rescans folders, and a folder of a loose track is its whole root folder.
+        yield 'a Lidarr rescan of folders after a change' => ['->sendFolderRescanCommand(', ['src/Connections/Servarr/Updates/LidarrUpdateProcessor.php']];
+        yield 'a Lidarr rescan of a title a person asked for' => ['->rescanFoldersAndWait(', ['src/Connections/Servarr/Services/LidarrFolderRescan.php']];
     }
 
     /** @param list<string> $allowed */
