@@ -86,8 +86,21 @@ final readonly class LibraryListExportSystemTask implements ExecutableTask
      * Settings, Backups. The titles listed are the run's count, which the results bar shows, and the
      * files of those titles stay here, because they count another thing.
      */
-    public static function outcomeSentence(LibraryListExport $export, ByteFormatter $byteFormatter): string
+    public static function outcomeSentence(LibraryListExport $export, ByteFormatter $byteFormatter, bool $counted = false): string
     {
+        // Back Up Database writes the list inside its own line, beside no results bar of the list,
+        // so its sentence counts the titles too.
+        if ($counted) {
+            return sprintf(
+                'Library list for %s written to %s: %s and %s, %s.',
+                $export->forDate,
+                $export->path,
+                CountFormatter::withNoun($export->titles, 'title', 'titles'),
+                CountFormatter::withNoun($export->files, 'file', 'files'),
+                $byteFormatter->format($export->sizeBytes),
+            );
+        }
+
         return sprintf(
             'Wrote the library list for %s to %s, %s, with %s.',
             $export->forDate,
