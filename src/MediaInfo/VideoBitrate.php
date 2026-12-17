@@ -27,13 +27,16 @@ use App\MediaInfo\Models\MediaInfoVideo;
  *
  * A Matroska file that FFmpeg, HandBrake, Tdarr, or Unmanic writes from a file mkvmerge wrote keeps
  * the source's statistics tags on every stream, and MediaInfo gives each track the source's bitrate
- * and stream size from them. mkvmerge writes the tags of its own streams, and MediaInfo reads no
- * other program's, so in a Matroska file whose muxing application is not mkvmerge a track that holds
- * a stream size, which only the tags give there, kept the tags of another file. Every track bitrate
- * of such a file is then unknown, except a constant bitrate MediaInfo reads from the stream's own
- * headers, as for AC-3, and the file's overall bitrate stands in. MediaInfo gives no field that
- * names the program that wrote the tags, so the muxing application stands in for it, measured on lab
- * guest 1433 (private verify/task-and-scan-leftovers-2026-12-17, item 5).
+ * and stream size from them. A track of a Matroska file whose muxing application is not mkvmerge that
+ * holds a stream size, which only the tags give there, has tags that another program wrote, and the
+ * tags are the file's own only when that program is mkvpropedit, which refreshes them from the file's
+ * own streams in place and keeps the muxing application, as Rebuild Track Size Metadata runs it, or
+ * the program that wrote the file, as MakeMKV writes its own. Otherwise the file kept the tags of
+ * another file, so every track bitrate of it is unknown, except a constant bitrate MediaInfo reads
+ * from the stream's own headers, as for AC-3, and the file's overall bitrate stands in. MediaInfo
+ * 26.10 and earlier name no program that wrote the tags, so the read stores the name ffprobe gives
+ * beside each video track, and a file whose name was not read yet is taken as having kept another
+ * file's tags.
  */
 #[ScriptTaskApi('The bitrate Tabularr reads for a video track, which the Bitrate column shows.')]
 final class VideoBitrate
@@ -43,6 +46,9 @@ final class VideoBitrate
 
     /** The muxing application, as MediaInfo names it, that writes the statistics tags of its own streams. */
     private const string WRITES_OWN_STATISTICS = 'mkvmerge';
+
+    /** The program that refreshes a Matroska file's statistics tags from its own streams in place. */
+    private const string REFRESHES_STATISTICS = 'mkvpropedit';
 
     /** MediaInfo's Format of a Matroska file. */
     private const string MATROSKA = 'matroska';
@@ -80,20 +86,65 @@ final class VideoBitrate
     }
 
     /**
-     * Whether the file kept the statistics tags of another file: a Matroska file whose muxing
-     * application is not mkvmerge and one of whose video or audio tracks holds a stream size.
+     * Whether the file kept the statistics tags of another file: a file whose tags {@see
+     * hasStatisticsTagsOfAnotherProgram()} and whose writer is not known to be mkvpropedit or the
+     * program that wrote the file.
      */
     public static function keepsCopiedStatistics(MediaInfoRecord $record): bool
+    {
+        if (!self::hasStatisticsTagsOfAnotherProgram($record)) {
+            return false;
+        }
+        $writer = self::programOf(self::statisticsWriterOf($record) ?? '');
+
+        return $writer === '' || ($writer !== self::REFRESHES_STATISTICS && $writer !== self::programOf($record->general->encodedApplication ?? ''));
+    }
+
+    /**
+     * Whether the read of the file needs the name of the program that wrote its statistics tags, which
+     * ffprobe gives: a file whose tags another program wrote and whose writer was not read.
+     */
+    public static function needsStatisticsWriter(MediaInfoRecord $record): bool
+    {
+        return self::statisticsWriterOf($record) === null && self::hasStatisticsTagsOfAnotherProgram($record);
+    }
+
+    /** The program that wrote the file's statistics tags, as its video tracks hold it, '' when none is named, or null when it was not read. */
+    public static function statisticsWriterOf(MediaInfoRecord $record): ?string
+    {
+        foreach ($record->videoTracks as $video) {
+            if ($video->statisticsWriter !== null) {
+                return $video->statisticsWriter;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether a program other than the one that wrote the file wrote its statistics tags: a Matroska
+     * file whose muxing application is not mkvmerge and one of whose video or audio tracks holds a
+     * stream size.
+     */
+    private static function hasStatisticsTagsOfAnotherProgram(MediaInfoRecord $record): bool
     {
         $general = $record->general;
         if ($general === null || strtolower(trim($general->format ?? '')) !== self::MATROSKA) {
             return false;
         }
-        if (str_starts_with(strtolower(trim($general->encodedApplication ?? '')), self::WRITES_OWN_STATISTICS)) {
+        if (self::programOf($general->encodedApplication ?? '') === self::WRITES_OWN_STATISTICS) {
             return false;
         }
 
         return array_any([...$record->videoTracks, ...$record->audioTracks], static fn(MediaInfoVideo|MediaInfoAudio $track): bool => ($track->streamSize ?? 0) > 0);
+    }
+
+    /** The program a writing application names, its first word in lowercase, as "mkvpropedit" of "mkvpropedit v82.0 (...) 64-bit". */
+    private static function programOf(string $application): string
+    {
+        $words = preg_split('/\s+/', strtolower(trim($application)), 2);
+
+        return $words === false ? '' : $words[0];
     }
 
     /** An audio track's own bitrate, or null when the file kept another file's statistics tags and the figure is theirs. */

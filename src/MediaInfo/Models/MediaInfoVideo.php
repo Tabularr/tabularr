@@ -99,6 +99,12 @@ final readonly class MediaInfoVideo
         public ?int    $bitRateFigure = null,
         /** Where that bitrate comes from, a {@see \App\MediaInfo\VideoBitrateSource} value, or null for MediaInfo's own figure. */
         public ?string $bitRateFigureSource = null,
+        /**
+         * The program that wrote the statistics tags of the track's file, as ffprobe names it, '' when
+         * ffprobe read the file and no stream names one, or null when it was not read, which MediaInfo
+         * gives no field for. {@see \App\MediaInfo\VideoBitrate} reads it.
+         */
+        public ?string $statisticsWriter = null,
     ) {}
 
     /**
@@ -195,6 +201,8 @@ final readonly class MediaInfoVideo
             misc                          : $misc,
             bitRateFigure                 : RowCast::nullableInt($row['bit_rate_figure'] ?? null),
             bitRateFigureSource           : RowCast::nullableString($row['bit_rate_figure_source'] ?? null),
+            // '' is an answer, a file read with no writer named, so it stays '' rather than null.
+            statisticsWriter              : isset($row['statistics_writer']) ? RowCast::string($row['statistics_writer']) : null,
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
@@ -309,6 +317,15 @@ final readonly class MediaInfoVideo
     public function withSourceTimes(float $delay, ?string $delaySource, ?float $duration): self
     {
         return clone($this, ['delay' => $delay, 'delaySource' => $delaySource, 'duration' => $duration]);
+    }
+
+    /**
+     * A copy whose file's statistics tags `$writer` wrote, as ffprobe names it, or '' when the file
+     * was read and its streams name no writer, which {@see \App\MediaInfo\VideoBitrate} reads.
+     */
+    public function withStatisticsWriter(string $writer): self
+    {
+        return clone($this, ['statisticsWriter' => $writer]);
     }
 
     /** A copy holding `$frameCount` frames, which {@see \App\MediaInfo\LateClockLength} counts from the track's own length. */
