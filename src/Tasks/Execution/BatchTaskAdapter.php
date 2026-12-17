@@ -394,7 +394,7 @@ final class BatchTaskAdapter implements ExecutableTask
             }
 
             $stages->processed();
-            $reporter->emit('running', 95, 'Task processing is complete. Finalizing the task.', null, 'info');
+            $reporter->emit('running', 95, BatchRunStages::FINALIZING_LINE, null, 'info');
 
             // The finalizer persists the result counts and the row events and returns the
             // typed run summary. TaskWorkerService, the single lifecycle authority, marks

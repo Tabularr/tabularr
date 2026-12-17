@@ -83,6 +83,7 @@ final class BatchTaskCliExecutorTest extends TestCase
             self::createStub(\App\Config\Registry\LibraryRegistry::class),
             self::jobSettings(),
             new \App\Tasks\Execution\WorkerMemoryLimit(self::createStub(\App\Core\Logging\LoggerInterface::class), new \App\Core\Diagnostics\HostResources('', '')),
+            self::createStub(\App\MediaServer\Notify\LibraryChangeBroadcaster::class),
         );
     }
 

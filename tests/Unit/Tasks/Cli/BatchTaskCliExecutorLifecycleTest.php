@@ -21,6 +21,7 @@ use App\Tasks\Batch\Processors\BatchProcessor;
 use App\Tasks\Batch\Processors\BatchProcessorFactory;
 use App\Tasks\Batch\Progress\DiscoveredFilesRecorder;
 use App\Tasks\Cli\BatchProgressBridge;
+use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Cli\BatchTaskCliExecutor;
 use App\Tasks\Cli\BatchTaskFinalizer;
 use App\Tasks\Cli\CliTaskCatalog;
@@ -90,8 +91,10 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
             'created' => [['preset_snapshots' => [], 'task_key' => 'test-task', 'status' => 'running', 'worker' => getmypid(), 'target_paths' => ['/media/tv'], 'trigger_source' => 'cli', 'result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation)->toArray(), 'result_columns' => []]],
             'finished' => [[9, $status, $status === 'completed' ? null : $message, null]],
             'counts' => [[9, ['total' => $summary->total, 'evaluated' => $summary->evaluated, 'failed' => $summary->failed, 'skipped' => $summary->skipped, 'deferred' => 0, 'changed' => $summary->changed, 'matched' => $summary->matched, 'would_change' => $summary->wouldChange, 'scope_file_count' => $summary->scopeFileCount]]],
-            'progress' => [[9, 'running', 5, 'CLI task started.'], [9, $status, 100, $message]],
-            'published' => [[9, 'running', 5, 'CLI task started.', '/media/tv', 'test-task', 'cli'], [9, $status, 100, $message, '/media/tv', 'test-task', 'cli']],
+            // The run writes its step list once its files are worked through and once its
+            // results are written, each with the line a run of the task worker shows then.
+            'progress' => [[9, 'running', 5, 'CLI task started.'], [9, 'running', 95, BatchRunStages::FINALIZING_LINE], [9, 'running', 95, BatchRunStages::FINALIZING_LINE], [9, $status, 100, $message]],
+            'published' => [[9, 'running', 5, 'CLI task started.', '/media/tv', 'test-task', 'cli'], [9, 'running', 95, BatchRunStages::FINALIZING_LINE, '/media/tv', 'test-task', 'cli'], [9, 'running', 95, BatchRunStages::FINALIZING_LINE, '/media/tv', 'test-task', 'cli'], [9, $status, 100, $message, '/media/tv', 'test-task', 'cli']],
             'events' => [[EventType::TaskStarted, "Started 'Test task' on 1 file.", 9], [$status === 'completed' ? EventType::TaskFinished : EventType::TaskFailed, $sentence, 9]],
             'swept' => [[9, $status]], 'runs' => [9], 'finalized' => [[9, 'test-task']], 'listeners' => [BatchProgressBridge::class],
             'overrides' => [['dry_run' => $dryRun]],
@@ -217,7 +220,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
         $result = $this->executor(new TaskRunSummary(total: 18, evaluated: 14, failed: 0, skipped: 4, changed: 0, blockedSkipped: 4), definition: $definition)->execute('test-task');
 
         self::assertTrue($result->isSuccess());
-        self::assertSame([9, 'completed', 100, 'Completed: 14 files checked, 4 not rescanned.'], $this->observed['progress'][1] ?? null);
+        self::assertSame([9, 'completed', 100, 'Completed: 14 files checked, 4 not rescanned.'], $this->observed['progress'][count($this->observed['progress']) - 1] ?? null);
     }
 
     private function executor(TaskRunSummary $summary, ?RuntimeException $error = null, ?ProcessorInterface $processor = null, ?TaskDefinition $definition = null): BatchTaskCliExecutor
@@ -300,6 +303,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
             self::createStub(\App\Config\Registry\LibraryRegistry::class),
             $this->jobSettings(),
             new \App\Tasks\Execution\WorkerMemoryLimit(self::createStub(\App\Core\Logging\LoggerInterface::class), new \App\Core\Diagnostics\HostResources('', '')),
+            self::createStub(\App\MediaServer\Notify\LibraryChangeBroadcaster::class),
         );
     }
 

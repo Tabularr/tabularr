@@ -214,21 +214,10 @@ class LibraryScanSystemTask implements ExecutableTask
         // 'completed', overwrite the finished checklist with a list saying phase one is
         // still running. Once a live snapshot has been seen, an empty one is reported as
         // null, meaning no news, which leaves the stored checklist alone.
-        $scanner = $this->libraryScanner;
-        $scanHasReported = false;
         $lastScanSnapshot = null;
-        $reporter->setStageSnapshotProvider(static function () use ($scanner, $plan, &$scanHasReported, &$lastScanSnapshot): ?StageSnapshot {
-            $live = $scanner->stageSnapshot();
-            if (!$live->isEmpty()) {
-                $scanHasReported = true;
-                $lastScanSnapshot = $live;
-                return $live;
-            }
+        $reporter->setStageSnapshotProvider(ScanStageChecklist::provider($this->libraryScanner, $plan, $lastScanSnapshot));
 
-            return $scanHasReported ? null : ScanProgressReporter::pendingSnapshot($plan);
-        });
-
-        $reporter->emit('running', 1, $this->startMessage($plan), null, 'info', [
+        $reporter->emit('running', 1, ScanStageChecklist::startMessage($plan), null, 'info', [
             'target_paths' => $resolvedPaths,
         ]);
 
@@ -312,18 +301,9 @@ class LibraryScanSystemTask implements ExecutableTask
 
         $stats = $scanResult->getValue();
         \assert($stats instanceof \App\Library\Models\ScanStats);
-        $scanMetrics = [
-            ['label' => 'Scanned', 'value' => $stats->getTotalScanned()],
-            ['label' => 'Added', 'value' => $stats->getNewFiles()],
-            ['label' => 'Renamed', 'value' => $stats->getRenamed()],
-            ['label' => 'Moved', 'value' => $stats->getMoved()],
-            ['label' => 'Changed', 'value' => $stats->getChanged()],
-            ['label' => 'Missing', 'value' => $stats->getMissing()],
-        ];
-        $finalStages = $lastScanSnapshot instanceof StageSnapshot
-            ? $lastScanSnapshot->stages
-            : ScanProgressReporter::pendingSnapshot($plan)->stages;
-        $reporter->setStageSnapshotProvider(static fn(): StageSnapshot => new StageSnapshot($finalStages, '', $scanMetrics));
+        $scanMetrics = LibraryScanSummary::metrics($stats);
+        $finished = ScanStageChecklist::finished($lastScanSnapshot, $plan, $scanMetrics);
+        $reporter->setStageSnapshotProvider(static fn(): StageSnapshot => $finished);
         $this->logger->debug(sprintf('Scan completed. Scanned %d files: %d fast checks, %d full checks, %d new, %d renamed, %d moved, %d changed, %d missing, %d unowned, %d unreadable, and %d with paths too long.', $stats->getTotalScanned(), $stats->getFastPathHits(), $stats->getSlowPathChecks(), $stats->getNewFiles(), $stats->getRenamed(), $stats->getMoved(), $stats->getChanged(), $stats->getMissing(), $stats->getUnownedFiles(), $stats->getUnreadableFiles(), $stats->getPathTooLongFiles()), LogCategory::forClass(self::class));
 
         $libraryIds = $this->normalizeLibraryIds($config['library_ids'] ?? []);
@@ -450,17 +430,6 @@ class LibraryScanSystemTask implements ExecutableTask
      * in what they do, and a Force Update Servarr run does no file discovery at all, so
      * saying it up front is what makes the later per-step progress readable.
      */
-    private function startMessage(ScanPlan $plan): string
-    {
-        if ($plan->isEmpty()) {
-            return 'Starting library scan.';
-        }
-
-        $labels = array_map(static fn(\App\Library\ValueObjects\ScanPhase $p): string => $p->label(), $plan->phases);
-
-        return sprintf('Library scan starts with %s: %s.', CountFormatter::withNoun($plan->phaseCount(), 'step', 'steps'), implode(', ', $labels));
-    }
-
     /**
      * @param array<string, mixed> $config
      * @return array<int, string>
