@@ -38,4 +38,20 @@ enum LanguageEvidence: string
             self::Unrecognized => 'too few words of any known language',
         };
     }
+
+    /**
+     * Why a detection that is not reliable leaves the language open, as a clause a person reads
+     * after "because", such as "there is too little text to tell". The tasks that set a language
+     * from the text name it when they leave a subtitle for a person to choose.
+     */
+    public function whyUnsure(): string
+    {
+        return match ($this) {
+            self::Sufficient => 'the text does not read clearly enough as one language',
+            self::TooShort => 'there is too little text to tell',
+            self::Mixed => 'two languages share the lines',
+            self::Close => 'two close languages read alike in it',
+            self::Unrecognized => 'too few of its words belong to a language Tabularr knows',
+        };
+    }
 }

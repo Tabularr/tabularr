@@ -425,7 +425,9 @@ class ParallelEnrichmentCoordinator
 
     /**
      * Forwards a lane's progress event into the parent's concurrent group. The parent is the
-     * only process that writes `jobs.percent`, so every child event lands here.
+     * only process that writes `jobs.percent`, so every child event lands here. A `read` event
+     * carries the titles and files a media server lane read, from its summary, as `$done` and
+     * `$total`.
      */
     public function forwardEvent(
         ScanProgressReporter $progress,
@@ -443,6 +445,8 @@ class ParallelEnrichmentCoordinator
             'pass' => $progress->openLanePass($phase, $note, $done, $total === 1),
             'note' => $progress->noteLane($phase, $note, $unitFraction, $count),
             'end' => $progress->endLane($phase, $note),
+            // What a media server lane read, from its summary, so its finished row says so at once.
+            'read' => $phase->mediaServerType() === null ? null : $progress->recordRead($phase, $done, $total),
             default => null,
         };
     }

@@ -74,6 +74,18 @@ All notable changes to this project are documented here. The format follows
   without being read, and its row offers Record File Checksums to record it again. A renamed or
   moved file keeps its checksum. Read Speed Limit leaves a player its share of the disk, and Check
   Again After lets runs with a time limit work through a large library over several nights.
+- **Tasks — Four new tasks set the languages of undetermined subtitles and the titles of tracks and
+  files.** Set Languages of Undetermined Subtitle Files renames a subtitle file whose name names no
+  language with the language its text reads as, such as `Show - S01E04.srt` to
+  `Show - S01E04.en.srt`. Set Languages of Undetermined Subtitle Tracks tags each text subtitle track
+  of an MKV, MP4, or M4V that is tagged undetermined with the language its text reads as. Both write
+  a language only when the text reads clearly as one, and list a subtitle they are not sure of, and
+  a picture subtitle such as PGS, so you choose its language in Edit Subtitles or Edit Tracks. Name
+  Tracks from MediaInfo titles the audio and subtitle tracks from what MediaInfo reads, such as
+  English 5.1 DTS-HD MA and English SDH, from templates you can change. Set File Titles from Media
+  Titles sets the title stored inside a video file, which often holds a release name, to its episode
+  or movie title, or clears it.
+
 - **Tasks — Find Low Bitrate for Resolution, Find Interlaced Videos, Find Duplicate Episode Files, and
   Find Duplicate Movie Files.** Find Low Bitrate for Resolution lists videos whose bitrate is under the
   lowest bitrate set for their resolution, with figures from Apple's streaming guidance for H.264 and a
@@ -596,6 +608,12 @@ All notable changes to this project are documented here. The format follows
   the run's log said it gave up on the file. A run from the command line names it and fails it, as
   before.
 
+- **Library — The Library Scan dialog's finished rows say what they read.** A Jellyfin or Emby row
+  whose read ended while another server still read kept "Finishing up" beside its name until the
+  whole scan ended, and it now says what it read, such as "4 titles, 4 files", as soon as its read
+  ends. A Sonarr, Radarr, or Lidarr row that read in two passes said, for example, "Radarr read 7
+  all but the unfinished libraries, then 162 titles not yet answered.", and it now says "Radarr
+  read 7 titles in every library but the unfinished ones, then 162 titles not yet answered."
 - **Tasks — A staged split or join that a person adjusts is never lost when the new run fails.**
   Adjust Cuts and Choose Parts with Install at Once, and Run Again with Other Options on a split or a
   join that installs at once, now leave the output that waits in Staged Files as it was until the

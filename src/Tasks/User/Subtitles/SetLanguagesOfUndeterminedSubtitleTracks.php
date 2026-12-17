@@ -1,0 +1,482 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Subtitles;
+
+use App\Config\Config;
+use App\Core\Database\BuiltQuery;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\ExternalTool;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\LanguageMatcher;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\Core\ValueCatalog;
+use App\MediaProcessing\Formats\VideoContainers;
+use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
+use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
+use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
+use App\MediaProcessing\Subtitles\Cues\CueListLoader;
+use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
+use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
+use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
+use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
+use App\MediaProcessing\Subtitles\SubtitleHelper;
+use App\MediaProcessing\Subtitles\SubtitleTrack;
+use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\Tasks\Batch\Models\SearchMode;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\ToolFiles;
+use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\TrackEdit\TrackPropertyRecorder;
+
+/**
+ * Sets the language of each text subtitle track inside a video that is tagged undetermined, from
+ * the language its text reads as.
+ *
+ * The text is read by {@see LanguageTagChecker}, the reader Check Actual Subtitle Language uses,
+ * and only a reliable reading sets a language. A track Tabularr is not sure of, and a picture
+ * subtitle such as PGS or VobSub, which has no text to read, keep their tag and are listed in the
+ * file's result, so a person sets them in Edit Tracks.
+ *
+ * An MKV's tracks are read with mkvmerge, and an MP4's or an M4V's through
+ * {@see ContainerSubtitleTracks}, which numbers them as FFmpeg extracts them. A track is text when
+ * mkvmerge says so or its format is a text one, because mkvmerge says nothing of a WebVTT track.
+ *
+ * A Matroska file is edited where it stands by mkvpropedit, and its track properties are stored
+ * first so File History can put them back. Every other container is copied by FFmpeg with its
+ * streams as they are and installs at once, as Remove Words from Track Titles installs it. The
+ * run stages nothing, because a language Tabularr is not sure of is never written, so an output
+ * holds nothing a person would need to look at first.
+ */
+#[Task(
+    key                 : 'de89cee9',
+    label               : 'Set Languages of Undetermined Subtitle Tracks',
+    writesFiles         : true,
+    schedulable         : Schedulable::Yes,
+    triggerable         : Triggerable::Yes,
+    keepsNoCopy         : true,
+    fileHistoryRestores : true,
+    description         : 'A text subtitle track tagged undetermined is tagged with the language its text reads as.',
+    icon                : 'fa-earth-americas',
+    category            : 'subtitles',
+    defaults            : [
+        'include_extensions' => self::DEFAULT_INCLUDE_EXTS,
+        'languages'          => self::DEFAULT_LANGUAGES,
+    ],
+    optionsSchema       : [
+        [
+            'key'         => 'languages',
+            'type'        => 'tag-input',
+            'suggest'     => ValueCatalog::SubtitleLanguage,
+            'label'       => 'Languages to Set',
+            'description' => 'A track is tagged only when its text reads as one of these languages. Leave it blank to set whichever language the text reads as.',
+        ],
+    ],
+    mutatesFiles        : true,
+    leavesDiscTreesWhole: true,
+    toolsFor            : [
+        ToolFiles::MKV => [ExternalTool::MkvMerge, ExternalTool::MkvExtract, ExternalTool::MkvPropEdit],
+        ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
+    ],
+)]
+class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
+{
+    use SkipsStaleMediaInfo;
+
+    /** @var list<string> The containers whose track languages Edit Tracks sets, the same tools writing them. */
+    public const array DEFAULT_INCLUDE_EXTS = VideoContainers::EDIT_TRACKS;
+
+    /** @var list<string> Blank, so the run writes whichever language the text reads as. */
+    public const array DEFAULT_LANGUAGES = [];
+
+    private const string CATEGORY = self::class;
+
+    #[SkipReason(when: 'Every subtitle track of the video carries a language, or the video has no subtitle track.')]
+    private const string NO_UNDETERMINED = 'No subtitle track is undetermined';
+
+    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle, such as PGS or VobSub, which has no text to read. Edit Tracks sets its language by hand.', blocked: true)]
+    private const string ONLY_PICTURES = 'Every undetermined subtitle track is a picture subtitle, which has no text to read';
+
+    #[SkipReason(when: 'Tabularr is not sure of the language of any undetermined text track, because each is too short, holds two languages, reads alike in two close languages, or holds too few words of a language it knows. The lines below the result name each track and why, and Edit Tracks sets the language by hand.', blocked: true)]
+    private const string NONE_SURE = 'Tabularr is not sure of the language of any undetermined subtitle track';
+
+    #[SkipReason(when: 'Each undetermined text track reads as a language that *Languages to Set* leaves out.')]
+    private const string NONE_CHOSEN = 'No undetermined subtitle track reads as a language in Languages to Set';
+
+    public function __construct(
+        Config                                          $config,
+        LoggerInterface                                 $logger,
+        ResultHandler                                   $resultHandler,
+        private readonly MkvMergeProvider               $mkvMergeProvider,
+        private readonly SubtitleTrackProvider          $subtitleTrackProvider,
+        private readonly ContainerSubtitleTracks        $containerTracks,
+        private readonly SubtitleHelper                 $subtitleHelper,
+        private readonly SubtitleExtractorUsingMkvMerge $mkvMergeExtractor,
+        private readonly SubtitleExtractorUsingFfmpeg   $ffmpegExtractor,
+        private readonly CueListLoader                  $cueListLoader,
+        private readonly LanguageTagChecker             $languageTagChecker,
+        private readonly LanguageUtils                  $languageUtils,
+        private readonly LanguageMatcher                $languageMatcher,
+        private readonly MkvPropEditProcessor           $mkvPropEditProcessor,
+        private readonly FfmpegProcessor                $ffmpegProcessor,
+        private readonly TrackPropertyRecorder          $trackPropertyRecorder,
+        private readonly LiveFileQuery                  $liveFileQuery,
+        private readonly TaskRunOptions                 $taskRunOptions,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    /**
+     * A run reads only the files whose MediaInfo lists a text track with no language, because
+     * reading every video of a library with mkvmerge to find the few such tracks costs minutes.
+     */
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::QUERY;
+    }
+
+    #[\Override]
+    public function getSearchQuery(): ?BuiltQuery
+    {
+        $allocator = new SqlPlaceholderAllocator();
+        $undetermined = $this->liveFileQuery->hasTrack(
+            'mediainfo_text_tracks',
+            'mt',
+            SqlFragment::raw("mt.language IS NULL OR TRIM(mt.language) = '' OR LOWER(mt.language) = 'und'"),
+        );
+
+        return $this->liveFileQuery->select($undetermined, $allocator);
+    }
+
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $tracksResult = $this->tracks($taskRunFile);
+        $stale = $this->staleMediaInfoSkip($tracksResult, $taskRunFile->getRealPath(), LogCategory::forClass(self::CATEGORY));
+        if ($stale !== null) {
+            return $stale;
+        }
+        if ($tracksResult->isFailure()) {
+            return Result::parsingFailure('Could not read the subtitle tracks')->withCause($tracksResult);
+        }
+        /** @var SubtitleTrackCollection $tracks */
+        $tracks = $tracksResult->getValue();
+        $undetermined = $tracks->filter(static fn(SubtitleTrack $track): bool => LanguageTagChecker::isUntagged($track->getLanguageTag()));
+        if ($undetermined->isEmpty()) {
+            return ItemResult::unchanged(TaskSkip::of(self::NO_UNDETERMINED));
+        }
+
+        $pictures = $undetermined->filter(static fn(SubtitleTrack $track): bool => !self::isText($track));
+        $texts = $undetermined->filter(static fn(SubtitleTrack $track): bool => self::isText($track));
+        $notes = [];
+        foreach ($pictures as $picture) {
+            $notes[] = self::trackName($picture) . ' is a picture subtitle (' . self::pictureFormat($picture) . '), which has no text to read, so it stays undetermined.';
+        }
+
+        $read = $texts->isEmpty() ? Result::successWithArray([]) : $this->readLanguages($taskRunFile, $texts);
+        if ($read->isFailure()) {
+            return Result::commandFailure('Could not read the language of the subtitle tracks')->withCause($read);
+        }
+        /** @var array{set: array<int, array{track: SubtitleTrack, code: string}>, unsure: list<string>, leftOut: list<string>} $languages */
+        $languages = $read->getValue() + ['set' => [], 'unsure' => [], 'leftOut' => []];
+        array_push($notes, ...$languages['unsure'], ...$languages['leftOut']);
+        $toSet = $languages['set'];
+
+        if ($toSet === []) {
+            return $this->nothingSet($languages['unsure'] !== [], $languages['leftOut'] !== [], $notes);
+        }
+
+        $report = $this->report($toSet, $notes, $this->runOptions->isDryRun());
+        if ($this->runOptions->isDryRun()) {
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build(),
+                'Dry run: subtitle track languages would be set.',
+                LogLevel::Verbose,
+            )->withCategory(LogCategory::forClass(self::CATEGORY));
+        }
+
+        $claim = $this->claimFileForMutation($taskRunFile);
+        if ($claim->isFailureOrNoOp()) {
+            return $claim;
+        }
+        $applied = $this->isMatroska($taskRunFile)
+            ? $this->applyWithMkvPropEdit($taskRunFile, $toSet)
+            : $this->applyWithFfmpeg($taskRunFile, $toSet);
+        // Each writer words its own cause, so the failure goes up as it is.
+        if ($applied->isFailure()) {
+            return $applied;
+        }
+        if ($applied->isFileInUseNoOp()) {
+            return HardLinkGuard::deferral($applied);
+        }
+
+        return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->report($report)->build());
+    }
+
+    /**
+     * The video's subtitle tracks: an MKV's as mkvmerge reads them, and any other video's as
+     * {@see ContainerSubtitleTracks} reads them, numbered as FFmpeg extracts them.
+     *
+     * @return Result<SubtitleTrackCollection>
+     */
+    private function tracks(TaskRunFile $taskRunFile): Result
+    {
+        if (!$this->isMatroska($taskRunFile)) {
+            return $this->containerTracks->read($taskRunFile)->log($this->resultHandler, __METHOD__);
+        }
+        $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
+        /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
+        return $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)->log($this->resultHandler, __METHOD__);
+    }
+
+    /** Whether a track holds text: mkvmerge says so, or its format is SRT, ASS, SSA, WebVTT, or an MP4's timed text. */
+    private static function isText(SubtitleTrack $track): bool
+    {
+        return $track->isTextSubtitles() || SubtitleFormat::fromExtension($track->getExtension())->isText();
+    }
+
+    #[\Override]
+    public function processItemCleanup(TaskRunFile $taskRunFile): void
+    {
+        /** @var SubtitleTrackCollection|null $tracks */
+        $tracks = $taskRunFile->getItemDataValue('tracks');
+        $this->subtitleHelper->deleteTempFiles($taskRunFile, $tracks);
+        // FfmpegProcessor is a container singleton, so the next task finds its own default.
+        $this->ffmpegProcessor->setPreserveContainer(true);
+        $this->ffmpegProcessor->cleanup();
+        $this->mkvPropEditProcessor->clearTrackArguments();
+    }
+
+    /**
+     * Extracts the undetermined text tracks and reads the language of each.
+     *
+     * @return Result<array{set: array<int, array{track: SubtitleTrack, code: string}>, unsure: list<string>, leftOut: list<string>}>
+     *         `set` holds each track a language is set on, by its stream order, with its
+     *         two-letter code, and `unsure` and `leftOut` a line for each track left as it is
+     */
+    private function readLanguages(TaskRunFile $taskRunFile, SubtitleTrackCollection $texts): Result
+    {
+        // Only these tracks are extracted, so the cleanup removes exactly what was written.
+        $taskRunFile->setItemDataValue('tracks', $texts);
+        $extractor = $this->isMatroska($taskRunFile)
+            ? $this->mkvMergeExtractor
+            : $this->ffmpegExtractor;
+        $extracted = $extractor->extractSubtitles($taskRunFile, $texts)->log($this->resultHandler, __METHOD__);
+        if ($extracted->isFailure()) {
+            return Result::dependencyFailure('Could not extract the subtitles')->withCause($extracted);
+        }
+
+        $chosen = $this->taskRunOptions->getList('languages', self::DEFAULT_LANGUAGES);
+        $set = [];
+        $unsure = [];
+        $leftOut = [];
+        foreach ($texts as $track) {
+            $cues = $this->cueListLoader->fromPath($track->getSubtitleFile()->getRealPath())->log($this->resultHandler, __METHOD__);
+            if ($cues->isFailure()) {
+                return Result::parsingFailure("Could not read the subtitle track\n" . self::trackName($track))->withCause($cues);
+            }
+            $check = $this->languageTagChecker->check(LanguageTagChecker::cueText($cues->getValue()), LanguageTagChecker::UNDETERMINED_TAG);
+            $detection = $check->detection;
+            if ($check->verdict !== LanguageTagVerdict::Untagged || $detection === null || $detection->language === null) {
+                $unsure[] = $this->unsureLine($track, $detection);
+                continue;
+            }
+            $code = strtolower($detection->language);
+            if ($chosen !== [] && !$this->languageMatcher->matches($code, $chosen)) {
+                $leftOut[] = self::trackName($track) . ' reads as ' . $this->languageName($code) . ', which is not in Languages to Set.';
+                continue;
+            }
+            $this->logger->verbose(self::trackName($track) . ' reads as ' . $this->languageName($code) . ', confidence ' . (int) round($detection->confidence * 100) . '%.', LogCategory::forClass(self::CATEGORY));
+            $set[$track->getStreamOrder() ?? $track->getId()] = ['track' => $track, 'code' => $code];
+        }
+
+        return Result::successWithArray(['set' => $set, 'unsure' => $unsure, 'leftOut' => $leftOut]);
+    }
+
+    /** The line that names a track Tabularr is not sure of, why, and the language it reads most like. */
+    private function unsureLine(SubtitleTrack $track, ?LanguageDetection $detection): string
+    {
+        $reason = $detection === null ? 'there is no text to read' : $detection->evidence->whyUnsure();
+        $likely = $detection?->nameableLanguage();
+
+        return self::trackName($track) . ': Tabularr is not sure which language the text is in, because ' . $reason . '.'
+            . ($likely === null ? '' : ' It reads most like ' . $this->languageName(strtolower($likely)) . '.');
+    }
+
+    /**
+     * The skip of a video none of whose undetermined tracks takes a language, with a line for
+     * each track and where a person sets the language.
+     *
+     * @param list<string> $notes
+     * @return Result<\App\Tasks\Batch\Results\ProcessOutcome>
+     */
+    private function nothingSet(bool $unsure, bool $leftOut, array $notes): Result
+    {
+        if ($unsure) {
+            $skip = TaskSkip::of(self::NONE_SURE);
+        } elseif ($leftOut) {
+            $skip = TaskSkip::of(self::NONE_CHOSEN);
+        } else {
+            $skip = TaskSkip::of(self::ONLY_PICTURES);
+        }
+        foreach ($notes as $note) {
+            $skip = $skip->withDetail(FileReportDetail::text($note));
+        }
+        if ($unsure || !$leftOut) {
+            $skip = $skip->withDetail(FileReportDetail::text('To choose a language, select the video and open Edit Tracks.'));
+        }
+
+        return ItemResult::skipped($skip, 'No subtitle track language was set.', $unsure || !$leftOut ? LogLevel::Info : LogLevel::Verbose);
+    }
+
+    /**
+     * What the run set, for the task monitor: one tag per track with the language it took, and a
+     * line for each undetermined track it left as it is.
+     *
+     * @param array<int, array{track: SubtitleTrack, code: string}> $toSet
+     * @param list<string> $notes
+     */
+    private function report(array $toSet, array $notes, bool $dryRun): FileReport
+    {
+        $verb = $dryRun ? 'Would set' : 'Set';
+        $items = [];
+        foreach ($toSet as $entry) {
+            $items[] = ['text' => self::trackName($entry['track']) . ': ' . $this->languageName($entry['code'])];
+        }
+        $report = FileReport::summary($verb . ' the language of ' . CountFormatter::withNoun(count($items), 'subtitle track', 'subtitle tracks'))
+            ->withDetail(FileReportDetail::tags($verb, $items, FileReportTagTone::Changed));
+        foreach ($notes as $note) {
+            $report = $report->withDetail(FileReportDetail::text($note));
+        }
+
+        return $notes === [] ? $report : $report->withDetail(FileReportDetail::text('To choose a language Tabularr left, select the video and open Edit Tracks.'));
+    }
+
+    /**
+     * Sets each language in the file's header where it stands. The track properties are read
+     * first and stored with the run, so File History can put them back.
+     *
+     * @param array<int, array{track: SubtitleTrack, code: string}> $toSet
+     * @return Result<null>
+     */
+    private function applyWithMkvPropEdit(TaskRunFile $taskRunFile, array $toSet): Result
+    {
+        $this->mkvPropEditProcessor->clearTrackArguments();
+        $this->mkvPropEditProcessor->setIsDryRun(false);
+        $this->mkvPropEditProcessor->setIsIgnoreErrors($this->runOptions->isIgnoreErrors());
+        // Finalizing records the edit, so MediaInfo is read again for a file whose header
+        // changed. The processor is a container singleton, so the value is set rather than
+        // inherited from the task before.
+        $this->mkvPropEditProcessor->setFinalize(true);
+        foreach ($toSet as $streamOrder => $entry) {
+            // mkvpropedit numbers tracks from 1 in file order, which mkvmerge numbers from 0.
+            $this->mkvPropEditProcessor->setTrackLanguage(MkvPropEditProcessor::trackKey($entry['track']->getUid(), $streamOrder + 1), $entry['code']);
+        }
+
+        $before = $this->trackPropertyRecorder->read($taskRunFile->getRealPath());
+        if ($before->isFailure()) {
+            $this->mkvPropEditProcessor->clearTrackArguments();
+
+            return Result::commandFailure('Could not read the track properties before the edit')->withCause($before);
+        }
+        $applied = $this->mkvPropEditProcessor->applyTrackProperties($taskRunFile)->log($this->resultHandler, __METHOD__);
+        // A hard-linked file the policy skips goes up as the deferral it is.
+        if ($applied->isFileInUseNoOp()) {
+            return $applied;
+        }
+        if ($applied->isFailure()) {
+            return Result::commandFailure('Could not write the subtitle track languages')->withCause($applied);
+        }
+        /** @var array<array-key, array<string, bool|string|null>> $properties */
+        $properties = $before->getValue();
+        $this->trackPropertyRecorder->recordEdit($taskRunFile, $properties);
+
+        return Result::success();
+    }
+
+    /**
+     * Copies the file with FFmpeg, its streams as they are and each language set, and installs
+     * the copy in the original's place, for the containers mkvpropedit cannot edit.
+     *
+     * @param array<int, array{track: SubtitleTrack, code: string}> $toSet
+     * @return Result<null>
+     */
+    private function applyWithFfmpeg(TaskRunFile $taskRunFile, array $toSet): Result
+    {
+        $this->ffmpegProcessor->setIsDryRun(false);
+        $this->ffmpegProcessor->setIsIgnoreErrors($this->runOptions->isIgnoreErrors());
+        $this->ffmpegProcessor->setPreserveContainer(true);
+        $this->ffmpegProcessor->setFinalize(false);
+        $languages = [];
+        foreach ($toSet as $streamOrder => $entry) {
+            $languages[$streamOrder] = $this->languageUtils->mp4Code($entry['code']) ?? $entry['code'];
+        }
+
+        $updated = $this->ffmpegProcessor->updateTrackLanguages($taskRunFile, $languages)->log($this->resultHandler, __METHOD__);
+        if ($updated->isFailure()) {
+            return Result::commandFailure('Could not write the subtitle track languages')->withCause($updated);
+        }
+        $finalized = $this->ffmpegProcessor->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);
+        if ($finalized->isFailure()) {
+            return Result::commandFailure('Could not install the edited file')->withCause($finalized);
+        }
+
+        return Result::success();
+    }
+
+    private function isMatroska(TaskRunFile $taskRunFile): bool
+    {
+        return strtolower($taskRunFile->getExtension()) === 'mkv';
+    }
+
+    /**
+     * A track as the result names it, by its place among the video's subtitles, such as
+     * "Subtitle 2", as Name Tracks from MediaInfo names tracks, because mkvmerge and FFmpeg number
+     * a track differently.
+     */
+    private static function trackName(SubtitleTrack $track): string
+    {
+        return 'Subtitle ' . (($track->getSourceKindOrder() ?? $track->getId()) + 1);
+    }
+
+    /** The format of a picture subtitle as a person knows it, such as PGS for a track mkvmerge writes as a SUP file. */
+    private static function pictureFormat(SubtitleTrack $track): string
+    {
+        return match (strtolower($track->getExtension())) {
+            'sup' => 'PGS',
+            'sub', 'idx' => 'VobSub',
+            default => strtoupper($track->getExtension()),
+        };
+    }
+
+    /** The name of a two-letter language, such as English for en, or the code when Tabularr knows no name. */
+    private function languageName(string $code): string
+    {
+        return $this->languageUtils->getNameFromIso2($code) ?? $code;
+    }
+}
