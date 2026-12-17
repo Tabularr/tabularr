@@ -17,13 +17,15 @@ use App\Core\Process\ProcessIdentity;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Extensions\ExtensionGroupDefaults;
 use App\Library\Extensions\FileTypeService;
 
 /**
  * Finds a video's sidecars and renames them to follow the video.
  *
  * A sidecar is a regular file in the video's folder whose name is the video's stem, then a
- * separator from {@see SEPARATORS}, then more text. It is never a video itself. A name that
+ * separator from {@see SEPARATORS}, then more text. It is never a video itself. A disc image,
+ * an ISO or IMG file, counts as a video here, because it is an episode or movie file too. A name that
  * also starts with a longer or equal stem of another video in the folder belongs to that
  * video or to neither, so `Movie.mkv` never takes `Movie 2.mkv` or `Movie 2.en.srt` along.
  * A file moves through {@see FileTransfer::rename()} and a folder through
@@ -72,6 +74,19 @@ class SidecarFiles
             && FileTypeService::getCategory(substr($name, $dot + 1)) === FileTypeService::CATEGORY_VIDEO;
     }
 
+    /**
+     * Whether the file owns sidecars rather than being one: a video, or a disc image of the
+     * built-in `disc` extension group, which the media managers and Jellyfin and Emby hold as an
+     * episode or movie file. A `.bdmv` file is no such file, because it is part of a disc folder.
+     */
+    private static function isMainFile(string $name): bool
+    {
+        $dot = strrpos($name, '.');
+
+        return self::isVideo($name)
+            || ($dot !== false && $dot > 0 && in_array(strtolower(substr($name, $dot + 1)), ExtensionGroupDefaults::getBuiltInGroup('disc'), true));
+    }
+
     /** The name without its last extension, or the whole name when it has none. */
     public static function stem(string $name): string
     {
@@ -91,20 +106,20 @@ class SidecarFiles
      */
     public static function sidecarNames(string $videoName, array $folderNames): array
     {
-        if (!self::isVideo($videoName)) {
+        if (!self::isMainFile($videoName)) {
             return [];
         }
         $stem = self::stem($videoName);
         $rivals = [];
         foreach ($folderNames as $name) {
-            if ($name !== $videoName && self::isVideo($name) && strlen(self::stem($name)) >= strlen($stem)) {
+            if ($name !== $videoName && self::isMainFile($name) && strlen(self::stem($name)) >= strlen($stem)) {
                 $rivals[] = self::stem($name);
             }
         }
 
         $sidecars = [];
         foreach ($folderNames as $name) {
-            if ($name === $videoName || self::isVideo($name) || !self::startsWithStem($name, $stem)) {
+            if ($name === $videoName || self::isMainFile($name) || !self::startsWithStem($name, $stem)) {
                 continue;
             }
             foreach ($rivals as $rival) {
@@ -142,7 +157,7 @@ class SidecarFiles
         foreach ($paths as $path) {
             $normalized = PathNormalizer::normalize($path);
             $name = basename($normalized);
-            if (self::isVideo($name)) {
+            if (self::isMainFile($name)) {
                 $kept[] = $path;
                 continue;
             }
@@ -202,7 +217,7 @@ class SidecarFiles
         }
         $stems = [];
         foreach ($entries as $entry) {
-            if (self::isVideo($entry) && is_file(WindowsLongPath::forPhp(PathNormalizer::join($directory, $entry)))) {
+            if (self::isMainFile($entry) && is_file(WindowsLongPath::forPhp(PathNormalizer::join($directory, $entry)))) {
                 $stem = self::stem($entry);
                 $stems[$stem] = ($stems[$stem] ?? 0) + 1;
             }
@@ -261,7 +276,7 @@ class SidecarFiles
     public static function sidecarSuffixes(string $videoPath): ?array
     {
         $videoName = basename($videoPath);
-        if (!self::isVideo($videoName)) {
+        if (!self::isMainFile($videoName)) {
             return null;
         }
         $directory = dirname($videoPath);
@@ -329,7 +344,7 @@ class SidecarFiles
      */
     public function plan(string $videoPath, string $newVideoName, array $heldKeys = [], ?SidecarFolderListing $listing = null, ?\Closure $ownEnding = null): Result
     {
-        if (!self::isVideo(basename($videoPath))) {
+        if (!self::isMainFile(basename($videoPath))) {
             return Result::successWithArray([], LogText::name(basename($videoPath)) . ' is not a video, so no sidecars follow it.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
@@ -370,7 +385,7 @@ class SidecarFiles
      */
     public function planTo(string $videoPath, string $newVideoPath, array $heldKeys = []): Result
     {
-        if (!self::isVideo(basename($videoPath))) {
+        if (!self::isMainFile(basename($videoPath))) {
             return Result::successWithArray([], LogText::name(basename($videoPath)) . ' is not a video, so no sidecars follow it.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
@@ -409,7 +424,7 @@ class SidecarFiles
     {
         $videoPath = PathNormalizer::normalize($videoPath);
         $newVideoPath = PathNormalizer::normalize($newVideoPath);
-        if ($isShared || !self::isVideo(basename($videoPath))) {
+        if ($isShared || !self::isMainFile(basename($videoPath))) {
             return [];
         }
         $moves = [];
@@ -427,7 +442,7 @@ class SidecarFiles
         $listed = $moves === [] ? null : $this->folderNames(dirname($videoPath))->log($this->resultHandler, __METHOD__);
         $shared = $listed !== null && ($listed->isFailure() || array_any(
             $listed->getValue(),
-            static fn(string $name): bool => $name !== basename($videoPath) && self::isVideo($name) && self::stem($name) === self::stem(basename($videoPath)),
+            static fn(string $name): bool => $name !== basename($videoPath) && self::isMainFile($name) && self::stem($name) === self::stem(basename($videoPath)),
         ));
 
         return $shared ? [] : $moves;
@@ -444,7 +459,7 @@ class SidecarFiles
     {
         $videoPath = PathNormalizer::normalize($videoPath);
         $folder = PathNormalizer::join(dirname($videoPath), self::stem(basename($videoPath)) . self::TRICKPLAY);
-        if (!self::isVideo(basename($videoPath)) || !is_dir(WindowsLongPath::forPhp($folder)) || is_link(WindowsLongPath::forPhp($folder))) {
+        if (!self::isMainFile(basename($videoPath)) || !is_dir(WindowsLongPath::forPhp($folder)) || is_link(WindowsLongPath::forPhp($folder))) {
             return [];
         }
 

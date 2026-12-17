@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\ResultHandler;
+use App\Library\Extensions\ExtensionGroupDefaults;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
 use App\Library\Paths\MediaTypeClassifier;
@@ -29,6 +30,7 @@ use App\MediaManager\MediaManagerSeasonFolderSources;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Contracts\Task;
 use App\Tasks\User\Manage\FollowingSidecars;
 use App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders;
 use PHPUnit\Framework\TestCase;
@@ -120,6 +122,37 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
 
         self::assertSame('Moved into Specials', $this->runOn($video)->report?->summary);
         self::assertFileExists($this->series . '/Firefly (2002)/Specials/Firefly (2002) - S00E01.mkv');
+    }
+
+    /**
+     * A disc image, which Sonarr holds as an episode file, is one of the files the task takes by
+     * default, and a loose one moves into its season folder with its sidecars as a video does.
+     */
+    public function testALooseDiscImageMovesIntoItsSeasonFolderWithItsSidecar(): void
+    {
+        $task = (new \ReflectionClass(MoveEpisodesIntoSeasonFolders::class))->getAttributes(Task::class)[0]->newInstance();
+        $declared = $task->defaults['include_extensions'] ?? [];
+        self::assertIsArray($declared);
+        $extensions = [];
+        foreach ($declared as $entry) {
+            self::assertIsString($entry);
+            array_push($extensions, ...(str_starts_with($entry, '@') ? ExtensionGroupDefaults::getBuiltInGroup(substr($entry, 1)) : [$entry]));
+        }
+        self::assertContains('iso', $extensions);
+        self::assertContains('img', $extensions);
+        self::assertContains('mkv', $extensions);
+
+        foreach (['iso' => 'S01E01', 'img' => 'S01E02'] as $extension => $episode) {
+            $image = $this->file('/tv/Firefly (2002)/Firefly (2002) - ' . $episode . '.' . $extension);
+            $this->file('/tv/Firefly (2002)/Firefly (2002) - ' . $episode . '.en.srt');
+
+            $outcome = $this->runOn($image, sonarr: Result::successWithBool(true));
+
+            self::assertSame('Moved into Season 01', $outcome->report?->summary);
+            self::assertFileExists($this->series . '/Firefly (2002)/Season 01/Firefly (2002) - ' . $episode . '.' . $extension);
+            self::assertFileExists($this->series . '/Firefly (2002)/Season 01/Firefly (2002) - ' . $episode . '.en.srt');
+            self::assertFileDoesNotExist($image);
+        }
     }
 
     /** A name that gives no season reads by its number alone, which a season folder could change. */
