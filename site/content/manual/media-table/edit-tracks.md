@@ -19,7 +19,7 @@ covers:
 
 ## Open on a file that waits in Staged Files
 
-*Open in Edit Tracks*, in the *Outputs* of an Edit Tracks row in [Staged Files](../tasks/staged-files.md#adjust-a-tasks-output), opens the dialog on the original video with the presets of the run that staged it, and lays the edits the new file holds over them, so the tracks show what the waiting file has. Change a track and choose *Apply Edits*, and the new file waits in *Staged Files* in place of the one that waited, which goes to the trash once the new one exists. A preset the run used that was changed or deleted since is not chosen, and the line beside *Apply Edits* says so. *Reset* returns the tracks to the original as it is.
+*Open in Edit Tracks*, in the *Outputs* of a {task:c89a360c} row in [Staged Files](../tasks/staged-files.md#adjust-a-tasks-output), opens the dialog on the original video with the presets of the run that staged it, and lays the edits the new file holds over them, so the tracks show what the waiting file has. Change a track and choose *Apply Edits*, and the new file waits in *Staged Files* in place of the one that waited, which goes to the trash once the new one exists. A preset the run used that was changed or deleted since is not chosen, and the line beside *Apply Edits* says so. *Reset* returns the tracks to the original as it is.
 
 ## Many files at once
 

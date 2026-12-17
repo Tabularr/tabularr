@@ -80,20 +80,20 @@ Tabularr reads the same six part names that Plex reads, in any mix of capital an
 
 *Choose Parts*, in the *Outputs* of the join's row in [Staged Files](../tasks/staged-files.md#adjust-a-tasks-output), lists the parts in the order they were joined, each with how long it runs. Uncheck a part to leave it out, so it stays in the folder, and move a part with its arrows to join the parts in another order. Part 1 stays first and stays checked, because the joined file takes its place. *Apply* runs the join again with your parts, and *New output*, beside it, says whether the new joined file waits in *Staged Files* or is installed at once.
 
+Until you accept the join, nothing in the library has changed. The joined file waits in [Staged Files](../tasks/staged-files.md), and *Reject* moves it to [the trash](../tasks/trash.md), or deletes it when the library has no trash, and leaves the parts where they are.
+
+After the join, every part and every part's subtitles are in the trash. *Restore* on part 1 in [File History](../tasks/file-history.md) puts part 1 back under its old name, with its poster and its `.nfo`, and moves the joined file to the trash. Restore each later part and each subtitle the same way, from its own *File History* or from {page:Settings.Trash}, in any order. Restoring part 1's subtitle moves the joined subtitle to the trash.
+
 ### Trim at the Joins
 
 *Trim at the Joins*, beside *Choose Parts*, cuts a stretch out of the joined file, such as a recap or the credits that one part repeats where it meets the next. It opens a timeline of the joined file that waits, with a blue line at each join, where the next part starts, and finds no stretch for you.
 
 1. Choose *Add Mark*. The first mark goes on the first join, and the next on the next join, or in the middle of the longest stretch once every join has a mark.
-2. Move each mark to where the stretch to cut out starts and ends. Drag it, or step it by a frame with the arrow keys, by a second with Shift, and by five seconds with Page Up and Page Down. *Play Around the Mark* plays the joined file from 5 seconds before the selected mark to 5 seconds after it.
+2. Move each mark to where the stretch to cut out starts and ends. Drag it on either strip. The arrow keys move it by one frame, with Shift by one second, and Page Up and Page Down by five seconds. *Play Around the Mark* plays the joined file from 5 seconds before the selected mark to 5 seconds after it.
 3. Clear *Keep* on the stretch to cut out. A stretch cut out is at least a second long, and some of the file must stay.
 4. Choose *Apply*. The join runs again from the parts, cuts the stretch out of the joined file and out of its subtitles, and moves each chapter after it earlier. *New file*, beside *Apply*, says whether the new joined file waits in *Staged Files* or is installed at once.
 
 The join copies the streams without encoding them again, so each stretch kept starts and ends on the first keyframe at or after its mark, and the timeline shows that keyframe below the selected mark. A trim on a joined file that already lost a stretch keeps that stretch cut out. *Choose Parts* joins the parts again with no stretch cut out, because a stretch marked on one order of the parts is in another place in the next.
-
-Until you accept the join, nothing in the library has changed. The joined file waits in [Staged Files](../tasks/staged-files.md), and *Reject* moves it to [the trash](../tasks/trash.md), or deletes it when the library has no trash, and leaves the parts where they are.
-
-After the join, every part and every part's subtitles are in the trash. *Restore* on part 1 in [File History](../tasks/file-history.md) puts part 1 back under its old name, with its poster and its `.nfo`, and moves the joined file to the trash. Restore each later part and each subtitle the same way, from its own *File History* or from {page:Settings.Trash}, in any order. Restoring part 1's subtitle moves the joined subtitle to the trash.
 
 ### A join that stopped partway
 

@@ -325,7 +325,8 @@ function draw() {
     });
     const then = rememberedThen();
     const reason = problem();
-    footer.innerHTML = `<div class="tla-footer"><fieldset class="tla-then"><legend>${data.removes ? "New file" : "New parts"}</legend>`
+    const legend = data.removes ? "<legend>New file</legend>" : "<legend>New parts</legend>";
+    footer.innerHTML = `<div class="tla-footer"><fieldset class="tla-then">${legend}`
         + `<label><input type="radio" name="tla-then" value="wait"${then === "wait" ? " checked" : ""}> Wait in Staged Files</label>`
         + `<label><input type="radio" name="tla-then" value="install"${then === "install" ? " checked" : ""}> Install at Once</label></fieldset>`
         + `<span class="tla-problem" role="status">${escapeHtml(reason)}</span>`
@@ -346,8 +347,8 @@ function overviewHtml(data) {
     let html = `<div class="tla-overview" data-tla-strip="overview" data-from="0" data-to="${end}">`;
     for (let i = 0; i + 1 < bounds.length; i++) {
         const tone = data.removes && !dialog.keeps[i] ? "cut" : (i % 2 === 0 ? "odd" : "even");
-        const name = data.removes ? (dialog.keeps[i] ? `Stretch ${i + 1}` : "Cut out") : `Part ${i + 1}`;
-        html += `<span class="tla-part tla-part--${tone}" style="left: ${share(bounds[i], 0, end)}; width: calc(${share(bounds[i + 1], 0, end)} - ${share(bounds[i], 0, end)})">${name}</span>`;
+        const label = data.removes ? (dialog.keeps[i] ? `Stretch ${i + 1}` : "Cut out") : `Part ${i + 1}`;
+        html += `<span class="tla-part tla-part--${tone}" style="left: ${share(bounds[i], 0, end)}; width: calc(${share(bounds[i + 1], 0, end)} - ${share(bounds[i], 0, end)})">${escapeHtml(label)}</span>`;
     }
     data.windows.forEach(([from, to]) => {
         html += `<span class="tla-window" style="left: ${share(from, 0, end)}; width: calc(${share(to, 0, end)} - ${share(from, 0, end)})"></span>`;

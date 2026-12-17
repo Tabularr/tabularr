@@ -134,6 +134,10 @@ final readonly class ScriptTaskDeclaration
      */
     private static function stagedAdjustment(mixed $value): mixed
     {
+        // A list of adjustments, one button each, reads back entry by entry.
+        if (is_array($value) && array_is_list($value) && $value !== []) {
+            return array_map(self::stagedAdjustment(...), $value);
+        }
         if (!is_array($value) || !is_string($value['kind'] ?? null) || !is_array($value['parameters'] ?? [])) {
             return $value;
         }

@@ -101,6 +101,8 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\MediaProcessing\Pipeline\Services\FileInstaller::installInPlaceEdit' => 'Archives the original and rewrites its unchanged library path.',
         'App\MediaProcessing\Pipeline\Services\FileInstaller::breakHardLink' => 'Copies a linked file to a temp path and back over its unchanged library path.',
         'App\MediaProcessing\Joining\PartJoiner::writeChapters' => 'Writes the chapter file beside the internal output temp.',
+        'App\MediaProcessing\Joining\PartJoiner::trim' => 'Writes the chapter file beside the internal output temp of the trimmed join.',
+        'App\MediaProcessing\Subtitles\SubtitlesWorkflow::cleanSubtitleCopy' => 'Copies the subtitle to the internal output temp the task names.',
         'App\Tasks\Staging\StagedOutputInstaller::copyJoinedPartsAhead' => 'Makes the internal trash folder of a joined part and copies the part there before anything moves.',
         'App\Tasks\Staging\JoinedInstallUndo::backToTemp' => 'Returns a placed joined output to the internal output temp it came from.',
         'App\Tasks\Staging\SplitInstallUndo::backToTemp' => 'Returns a placed part of a split to the internal output temp it came from.',
