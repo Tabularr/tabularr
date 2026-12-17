@@ -1456,8 +1456,10 @@ writes nothing. `FinishedOutput` holds its three values:
 time until it is accepted, and a scheduled run whose outputs wait installs nothing until a person
 comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) and
 [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) declare
-`always-wait`, and [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md)
-declares `wait-when-unsure`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
+`always-wait`, and [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md),
+[Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md),
+and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolby-vision-layer.md) declare
+`wait-when-unsure`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
 `waitsWhenUnsure()` tells a task whether to hold an output it is unsure of, which
 `holdWhenUnsure()` does with the clause that says why. These tasks have a measure of their own:
 
@@ -1468,6 +1470,8 @@ declares `wait-when-unsure`. `AbstractBatchProcessor::holdsOutput()` reads the v
 | Fix Audio Sync Delay | A delay only one of mkvmerge and MediaInfo reads |
 | Convert to MP4 | A subtitle left out, or an ASS or SSA subtitle kept without its styling |
 | Clean Subtitle Files, Clean Embedded Subtitles | A cue the cleaner removed with a score of exactly the Removal Score Threshold, which `SubtitleAdDetector` records as a threshold removal and the extract, clean, and embed workflow carries out in `SubtitleConversionOutcome::$thresholdRemovals` |
+| Convert Dolby Vision Profile 7 to 8.1 | A file whose enhancement layer, which the conversion drops, is full, as dovi_tool reads the RPUs of the whole video |
+| Remove Dolby Vision Layer | A profile 7 file, whose enhancement layer the removal drops |
 | Retime Subtitle Files, Retime Embedded Subtitles | A sync against the audio whose match `SpeechCertainty` calls Fairly sure, which `SpeechCheckWords::weakMatch()` words |
 
 Every other task installs under `wait-when-unsure`. Clean Subtitle Files cleans a copy of the
@@ -2083,6 +2087,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Check Video Truncation](../site/content/manual/check-tasks/check-video-truncation.md) | `check-video-truncation` | `0efa4f47` | `CheckVideoTruncation` |
 | [Clean Embedded Subtitles](../site/content/manual/subtitle-tasks/clean-embedded-subtitles.md) | `clean-embedded-subtitles` | `d306d14d` | `CleanEmbeddedSubtitles` |
 | [Clean Subtitle Files](../site/content/manual/subtitle-tasks/clean-subtitle-files.md) | `clean-subtitle-files` | `4b48ea81` | `CleanSubtitleFiles` |
+| [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md) | `convert-dolby-vision-profile-7-to-8-1` | `56e572fc` | `ConvertDolbyVisionProfile7To81` |
 | [Convert Embedded ASS to SRT](../site/content/manual/subtitle-tasks/convert-embedded-ass-to-srt.md) | `convert-embedded-ass-to-srt` | `5ae46524` | `ConvertAssToSrt` |
 | [Convert Embedded VTT to SRT](../site/content/manual/subtitle-tasks/convert-embedded-vtt-to-srt.md) | `convert-embedded-vtt-to-srt` | `4f522198` | `ConvertVttToSrt` |
 | [Convert Subtitle Files](../site/content/manual/subtitle-tasks/convert-subtitle-files.md) | `convert-subtitle-files` | `a5f62764` | `ConvertSubtitles` |
@@ -2139,6 +2144,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Remove ASS Tags from SRT Files](../site/content/manual/subtitle-tasks/remove-ass-tags-from-srt-files.md) | `remove-ass-tags-from-srt-files` | `49f1f2b8` | `RemoveAssTagsFromSrtFiles` |
 | [Remove Audio in Other Languages](../site/content/manual/audio-tasks/remove-audio-in-other-languages.md) | `remove-audio-in-other-languages` | `3bb18fdb` | `RemoveNonEnglishAudio` |
 | [Remove Audio Tracks](../site/content/manual/audio-tasks/remove-audio-tracks.md) | `remove-audio-tracks` | `57ce6efd` | `RemoveAudioTracks` |
+| [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolby-vision-layer.md) | `remove-dolby-vision-layer` | `8b800b18` | `RemoveDolbyVisionLayer` |
 | [Remove Empty Title Folders](../site/content/manual/manage-tasks/remove-empty-title-folders.md) | `remove-empty-title-folders` | `cc2632c1` | `RemoveEmptyTitleFolders` |
 | [Remove Image Tracks](../site/content/manual/edit-tasks/remove-image-tracks.md) | `remove-image-tracks` | `c4b90b07` | `RemoveImageTracks` |
 | [Remove Release Leftover Files](../site/content/manual/manage-tasks/remove-release-leftover-files.md) | `remove-release-leftover-files` | `c68ca265` | `RemoveReleaseLeftoverFiles` |

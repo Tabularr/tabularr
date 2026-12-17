@@ -114,12 +114,13 @@ final class TaskOptionValuesViewTest extends TestCase
         self::assertSame('Split Multi-Episode Files Always Wait The task', $rows['Split Multi-Episode Files'] ?? null);
         self::assertSame('Join Video Parts Always Wait The task', $rows['Join Video Parts'] ?? null);
         self::assertSame('Remux Wait When Unsure This setting', $rows['Remux'] ?? null);
-        self::assertCount(36, $rows);
+        self::assertCount(38, $rows);
+        self::assertSame('Convert Dolby Vision Profile 7 to 8.1 Wait When Unsure The task', $rows['Convert Dolby Vision Profile 7 to 8.1'] ?? null);
 
         $row = self::nodes($xpath, 'ancestor::div[contains(concat(" ", normalize-space(@class), " "), " settings-row ")][1]', $list)->item(0);
         self::assertInstanceOf(DOMElement::class, $row);
         self::assertStringContainsString(
-            '33 of the 36 tasks that have this option follow this setting, which is Wait When Unsure now, and 3 keep a value of their own.',
+            '33 of the 38 tasks that have this option follow this setting, which is Wait When Unsure now, and 5 keep a value of their own.',
             (string) preg_replace('/\s+/', ' ', $row->textContent),
         );
         $picker = self::nodes($xpath, './/div[@data-combo]', $row)->item(0);

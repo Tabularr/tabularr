@@ -98,7 +98,8 @@ final class FinishedOutputOptionTest extends TestCase
 
     /**
      * Split and Join wait for a look, Fix Audio Sync Delay waits only for a delay one reader alone
-     * sees, and every other task follows the setting, Convert to MP4 included.
+     * sees, the two Dolby Vision tasks wait only for a file whose enhancement layer they drop, and
+     * every other task follows the setting, Convert to MP4 included.
      */
     public function testSplitAndJoinAlwaysWaitFixAudioSyncDelayWaitsWhenUnsureAndNoOtherTaskDeclaresAValue(): void
     {
@@ -112,8 +113,10 @@ final class FinishedOutputOptionTest extends TestCase
         ksort($declared);
 
         self::assertSame([
+            'Convert Dolby Vision Profile 7 to 8.1' => 'wait-when-unsure',
             'Fix Audio Sync Delay' => 'wait-when-unsure',
             'Join Video Parts' => 'always-wait',
+            'Remove Dolby Vision Layer' => 'wait-when-unsure',
             'Split Multi-Episode Files' => 'always-wait',
         ], $declared);
     }

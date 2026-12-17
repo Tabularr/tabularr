@@ -42,6 +42,7 @@ use App\Tasks\User\Check\CheckBrowserStreamSkips;
 use App\Tasks\User\Check\CheckKeyframeGaps;
 use App\Tasks\User\Check\CheckSubtitleLanguages;
 use App\Tasks\User\Check\CheckVideoTruncation;
+use App\Tasks\User\Convert\ConvertDolbyVisionProfile7To81;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Convert\EditTracks;
@@ -472,6 +473,7 @@ final class TaskRegistryTest extends TestCase
         ConvertSubtitles::class          => 'converted',
         ConvertToMkv::class             => 'converted',
         ConvertToMp4::class             => 'converted',
+        ConvertDolbyVisionProfile7To81::class => 'converted',
         ConvertVttToSrt::class      => 'converted',
         CoverBurnedInSubtitles::class => 'covered',
         CopyFiles::class                 => 'copied',

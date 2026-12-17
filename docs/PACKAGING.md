@@ -2010,6 +2010,15 @@ No package bundles FFmpeg, MediaInfo, or MKVToolNix, except the image. Linux ins
 from the distribution. Windows downloads official upstream builds on demand, which keeps the
 patch cadence upstream and creates no redistribution obligation.
 
+dovi_tool, which Convert Dolby Vision Profile 7 to 8.1 runs, is in no distribution and not in
+Homebrew's core, so the catalog pins its release build for Windows x64, for Linux on x86_64
+and on arm64, whose builds are linked statically against musl and run on every distribution,
+and for macOS, whose build is universal. The Install button on Settings → Media Tools installs
+it on all four, through `tar` on Linux and macOS, and the image takes the build of its
+architecture in a stage of its own, checked against the same SHA-256 with `ADD --checksum`.
+Install Everything Missing, the installer's checkboxes, and the health checks leave it out,
+because only that task needs it, and the task names it when it refuses to start without it.
+
 `bin/install-tool.php` is the one implementation. The installer's three checkboxes run it from
 `post-install.ps1`, before the service starts and with `PHPRC` set. The buttons on
 Settings → Media Tools queue the [Install External Tools](../site/content/manual/system-tasks/install-external-tools.md) task, which wraps the same

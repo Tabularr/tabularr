@@ -13,9 +13,9 @@ use App\Core\Platform\HostPlatform;
  * Names each tool this app installed whose version is older than the one this build pins.
  *
  * The pins move when a tool's own project fixes a fault, and a newer build of the app brings the
- * new pin, but the copy it installed earlier stays until Update is pressed. Windows alone, because
- * the tools of every other system come from its package manager, which updates them. A package
- * whose own copy no task runs is left out.
+ * new pin, but the copy it installed earlier stays until Update is pressed. On Windows that is every
+ * package, and elsewhere dovi_tool alone, because the other tools of every other system come from
+ * its package manager, which updates them. A package whose own copy no task runs is left out.
  */
 final class OutdatedToolHealthCheck implements HealthCheck
 {
@@ -29,11 +29,11 @@ final class OutdatedToolHealthCheck implements HealthCheck
     /** @return list<HealthIssue> */
     public function issues(): array
     {
-        if (!$this->platform->isWindows()) {
-            return [];
-        }
         $issues = [];
         foreach ($this->inventory->statuses() as $status) {
+            if (!$this->platform->isWindows() && $status->package->isMediaTool()) {
+                continue;
+            }
             if (!$status->usesManagedCopy || !$status->isOlderThanThePin()) {
                 continue;
             }

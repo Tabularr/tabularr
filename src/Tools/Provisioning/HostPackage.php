@@ -43,13 +43,17 @@ enum HostPackage: string
         };
     }
 
-    /** The package that carries one of the media tools a managed Windows download installs. */
-    public static function forToolPackage(ToolPackage $package): self
+    /**
+     * The package that carries one of the media tools a managed Windows download installs, or null
+     * for dovi_tool, which no package manager carries and Tabularr installs on every system.
+     */
+    public static function forToolPackage(ToolPackage $package): ?self
     {
         return match ($package) {
             ToolPackage::Ffmpeg     => self::Ffmpeg,
             ToolPackage::MediaInfo  => self::MediaInfo,
             ToolPackage::MkvToolNix => self::MkvToolNix,
+            ToolPackage::DoviTool   => null,
         };
     }
 
@@ -60,7 +64,7 @@ enum HostPackage: string
      */
     public static function mediaTools(): array
     {
-        return array_map(self::forToolPackage(...), ToolPackage::cases());
+        return [self::Ffmpeg, self::MediaInfo, self::MkvToolNix];
     }
 
     /**

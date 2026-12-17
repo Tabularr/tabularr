@@ -70,7 +70,7 @@ final class AppMemoryProbeTest extends TestCase
         self::assertSame('Library Scan (run #45934)', $byPid[900]);
         self::assertSame('42', $byPid[901]);
         self::assertSame('', $byPid[902]);
-        self::assertSame([[900, 902]], $this->askedWorkers, 'one read for every worker of the snapshot');
+        self::assertSame([[900 => 17, 902 => 18]], $this->askedWorkers, 'one read for every worker of the snapshot, with the run each command line names');
     }
 
     private string $procRoot = '';
@@ -78,7 +78,7 @@ final class AppMemoryProbeTest extends TestCase
     /** @var array<int, string> What the fake run rows say each worker holds, by process ID. */
     private array $workerRuns = [];
 
-    /** @var list<list<int>> The process IDs each read of the run rows was asked about. */
+    /** @var list<array<int, int>> The workers each read of the run rows was asked about, with the run each one's command line names. */
     private array $askedWorkers = [];
 
     private const string APP_DIR = '/srv/app';
@@ -143,21 +143,21 @@ final class AppMemoryProbeTest extends TestCase
     /** Run rows that answer {@see $workerRuns} and record what they were asked in {@see $askedWorkers}. */
     private function fakeWorkerRuns(): TaskWorkerRuns
     {
-        return new class ($this->workerRuns, function (array $pids): void {
-            $this->askedWorkers[] = $pids;
+        return new class ($this->workerRuns, function (array $workers): void {
+            $this->askedWorkers[] = $workers;
         }) implements TaskWorkerRuns {
             /**
              * @param array<int, string> $runs
-             * @param \Closure(list<int>): void $asked
+             * @param \Closure(array<int, int>): void $asked
              */
             public function __construct(private readonly array $runs, private readonly \Closure $asked) {}
 
             #[\Override]
-            public function describe(array $pids): array
+            public function describe(array $workers): array
             {
-                ($this->asked)($pids);
+                ($this->asked)($workers);
 
-                return array_intersect_key($this->runs, array_flip($pids));
+                return array_intersect_key($this->runs, $workers);
             }
         };
     }

@@ -55,6 +55,7 @@
     "tools.mkvmerge_path": "",
     "tools.mkvextract_path": "",
     "tools.mkvpropedit_path": "",
+    "tools.dovi_tool_path": "",
     "tools.trusted_folders": []
   },
   "path_mappings": {

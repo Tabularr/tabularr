@@ -143,19 +143,18 @@ class TaskJobRepository
     }
 
     /**
-     * The run each worker process holds and has not ended, starting, running, or asked to stop,
-     * as its id and task key by the worker's process ID. A worker holds one such run at a time,
-     * and when two rows name one process ID, the newer run wins, because an older row's process
-     * ID can only be one the system has given out again.
+     * The runs that have started and not ended, starting, running, or asked to stop, oldest
+     * first, each with its id, its task key, and the process ID of the worker its row names, 0
+     * while no worker has recorded itself.
      *
-     * @return Result<array<int, array{id: int, taskKey: string}>>
+     * @return Result<list<array{id: int, taskKey: string, workerPid: int}>>
      */
-    public function liveRunsByWorker(): Result
+    public function liveRuns(): Result
     {
         $rows = $this->sqliteStatementRunner->fetchAll(
-            "SELECT id, task_key, worker_pid FROM jobs WHERE status IN ('starting', 'running', 'cancel_requested') AND worker_pid > 0 ORDER BY +id ASC",
+            "SELECT id, task_key, worker_pid FROM jobs WHERE status IN ('starting', 'running', 'cancel_requested') ORDER BY +id ASC",
             [],
-            'liveRunsByWorker',
+            'liveRuns',
             LogCategory::forClass(self::class),
         );
         if ($rows->isFailure()) {
@@ -163,10 +162,10 @@ class TaskJobRepository
         }
         $runs = [];
         foreach ($rows->getValue() as $row) {
-            $runs[RowCast::int($row['worker_pid'] ?? 0)] = ['id' => RowCast::int($row['id'] ?? 0), 'taskKey' => RowCast::string($row['task_key'] ?? '')];
+            $runs[] = ['id' => RowCast::int($row['id'] ?? 0), 'taskKey' => RowCast::string($row['task_key'] ?? ''), 'workerPid' => max(0, RowCast::int($row['worker_pid'] ?? 0))];
         }
 
-        return Result::successWithArray($runs, 'Read the run of each worker.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($runs, 'Read the runs that have not ended.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

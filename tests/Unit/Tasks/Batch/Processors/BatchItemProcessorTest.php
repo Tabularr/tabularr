@@ -1384,6 +1384,36 @@ final class BatchItemProcessorTest extends TestCase
         self::assertSame(['media_file_id' => 55], $resolve->invoke($instance, '/lib/A/e1.mkv', '/lib/A'));
     }
 
+    /**
+     * Every task that writes files keeps the scope's map, which the skip of a task that writes no
+     * files must not reach: each built-in task that declares writesFiles loads it once for the run
+     * and finds its files' rows in it.
+     */
+    public function testEveryTaskThatWritesFilesStillLoadsTheScopeMap(): void
+    {
+        $row = ['media_file_id' => 55, 'file_path' => '/lib/A/e1.mkv'];
+        $writers = 0;
+        foreach ((new \App\Tasks\Execution\TaskClassScanner())->scan(\App\Tasks\Execution\TaskRegistry::userTaskDir(), 'App\\Tasks\\User') as $class) {
+            $task = (new \ReflectionClass($class))->getAttributes(\App\Tasks\Contracts\Task::class)[0]->newInstance();
+            if (!$task->writesFiles) {
+                continue;
+            }
+            $writers++;
+            $repo = $this->createMock(MediaFileScopeRepository::class);
+            $repo->method('countLiveFilesByPathPrefix')->willReturn(Result::successWithInt(1, 'counted'));
+            $repo->expects($this->once())->method('findLiveFilesByPathPrefix')->with('/lib')
+                ->willReturn(Result::successWithArray(['/lib/A/e1.mkv' => $row]));
+            $registrar = $this->createMock(LiveFileRegistrar::class);
+            $registrar->expects($this->never())->method('register');
+
+            $instance = $this->identityInstance(directories: ['/lib'], repo: $repo, registrar: $registrar, task: $task);
+            $resolve = new ReflectionMethod(BatchItemProcessor::class, 'resolveIdentityRow');
+
+            self::assertSame($row, $resolve->invoke($instance, '/lib/A/e1.mkv', '/lib/A'), $class);
+        }
+        self::assertGreaterThan(50, $writers, 'fixture assumption: most user tasks write files');
+    }
+
     /** A file an earlier item consumed keeps the row it had, and no live row is made for it. */
     public function testAFileThatIsGoneIsNotRegisteredAgain(): void
     {

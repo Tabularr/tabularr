@@ -48,7 +48,7 @@ final class ExplainingCalloutsAreTipsTest extends TestCase
         yield 'the note on where the tools come from on a platform without private copies' => [
             'partials/settings-managed-tools.php',
             ['supported' => false, 'rows' => [], 'instruction' => null],
-            'external tools come from the system or the container image',
+            'MKVToolNix come from the system or the container image',
             'tools.platform-copies',
         ];
         yield 'the Export Library List dialog\'s note on where the files go' => [

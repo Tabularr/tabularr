@@ -27,6 +27,7 @@ enum ExternalTool: string
     case MkvMerge    = 'mkvmerge';
     case MkvExtract  = 'mkvextract';
     case MkvPropEdit = 'mkvpropedit';
+    case DoviTool    = 'dovi_tool';
 
     /**
      * The `store => file` settings key holding an absolute path for this tool.
@@ -46,6 +47,7 @@ enum ExternalTool: string
             self::MkvMerge    => 'tools.mkvmerge_path',
             self::MkvExtract  => 'tools.mkvextract_path',
             self::MkvPropEdit => 'tools.mkvpropedit_path',
+            self::DoviTool    => 'tools.dovi_tool_path',
         };
     }
 
@@ -57,7 +59,7 @@ enum ExternalTool: string
     {
         return match ($this) {
             self::MkvMerge, self::MkvExtract, self::MkvPropEdit => true,
-            self::Ffmpeg, self::Ffprobe, self::MediaInfo        => false,
+            self::Ffmpeg, self::Ffprobe, self::MediaInfo, self::DoviTool => false,
         };
     }
 
@@ -77,6 +79,7 @@ enum ExternalTool: string
             self::MkvMerge    => 'mkvmerge',
             self::MkvExtract  => 'mkvextract',
             self::MkvPropEdit => 'mkvpropedit',
+            self::DoviTool    => 'dovi_tool',
         };
     }
 
@@ -96,6 +99,7 @@ enum ExternalTool: string
             self::MkvMerge    => 'MKV files are remuxed, and their tracks are edited to change which tracks are kept and in what order.',
             self::MkvExtract  => 'Subtitle and audio tracks are extracted from an MKV without re-encoding.',
             self::MkvPropEdit => 'MKV track flags, titles, and languages are edited in place without remuxing.',
+            self::DoviTool    => 'Dolby Vision profile 7 videos are converted to profile 8.1.',
         };
     }
 
@@ -106,6 +110,7 @@ enum ExternalTool: string
             self::Ffmpeg, self::Ffprobe => 'https://ffmpeg.org/download.html',
             self::MediaInfo => 'https://mediaarea.net/en/MediaInfo/Download',
             self::MkvMerge, self::MkvExtract, self::MkvPropEdit => 'https://mkvtoolnix.download/downloads.html',
+            self::DoviTool => 'https://github.com/quietvoid/dovi_tool/releases',
         };
     }
 
@@ -116,6 +121,7 @@ enum ExternalTool: string
             self::Ffmpeg, self::Ffprobe => 'FFmpeg',
             self::MediaInfo => 'MediaInfo',
             self::MkvMerge, self::MkvExtract, self::MkvPropEdit => 'MKVToolNix',
+            self::DoviTool => 'dovi_tool',
         };
     }
 
@@ -149,13 +155,14 @@ enum ExternalTool: string
      *
      * It is the sibling of {@see fromCommand()} for an argv element, and splits nothing, because an
      * install folder may hold a space. The name may carry a version and an extension, such as
-     * `ffmpeg-7.1` and `ffmpeg.sh`. A wrapper of any other name is known only by the setting it
+     * `ffmpeg-7.1` and `ffmpeg.sh`, and one underscore between two words, as `dovi_tool` has. A
+     * wrapper of any other name is known only by the setting it
      * came from, which {@see CommandLine::tool()} answers first.
      */
     public static function fromProgram(string $program): ?self
     {
         $base = preg_replace('#^.*[\\\\/]#s', '', trim($program)) ?? $program;
-        if (preg_match('/^([a-z]+)(?:[-_.]?[nv]?\d+(?:[._-]\d+)*)?(?:\.[a-z][a-z0-9]{0,3})?$/iD', $base, $match) !== 1) {
+        if (preg_match('/^([a-z]+(?:_[a-z]+)?)(?:[-_.]?[nv]?\d+(?:[._-]\d+)*)?(?:\.[a-z][a-z0-9]{0,3})?$/iD', $base, $match) !== 1) {
             return null;
         }
 

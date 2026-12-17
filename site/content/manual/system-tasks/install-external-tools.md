@@ -1,6 +1,6 @@
 ---
 title: Install External Tools
-description: Install External Tools downloads FFmpeg, MediaInfo, or MKVToolNix into Tabularr's data folder on Windows, at the version Tabularr was tested with.
+description: Install External Tools downloads FFmpeg, MediaInfo, or MKVToolNix into Tabularr's data folder on Windows, and dovi_tool on every system, at the version Tabularr was tested with.
 order: 57
 covers:
   - task:34c8eda0
@@ -12,11 +12,11 @@ help:
 
 ## When to use it
 
-It is the task behind a tool's *Install* button and *Install Everything Missing* on {page:Settings.Tools}, and it runs only on Windows. On Linux and in Docker, the package manager provides these tools.
+It is the task behind a tool's *Install* button and *Install Everything Missing* on {page:Settings.Tools}. It installs FFmpeg, MediaInfo, and MKVToolNix only on Windows, because on Linux and in Docker the package manager provides them. It installs dovi_tool on every system, because no package manager carries it, and only {task:56e572fc} needs it.
 
 ## What it does
 
-Most tasks refuse to start without FFmpeg, MediaInfo, or MKVToolNix, and finding the right Windows builds by hand is a chore. This task downloads and installs them for you.
+Most tasks refuse to start without FFmpeg, MediaInfo, or MKVToolNix, and finding the right Windows builds by hand is a chore. This task downloads and installs them for you, and dovi_tool on Windows, Linux on x86_64 and arm64, and macOS.
 
 ## How it works
 
@@ -24,7 +24,7 @@ Most tasks refuse to start without FFmpeg, MediaInfo, or MKVToolNix, and finding
 
 1. It takes the named package, or every package when none is named.
 2. It downloads the version Tabularr is built for, from the tool's official source.
-3. It unpacks it into Tabularr's data folder and makes it the copy Tabularr uses.
+3. It unpacks it into Tabularr's data folder, with the bundled 7-Zip on Windows and the system's `tar` on Linux and macOS, and makes it the copy Tabularr uses.
 4. It tells the rest of Tabularr, so tasks can use the tool straight away.
 
 ### Undo
@@ -35,7 +35,7 @@ It changes no media file, so there is nothing to undo.
 
 <!-- task:needs 34c8eda0 -->
 
-It needs Windows and a network connection to the download. On any other system it refuses to start.
+It needs a network connection to the download, and a system the package installs on, which *Tool Package* below gives. On any other system it refuses to start.
 
 ## Options
 
@@ -43,7 +43,7 @@ It needs Windows and a network connection to the download. On any other system i
 
 ### Tool Package
 
-`ffmpeg`, `mediainfo`, or `mkvtoolnix`. Any other name refuses the run. Left empty, it covers every package and skips what is already there, as the next section says.
+`ffmpeg`, `mediainfo`, `mkvtoolnix`, or `dovi_tool`. The first three install on Windows only, and `dovi_tool` on Windows, on Linux on an x86_64 or arm64 processor, and on macOS. Any other name refuses the run. Left empty, it covers FFmpeg, MediaInfo, and MKVToolNix and skips what is already there, as the next section says. dovi_tool installs only by its name, because only the Dolby Vision conversion needs it.
 
 ## What it skips
 
@@ -61,12 +61,16 @@ It has no schedule.
 
 ### Empty does not always mean all three
 
-With no package named, a tool already on your system is left as it is, so the run may install fewer than three.
+With no package named, a tool already on your system is left as it is, so the run may install fewer than three. dovi_tool is never part of it.
 
 ## Examples
 
-On Debian, where it refuses to run.
+On Debian, where it refuses FFmpeg and installs dovi_tool.
 
 ```text title="The refusal on Debian"
-Tabularr only installs external tools on Windows. Install them with your package manager instead.
+Tabularr installs FFmpeg, MediaInfo, and MKVToolNix only on Windows. Install them with your package manager instead.
+```
+
+```text title="dovi_tool on Debian"
+Tool install completed: installed dovi_tool 2.3.4.
 ```

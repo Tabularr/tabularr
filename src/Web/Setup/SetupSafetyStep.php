@@ -178,6 +178,7 @@ final readonly class SetupSafetyStep
             ToolPackage::MediaInfo  => "Reads each file's tracks during a scan, so the first scan needs it.",
             ToolPackage::Ffmpeg     => 'Plays files in the browser, checks them for damage, converts audio and video, and burns in subtitles.',
             ToolPackage::MkvToolNix => 'Edits and extracts tracks in MKV files.',
+            ToolPackage::DoviTool   => 'Converts Dolby Vision profile 7 to profile 8.1.',
         };
     }
 
@@ -188,6 +189,7 @@ final readonly class SetupSafetyStep
             ToolPackage::MediaInfo  => '',
             ToolPackage::Ffmpeg     => 'With Library Access on Read Only, Tabularr still uses it to play files and to check them.',
             ToolPackage::MkvToolNix => 'With Library Access on Read Only, Tabularr still uses it to read the subtitles and the track details of MKV files.',
+            ToolPackage::DoviTool   => '',
         };
     }
 
@@ -208,8 +210,9 @@ final readonly class SetupSafetyStep
 
         $missing = [];
         foreach (self::TOOL_ORDER as $package) {
-            if (!$this->toolInventory->status($package)->isRunnable()) {
-                $missing[] = HostPackage::forToolPackage($package);
+            $hostPackage = HostPackage::forToolPackage($package);
+            if ($hostPackage !== null && !$this->toolInventory->status($package)->isRunnable()) {
+                $missing[] = $hostPackage;
             }
         }
 

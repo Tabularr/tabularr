@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Config\SettingsStoreReader;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Process\ToolLocator;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\ResultHandler;
@@ -67,7 +68,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
     #[DataProvider('installations')]
     public function testManagedRowsDescribeMarkersAndMissingExecutables(bool $current): void
     {
-        $catalog = new ToolDownloadCatalog();
+        $catalog = new ToolDownloadCatalog(HostPlatform::Windows, 'x86_64');
         $paths = [];
         $expectedRows = [];
         $notRunnable = [];
@@ -79,7 +80,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
                 file_put_contents(ManagedToolPaths::markerPath($package), json_encode(['version' => $version]));
             }
             $runnable = $current || $index === 0;
-            if (!$runnable) {
+            if (!$runnable && HostPackage::forToolPackage($package) !== null) {
                 $notRunnable[] = HostPackage::forToolPackage($package);
             }
             $firstPath = '';
@@ -101,6 +102,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
                 'size' => (new ByteFormatter())->format($download->bytes), 'runnable' => $runnable,
                 'resolvedPath' => $firstPath === '' ? '' : str_replace('/', DIRECTORY_SEPARATOR, $firstPath), 'missing' => $runnable ? '' : implode(', ', array_map(static fn(\App\Core\Process\ExternalTool $tool): string => $tool->label(), $package->tools())), 'empty' => [],
                 'providedBySystem' => !$current && $index === 0, 'runsManagedCopy' => false, 'runningVersion' => '', 'homepageUrl' => $package->homepageUrl(),
+                'optional' => !$package->isMediaTool(),
             ];
         }
         $fedora = new HostPackageManager(HostDistribution::Fedora, 'Fedora Linux 44 (Cloud Edition)');
@@ -205,7 +207,9 @@ final class SettingsToolsControllerManagedTest extends TestCase
             $config,
             $reader,
             new ToolLocator(ToolPaths::settings([]), ManagedTools::none(), []),
-            new ToolInventory(new ToolDownloadCatalog(), ToolAvailabilityFactory::configured($paths), resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()), ),
+            // The catalog of a Windows machine, where Tabularr installs every package, so the card
+            // has a row for each whatever machine runs the test.
+            new ToolInventory(new ToolDownloadCatalog(HostPlatform::Windows, 'x86_64'), ToolAvailabilityFactory::configured($paths), resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()), ),
             $task ?? self::createStub(TaskHandler::class),
             $handler,
             new ByteFormatter(),

@@ -5982,7 +5982,7 @@
         },
         "34c8eda0": {
             "label": "Install External Tools",
-            "description": "A pinned FFmpeg, MediaInfo, or MKVToolNix build is downloaded from its official source and installed in Tabularr's data folder. This runs on Windows only.",
+            "description": "A pinned FFmpeg, MediaInfo, MKVToolNix, or dovi_tool build is downloaded from its official source and installed in Tabularr's data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool on every system.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -6012,7 +6012,7 @@
                     "key": "package",
                     "label": "Tool Package",
                     "type": "text",
-                    "description": "The named package is installed: ffmpeg, mediainfo, or mkvtoolnix. Empty installs each of the three this system does not already provide.",
+                    "description": "The named package is installed: ffmpeg, mediainfo, mkvtoolnix, or dovi_tool. Empty installs each of the first three this system does not already provide.",
                     "default": ""
                 },
                 {
@@ -10470,6 +10470,154 @@
             "requires_one_of": [],
             "skips": []
         },
+        "56e572fc": {
+            "label": "Convert Dolby Vision Profile 7 to 8.1",
+            "description": "Videos with Dolby Vision profile 7, which many players cannot play as Dolby Vision, are rewritten as profile 8.1 without re-encoding the picture.",
+            "notice": "The picture is copied without re-encoding. A full enhancement layer, which some UHD Blu-ray films carry, is dropped, because profile 8.1 cannot hold it.",
+            "category": "convert",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Convert/ConvertDolbyVisionProfile7To81.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [
+                    {
+                        "name": "dovi_tool",
+                        "setting": "tools.dovi_tool_path"
+                    },
+                    {
+                        "name": "FFmpeg",
+                        "setting": "tools.ffmpeg_path"
+                    },
+                    {
+                        "name": "mkvmerge",
+                        "setting": "tools.mkvmerge_path"
+                    },
+                    {
+                        "name": "mkvextract",
+                        "setting": "tools.mkvextract_path"
+                    },
+                    {
+                        "name": "MediaInfo",
+                        "setting": "tools.mediainfo_path"
+                    }
+                ],
+                "tools_for": [],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "options": [
+                {
+                    "key": "full_enhancement_layer",
+                    "label": "Files with a Full Enhancement Layer",
+                    "type": "select",
+                    "description": "A full enhancement layer holds picture detail that profile 8.1 has no place for. Convert Them drops that detail, and Skip Them leaves those files as they are.",
+                    "default": "convert",
+                    "names": [
+                        "Convert Them",
+                        "Skip Them"
+                    ],
+                    "choices": [
+                        {
+                            "value": "convert",
+                            "label": "Convert Them"
+                        },
+                        {
+                            "value": "skip",
+                            "label": "Skip Them"
+                        }
+                    ]
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "finished_output": "wait-when-unsure",
+                "skip_processed": false,
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "No video track has Dolby Vision profile 7",
+                    "when": "No video track of the file has Dolby Vision profile 7, as MediaInfo reads it."
+                },
+                {
+                    "reason": "Tabularr converts Dolby Vision only in MKV, MP4, M4V, and MOV files",
+                    "when": "The file is not an MKV, MP4, M4V, or MOV, the containers whose Dolby Vision configuration MediaInfo, FFmpeg, and mkvmerge all read."
+                },
+                {
+                    "reason": "It has a full enhancement layer, and Files with a Full Enhancement Layer is Skip Them",
+                    "when": "Files with a Full Enhancement Layer is Skip Them, and dovi_tool reads a full enhancement layer in the first frames."
+                }
+            ]
+        },
         "57ce6efd": {
             "label": "Remove Audio Tracks",
             "description": "Audio tracks are removed from MKV, MP4, M4V, and MOV files by language, codec, channels, and role. Each file keeps its container.",
@@ -13650,6 +13798,152 @@
                 {
                     "reason": "The file changed while it was read",
                     "when": "The file's size or modified time changed while it was read, because another program was writing it, so the checksum describes no one version of it."
+                }
+            ]
+        },
+        "8b800b18": {
+            "label": "Remove Dolby Vision Layer",
+            "description": "The Dolby Vision data is removed from videos and their HDR10, HLG, or SDR picture is kept, for players that show Dolby Vision badly.",
+            "notice": "The picture is copied without re-encoding. A Dolby Vision profile 5 file is left as it is, because without its Dolby Vision data its colors are wrong.",
+            "category": "convert",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Convert/RemoveDolbyVisionLayer.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [
+                    {
+                        "name": "FFmpeg",
+                        "setting": "tools.ffmpeg_path"
+                    },
+                    {
+                        "name": "MediaInfo",
+                        "setting": "tools.mediainfo_path"
+                    }
+                ],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "mkvmerge",
+                                "setting": "tools.mkvmerge_path"
+                            },
+                            {
+                                "name": "mkvextract",
+                                "setting": "tools.mkvextract_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "An MP4, M4V, or MOV",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "options": [],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "finished_output": "wait-when-unsure",
+                "skip_processed": false,
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "No video track has Dolby Vision",
+                    "when": "No video track of the file has Dolby Vision, as MediaInfo reads it."
+                },
+                {
+                    "reason": "Dolby Vision profile {profile} has no HDR10, HLG, or SDR picture under it, so its colors are wrong without the Dolby Vision data",
+                    "when": "The Dolby Vision video has no HDR10, HLG, or SDR picture under it, as profile 5 has none, so its colors are wrong without the Dolby Vision data."
+                },
+                {
+                    "reason": "Tabularr removes Dolby Vision only from MKV, MP4, M4V, and MOV files",
+                    "when": "The file is not an MKV, MP4, M4V, or MOV, the containers whose Dolby Vision configuration MediaInfo, FFmpeg, and mkvmerge all read."
+                },
+                {
+                    "reason": "Tabularr removes Dolby Vision only from HEVC and AV1 video, and this video is {codec}",
+                    "when": "The Dolby Vision video is neither HEVC nor AV1, such as the H.264 video of profile 9."
+                },
+                {
+                    "reason": "This FFmpeg cannot remove Dolby Vision from AV1 video. FFmpeg 7.1 and later can",
+                    "when": "The video is AV1, and the FFmpeg Tabularr runs has no `dovi_rpu` filter, which FFmpeg 7.1 and later have."
                 }
             ]
         },

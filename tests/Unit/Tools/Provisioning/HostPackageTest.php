@@ -63,9 +63,10 @@ final class HostPackageTest extends TestCase
             [HostPackage::Ffmpeg, HostPackage::MediaInfo, HostPackage::MkvToolNix],
             HostPackage::mediaTools(),
         );
-        foreach (ToolPackage::cases() as $package) {
-            self::assertSame($package->value, HostPackage::forToolPackage($package)->value);
+        foreach (ToolPackage::mediaTools() as $package) {
+            self::assertSame($package->value, HostPackage::forToolPackage($package)?->value);
         }
+        self::assertNull(HostPackage::forToolPackage(ToolPackage::DoviTool), 'No package manager carries dovi_tool.');
     }
 
     public function testOrderedPutsPackagesInCaseOrderOnce(): void
