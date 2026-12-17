@@ -1,0 +1,86 @@
+---
+title: Edit Subtitle Files
+description: Edit Subtitle Files writes the cues you changed by hand in the Edit step of Edit Subtitles into each SRT or ASS file, and keeps the original in the trash.
+order: 17
+covers:
+  - task:b3e5a917
+  - src/Tasks/User/Subtitles/EditSubtitleFiles.php
+  - src/MediaProcessing/Subtitles/Editing/SubtitleCueEditor.php
+help:
+  - task:b3e5a917
+---
+
+## When to use it
+
+*Edit Subtitles* runs this task when you save its *Edit* step, where you change the text and times of cues, split, merge, insert, and delete them, find and replace text, and shift cues. It never appears in *Run Task*, because it needs the cues the *Edit* step holds.
+
+## What it does
+
+Some fixes no option makes, such as a cue that holds an advertisement and a line of dialogue, where you want the dialogue and not the ad, or a line the subtitle got wrong. The *Edit* step lets you make each change yourself and see it on the video, and this task writes the file as you left it.
+
+## How it works
+
+<!-- task:summary b3e5a917 -->
+
+1. It takes the files the *Edit* step lists, each with every cue as you left it. A file that changed since the *Edit* step read it is skipped, so your changes never land on text you did not see.
+2. A file whose cues are as the file holds them is counted as needing no change.
+3. It writes each cue in the file's own format. A cue you did not change keeps its time and text, an ASS cue keeps its style, a cue you inserted takes the style of the cue before it, and a cue with no text is left out.
+4. The new text keeps the original's encoding, byte order mark, and line endings.
+5. It copies the original into the trash, then writes the new text over the file under its own name, so the file still pairs with its video.
+
+The task monitor's line says "Wrote 6 cues as they were edited".
+
+### Undo
+
+With *Auto-accept Output* off, the edited subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* installs the edited text and keeps a copy of the original, and *Reject* moves the edited copy to the trash, so nothing has changed.
+
+With *Auto-accept Output* on, the task copies the original subtitle to [the trash](/manual/tasks/trash) before it writes, in the folder of its title. [File History](/manual/tasks/file-history) records the edit as a new version of the subtitle, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back. The copy lasts as long as the trash keeps it.
+
+## What it needs
+
+<!-- task:needs b3e5a917 -->
+
+It needs no outside tool. It needs the cues of the *Edit* step of *Edit Subtitles*, so it runs only from there.
+
+## Options
+
+<!-- task:options b3e5a917 -->
+
+The task takes no options of its own, because the *Edit* step holds every change. It takes *Skip Files in Use* and *Ask Connections to Rescan* from the launch.
+
+## What it skips
+
+<!-- task:skips b3e5a917 -->
+
+A skipped file keeps its text.
+
+## What overrides it
+
+<!-- task:overrides b3e5a917 -->
+
+The options every other task shares are hidden, because the *Edit* step names each file and each cue.
+
+## Pitfalls and quirks
+
+### A WebVTT file and an embedded track cannot be edited yet
+
+The *Edit* step reads SRT and ASS files, and says so beside any other subtitle. To edit a track inside a video, save it as a file with *Extract*, edit the file, and embed it again with *Embed into the Video*.
+
+### The warnings do not stop a save
+
+The *Edit* step warns of a cue that overlaps the next one, a cue that ends before it starts, and a cue with no text. Each is your choice to make, so the task writes the first two as they are and leaves the third out.
+
+## Examples
+
+### Cutting an ad out of a line of dialogue
+
+The *Clean* step removes this cue, because its first line is an ad:
+
+```text
+2
+00:00:03,500 --> 00:00:06,000
+Subtitles by SubsWorld. Visit www.subsworld.example
+I was at the harbor.
+```
+
+In the *Edit* step, delete the first line of its text and save. The file keeps the cue with its line of dialogue alone, and the original waits in the trash.

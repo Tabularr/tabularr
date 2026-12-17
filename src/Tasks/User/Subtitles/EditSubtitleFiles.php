@@ -1,0 +1,242 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Subtitles;
+
+use App\Config\Config;
+use App\Core\Files\FileTransfer;
+use App\Core\Files\OutputTempPathProvider;
+use App\Core\Files\TransferOptions;
+use App\Core\Files\WriteRefusal;
+use App\Core\Logging\ConsoleLabel;
+use App\Core\Logging\LogChannel;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
+use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ResultHandler;
+use App\Library\Cleanup\TrashFolder;
+use App\Library\Cleanup\TrashPathProvider;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
+use App\MediaProcessing\Subtitles\SubtitleBytes;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Plans\SubtitleFilePlan;
+use App\Tasks\Staging\StagedFile;
+use App\Tasks\Staging\StagedFileRole;
+use App\Tasks\SubtitleApply\RefusesPlannedLineChoices;
+use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
+use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
+
+/**
+ * Writes the cues a person left in the Edit step of Edit Subtitles into each subtitle file, with
+ * the original copied to the trash first, as Clean Subtitle Files and Fix Subtitle Files keep it.
+ *
+ * It runs only from a {@see SubtitleFilePlan} whose entries carry `cues`, the whole cue list of
+ * the file as the person left it, so it cannot run on a schedule and is hidden from the Task
+ * Picker. An entry whose file changed since the step read it is skipped, as in the other subtitle
+ * tasks, so the edits never land on text the person did not see. {@see SubtitleCueEditor} writes
+ * the bytes, in the original's encoding, byte order mark, and line endings, and a cue the person
+ * left as it was is written as the format writes it.
+ *
+ * The install writes over the file where it stands and records the edit through
+ * {@see FileInstaller::recordInPlaceEdit()}, as Fix Subtitle Files does and for the same reason:
+ * a sidecar is named after its video, so its name stays, and a task that reports `changed` owes
+ * the orchestrator a fact about what happened to the file.
+ */
+#[Task(
+    key                  : 'b3e5a917',
+    label                : 'Edit Subtitle Files',
+    writesFiles          : true,
+    schedulable          : Schedulable::NeedsAPlan,
+    stagesOutput         : true,
+    description          : 'Subtitle files are written with the cues edited in Edit Subtitles, and the originals are copied to the trash.',
+    changeVerb           : 'edited',
+    icon                 : 'fa-pen',
+    category             : 'subtitles',
+    defaults             : ['include_extensions' => ['srt', 'ass'], 'skip_processed' => false],
+    mutatesFiles         : true,
+    leavesDiscTreesWhole : true,
+    planClass            : SubtitleFilePlan::class,
+    requiresPlan         : true,
+    // The plan is the input, so the file filters mean nothing here. The in-use check and the
+    // request to rescan still do.
+    sharedOptions        : false,
+    acceptedSharedOptions: ['check_file_use', 'ask_connections_to_rescan'],
+)]
+class EditSubtitleFiles extends AbstractBatchProcessor
+{
+    use SkipsFilesOffThePlan;
+    use RefusesPlannedLineChoices;
+
+    #[SkipReason(when: 'The Edit Subtitles plan holds the file but no cue list for it, or its cues are the cues the file holds.')]
+    private const string NO_EDIT = 'No cue of the subtitle was edited';
+
+    public function __construct(
+        Config                                     $config,
+        LoggerInterface                            $logger,
+        ResultHandler                              $resultHandler,
+        private readonly SubtitleFilePlanAdmission $planAdmission,
+        private readonly SubtitleCueEditor         $cueEditor,
+        private readonly FileInstaller             $fileInstaller,
+        private readonly TrashPathProvider         $trashPathProvider,
+        private readonly FileTransfer              $fileTransfer,
+        private readonly OutputTempPathProvider    $outputTempPathProvider,
+        private readonly HardLinkGuard             $hardLinkGuard,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $realPath = $taskRunFile->getRealPath();
+        // Every file call of this task suppresses its warning, because the worker and the
+        // command line end the process on one.
+        if (!is_file(WindowsLongPath::forPhp($realPath))) {
+            return Result::fileNotFoundFailure("The subtitle is not a file\n" . LogText::path($realPath))->withCategory(LogChannel::SUBTITLE_PLAN)
+                ->log($this->resultHandler, __METHOD__);
+        }
+        $refusal = $this->planAdmission->refusal($realPath);
+        if ($refusal !== null) {
+            return $this->planSkip($refusal, $realPath, LogChannel::SUBTITLE_PLAN);
+        }
+        if ($this->planAdmission->carriesLineChoices($realPath)) {
+            return $this->lineChoiceSkip($realPath, LogChannel::SUBTITLE_PLAN);
+        }
+        $cues = $this->planAdmission->editedCues($realPath);
+        if ($cues === []) {
+            return ItemResult::unchanged(TaskSkip::of(self::NO_EDIT))->withCategory(LogChannel::SUBTITLE_PLAN);
+        }
+
+        $before = SubtitleBytes::load($realPath)->log($this->resultHandler, __METHOD__);
+        if ($before->isFailure()) {
+            return Result::fileSystemFailure('Could not read the subtitle')->withCause($before);
+        }
+        $written = $this->cueEditor->write($before->getValue(), $realPath, $cues)->log($this->resultHandler, __METHOD__);
+        if ($written->isFailure()) {
+            return Result::commandFailure('Could not write the edited cues')->withCause($written);
+        }
+        ['bytes' => $bytes, 'changed' => $changed] = $written->getValue();
+        if (!$changed || $bytes === $before->getValue()) {
+            return ItemResult::unchanged(TaskSkip::of(self::NO_EDIT))->withCategory(LogChannel::SUBTITLE_PLAN);
+        }
+        $report = static fn(bool $dryRun): FileReport => FileReport::summary(
+            ($dryRun ? 'Would write ' : 'Wrote ') . CountFormatter::withNoun(count($cues), 'cue', 'cues') . ' as they were edited',
+        );
+
+        $claim = $this->claimFileForMutation($taskRunFile);
+        if ($claim->isFailureOrNoOp()) {
+            return $claim;
+        }
+
+        // The install writes over the subtitle where it stands, so the hard link policy runs
+        // first. A staged copy replaces the file later and leaves its links alone.
+        if (!$this->holdsOutput()) {
+            $linked = $this->hardLinkGuard->beforeInPlaceEdit($taskRunFile, $this->runOptions->isDryRun())
+                ->log($this->resultHandler, __METHOD__);
+            if ($linked->isFileInUseNoOp()) {
+                return HardLinkGuard::deferral($linked);
+            }
+            if ($linked->getFailureReason() instanceof WriteRefusal) {
+                return HardLinkGuard::refusal($linked);
+            }
+            if ($linked->isFailure()) {
+                return Result::fileSystemFailure('Could not give the hard-linked subtitle its own copy')->withCause($linked);
+            }
+        }
+
+        if ($this->runOptions->isDryRun()) {
+            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report(true))->build());
+        }
+        if (!$this->holdsOutput()) {
+            $installed = $this->install($taskRunFile, $realPath, $bytes);
+            if ($installed->isFailure()) {
+                return Result::fileSystemFailure('Could not install the edited subtitle')->withCause($installed);
+            }
+
+            // The run's media manager and media server checkboxes decide whether this is sent.
+            return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report(false))->build());
+        }
+
+        return $this->stage($realPath, $bytes, $report(false));
+    }
+
+    /**
+     * Writes the edited subtitle to a staged copy, which replaces the file when a person accepts it.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    private function stage(string $realPath, string $bytes, FileReport $report): Result
+    {
+        $pathResult = $this->outputTempPathProvider->forSource($realPath)->log($this->resultHandler, __METHOD__);
+        if ($pathResult->isFailure()) {
+            return Result::fileSystemFailure('Could not stage the subtitle')->withCause($pathResult);
+        }
+        $tempPath = $pathResult->getValue();
+        $written = $this->fileTransfer->writeFile($tempPath, $bytes, TransferOptions::labeled('stage-subtitle'))->log($this->resultHandler, __METHOD__);
+        if ($written->isFailure()) {
+            $this->outputTempPathProvider->release($tempPath);
+
+            return Result::fileSystemFailure('Could not write the staged subtitle')->withCause($written);
+        }
+
+        return Result::successWithObject(ProcessOutcome::staged(new StagedFile($tempPath, $realPath, StagedFileRole::InPlace))->withReport($report));
+    }
+
+    /**
+     * Copies the original into the app's trash, then gives the file the edited text under its own
+     * name, as {@see FixSubtitleFiles} installs a fixed subtitle.
+     *
+     * @return Result<mixed>
+     */
+    private function install(TaskRunFile $taskRunFile, string $realPath, string $bytes): Result
+    {
+        // A file that refuses the write is left as it is, and no copy of it goes to the trash.
+        $opens = $this->fileTransfer->opensForRewrite($realPath, TransferOptions::labeled('edit-subtitle'))->log($this->resultHandler, __METHOD__);
+        if ($opens->isFailure()) {
+            return Result::fileSystemFailure('Could not write the edited subtitle')->withCause($opens);
+        }
+
+        // A copy a stopped run left there with the same bytes and time is taken as this run's
+        // own, so a run stopped between the copy and the swap leaves one copy and not two.
+        $trashFileResult = $this->trashPathProvider->getTrashVariantFileReusing($realPath, $realPath, 'ORIGINAL', TrashFolder::of(self::class));
+        if ($trashFileResult->isFailure()) {
+            return Result::fileSystemFailure('Could not archive the original subtitle')->withCause($trashFileResult)->log($this->resultHandler, __METHOD__);
+        }
+        $trashFile = $trashFileResult->getValue()->path;
+        $archived = $trashFileResult->getValue()->alreadyThere
+            ? Result::success()
+            : $this->fileTransfer->copy($realPath, $trashFile, TransferOptions::labeled('trash-original-subtitle'))->log($this->resultHandler, __METHOD__);
+        if ($archived->isFailure()) {
+            return Result::fileSystemFailure("Could not archive the original subtitle\n" . LogText::path($trashFile))
+                ->withCause($archived)->withCategory(LogChannel::SUBTITLE_PLAN)->log($this->resultHandler, __METHOD__);
+        }
+        $taskRunFile->addTrashFile('original_subtitle', $this->trashPathProvider->toTrashRelative($trashFile), originalPath: $realPath);
+
+        $written = $this->fileTransfer->replaceContents($realPath, $bytes, TransferOptions::labeled('edit-subtitle'))->log($this->resultHandler, __METHOD__);
+        if ($written->isFailure()) {
+            return Result::fileSystemFailure('Could not write the edited subtitle')->withCause($written);
+        }
+        $this->logger->info('"' . LogText::path($trashFile) . '"', ConsoleLabel::ORIGINAL_COPY);
+
+        $recorded = $this->fileInstaller->recordInPlaceEdit($taskRunFile, $trashFile)->log($this->resultHandler, __METHOD__);
+        if ($recorded->isFailure()) {
+            return Result::fileSystemFailure('Could not record the edited subtitle')->withCause($recorded);
+        }
+
+        return Result::success();
+    }
+}

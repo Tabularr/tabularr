@@ -15,6 +15,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Formats\VideoContainers;
+use App\MediaProcessing\Subtitles\Cues\EditedCue;
 use App\MediaProcessing\Subtitles\Inventory\ExternalSubtitleReader;
 use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
@@ -63,6 +64,7 @@ readonly class SubtitleApplyRouter
     public const string REASON_LINE_CHOICES = 'Cue choices apply only to Clean, and kept lines only to Sync to Audio.';
     public const string REASON_CUE_EDITS = 'Cues edited by hand apply only to Clean and Fix.';
     public const string REASON_UNDONE_CHANGES = 'Changes left out apply only to Fix.';
+    public const string REASON_EDITED_CUES = 'A whole list of cues applies only to Edit.';
 
     public const string REASON_UNKNOWN_LANGUAGE = 'This language is not one Tabularr knows.';
 
@@ -211,6 +213,18 @@ readonly class SubtitleApplyRouter
             }
             $accepted = $writing;
         }
+        // An Edit writes only a subtitle whose cues a person edited, and leaves every other as it is.
+        if ($action->acceptsEditedCues()) {
+            $edited = [];
+            foreach ($accepted as $entry) {
+                if ($entry[1]->editedCues === []) {
+                    $unchanged[] = $entry[1]->key;
+                } else {
+                    $edited[] = $entry;
+                }
+            }
+            $accepted = $edited;
+        }
 
         $entries = [];
         $kinds = [];
@@ -295,6 +309,9 @@ readonly class SubtitleApplyRouter
         }
         if ($selection->undoneChanges !== [] && !$action->acceptsUndoneChanges()) {
             return self::REASON_UNDONE_CHANGES;
+        }
+        if ($selection->editedCues !== [] && !$action->acceptsEditedCues()) {
+            return self::REASON_EDITED_CUES;
         }
         $language = $selection->nameChange->language ?? '';
         if ($action->changesNames() && $language !== '' && $this->languages->getNameFromIso2($language) === null) {
@@ -395,13 +412,14 @@ readonly class SubtitleApplyRouter
      * The cues a selection edited and the changes it left out, as a plan entry carries them, or
      * nothing when it has neither, so a plan of another task stays as it was.
      *
-     * @return array{cue_edits?: array<string, string>, undone_changes?: list<list<string>>}
+     * @return array{cue_edits?: array<string, string>, undone_changes?: list<list<string>>, cues?: list<array{start: int, end: int, text: string, from: string}>}
      */
     private static function holdsOf(SubtitleApplySelection $selection): array
     {
         return [
             ...($selection->cueEdits === [] ? [] : ['cue_edits' => $selection->cueEdits]),
             ...($selection->undoneChanges === [] ? [] : ['undone_changes' => $selection->undoneChanges]),
+            ...($selection->editedCues === [] ? [] : ['cues' => array_map(static fn(EditedCue $cue): array => $cue->toArray(), $selection->editedCues)]),
         ];
     }
 

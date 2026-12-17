@@ -40,7 +40,7 @@ use App\Web\Presenters\ViewEscape;
 $choiceAction = $diffView['choiceAction'] ?? '';
 $editAction = $diffView['editAction'] ?? '';
 $teachAction = $diffView['teachAction'] ?? '';
-// The pencil on the After cue a person may edit, which shows on the row's hover and on its own focus.
+/* The pencil on the After cue a person may edit, which shows on the row's hover and on its own focus. */
 $pencilHtml = static fn(CueDiffRow $row): string => $editAction === '' || $row->edit === null ? '' : '<button type="button" class="btn btn--xs btn--icon btn--ghost cue-diff__edit" data-action="' . ViewEscape::escape($editAction)
     . '" data-identity="' . ViewEscape::escape($row->edit->identity) . '" data-edit-text="' . ViewEscape::escape($row->edit->text) . '" data-tooltip="Edit the cue" aria-label="Edit the cue"><i class="fa-solid fa-pencil" aria-hidden="true"></i></button>';
 $optionAction = $diffView['optionAction'] ?? '';

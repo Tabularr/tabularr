@@ -14,6 +14,7 @@ use App\Tasks\User\Subtitles\ConvertAssToSrt;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Tasks\User\Subtitles\ConvertVttToSrt;
 use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
+use App\Tasks\User\Subtitles\EditSubtitleFiles;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
 use App\Tasks\User\Subtitles\ExtractSubtitles;
 use App\Tasks\User\Subtitles\FixEmbeddedSubtitles;
@@ -34,6 +35,7 @@ enum SubtitleApplyAction: string
     case Name = 'name';
     case Clean = 'clean';
     case Fix = 'fix';
+    case Edit = 'edit';
     case Sync = 'sync';
     case Convert = 'convert';
     case Cover = 'cover';
@@ -57,6 +59,8 @@ enum SubtitleApplyAction: string
             self::Name => $external ? RenameSubtitles::class : EditTracks::class,
             self::Clean => $external ? CleanSubtitleFiles::class : CleanEmbeddedSubtitles::class,
             self::Fix => $external ? FixSubtitleFiles::class : FixEmbeddedSubtitles::class,
+            // An embedded track has no task of its own, and the gates refuse it.
+            self::Edit => EditSubtitleFiles::class,
             self::Sync => $external ? SyncSubtitleFiles::class : SyncEmbeddedSubtitles::class,
             self::Convert => $external ? ConvertSubtitles::class
                 : ($format === SubtitleFormat::WebVtt ? ConvertVttToSrt::class : ConvertAssToSrt::class),
@@ -80,6 +84,12 @@ enum SubtitleApplyAction: string
         return $this === self::Clean || $this === self::Fix;
     }
 
+    /** Whether a plan entry of this action carries the whole cue list a person left in the Edit step. */
+    public function acceptsEditedCues(): bool
+    {
+        return $this === self::Edit;
+    }
+
     /** Whether a plan entry of this action may carry the changes a person left out. */
     public function acceptsUndoneChanges(): bool
     {
@@ -99,6 +109,7 @@ enum SubtitleApplyAction: string
             self::Name => 'renamed or retagged',
             self::Clean => 'cleaned',
             self::Fix => 'fixed',
+            self::Edit => 'edited',
             self::Sync => 'synced',
             self::Convert => 'converted',
             self::Cover => 'covered',

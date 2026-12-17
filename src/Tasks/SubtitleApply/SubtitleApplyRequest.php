@@ -21,6 +21,7 @@ use App\Tasks\Plans\SubtitlePlanValidation;
  *                  "line_overrides": { "<cue identity>": "remove" },
  *                  "cue_edits": { "<cue identity>": "The text a person wrote" },
  *                  "undone_changes": [ [ "<cue identity>" ] ],
+ *                  "cues": [ { "start": 1000, "end": 2500, "text": "...", "from": "<cue identity>" } ],
  *                  "name": { "language": "en", "type": "sdh" } } ],
  *   "options": { "purge_threshold": 3 },
  *   "ask_connections_to_rescan": true, "rename_in_media_manager": false,
@@ -117,7 +118,7 @@ final readonly class SubtitleApplyRequest
         if (!is_array($raw)) {
             return SubtitlePlanValidation::refuse('The ' . $at . ' must be an object.');
         }
-        $known = SubtitlePlanValidation::requireKnownKeys($raw, ['key', 'fingerprint', 'line_overrides', 'cue_edits', 'undone_changes', 'name'], $at);
+        $known = SubtitlePlanValidation::requireKnownKeys($raw, ['key', 'fingerprint', 'line_overrides', 'cue_edits', 'undone_changes', 'cues', 'name'], $at);
         if ($known->isFailure()) {
             return $known;
         }
@@ -152,6 +153,10 @@ final readonly class SubtitleApplyRequest
         if ($undone->isFailure()) {
             return $undone;
         }
+        $cues = SubtitlePlanValidation::editedCues($raw['cues'] ?? null, $at);
+        if ($cues->isFailure()) {
+            return $cues;
+        }
 
         $nameChange = null;
         if (($raw['name'] ?? null) !== null) {
@@ -165,7 +170,7 @@ final readonly class SubtitleApplyRequest
             $nameChange = $parsedName->getValue();
         }
 
-        return Result::successWithObject(new SubtitleApplySelection($key, $videoId, $size, $mtime, $overrides->getValue(), $nameChange, $edits->getValue(), $undone->getValue()));
+        return Result::successWithObject(new SubtitleApplySelection($key, $videoId, $size, $mtime, $overrides->getValue(), $nameChange, $edits->getValue(), $undone->getValue(), $cues->getValue()));
     }
 
     /** @param array<array-key, mixed> $raw */

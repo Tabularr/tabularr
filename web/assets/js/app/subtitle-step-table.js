@@ -48,6 +48,8 @@ const step = {
     edits: new Map(),
     /** @type {Map<string, string[][]>} the changes a person left out, each by its cues' identities */
     undone: new Map(),
+    /** @type {Map<string, EditedCue[]>} the whole cue list a person left in the Edit step */
+    cues: new Map(),
     /** @type {Map<string, {size: number, mtime: number}>} */
     fingerprints: new Map(),
     /** @type {Map<string, string>} */
@@ -76,6 +78,7 @@ export function beginStep(action, keys) {
     step.choices.clear();
     step.edits.clear();
     step.undone.clear();
+    step.cues.clear();
     step.fingerprints.clear();
     step.previewRefused.clear();
     step.received.clear();
@@ -371,6 +374,34 @@ export function setUndone(key, identities, leftOut) {
     }
 }
 
+/**
+ * One cue as the Edit step leaves it: its start and end in milliseconds, its text, and the key of
+ * the cue of the file it came from, or an empty string for a cue the person inserted.
+ *
+ * @typedef {{start: number, end: number, text: string, from: string}} EditedCue
+ */
+
+/**
+ * Sets the whole cue list a person left in the Edit step for one subtitle, or forgets it with null
+ * when the list is the file's own again.
+ *
+ * @param {string} key
+ * @param {EditedCue[] | null} cues
+ */
+export function setCues(key, cues) {
+    if (cues === null) {
+        step.cues.delete(key);
+    } else {
+        step.cues.set(key, cues.map((cue) => ({...cue})));
+    }
+}
+
+/** @param {string} key @returns {EditedCue[] | null} the cue list a person left for one subtitle, or null for the file's own */
+export function cuesOf(key) {
+    const cues = step.cues.get(key);
+    return cues ? cues.map((cue) => ({...cue})) : null;
+}
+
 /** @param {string} key @returns {Record<string, string>} the cues of one subtitle a person edited */
 export function editsOf(key) {
     return {...(step.edits.get(key) ?? {})};
@@ -428,7 +459,7 @@ export function stepRequest() {
 /**
  * One subtitle as a request names it.
  *
- * @typedef {{key: string, name?: NameValues, fingerprint?: {size: number, mtime: number}, line_overrides?: Record<string, "keep" | "remove">, cue_edits?: Record<string, string>, undone_changes?: string[][]}} StepSource
+ * @typedef {{key: string, name?: NameValues, fingerprint?: {size: number, mtime: number}, line_overrides?: Record<string, "keep" | "remove">, cue_edits?: Record<string, string>, undone_changes?: string[][], cues?: EditedCue[]}} StepSource
  */
 
 /** @param {string} key @returns {StepSource} */
@@ -453,6 +484,10 @@ function sourceOf(key) {
     const undone = step.undone.get(key);
     if (undone) {
         source.undone_changes = undone.map((change) => [...change]);
+    }
+    const cues = step.cues.get(key);
+    if (cues) {
+        source.cues = cues.map((cue) => ({...cue}));
     }
     return source;
 }

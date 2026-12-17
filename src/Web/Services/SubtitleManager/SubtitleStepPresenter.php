@@ -144,13 +144,17 @@ final readonly class SubtitleStepPresenter
         return [
             'action' => $action->value,
             'previewable' => in_array($action, [SubtitleApplyAction::Clean, SubtitleApplyAction::Fix, SubtitleApplyAction::Sync, SubtitleApplyAction::Convert, SubtitleApplyAction::Cover], true),
+            // Edit previews nothing, and its rows open each file's cues as a preview's rows do.
+            'pickable' => in_array($action, [SubtitleApplyAction::Clean, SubtitleApplyAction::Fix, SubtitleApplyAction::Edit, SubtitleApplyAction::Sync, SubtitleApplyAction::Convert, SubtitleApplyAction::Cover], true),
             'status' => self::status($sourceCount, count($fileIds), count($refused)),
             'groups' => array_values($groups),
             'refused' => $refused,
-            'footerNote' => $syncIdle && $routing->routes !== []
-                ? (is_string($panel['idleNote'] ?? null) ? $panel['idleNote'] : 'Nothing changes. Set an offset or a speed.')
-                : self::footerNote($action, $routing->routes, $inventory, $refusedReasons, $previewRefused !== [])
+            'footerNote' => match (true) {
+                $syncIdle && $routing->routes !== [] => is_string($panel['idleNote'] ?? null) ? $panel['idleNote'] : 'Nothing changes. Set an offset or a speed.',
+                $action === SubtitleApplyAction::Edit && $applyCount === 0 && $routing->unchanged !== [] => 'Nothing changes. Edit a cue first.',
+                default => self::footerNote($action, $routing->routes, $inventory, $refusedReasons, $previewRefused !== [])
                     . ($applyCount === 0 ? '' : self::originalsNote($action, $routing->routes, $panel)),
+            },
             'footerWarnings' => $namePanel['warnings'] ?? [],
             'stagedNoun' => $applyCount === 0 ? '' : $stagedNoun,
             'applyCount' => $applyCount,
@@ -378,6 +382,7 @@ final readonly class SubtitleStepPresenter
         [$verb, $lead, $one, $many] = match ($action) {
             SubtitleApplyAction::Clean => ['Clean', 'Clean ', 'file', 'files'],
             SubtitleApplyAction::Fix => ['Fix', 'Fix ', 'file', 'files'],
+            SubtitleApplyAction::Edit => ['Save', 'Save ', 'file', 'files'],
             SubtitleApplyAction::Sync => ['Sync', 'Sync ', 'file', 'files'],
             SubtitleApplyAction::Convert => ['Convert', 'Convert ', 'file', 'files'],
             SubtitleApplyAction::Cover => ['Cover', 'Cover ', 'file', 'files'],
@@ -431,7 +436,7 @@ final readonly class SubtitleStepPresenter
      */
     private static function originalsNote(SubtitleApplyAction $action, array $routes, ?array $panel): string
     {
-        if (!in_array($action, [SubtitleApplyAction::Clean, SubtitleApplyAction::Fix, SubtitleApplyAction::Sync, SubtitleApplyAction::Convert, SubtitleApplyAction::Cover], true)) {
+        if (!in_array($action, [SubtitleApplyAction::Clean, SubtitleApplyAction::Fix, SubtitleApplyAction::Edit, SubtitleApplyAction::Sync, SubtitleApplyAction::Convert, SubtitleApplyAction::Cover], true)) {
             return '';
         }
         $values = [];

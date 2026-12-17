@@ -58,6 +58,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — Edit Subtitles lets you change a cleaned or fixed subtitle by hand, and edit
+  its cues in a step of their own.** In the Fix step, Undo on a change leaves that one change out,
+  and the preview runs again without it. In the Clean and Fix steps, the pencil on a cue edits its
+  text in place, such as cutting an advertisement out of a cue and keeping its line of dialogue,
+  and the run writes the cue as you left it. Always Keep and Always Remove add a cue's text to
+  Strings to Keep or Strings to Remove in the step's options. The new Edit button opens a table of
+  an SRT or ASS file's cues beside the video, where you change a cue's text and times, split,
+  merge, insert, and delete cues, find and replace text, shift cues, and undo and redo, and Save
+  writes the file with Edit Subtitle Files and keeps the original in the trash.
+
 - **Processing — Edit Tracks edits an AVI, a MOV, or a WebM by converting it to MKV.** The Edit
   Tracks dialog lists the tracks of these videos and edits them like any other. While the list holds
   one, the check Convert Unsupported Videos to MKV says which formats it is for. With the check on,

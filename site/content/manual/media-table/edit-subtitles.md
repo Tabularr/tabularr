@@ -16,6 +16,9 @@ covers:
   - src/Web/Views/partials/_subtitle-step-sync.php
   - web/assets/js/app/subtitle-step-sync.js
   - web/assets/js/app/subtitle-audio.js
+  - src/Web/Services/SubtitleManager/SubtitleEditStep.php
+  - src/Web/Views/partials/_subtitle-step-edit.php
+  - web/assets/js/app/subtitle-step-edit.js
 help:
   - dialog:edit-subtitles
 ---
@@ -63,6 +66,7 @@ In the second step, a click anywhere on a subtitle in the list on the left shows
 | *Label* | Sets the language, role, and flags, the title of an embedded track, and renames an external file to match |
 | *Clean* | Removes the advertisements and credits that subtitle sites add, and you can choose which cues go |
 | *Fix* | Repairs the timing, line breaks, and placement |
+| *Edit* | Changes the text and times of cues by hand, and splits, merges, inserts, and deletes them, in an SRT or ASS file |
 | *Basic Sync* | Moves every cue earlier or later, and changes the speed for a subtitle timed to another frame rate |
 | *Convert* | Changes the subtitle to another format |
 | *Cover Burned-in Subtitles* | Writes a file of opaque boxes beside an SRT subtitle, so a player hides the burned-in text and shows the SRT over it |
@@ -80,6 +84,32 @@ The picture and the sound are copied without encoding them again, and only the v
 
 Each change label of a row in *Fix*, such as *Rewritten* or *Removed*, has a tooltip that says what each repair did to that cue, such as "Repair Text Errors closed an italic tag the cue opened and never closed." Point at the label, or move to it with the Tab key. A cue that shows no words, because it holds nothing or only tags a player hides, writes *Empty* on its *Before* side, and on its *After* side too when the fix keeps it. The two sides hide the tags a player hides, the italic, bold, underline, strikethrough, and font tags and the `{...}` blocks of ASS, and show any other text between angle brackets as written, such as `5 < 6 and 7 > 3`.
 
+### Change a result by hand
+
+The *Clean* and *Fix* steps show each change, and you can take one back or make your own:
+
+- *Undo* on a change of *Fix*, such as a merge, a split, a wrap, a move, a retime, a rewrite, or a removal, leaves that one change out. The preview runs again without it, so you see what that does to the cues beside it, and the row shows *Undone* with *Redo* to bring the change back.
+- The pencil on a cue of the *After* side edits its text in place. It shows when you point at the row or move to it with the Tab key. Ctrl+Enter saves the text, and Esc cancels. The row then shows *Edited*, and neither a rerun with other options nor the run itself changes the cue again. *Undo* on it gives the cue back to the clean or the fix. A cue that a change made from several cues has no pencil, so undo the change first.
+- *Always Keep* on a cue *Clean* removes adds its text to *Strings to Keep* in the step's *Clean Options*, and *Always Remove* on a cue you removed adds it to *Strings to Remove*. The preview runs again with the string, and the button's tooltip names the text it adds.
+
+The run takes every one of these choices with the step's options. *Clear the Choices and Edits* in the *Clean* step takes them all back for the subtitle shown.
+
+### Edit cues
+
+*Edit* opens a table of the cues of one SRT or ASS file at a time, beside the video. Change a cue's start, end, or text in its box, which takes the change when you leave the box or press Enter in a time. The buttons above the table act on the cue you are in:
+
+| Button | What it does |
+|---|---|
+| *Undo* and *Redo* | Take back or make again the last change, as Ctrl+Z and Ctrl+Y do outside a text box |
+| *Insert Cue* | Adds a cue at the video's time, or after the cue you are in when the video is not shown |
+| *Split at Cursor* | Splits the cue at the cursor in its text, at the video's time when it falls inside the cue |
+| *Merge with Next* | Joins the cue with the cue after it, each text on its own line |
+| *Delete* | Deletes the checked cues, or the cue you are in when none is checked |
+| *Shift Checked Cues* | Moves the checked cues later by the seconds you type, or earlier with a minus sign |
+| *Find Next* and *Replace All* | Find the next cue that holds the text, and replace it in every cue |
+
+The target beside each time sets it to the video's time, and the cue's number plays the video from it. A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign. *Save* writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and keeps the original in the trash. A WebVTT file and a track inside the video cannot be edited here yet, and the list says so beside each.
+
 Under its rows, *Label* lists the number, start time, and text of each cue of the first subtitle, or of the subtitle you click, so you can read a subtitle before you set its language. The list changes nothing.
 
 The options of *Clean* and *Fix* are those of their tasks, and the result updates as you change one, while the options panel stays scrolled where it was. An option under a master switch, such as *Merge Fast Cues* under *Merge and Split Cues*, is folded away while its master switch is off, and so is *More Options* when every option in it is, as for *Clean* while *Advertisements* is off. A button that would do nothing is turned off, with the reason when you point at it: *Apply* while no checked subtitle would change, as for a subtitle that needs no cleaning, and a chip whose kind of cue has none to show.
@@ -88,7 +118,7 @@ With {setting:tasks.default_auto_accept} off, a note beside *Apply* says each ne
 
 ### Watch the result
 
-*Clean*, *Fix*, *Basic Sync*, *Convert*, and *Cover Burned-in Subtitles* can play the video beside the result. *Video*, at the end of the title row, has three sizes:
+*Clean*, *Fix*, *Edit*, *Basic Sync*, *Convert*, and *Cover Burned-in Subtitles* can play the video beside the result. *Video*, at the end of the title row, has three sizes:
 
 | Size | What it shows |
 |---|---|
