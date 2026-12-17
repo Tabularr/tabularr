@@ -60,7 +60,7 @@ The file holds episode lines alone and never a title or an ID, so what Plex matc
 5. With *Keep Watch History* on, it saves what people watched of the series. One run writes one save for each Plex server, listed under {page:Settings.Backups}, and those of the ten newest runs are kept. Each series after the first is read again right before its turn, and gets a save of its own where a mark was set since. A series whose watch history cannot be read then is left as it is.
 6. It writes the file.
 7. With *Refresh Series in Plex* on, it:
-   1. Asks Plex to scan and refresh the series folder.
+   1. Asks Plex for a library scan of the series folder, which reads the file. It asks for no metadata refresh.
    2. Waits until Plex shows each file where its line says.
    3. Reads the series from Plex again.
 8. It puts the watch history back, file by file, and clears what one file took over from another.
