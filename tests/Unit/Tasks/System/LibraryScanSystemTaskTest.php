@@ -223,8 +223,8 @@ final class LibraryScanSystemTaskTest extends TestCase
 
     /**
      * A scan a person's decision on Metadata Matches queued asks the media servers that take the
-     * Tabularr Metadata Provider's text to refresh each decided title once the scan's fetch is
-     * done, and a scan that carries no decided title asks nothing.
+     * Tabularr Metadata Provider's text for a metadata refresh of each decided title once the scan's
+     * fetch is done, and a scan that carries no decided title asks nothing.
      */
     public function testTheScanOfADecisionRefreshesTheTitleInTheServersThatTakeTheProvidersText(): void
     {
@@ -232,7 +232,7 @@ final class LibraryScanSystemTaskTest extends TestCase
         $scanner->method('stageSnapshot')->willReturn(StageSnapshot::empty());
         $scanner->method('scan')->willReturn(Result::successWithObject(new ScanStats()));
         $refresh = $this->createMock(\App\MediaServer\ProviderSetup\ProviderTextRefresh::class);
-        $refresh->expects(self::once())->method('refresh')->with(4, '/media/Movies/Heat (1995)')->willReturn(['Plex']);
+        $refresh->expects(self::once())->method('refresh')->with(4)->willReturn(['Plex']);
         $this->providerText = $refresh;
 
         $decided = $this->createTask(scanner: $scanner)->execute(
