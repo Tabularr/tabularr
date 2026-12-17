@@ -19336,17 +19336,12 @@
                 "required_tools": [],
                 "tools_for": [
                     {
-                        "files": "A video",
+                        "files": "An MKV",
                         "tools": [
                             {
                                 "name": "mkvmerge",
                                 "setting": "tools.mkvmerge_path"
-                            }
-                        ]
-                    },
-                    {
-                        "files": "An MKV",
-                        "tools": [
+                            },
                             {
                                 "name": "mkvextract",
                                 "setting": "tools.mkvextract_path"
@@ -19360,6 +19355,10 @@
                     {
                         "files": "Any other file",
                         "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            },
                             {
                                 "name": "FFmpeg",
                                 "setting": "tools.ffmpeg_path"
@@ -19445,6 +19444,10 @@
                 {
                     "reason": "No undetermined subtitle track reads as a language in Languages to Set",
                     "when": "Each undetermined text track reads as a language that *Languages to Set* leaves out."
+                },
+                {
+                    "reason": "The stored media information is older than the file",
+                    "when": "The video is not a Matroska file, and its stored media information was read before the file last changed, so its subtitle tracks may not be the file's."
                 }
             ]
         },

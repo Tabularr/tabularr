@@ -30,6 +30,8 @@ use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
+use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
@@ -59,6 +61,10 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
  * and only a reliable reading sets a language. A track Tabularr is not sure of, and a picture
  * subtitle such as PGS or VobSub, which has no text to read, keep their tag and are listed in the
  * file's result, so a person sets them in Edit Tracks.
+ *
+ * An MKV's tracks are read with mkvmerge, and an MP4's or an M4V's through
+ * {@see ContainerSubtitleTracks}, which numbers them as FFmpeg extracts them. A track is text when
+ * mkvmerge says so or its format is a text one, because mkvmerge says nothing of a WebVTT track.
  *
  * A Matroska file is edited where it stands by mkvpropedit, and its track properties are stored
  * first so File History can put them back. Every other container is copied by FFmpeg with its
@@ -93,13 +99,14 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
     mutatesFiles        : true,
     leavesDiscTreesWhole: true,
     toolsFor            : [
-        'A video' => [ExternalTool::MkvMerge],
-        ToolFiles::MKV => [ExternalTool::MkvExtract, ExternalTool::MkvPropEdit],
-        ToolFiles::OTHER_FILE => [ExternalTool::Ffmpeg],
+        ToolFiles::MKV => [ExternalTool::MkvMerge, ExternalTool::MkvExtract, ExternalTool::MkvPropEdit],
+        ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
     ],
 )]
 class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
 {
+    use SkipsStaleMediaInfo;
+
     /** @var list<string> The containers whose track languages Edit Tracks sets, the same tools writing them. */
     public const array DEFAULT_INCLUDE_EXTS = VideoContainers::EDIT_TRACKS;
 
@@ -126,6 +133,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         ResultHandler                                   $resultHandler,
         private readonly MkvMergeProvider               $mkvMergeProvider,
         private readonly SubtitleTrackProvider          $subtitleTrackProvider,
+        private readonly ContainerSubtitleTracks        $containerTracks,
         private readonly SubtitleHelper                 $subtitleHelper,
         private readonly SubtitleExtractorUsingMkvMerge $mkvMergeExtractor,
         private readonly SubtitleExtractorUsingFfmpeg   $ffmpegExtractor,
@@ -168,9 +176,11 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
-        /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
-        $tracksResult = $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)->log($this->resultHandler, __METHOD__);
+        $tracksResult = $this->tracks($taskRunFile);
+        $stale = $this->staleMediaInfoSkip($tracksResult, $taskRunFile->getRealPath(), LogCategory::forClass(self::CATEGORY));
+        if ($stale !== null) {
+            return $stale;
+        }
         if ($tracksResult->isFailure()) {
             return Result::parsingFailure('Could not read the subtitle tracks')->withCause($tracksResult);
         }
@@ -181,8 +191,8 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
             return ItemResult::unchanged(TaskSkip::of(self::NO_UNDETERMINED));
         }
 
-        $pictures = $undetermined->filter(static fn(SubtitleTrack $track): bool => !$track->isTextSubtitles());
-        $texts = $undetermined->filter(static fn(SubtitleTrack $track): bool => $track->isTextSubtitles());
+        $pictures = $undetermined->filter(static fn(SubtitleTrack $track): bool => !self::isText($track));
+        $texts = $undetermined->filter(static fn(SubtitleTrack $track): bool => self::isText($track));
         $notes = [];
         foreach ($pictures as $picture) {
             $notes[] = self::trackName($picture) . ' is a picture subtitle (' . self::pictureFormat($picture) . '), which has no text to read, so it stays undetermined.';
@@ -226,6 +236,28 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         }
 
         return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->report($report)->build());
+    }
+
+    /**
+     * The video's subtitle tracks: an MKV's as mkvmerge reads them, and any other video's as
+     * {@see ContainerSubtitleTracks} reads them, numbered as FFmpeg extracts them.
+     *
+     * @return Result<SubtitleTrackCollection>
+     */
+    private function tracks(TaskRunFile $taskRunFile): Result
+    {
+        if (!$this->isMatroska($taskRunFile)) {
+            return $this->containerTracks->read($taskRunFile)->log($this->resultHandler, __METHOD__);
+        }
+        $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
+        /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
+        return $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)->log($this->resultHandler, __METHOD__);
+    }
+
+    /** Whether a track holds text: mkvmerge says so, or its format is SRT, ASS, SSA, WebVTT, or an MP4's timed text. */
+    private static function isText(SubtitleTrack $track): bool
+    {
+        return $track->isTextSubtitles() || SubtitleFormat::fromExtension($track->getExtension())->isText();
     }
 
     #[\Override]

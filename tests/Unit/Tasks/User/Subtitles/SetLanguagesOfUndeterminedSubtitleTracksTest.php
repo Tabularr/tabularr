@@ -20,6 +20,8 @@ use App\MediaProcessing\Subtitles\Analysis\Language\SubtitleTextStripper;
 use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
+use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
+use App\MediaProcessing\Subtitles\Metadata\ContainerTrackFailure;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleCleanerFileData;
 use App\MediaProcessing\Subtitles\SubtitleFile;
@@ -78,14 +80,41 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertSame(['Track 2: English'], self::tags($outcome));
     }
 
-    /** An MP4 keeps a language only as three letters, by the track's place in the file. */
-    public function testAnMp4IsCopiedWithTheThreeLetterLanguage(): void
+    /**
+     * An MP4's timed text is read through the container reader, which numbers a track among the
+     * subtitle streams for FFmpeg's extraction and gives its place among every stream for the
+     * language, and an MP4 keeps a language only as three letters.
+     */
+    public function testAnMp4IsCopiedWithTheThreeLetterLanguageOnTheTracksStream(): void
     {
-        $outcome = $this->runOn('Movie.mp4', [$this->track(2, 'und', self::spanish())]);
+        $track = $this->track(0, 'und', self::spanish(), uid: '');
+        $track->setStreamOrder(3);
+        $track->setTextSubtitles(false);
+
+        $outcome = $this->runOn('Movie.mp4', [$track]);
 
         self::assertTrue($outcome->changed);
-        self::assertSame([[2 => 'spa']], $this->ffmpegLanguages);
+        self::assertSame([[3 => 'spa']], $this->ffmpegLanguages);
         self::assertSame([], $this->mkvLanguages);
+    }
+
+    /** mkvmerge says nothing of whether a WebVTT track holds text, so its format decides. */
+    public function testAWebVttTrackMkvmergeDoesNotFlagAsTextIsRead(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'und', self::english(), 'vtt', uid: '9004', isText: false)]);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame([['track' => '9004', 'language' => 'en']], $this->mkvLanguages);
+    }
+
+    /** A non-MKV video whose stored media information is older than the file is left, because its tracks may not be the file's. */
+    public function testAnMp4WithStaleMediaInfoIsLeft(): void
+    {
+        $outcome = $this->runOn('Movie.mp4', [], staleMediaInfo: true);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('The stored media information is older than the file', $outcome->report?->summary);
+        self::assertSame([], $this->ffmpegLanguages);
     }
 
     public function testATaggedTrackIsLeftAlone(): void
@@ -161,11 +190,11 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
      * @param list<SubtitleTrack> $tracks
      * @param array<string, mixed> $options
      */
-    private function runOn(string $video, array $tracks, array $options = [], bool $dryRun = false): ProcessOutcome
+    private function runOn(string $video, array $tracks, array $options = [], bool $dryRun = false, bool $staleMediaInfo = false): ProcessOutcome
     {
         $path = $this->dir . '/' . $video;
         file_put_contents($path, 'video');
-        $result = $this->task($tracks, $options, $dryRun)->processItem(new TaskRunFile($path));
+        $result = $this->task($tracks, $options, $dryRun, $staleMediaInfo)->processItem(new TaskRunFile($path));
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
@@ -177,8 +206,12 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
      * @param list<SubtitleTrack> $tracks
      * @param array<string, mixed> $options
      */
-    private function task(array $tracks, array $options, bool $dryRun): SetLanguagesOfUndeterminedSubtitleTracks
+    private function task(array $tracks, array $options, bool $dryRun, bool $staleMediaInfo = false): SetLanguagesOfUndeterminedSubtitleTracks
     {
+        $containerTracks = self::createStub(ContainerSubtitleTracks::class);
+        $containerTracks->method('read')->willReturn($staleMediaInfo
+            ? Result::invalidMetadataFailure('stale')->withFailureReason(ContainerTrackFailure::StaleMediaInfo)
+            : Result::successWithObject(new SubtitleTrackCollection($tracks), 'ok'));
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun]));
         $taskOptions = new TaskRunOptions();
@@ -218,6 +251,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
             new ResultHandler(FileTransferFactory::silentLogger()),
             $mkvMerge,
             $provider,
+            $containerTracks,
             self::createStub(SubtitleHelper::class),
             $mkvExtractor,
             $ffmpegExtractor,

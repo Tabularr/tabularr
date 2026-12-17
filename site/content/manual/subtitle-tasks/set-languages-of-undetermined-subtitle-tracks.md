@@ -24,7 +24,7 @@ A player and a media server read a subtitle track's language from its tag. A tra
 <!-- task:summary de89cee9 -->
 
 1. It looks in the library database for videos whose media information lists a subtitle track with no language. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
-2. It reads the video's subtitle tracks with mkvmerge and takes each one tagged `und` or with no tag.
+2. It reads an MKV's subtitle tracks with mkvmerge, and an MP4's or an M4V's with FFprobe beside its stored media information, and takes each one tagged `und` or with no tag. An MP4 or an M4V whose stored media information is older than the file is left until a scan reads it again, because its tracks may not be the file's.
 3. A picture subtitle, such as PGS, VobSub, or DVB, has no text to read, so it keeps its tag and the row says so.
 4. It copies each text track out of the video and reads which language it reads as.
 5. A track Tabularr is not sure of keeps its tag, and the row says why: too little text, two languages in its lines, two close languages that read alike, or few words of a language Tabularr knows. The row names the language it reads most like.
