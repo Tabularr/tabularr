@@ -990,9 +990,13 @@ services:
                 - App\Tasks\User\Audio\FixAudioDelay
                 - App\MediaProcessing\Metadata\Providers\AbstractMetadataProvider
                 - App\Tasks\Housekeeping\SessionFileSweeper
+                # A tagged copy of a music file, written to the output temp path that
+                # OutputTempPathProvider issued in the `.tmp/` folder FileTransfer installs from.
+                - App\MediaProcessing\MusicTags\MusicTagFiles
                 # Scratch under the temp directory, `<data root>/temp` or the configured
                 # working directory, which nothing outside the app reads.
                 - App\Tasks\User\Subtitles\EmbedSubtitles
+                - App\MediaProcessing\MusicTags\CoverImagePreparer
                 - App\MediaProcessing\Subtitles\Embedding\BlankForcedSubtitleInserter
                 - App\MediaProcessing\Splitting\SplitPartWriter
                 - App\Library\Scanner\Parallel\LaneInbox

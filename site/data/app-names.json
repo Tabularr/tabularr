@@ -1687,6 +1687,11 @@
             "description": "Every series that an earlier version of Tabularr matched to its episodes is matched again, from what Tabularr already stores, so its Episode Matching card shows what this version answers. Tabularr starts it by itself after an update that changed how it matches, and it asks no provider or server anything.",
             "icon": "fa-code-compare"
         },
+        "278169b7": {
+            "label": "Write ReplayGain Tags",
+            "description": "Track and album ReplayGain tags are written in music files, so a player plays every song and every album at the same loudness.",
+            "icon": "fa-sliders"
+        },
         "2b024fe0": {
             "label": "Fix Embedded Subtitles",
             "description": "The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.",
@@ -1871,6 +1876,11 @@
             "label": "Move Files",
             "description": "Selected files are moved into a destination folder.",
             "icon": "fa-scissors"
+        },
+        "67054a09": {
+            "label": "Embed Cover Art in Music Files",
+            "description": "The album's cover is written into each of its music files, so players and devices that read no image file beside the music still show it.",
+            "icon": "fa-compact-disc"
         },
         "67c2f357": {
             "label": "Check for Updates",

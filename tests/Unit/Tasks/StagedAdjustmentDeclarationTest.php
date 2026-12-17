@@ -26,6 +26,7 @@ final class StagedAdjustmentDeclarationTest extends TestCase
         'Convert to MP4'                            => StagedAdjustmentKind::None,
         'Edit Subtitle Files'                       => StagedAdjustmentKind::None,
         'Edit Tracks'                               => StagedAdjustmentKind::None,
+        'Embed Cover Art in Music Files'            => StagedAdjustmentKind::None,
         'Fix AAC 5.1 Channel Layout'                => StagedAdjustmentKind::None,
         'Fix ASS Black Screen'                      => StagedAdjustmentKind::None,
         'Fix Audio Sync Delay'                      => StagedAdjustmentKind::None,
@@ -49,6 +50,7 @@ final class StagedAdjustmentDeclarationTest extends TestCase
         'Retime Subtitle Files'                     => StagedAdjustmentKind::OpenEditor,
         'Split Multi-Episode Files'                 => StagedAdjustmentKind::Timeline,
         'Trim Embedded Subtitles to Video Duration' => StagedAdjustmentKind::None,
+        'Write ReplayGain Tags'                     => StagedAdjustmentKind::None,
     ];
 
     public function testEveryTaskThatStagesItsOutputDeclaresItsAdjustment(): void

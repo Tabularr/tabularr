@@ -2019,6 +2019,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Delete Title](../site/content/manual/manage-tasks/delete-title.md) | `delete-title` | `b03d51b3` | `DeleteTitle` |
 | [Edit Subtitle Files](../site/content/manual/subtitle-tasks/edit-subtitle-files.md) | `edit-subtitle-files` | `364c2758` | `EditSubtitleFiles` |
 | [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) | `edit-tracks` | `c89a360c` | `EditTracks` |
+| [Embed Cover Art in Music Files](../site/content/manual/metadata-tasks/embed-cover-art-in-music-files.md) | `embed-cover-art-in-music-files` | `67054a09` | `EmbedCoverArtInMusicFiles` |
 | [Embed Subtitles](../site/content/manual/subtitle-tasks/embed-subtitles.md) | `embed-subtitles` | `22da6dcb` | `EmbedSubtitles` |
 | [Extract Audio](../site/content/manual/audio-tasks/extract-audio.md) | `extract-audio` | `180b9ff0` | `ExtractAudio` |
 | [Extract Subtitles](../site/content/manual/subtitle-tasks/extract-subtitles.md) | `extract-subtitles` | `df956d14` | `ExtractSubtitles` |
@@ -2086,6 +2087,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Write .plexmatch Files](../site/content/manual/metadata-tasks/write-plexmatch-files.md) | `write-plexmatch-files` | `1708a5da` | `WritePlexmatchFiles` |
 | [Write Artwork Files](../site/content/manual/metadata-tasks/write-artwork-files.md) | `write-artwork-files` | `bb911f39` | `ExportArtwork` |
 | [Write NFO Files](../site/content/manual/metadata-tasks/write-nfo-files.md) | `write-nfo-files` | `7587aec0` | `WriteNfoFiles` |
+| [Write ReplayGain Tags](../site/content/manual/metadata-tasks/write-replaygain-tags.md) | `write-replaygain-tags` | `278169b7` | `WriteReplayGainTags` |
 
 ### System tasks
 

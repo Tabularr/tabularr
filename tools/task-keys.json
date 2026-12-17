@@ -164,7 +164,9 @@
         "54e25720": "Compress Update Backups",
         "a37d48ec": "Rebuild File Added Dates",
         "a858a242": "Save Posters",
-        "364c2758": "Edit Subtitle Files"
+        "364c2758": "Edit Subtitle Files",
+        "278169b7": "Write ReplayGain Tags",
+        "67054a09": "Embed Cover Art in Music Files"
     },
     "retired": [
         "3cde026f",

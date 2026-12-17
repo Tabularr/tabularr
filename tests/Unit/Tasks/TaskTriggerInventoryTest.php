@@ -55,6 +55,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Delete Provider Details'                       => null,
         'Delete Title'                                  => null,
         'Edit Tracks'                                   => Triggerable::Yes,
+        'Embed Cover Art in Music Files'                => Triggerable::Yes,
         'Embed Subtitles'                               => Triggerable::Yes,
         'Empty Trash'                                   => null,
         'Export Library List'                           => null,
@@ -177,6 +178,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Write .plexmatch Files'                        => Triggerable::Yes,
         'Write Artwork Files'                           => Triggerable::Yes,
         'Write NFO Files'                               => Triggerable::Yes,
+        'Write ReplayGain Tags'                         => Triggerable::Yes,
     ];
 
     public function testEveryTaskGivesTheAnswerThisListHolds(): void
@@ -209,7 +211,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(84, $offered);
+        self::assertCount(86, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void

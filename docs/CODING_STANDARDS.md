@@ -2856,7 +2856,7 @@ not added, and the task takes the listed one.
 | Cover | Hides part of the picture under an overlay |
 | Delete | Takes a title out of the library |
 | Edit | Changes a file's tracks to a plan |
-| Embed | Puts separate files into a video as tracks |
+| Embed | Puts separate files into a media file: subtitles into a video as tracks, or a cover image into a music file |
 | Empty | Deletes trash copies for good |
 | Export | Writes a file to take out of the app |
 | Extract | Copies tracks out of a video into files of their own |
@@ -2899,7 +2899,7 @@ not added, and the task takes the listed one.
 | Unlock | Releases a value Lock held |
 | Update | Works out a figure the app keeps again |
 | Upload | Receives files a browser sends |
-| Write | Writes a file beside the media for another program to read |
+| Write | Writes a file beside the media, or tags into a music file, for another program to read |
 
 The names of one family say how its members differ. A task on the tracks inside a video says
 Embedded, and its twin on separate files says Files, as Fix Embedded Subtitles and Fix
