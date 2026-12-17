@@ -791,7 +791,7 @@ final class ContainerDefinitionsResolveTest extends TestCase
             $resolved++;
         }
 
-        self::assertSame(14, $resolved);
+        self::assertSame(18, $resolved);
     }
 
     /**

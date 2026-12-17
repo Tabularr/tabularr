@@ -318,6 +318,36 @@ class StagedOutputRepository implements HeldOutputTemps
     }
 
     /**
+     * The row of `$taskKey` that waits for library file `$mediaFileId`, or null when none does. The
+     * unique key on the two answers it, so a question about one file never reads the whole table.
+     *
+     * @return Result<StagedOutput|null>
+     */
+    public function findWaitingFor(string $taskKey, int $mediaFileId): Result
+    {
+        $rowResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT * FROM staged_outputs WHERE task_key = :task AND media_file_id = :file',
+            [':task' => [$taskKey, SQLITE3_TEXT], ':file' => [$mediaFileId, SQLITE3_INTEGER]],
+            'findWaitingFor',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($rowResult->isFailure()) {
+            return $rowResult;
+        }
+        $row = $rowResult->getValue();
+        if ($row === null) {
+            return Result::successWithNullableObject(null, StagedOutput::class, 'No staged output waits for the file.', LogLevel::Debug);
+        }
+        $decoded = StagedOutput::fromRow($row)->log($this->resultHandler, __METHOD__);
+        if ($decoded->isFailure()) {
+            return $decoded;
+        }
+
+        return Result::successWithNullableObject($decoded->getValue(), StagedOutput::class, 'Staged output read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::CATEGORY));
+    }
+
+    /**
      * The rows with these ids, in id order. An id with no row is left out, because another
      * decision already removed it.
      *

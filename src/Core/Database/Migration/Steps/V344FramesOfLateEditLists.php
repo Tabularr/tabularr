@@ -23,8 +23,10 @@ use App\Core\Models\Result;
  * step finds each video track whose delay is its stored `Source_Delay` and that holds a
  * `Source_Duration` and a frame rate, and gives it the frames of that length at that rate, rounded.
  * The file takes the same count where it held the track's old one, because MediaInfo gives a file
- * the count of its first video track. A track whose count is already right, as a variable frame rate
- * track's is, whose average rate MediaInfo gives over its own length, keeps it.
+ * the count of its first video track. A track whose count is already right keeps it, and a variable
+ * frame rate track keeps its count whatever the product gives, because MediaInfo counts the frames it
+ * holds, while its frame rate is that count over the track's own length rounded to three decimals,
+ * so two hours of 172,805 frames read 24.001 frames a second, whose product with 7,200 s is 172,807.
  *
  * A value that is not a finite number and stored text that is not JSON say nothing, and a second
  * run finds every count already right, so it changes nothing.
@@ -47,7 +49,7 @@ final class V344FramesOfLateEditLists implements MigrationStep
         SELECT id, media_file_id, old_count, new_count FROM (
             SELECT id, media_file_id, frame_count AS old_count, CAST(round(CAST(trim(sl) AS REAL) * frame_rate) AS INTEGER) AS new_count FROM (
                 SELECT id, media_file_id, frame_count, frame_rate, delay, %1$s AS sd, %2$s AS sl FROM mediainfo_video_tracks
-                 WHERE delay IS NOT NULL AND frame_rate > 0 AND frame_rate <= 1000
+                 WHERE delay IS NOT NULL AND frame_rate > 0 AND frame_rate <= 1000 AND upper(trim(COALESCE(frame_rate_mode, \'\'))) <> \'VFR\'
                    AND (instr(COALESCE(extra_json, \'\'), \'Source_Delay\') > 0 OR instr(COALESCE(misc_json, \'\'), \'Source_Delay\') > 0)
             )
              WHERE %3$s AND %4$s AND CAST(trim(sl) AS REAL) > 0 AND abs(delay - CAST(trim(sd) AS REAL) / 1000.0) < 0.0005

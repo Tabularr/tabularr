@@ -1507,6 +1507,13 @@ move back through `JoinedInstallUndo` and deletes the row, and keeps it only whe
 not be put back. `idsBeingAccepted()` also names a row with that reason while its run has not
 ended, so Accept and Reject leave it to the run that is installing it.
 
+A run that replaces a staged output of the same file, as Run Again with Other Options and Adjust
+Cuts with Install at Once start one, writes no such row, because the database holds one staged
+output per file and the old one stays until the new one is in place. `replacedByInstall()` then
+rejects the old row as replaced, which puts back none of its moves, because the row never
+installed and the moves its paths show are the new install's. An install that fails leaves the
+person's waiting output and its row as they were.
+
 ### Adjusting a staged output
 
 A task that declares `stagesOutput` also declares, in its `#[Task]` attribute's
@@ -2038,6 +2045,10 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Find Abnormal Episode Duration](../site/content/manual/find-tasks/find-abnormal-episode-duration.md) | `find-abnormal-episode-duration` | `b7aeb8e3` | `FindAbnormalEpisodeDuration` |
 | [Find Abnormal Episode Size](../site/content/manual/find-tasks/find-abnormal-episode-size.md) | `find-abnormal-episode-size` | `3c52d11c` | `FindAbnormalEpisodeSize` |
 | [Find Audio Start Offsets](../site/content/manual/find-tasks/find-audio-start-offsets.md) | `find-audio-start-offsets` | `3fbf06e9` | `FindAudioStartOffsets` |
+| [Find Duplicate Episode Files](../site/content/manual/find-tasks/find-duplicate-episode-files.md) | `find-duplicate-episode-files` | `b055f6c7` | `FindDuplicateEpisodeFiles` |
+| [Find Duplicate Movie Files](../site/content/manual/find-tasks/find-duplicate-movie-files.md) | `find-duplicate-movie-files` | `b54ea11e` | `FindDuplicateMovieFiles` |
+| [Find Interlaced Videos](../site/content/manual/find-tasks/find-interlaced-videos.md) | `find-interlaced-videos` | `f75a07c5` | `FindInterlacedVideos` |
+| [Find Low Bitrate for Resolution](../site/content/manual/find-tasks/find-low-bitrate-for-resolution.md) | `find-low-bitrate-for-resolution` | `ee821e77` | `FindLowBitrateForResolution` |
 | [Find Mixed Audio Language](../site/content/manual/find-tasks/find-mixed-audio-language.md) | `find-mixed-audio-language` | `e6079b05` | `FindMixedAudioLanguage` |
 | [Find Mixed Release Groups](../site/content/manual/find-tasks/find-mixed-release-groups.md) | `find-mixed-release-groups` | `7d7227cb` | `FindMixedReleaseGroups` |
 | [Find Mixed Resolution](../site/content/manual/find-tasks/find-mixed-resolution.md) | `find-mixed-resolution` | `5b39c7e4` | `FindMixedResolution` |
