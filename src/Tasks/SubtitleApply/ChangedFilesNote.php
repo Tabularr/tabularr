@@ -7,13 +7,25 @@ namespace App\Tasks\SubtitleApply;
 use App\Core\Utils\ListWords;
 
 /**
- * The sentence of a run's closing line that names the files a run from Edit Subtitles left
- * because they changed after the dialog read them, which the toast shows. It names at most
+ * The sentence that names the files a run from Edit Subtitles left because they changed after
+ * the dialog read them, which the run's closing line and the dialog's toast show. It names at most
  * {@see ListWords::LISTED} files and counts the rest, because the Task Dashboard row, the toast,
  * the Events page, and a notification show the sentence, and each file's row names it.
  */
 final class ChangedFilesNote
 {
+    /**
+     * The reason a file's row gives, `{file}` its file name. {@see SkipsFilesOffThePlan} declares
+     * it, and Edit Subtitles finds the files a run left with it.
+     */
+    public const string REASON = '{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again';
+
+    /** The reason of one file's row, as the task fills {@see REASON} for it. */
+    public static function reasonFor(string $fileName): string
+    {
+        return str_replace('{file}', $fileName, self::REASON);
+    }
+
     /** @param list<string> $names The file names, in the run's order. */
     public static function of(array $names): string
     {

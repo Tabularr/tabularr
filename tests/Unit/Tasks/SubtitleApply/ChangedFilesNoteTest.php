@@ -25,6 +25,15 @@ final class ChangedFilesNoteTest extends TestCase
         );
     }
 
+    /** The row's reason the service looks for is the one the task fills. */
+    public function testTheReasonOfARowIsTheOneTheTaskFills(): void
+    {
+        self::assertSame(
+            \App\Tasks\Batch\Results\TaskSkip::of(ChangedFilesNote::REASON, file: 'Pilot.en.srt')->reason,
+            ChangedFilesNote::reasonFor('Pilot.en.srt'),
+        );
+    }
+
     public function testManyFilesNameThreeAndCountTheRest(): void
     {
         self::assertSame(
