@@ -487,6 +487,39 @@ final class CleanPreviewTest extends TestCase
     }
 
     /** @return array{CleanPreview, SubtitleCleaner} */
+    /**
+     * The owner's case: the cleaner removes a cue of an ad and a line of dialogue, and the person
+     * cuts the ad out. The cue stays with the person's text, as Edited, and the run writes it so.
+     */
+    public function testACueAPersonEditedIsKeptWithThePersonsText(): void
+    {
+        [$preview] = $this->pipeline();
+        $source = "1\n00:00:01,000 --> 00:00:04,000\nSubtitles by www.OpenSubtitles.org\nWhere were you last night?\n\n"
+            . "2\n00:01:00,000 --> 00:01:02,000\nHello there, how are you?\n\n";
+        $identity = '1000:' . hash('sha256', "Subtitles by www.OpenSubtitles.org\nWhere were you last night?");
+
+        $plain = $preview->fromText($source, 'Fixture.en.srt')->getValue();
+        $result = $preview->fromText($source, 'Fixture.en.srt', null, [], [$identity => 'Where were you last night?']);
+
+        self::assertNotContains('edited', array_column($plain['changes'], 'kind'));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $data = $result->getValue();
+        self::assertSame([[1, 'edited']], array_map(static fn(array $change): array => [$change['originalIndex'], $change['kind']], $data['changes']));
+        self::assertStringContainsString("00:00:01,000 --> 00:00:04,000\nWhere were you last night?\n\n", $data['afterText']);
+        self::assertStringNotContainsString('OpenSubtitles', $data['afterText']);
+        self::assertTrue($data['wouldWrite']);
+    }
+
+    /** An edit that names no cue of the subtitle is refused, as a stale Keep or Remove choice is. */
+    public function testAnEditThatNamesNoCueIsRefused(): void
+    {
+        [$preview] = $this->pipeline();
+
+        $result = $preview->fromText("1\n00:00:01,000 --> 00:00:02,000\nHello.\n\n", 'Fixture.en.srt', null, [], ['1000:nothing' => 'Hi.']);
+
+        self::assertTrue($result->isFailure());
+    }
+
     private function pipeline(bool $dryRun = false): array
     {
         $logger = self::createStub(LoggerInterface::class);

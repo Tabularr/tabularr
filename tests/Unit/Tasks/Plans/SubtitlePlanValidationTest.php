@@ -44,6 +44,19 @@ final class SubtitlePlanValidationTest extends TestCase
         }
     }
 
+    public function testCueEditsNeedTextAndChangesLeftOutListTheirCues(): void
+    {
+        self::assertSame(['1:a' => "Two\nlines"], SubtitlePlanValidation::cueEdits(['1:a' => "Two\r\nlines"], 'entry 0')->getValue());
+        self::assertSame([], SubtitlePlanValidation::cueEdits(null, 'entry 0')->getValue());
+        self::assertTrue(SubtitlePlanValidation::cueEdits(['1:a' => '  '], 'entry 0')->isFailure());
+        self::assertTrue(SubtitlePlanValidation::cueEdits(['Hi'], 'entry 0')->isFailure());
+        self::assertTrue(SubtitlePlanValidation::cueEdits(['1:a' => str_repeat('x', SubtitlePlanValidation::CUE_EDIT_MAX_LENGTH + 1)], 'entry 0')->isFailure());
+        self::assertSame([['1:a', '2:b']], SubtitlePlanValidation::undoneChanges([['1:a', '2:b']], 'entry 0')->getValue());
+        self::assertTrue(SubtitlePlanValidation::undoneChanges([[]], 'entry 0')->isFailure());
+        self::assertTrue(SubtitlePlanValidation::undoneChanges(['1:a'], 'entry 0')->isFailure());
+        self::assertTrue(SubtitlePlanValidation::undoneChanges(['x' => ['1:a']], 'entry 0')->isFailure());
+    }
+
     public function testARefusalIsAWarningLevelInvalidArgument(): void
     {
         $refused = SubtitlePlanValidation::refuse('No.');
