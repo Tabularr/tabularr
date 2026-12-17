@@ -17,8 +17,8 @@ use App\Web\Presenters\OptionReason;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
-use App\Web\Services\SelectionTrashDialog;
 use App\Web\Services\SelectionFileListing;
+use App\Web\Services\SelectionTrashDialog;
 
 /**
  * The Delete dialog, in Files, Folders or Titles mode, behind the shared mode switch.
