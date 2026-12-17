@@ -302,7 +302,7 @@ function draw() {
     body.innerHTML = `<p class="tla-file">${nameHtml(data.file_name)}</p>`
         + `<p class="tla-lead">${lead}</p>`
         + overviewHtml(data)
-        + (cut === undefined ? "" : stretchHtml(data, cut))
+        + (cut === undefined ? noMarkHtml(data) : stretchHtml(data, cut))
         + (data.removes ? stretchesHtml(data) : partsHtml(data));
     body.querySelectorAll("[data-tla-episode]").forEach((slot) => {
         if (!(slot instanceof HTMLElement)) {
@@ -358,6 +358,18 @@ function overviewHtml(data) {
         html += markerHtml(data, cut, index, 0, end);
     });
     return html + `</div><div class="tla-scale"><span>0:00</span><span>${escapeHtml(position(end))}</span></div>`;
+}
+
+/**
+ * The line in place of the selected mark's stretch while no mark is set, as Trim at the Joins
+ * opens, with the button that adds the first one.
+ * @param {TimelineData} data
+ * @returns {string}
+ */
+function noMarkHtml(data) {
+    return data.adds
+        ? `<div class="tla-stretch-head"><span class="tla-spacer"></span><button type="button" class="btn btn--sm" data-action="timeline.add">${iconHtml("add-item")} Add ${escapeHtml(capitalized(data.mark))}</button></div>`
+        : "";
 }
 
 /**
