@@ -130,8 +130,8 @@ class StagedFilesPageController
      */
     private function leftOut(StagedOutput $row): array
     {
-        $declared = $this->taskRegistry->get($row->taskKey)?->stagedAdjustment();
-        if ($declared === null || $declared->kind !== StagedAdjustmentKind::ChooseItems) {
+        $declared = $this->taskRegistry->get($row->taskKey)?->stagedAdjustmentOf(StagedAdjustmentKind::ChooseItems);
+        if ($declared === null) {
             return ['item' => '', 'items' => []];
         }
         $items = [];

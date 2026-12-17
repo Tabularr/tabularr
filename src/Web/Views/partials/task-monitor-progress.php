@@ -151,7 +151,7 @@ $dryRunLabel = match ($status) {
     <?php $stagedCount = $tabCounts[TaskMonitorTab::Staged->value] ?? 0; ?>
     <?php if ((bool) ($dryRun ?? $job?->isDryRun() ?? false)): ?>
         <?= Callout::open(icon: Icon::RunDry, small: true, extra: 'tm-dry-run-notice') ?>
-            <div><strong><?= ViewEscape::escape($dryRunLabel) ?></strong> Files stay unchanged.<?= ViewEscape::escape(!$isActive && $job !== null ? ' ' . $wording->items($job->resultWouldChange) . ' would change.' : '') ?></div>
+            <div><strong><?= ViewEscape::escape($dryRunLabel) ?></strong> <?= ViewEscape::escape(ucfirst($wording->itemNoun(2))) ?> stay unchanged.<?= ViewEscape::escape(!$isActive && $job !== null ? ' ' . $wording->items($job->resultWouldChange) . ' would change.' : '') ?></div>
         <?= Callout::close() ?>
     <?php endif; ?>
     <?php if ($stagedCount > 0 && in_array($status, ['completed', 'completed_with_errors'], true)): ?>

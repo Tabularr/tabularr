@@ -53,7 +53,7 @@ final readonly class TitleFolderFileUse
         $sentence = self::sentence($path, $verdict);
 
         return ProcessOutcome::deferred($verdict->cause, $verdict->connectionType, $sentence)
-            ->withReport(FileReport::summary('Deferred: the title folder waits for ' . basename($path) . ', which is in use: ' . $verdict->describe())
+            ->withReport(FileReport::summary('Deferred: the title folder waits for ' . basename($path) . ', which is in use, because ' . FileUseCheckReport::because($verdict->describe()))
                 ->withCode(FileUseCheckReport::code($verdict->cause)));
     }
 

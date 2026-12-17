@@ -17,29 +17,13 @@
         "system"
     ],
     "run_options": {
-        "dry_run": {
-            "label": "Dry Run",
+        "ask_connections_to_rescan": {
+            "label": "Ask Connections to Rescan",
             "type": "checkbox",
-            "section": "mode",
-            "folded": false,
-            "unit": "",
-            "setting": ""
-        },
-        "log_reasoning": {
-            "label": "Log Per-File Reasoning",
-            "type": "checkbox",
-            "section": "logging",
+            "section": "side_effects",
             "folded": true,
             "unit": "",
             "setting": ""
-        },
-        "skip_processed": {
-            "label": "Skip Processed Files",
-            "type": "checkbox",
-            "section": "selection",
-            "folded": false,
-            "unit": "",
-            "setting": "tasks.default_skip_processed"
         },
         "check_file_use": {
             "label": "Skip Files in Use",
@@ -49,14 +33,6 @@
             "unit": "",
             "setting": "tasks.default_check_file_use"
         },
-        "file_source": {
-            "label": "File List Source",
-            "type": "select",
-            "section": "selection",
-            "folded": true,
-            "unit": "",
-            "setting": ""
-        },
         "delay_seconds": {
             "label": "Delay Between Files",
             "type": "number",
@@ -65,40 +41,16 @@
             "unit": "seconds",
             "setting": "tasks.default_delay_seconds"
         },
-        "file_time_limit_seconds": {
-            "label": "Time Limit Per File",
-            "type": "number",
-            "section": "pacing",
-            "folded": true,
-            "unit": "seconds",
-            "setting": "tasks.default_file_time_limit_seconds"
-        },
-        "run_time_limit_seconds": {
-            "label": "Time Limit Per Run",
-            "type": "number",
-            "section": "pacing",
-            "folded": true,
-            "unit": "seconds",
-            "setting": "tasks.default_run_time_limit_seconds"
-        },
-        "include_extensions": {
-            "label": "Required Extensions",
-            "type": "tag-input",
-            "section": "filters",
+        "dry_run": {
+            "label": "Dry Run",
+            "type": "checkbox",
+            "section": "mode",
             "folded": false,
             "unit": "",
             "setting": ""
         },
         "exclude_extensions": {
             "label": "Excluded Extensions",
-            "type": "tag-input",
-            "section": "filters",
-            "folded": false,
-            "unit": "",
-            "setting": ""
-        },
-        "include_filenames": {
-            "label": "Required Filenames",
             "type": "tag-input",
             "section": "filters",
             "folded": false,
@@ -113,24 +65,8 @@
             "unit": "",
             "setting": ""
         },
-        "include_paths": {
-            "label": "Required Paths",
-            "type": "tag-input",
-            "section": "filters",
-            "folded": false,
-            "unit": "",
-            "setting": ""
-        },
         "exclude_paths": {
             "label": "Excluded Paths",
-            "type": "tag-input",
-            "section": "filters",
-            "folded": false,
-            "unit": "",
-            "setting": ""
-        },
-        "required_title_tags": {
-            "label": "Required Title Tags",
             "type": "tag-input",
             "section": "filters",
             "folded": false,
@@ -145,21 +81,21 @@
             "unit": "",
             "setting": ""
         },
-        "required_title_tag_mode": {
-            "label": "Required Title Tag Matching",
+        "file_source": {
+            "label": "File List Source",
             "type": "select",
-            "section": "filters",
-            "folded": false,
-            "unit": "",
-            "setting": ""
-        },
-        "write_log_file": {
-            "label": "Write to Log File",
-            "type": "checkbox",
-            "section": "logging",
+            "section": "selection",
             "folded": true,
             "unit": "",
             "setting": ""
+        },
+        "file_time_limit_seconds": {
+            "label": "Time Limit Per File",
+            "type": "number",
+            "section": "pacing",
+            "folded": true,
+            "unit": "seconds",
+            "setting": "tasks.default_file_time_limit_seconds"
         },
         "finished_output": {
             "label": "Finished Output",
@@ -169,26 +105,42 @@
             "unit": "",
             "setting": "tasks.default_finished_output"
         },
-        "remove_temp_tracks": {
-            "label": "Remove Temporary Tracks",
+        "include_extensions": {
+            "label": "Required Extensions",
+            "type": "tag-input",
+            "section": "filters",
+            "folded": false,
+            "unit": "",
+            "setting": ""
+        },
+        "include_filenames": {
+            "label": "Required Filenames",
+            "type": "tag-input",
+            "section": "filters",
+            "folded": false,
+            "unit": "",
+            "setting": ""
+        },
+        "include_paths": {
+            "label": "Required Paths",
+            "type": "tag-input",
+            "section": "filters",
+            "folded": false,
+            "unit": "",
+            "setting": ""
+        },
+        "log_reasoning": {
+            "label": "Log Per-File Reasoning",
             "type": "checkbox",
-            "section": "processing",
+            "section": "logging",
             "folded": true,
             "unit": "",
             "setting": ""
         },
-        "update_version_tag": {
-            "label": "Update Filename Version Tag",
+        "remove_temp_tracks": {
+            "label": "Remove Temporary Tracks",
             "type": "checkbox",
-            "section": "side_effects",
-            "folded": true,
-            "unit": "",
-            "setting": "tasks.version_tag.enabled"
-        },
-        "ask_connections_to_rescan": {
-            "label": "Ask Connections to Rescan",
-            "type": "checkbox",
-            "section": "side_effects",
+            "section": "processing",
             "folded": true,
             "unit": "",
             "setting": ""
@@ -200,6 +152,54 @@
             "folded": true,
             "unit": "",
             "setting": "tasks.default_rename_in_media_manager"
+        },
+        "required_title_tag_mode": {
+            "label": "Required Title Tag Matching",
+            "type": "select",
+            "section": "filters",
+            "folded": false,
+            "unit": "",
+            "setting": ""
+        },
+        "required_title_tags": {
+            "label": "Required Title Tags",
+            "type": "tag-input",
+            "section": "filters",
+            "folded": false,
+            "unit": "",
+            "setting": ""
+        },
+        "run_time_limit_seconds": {
+            "label": "Time Limit Per Run",
+            "type": "number",
+            "section": "pacing",
+            "folded": true,
+            "unit": "seconds",
+            "setting": "tasks.default_run_time_limit_seconds"
+        },
+        "skip_processed": {
+            "label": "Skip Processed Files",
+            "type": "checkbox",
+            "section": "selection",
+            "folded": false,
+            "unit": "",
+            "setting": "tasks.default_skip_processed"
+        },
+        "update_version_tag": {
+            "label": "Update Filename Version Tag",
+            "type": "checkbox",
+            "section": "side_effects",
+            "folded": true,
+            "unit": "",
+            "setting": "tasks.version_tag.enabled"
+        },
+        "write_log_file": {
+            "label": "Write to Log File",
+            "type": "checkbox",
+            "section": "logging",
+            "folded": true,
+            "unit": "",
+            "setting": ""
         }
     },
     "skips": {
@@ -1227,6 +1227,7 @@
                 "write_log_file"
             ],
             "run_defaults": {
+                "finished_output": "wait-when-unsure",
                 "skip_processed": false,
                 "include_extensions": [
                     "mkv"
@@ -2148,9 +2149,9 @@
                 },
                 {
                     "key": "refresh_in_plex",
-                    "label": "Refresh Series in Plex",
+                    "label": "Scan Series in Plex",
                     "type": "checkbox",
-                    "description": "Plex scans and refreshes each series after its file is written. When this is off, Plex reads the file at its next scan, and some episodes wait for a refresh.",
+                    "description": "Plex scans each series folder after its file is written, which puts the episodes at the numbers the file gives. When this is off, Plex reads the file at its next scan.",
                     "default": true,
                     "folded": true
                 }
@@ -2272,8 +2273,8 @@
                     "when": "Tabularr wrote no .plexmatch for the series."
                 },
                 {
-                    "reason": "Its .plexmatch is empty and waits for a run that refreshes Plex",
-                    "when": "An earlier run emptied the file, and only a run with *Refresh Series in Plex* on sees Plex read it and then deletes it. Plex keeps what a file deleted before that said."
+                    "reason": "Its .plexmatch is empty and waits for a run that has Plex scan the series",
+                    "when": "An earlier run emptied the file, and only a run with *Scan Series in Plex* on sees Plex read it and then deletes it. Plex keeps what a file deleted before that said."
                 }
             ]
         },
@@ -2863,6 +2864,179 @@
                 {
                     "reason": "The check leaves out every subtitle, because each one's language or format is not in Tagged Languages to Check or Subtitle Formats to Check",
                     "when": "The run finds more than one subtitle, and the language or the format of each is outside *Tagged Languages to Check* or *Subtitle Formats to Check*."
+                },
+                {
+                    "reason": "The stored media information is older than the file",
+                    "when": "The video is not a Matroska file, and its stored media information was read before the file last changed, so its subtitle tracks may not be the file's."
+                }
+            ]
+        },
+        "1bc47f76": {
+            "label": "Mark Commentary Tracks",
+            "description": "The commentary flag is set on audio tracks whose title says they are a commentary, so a player never picks one as the main audio, in MKV, MP4, and M4V files.",
+            "notice": "",
+            "category": "audio",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Audio/MarkCommentaryTracks.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "mkvpropedit",
+                                "setting": "tools.mkvpropedit_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "An MP4 or M4V",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file with no stored media information, or one changed since it was read",
+                        "tools": [
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file MediaInfo reads no tracks from",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v"
+                ]
+            },
+            "options": [
+                {
+                    "key": "title_words",
+                    "label": "Words That Name a Commentary",
+                    "type": "tag-input",
+                    "description": "A track whose title holds one of these words, in any letter case, is marked as a commentary.",
+                    "default": [
+                        "Commentary",
+                        "Kommentar",
+                        "Commentaire",
+                        "Commento",
+                        "Comentario",
+                        "Comentário",
+                        "Commentaar",
+                        "Komentarz"
+                    ]
+                },
+                {
+                    "key": "include_subtitles",
+                    "label": "Include Subtitle Tracks",
+                    "type": "checkbox",
+                    "description": "Subtitle tracks whose title names a commentary are marked too, so a player does not show the commentary's subtitles in place of the film's.",
+                    "default": false,
+                    "folded": true
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "Commentary flags are set in MKV, MP4, and M4V files only. Convert this video to MKV first",
+                    "when": "The file is not an MKV, an MP4, or an M4V, which are the containers that hold a commentary flag Tabularr can write."
+                },
+                {
+                    "reason": "No track title names a commentary",
+                    "when": "No track the run looks at has a title that holds a word of *Words That Name a Commentary*."
+                },
+                {
+                    "reason": "Every commentary track is already marked",
+                    "when": "Every track whose title names a commentary already carries the commentary flag."
+                },
+                {
+                    "reason": "Each track whose title names a commentary was left, for the reason the report gives",
+                    "when": "Each track whose title names a commentary is one the title alone cannot settle: the Default track, the only audio track, or a title that says the track has no commentary. The report names each one, and a person marks it with Edit Tracks."
                 }
             ]
         },
@@ -2898,7 +3072,8 @@
                 "required_tools": [],
                 "tools_for": [],
                 "file_types": [
-                    "@video"
+                    "@video",
+                    "@disc"
                 ]
             },
             "options": [],
@@ -2927,7 +3102,8 @@
             "run_defaults": {
                 "skip_processed": false,
                 "include_extensions": [
-                    "@video"
+                    "@video",
+                    "@disc"
                 ]
             },
             "presets": [],
@@ -4171,6 +4347,174 @@
             "presets": [],
             "requires_one_of": [],
             "skips": []
+        },
+        "278169b7": {
+            "label": "Write ReplayGain Tags",
+            "description": "Track and album ReplayGain tags are written in music files, so a player plays every song and every album at the same loudness.",
+            "notice": "",
+            "category": "metadata",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Metadata/WriteReplayGainTags.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "Every file it measures",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "@audio"
+                ]
+            },
+            "options": [
+                {
+                    "key": "existing_tags",
+                    "label": "Existing ReplayGain Tags",
+                    "type": "select",
+                    "description": "A file that already has ReplayGain tags is skipped, or measured again and its tags replaced.",
+                    "default": "skip",
+                    "choices": [
+                        {
+                            "value": "skip",
+                            "label": "Skip"
+                        },
+                        {
+                            "value": "replace",
+                            "label": "Replace"
+                        }
+                    ]
+                },
+                {
+                    "key": "album_gain",
+                    "label": "Write Album Gain",
+                    "type": "checkbox",
+                    "description": "Each album is measured as a whole and its gain is written in every file, so a player that uses album gain keeps the quiet and loud songs of an album as they were mastered.",
+                    "default": true
+                },
+                {
+                    "key": "target_loudness",
+                    "label": "Target Loudness",
+                    "type": "number",
+                    "description": "The gains bring each file to this loudness. ReplayGain 2.0 uses -18 LUFS, which players expect.",
+                    "default": -18.0,
+                    "folded": true,
+                    "min": -30,
+                    "max": -5,
+                    "step": 0.5,
+                    "unit": "LUFS"
+                },
+                {
+                    "key": "opus_tags",
+                    "label": "Opus Gain Tags",
+                    "type": "select",
+                    "description": "Opus files take the R128 gain tags of the Opus standard, or the ReplayGain tags of the other formats, which some players also read in Opus files. Either one replaces the other.",
+                    "default": "r128",
+                    "folded": true,
+                    "choices": [
+                        {
+                            "value": "r128",
+                            "label": "R128 Tags"
+                        },
+                        {
+                            "value": "replaygain",
+                            "label": "ReplayGain Tags"
+                        }
+                    ]
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "include_extensions": [
+                    "@audio"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "The file already has ReplayGain tags",
+                    "when": "Existing ReplayGain Tags is Skip, and the file already has a track gain, and an album gain when Write Album Gain is on."
+                },
+                {
+                    "reason": "The file has no loudness to measure, because it is silent or shorter than 0.4 seconds",
+                    "when": "FFmpeg found no sound louder than -70 LUFS in the file, or the file is shorter than the 0.4 seconds one measurement takes."
+                },
+                {
+                    "reason": "The file is not in a music format Tabularr can write tags in",
+                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, or WMA, as its first bytes say."
+                },
+                {
+                    "reason": "Tabularr cannot write tags in {format} files",
+                    "when": "The file is a DSF file, whose tags Tabularr cannot write yet."
+                }
+            ]
         },
         "2b024fe0": {
             "label": "Fix Embedded Subtitles",
@@ -8941,7 +9285,7 @@
             "changes": {
                 "writes_files": true,
                 "mutates_files": true,
-                "stages_output": false,
+                "stages_output": true,
                 "reversible": false,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": true,
@@ -9247,6 +9591,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -9281,6 +9626,8 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged",
+                "rejected",
                 "in-use",
                 "processed",
                 "filtered",
@@ -11386,6 +11733,204 @@
                 }
             ]
         },
+        "67054a09": {
+            "label": "Embed Cover Art in Music Files",
+            "description": "The album's cover is written into each of its music files, so players and devices that read no image file beside the music still show it.",
+            "notice": "",
+            "category": "metadata",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Metadata/EmbedCoverArtInMusicFiles.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "A cover it scales down or converts to a JPEG",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A cover it takes from another file of the album",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "@audio"
+                ]
+            },
+            "options": [
+                {
+                    "key": "cover_source",
+                    "label": "Cover Source",
+                    "type": "select",
+                    "description": "Folder Image First takes the image in the album folder, such as cover.jpg or folder.jpg, and otherwise the album cover from the artwork sources in the order of Metadata Priority on the Settings → Metadata page, and then the cover embedded in another file of the album.",
+                    "default": "folder_first",
+                    "names": [
+                        "Folder Image First"
+                    ],
+                    "choices": [
+                        {
+                            "value": "folder_first",
+                            "label": "Folder Image First"
+                        },
+                        {
+                            "value": "folder",
+                            "label": "Folder Image Only"
+                        },
+                        {
+                            "value": "artwork",
+                            "label": "Artwork Sources Only"
+                        }
+                    ]
+                },
+                {
+                    "key": "existing_covers",
+                    "label": "Existing Covers",
+                    "type": "select",
+                    "description": "A file that already has a cover is skipped, or its cover is replaced. Other pictures in the file, such as a back cover, stay.",
+                    "default": "skip",
+                    "choices": [
+                        {
+                            "value": "skip",
+                            "label": "Skip"
+                        },
+                        {
+                            "value": "replace",
+                            "label": "Replace"
+                        }
+                    ]
+                },
+                {
+                    "key": "largest_side",
+                    "label": "Largest Cover Size",
+                    "type": "number",
+                    "description": "A larger cover is scaled down to this many pixels on its longer side and saved as a JPEG, so each file stays small. 0 embeds the cover at its own size.",
+                    "default": 1000,
+                    "min": 0,
+                    "max": 10000,
+                    "unit": "px"
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "include_extensions": [
+                    "@audio"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "The file already has an embedded cover",
+                    "when": "Existing Covers is Skip, and the file already holds a front cover, or a picture of no stated kind, which players show as the cover."
+                },
+                {
+                    "reason": "The file already has this cover",
+                    "when": "The cover the file holds is the same image as the album's cover."
+                },
+                {
+                    "reason": "The file belongs to no album",
+                    "when": "The file belongs to no album of a music library, so it has no album cover."
+                },
+                {
+                    "reason": "No cover was found for the album",
+                    "when": "Neither the album folder nor the source Cover Source names holds a cover for the album."
+                },
+                {
+                    "reason": "No cover was written, because {sources} did not answer",
+                    "when": "A source that may hold the album's cover did not answer, so no other source stands in for it. The run can be started again once it answers."
+                },
+                {
+                    "reason": "The album's cover could not be used: {reason}",
+                    "when": "The album's cover could not be read or scaled down, as the report says."
+                },
+                {
+                    "reason": "The title's {provider} match must be confirmed first",
+                    "when": "TMDB or TVDB found the title by searching its folder name, and no app, media server, NFO file, folder ID, or confirmed match names it, so the task writes no file from that guess. Confirm the match in the *Metadata Matches* dialog, which the *Edit* menu of the title's right-click menu opens, and run the task again."
+                },
+                {
+                    "reason": "Whether the title's match is confirmed could not be read",
+                    "when": "The library could not be read to learn whether the title's match is confirmed, so the task writes nothing for it. The cause is in the log."
+                },
+                {
+                    "reason": "The file is not in a music format Tabularr can write tags in",
+                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, or WMA, as its first bytes say."
+                },
+                {
+                    "reason": "Tabularr cannot write tags in {format} files",
+                    "when": "The file is a DSF file, whose tags Tabularr cannot write yet."
+                }
+            ]
+        },
         "67c2f357": {
             "label": "Check for Updates",
             "description": "The configured release feed is read, and the availability of a newer Tabularr version is recorded. Nothing is downloaded or installed.",
@@ -11645,9 +12190,9 @@
                 },
                 {
                     "key": "refresh_in_plex",
-                    "label": "Refresh Series in Plex",
+                    "label": "Scan Series in Plex",
                     "type": "checkbox",
-                    "description": "Plex scans and refreshes each series after its file is emptied, and the file is then deleted. When this is off, the emptied file stays in the folder until a later run refreshes the series in Plex.",
+                    "description": "Plex scans each series folder after its file is emptied, and the file is then deleted. When this is off, the emptied file stays in the folder until a later run has Plex scan the series.",
                     "default": true
                 }
             ],
@@ -11775,8 +12320,8 @@
                     "when": "Tabularr wrote no .plexmatch for the series."
                 },
                 {
-                    "reason": "Its .plexmatch is empty and waits for a run that refreshes Plex",
-                    "when": "An earlier run emptied the file, and only a run with *Refresh Series in Plex* on sees Plex read it and then deletes it. Plex keeps what a file deleted before that said."
+                    "reason": "Its .plexmatch is empty and waits for a run that has Plex scan the series",
+                    "when": "An earlier run emptied the file, and only a run with *Scan Series in Plex* on sees Plex read it and then deletes it. Plex keeps what a file deleted before that said."
                 }
             ]
         },
@@ -13626,6 +14171,197 @@
             "presets": [],
             "requires_one_of": [],
             "skips": []
+        },
+        "a0c5135a": {
+            "label": "Add AC3 Track from DTS or TrueHD",
+            "description": "An AC3 track made from the main DTS or TrueHD track is added beside it, because many TVs and soundbars cannot pass DTS or TrueHD to the speakers. MKV, MP4, M4V, and MOV files keep their container.",
+            "notice": "The new track is encoded from the main track, and the main track and every other track are kept as they are.",
+            "category": "audio",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Lossy",
+                    "tone": "warning",
+                    "title": "Re-encodes audio or video, which can lower its quality."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Audio/AddAc3TrackFromDtsOrTrueHd.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "Every file it adds a track to",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file with no stored media information, or one changed since it was read",
+                        "tools": [
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file MediaInfo reads no tracks from",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "options": [
+                {
+                    "key": "bitrate_kbps",
+                    "label": "Bitrate",
+                    "type": "number",
+                    "description": "The new track is encoded at this bitrate. 640 kbps is the most AC3 holds.",
+                    "default": 640,
+                    "min": 192,
+                    "max": 640,
+                    "unit": "kbps"
+                },
+                {
+                    "key": "track_title",
+                    "label": "Track Title",
+                    "type": "text",
+                    "description": "The title of the new track, such as AC3 5.1. Leave it blank for no title, and a player then names the track by its language and format.",
+                    "default": ""
+                },
+                {
+                    "key": "every_language",
+                    "label": "Add for Every Language",
+                    "type": "checkbox",
+                    "description": "The main track of each language gets an AC3 track of its own when it is DTS or TrueHD, rather than the file's main track alone.",
+                    "default": false,
+                    "folded": true
+                },
+                {
+                    "key": "make_default",
+                    "label": "Use as Default Track",
+                    "type": "checkbox",
+                    "description": "The new track becomes the file's Default audio track, so a player that picks the Default track plays it.",
+                    "default": false,
+                    "folded": true
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "Audio tracks are added to MKV, MP4, M4V, and MOV files only. Convert this video to MKV first",
+                    "when": "The video is not an MKV, an MP4, an M4V, or a MOV, which are the containers Tabularr can add an audio track to."
+                },
+                {
+                    "reason": "The file has no audio track",
+                    "when": "The file has no audio track."
+                },
+                {
+                    "reason": "Every audio track is a commentary or an audio description",
+                    "when": "Every audio track of the file is a commentary or an audio description, so it has no main audio track."
+                },
+                {
+                    "reason": "The main audio track is already {added}",
+                    "when": "The main audio track is already in the format the task adds."
+                },
+                {
+                    "reason": "The file already has {added} in {language}",
+                    "when": "Another audio track of the file is already in the format the task adds, in the language of the main track."
+                },
+                {
+                    "reason": "The main audio track is {format}, which this task does not add a track for",
+                    "when": "The main audio track is in a format the task does not make its track from, such as AAC for Add AC3 Track from DTS or TrueHD."
+                },
+                {
+                    "reason": "None of the new tracks you kept can be made from this file now",
+                    "when": "A person ran the task again from Choose New Tracks on its staged output, and none of the tracks they checked is one the task can make its track from now."
+                }
+            ]
         },
         "a3596770": {
             "label": "Read Missing MediaInfo",
@@ -17923,6 +18659,156 @@
                 {
                     "reason": "Every track that has a duration ends within {tolerance} of the video",
                     "when": "No compared track runs past the video, but at least one of them carries no duration, so nobody knows where it ends. The details name those tracks."
+                }
+            ]
+        },
+        "cf3a9da4": {
+            "label": "Set Languages of Undetermined Audio Tracks",
+            "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.",
+            "notice": "",
+            "category": "audio",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Audio/SetUndeterminedAudioLanguages.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "mkvpropedit",
+                                "setting": "tools.mkvpropedit_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "An MP4 or M4V",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file with no stored media information, or one changed since it was read",
+                        "tools": [
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file MediaInfo reads no tracks from",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v"
+                ]
+            },
+            "options": [
+                {
+                    "key": "set_unconfirmed",
+                    "label": "Allow Unconfirmed Languages",
+                    "type": "checkbox",
+                    "description": "A track also takes the original language when nothing confirms it but nothing names another language, such as the only audio track of a file no media manager lists.",
+                    "default": false,
+                    "warning": "A dub takes the original language too, because Tabularr cannot hear which language a track speaks. Run a dry run first and clear the check box of each file whose track is a dub.",
+                    "folded": true
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "No audio track is undetermined",
+                    "when": "Every audio track of the file names its language."
+                },
+                {
+                    "reason": "Left {tracks} undetermined, for the reason the report gives",
+                    "when": "The file has undetermined audio tracks, and none of them takes a language in this run, for the reason the report gives for each one."
+                },
+                {
+                    "reason": "Track languages are set in MKV, MP4, and M4V files only. Convert this video to MKV first",
+                    "when": "The file is not an MKV, an MP4, or an M4V, which are the containers whose track languages Tabularr can write."
                 }
             ]
         },
@@ -22276,6 +23162,218 @@
                 {
                     "reason": "Whether the title's match is confirmed could not be read",
                     "when": "The library could not be read to learn whether the title's match is confirmed, so the task writes nothing for it. The cause is in the log."
+                }
+            ]
+        },
+        "ee4009d0": {
+            "label": "Add Stereo AAC Track",
+            "description": "A stereo AAC track made from the main audio track is added beside it, for TVs, phones, and browsers that cannot play the main track's format or channels. MKV, MP4, M4V, and MOV files keep their container.",
+            "notice": "The new track is encoded from the main track, and the main track and every other track are kept as they are.",
+            "category": "audio",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Lossy",
+                    "tone": "warning",
+                    "title": "Re-encodes audio or video, which can lower its quality."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Audio/AddStereoAacTrack.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "Every file it adds a track to",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file with no stored media information, or one changed since it was read",
+                        "tools": [
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file MediaInfo reads no tracks from",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "options": [
+                {
+                    "key": "bitrate_kbps",
+                    "label": "Bitrate",
+                    "type": "number",
+                    "description": "The new track is encoded at this bitrate.",
+                    "default": 192,
+                    "min": 64,
+                    "max": 320,
+                    "unit": "kbps"
+                },
+                {
+                    "key": "downmix",
+                    "label": "Downmix",
+                    "type": "select",
+                    "description": "How a track with more than 2 channels is mixed into 2. Standard mixes every channel in as FFmpeg does, and Louder Dialogue lifts the voices above the music and the effects.",
+                    "default": "standard",
+                    "names": [
+                        "Louder Dialogue",
+                        "Standard"
+                    ],
+                    "choices": [
+                        {
+                            "value": "standard",
+                            "label": "Standard"
+                        },
+                        {
+                            "value": "dialogue",
+                            "label": "Louder Dialogue"
+                        }
+                    ]
+                },
+                {
+                    "key": "track_title",
+                    "label": "Track Title",
+                    "type": "text",
+                    "description": "The title of the new track, such as Stereo. Leave it blank for no title, and a player then names the track by its language and format.",
+                    "default": ""
+                },
+                {
+                    "key": "every_language",
+                    "label": "Add for Every Language",
+                    "type": "checkbox",
+                    "description": "The main track of each language gets a stereo AAC track of its own, rather than the file's main track alone.",
+                    "default": false,
+                    "folded": true
+                },
+                {
+                    "key": "make_default",
+                    "label": "Use as Default Track",
+                    "type": "checkbox",
+                    "description": "The new track becomes the file's Default audio track, so a player that picks the Default track plays it.",
+                    "default": false,
+                    "folded": true
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "Audio tracks are added to MKV, MP4, M4V, and MOV files only. Convert this video to MKV first",
+                    "when": "The video is not an MKV, an MP4, an M4V, or a MOV, which are the containers Tabularr can add an audio track to."
+                },
+                {
+                    "reason": "The file has no audio track",
+                    "when": "The file has no audio track."
+                },
+                {
+                    "reason": "Every audio track is a commentary or an audio description",
+                    "when": "Every audio track of the file is a commentary or an audio description, so it has no main audio track."
+                },
+                {
+                    "reason": "The main audio track is already {added}",
+                    "when": "The main audio track is already in the format the task adds."
+                },
+                {
+                    "reason": "The file already has {added} in {language}",
+                    "when": "Another audio track of the file is already in the format the task adds, in the language of the main track."
+                },
+                {
+                    "reason": "The main audio track is {format}, which this task does not add a track for",
+                    "when": "The main audio track is in a format the task does not make its track from, such as AAC for Add AC3 Track from DTS or TrueHD."
+                },
+                {
+                    "reason": "None of the new tracks you kept can be made from this file now",
+                    "when": "A person ran the task again from Choose New Tracks on its staged output, and none of the tracks they checked is one the task can make its track from now."
                 }
             ]
         },

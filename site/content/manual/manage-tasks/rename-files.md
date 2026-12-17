@@ -86,7 +86,7 @@ The dialog's *Skip Files in Use* box is the only run option the task takes, and 
 
 ### Sidecars follow only by name
 
-A sidecar is renamed with its video when its name starts with the video's whole name followed by a dot, a dash, an underscore, or a space. A subtitle named after an older release of the video, or a different spelling of it, keeps its own name.
+A sidecar is renamed with its video when its name starts with the video's whole name followed by a dot, a dash, an underscore, or a space. A subtitle named after an older release of the video, or a different spelling of it, keeps its own name. A disc image, an ISO or IMG file, has sidecars of its own as a video does, and is never renamed as the sidecar of a video of the same name.
 
 ### A taken sidecar name stops the video
 

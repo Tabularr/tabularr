@@ -736,6 +736,14 @@
     background: var(--series-2);
 }
 
+/* A stretch Trim at the Joins cuts out reads as gone: no fill, a dashed red edge, and faded words. */
+.tla-part--cut {
+    outline: 1px dashed var(--danger-text);
+    outline-offset: -1px;
+    background: var(--bg-deeper);
+    color: var(--text-muted);
+}
+
 /* A cut's search window is a band along the foot of the parts it lies over, and takes no click. */
 .tla-window {
     position: absolute;

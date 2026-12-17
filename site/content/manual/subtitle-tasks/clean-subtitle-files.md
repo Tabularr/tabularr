@@ -51,7 +51,7 @@ A run you start on a library or a folder looks in the library database for its f
 5. When the cleaning would remove every cue, it stops and the file fails with "Cleaning stops, because it would remove every line of the subtitle. Check the cleaning options." Nothing changes.
 6. In an SRT file, it sorts the cues by their start time and numbers them from 1.
 7. When nothing but the line endings or the byte order mark would change, it leaves the file with "The subtitle is already clean", and so it does with a file in UTF-16 or UTF-32 that needs nothing else. A cleaned file keeps the original's encoding when it is UTF-16 or UTF-32, its line endings, and its byte order mark. A file whose lines end in more than one way is written with the ending most of its lines use.
-8. Otherwise it keeps a copy of the original and writes the cleaned text in its place, under the same name. A subtitle that is read only, or that another program has locked, fails on its own with the reason, stays as it was, and leaves no copy in the trash. A write that stops partway, as on a full disk, puts back what the file held.
+8. Otherwise it keeps a copy of the original and writes the cleaned text in its place, under the same name. A subtitle that is read only, or that another program has locked, fails on its own with the reason, stays as it was, and leaves no copy in the trash. A write that stops partway, as on a full disk, puts back what the file held. With *Finished Output* at *Always Wait* or *Wait When Unsure*, it cleans a copy of the subtitle in the `.tmp` folder beside it instead, and the subtitle stays as it is until the copy is accepted, as [Undo](#undo) says.
 
 The task monitor's line for a cleaned file says how many cues went, such as "Removed 2 ad cues", or "Removed 2 ad cues and the ad lines of 1 cue" when a cue kept its line of dialogue, or "Cleaned the subtitle" when only the text changed. Its *Also* tags name the other changes, such as a corrected text or a converted encoding, and the details list each removed cue with its start time, and of a cue that kept its dialogue only the lines that went.
 
@@ -80,9 +80,11 @@ A flagged cue stays in the file, and the run's log for the file lists it. The *C
 
 ### Undo
 
-The task writes the cleaned file in place, so it never waits in *Staged Files*, and *Finished Output* does not apply to it.
+With *Finished Output* at *Always Wait*, the cleaned subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* writes it over the original, and *Reject* moves it to the trash, so nothing has changed. At *Wait When Unsure*, a cleaned subtitle waits there only when the cleaner removed a cue whose score is exactly the *Removal Score Threshold*, the closest call it makes, and its row names the cue by its time and its words. Every other cleaned subtitle takes the original's place at once.
 
-Before it writes, the task copies the original subtitle to [the trash](/manual/tasks/trash), in the folder of its title, and it keeps a copy of the cleaned one there too. [File History](/manual/tasks/file-history) records the cleaning as a new version of the subtitle, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back. The copy lasts as long as the trash keeps it.
+*Open in Edit Subtitles*, in the *Outputs* of the row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output), opens [Edit Subtitles](/manual/media-table/edit-subtitles) on the original, on the *Clean* step with the options of the run, so you can change an option or keep a cue the cleaner removed and apply it again. The new subtitle takes the place of the one that waits in *Staged Files*.
+
+Before it writes over the original, the task copies the original subtitle to [the trash](/manual/tasks/trash), in the folder of its title, and at *Install* it keeps a copy of the cleaned one there too. [File History](/manual/tasks/file-history) records the cleaning as a new version of the subtitle, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back. The copy lasts as long as the trash keeps it.
 
 A dry run shows what a real run would remove, as "Would remove 2 ad cues", and changes nothing. The *Clean* step of *Edit Subtitles* previews one subtitle the same way before any run.
 

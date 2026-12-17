@@ -1,6 +1,6 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 212 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 217 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: e531b87e6465b48f49b6c40be95ff14addfa6b26f2ff7c068ee9b0e914098769 */
+   icons.woff2 sha256: a73a4f7cfbdcafa56adfae9660f0a32b2f159447a733037d3feefcb96be5b77d */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -61,6 +61,7 @@
 .fa-comment-dots::before { content: "\f4ad"; }
 .fa-comment-slash::before { content: "\f4b3"; }
 .fa-comments::before { content: "\f086"; }
+.fa-compact-disc::before { content: "\f51f"; }
 .fa-compress::before { content: "\f066"; }
 .fa-copy::before { content: "\f0c5"; }
 .fa-couch::before { content: "\f4b8"; }
@@ -71,6 +72,7 @@
 .fa-download::before { content: "\f019"; }
 .fa-dumpster::before { content: "\f793"; }
 .fa-earth-americas::before { content: "\f57d"; }
+.fa-earth-europe::before { content: "\f7a2"; }
 .fa-ellipsis-vertical::before { content: "\f142"; }
 .fa-eraser::before { content: "\f12d"; }
 .fa-expand::before { content: "\f065"; }
@@ -117,6 +119,7 @@
 .fa-hard-drive::before { content: "\f0a0"; }
 .fa-hashtag::before { content: "\23"; }
 .fa-heading::before { content: "\f1dc"; }
+.fa-headphones::before { content: "\f025"; }
 .fa-heart-pulse::before { content: "\f21e"; }
 .fa-hourglass-end::before { content: "\f253"; }
 .fa-hourglass-half::before { content: "\f252"; }
@@ -138,6 +141,7 @@
 .fa-magnifying-glass::before { content: "\f002"; }
 .fa-magnifying-glass-plus::before { content: "\f00e"; }
 .fa-masks-theater::before { content: "\f630"; }
+.fa-microphone-lines::before { content: "\f3c9"; }
 .fa-minus::before { content: "\f068"; }
 .fa-mobile-screen::before { content: "\f3cf"; }
 .fa-network-wired::before { content: "\f6ff"; }
@@ -207,6 +211,7 @@
 .fa-users::before { content: "\f0c0"; }
 .fa-video::before { content: "\f03d"; }
 .fa-volume-high::before { content: "\f028"; }
+.fa-volume-low::before { content: "\f027"; }
 .fa-volume-off::before { content: "\f026"; }
 .fa-volume-xmark::before { content: "\f6a9"; }
 .fa-wand-magic::before { content: "\f0d0"; }

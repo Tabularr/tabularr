@@ -58,8 +58,8 @@ use App\Tasks\Execution\TaskRunOptions;
         [
             'key'         => self::OPTION_REFRESH,
             'type'        => 'checkbox',
-            'label'       => 'Refresh Series in Plex',
-            'description' => 'Plex scans and refreshes each series after its file is written. When this is off, Plex reads the file at its next scan, and some episodes wait for a refresh.',
+            'label'       => 'Scan Series in Plex',
+            'description' => 'Plex scans each series folder after its file is written, which puts the episodes at the numbers the file gives. When this is off, Plex reads the file at its next scan.',
             'folded'      => true,
         ],
     ],

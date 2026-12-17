@@ -30,7 +30,11 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
 {
     /** The keys of the tasks that read or rewrite the tracks of a video, and nothing else. */
     private const array VIDEO_ONLY = [
+        'a0c5135a' => 'Add AC3 Track from DTS or TrueHD',
         'e14e526a' => 'Add Blank Forced Subtitle Tracks',
+        'ee4009d0' => 'Add Stereo AAC Track',
+        '1bc47f76' => 'Mark Commentary Tracks',
+        'cf3a9da4' => 'Set Languages of Undetermined Audio Tracks',
         '5184af5c' => 'Add Release Group Tags',
         'ae01d58d' => 'Add Streaming Service Tags',
         'f87fd7d4' => 'Check Browser Stream Skips',
@@ -113,6 +117,7 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         '47b73511' => 'Cover Burned-in Subtitles works on subtitle files.',
         'b03d51b3' => 'Delete Title removes a title with every file of it.',
         '364c2758' => 'Edit Subtitle Files works on subtitle files.',
+        '67054a09' => 'Embed Cover Art in Music Files works on music files.',
         'dca621c0' => 'Fix Subtitle Files works on subtitle files.',
         '70f261a3' => 'Import Files imports any file a plan names.',
         'f40cb90c' => 'List Library File History lists the history of any file.',
@@ -132,6 +137,7 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         'd40f1014' => 'Replace Special Characters in Filenames renames any file.',
         'e4fe9391' => 'Retime Subtitle Files works on subtitle files.',
         'f9075c79' => 'Set Languages of Undetermined Subtitle Files works on subtitle files.',
+        '278169b7' => 'Write ReplayGain Tags works on music files.',
         '180674e4' => 'Shorten Long Paths for Windows shortens the name of any file.',
         'b985d9d8' => 'Upload Files uploads any file.',
         '8dd9d4f9' => 'Upload Subtitles uploads subtitle files.',

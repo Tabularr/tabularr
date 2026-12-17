@@ -203,7 +203,9 @@ class Task
         // a Finder also declares the singular and plural it counts in, `noun` and `nouns`, as
         // 'skip' and 'skips', so its count reads "1 skip" rather than "1 skips". A task that
         // reports by season or title names its unit in `noun` and `nouns`, as 'title folder' and
-        // 'title folders', so its run counts its units in that noun. See TaskResultWording.
+        // 'title folders', so its run counts its units in that noun. A task whose rows are no files
+        // names them in `row` and `rows`, as 'folder' and 'folders', so the task monitor counts and
+        // offers to run them as folders. See TaskResultWording.
         /** @var array<string, string> */
         public readonly array              $resultWords = [],
         // leavesDiscTreesWhole: whether this task rewrites or renames a file in place, so a
@@ -354,10 +356,12 @@ class Task
         public readonly ReportUnit         $reportUnit = ReportUnit::File,
         // stagedAdjustment: the adjustment the task's output offers while it waits in Staged
         // Files, as a kind with parameters and no code of its own, such as the Timeline of a
-        // split's cuts. Every task that declares stagesOutput declares one, None included, and
-        // StagedAdjustmentDeclarationTest fails a task that leaves it out, so no task builds an
-        // adjustment of its own beside the shared kinds. See docs/TASK_ENGINE.md
-        // "Adjusting a staged output".
-        public readonly ?StagedAdjustment  $stagedAdjustment = null,
+        // split's cuts, or a list of adjustments of different kinds, one button each, as Join
+        // Video Parts offers Choose Parts and Trim at the Joins. Every task that declares
+        // stagesOutput declares one, None included, and StagedAdjustmentDeclarationTest fails a
+        // task that leaves it out, so no task builds an adjustment of its own beside the shared
+        // kinds. See docs/TASK_ENGINE.md "Adjusting a staged output".
+        /** @var StagedAdjustment|list<StagedAdjustment>|null */
+        public readonly StagedAdjustment|array|null $stagedAdjustment = null,
     ) {}
 }

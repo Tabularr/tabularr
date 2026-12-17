@@ -1456,11 +1456,24 @@ writes nothing. `FinishedOutput` holds its three values:
 time until it is accepted, and a scheduled run whose outputs wait installs nothing until a person
 comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) and
 [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) declare
-`always-wait`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
-`waitsWhenUnsure()` tells a task whether to hold an output it is unsure of. Split is the only task
-with a measure of its own, a cut nothing confirms or a cut whose black screen or chapter mark lies
-more than half the search window from where it was expected, so every other task installs under
-`wait-when-unsure`. A hold for a look, such as a split whose subtitle file cannot be cut, holds
+`always-wait`, and [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md)
+declares `wait-when-unsure`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
+`waitsWhenUnsure()` tells a task whether to hold an output it is unsure of, which
+`holdWhenUnsure()` does with the clause that says why. These tasks have a measure of their own:
+
+| Task | Unsure of |
+|---|---|
+| Split Multi-Episode Files | A cut nothing confirms, or a cut whose black screen or chapter mark lies more than half the search window from where it was expected |
+| Join Video Parts | A part a fifth of the longest part or shorter |
+| Fix Audio Sync Delay | A delay only one of mkvmerge and MediaInfo reads |
+| Convert to MP4 | A subtitle left out, or an ASS or SSA subtitle kept without its styling |
+| Clean Subtitle Files, Clean Embedded Subtitles | A cue the cleaner removed with a score of exactly the Removal Score Threshold, which `SubtitleAdDetector` records as a threshold removal and the extract, clean, and embed workflow carries out in `SubtitleConversionOutcome::$thresholdRemovals` |
+| Retime Subtitle Files, Retime Embedded Subtitles | A sync against the audio whose match `SpeechCertainty` calls Fairly sure, which `SpeechCheckWords::weakMatch()` words |
+
+Every other task installs under `wait-when-unsure`. Clean Subtitle Files cleans a copy of the
+file while its run may hold the output, through `SubtitlesWorkflow::cleanSubtitleCopy()`, and
+installs a copy it is sure of as Accept would, and Clean Embedded Subtitles embeds first and
+installs after its measure, so the hold is set before the install reads it. A hold for a look, such as a split whose subtitle file cannot be cut, holds
 under every value. Schema step 343 moved every stored value of the old switch, `auto_accept`, to
 `install` or `always-wait` in the setting, presets, schedules, and runs, and the API and the
 command line take only the new values.
@@ -1534,15 +1547,22 @@ A `None` declaration names its `reason`, a sentence for a reviewer that says why
 nothing a person could correct, and `StagedAdjustment::problems()` fails a `None` with no reason,
 an Open Editor that names an editor Tabularr does not have, and a parameter a kind does not take.
 
+A task may declare a list of adjustments of different kinds, one button each in its order, as
+Join Video Parts declares Choose Parts and Trim at the Joins. `TaskDefinition::stagedAdjustments()`
+lists them, and `stagedAdjustmentOf()` finds one by its kind. A task with one kind reads as before,
+and `StagedAdjustmentDeclarationTest` fails a list that names a kind twice or None beside another.
+
 | Kind | Parameters | Tasks | What a person does |
 |---|---|---|---|
-| `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes` | Split Multi-Episode Files | Moves, adds, or removes marks on the original's timeline |
-| `ChooseItems` | `label`, `item`, `items`, `orders`, and `kept` and `left`, the lines an item whose box the person changed shows | Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
-| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles | Opens the editor on the original with the staging run's options |
+| `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes`, and `removes` | Split Multi-Episode Files, and Join Video Parts with `removes` | Moves, adds, or removes marks on the original's timeline, or with `removes` marks stretches of the output to cut out |
+| `ChooseItems` | `label`, `item`, `items`, `orders`, and `kept` and `left`, the lines an item whose box the person changed shows | Add AC3 Track from DTS or TrueHD, Add Stereo AAC Track, Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
+| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan |
 | `None` | `reason` | Every other stager | Run Again with Other Options only |
 
 The data an adjustment opens on travels in the file's report, `FileReport::$adjustment`, so a
-staged row and a skipped file carry it with no column of their own. Choose Items reads
+staged row and a skipped file carry it with no column of their own. A task of several kinds puts
+the data of each kind after the first in the adjustment's `also` list, and
+`FileReport::adjustmentOf()` reads the data of one kind. Choose Items reads
 `{kind: 'choose-items', items: [{id, label, detail, kept, fixed}]}`, each item named by an ID the
 task gave it, `stream:3` for a track and `part:2` for a part. A fixed item stays where it is and
 stays kept, as a join's part 1 does, because the joined file takes its place. `ItemsAdjustment`
@@ -1554,9 +1574,24 @@ plan's order after part 1 and leaves a part out in its folder. Apply refuses a c
 the output already has. A report whose items are what the task takes out of the file, as a track
 removal's are, says so with `keeping_all_is_original`, `ItemsAdjustment::KEEPING_ALL_IS_ORIGINAL`,
 and there Apply also refuses a choice that keeps every item, which is the original as it is and
-which Reject keeps, while every part of a join kept is the whole join. The Changes panel of a Choose Items row lists each item
+which Reject keeps, while every part of a join kept is the whole join. A report whose items are
+what the task adds to the file, as the new tracks of Add Stereo AAC Track are, says so with
+`keeping_none_is_original`, `ItemsAdjustment::KEEPING_NONE_IS_ORIGINAL`, and there Apply refuses a
+choice that keeps no item. The Changes panel of a Choose Items row lists each item
 the task left out with Keep This and the item's name, such as Keep This Track, which opens the
 dialog with that item checked.
+
+Trim at the Joins opens the Timeline dialog on the joined file that waits, which it plays and
+reads keyframes from, with a line at each join from the timeline's `joins`, no mark set, and a Keep
+box on each stretch the marks bound. Apply sends each stretch left unchecked, in the output's own
+time, and `TimelineAdjustment` moves it to the time of the parts joined whole past the stretches
+the output already lost, from the timeline's `kept`, joins it with those, from its `trims`, and
+runs the join again with the output's parts and every stretch in the `ChosenItemsPlan` entry's
+`trims_ms`. `PartJoiner::trim()` cuts them out of the joined file with mkvmerge's split by parts,
+each stretch kept starting and ending on the first keyframe at or after its mark, moves the
+chapters with them, and `SubtitlePartJoiner::trimmed()` cuts the joined subtitles at the same
+times. Choose Parts joins the parts again with no trim, because a stretch marked on one order of
+the parts lies elsewhere in another.
 
 `EditorAdjustment` opens Edit Subtitles from a staged row, `GET /partials/subtitles?staged_id=`,
 on the original: a subtitle file checked in its folder, or a video with its text tracks checked,
@@ -1566,6 +1601,11 @@ the staging run's own options. The dialog carries the row, and the run its Apply
 to the trash once the new one waits beside it, and only for a run of the same task on the same
 file. Each step the dialog draws sends the row too, so the sentence beside Apply says the new file
 takes the place of the output waiting in Staged Files, in place of where the originals go.
+It opens Edit Tracks the same way, `GET /partials/ctx-dialog/edit-tracks?staged_id=`, on the
+original video with the presets of the staging run, which `EditDryRunOptions::presetsOf()` finds,
+and the run's plan entry for the video, which the dialog lays over the presets as hand edits, so
+the tracks show what the output holds. Its Apply posts `replaces_staged` with Finished Output
+`always-wait`.
 
 The file menu's Edit, Episode Cuts shows only on a video whose split waits in Staged Files or
 whose last run with a timeline skipped it. The menu asks `GET /ui/timeline/offered` when it opens,
@@ -2028,8 +2068,10 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | Label | Handle | Key | Class |
 |---|---|---|---|
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | `accept-staged-output` | `484d8c6c` | `AcceptStagedOutput` |
+| [Add AC3 Track from DTS or TrueHD](../site/content/manual/audio-tasks/add-ac3-track-from-dts-or-truehd.md) | `add-ac3-track-from-dts-or-truehd` | `a0c5135a` | `AddAc3TrackFromDtsOrTrueHd` |
 | [Add Blank Forced Subtitle Tracks](../site/content/manual/subtitle-tasks/add-blank-forced-subtitle-tracks.md) | `add-blank-forced-subtitle-tracks` | `e14e526a` | `AddBlankForcedSubtitleTracks` |
 | [Add Release Group Tags](../site/content/manual/connection-tasks/add-release-group-tags.md) | `add-release-group-tags` | `5184af5c` | `AddReleaseGroupTags` |
+| [Add Stereo AAC Track](../site/content/manual/audio-tasks/add-stereo-aac-track.md) | `add-stereo-aac-track` | `ee4009d0` | `AddStereoAacTrack` |
 | [Add Streaming Service Tags](../site/content/manual/connection-tasks/add-streaming-service-tags.md) | `add-streaming-service-tags` | `ae01d58d` | `AddStreamingServiceTags` |
 | [Add Titles Back to Media Manager](../site/content/manual/connection-tasks/add-titles-back-to-media-manager.md) | `add-titles-back-to-media-manager` | `3fc27da9` | `AddToMediaManager` |
 | [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) | `ask-connections-to-rescan` | `eb7dd9e5` | `AskConnectionsToRescan` |
@@ -2051,6 +2093,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Delete Title](../site/content/manual/manage-tasks/delete-title.md) | `delete-title` | `b03d51b3` | `DeleteTitle` |
 | [Edit Subtitle Files](../site/content/manual/subtitle-tasks/edit-subtitle-files.md) | `edit-subtitle-files` | `364c2758` | `EditSubtitleFiles` |
 | [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) | `edit-tracks` | `c89a360c` | `EditTracks` |
+| [Embed Cover Art in Music Files](../site/content/manual/metadata-tasks/embed-cover-art-in-music-files.md) | `embed-cover-art-in-music-files` | `67054a09` | `EmbedCoverArtInMusicFiles` |
 | [Embed Subtitles](../site/content/manual/subtitle-tasks/embed-subtitles.md) | `embed-subtitles` | `22da6dcb` | `EmbedSubtitles` |
 | [Extract Audio](../site/content/manual/audio-tasks/extract-audio.md) | `extract-audio` | `180b9ff0` | `ExtractAudio` |
 | [Extract Subtitles](../site/content/manual/subtitle-tasks/extract-subtitles.md) | `extract-subtitles` | `df956d14` | `ExtractSubtitles` |
@@ -2083,6 +2126,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | `join-video-parts` | `5819ec84` | `JoinVideoParts` |
 | [List Library File History](../site/content/manual/find-tasks/list-library-file-history.md) | `list-library-file-history` | `f40cb90c` | `ListLibraryFiles` |
 | [Lock Titles and Summaries in Media Servers](../site/content/manual/metadata-tasks/lock-titles-and-summaries-in-media-servers.md) | `lock-titles-and-summaries-in-media-servers` | `20c92dd9` | `LockMetadataInPlex` |
+| [Mark Commentary Tracks](../site/content/manual/audio-tasks/mark-commentary-tracks.md) | `mark-commentary-tracks` | `1bc47f76` | `MarkCommentaryTracks` |
 | [Move Episodes into Season Folders](../site/content/manual/manage-tasks/move-episodes-into-season-folders.md) | `move-episodes-into-season-folders` | `1cd7fc9a` | `MoveEpisodesIntoSeasonFolders` |
 | [Move Files](../site/content/manual/manage-tasks/move-files.md) | `move-files` | `61183c70` | `MoveFiles` |
 | [Move to Trash](../site/content/manual/manage-tasks/move-to-trash.md) | `move-to-trash` | `cb0081ea` | `MoveToTrash` |
@@ -2118,6 +2162,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Retime Subtitle Files](../site/content/manual/subtitle-tasks/retime-subtitle-files.md) | `retime-subtitle-files` | `e4fe9391` | `SyncSubtitleFiles` |
 | [Set Audio Languages in Media Manager](../site/content/manual/connection-tasks/set-audio-languages-in-media-manager.md) | `set-audio-languages-in-media-manager` | `1d5e6e3f` | `UpdateMediaManagerFileLanguages` |
 | [Set File Titles from Media Titles](../site/content/manual/edit-tasks/set-file-titles-from-media-titles.md) | `set-file-titles-from-media-titles` | `49e33208` | `SetFileTitlesFromMediaTitles` |
+| [Set Languages of Undetermined Audio Tracks](../site/content/manual/audio-tasks/set-languages-of-undetermined-audio-tracks.md) | `set-languages-of-undetermined-audio-tracks` | `cf3a9da4` | `SetUndeterminedAudioLanguages` |
 | [Set Languages of Undetermined Subtitle Files](../site/content/manual/subtitle-tasks/set-languages-of-undetermined-subtitle-files.md) | `set-languages-of-undetermined-subtitle-files` | `f9075c79` | `SetLanguagesOfUndeterminedSubtitleFiles` |
 | [Set Languages of Undetermined Subtitle Tracks](../site/content/manual/subtitle-tasks/set-languages-of-undetermined-subtitle-tracks.md) | `set-languages-of-undetermined-subtitle-tracks` | `de89cee9` | `SetLanguagesOfUndeterminedSubtitleTracks` |
 | [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | `shorten-long-paths-for-windows` | `180674e4` | `ShortenFilenames` |
@@ -2130,6 +2175,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Write .plexmatch Files](../site/content/manual/metadata-tasks/write-plexmatch-files.md) | `write-plexmatch-files` | `1708a5da` | `WritePlexmatchFiles` |
 | [Write Artwork Files](../site/content/manual/metadata-tasks/write-artwork-files.md) | `write-artwork-files` | `bb911f39` | `ExportArtwork` |
 | [Write NFO Files](../site/content/manual/metadata-tasks/write-nfo-files.md) | `write-nfo-files` | `7587aec0` | `WriteNfoFiles` |
+| [Write ReplayGain Tags](../site/content/manual/metadata-tasks/write-replaygain-tags.md) | `write-replaygain-tags` | `278169b7` | `WriteReplayGainTags` |
 
 ### System tasks
 
@@ -2254,7 +2300,9 @@ to a script too, except that a script cannot declare `stagesOutput`.
    A task whose work and verdict cover a whole season or title declares
    `reportUnit: ReportUnit::Season` or `ReportUnit::Title`, and names its unit in the `noun` and
    `nouns` of `resultWords`, as 'title folder'. The runner then gives each unit one row, raises a
-   smaller batch mode to the unit, and counts the run in units. The task gives each file its own
+   smaller batch mode to the unit, and counts the run in units. A task that reports by file but
+   whose rows are no files, as Remove Empty Title Folders' folders, names them in the `row` and
+   `rows` of `resultWords`, so the task monitor counts them as folders. The task gives each file its own
    outcome, and the unit its report with `reportUnit()`. A task that only batches by title for
    speed, as a media manager rename does, keeps `ReportUnit::File`.
    [TASK_OUTCOMES.md](TASK_OUTCOMES.md) "Report units" holds the rules.

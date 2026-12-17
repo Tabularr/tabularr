@@ -53,7 +53,11 @@ final class TaskOutputPreviewInventoryTest extends TestCase
     /** The route of each task that writes an output, keyed by its class's short name. */
     private const array PREVIEWS = [
         'AcceptStagedOutput'           => 'replacement',
+        'AddAc3TrackFromDtsOrTrueHd'   => 'replacement',
         'AddBlankForcedSubtitleTracks' => 'replacement',
+        'AddStereoAacTrack'            => 'replacement',
+        'MarkCommentaryTracks'         => 'in-place',
+        'SetUndeterminedAudioLanguages' => 'in-place',
         'CleanEmbeddedSubtitles'       => 'subtitle-copies',
         'CleanSubtitleFiles'           => 'subtitle-file',
         'CleanTrackTitles'             => 'in-place',
@@ -65,6 +69,7 @@ final class TaskOutputPreviewInventoryTest extends TestCase
         'CopyFiles'                    => 'added',
         'CoverBurnedInSubtitles'       => 'replacement',
         'EditTracks'                   => 'in-place',
+        'EmbedCoverArtInMusicFiles'    => 'replacement',
         'EmbedSubtitles'               => 'replacement',
         'ExportArtwork'                => 'added',
         'ExtractAudio'                 => 'added',
@@ -103,6 +108,7 @@ final class TaskOutputPreviewInventoryTest extends TestCase
         'UploadFiles'                  => 'in-place',
         'UploadSubtitles'              => 'in-place',
         'WriteNfoFiles'                => 'written',
+        'WriteReplayGainTags'          => 'replacement',
         'WritePlexmatchFiles'          => 'written',
     ];
 

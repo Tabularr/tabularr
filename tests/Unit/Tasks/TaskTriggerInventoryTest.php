@@ -24,7 +24,11 @@ final class TaskTriggerInventoryTest extends TestCase
     /** Each task's answer, keyed by its label, and null for a task no other app may start. */
     private const array ANSWERS = [
         'Accept Staged Output'                          => null,
+        'Add AC3 Track from DTS or TrueHD'              => Triggerable::Yes,
         'Add Blank Forced Subtitle Tracks'              => Triggerable::Yes,
+        'Add Stereo AAC Track'                          => Triggerable::Yes,
+        'Mark Commentary Tracks'                        => Triggerable::Yes,
+        'Set Languages of Undetermined Audio Tracks'    => Triggerable::Yes,
         'Add Release Group Tags'                        => Triggerable::Yes,
         'Add Streaming Service Tags'                    => Triggerable::Yes,
         'Add Titles Back to Media Manager'              => Triggerable::UndoesAChoice,
@@ -56,6 +60,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Delete Provider Details'                       => null,
         'Delete Title'                                  => null,
         'Edit Tracks'                                   => Triggerable::Yes,
+        'Embed Cover Art in Music Files'                => Triggerable::Yes,
         'Embed Subtitles'                               => Triggerable::Yes,
         'Empty Trash'                                   => null,
         'Export Library List'                           => null,
@@ -190,6 +195,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Write .plexmatch Files'                        => Triggerable::Yes,
         'Write Artwork Files'                           => Triggerable::Yes,
         'Write NFO Files'                               => Triggerable::Yes,
+        'Write ReplayGain Tags'                         => Triggerable::Yes,
     ];
 
     public function testEveryTaskGivesTheAnswerThisListHolds(): void
@@ -222,7 +228,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(96, $offered);
+        self::assertCount(102, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void

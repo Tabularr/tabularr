@@ -174,9 +174,14 @@ class MediaServerNotifier
 
     /**
      * Sends each owed request once. A run that failed before its {@see afterDelete()} owes the
-     * requests for what it removed until then too.
+     * requests for what it removed until then too. Before the first request that waits for a server
+     * to list a moved title at its new folder, `$beforeWaits` is told how many of the owed requests
+     * wait so and the name of the app that holds them, such as Plex, so a person sees what the run
+     * waits for.
+     *
+     * @param (\Closure(int, string): void)|null $beforeWaits
      */
-    public function endRun(): void
+    public function endRun(?\Closure $beforeWaits = null): void
     {
         $contents = $this->ledger?->contents();
         $owed = $contents === null || $contents->untold === [] ? [] : $this->requestsForUntold($contents, false, $this->serverKeys->current());
@@ -190,7 +195,12 @@ class MediaServerNotifier
         $this->ledger = null;
         $this->forgetRun();
         $gapMs = $owed === [] ? 0 : $this->config->settingInt('library.media_server_notify_gap_ms');
+        $waiting = array_values(array_filter($owed, static fn(OwedRequest $request): bool => $request->waitsForListing));
         foreach ($owed as $request) {
+            if ($beforeWaits !== null && $waiting !== [] && $request === $waiting[0]) {
+                $type = $this->connectionRegistry->getConnection($request->connectionId)->type ?? '';
+                $beforeWaits(count($waiting), ConnectionTypes::find($type)->label ?? $type);
+            }
             try {
                 $this->requestPacer->pace($request->server, $gapMs, static function () use ($ledger, $request): void {
                     ($request->send)();
@@ -1184,7 +1194,7 @@ class MediaServerNotifier
             $requests = $this->keptToTheRun($connection, $baseUrl, $pacingKey, $client, $built);
             foreach ($built->atRunEnd as $key => $request) {
                 if (!isset($this->owedAtRunEnd[$pacingKey][$key])) {
-                    $this->owedAtRunEnd[$pacingKey][$key] = new OwedRequest($pacingKey, $connection->id, (string) $key, $request);
+                    $this->owedAtRunEnd[$pacingKey][$key] = new OwedRequest($pacingKey, $connection->id, (string) $key, $request, in_array((string) $key, $built->waitsForListing, true));
                     $this->ledger?->held($connection->id, (string) $key);
                 }
             }

@@ -115,7 +115,12 @@ singular and plural it counts in, as `'noun' => 'skip', 'nouns' => 'skips'`, so 
 "1 skip" and "3 skips" where the match word, a label, would read "1 skips". A task of any profile
 that reports by season or title names its unit in `noun` and `nouns`, as `'noun' => 'title folder',
 'nouns' => 'title folders'`, so a run reads "2 title folders renamed", as "Report units" below says.
-A unit task that names none counts in "seasons" or "titles". `TaskResultWordsContractTest` fails on a `noun` without its
+A unit task that names none counts in "seasons" or "titles". A task whose rows are no files, though it
+reports by file, names them in `row` and `rows`, as `'row' => 'folder', 'rows' => 'folders'` on Remove
+Empty Title Folders, and the task monitor's progress line, its dry-run sentence, and both Run for Real
+buttons with their questions count and name the rows in them, as "3 of 3 folders" and "Run for Real on
+2 Folders". It is apart from `noun`, because a unit task's noun names its unit while the same words
+count the files of its units as files. `TaskResultWordsContractTest` fails on a `noun` without its
 `nouns`, and on a Finder that declares `none` without both. A Finder never declares
 `changeVerb`, which `TaskResultWordsContractTest` holds.
 `processedVerb` overrides the examined word and never carries an accomplishment, because a
@@ -306,7 +311,11 @@ counts, as "2 blocked".
 A file the task monitor lists under Blocked counts as blocked in the sentence and in its counts,
 not as checked or skipped, so the sentence agrees with the monitor's chips, and the read-only
 refusals and the files outside every library are among the blocked. `TaskRunSummary` keeps the
-blocked skips and the blocked checks apart from the plain ones for this. A processor that adds to the sentence as a `ClosingNoteInterface`, or as a settled folder's
+blocked skips and the blocked checks apart from the plain ones for this. A processor that adds to the sentence as a `ClosingNoteInterface` keeps its note on a run that listed
+no file too, because Find Interlaced Videos says there how many HEVC videos its query could not see,
+and without it the run would read as if every video was checked. Such a processor is also a
+`LeavesScopeUncheckedInterface`, asked after the note, whose answer sets `scopeIncomplete`, so the run
+keeps its sentence on its Task Dashboard row, in its monitor, and on the Events page. A processor that adds to the sentence as a `ClosingNoteInterface`, or as a settled folder's
 closing sentence, names at most three things in each list it writes, the ones that matter most,
 and says how many there are in all, because Run Info lists each one with its files, so a run of
 500 names writes a sentence as short as a run of four. `ListWords::bounded()` words such a list,

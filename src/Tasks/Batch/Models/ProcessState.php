@@ -109,6 +109,9 @@ class ProcessState
     /** What the processor adds to the run's closing line. */
     private string $closingNote = '';
 
+    /** Whether the run left part of its scope unchecked, which its processor says after its closing note. */
+    private bool $scopeIncomplete = false;
+
     /** The sentence that names the connections the run could not read, which leads its closing line. */
     private string $closingLead = '';
 
@@ -159,6 +162,7 @@ class ProcessState
         $this->scopeFileCount = 0;
         $this->unseenFiles = [];
         $this->closingNote = '';
+        $this->scopeIncomplete = false;
         $this->closingLead = '';
         $this->reportUnit = ReportUnit::File;
         $this->unitTally = null;
@@ -442,6 +446,16 @@ class ProcessState
     public function getClosingNote(): string
     {
         return $this->closingNote;
+    }
+
+    public function setScopeIncomplete(bool $incomplete): void
+    {
+        $this->scopeIncomplete = $incomplete;
+    }
+
+    public function isScopeIncomplete(): bool
+    {
+        return $this->scopeIncomplete;
     }
 
     public function setClosingLead(string $lead): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution\Models;
 
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
 use PHPUnit\Framework\TestCase;
@@ -24,6 +25,30 @@ final class TaskResultWordingTest extends TestCase
         self::assertSame('checked', $finder->processed);
         self::assertSame('found', $finder->changed);
         self::assertSame(['Found', 'Related', 'Not a match'], [$finder->match, $finder->related, $finder->notMatch]);
+    }
+
+    /**
+     * A task whose rows are no files names them in the row it declares, as Remove Empty Title
+     * Folders counts "3 folders", while a task that reports by title names its unit in its noun and
+     * still counts the files of its units as files, and a finder's noun names what it found, so its
+     * rows stay files.
+     */
+    public function testATaskCountsItsRowsInTheRowItDeclares(): void
+    {
+        $folders = TaskResultWording::forProfile(TaskResultProfile::Mutation, 'removed', resultWords: ['noun' => 'folder', 'nouns' => 'folders', 'row' => 'folder', 'rows' => 'folders']);
+        self::assertSame('3 folders', $folders->items(3));
+        self::assertSame('folder', $folders->itemNoun(1));
+        self::assertSame(['noun' => 'folder', 'nouns' => 'folders', 'row' => 'folder', 'rows' => 'folders'], array_diff_key($folders->declaredWords(), $folders->resultWords()));
+
+        $titleFolders = TaskResultWording::forProfile(TaskResultProfile::Mutation, resultWords: ['noun' => 'title folder', 'nouns' => 'title folders']);
+        self::assertSame('3 title folders', $titleFolders->forUnit(ReportUnit::Title)->items(3));
+        self::assertSame('80 files', $titleFolders->items(80));
+
+        $finder = TaskResultWording::forProfile(TaskResultProfile::Finder, resultWords: ['match' => 'Interlaced', 'noun' => 'interlaced video', 'nouns' => 'interlaced videos']);
+        self::assertSame('3 files', $finder->items(3));
+        self::assertSame('3 titles', $finder->forUnit(ReportUnit::Title)->items(3));
+        self::assertSame('3 files', TaskResultWording::forProfile(TaskResultProfile::Mutation)->items(3));
+        self::assertSame('3 seasons', TaskResultWording::forProfile(TaskResultProfile::Mutation)->forUnit(ReportUnit::Season)->items(3));
     }
 
     public function testAFinderNamesItsRowsAndCountsInItsMatchWord(): void

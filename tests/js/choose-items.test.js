@@ -28,6 +28,15 @@ const PARTS = {
     ],
 };
 
+const ADDED = {
+    staged_id: 6, title: 'Choose New Tracks', task_label: 'Add Stereo AAC Track', item: 'new track', items_name: 'new tracks',
+    orders: false, file_name: 'Film.mkv', keeping_none_is_original: true,
+    items: [
+        {id: 'stream:1', label: 'Stereo AAC from English, Audio 1, DTS', detail: 'Added by the run', kept: true, fixed: false},
+        {id: 'stream:2', label: 'Stereo AAC from French, Audio 2, AC-3', detail: 'Check it to add it too', kept: false, fixed: false},
+    ],
+};
+
 /** Answers the dialog's read with `data` and its Apply with task #9, and records each request. */
 function serve(data) {
     const fetch = vi.fn(async (url, init) => new Response(JSON.stringify(
@@ -114,6 +123,19 @@ describe('Choose Items', () => {
 
         expect(status()).toBe('Keeping every track leaves the original as it is, so reject the output instead.');
         expect(applyButton().disabled).toBe(true);
+    });
+
+    it('refuses to keep no track a task added, because that is the original', async () => {
+        serve(ADDED);
+        await openStagedItems('6');
+        toggle('Stereo AAC from English, Audio 1, DTS');
+
+        expect(status()).toBe('Keeping no new track leaves the original as it is, so reject the output instead.');
+        expect(applyButton().disabled).toBe(true);
+
+        toggle('Stereo AAC from French, Audio 2, AC-3');
+        expect(status()).toBe('');
+        expect(applyButton().disabled).toBe(false);
     });
 
     it('keeps every part of a join, because that is the whole join', async () => {

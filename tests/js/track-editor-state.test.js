@@ -13,10 +13,12 @@ import {
     cycleFlagDecision,
     flagDecision,
     handEditsByStreamOrder,
+    handEditsFromPlan,
     isHandEdited,
     isKept,
     recordManualOrder,
     recordManualOverride,
+    restoreManualState,
     restoreSourceBaseline,
     setPresetBase,
     settleReachesTrackList,
@@ -296,5 +298,46 @@ describe("a hand edit put back", () => {
         recordManualOverride(track, "forced");
 
         expect(isHandEdited("7")).toBe(false);
+    });
+});
+
+describe("handEditsFromPlan", () => {
+    /** File 7 with an English and a French audio track and a Spanish subtitle, all flags off. */
+    function mountThree() {
+        const off = Object.fromEntries(FLAG_FIELDS.map((field) => [field, "off"]));
+        mountEditor([fileView({id: 7, tracks: [
+            trackView({id: 0, uid: "en", language: "en", flags: off}),
+            trackView({id: 1, uid: "fr", language: "fr", flags: off}),
+            trackView({id: 2, uid: "es", type: "text", codec: "SRT", language: "es", title: "Spanish", flags: off}),
+        ]})]);
+    }
+
+    /** @param {string} uid @param {object} edit */
+    const kept = (uid, edit = {}) => ({uid, source_stream_order: 0, language_edit: null, title_edit: {operation: "leave", value: null}, flags: {}, ...edit});
+
+    it("makes the tracks show the run's plan as hand edits, over the presets the run applied", () => {
+        mountThree();
+        // The presets alone keep every track as it is.
+        setPresetBase({entries: [{media_file_id: 7, tracks: [kept("en"), kept("fr"), kept("es")]}]});
+        // The run removed English by hand, put the subtitle first, retitled it, and made it default.
+        restoreManualState(handEditsFromPlan({media_file_id: 7, tracks: [
+            kept("es", {title_edit: {operation: "set", value: "Spanish SDH"}, flags: {default: "on"}}),
+            kept("fr"),
+        ]}));
+
+        const plan = applyManualOverrides({entries: [{media_file_id: 7, tracks: [kept("en"), kept("fr"), kept("es")]}]});
+        expect(plan.entries[0].tracks.map((track) => track.uid)).toEqual(["es", "fr"]);
+        expect(plan.entries[0].tracks[0]).toMatchObject({title_edit: {operation: "set", value: "Spanish SDH"}, flags: {default: "on"}});
+        expect(isHandEdited("7")).toBe(true);
+    });
+
+    it("adds no hand edit where the plan holds what the presets give", () => {
+        mountThree();
+        const presets = {entries: [{media_file_id: 7, tracks: [kept("en", {language_edit: "eng"}), kept("fr")]}]};
+        setPresetBase(presets);
+        const edits = handEditsFromPlan({media_file_id: 7, tracks: [kept("en", {language_edit: "eng"}), kept("fr")]});
+
+        expect([...edits.overrides]).toEqual([]);
+        expect(edits.orders.get("7")).toEqual(["en", "fr", "es"]);
     });
 });

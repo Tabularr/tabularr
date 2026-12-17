@@ -26,7 +26,7 @@ const THEN_KEY = "tabularr.choose-items.then";
 /**
  * @typedef {{id: string, label: string, detail: string, kept: boolean, fixed?: boolean}} ChosenItem
  * @typedef {{staged_id: number, title: string, task_label: string, item: string, items_name: string, orders: boolean,
- *     file_name: string, items: ChosenItem[], keeping_all_is_original?: boolean, kept_line: string, left_line: string}} ItemsData
+ *     file_name: string, items: ChosenItem[], keeping_all_is_original?: boolean, keeping_none_is_original?: boolean, kept_line: string, left_line: string}} ItemsData
  */
 
 /** @type {{data: ItemsData|null, items: ChosenItem[], applying: boolean, opener: HTMLElement|null}} */
@@ -96,6 +96,17 @@ function keepsWhatWasLeftOut() {
     return data !== null && data.keeping_all_is_original === true && dialog.items.every((item) => item.kept);
 }
 
+/**
+ * Whether the person keeps no item where the items are what the task adds to the file, such as
+ * the audio tracks Add Stereo AAC Track adds, which leaves the original as it is, so Reject does
+ * it and Apply has nothing to run.
+ * @returns {boolean}
+ */
+function keepsNothingAdded() {
+    const data = dialog.data;
+    return data !== null && data.keeping_none_is_original === true && dialog.items.every((item) => !item.kept);
+}
+
 /** Draws the dialog from its state. */
 function draw() {
     const data = dialog.data;
@@ -132,7 +143,9 @@ function draw() {
     // Asking for a change is a hint, because a dialog that opens on what the task did is in no
     // trouble, while a choice Apply refuses is a problem and takes the warning color.
     const hint = unchanged() ? `Change a ${data.item} to run ${data.task_label} again.` : "";
-    const problem = hint === "" && keepsWhatWasLeftOut() ? `Keeping every ${data.item} leaves the original as it is, so reject the output instead.` : "";
+    const problem = hint !== "" ? ""
+        : keepsWhatWasLeftOut() ? `Keeping every ${data.item} leaves the original as it is, so reject the output instead.`
+        : keepsNothingAdded() ? `Keeping no ${data.item} leaves the original as it is, so reject the output instead.` : "";
     const reason = hint || problem;
     footer.innerHTML = "<div class=\"tla-footer\"><fieldset class=\"tla-then\"><legend>New output</legend>"
         + `<label><input type="radio" name="cia-then" value="wait"${then === "wait" ? " checked" : ""}> Wait in Staged Files</label>`

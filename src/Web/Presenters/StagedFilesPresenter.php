@@ -11,7 +11,9 @@ use App\Core\Utils\PathNormalizer;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Rename\SidecarFiles;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
+use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Staging\SplitOriginalInTrash;
@@ -39,7 +41,7 @@ use App\Web\Config\Icon;
  *
  * @phpstan-type StagedSubtitleView array{name: string, path: string, size: string, missing: bool}
  * @phpstan-type StagedOutputView array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, subtitles: list<StagedSubtitleView>}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustment: array{label: string, tip: string, kind: string, editor: string, item: string}|null, rerunnable: bool}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
  */
 final class StagedFilesPresenter
 {
@@ -247,38 +249,53 @@ final class StagedFilesPresenter
             'installing'   => $installing,
             'trashed'      => $trashed,
             'originalInTrash' => $this->originalInTrash($row),
-            'adjustment'   => $accepting || $installing ? null : $this->adjustment($row),
+            'adjustments'  => $accepting || $installing ? [] : $this->adjustments($row),
             'rerunnable'   => !$accepting && !$installing && ($this->taskRegistry->get($row->taskKey)?->isTaskPickerEligible() ?? false),
         ];
     }
 
     /**
-     * The button of the adjustment the row's task offers on its staged output, such as Adjust Cuts
-     * on a split, with its tooltip and what opens it, or null when the task declares none or the
-     * row's report carries nothing for a kind that draws what the run found, as a row staged
-     * before the task offered it carries nothing. Open Editor reads the original, so it needs
-     * nothing from the report.
+     * The buttons of the adjustments the row's task offers on its staged output, such as Adjust
+     * Cuts on a split, each with its tooltip and what opens it, in the order the task declares
+     * them. A kind that draws what the run found has no button on a row whose report carries
+     * nothing for it, as a row staged before the task offered it carries nothing. Open Editor
+     * reads the original, so it needs nothing from the report.
      *
-     * @return array{label: string, tip: string, kind: string, editor: string, item: string}|null
+     * @return list<array{label: string, tip: string, kind: string, editor: string, item: string}>
      */
-    private function adjustment(StagedOutput $row): ?array
+    private function adjustments(StagedOutput $row): array
     {
         $definition = $this->taskRegistry->get($row->taskKey);
-        $declared = $definition?->stagedAdjustment();
-        if ($definition === null || $declared === null || $declared->kind === StagedAdjustmentKind::None) {
-            return null;
+        if ($definition === null) {
+            return [];
         }
-        $carried = $row->report === null ? [] : $row->report->adjustment;
-        if ($declared->kind !== StagedAdjustmentKind::OpenEditor && ($carried['kind'] ?? null) !== $declared->kind->value) {
-            return null;
+        $buttons = [];
+        foreach ($definition->stagedAdjustments() as $declared) {
+            if ($declared->kind === StagedAdjustmentKind::None) {
+                continue;
+            }
+            if ($declared->kind !== StagedAdjustmentKind::OpenEditor && ($row->report?->adjustmentOf($declared->kind->value) ?? []) === []) {
+                continue;
+            }
+            $buttons[] = $this->button($definition, $declared);
         }
 
+        return $buttons;
+    }
+
+    /** @return array{label: string, tip: string, kind: string, editor: string, item: string} */
+    private function button(TaskDefinition $definition, StagedAdjustment $declared): array
+    {
         return [
             'label' => $declared->text('label'),
             'tip' => match ($declared->kind) {
-                StagedAdjustmentKind::Timeline => 'Move, add, or remove the ' . $declared->text('marks') . ' on the timeline of the original, and run ' . $definition->getLabel() . ' again',
+                StagedAdjustmentKind::Timeline => $declared->flag('removes')
+                    ? 'Mark a stretch of the new file to cut out, and run ' . $definition->getLabel() . ' again'
+                    : 'Move, add, or remove the ' . $declared->text('marks') . ' on the timeline of the original, and run ' . $definition->getLabel() . ' again',
                 StagedAdjustmentKind::ChooseItems => 'Choose the ' . $declared->text('items') . ' to keep' . ($declared->flag('orders') ? ' and their order' : '') . ', and run ' . $definition->getLabel() . ' again',
-                default => 'Open the original in Edit Subtitles with the options of this run, and run ' . $definition->getLabel() . ' again from there',
+                default => $declared->text('editor') === 'track-editor'
+                    ? 'Open the original in Edit Tracks with the presets and edits of this run, and run Edit Tracks again from there'
+                    : 'Open the original in Edit Subtitles with the options of this run, and run ' . $definition->getLabel() . ' again from there',
             },
             'kind' => $declared->kind->value,
             'editor' => $declared->text('editor'),

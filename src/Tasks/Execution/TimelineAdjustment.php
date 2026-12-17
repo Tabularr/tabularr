@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -29,7 +30,9 @@ use App\Tasks\Staging\StagedOutputRepository;
  * dialog that shows a file's marks on its timeline with the places the task found for them, and
  * runs the task again with the marks a person set. Split Multi-Episode Files offers it as Adjust
  * Cuts on a staged split, and as Choose Where to Cut on a file it skipped because nothing
- * confirmed a cut.
+ * confirmed a cut. Join Video Parts offers it as Trim at the Joins, declared with `removes`, on
+ * the joined file that waits, where a person marks the stretches to cut out and the dialog marks
+ * each join, and nothing is found for the person.
  *
  * The task carries what the dialog draws in its file report as the adjustment, the timeline its
  * run read: the file's length, the marks it used, the marks it expected, each mark's search window,
@@ -82,6 +85,16 @@ class TimelineAdjustment
         $timeline = self::timelineOf($row->report);
         if ($timeline === null) {
             return self::refusal('This output was staged before ' . $definition->getLabel() . ' kept its timeline, so its ' . $declared->text('marks') . ' cannot be adjusted here. Run Again with Other Options runs it again.');
+        }
+        // A timeline of stretches to cut out is the output's, so it plays the output that waits.
+        $output = $declared->flag('removes') ? self::replacementIndex($row) : null;
+        if ($output !== null) {
+            return Result::successWithArray(self::dialog($definition, $declared, $declared->text('label'), $timeline) + [
+                'source' => 'staged',
+                'staged_id' => $row->id,
+                'file_name' => PathNormalizer::baseName($row->files[$output]->finalPath),
+                'play' => ['file_id' => 0, 'staged_id' => $row->id, 'index' => $output, 'ext' => strtolower(pathinfo($row->files[$output]->finalPath, PATHINFO_EXTENSION))],
+            ], 'Read the timeline of the staged output.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $inTrash = $this->originalInTrash($row);
 
@@ -163,9 +176,11 @@ class TimelineAdjustment
     private function waitingTimelineRow(int $mediaFileId): Result
     {
         // Each task that offers a timeline is asked for the file's own row, because the menu asks
-        // on every open, and reading every waiting row took 0.9 s with 20,000 rows waiting.
+        // on every open, and reading every waiting row took 0.9 s with 20,000 rows waiting. Only a
+        // task whose first adjustment is a timeline is asked, because Episode Cuts belongs to a
+        // split, while a join, whose Trim at the Joins comes after Choose Parts, has no place here.
         foreach ($this->taskRegistry->all() as $definition) {
-            if ($definition->stagedAdjustment()?->kind !== StagedAdjustmentKind::Timeline) {
+            if (($definition->stagedAdjustments()[0] ?? null)?->kind !== StagedAdjustmentKind::Timeline) {
                 continue;
             }
             $found = $this->stagedOutputs->findWaitingFor($definition->getKey(), $mediaFileId)->log($this->resultHandler, __METHOD__);
@@ -196,8 +211,13 @@ class TimelineAdjustment
                 return $staged;
             }
             $row = $staged->getValue()['row'];
-            $inTrash = $this->originalInTrash($row);
-            $path = $inTrash === null ? $row->sourcePath : $row->files[$inTrash]->finalPath;
+            $output = $staged->getValue()['adjustment']->flag('removes') ? self::replacementIndex($row) : null;
+            $inTrash = $output === null ? $this->originalInTrash($row) : null;
+            $path = match (true) {
+                $output !== null => $row->files[$output]->tempPath,
+                $inTrash !== null => $row->files[$inTrash]->finalPath,
+                default => $row->sourcePath,
+            };
         } else {
             $paths = $this->mediaFileRepository->findLiveFilePathsByIds([$mediaFileId])->log($this->resultHandler, __METHOD__);
             if ($paths->isFailure()) {
@@ -214,19 +234,24 @@ class TimelineAdjustment
 
     /**
      * Runs the task again for staged row `$stagedId` with the person's marks, and the old output
-     * goes to the trash once the new one exists.
+     * goes to the trash once the new one exists. A timeline of stretches to cut out takes
+     * `$trimsMs`, each stretch's start and end in the output's own time.
      *
      * @param list<int> $cutsMs
      * @param list<int> $episodes
+     * @param list<array{int, int}> $trimsMs
      * @return Result<mixed>
      */
-    public function applyStaged(int $stagedId, array $cutsMs, array $episodes, string $then): Result
+    public function applyStaged(int $stagedId, array $cutsMs, array $episodes, string $then, array $trimsMs = []): Result
     {
         $staged = $this->stagedRow($stagedId);
         if ($staged->isFailure()) {
             return $staged;
         }
         $row = $staged->getValue()['row'];
+        if ($staged->getValue()['adjustment']->flag('removes')) {
+            return $this->applyTrims($row, $staged->getValue()['definition'], $trimsMs, $then);
+        }
         $plan = self::plan($row->mediaFileId, $row->sourcePath, $cutsMs, $episodes, self::timelineOf($row->report) ?? []);
 
         return $this->rerun->launch([$row->id], [FinishedOutput::OPTION => self::finishedOutput($then)], [], $plan);
@@ -337,8 +362,8 @@ class TimelineAdjustment
     private function timelineTask(string $taskKey): Result
     {
         $definition = $this->taskRegistry->get($taskKey);
-        $declared = $definition?->stagedAdjustment();
-        if ($definition === null || $declared === null || $declared->kind !== StagedAdjustmentKind::Timeline) {
+        $declared = $definition?->stagedAdjustmentOf(StagedAdjustmentKind::Timeline);
+        if ($definition === null || $declared === null) {
             return self::refusal(($definition?->getLabel() ?? 'This task') . ' offers no timeline to adjust.');
         }
 
@@ -352,9 +377,133 @@ class TimelineAdjustment
      */
     private static function timelineOf(?FileReport $report): ?array
     {
-        $adjustment = $report === null ? [] : $report->adjustment;
+        $timeline = $report === null ? [] : $report->adjustmentOf(StagedAdjustmentKind::Timeline->value);
 
-        return ($adjustment['kind'] ?? null) === StagedAdjustmentKind::Timeline->value && is_numeric($adjustment['duration'] ?? null) ? $adjustment : null;
+        return is_numeric($timeline['duration'] ?? null) ? $timeline : null;
+    }
+
+    /**
+     * Runs the task again for staged row `$row` with its items as the output has them and every
+     * stretch to cut out, in the time of the items joined whole: the stretches the output already
+     * lost, and the person's, each moved past the stretches cut out before it.
+     *
+     * @param list<array{int, int}> $trimsMs Each stretch's start and end in the output's own time.
+     * @return Result<mixed>
+     */
+    private function applyTrims(StagedOutput $row, TaskDefinition $definition, array $trimsMs, string $then): Result
+    {
+        $timeline = self::timelineOf($row->report) ?? [];
+        $durationMs = (int) round(Cast::toFloat($timeline['duration'] ?? 0) * 1000);
+        $refusal = self::trimRefusal($trimsMs, $durationMs, $definition->getLabel());
+        if ($refusal !== null) {
+            return self::refusal($refusal);
+        }
+        $kept = self::pairs($timeline['kept'] ?? []);
+        $whole = array_map(static fn(array $trim): array => [self::wholeTime($trim[0], $kept), self::wholeTime($trim[1], $kept)], $trimsMs);
+        $earlier = [];
+        foreach (is_array($timeline['trims'] ?? null) ? $timeline['trims'] : [] as $trim) {
+            if (is_array($trim) && is_numeric($trim[0] ?? null) && is_numeric($trim[1] ?? null)) {
+                $earlier[] = [Cast::toInt($trim[0]), Cast::toInt($trim[1])];
+            }
+        }
+        $items = array_map(
+            static fn(array $item): array => ['id' => $item['id'], 'kept' => $item['kept']],
+            ItemsAdjustment::itemsOf($row->report === null ? [] : $row->report->adjustmentOf(StagedAdjustmentKind::ChooseItems->value)),
+        );
+
+        return $this->rerun->launch([$row->id], [FinishedOutput::OPTION => self::finishedOutput($then)], [], [
+            'version' => 1,
+            'entries' => [['media_file_id' => $row->mediaFileId, 'path' => $row->sourcePath, 'items' => $items, 'trims_ms' => self::merged([...$earlier, ...$whole])]],
+        ]);
+    }
+
+    /**
+     * Why the stretches to cut out cannot run, or null when they can: none is marked, one is
+     * shorter than a second or reaches past the end, or together they cut out the whole file.
+     *
+     * @param list<array{int, int}> $trimsMs
+     */
+    private static function trimRefusal(array $trimsMs, int $durationMs, string $taskLabel): ?string
+    {
+        if ($trimsMs === []) {
+            return 'Mark a stretch to cut out, so ' . $taskLabel . ' has something to trim.';
+        }
+        foreach ($trimsMs as [$from, $to]) {
+            if ($to > $durationMs + 500 || $from < 0) {
+                return 'A stretch to cut out ends within the joined file, which is ' . DurationFormatter::position($durationMs / 1000) . ' long.';
+            }
+            if ($to - $from < 1000) {
+                return 'A stretch to cut out is at least a second long, and the one at ' . self::hundredths($from) . ' is shorter.';
+            }
+        }
+        $cut = 0;
+        foreach (self::merged($trimsMs) as [$from, $to]) {
+            $cut += min($to, $durationMs) - $from;
+        }
+
+        return $cut >= $durationMs - 1000 ? 'Keep some of the joined file, because cutting out all of it leaves nothing.' : null;
+    }
+
+    /**
+     * The time in the whole file of a time `$outputMs` in an output that keeps only the stretches
+     * `$kept`, each a start and an end in seconds of the whole file, or the time itself for an
+     * output that keeps everything.
+     *
+     * @param list<array{float, float}> $kept
+     */
+    private static function wholeTime(int $outputMs, array $kept): int
+    {
+        $before = 0.0;
+        foreach ($kept as [$from, $to]) {
+            $length = $to - $from;
+            if ($outputMs / 1000 <= $before + $length + 0.0005) {
+                return (int) round(($from + ($outputMs / 1000 - $before)) * 1000);
+            }
+            $before += $length;
+        }
+
+        return $kept === [] ? $outputMs : (int) round(($kept[array_key_last($kept)][1] + ($outputMs / 1000 - $before)) * 1000);
+    }
+
+    /**
+     * The stretches in order with each overlap or touch joined into one.
+     *
+     * @param list<array{int, int}> $stretches
+     * @return list<array{int, int}>
+     */
+    private static function merged(array $stretches): array
+    {
+        usort($stretches, static fn(array $left, array $right): int => $left[0] <=> $right[0]);
+        /** @var list<array{int, int}> $merged */
+        $merged = [];
+        foreach ($stretches as [$from, $to]) {
+            $last = array_key_last($merged);
+            if ($last !== null && $from <= $merged[$last][1]) {
+                $merged[$last][1] = max($merged[$last][1], $to);
+                continue;
+            }
+            $merged[] = [$from, $to];
+        }
+
+        return $merged;
+    }
+
+    /** A time in milliseconds as the dialog writes it, such as "10:00.00". */
+    private static function hundredths(int $ms): string
+    {
+        return DurationFormatter::position($ms / 1000) . '.' . str_pad((string) (intdiv($ms, 10) % 100), 2, '0', STR_PAD_LEFT);
+    }
+
+    /** The index of the output that takes the original's place, such as a join's joined file, or null when there is none. */
+    private static function replacementIndex(StagedOutput $row): ?int
+    {
+        foreach ($row->files as $index => $file) {
+            if ($file->role->replaces()) {
+                return $index;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -372,6 +521,8 @@ class TimelineAdjustment
             'marks' => $declared->text('marks'),
             'adds' => $declared->flag('adds'),
             'keyframes' => $declared->flag('keyframes'),
+            'removes' => $declared->flag('removes'),
+            'joins' => self::floats($timeline['joins'] ?? []),
             'duration' => Cast::toFloat($timeline['duration'] ?? 0),
             'cuts' => self::floats($timeline['cuts'] ?? []),
             'expected' => self::floats($timeline['expected'] ?? []),

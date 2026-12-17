@@ -7,7 +7,11 @@ namespace Tests\Unit\Tasks\User\Find;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\LanguageMatcher;
+use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\Library\Files\LiveFileSnapshotRepository;
+use App\MediaInfo\Filter\FilterSqlCompiler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\MediaInfoService;
@@ -19,6 +23,7 @@ use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Facts\ScopedLiveFiles;
 use App\Tasks\User\Find\FindInterlacedVideos;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -218,6 +223,7 @@ final class FindInterlacedVideosTest extends TestCase
             $service,
             $runOptions,
             LiveFileQueryFactory::create(),
+            new ScopedLiveFiles(LiveFileQueryFactory::create(), self::createStub(LiveFileSnapshotRepository::class), new FilterSqlCompiler(new LanguageMatcher(new LanguageUtils())), RunOptionsFactory::with()),
         );
     }
 

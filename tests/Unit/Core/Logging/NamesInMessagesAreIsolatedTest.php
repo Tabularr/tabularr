@@ -40,6 +40,7 @@ final class NamesInMessagesAreIsolatedTest extends TestCase
      * @var array<string, string>
      */
     private const array EXCEPTIONS = [
+        'MediaProcessing/MusicTags/MusicTagFiles.php $format->label()' => 'The name of a music format, such as DSF, which Tabularr gives it.',
         'Library/Scanner/EpisodeParser.php $seasonFromFolder' => 'The number of the season a folder names.',
         'Tasks/System/DatabaseOptimizeSystemTask.php $cache[\'label\']' => 'The name Tabularr gives a cache it optimizes.',
         'Tasks/System/DatabaseOptimizeSystemTask.php $vacuum[\'label\']' => 'The name Tabularr gives a database it vacuums.',

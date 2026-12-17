@@ -375,6 +375,13 @@ final class BatchTaskAdapter implements ExecutableTask
                         $this->logger->warning('Update progress failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
                     }
                 },
+                function (int $titles, string $app) use ($progressListener): void {
+                    try {
+                        $progressListener->onUpdateWaits($titles, $app);
+                    } catch (\Throwable $e) {
+                        $this->logger->warning('Update progress failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+                    }
+                },
             );
             try {
                 // A named file that is gone is a row of the run, "File not found", because a run

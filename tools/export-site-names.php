@@ -172,13 +172,14 @@ function site_built_names(): array
 {
     $names = [];
     foreach ((new TaskRegistry())->all() as $definition) {
-        $adjustment = $definition->stagedAdjustment();
-        if ($adjustment?->kind === StagedAdjustmentKind::Timeline) {
-            $mark = ucfirst($adjustment->text('mark'));
-            array_push($names, 'Play Around the ' . $mark, 'Add ' . $mark, 'Remove ' . $mark);
-        }
-        if ($adjustment?->kind === StagedAdjustmentKind::ChooseItems) {
-            $names[] = 'Keep This ' . ucfirst($adjustment->text('item'));
+        foreach ($definition->stagedAdjustments() as $adjustment) {
+            if ($adjustment->kind === StagedAdjustmentKind::Timeline) {
+                $mark = ucfirst($adjustment->text('mark'));
+                array_push($names, 'Play Around the ' . $mark, 'Add ' . $mark, 'Remove ' . $mark);
+            }
+            if ($adjustment->kind === StagedAdjustmentKind::ChooseItems) {
+                $names[] = 'Keep This ' . ucfirst($adjustment->text('item'));
+            }
         }
     }
     foreach (ConnectionRole::cases() as $role) {

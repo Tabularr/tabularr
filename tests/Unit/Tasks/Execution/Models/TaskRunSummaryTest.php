@@ -653,6 +653,26 @@ final class TaskRunSummaryTest extends TestCase
         );
     }
 
+    /**
+     * A run whose search listed no file still ends with the note its task closes with, because a
+     * finder whose search cannot see some files says so there, and without it the run reads as if
+     * every file was checked.
+     */
+    public function testARunThatListedNoFileEndsWithItsClosingNote(): void
+    {
+        $note = '3 HEVC videos were not checked, because MediaInfo does not say whether an HEVC video is interlaced.';
+
+        self::assertSame(
+            "Completed: 12 files were found, but none matched this task's input rules. " . $note,
+            (new TaskRunSummary(0, 0, 0, 0, 0, scopeFileCount: 12, closingNote: $note))->terminalMessage(),
+        );
+        self::assertSame(
+            'Completed: no files were found in the selected location. ' . $note,
+            (new TaskRunSummary(0, 0, 0, 0, 0, closingNote: $note))->terminalMessage(),
+        );
+        self::assertSame('Completed: no files were found in the selected location.', (new TaskRunSummary(0, 0, 0, 0, 0))->terminalMessage());
+    }
+
     /** A file that waits for its Detailed MediaInfo is free, so the line never says a program uses it. */
     public function testARunWhoseFilesAllWaitForDetailedMediaInfoSaysSo(): void
     {

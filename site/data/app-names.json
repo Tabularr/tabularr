@@ -1657,6 +1657,11 @@
             "description": "Lists subtitles whose text reads as a different language from their tag.",
             "icon": "fa-language"
         },
+        "1bc47f76": {
+            "label": "Mark Commentary Tracks",
+            "description": "The commentary flag is set on audio tracks whose title says they are a commentary, so a player never picks one as the main audio, in MKV, MP4, and M4V files.",
+            "icon": "fa-microphone-lines"
+        },
         "1cd7fc9a": {
             "label": "Move Episodes into Season Folders",
             "description": "Each episode that sits loose in its series folder is moved into the folder of its season, with its subtitles and other sidecars, and keeps its file name. Sonarr names a new season folder for a series it manages.",
@@ -1706,6 +1711,11 @@
             "label": "Rebuild Episode Matches",
             "description": "Every series that an earlier version of Tabularr matched to its episodes is matched again, from what Tabularr already stores, so its Episode Matching card shows what this version answers. Tabularr starts it by itself after an update that changed how it matches, and it asks no provider or server anything.",
             "icon": "fa-code-compare"
+        },
+        "278169b7": {
+            "label": "Write ReplayGain Tags",
+            "description": "Track and album ReplayGain tags are written in music files, so a player plays every song and every album at the same loudness.",
+            "icon": "fa-volume-high"
         },
         "2b024fe0": {
             "label": "Fix Embedded Subtitles",
@@ -1902,6 +1912,11 @@
             "description": "Selected files are moved into a destination folder.",
             "icon": "fa-scissors"
         },
+        "67054a09": {
+            "label": "Embed Cover Art in Music Files",
+            "description": "The album's cover is written into each of its music files, so players and devices that read no image file beside the music still show it.",
+            "icon": "fa-compact-disc"
+        },
         "67c2f357": {
             "label": "Check for Updates",
             "description": "The configured release feed is read, and the availability of a newer Tabularr version is recorded. Nothing is downloaded or installed.",
@@ -2021,6 +2036,11 @@
             "label": "Get Latest from TVDB",
             "description": "TVDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TVDB connection is enabled.",
             "icon": "fa-tv"
+        },
+        "a0c5135a": {
+            "label": "Add AC3 Track from DTS or TrueHD",
+            "description": "An AC3 track made from the main DTS or TrueHD track is added beside it, because many TVs and soundbars cannot pass DTS or TrueHD to the speakers. MKV, MP4, M4V, and MOV files keep their container.",
+            "icon": "fa-volume-low"
         },
         "a3596770": {
             "label": "Read Missing MediaInfo",
@@ -2202,6 +2222,11 @@
             "description": "Lists files with an audio or subtitle track that runs past the video by more than the tolerance.",
             "icon": "fa-hourglass-end"
         },
+        "cf3a9da4": {
+            "label": "Set Languages of Undetermined Audio Tracks",
+            "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.",
+            "icon": "fa-earth-europe"
+        },
         "cff71ed8": {
             "label": "Rename Files in Media Manager",
             "description": "Files are renamed to the names Sonarr or Radarr suggests, and the subtitles and other sidecars beside them follow.",
@@ -2316,6 +2341,11 @@
             "label": "Rename Files",
             "description": "Selected files are renamed in place.",
             "icon": "fa-i-cursor"
+        },
+        "ee4009d0": {
+            "label": "Add Stereo AAC Track",
+            "description": "A stereo AAC track made from the main audio track is added beside it, for TVs, phones, and browsers that cannot play the main track's format or channels. MKV, MP4, M4V, and MOV files keep their container.",
+            "icon": "fa-headphones"
         },
         "ee46c31f": {
             "label": "Find Unrecorded Trash Files",
@@ -2908,6 +2938,9 @@
         },
         "trigger-wizard": {
             "label": "Add Trigger"
+        },
+        "trim-at-the-joins": {
+            "label": "Trim at the Joins"
         },
         "unlink-tag": {
             "label": "Unlink"
@@ -3784,7 +3817,6 @@
         "Run Now",
         "Run Task",
         "Run for Real",
-        "Run for Real on Every File",
         "Save",
         "Save & Close",
         "Save All",
@@ -3919,7 +3951,6 @@
         "Write .plexmatch Files",
         "Write Again",
         "action",
-        "adjustment",
         "applyLabel",
         "button",
         "button-icon",
@@ -4172,8 +4203,12 @@
         "Open tag settings in Radarr"
     ],
     "built_names": [
+        "Keep This New track",
         "Keep This Track",
         "Keep This Part",
+        "Play Around the Mark",
+        "Add Mark",
+        "Remove Mark",
         "Play Around the Cut",
         "Add Cut",
         "Remove Cut",

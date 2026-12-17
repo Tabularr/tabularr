@@ -26,9 +26,9 @@ final class TaskSubtitleTiming
      * @var list<string>
      */
     public const array TIMING_KEPT = [
-        'AcceptStagedOutput', 'AddBlankForcedSubtitleTracks', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles',
+        'AcceptStagedOutput', 'AddAc3TrackFromDtsOrTrueHd', 'AddBlankForcedSubtitleTracks', 'AddStereoAacTrack', 'MarkCommentaryTracks', 'SetUndeterminedAudioLanguages', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles',
         'ConvertAssToSrt', 'ConvertSubtitles', 'ConvertToMkv', 'ConvertToMp4', 'ConvertVttToSrt', 'CopyFiles',
-        'CoverBurnedInSubtitles', 'DeleteTitle', 'EditTracks', 'EmbedSubtitles', 'ExportArtwork', 'ExtractAudio',
+        'CoverBurnedInSubtitles', 'DeleteTitle', 'EditTracks', 'EmbedCoverArtInMusicFiles', 'EmbedSubtitles', 'ExportArtwork', 'ExtractAudio',
         'ExtractSubtitles', 'ExtractVideo', 'FixAssSubtitlePlayback', 'FixEmbeddedSubtitles', 'FixIncompatibleAac',
         'FixIsStreamable', 'ImportFiles', 'MoveEpisodesIntoSeasonFolders', 'MoveFiles', 'MoveToTrash', 'NameTracksFromMediaInfo', 'RebuildFrameCountMetadata',
         'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt', 'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks',
@@ -38,7 +38,7 @@ final class TaskSubtitleTiming
         'RepairUnreadableContainers', 'Remux', 'SetFileTitlesFromMediaTitles', 'SetLanguagesOfUndeterminedSubtitleFiles',
         'SetLanguagesOfUndeterminedSubtitleTracks', 'ShortenFilenames', 'StripSpecialCharacters', 'SyncEmbeddedSubtitles',
         'SyncTitleFolderName', 'TrimSubtitlesToVideoDuration', 'UploadFiles', 'UploadSubtitles', 'WriteNfoFiles',
-        'WritePlexmatchFiles',
+        'WritePlexmatchFiles', 'WriteReplayGainTags',
     ];
 
     /**

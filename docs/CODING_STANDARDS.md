@@ -2856,7 +2856,7 @@ not added, and the task takes the listed one.
 | Cover | Hides part of the picture under an overlay |
 | Delete | Takes a title out of the library |
 | Edit | Changes a file's tracks to a plan |
-| Embed | Puts separate files into a video as tracks |
+| Embed | Puts separate files into a media file: subtitles into a video as tracks, or a cover image into a music file |
 | Empty | Deletes trash copies for good |
 | Export | Writes a file to take out of the app |
 | Extract | Copies tracks out of a video into files of their own |
@@ -2872,7 +2872,7 @@ not added, and the task takes the listed one.
 | List | Lists the files the library holds or held, from its history, without judging them |
 | Lock | Holds a value on a media server against its refresh |
 | Look for | Asks a service and a media server to read a title again, so a choice they now offer shows |
-| Mark | Records a person's decision on what a page of Tabularr lists for review |
+| Mark | Records what something is: a person's decision on what a page of Tabularr lists for review, or a track's role, such as commentary, in its file |
 | Measure | Records the sizes of folders |
 | Move | Moves files into another folder or the trash |
 | Name | Titles each track of a file from what the track holds |
@@ -2891,7 +2891,7 @@ not added, and the task takes the listed one.
 | Restore | Puts a saved copy or state back |
 | Retime | Moves or stretches subtitle cues in time |
 | Save | Writes state to a file the app reads back |
-| Set | Sets one value on a media server or a media manager, or in a file's name or header |
+| Set | Sets one value on a media server or a media manager, or in a file's name, header, or tracks |
 | Shorten | Shortens names |
 | Show | Shows a value for every file, without judging it |
 | Split | Splits one file into several |
@@ -2900,7 +2900,7 @@ not added, and the task takes the listed one.
 | Unlock | Releases a value Lock held |
 | Update | Works out a figure the app keeps again |
 | Upload | Receives files a browser sends |
-| Write | Writes a file beside the media for another program to read |
+| Write | Writes a file beside the media, or tags into a music file, for another program to read |
 
 The names of one family say how its members differ. A task on the tracks inside a video says
 Embedded, and its twin on separate files says Files, as Fix Embedded Subtitles and Fix

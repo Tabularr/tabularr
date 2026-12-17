@@ -255,6 +255,20 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
     /** The bitrate's source when the video track gives none and the file's overall bitrate is used. */
     private const string ESTIMATED = "The file's overall bitrate less its audio";
 
+    /** The bitrate's source when the video track's own figure is too far from the file's to be the stream's. */
+    private const string DISAGREES = "The file's overall bitrate less its audio, because the video track's %s is far from it";
+
+    /**
+     * How far a video track's bitrate may lie from the file's overall bitrate less its audio, as a
+     * share of the latter, before the track's figure is taken as unknown. On lab guest 1425, with
+     * MediaInfo 24.01 and 25.04, every figure that was the stream's own, from mkvmerge's statistics
+     * tags or an MP4, lay within 1% of it, and every one that was not, the encoder's target on a
+     * short clip or a source's statistics tags that an ffmpeg encode kept, lay 11% or more away.
+     * Attachments and subtitle tracks, which the file's figure counts too, add a few percent, and so
+     * does an audio track with no bitrate, which counts as video.
+     */
+    public const float FARTHEST_SHARE = 0.10;
+
     #[SkipReason(when: "The video's bitrate is at or over the lowest bitrate the run sets for its resolution and codec.")]
     private const string ENOUGH = '{bitrate}, at or over the lowest bitrate of {lowest} for {kind}';
 
@@ -307,7 +321,13 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         $format = 'LOWER(' . LiveFileQuery::trimmed("COALESCE(mv.format, '')") . ')';
         $overall = '(SELECT MAX(g.overall_bit_rate) FROM mediainfo_general_tracks g WHERE g.media_file_id = mv.media_file_id)';
         $audio = '(SELECT COALESCE(SUM(MAX(COALESCE(a.bit_rate, 0), 0)), 0) FROM mediainfo_audio_tracks a WHERE a.media_file_id = mv.media_file_id)';
-        $bitrate = 'CASE WHEN mv.bit_rate > 0 THEN mv.bit_rate'
+        // The file's figure stands in for the track's only where the file has one picture stream.
+        $trusted = "{$overall} > {$audio}"
+            . ' AND (SELECT COUNT(*) FROM mediainfo_video_tracks pv WHERE pv.media_file_id = mv.media_file_id AND (pv.width > 0 OR pv.height > 0) AND (' . VideoPictures::streamSql('pv') . ')) = 1';
+        $far = SqlFragment::placeholders([self::FARTHEST_SHARE], $allocator, SQLITE3_FLOAT);
+        $bindings += $far->bindings;
+        $bitrate = "CASE WHEN mv.bit_rate > 0 AND {$trusted} AND ABS(mv.bit_rate - ({$overall} - {$audio})) > {$far->sql} * ({$overall} - {$audio}) THEN {$overall} - {$audio}"
+            . ' WHEN mv.bit_rate > 0 THEN mv.bit_rate'
             . ' WHEN mv.stream_size > 0 AND mv.duration > 0 THEN mv.stream_size * 8.0 / mv.duration'
             . " WHEN {$overall} > {$audio} THEN {$overall} - {$audio} END";
         $condition = new SqlFragment(
@@ -335,7 +355,7 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         if ($video === null || $tier === null) {
             return ItemResult::skipped(TaskSkip::of(self::NO_VIDEO));
         }
-        [$bitrate, $estimated] = self::bitrate($video, $record);
+        [$bitrate, $estimated, $trackFigure] = self::bitrate($video, $record);
         if ($bitrate === null) {
             return ItemResult::skipped(TaskSkip::of(self::NO_BITRATE));
         }
@@ -347,7 +367,7 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         if ($bitrate >= $lowest) {
             $reason = TaskSkip::of(self::ENOUGH, bitrate: self::mbps($bitrate), lowest: self::mbps($lowest), kind: $kind);
 
-            return ItemResult::unchanged($estimated ? $reason->withDetail(self::sourceDetail()) : $reason);
+            return ItemResult::unchanged($estimated ? $reason->withDetail(self::sourceDetail($trackFigure)) : $reason);
         }
 
         $this->recordFileResult($taskRunFile, null, [
@@ -358,7 +378,7 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         $report = FileReport::summary(self::mbps($bitrate) . ', under the lowest bitrate of ' . self::mbps($lowest) . ' for ' . $kind)
             ->withDetail(FileReportDetail::tags('Share of the lowest bitrate', TitleComparisonReport::tags([(string) (int) round(100 * $bitrate / $lowest) . '%']), FileReportTagTone::Found));
         if ($estimated) {
-            $report = $report->withDetail(self::sourceDetail());
+            $report = $report->withDetail(self::sourceDetail($trackFigure));
         }
 
         return Result::successWithObject(ProcessOutcome::matched()->withReport($report), 'The video bitrate is low for its resolution.', LogLevel::Debug)
@@ -409,36 +429,47 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
     }
 
     /**
-     * The video's bitrate in bits a second and whether it is worked out from the whole file: the
-     * track's own, its stream size over its length, or the file's overall bitrate less its audio
-     * tracks' bitrates. An audio track with no bitrate leaves the estimate high, so a file is listed
-     * by it only when it is low with that audio counted as video.
+     * The video's bitrate in bits a second, whether it is worked out from the whole file, and the
+     * track's own figure when the file's took its place: the track's own, its stream size over its
+     * length, or the file's overall bitrate less its audio tracks' bitrates. An audio track with no
+     * bitrate leaves the estimate high, so a file is listed by it only when it is low with that audio
+     * counted as video. A track's own figure more than {@see FARTHEST_SHARE} away from the file's is
+     * not the stream's, so the file's takes its place where the file has one picture stream, which
+     * the file's figure would otherwise count twice. An audio track with no bitrate counts as video
+     * here too, because on the lab no file gave the video a bitrate of its own and an audio track
+     * none, but one whose video figure was the encoder's target on a short clip.
      *
-     * @return array{?float, bool}
+     * @return array{?float, bool, ?int}
      */
     private static function bitrate(MediaInfoVideo $video, MediaInfoRecord $record): array
     {
-        if (($video->bitRate ?? 0) > 0) {
-            return [(float) $video->bitRate, false];
-        }
-        if (($video->streamSize ?? 0) > 0 && ($video->duration ?? 0.0) > 0.0) {
-            return [$video->streamSize * 8 / $video->duration, false];
-        }
         $overall = $record->general->overallBitRate ?? 0;
-        if ($overall <= 0) {
-            return [null, false];
-        }
         $audio = 0;
         foreach ($record->audioTracks as $track) {
             $audio += max(0, $track->bitRate ?? 0);
         }
+        $fromFile = $overall > $audio ? (float) ($overall - $audio) : null;
 
-        return $overall > $audio ? [(float) ($overall - $audio), true] : [null, false];
+        if (($video->bitRate ?? 0) > 0) {
+            if ($fromFile !== null && count(VideoPictures::pictureStreams($record)) === 1 && abs($video->bitRate - $fromFile) > self::FARTHEST_SHARE * $fromFile) {
+                return [$fromFile, true, $video->bitRate];
+            }
+
+            return [(float) $video->bitRate, false, null];
+        }
+        if (($video->streamSize ?? 0) > 0 && ($video->duration ?? 0.0) > 0.0) {
+            return [$video->streamSize * 8 / $video->duration, false, null];
+        }
+
+        return $fromFile !== null && $overall > 0 ? [$fromFile, true, null] : [null, false, null];
     }
 
-    private static function sourceDetail(): FileReportDetail
+    /** Where the bitrate came from, with the track's own figure when the file's took its place. */
+    private static function sourceDetail(?int $trackFigure): FileReportDetail
     {
-        return FileReportDetail::tags('Bitrate', TitleComparisonReport::tags([self::ESTIMATED]), FileReportTagTone::Fact);
+        $source = $trackFigure === null ? self::ESTIMATED : sprintf(self::DISAGREES, self::mbps($trackFigure));
+
+        return FileReportDetail::tags('Bitrate', TitleComparisonReport::tags([$source]), FileReportTagTone::Fact);
     }
 
     /** A bitrate in megabits a second, with two decimals under 1 Mbps, where one would hide the figure. */

@@ -40,6 +40,13 @@ class ItemsAdjustment
      */
     public const string KEEPING_ALL_IS_ORIGINAL = 'keeping_all_is_original';
 
+    /**
+     * The key of a report's adjustment that says no item kept leaves the original as it is, which
+     * holds where the items are what the task adds to the file, such as the audio tracks Add Stereo
+     * AAC Track adds.
+     */
+    public const string KEEPING_NONE_IS_ORIGINAL = 'keeping_none_is_original';
+
     public function __construct(
         private readonly StagedOutputRepository $stagedOutputs,
         private readonly TaskRegistry           $taskRegistry,
@@ -73,6 +80,7 @@ class ItemsAdjustment
             'file_name' => PathNormalizer::baseName($row->sourcePath),
             'items' => $items,
             'keeping_all_is_original' => $staged->getValue()['keepingAllIsOriginal'],
+            'keeping_none_is_original' => $staged->getValue()['keepingNoneIsOriginal'],
         ], 'Read the items of the staged output.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -90,7 +98,7 @@ class ItemsAdjustment
         if ($staged->isFailure()) {
             return $staged;
         }
-        ['row' => $row, 'adjustment' => $declared, 'items' => $items, 'keepingAllIsOriginal' => $keepingAllIsOriginal] = $staged->getValue();
+        ['row' => $row, 'adjustment' => $declared, 'items' => $items, 'keepingAllIsOriginal' => $keepingAllIsOriginal, 'keepingNoneIsOriginal' => $keepingNoneIsOriginal] = $staged->getValue();
         $known = array_map(static fn(array $item): string => $item['id'], $items);
         $given = array_map(static fn(array $item): string => $item['id'], $chosen);
         $sortedKnown = $known;
@@ -114,6 +122,10 @@ class ItemsAdjustment
         if ($keepingAllIsOriginal && array_all($chosen, static fn(array $item): bool => $item['kept'])) {
             return self::refusal('Keeping every ' . $declared->text('item') . ' leaves the original as it is, so reject the output instead.');
         }
+        // Where the items are what the task adds to the file, none kept is the original as it is.
+        if ($keepingNoneIsOriginal && !array_any($chosen, static fn(array $item): bool => $item['kept'])) {
+            return self::refusal('Keeping no ' . $declared->text('item') . ' leaves the original as it is, so reject the output instead.');
+        }
 
         return $this->rerun->launch([$row->id], [FinishedOutput::OPTION => self::finishedOutput($then)], [], [
             'version' => 1,
@@ -126,7 +138,7 @@ class ItemsAdjustment
      * carries, or the refusal of a row that is gone, being installed, of a task that offers no
      * items, or of a row staged before its task offered them.
      *
-     * @return Result<array{row: StagedOutput, definition: TaskDefinition, adjustment: StagedAdjustment, items: list<array{id: string, label: string, detail: string, kept: bool, fixed: bool}>, keepingAllIsOriginal: bool}>
+     * @return Result<array{row: StagedOutput, definition: TaskDefinition, adjustment: StagedAdjustment, items: list<array{id: string, label: string, detail: string, kept: bool, fixed: bool}>, keepingAllIsOriginal: bool, keepingNoneIsOriginal: bool}>
      */
     private function stagedRow(int $stagedId): Result
     {
@@ -147,8 +159,8 @@ class ItemsAdjustment
             return self::refusal(PathNormalizer::baseName($row->sourcePath) . ' is being installed now, so it cannot be adjusted.');
         }
         $definition = $this->taskRegistry->get($row->taskKey);
-        $declared = $definition?->stagedAdjustment();
-        if ($definition === null || $declared === null || $declared->kind !== StagedAdjustmentKind::ChooseItems) {
+        $declared = $definition?->stagedAdjustmentOf(StagedAdjustmentKind::ChooseItems);
+        if ($definition === null || $declared === null) {
             return self::refusal(($definition?->getLabel() ?? 'This task') . ' offers no items to choose.');
         }
         $items = self::itemsOf($row->report->adjustment ?? []);
@@ -156,7 +168,7 @@ class ItemsAdjustment
             return self::refusal('This output was staged before ' . $definition->getLabel() . ' kept its ' . $declared->text('items') . ', so they cannot be chosen here. Run Again with Other Options runs it again.');
         }
 
-        return Result::successWithArray(['row' => $row, 'definition' => $definition, 'adjustment' => $declared, 'items' => $items, 'keepingAllIsOriginal' => Cast::toBool($row->report->adjustment[self::KEEPING_ALL_IS_ORIGINAL] ?? false)]);
+        return Result::successWithArray(['row' => $row, 'definition' => $definition, 'adjustment' => $declared, 'items' => $items, 'keepingAllIsOriginal' => Cast::toBool($row->report->adjustment[self::KEEPING_ALL_IS_ORIGINAL] ?? false), 'keepingNoneIsOriginal' => Cast::toBool($row->report->adjustment[self::KEEPING_NONE_IS_ORIGINAL] ?? false)]);
     }
 
     /**
