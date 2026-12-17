@@ -30,6 +30,7 @@ use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Execution\Support\StoppedRunEvent;
 use App\Tasks\Jobs\ReviewSource;
 use App\Tasks\Jobs\TaskJob;
@@ -77,6 +78,7 @@ class TaskLifecycleService
         private readonly ProviderLaneStateRepository $providerLaneStates,
         private readonly ?TrackEditLaunchPlanner $trackEditLaunchPlanner = null,
         private readonly ?EndedOutputTemps $endedOutputs = null,
+        private readonly ?DryRunFoundFiles $foundFiles = null,
     ) {}
 
     /**
@@ -154,6 +156,12 @@ class TaskLifecycleService
      * run it carries out, and its banner says which File List Source it kept. A launch that
      * folded into a job already queued names the dry run on that job, as a retry does.
      *
+     * With `$foundFiles`, the real run takes only the files a finished dry run found, which
+     * {@see DryRunFoundFiles} reads, in place of its whole scope, with the plan entries of those
+     * files, and the answer counts them in `found_files`. The task checks each file again, so a
+     * file that changed since the dry run is handled as it is now. Either way a dry run runs for
+     * real once.
+     *
      * A dry run that still waits or works is stopped as {@see cancel()} stops it, once the real
      * run has launched, so a launch the task is refused leaves the dry run running. The real run
      * takes the dry run's whole scope and plan, so it changes the files the dry run had not
@@ -162,7 +170,7 @@ class TaskLifecycleService
      *
      * @return Result<mixed>
      */
-    public function runForReal(int $jobId): Result
+    public function runForReal(int $jobId, bool $foundFiles = false): Result
     {
         if ($jobId < 1) {
             return Result::invalidArgumentFailure('Invalid task run ID.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
@@ -181,6 +189,10 @@ class TaskLifecycleService
             return Result::invalidArgumentFailure('Only a dry run that waits, works, or completed can run for real.', LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
+        if ($foundFiles && !$finished) {
+            return Result::invalidArgumentFailure('Dry run #' . $jobId . ' has not finished, so it can run for real only on every file.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
         // A dry run is run for real once, so a second press or a second tab answers with the
         // real run it already has. The job's insert refuses a second one too, for two presses
         // that both pass this read at once.
@@ -194,30 +206,51 @@ class TaskLifecycleService
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        $launch = $this->taskHandler->launch([
-            'preset_ids' => [],
-            'task_key' => $job->taskKey,
+        $options = $this->sameFileSource($job, self::PERSON, array_replace($this->relaunchOptions($job), ['dry_run' => false]));
+        $input = $foundFiles ? $this->foundFilesInput($job) : Result::successWithArray([
             'target_paths' => $job->targetPaths,
             'run_all' => $job->runsWholeScope(),
+            'plan' => $job->plan,
+        ]);
+        if ($input->isFailureOrNoOp()) {
+            return $input->log($this->resultHandler, __METHOD__);
+        }
+        $scope = $input->getValue();
+
+        $launch = $this->taskHandler->launch(array_filter([
+            'preset_ids' => [],
+            'task_key' => $job->taskKey,
+            'target_paths' => $scope['target_paths'] ?? [],
+            'run_all' => $scope['run_all'] ?? null,
             'scan_gates' => $job->scanGates(),
             'trigger_source' => self::PERSON,
             'origin' => self::PERSON,
-            'options' => $this->sameFileSource($job, self::PERSON, array_replace($this->relaunchOptions($job), ['dry_run' => false])),
-            'plan' => $job->plan,
+            'options' => $options,
+            'plan' => $scope['plan'] ?? [],
             'real_run_of_job_id' => $jobId,
-        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+        ], static fn(mixed $value, string $key): bool => $key !== 'run_all' || $value !== null, ARRAY_FILTER_USE_BOTH))->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
             return $launch;
         }
         $payload = $launch->getValue();
         $payload = is_array($payload) ? $payload : [];
+        if ($foundFiles) {
+            $payload['found_files'] = count(Cast::toList($scope['target_paths'] ?? []));
+            // The count the button showed, in the task's own unit, as "2 title folders".
+            $payload['found_label'] = ($this->taskRegistry->get($job->taskKey)?->getResultWording() ?? new TaskResultWording())
+                ->forUnit($job->reportUnit)
+                ->items($job->reportUnit->groupsFiles() ? Cast::toInt($scope['units'] ?? 0) : $payload['found_files']);
+            $payload['task_key'] = $job->taskKey;
+            $payload['target_paths'] = $scope['target_paths'] ?? [];
+        }
         $realJobId = Cast::toInt($payload['job_id'] ?? 0);
         if ($realJobId > 0 && Cast::toBool($payload['deduplicated'] ?? false)) {
             $this->taskJobLifecycleRepository->recordRealRunOrigin($realJobId, $jobId)
                 ->log($this->resultHandler, __METHOD__);
         }
         if ($finished) {
-            return $launch;
+            return $foundFiles ? Result::successWithArray($payload, 'Launched the real run of dry run #' . $jobId . ' on the files it found.')
+                ->withCategory(LogCategory::forClass(self::class)) : $launch;
         }
 
         // The real run stands whether or not the stop goes through, because a dry run left
@@ -227,6 +260,73 @@ class TaskLifecycleService
 
         return Result::successWithArray($payload, 'Stopped dry run #' . $jobId . ' and launched its real run.')
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The launch keys of Run for Real on the files a finished dry run found: those files, with
+     * the dry run's plan cut to their entries. A task that runs with a plan takes each entry at
+     * the path the plan names, so a file that moved since the dry run is reported as gone, as
+     * Run for Real on every file reports it, and a task that runs without one takes each file at
+     * its path now, which follows a move a scan recorded.
+     *
+     * @return Result<array<string, mixed>>
+     */
+    private function foundFilesInput(TaskJob $job): Result
+    {
+        if ($this->foundFiles === null) {
+            return Result::commandFailure('Run for Real on the files a dry run found is not available.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $found = $this->foundFiles->filesFor($job, time());
+        if ($found->isFailureOrNoOp()) {
+            return $found;
+        }
+        $files = $found->getValue();
+        $paths = array_values(array_unique(array_column($files, 'path')));
+        $units = count(array_unique(array_filter(array_column($files, 'unit_id'))));
+
+        $planClass = $this->taskRegistry->get($job->taskKey)?->getPlanClass();
+        if ($planClass === null || !is_a($planClass, PlanInterface::class, true) || $job->plan === []) {
+            return Result::successWithArray(['target_paths' => $paths, 'plan' => [], 'units' => $units]);
+        }
+        $plan = $job->plan;
+        $validated = $planClass::fromArray($plan)->log($this->resultHandler, __METHOD__);
+        if ($validated->isFailure()) {
+            return $validated;
+        }
+        $entriesResult = PlanValidation::requireEntries($plan)->log($this->resultHandler, __METHOD__);
+        if ($entriesResult->isFailure()) {
+            return $entriesResult;
+        }
+        // A file is found in the plan by its path now or by the path the dry run listed.
+        $fileOf = [];
+        foreach ($files as $index => $file) {
+            $fileOf[PathNormalizer::onDiskKey($file['path'])] = $index;
+            $fileOf[PathNormalizer::onDiskKey($file['listed_path'])] = $index;
+        }
+        $missing = array_fill_keys(array_keys($files), true);
+        $targets = $validated->getValue()->targetPaths();
+        $entries = [];
+        $planPaths = [];
+        foreach (array_values($entriesResult->getValue()) as $position => $entry) {
+            $index = $fileOf[PathNormalizer::onDiskKey($targets[$position] ?? '')] ?? null;
+            if ($index === null) {
+                continue;
+            }
+            $entries[] = $entry;
+            $planPaths[] = $targets[$position] ?? '';
+            unset($missing[$index]);
+        }
+        if ($missing !== []) {
+            return Result::invalidArgumentFailure('The files dry run #' . $job->id . ' found no longer match its plan, so it can run for real only on every file.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $plan['entries'] = $entries;
+        $replanned = $this->planAgainFromDetailedReads($job, $plan, false)->log($this->resultHandler, __METHOD__);
+        if ($replanned->isFailure()) {
+            return $replanned;
+        }
+
+        return Result::successWithArray(['target_paths' => array_values(array_unique($planPaths)), 'plan' => $replanned->getValue(), 'units' => $units]);
     }
 
     /**

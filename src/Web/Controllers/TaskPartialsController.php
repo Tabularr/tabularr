@@ -22,6 +22,8 @@ use App\Library\Libraries\LibraryRepository;
 use App\Library\References\ReferenceDirectory;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Execution\DryRunFoundFiles;
+use App\Tasks\Execution\FoundFilesOffer;
 use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\History\JobReportUnitRepository;
 use App\Tasks\Execution\History\JobSettingsRepository;
@@ -65,6 +67,7 @@ use App\Web\Models\TaskJobActions;
 use App\Web\Models\TaskMonitorMode;
 use App\Web\Models\TaskRunLinks;
 use App\Web\Presenters\ActiveNowCards;
+use App\Web\Presenters\FoundFilesChoice;
 use App\Web\Presenters\QueuedRunWaits;
 use App\Web\Presenters\RenumberedNote;
 use App\Web\Presenters\ScanSources;
@@ -124,6 +127,7 @@ class TaskPartialsController
         private readonly TaskTargetNotices         $targetNotices,
         private readonly TaskQueueRepository       $taskQueueRepository,
         private readonly ?JobReportUnitRepository  $reportUnits = null,
+        private readonly ?DryRunFoundFiles         $dryRunFoundFiles = null,
     ) {}
 
     /** Renders each task's newest result run with its earlier runs folded underneath. */
@@ -1053,6 +1057,8 @@ class TaskPartialsController
             $waitLine = $active->isSuccess() ? $this->waitsOf(array_values($active->getValue()))->lineFor($job, '') : '';
         }
 
+        $realRunIds = $this->realRunIdsOf($job);
+        [$foundOffer] = $this->foundFilesOf($job, $realRunIds);
         $data = [
             'jobId'        => $id,
             'job'          => $job,
@@ -1077,7 +1083,8 @@ class TaskPartialsController
             'undoLocks'        => $jobActions->undoLocks($id),
             'staysOpen'        => $definition?->getClassName() === LockMetadataInPlex::class ? LockMetadataInPlex::STAYS_OPEN : '',
             'retryIds'         => $this->retryIdsOf($id),
-            'realRunIds'       => $this->realRunIdsOf($job),
+            'realRunIds'       => $realRunIds,
+            'foundOffer'       => $foundOffer,
             'detailedWaits'    => $jobActions->detailedMediaInfoWaits($id),
             'retriesDeferredItself' => $job !== null && in_array($job->taskKey, $this->taskRegistry->keysThatRetryDeferredFiles(), true),
             'scanSources'      => $job !== null ? ($this->scanSourcesOf([$job])[$job->id] ?? '') : '',
@@ -1196,6 +1203,8 @@ class TaskPartialsController
         }
 
         $renames = $this->seriesRenames($id, $job->taskKey);
+        $realRunIds = $this->realRunIdsOf($job);
+        [$foundOffer, $foundChoice] = $this->foundFilesOf($job, $realRunIds);
         $html = $this->viewRenderer->render('partials/task-monitor-files.php', [
             'jobId'         => $id,
             'job'           => $job,
@@ -1217,7 +1226,9 @@ class TaskPartialsController
             'undoLocks'     => $jobActions->undoLocks($id),
             'sideStages'    => $sideStages,
             'retryIds'      => $this->retryIdsOf($id),
-            'realRunIds'    => $this->realRunIdsOf($job),
+            'realRunIds'    => $realRunIds,
+            'foundOffer'    => $foundOffer,
+            'foundChoice'   => $foundChoice,
             'detailedWaits' => $jobActions->detailedMediaInfoWaits($id),
             'retriesDeferredItself' => in_array($job->taskKey, $this->taskRegistry->keysThatRetryDeferredFiles(), true),
             'scanSources'   => $this->scanSourcesOf([$job])[$job->id] ?? '',
@@ -1386,6 +1397,27 @@ class TaskPartialsController
         $result = $this->taskJobRepository->retryIdsFor([$jobId])->log($this->resultHandler, __METHOD__);
 
         return $result->isSuccess() ? ($result->getValue()[$jobId] ?? []) : [];
+    }
+
+    /**
+     * What a finished dry run offers as Run for Real on the files it found, and, while a person
+     * can still choose them, the rows they left out, which the list's check boxes draw cleared.
+     * Any other run, and a dry run whose list the task history cleared, offers no check boxes.
+     *
+     * @param list<int> $realRunIds
+     * @return array{?FoundFilesOffer, ?FoundFilesChoice}
+     */
+    private function foundFilesOf(?TaskJob $job, array $realRunIds): array
+    {
+        if ($job === null || $this->dryRunFoundFiles === null) {
+            return [null, null];
+        }
+        $offer = $this->dryRunFoundFiles->offerFor($job, $realRunIds !== [], time());
+        if ($offer === null || $offer->clearedDays > 0) {
+            return [$offer, null];
+        }
+
+        return [$offer, FoundFilesChoice::of($job->id, $this->dryRunFoundFiles->leftOutOf($job))];
     }
 
     /**
@@ -1574,6 +1606,7 @@ class TaskPartialsController
             'jobId'      => $jobId,
             'inFlightMediaFileId' => $inFlightMediaFileId,
             'definition' => $definitionArray,
+            'foundChoice' => $this->foundFilesOf($job, $this->realRunIdsOf($job))[1],
         ]);
 
         return Response::html($html);
