@@ -65,20 +65,26 @@ class MediaServerOwedReadRunner
      *        hears how far the read of one media server type has come, from the names of the
      *        connections it reads, joined as a sentence names them, and the number of titles it
      *        reads from them, so the task that runs it says what it reads.
+     * @param ?\Closure(string, int): void $unanswered Hears the name of each connection that did
+     *        not answer some of the requests for its titles, such as a 5xx twice, a timeout, or a
+     *        server that stopped during the reads, with the number of those requests. Its titles
+     *        are not marked read and do not count in the number returned, so the task that runs
+     *        it ends with errors and says the next run reads them again.
      */
-    public function runLibraryWaits(?ChangedRows $changes = null, ?\Closure $listenerFor = null): int
+    public function runLibraryWaits(?ChangedRows $changes = null, ?\Closure $listenerFor = null, ?\Closure $unanswered = null): int
     {
         $batch = $this->owedReads->due(libraryScans: true, timed: false);
 
-        return $batch->libraryRows === [] ? 0 : $this->read($batch, $changes, null, $listenerFor);
+        return $batch->libraryRows === [] ? 0 : $this->read($batch, $changes, null, $listenerFor, $unanswered);
     }
 
     /**
      * Reads each connection's titles of the batch and settles the batch.
      *
      * @param ?\Closure(string, int): WorkProgressListener $listenerFor
+     * @param ?\Closure(string, int): void $unanswered
      */
-    private function read(MediaServerOwedReadBatch $batch, ?ChangedRows $changes, ?ConnectionsNotRead $notRead, ?\Closure $listenerFor = null): int
+    private function read(MediaServerOwedReadBatch $batch, ?ChangedRows $changes, ?ConnectionsNotRead $notRead, ?\Closure $listenerFor = null, ?\Closure $unanswered = null): int
     {
         $titles = 0;
         $readKeys = [];
@@ -109,6 +115,10 @@ class MediaServerOwedReadRunner
                     if ($notRead->count() > $before) {
                         $unread[(string) $connectionId] = true;
                     }
+                }
+                if ($unanswered !== null && $read->getPagesFailed() > 0) {
+                    $unread[(string) $connectionId] = true;
+                    $unanswered($this->connectionRegistry->getConnection((string) $connectionId)->name ?? (string) $connectionId, $read->getPagesFailed());
                 }
             }
             $readKeys = [...$readKeys, ...MediaServerOwedReads::readKeysOf($stats)];

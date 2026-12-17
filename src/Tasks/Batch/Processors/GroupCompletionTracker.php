@@ -53,8 +53,14 @@ class GroupCompletionTracker
     private array $groupDone = [];  // files finished so far per group
     /** @var array<string, array<int, bool>> */
     private array $groupNeedsRescan = [];  // whether any file in the group set needsUpdate
-    /** @var array<string, array<int, mixed>> */
-    private array $groupContext = [];  // arbitrary context for the completion callback
+    /**
+     * Each unfinished title group's folder, the one fact a completion callback reads, held by
+     * itself rather than in an array for every group, which a run over a few hundred thousand
+     * files pays for each of its season and folder groups.
+     *
+     * @var array<int, string>
+     */
+    private array $titlePathOf = [];
     /** @var array<int, list<string>> */
     private array $titleChangedFiles = [];  // title groupId => the changed files, at their paths after the change
     /** @var array<int, list<string>> */
@@ -127,7 +133,6 @@ class GroupCompletionTracker
         // ALL: exactly one group covering every file in this run.
         $this->groupTotal['all'][self::ALL_GROUP_ID] = count($files);
         $this->groupDone['all'][self::ALL_GROUP_ID] = 0;
-        $this->groupContext['all'][self::ALL_GROUP_ID] = [];
 
         foreach ($files as $file) {
             // --- TITLE ---
@@ -137,7 +142,7 @@ class GroupCompletionTracker
                 $this->titlePathToGroupId[$titlePath] = $id;
                 $this->groupTotal['title'][$id] = 0;
                 $this->groupDone['title'][$id] = 0;
-                $this->groupContext['title'][$id] = ['titlePath' => $titlePath];
+                $this->titlePathOf[$id] = $titlePath;
             }
             $this->groupTotal['title'][$this->titlePathToGroupId[$titlePath]]++;
 
@@ -149,7 +154,6 @@ class GroupCompletionTracker
                 $this->seasonKeyToGroupId[$seasonKey] = $id;
                 $this->groupTotal['season'][$id] = 0;
                 $this->groupDone['season'][$id] = 0;
-                $this->groupContext['season'][$id] = ['titlePath' => $titlePath, 'seasonKey' => $season];
             }
             $this->groupTotal['season'][$this->seasonKeyToGroupId[$seasonKey]]++;
 
@@ -160,7 +164,6 @@ class GroupCompletionTracker
                 $this->directoryPathToGroupId[$dir] = $id;
                 $this->groupTotal['directory'][$id] = 0;
                 $this->groupDone['directory'][$id] = 0;
-                $this->groupContext['directory'][$id] = ['directoryPath' => $dir];
             }
             $this->groupTotal['directory'][$this->directoryPathToGroupId[$dir]]++;
         }
@@ -178,7 +181,6 @@ class GroupCompletionTracker
         $taskRunFile->setSingleGroupId($singleId);
         $this->groupTotal['single'][$singleId] = 1;
         $this->groupDone['single'][$singleId] = 0;
-        $this->groupContext['single'][$singleId] = ['filePath' => $filePath];
         $filePath = $this->listedAs[$filePath] ?? $filePath;
 
         // TITLE
@@ -309,10 +311,9 @@ class GroupCompletionTracker
                 $this->groupTotal[$type][$groupId],
                 $this->groupDone[$type][$groupId],
                 $this->groupNeedsRescan[$type][$groupId],
-                $this->groupContext[$type][$groupId],
             );
             if ($type === 'title') {
-                unset($this->titleChangedFiles[$groupId], $this->titleReadFiles[$groupId], $this->movedTo[$groupId]);
+                unset($this->titlePathOf[$groupId], $this->titleChangedFiles[$groupId], $this->titleReadFiles[$groupId], $this->movedTo[$groupId]);
             }
         }
     }
@@ -321,19 +322,16 @@ class GroupCompletionTracker
      * Called exactly once when every file in a group has been processed. Add callbacks for
      * further group types here.
      *
-     * $this->groupNeedsRescan[$type][$groupId] and $this->groupContext[$type][$groupId] are
+     * $this->groupNeedsRescan[$type][$groupId] and, for a title, $this->titlePathOf[$groupId] are
      * still set at this point. processGroupDone() unsets them immediately after this
      * returns.
      */
     protected function onGroupComplete(string $type, int $groupId): void
     {
         $needsRescan = $this->groupNeedsRescan[$type][$groupId] ?? false;
-        /** @var array<string, mixed> $context */
-        $context = $this->groupContext[$type][$groupId] ?? [];
 
         if ($type === 'title' && $needsRescan) {
-            /** @var string|null $titlePath */
-            $titlePath = $context['titlePath'] ?? null;
+            $titlePath = $this->titlePathOf[$groupId] ?? null;
             if ($titlePath !== null && $this->movedFolder !== null) {
                 $titlePath = ($this->movedFolder)($titlePath) ?? $titlePath;
             }

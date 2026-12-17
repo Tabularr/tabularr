@@ -167,7 +167,11 @@
         "364c2758": "Edit Subtitle Files",
         "c68ca265": "Remove Release Leftover Files",
         "cc2632c1": "Remove Empty Title Folders",
-        "1cd7fc9a": "Move Episodes into Season Folders"
+        "1cd7fc9a": "Move Episodes into Season Folders",
+        "f75a07c5": "Find Interlaced Videos",
+        "ee821e77": "Find Low Bitrate for Resolution",
+        "b055f6c7": "Find Duplicate Episode Files",
+        "b54ea11e": "Find Duplicate Movie Files"
     },
     "retired": [
         "3cde026f",

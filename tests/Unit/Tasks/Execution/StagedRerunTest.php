@@ -9,6 +9,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Tasks\Execution\EditDryRunOptions;
 use App\Tasks\Execution\StagedRerun;
+use App\Tasks\Execution\TaskFirstScanGate;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
@@ -48,6 +49,9 @@ final class StagedRerunTest extends TestCase
 
     /** @var array<int, true> */
     private array $beingAccepted = [];
+
+    /** @var list<array{id: int, name: string}> The libraries whose first scan has not finished, as the first-scan gate reads them. */
+    private array $firstScanPending = [];
 
     public function testTheFormOpensOnTheStagingRunsOptionsAndTheOriginals(): void
     {
@@ -111,6 +115,30 @@ final class StagedRerunTest extends TestCase
         self::assertSame([[4]], $this->rejected);
         self::assertSame([], $this->launches[0][TaskJob::REPLACES_STAGED_OPTION]);
         self::assertSame(['version' => 1, 'entries' => []], $this->launches[0]['plan']);
+    }
+
+    /**
+     * A launch that first asks the first-scan question starts nothing, so a stopped split keeps its
+     * row until the person answers Run Anyway, which then puts its original back and runs it.
+     * Before, the row was rejected for the question, and Run Anyway found no row to run again.
+     */
+    public function testAStoppedSplitKeepsItsRowWhileTheFirstScanQuestionWaits(): void
+    {
+        $this->firstScanPending = [['id' => 1, 'name' => 'TV']];
+        $stopped = $this->row(4, SplitMultiEpisodeFile::class, '/tv/Show S01E01-E02.mkv', StagedOutputRepository::INSTALL_UNFINISHED);
+        $rerun = $this->rerun([$stopped]);
+
+        $asked = self::assertSucceeded($rerun->launch([4], []));
+
+        self::assertSame([], $this->rejected, 'Nothing is rejected while the question waits.');
+        self::assertSame(0, self::at($asked, 'job_id'));
+        self::assertIsArray(self::at($asked, 'first_scan_notice'));
+        self::assertSame([], $this->launches);
+
+        self::assertSucceeded($rerun->launch([4], [], firstScanAcknowledged: true));
+
+        self::assertSame([[4]], $this->rejected);
+        self::assertCount(1, $this->launches);
     }
 
     public function testAnOriginalThatCannotComeBackStartsNoRun(): void
@@ -206,7 +234,10 @@ final class StagedRerunTest extends TestCase
             array_intersect_key($this->libraryFiles, array_flip(array_filter($paths, is_string(...)))),
         ));
 
-        return new StagedRerun($staged, $decisions, $jobs, new TaskRegistry(), $handler, $files, self::createStub(EditDryRunOptions::class), self::createStub(ResultHandler::class));
+        $gate = self::createStub(TaskFirstScanGate::class);
+        $gate->method('pendingLibraries')->willReturnCallback(fn(): array => $this->firstScanPending);
+
+        return new StagedRerun($staged, $decisions, $jobs, new TaskRegistry(), $handler, $files, self::createStub(EditDryRunOptions::class), self::createStub(ResultHandler::class), $gate);
     }
 
     /** The value at `$path` inside `$value`, asserting that each step on the way is an array. */
