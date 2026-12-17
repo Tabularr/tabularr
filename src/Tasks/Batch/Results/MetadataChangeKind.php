@@ -52,6 +52,9 @@ enum MetadataChangeKind: string
     /** Titles or summaries of the file's series were unlocked on a media server. */
     case MediaServerFieldsUnlocked = 'media_server_fields_unlocked';
 
+    /** The checksum of the file's bytes was recorded, with its size and modified time. */
+    case ChecksumRecorded = 'checksum_recorded';
+
     /**
      * Human wording for the file-history modal, such as "Tag added". The detail on the
      * {@see MetadataChangeFact} supplies the specific value.
@@ -68,6 +71,7 @@ enum MetadataChangeKind: string
             self::MediaManagerTitleAdded => 'Title added to a media manager',
             self::MediaServerFieldsLocked => 'Locked on a media server',
             self::MediaServerFieldsUnlocked => 'Unlocked on a media server',
+            self::ChecksumRecorded => 'Checksum recorded',
         };
     }
 }
