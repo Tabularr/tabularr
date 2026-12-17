@@ -231,7 +231,9 @@ final class TrackEditLaunchNamedFileTest extends TestCase
         $this->launch([$path]);
         file_put_contents($path, str_repeat('more', 4096), FILE_APPEND);
         clearstatcache();
-        touch($path, time() + 5);
+        // The write ended longer ago than the file-use check's hot window, so the scan reads the file
+        // as finished. A time ahead of the clock would count as a copy still arriving.
+        touch($path, time() - 2 * SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS);
 
         $this->scan();
 
