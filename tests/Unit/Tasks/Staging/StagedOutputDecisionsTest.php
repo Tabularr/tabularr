@@ -194,6 +194,32 @@ final class StagedOutputDecisionsTest extends TestCase
         self::assertFileExists($row->sourcePath);
     }
 
+    /**
+     * A staged split that a later run replaced after that run's own install sent the original to
+     * the trash puts nothing back, because those moves are the later run's, and the replaced row
+     * never installed. Before, its Reject brought the original back beside the new parts.
+     */
+    public function testARowAReplacingInstallRetiresLeavesThatInstallsMovesAlone(): void
+    {
+        $row = $this->row(1, 12, 40);
+        $archive = $row->files[1]->finalPath;
+        mkdir(dirname($archive));
+        rename($row->sourcePath, $archive);
+        $repository = self::createStub(StagedOutputRepository::class);
+        $repository->method('keepRejectedOutput')->willReturn(Result::success());
+        $repository->method('dropRejectedOutputWithoutCopies')->willReturn(Result::success());
+        $repository->method('findMany')->willReturn(Result::successWithArray([$row]));
+        $repository->method('idsBeingAccepted')->willReturn(Result::successWithArray([]));
+        $repository->method('delete')->willReturn(Result::successWithInt(1));
+
+        $result = $this->decisions($repository)->reject([1], false, replaced: true);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileDoesNotExist($row->sourcePath, 'The original stays in the trash the later install sent it to.');
+        self::assertFileExists($archive);
+        self::assertFileDoesNotExist($row->files[0]->tempPath);
+    }
+
     public function testRejectWithSkipOnLaterRunsRemembersTheRejection(): void
     {
         $repository = $this->createMock(StagedOutputRepository::class);

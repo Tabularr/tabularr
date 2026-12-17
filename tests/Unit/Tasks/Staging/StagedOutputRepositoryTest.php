@@ -188,6 +188,18 @@ final class StagedOutputRepositoryTest extends TestCase
         self::assertSame([PathNormalizer::onDiskKey('/tv/A/.tmp/a1.mkv') => true], $held->getValue());
     }
 
+    /** The row of one task for one file is found by the two, and another task's row is not. */
+    public function testTheRowOfATaskForAFileIsFoundByTheTwo(): void
+    {
+        $repository = $this->repository();
+        $split = $this->stageOne($repository, TaskKeys::of(SplitMultiEpisodeFile::class), 40)->getValue();
+        $this->stageOne($repository, TaskKeys::of(ConvertToMkv::class), 41);
+
+        self::assertSame($split, $repository->findWaitingFor(TaskKeys::of(SplitMultiEpisodeFile::class), 40)->getValue()?->id);
+        self::assertNull($repository->findWaitingFor(TaskKeys::of(SplitMultiEpisodeFile::class), 41)->getValue());
+        self::assertNull($repository->findWaitingFor(TaskKeys::of(ConvertToMkv::class), 40)->getValue());
+    }
+
     public function testRowsAreFoundByIdAndADeletedRowIsGone(): void
     {
         $repository = $this->repository();
