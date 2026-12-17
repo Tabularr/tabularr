@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tools\Provisioning;
 
 /**
- * The two sets of Tesseract language models Settings, Media Tools installs, each behind a button
+ * The two sets of Tesseract language models Settings → Media Tools installs, each behind a button
  * of its own: English, which the Tesseract button installs, and every other language Tabularr
  * reads picture subtitles in, which the Other Subtitle Languages button installs.
  *
@@ -18,7 +18,7 @@ enum OcrModelSet: string
     case English = 'tesseract';
     case OtherLanguages = 'tesseract-languages';
 
-    /** The name of the set's row and button on Settings, Media Tools. */
+    /** The name of the set's row and button on Settings → Media Tools. */
     public function label(): string
     {
         return match ($this) {

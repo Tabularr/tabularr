@@ -163,7 +163,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertTrue($outcome->isSkipped());
         self::assertSame('Every undetermined subtitle track is a picture subtitle Tabularr cannot read', $outcome->report?->summary);
         self::assertSame([
-            'Subtitle 4 is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on Settings, Media Tools, so it stays undetermined.',
+            'Subtitle 4 is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on Settings → Media Tools, so it stays undetermined.',
             'To choose a language, select the video and open Edit Tracks.',
         ], self::lines($outcome));
         self::assertSame([], $this->mkvLanguages);

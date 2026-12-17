@@ -9,7 +9,7 @@ namespace App\Tools\Provisioning;
  *
  * A model counts as installed while its file is there at the size the catalog pins, because the
  * installer moves a model into place only after its SHA-256 matched, and a file of another size
- * is one something else changed. Settings, Media Tools and the tasks that read picture subtitles
+ * is one something else changed. Settings → Media Tools and the tasks that read picture subtitles
  * ask the same question here, so a page that says a language is ready and a task that reads it
  * cannot disagree.
  */

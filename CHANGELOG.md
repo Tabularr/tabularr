@@ -73,7 +73,7 @@ All notable changes to this project are documented here. The format follows
   because one to three cues in a hundred still need a correction, and Open in Edit Subtitles on its
   row corrects it in the Edit step before you accept it. The text has no italics, and a DVB track of
   a TV recording is left with its reason.
-- **Settings — Tesseract and its language models are on Settings, Media Tools.** Install beside
+- **Settings — Tesseract and its language models are on Settings → Media Tools.** Install beside
   Tesseract downloads its English model, and Install beside Other Subtitle Languages downloads the
   models of the other nine languages, each at a pinned version whose checksum Tabularr checks. The
   Debian and RPM packages recommend Tesseract, the Arch package lists it as optional, and the

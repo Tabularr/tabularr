@@ -1180,6 +1180,11 @@
             "page": "Settings.Tools",
             "description": "MKV track flags, titles, and languages are edited in place without remuxing."
         },
+        "tools.tesseract_path": {
+            "label": "Tesseract",
+            "page": "Settings.Tools",
+            "description": "Picture subtitles, such as those of a Blu-ray, are read as text."
+        },
         "transcode_dir": {
             "label": "Transcode Folder",
             "page": "Settings.MediaTable",
@@ -1744,13 +1749,18 @@
         },
         "34c8eda0": {
             "label": "Install External Tools",
-            "description": "A pinned FFmpeg, MediaInfo, MKVToolNix, or dovi_tool build is downloaded from its official source and installed in Tabularr's data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool on every system.",
+            "description": "A pinned FFmpeg, MediaInfo, MKVToolNix, or dovi_tool build, or a set of Tesseract language models, is downloaded from its official source and installed in Tabularr's data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool and the Tesseract models on every system.",
             "icon": "fa-screwdriver-wrench"
         },
         "364c2758": {
             "label": "Edit Subtitle Files",
             "description": "Subtitle files are written with the cues edited in Edit Subtitles, and the originals are copied to the trash.",
             "icon": "fa-pen"
+        },
+        "38fe7369": {
+            "label": "Convert Embedded Picture Subtitles to SRT Files",
+            "description": "The PGS and VobSub subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.",
+            "icon": "fa-closed-captioning"
         },
         "397a792f": {
             "label": "Restore File Version",
@@ -3663,6 +3673,7 @@
         "Import Template",
         "Import from File",
         "Insert Cue",
+        "Install",
         "Install Everything Missing",
         "Join into One File",
         "Jump Down",

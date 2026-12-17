@@ -69,6 +69,7 @@ final class TaskOutputPreviewInventoryTest extends TestCase
         'RemoveDolbyVisionLayer'       => 'replacement',
         'ConvertVttToSrt'              => 'subtitle-copies',
         'CopyFiles'                    => 'added',
+        'ConvertEmbeddedPictureSubtitlesToSrtFiles' => 'added',
         'CoverBurnedInSubtitles'       => 'replacement',
         'EditTracks'                   => 'in-place',
         'EmbedCoverArtInMusicFiles'    => 'replacement',

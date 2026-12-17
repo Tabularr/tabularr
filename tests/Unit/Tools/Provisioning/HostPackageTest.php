@@ -76,7 +76,7 @@ final class HostPackageTest extends TestCase
     /**
      * Debian, Ubuntu, and openSUSE package Tesseract as tesseract-ocr, and Fedora, the EL family,
      * Arch, and Homebrew as tesseract, which each distribution's package index names. The .deb
-     * recommends it, and Settings, Media Tools names the command that installs it.
+     * recommends it, and Settings → Media Tools names the command that installs it.
      */
     public function testTesseractIsNamedAsEachDistributionNamesIt(): void
     {

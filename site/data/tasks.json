@@ -21684,7 +21684,7 @@
                 },
                 {
                     "reason": "Every undetermined subtitle track is a picture subtitle Tabularr cannot read",
-                    "when": "Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a DVB track, a VobSub track of a file other than MKV, or a PGS or VobSub track while Tesseract or its models are not installed on Settings, Media Tools. Edit Tracks sets its language by hand."
+                    "when": "Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a DVB track, a VobSub track of a file other than MKV, or a PGS or VobSub track while Tesseract or its models are not installed on Settings → Media Tools. Edit Tracks sets its language by hand."
                 },
                 {
                     "reason": "Tabularr is not sure of the language of any undetermined subtitle track",

@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
+use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TempPathProvider;
 
@@ -47,7 +48,7 @@ final class TesseractReader
     public function read(array $cues, string $language, string $modelFolder, ?callable $onRead = null): Result
     {
         $folder = $this->tempPaths->getProcessTempDir() . DIRECTORY_SEPARATOR . 'ocr-' . bin2hex(random_bytes(6));
-        if (!@mkdir($folder, 0o700, true) && !is_dir($folder)) {
+        if (!@mkdir(WindowsLongPath::forPhp($folder), 0o700, true) && !is_dir(WindowsLongPath::forPhp($folder))) {
             return Result::fileSystemFailure('Could not create a folder for the pictures of the cues.')->withCategory(LogCategory::forClass(self::class));
         }
         $texts = [];
@@ -63,10 +64,10 @@ final class TesseractReader
                 }
             }
         } finally {
-            foreach (glob($folder . DIRECTORY_SEPARATOR . '*') ?: [] as $file) {
-                @unlink($file);
+            foreach (glob(WindowsLongPath::forPhp($folder) . DIRECTORY_SEPARATOR . '*') ?: [] as $file) {
+                @unlink(WindowsLongPath::forPhp($file));
             }
-            @rmdir($folder);
+            @rmdir(WindowsLongPath::forPhp($folder));
         }
 
         return Result::successWithArray($texts, 'Read ' . count($texts) . ' cues with Tesseract.', LogLevel::Debug)
@@ -82,13 +83,13 @@ final class TesseractReader
         $pictures = [];
         foreach ($batch as $index => $cue) {
             $path = $folder . DIRECTORY_SEPARATOR . sprintf('%03d.pgm', $index);
-            if (@file_put_contents($path, $cue->pgm()) === false) {
+            if (@file_put_contents(WindowsLongPath::forPhp($path), $cue->pgm()) === false) {
                 return Result::fileSystemFailure('Could not write the picture of a cue for Tesseract.')->withCategory(LogCategory::forClass(self::class));
             }
             $pictures[] = $path;
         }
         $list = $folder . DIRECTORY_SEPARATOR . 'cues.txt';
-        if (@file_put_contents($list, implode("\n", $pictures) . "\n") === false) {
+        if (@file_put_contents(WindowsLongPath::forPhp($list), implode("\n", $pictures) . "\n") === false) {
             return Result::fileSystemFailure('Could not write the list of pictures for Tesseract.')->withCategory(LogCategory::forClass(self::class));
         }
         $command = $this->toolPaths->commandLine(ExternalTool::Tesseract)
@@ -97,7 +98,7 @@ final class TesseractReader
         $output = $this->commandRunner->stdout();
         $this->commandRunner->clearOutput();
         foreach ($pictures as $path) {
-            @unlink($path);
+            @unlink(WindowsLongPath::forPhp($path));
         }
         if ($ran->isFailure()) {
             return Result::commandFailure('Tesseract could not read the cues')->withCause($ran)->withCategory(LogCategory::forClass(self::class));

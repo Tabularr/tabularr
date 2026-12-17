@@ -18,7 +18,7 @@ Reach for it when a video's only subtitles are pictures of text, the PGS tracks 
 
 A PGS or VobSub track holds each line of a subtitle as a picture, and a player draws the picture over the video. Tabularr reads the text in each picture with Tesseract, an open source text reader, which reads each language with a model of that language. Tesseract misreads some letters, so the task repairs the mistakes it makes most often, such as a capital I read as `l` or `|` and a music note read as another sign, and every SRT file it writes waits in [Staged Files](/manual/tasks/staged-files) for you to read before it takes its place.
 
-Measured on real English Blu-ray subtitles, one to three cues in a hundred still need a correction after the repairs, which is 7 to 18 cues of an episode of 600 cues. Most are a short cue read as other signs, a letter of a name read as another, or a small word read in capitals. *Open in Edit Subtitles* on the Staged Files row opens the file in the *Edit* step of Edit Subtitles, where you correct those cues before you accept it.
+Measured on real English Blu-ray subtitles, one to three cues in a hundred still need a correction after the repairs, which is 7 to 18 cues of an episode of 600 cues. Most are a short cue read as other signs, a letter of a name read as another, or a small word read in capitals. *Open in Edit Subtitles* on the *Staged Files* row opens the file in the *Edit* step of [Edit Subtitles](/manual/media-table/edit-subtitles), where you correct those cues before you accept it.
 
 ## How it works
 
@@ -29,13 +29,13 @@ Measured on real English Blu-ray subtitles, one to three cues in a hundred still
 3. It leaves a track it cannot read with a line that says why: a DVB track, a VobSub track of a file other than Matroska, a track tagged undetermined, a language Tabularr has no model of, a language whose model is not installed, or a track whose SRT file would take the name of a subtitle file already beside the video.
 4. It extracts each track it reads and draws every cue of it on black, which is how Tesseract reads subtitles best.
 5. It reads every cue with Tesseract and the model of the track's language, repairs the text, and leaves out a cue in which Tesseract read no text, which the task monitor counts.
-6. It writes the cues as an SRT file named after the video, the language, and the track's kind, such as `Movie (2020).en.srt` or `Movie (2020).en.forced.srt`, and holds it in Staged Files, whatever *Finished Output* says.
+6. It writes the cues as an SRT file named after the video, the language, and the track's kind, such as `Movie (2020).en.srt` or `Movie (2020).en.forced.srt`, and holds it in *Staged Files*, whatever *Finished Output* says.
 
 The task monitor's line says "Read 1 picture subtitle track as text", with a line for each SRT file and how many cues it holds.
 
 ### Undo
 
-Every SRT file waits in Staged Files, and nothing beside the video changes until you accept it. *Reject* deletes the waiting file. After you accept it, the SRT file is a subtitle file of its own, which you delete or move to the trash as any other.
+Every SRT file waits in *Staged Files*, and nothing beside the video changes until you accept it. *Reject* deletes the waiting file. After you accept it, the SRT file is a subtitle file of its own, which you delete or move to the trash as any other.
 
 ## What it needs
 
@@ -61,17 +61,17 @@ A track tagged undetermined is left, because Tabularr does not know which model 
 
 <!-- task:overrides 38fe7369 -->
 
-*Finished Output* does not change what this task does: every SRT file waits in Staged Files, because a reading nobody checked would take the place of a subtitle with mistakes in it.
+*Finished Output* does not change what this task does: every SRT file waits in *Staged Files*, because a reading nobody checked would take the place of a subtitle with mistakes in it.
 
 ## Pitfalls and quirks
 
 ### The text has no italics
 
-Tesseract reports no italics, so a line the picture shows in italics is written as plain text in the SRT file. Edit Subtitles adds italics where you want them.
+Tesseract reports no italics, so a line the picture shows in italics is written as plain text in the SRT file. *Edit Subtitles* adds italics where you want them.
 
 ### Italian, Portuguese, Chinese, Japanese, and Arabic are not read
 
-Tabularr has no model of these languages, so a track in one of them is left with its reason. Tesseract read fewer Italian and Portuguese cues right than French cues, Italian because it reads the word *Io* as *lo*, which is a word too.
+Tabularr has no model of these languages, so a track in one of them is left with its reason. Tesseract read fewer Italian and Portuguese cues right than French cues, Italian because it reads the word `Io` as `lo`, which is a word too.
 
 ### A DVB track is not read
 
@@ -89,8 +89,8 @@ A picture that shows two lines in two places, such as a sign at the top and dial
 
 ### An English Blu-ray film
 
-`Heat (1995).mkv` holds two English PGS tracks, the full subtitles and the forced ones. With the defaults, the run writes `Heat (1995).en.srt` and `Heat (1995).en.forced.srt`, and both wait in Staged Files with "Tesseract read the text from pictures, and one to three cues in a hundred still need a correction, so the SRT file waits for you to check it in Edit Subtitles".
+`Heat (1995).mkv` holds two English PGS tracks, the full subtitles and the forced ones. With the defaults, the run writes `Heat (1995).en.srt` and `Heat (1995).en.forced.srt`, and both wait in *Staged Files* with "Tesseract read the text from pictures, and one to three cues in a hundred still need a correction, so the SRT file waits for you to check it in Edit Subtitles".
 
 ### A Spanish track without its model
 
-The same film's Spanish PGS track is left with "Subtitle 5 is in Spanish, whose model is not installed. Press Install beside Other Subtitle Languages on Settings, Media Tools."
+The same film's Spanish PGS track is left with "Subtitle 5 is in Spanish, whose model is not installed. Press Install beside Other Subtitle Languages on Settings → Media Tools."

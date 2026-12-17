@@ -414,6 +414,7 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/settings-managed-tools.php' => [
             ['hx-target=#managed-tools-status', 'outerHTML'],
             ['hx-target=#managed-tools-status', 'outerHTML'],
+            ['hx-target=#managed-tools-status', 'outerHTML'],
         ],
         'partials/settings/backups/library-list-export-modal.php' => [
             ['id=library-list-export-form', 'outerHTML'],

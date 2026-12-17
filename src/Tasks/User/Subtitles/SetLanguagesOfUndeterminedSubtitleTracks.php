@@ -139,7 +139,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     #[SkipReason(when: 'Every subtitle track of the video carries a language, or the video has no subtitle track.')]
     private const string NO_UNDETERMINED = 'No subtitle track is undetermined';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a DVB track, a VobSub track of a file other than MKV, or a PGS or VobSub track while Tesseract or its models are not installed on Settings, Media Tools. Edit Tracks sets its language by hand.', blocked: true)]
+    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a DVB track, a VobSub track of a file other than MKV, or a PGS or VobSub track while Tesseract or its models are not installed on Settings → Media Tools. Edit Tracks sets its language by hand.', blocked: true)]
     private const string ONLY_PICTURES = 'Every undetermined subtitle track is a picture subtitle Tabularr cannot read';
 
     #[SkipReason(when: 'Tabularr is not sure of the language of any undetermined text track, because each is too short, holds two languages, reads alike in two close languages, or holds too few words of a language it knows. The lines below the result name each track and why, and Edit Tracks sets the language by hand.', blocked: true)]
@@ -227,7 +227,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
             }
             $format = self::pictureFormat($picture);
             $notes[] = match (true) {
-                $this->isReadable($taskRunFile, $picture) => self::trackName($picture) . ' is a picture subtitle (' . $format . '), whose language Tabularr reads once Tesseract and its English model are installed on Settings, Media Tools, so it stays undetermined.',
+                $this->isReadable($taskRunFile, $picture) => self::trackName($picture) . ' is a picture subtitle (' . $format . '), whose language Tabularr reads once Tesseract and its English model are installed on Settings → Media Tools, so it stays undetermined.',
                 $format === 'VobSub' => self::trackName($picture) . ' is a picture subtitle (VobSub), which Tabularr reads only from an MKV file, so it stays undetermined.',
                 $format === 'DVB' => self::trackName($picture) . ' is a picture subtitle (DVB), which Tabularr does not read, so it stays undetermined.',
                 default => self::trackName($picture) . ' is a picture subtitle (' . $format . '), which has no text to read, so it stays undetermined.',

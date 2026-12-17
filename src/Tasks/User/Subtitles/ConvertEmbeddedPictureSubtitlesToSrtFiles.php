@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -94,11 +95,13 @@ use App\Tools\Provisioning\OcrModelSet;
     ]),
     description     : 'The PGS and VobSub subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.',
     changeVerb      : 'converted',
-    icon            : 'fa-file-lines',
+    icon            : 'fa-closed-captioning',
     category        : 'subtitles',
     defaults        : [
         'include_extensions' => self::DEFAULT_INCLUDE_EXTS,
         'languages'          => self::DEFAULT_LANGUAGES,
+        // Every SRT file waits for a person whatever the run says, and Settings → Tasks says so.
+        FinishedOutput::OPTION => 'always-wait',
     ],
     optionsSchema   : [
         [
@@ -303,7 +306,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
             }
             if (!$this->models->isInstalled($model)) {
                 $button = $this->modelCatalog->setOf($model->code) === OcrModelSet::English ? 'Tesseract' : 'Other Subtitle Languages';
-                $notes[] = $name . ' is in ' . $model->language . ', whose model is not installed. Press Install beside ' . $button . ' on Settings, Media Tools.';
+                $notes[] = $name . ' is in ' . $model->language . ', whose model is not installed. Press Install beside ' . $button . ' on Settings → Media Tools.';
                 continue;
             }
             $suffix = '.' . $code . ($track->isHearingImpaired() ? '.sdh' : '') . ($track->isForced() ? '.forced' : '');

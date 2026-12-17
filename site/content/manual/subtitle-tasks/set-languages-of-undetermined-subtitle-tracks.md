@@ -89,6 +89,6 @@ The text tells a language, not a region, so a track in Brazilian Portuguese is t
 |---|---|---|
 | Subtitle 1, SRT | English dialogue | Tagged English |
 | Subtitle 2, SRT | 8 lines of French signs | Keeps `und`, with "Subtitle 2: Tabularr is not sure which language the text is in, because there is too little text to tell. It reads most like French." |
-| Subtitle 3, PGS | English pictures | Tagged English, when Tesseract and its English model are installed. Without them it keeps `und`, with "Subtitle 3 is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on Settings, Media Tools, so it stays undetermined." |
+| Subtitle 3, PGS | English pictures | Tagged English, when Tesseract and its English model are installed. Without them it keeps `und`, with "Subtitle 3 is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on Settings → Media Tools, so it stays undetermined." |
 
 The task monitor's line says "Set the language of 2 subtitle tracks", or "Set the language of 1 subtitle track" without Tesseract.

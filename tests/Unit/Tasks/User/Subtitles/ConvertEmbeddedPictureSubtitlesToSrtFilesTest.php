@@ -131,7 +131,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
 
         self::assertTrue($outcome->isSkipped());
         self::assertSame('No picture subtitle track of the video can be converted', $outcome->report?->summary);
-        self::assertSame(['Subtitle 3 is in Spanish, whose model is not installed. Press Install beside Other Subtitle Languages on Settings, Media Tools.'], self::lines($outcome));
+        self::assertSame(['Subtitle 3 is in Spanish, whose model is not installed. Press Install beside Other Subtitle Languages on Settings → Media Tools.'], self::lines($outcome));
         self::assertSame([], $this->reads);
     }
 
