@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Batch\Processors;
+
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\FileUse\FileUseCause;
+use App\Tasks\Batch\Processors\ReportUnitTracker;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileUseCheckReport;
+use App\Tasks\Execution\History\JobReportUnitRepository;
+use App\Tasks\Execution\History\OutcomeTally;
+use App\Tasks\Execution\History\ReportUnitState;
+use App\Tasks\Execution\History\TaskMonitorTab;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * A title whose files a run deferred says on its row what holds it, which the report of its first
+ * deferred file tells, unless the task gave the title a report of its own.
+ */
+#[CoversClass(ReportUnitTracker::class)]
+final class ReportUnitTrackerTest extends TestCase
+{
+    private const string VIDEO = '/media/Movies/Castle in the Sky (1986)/Castle in the Sky (1986).mkv';
+    private const string SUBTITLE = '/media/Movies/Castle in the Sky (1986)/Castle in the Sky (1986).en.srt';
+
+    /** @var list<array{state: ReportUnitState, report: ?string}> */
+    private array $written = [];
+
+    public function testATitleDeferredByACheckNamesTheFileAndWhatTheCheckFound(): void
+    {
+        $tracker = $this->tracker();
+        $tracker->settle(self::SUBTITLE, TaskMonitorTab::Deferred, FileReport::summary('Deferred: modified 90 s ahead of this server\'s clock, so it is taken as still being written (mtime)')
+            ->withCode(FileUseCheckReport::code(FileUseCause::RecentModification)));
+        $tracker->settle(self::VIDEO, TaskMonitorTab::Skipped);
+
+        $report = $this->lastReport();
+        self::assertSame(ReportUnitState::Deferred, $this->last()['state']);
+        self::assertSame('Deferred: Castle in the Sky (1986).en.srt is in use: modified 90 s ahead of this server\'s clock, so it is taken as still being written (mtime)', $report?->summary);
+        self::assertStringStartsWith('Check Modification Time found the file in use.', FileUseCheckReport::tooltip($report));
+    }
+
+    public function testATitleDeferredForAnotherReasonKeepsTheFilesOwnSentence(): void
+    {
+        $tracker = $this->tracker();
+        $tracker->settle(self::VIDEO, TaskMonitorTab::Deferred, FileReport::summary('Deferred: another task is moving the title folder'));
+        $tracker->settle(self::SUBTITLE, TaskMonitorTab::Deferred, FileReport::summary('Deferred: another task is moving the title folder'));
+
+        self::assertSame('Deferred: another task is moving the title folder', $this->lastReport()?->summary);
+    }
+
+    public function testTheTasksOwnReportForTheTitleStands(): void
+    {
+        $tracker = $this->tracker();
+        $tracker->report(self::VIDEO, FileReport::summary('Deferred: the title folder waits for Castle in the Sky (1986).en.srt'));
+        $tracker->settle(self::VIDEO, TaskMonitorTab::Deferred, FileReport::summary('Deferred: recently modified')->withCode(FileUseCheckReport::code(FileUseCause::RecentModification)));
+        $tracker->settle(self::SUBTITLE, TaskMonitorTab::Deferred);
+
+        self::assertSame('Deferred: the title folder waits for Castle in the Sky (1986).en.srt', $this->lastReport()?->summary);
+    }
+
+    public function testATitleThatEndsOtherwiseTakesNoDeferralAsItsReport(): void
+    {
+        $tracker = $this->tracker();
+        $tracker->settle(self::SUBTITLE, TaskMonitorTab::Deferred, FileReport::summary('Deferred: recently modified')->withCode(FileUseCheckReport::code(FileUseCause::RecentModification)));
+        $tracker->settle(self::VIDEO, TaskMonitorTab::Failed);
+
+        self::assertSame(ReportUnitState::Failed, $this->last()['state']);
+        self::assertNull($this->lastReport());
+    }
+
+    private function tracker(): ReportUnitTracker
+    {
+        $repository = $this->createStub(JobReportUnitRepository::class);
+        $repository->method('writeUnit')->willReturnCallback(function (int $jobId, int $unitId, ReportUnitState $state, OutcomeTally $files, ?string $reportJson = null): Result {
+            $this->written[] = ['state' => $state, 'report' => $reportJson];
+
+            return Result::success('Unit written.');
+        });
+        $repository->method('refreshJobCounts')->willReturn(Result::success('Counted.'));
+
+        return new ReportUnitTracker([self::VIDEO => 7, self::SUBTITLE => 7], [7 => '/media/Movies/Castle in the Sky (1986)'], 3, $repository, null, $this->createStub(ResultHandler::class));
+    }
+
+    /** @return array{state: ReportUnitState, report: ?string} */
+    private function last(): array
+    {
+        $last = end($this->written);
+        self::assertIsArray($last, 'The tracker wrote no unit.');
+
+        return $last;
+    }
+
+    private function lastReport(): ?FileReport
+    {
+        $json = $this->last()['report'];
+
+        return $json === null ? null : FileReport::fromJson($json, $problem);
+    }
+}

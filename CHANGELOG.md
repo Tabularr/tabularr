@@ -535,7 +535,8 @@ All notable changes to this project are documented here. The format follows
   files without reading them again.
 - **Tasks — A deferred title says what holds it.** In a task's title list, a title whose folder waits
   for a file in use now names the file and what was found, such as the media server playing it,
-  where it named only the file. The result line of a file or title that Skip Files in Use deferred
+  where it named only the file, and a title whose files a task deferred names the first file that
+  holds it and why, where it showed only how many files were deferred. The result line of a file or title that Skip Files in Use deferred
   names, in its tooltip, the check that found the file in use and that the check is set at
   Settings → Tasks → File Use Checks.
 - **Library — A file on a share whose clock runs ahead waits until its copy ends.** A network share

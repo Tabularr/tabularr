@@ -203,7 +203,10 @@ A file or a title that a check of Skip Files in Use deferred carries the code
 result line gets a tooltip that names the check, as `FileUseCause::checkName()` gives it, and says
 it is set at Settings → Tasks → File Use Checks. The code keeps the cause rather than the sentence,
 so the sentence is written when the row is drawn. A title whose folder waits for a file in use says
-in its own line which file and what the check found, such as the media server that plays it.
+in its own line which file and what the check found, such as the media server that plays it. A
+title that ends deferred with no report of its own from the task takes what held its first deferred
+file, which `ReportUnitTracker` keeps as the run settles each file: the file's name and what the
+check found, with the check's code, or the file's own sentence when no check deferred it.
 
 A `.plexmatch` or NFO file a run wrote opens read only from the row, through
 `WrittenFileReader`. A file beside a library file is the `sidecar_written` event the run recorded,
