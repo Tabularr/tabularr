@@ -24,7 +24,7 @@ The task reads each file again and compares its checksum with the recorded one. 
 
 | Result | What it means |
 |---|---|
-| *Damaged* | The bytes changed, while the size and the modified time are what they were. No program's write does that, so replace the file from a backup or download it again |
+| *Damaged* | The bytes changed, while the size and the modified time are what they were, which a program's write almost never leaves, so replace the file from a backup or download it again |
 | *Changed* | The size or the modified time changed, as a program's write changes them, such as an upgrade by Sonarr or a task of Tabularr. The file is not read |
 | *Intact* | The bytes are the ones recorded |
 
@@ -50,8 +50,6 @@ It changes no file, so a run leaves nothing to undo. It holds nothing in [Staged
 ## What it needs
 
 <!-- task:needs 874df7b5 -->
-
-It needs no tool, because the checksum is worked out by Tabularr itself.
 
 ## Options
 

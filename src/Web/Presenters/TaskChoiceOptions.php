@@ -23,7 +23,7 @@ final class TaskChoiceOptions
      */
     private const array LINES = [
         'audio'       => 'Extract, remove, and repair the audio tracks in video files.',
-        'check'       => 'List video files that fail to decode and subtitles tagged with the wrong language.',
+        'check'       => 'List video files that fail to decode, subtitles tagged with the wrong language, and files whose bytes changed since their checksums were recorded.',
         'connections' => 'Tag titles, set their audio languages, and add lost titles back in your media managers, or ask your connections to rescan them.',
         'convert'     => 'Remux files, change their container, or pull their video into a file of its own.',
         'edit'        => 'Reorder, remove, and retag the tracks inside video files.',

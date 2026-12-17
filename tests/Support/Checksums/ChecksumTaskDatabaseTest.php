@@ -33,6 +33,9 @@ abstract class ChecksumTaskDatabaseTest extends LibraryMutationDatabaseTest
     protected string $dir;
     protected FileChecksumRepository $checksums;
 
+    /** The reader the next task gets, or null for one on a clock that never moves. */
+    protected ?FileChecksumReader $reader = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -65,7 +68,7 @@ abstract class ChecksumTaskDatabaseTest extends LibraryMutationDatabaseTest
             $config,
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
-            new FileChecksumReader(new SettableMonotonicClock()),
+            $this->reader ?? new FileChecksumReader(new SettableMonotonicClock()),
             $this->checksums,
             $runOptions,
             new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC'),

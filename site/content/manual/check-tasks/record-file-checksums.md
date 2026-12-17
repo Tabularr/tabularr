@@ -48,8 +48,6 @@ It changes no file, so a run leaves nothing to undo. It holds nothing in [Staged
 
 <!-- task:needs 1ef99d2f -->
 
-It needs no tool, because the checksum is worked out by Tabularr itself.
-
 ## Options
 
 <!-- task:options 1ef99d2f -->

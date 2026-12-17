@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\User\Check;
 
 use App\Library\Checksums\ChecksumReading;
+use App\Library\Checksums\FileChecksumReader;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Contracts\Task;
 use App\Tasks\User\Check\CheckFilesAgainstChecksums;
 use App\Tasks\User\Check\RecordFileChecksums;
 use Tests\Support\Checksums\ChecksumTaskDatabaseTest;
+use Tests\Support\Clock\SettableMonotonicClock;
 
 /**
  * Check Files Against Checksums lists a file whose bytes changed while its size and modified
@@ -60,8 +62,17 @@ final class CheckFilesAgainstChecksumsTest extends ChecksumTaskDatabaseTest
         $this->recorded(10, $path);
         file_put_contents($path, str_repeat('upgrade', 1000));
         touch($path, 1_700_000_900);
+        // Under a speed limit every read waits for its first piece, so a wait is a read.
+        $waits = 0;
+        $clock = new SettableMonotonicClock();
+        $this->reader = new FileChecksumReader($clock, static function (int $microseconds) use ($clock, &$waits): void {
+            $waits++;
+            $clock->advance($microseconds / 1_000_000);
+        });
 
-        $outcome = self::outcome($this->task(CheckFilesAgainstChecksums::class)->processItem($this->runFile($path, 10)));
+        $outcome = self::outcome($this->task(CheckFilesAgainstChecksums::class, [CheckFilesAgainstChecksums::OPTION_SPEED_LIMIT => 1])->processItem($this->runFile($path, 10)));
+
+        self::assertSame(0, $waits, 'the size and time tell the change apart, so the file is not read');
 
         self::assertFalse($outcome->matched);
         self::assertSame(ItemResolution::Evaluated, $outcome->resolution);

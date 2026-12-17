@@ -68,7 +68,8 @@ All notable changes to this project are documented here. The format follows
   word.** Record File Checksums reads every byte of each video, audio, disc, and subtitle file and
   records its checksum with its size and modified time. Check Files Against Checksums reads each file
   again and lists it as Damaged when its bytes changed while its size and modified time stayed the
-  same, which a failing disk, a bad cable, or faulty memory does and no program's write does. A file
+  same, which a failing disk, a bad cable, or faulty memory does and a program's write almost never
+  does. A file
   a program changed, such as an upgrade by Sonarr or a task of Tabularr, is listed as Changed
   without being read, and its row offers Record File Checksums to record it again. A renamed or
   moved file keeps its checksum. Read Speed Limit leaves a player its share of the disk, and Check
