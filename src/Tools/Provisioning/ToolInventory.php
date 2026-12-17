@@ -116,7 +116,7 @@ final class ToolInventory
             package: $package,
             installedVersion: $installedVersion,
             availableVersion: $download->version,
-            downloadBytes: $download->bytes,
+            downloadBytes: $download->totalBytes(),
             resolvedPath: $resolved,
             missingTools: $missing,
             runsManagedCopy: $resolved !== null && $managed,
