@@ -103,8 +103,7 @@ class ItemsAdjustment
                 return self::refusal($item['label'] . ' stays where it is and stays kept, so choose the other ' . $declared->text('items') . '.');
             }
         }
-        $asTheTaskLeftThem = array_map(static fn(array $item): array => ['id' => $item['id'], 'kept' => $item['kept']], $items);
-        if ($chosen === $asTheTaskLeftThem) {
+        if (self::keptIds($chosen) === self::keptIds($items)) {
             return self::refusal('These are the ' . $declared->text('items') . ' the output already has, so nothing runs again.');
         }
 
@@ -180,6 +179,25 @@ class ItemsAdjustment
         }
 
         return $items;
+    }
+
+    /**
+     * The IDs of the kept items in their order, which is all that makes the output, so a left-out
+     * item's place in the list counts for nothing.
+     *
+     * @param list<array{id: string, kept: bool}> $items
+     * @return list<string>
+     */
+    private static function keptIds(array $items): array
+    {
+        $ids = [];
+        foreach ($items as $item) {
+            if ($item['kept']) {
+                $ids[] = $item['id'];
+            }
+        }
+
+        return $ids;
     }
 
     /** The Finished Output Apply's choice runs with. */

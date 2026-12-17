@@ -2578,6 +2578,9 @@
         "choose-episodes": {
             "label": "Choose Episodes"
         },
+        "choose-items": {
+            "label": "Keep Tracks and Choose Parts"
+        },
         "column-preset-builder": {
             "label": "Column Preset Builder"
         },
@@ -3541,6 +3544,7 @@
         "Keep Names",
         "Keep New Name",
         "Keep Running",
+        "Keep This {}",
         "Keep the original and remove the output",
         "Later",
         "Later by one step",
@@ -4086,6 +4090,8 @@
         "Open tag settings in Radarr"
     ],
     "built_names": [
+        "Keep This Track",
+        "Keep This Part",
         "Play Around the Cut",
         "Add Cut",
         "Remove Cut",

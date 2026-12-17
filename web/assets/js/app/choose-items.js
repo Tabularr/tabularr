@@ -14,7 +14,7 @@ import {registerActions} from "app/actions";
 import {escapeHtml, nameHtml} from "app/core";
 import {iconHtml} from "app/icons";
 import {requestJson} from "app/json-request";
-import {modalCloseHtml, modalTitleHtml} from "app/modal-chrome";
+import {modalCloseHtml, modalHelpHtml, modalTitleHtml} from "app/modal-chrome";
 import {closeModal, openModal, wireModalBackdropClose} from "app/settings-editor-core";
 import {toast} from "app/toast";
 
@@ -42,7 +42,7 @@ function modal() {
     root.hidden = true;
     root.innerHTML = `<div class="modal-content modal-size--md cia" role="dialog" aria-modal="true" aria-labelledby="choose-items-title">
         <div class="modal-header"><div class="modal-header__main" data-cia-title></div>
-            <div class="modal-header__actions">${modalCloseHtml({action: "items.close"})}</div></div>
+            <div class="modal-header__actions">${modalHelpHtml("choose-items")}${modalCloseHtml({action: "items.close"})}</div></div>
         <div class="modal-body modal-body--scrollable" data-cia-body></div>
         <div class="modal-footer" data-cia-footer></div>
     </div>`;
@@ -78,8 +78,9 @@ function rememberedThen() {
  */
 function unchanged() {
     const data = dialog.data;
-    return data !== null && dialog.items.length === data.items.length
-        && dialog.items.every((item, index) => item.id === data.items[index].id && item.kept === data.items[index].kept);
+    // Only the kept items and their order make the output, so moving a left-out item changes nothing.
+    const kept = (/** @type {ChosenItem[]} */ items) => items.filter((item) => item.kept).map((item) => item.id).join("\n");
+    return data !== null && kept(dialog.items) === kept(data.items);
 }
 
 /**
@@ -120,7 +121,7 @@ function draw() {
             + arrows + "</li>";
     }).join("");
     body.innerHTML = `<p class="tla-file">${nameHtml(data.file_name)}</p>`
-        + `<p class="cia-lead">Each checked ${escapeHtml(data.item)} is kept${data.orders ? ", in the order of this list" : ""}. ${escapeHtml(data.task_label)} runs again on the original with your choice.</p>`
+        + `<p class="cia-lead">Each checked ${escapeHtml(data.item)} is kept${data.orders ? ", in the order of this list" : ""}. ${escapeHtml(data.task_label)} runs again with your choice.</p>`
         + `<ul class="cia-list">${rows}</ul>`;
     const then = rememberedThen();
     const reason = unchanged() ? `Change a ${data.item} to run ${data.task_label} again.`

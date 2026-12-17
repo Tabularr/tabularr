@@ -18,6 +18,8 @@ covers:
   - src/Tasks/Execution/Models/MasterOptions.php
   - src/Config/Cli/FinishedOutput.php
   - src/Tasks/Execution/StagedRerun.php
+  - src/Tasks/Execution/ItemsAdjustment.php
+  - web/assets/js/app/choose-items.js
   - page:Staged
   - page:Tasks
   - page:Settings.Tasks
@@ -30,6 +32,7 @@ covers:
   - task:5819ec84
 help:
   - page:Staged
+  - dialog:choose-items#adjust-a-tasks-output
 buttons:
   - Changes
   - Outputs

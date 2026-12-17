@@ -59,7 +59,7 @@ describe('Choose Items', () => {
         await openStagedItems('4');
 
         expect(root().querySelector('.cia-lead').textContent)
-            .toBe('Each checked track is kept. Remove Audio in Other Languages runs again on the original with your choice.');
+            .toBe('Each checked track is kept. Remove Audio in Other Languages runs again with your choice.');
         expect(box('French, Track 3, AAC').checked).toBe(false);
         expect(status()).toBe('Change a track to run Remove Audio in Other Languages again.');
         expect(applyButton().disabled).toBe(true);
@@ -95,6 +95,15 @@ describe('Choose Items', () => {
         expect(box('German, Track 4, AAC').checked).toBe(true);
         expect(document.activeElement).toBe(box('German, Track 4, AAC'));
         expect(applyButton().disabled).toBe(false);
+    });
+
+    it('counts moving a left-out part as no change, because it is not in the join', async () => {
+        serve(PARTS);
+        await openStagedItems('5');
+        root().querySelector('[aria-label="Move Film pt3.mkv up"]').click();
+
+        expect(status()).toBe('Change a part to run Join Video Parts again.');
+        expect(applyButton().disabled).toBe(true);
     });
 
     it('moves a part, never past the fixed first part, and sends the parts in the new order', async () => {

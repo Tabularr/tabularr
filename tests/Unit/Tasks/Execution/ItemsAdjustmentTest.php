@@ -115,6 +115,16 @@ final class ItemsAdjustmentTest extends TestCase
         self::assertSame('These are the parts the output already has, so nothing runs again.', $result->getMessage());
     }
 
+    /** A left-out part's place in the list makes no join of its own. */
+    public function testMovingALeftOutItemIsNoChange(): void
+    {
+        $result = $this->adjustment($this->row(JoinVideoParts::class, self::PARTS))
+            ->applyStaged(4, [['id' => 'part:1', 'kept' => true], ['id' => 'part:3', 'kept' => false], ['id' => 'part:2', 'kept' => true]], TimelineAdjustment::THEN_WAIT);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('These are the parts the output already has, so nothing runs again.', $result->getMessage());
+    }
+
     public function testAFixedItemThatMovesOrIsLeftOutIsRefused(): void
     {
         $adjustment = $this->adjustment($this->row(JoinVideoParts::class, self::PARTS));
