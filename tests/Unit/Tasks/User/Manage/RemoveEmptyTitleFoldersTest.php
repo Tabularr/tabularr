@@ -15,7 +15,6 @@ use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Progress\NullBatchProgressListener;
-use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\User\Manage\RemoveEmptyTitleFolders;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;

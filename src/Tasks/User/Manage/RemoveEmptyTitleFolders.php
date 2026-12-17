@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Tasks\User\Manage;
 
 use App\Config\Config;
-use App\Connections\Registry\ConnectionRunWatch;
 use App\Config\Model\MediaKind;
-use App\Config\SettingsRegistry;
 use App\Config\Registry\LibraryRegistry;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FilesystemLink;
 use App\Core\Files\FolderListing;
 use App\Core\Files\PhpErrorMessage;
