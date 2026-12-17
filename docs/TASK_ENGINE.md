@@ -790,7 +790,7 @@ opens it the same way, in place of Run for Real, and a second press, such as one
 is refused with a sentence, after which that tab's footer is drawn again and offers the real run.
 
 A finished dry run can also run for real on the files it found alone, which the footer offers as
-"Run for Real on 5 Files" beside Run for Real on Every File. `runForReal($jobId, true)` asks
+"Run for Real on 5 Files" beside Run for Real. `runForReal($jobId, true)` asks
 `DryRunFoundFiles::filesFor()` for the dry run's files that would change, that failed, or that
 were deferred, read from `job_listed_files` by `TaskFileHistoryRepository::foundFilesOfDryRun()`,
 which takes the whole unit of a unit run and leaves out what a person unchecked. The real run gets
