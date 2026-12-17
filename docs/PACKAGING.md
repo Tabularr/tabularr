@@ -10,6 +10,10 @@ covers:
   - deploy/macos/frankenphp-build.json
   - deploy/macos/check-runtime.php
   - deploy/macos/pin-runtime.py
+  - .github/workflows/runtimes.yml
+  - .github/ci/runtime-build.sh
+  - .github/ci/runtime-checks.sh
+  - tools/runtime-reach.php
   - deploy/notices/runtime-sources.json
   - deploy/notices/runtime-sources.py
   - deploy/check-frankenphp-pin.php
@@ -550,6 +554,32 @@ recipe, and the scripts.
 A changed runtime gives an ad-hoc server bundle a new signature, so macOS asks again for the folders
 allowed to a Tabularr that carries no Developer ID, such as a Mac app built without it. `MacosPayloadTest`
 holds the SHA-256 for that reason, and `pin-runtime.py` moves it.
+
+### The GitHub build of the macOS and arm64 runtimes
+
+The project has no Mac and no arm64 machine of its own, so GitHub's runners build the three files that
+need one, from the public repository: `.github/workflows/runtimes.yml`. Its Linux job runs
+`deploy/linux/build-frankenphp.sh` on `ubuntu-24.04-arm` and writes the aarch64 runtime with its sources
+tar. Its macOS job runs on `macos-26`, an Apple silicon runner, and builds the window and the server
+agent's launcher as `build-app.sh` builds them, then the macOS runtime with `deploy/macos/build-frankenphp.sh`.
+GitHub's standard runners are free for a public repository, as GitHub's "GitHub-hosted runners reference"
+says, and the macOS one has 3 cores and 7 GB, so a build there takes longer than on a Mac of the project.
+
+| What | How |
+|---|---|
+| The commit it builds | the one the run starts on: the branch picked under Run workflow, or a pushed release tag `v*`. A release's commit is on GitHub before its Mac build |
+| What it may write | `id-token` and `attestations`, for the attestation, and nothing else. It holds no secret: the provider keys and the signing identity never reach it |
+| The checks on the runner | `deploy/macos/check-runtime.php`, which the build runs, then `.github/ci/runtime-checks.sh` on each runtime: the five build gates a runtime runs alone, the Mercure hub that `bin/render-caddyfile.php` renders and `frankenphp validate` reads, and `tools/runtime-reach.php`. The window's own `cargo test` runs too, and each file's lowest macOS is read |
+| What it uploads | two artifacts, `linux-aarch64` and `macos`, each with its check logs, kept 5 days |
+| The attestation | `actions/attest-build-provenance` signs every runtime, sources tar, window, and launcher with the run's identity through Sigstore |
+
+Nothing a run made is used before its attestation is checked on the build rig, as a re-pin checks
+upstream's asset: fetch the bundle from
+`https://api.github.com/repos/tabularr/tabularr/attestations/sha256:<digest>`, save its
+`attestations[0].bundle`, and run `sigstore verify github --bundle <bundle> --repository tabularr/tabularr
+--cert-identity https://github.com/tabularr/tabularr/.github/workflows/runtimes.yml@<ref> <file>`, where
+`<ref>` is `refs/heads/<branch>` for a run started by the button and `refs/tags/<tag>` for one a tag started.
+The checked files then go into `deploy/linux/dist` and `deploy/macos/dist`, and the pins follow them.
 
 ### The Windows and macOS runtime files
 

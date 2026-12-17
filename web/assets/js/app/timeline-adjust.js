@@ -344,11 +344,14 @@ function draw() {
 function overviewHtml(data) {
     const end = data.duration;
     const bounds = [0, ...dialog.cuts, end];
-    let html = `<div class="tla-overview" data-tla-strip="overview" data-from="0" data-to="${end}">`;
+    // Trim at the Joins names each stretch along the top of the strip, clear of the join lines, and
+    // a stretch too narrow for its name gives it in a tooltip, as the table below does.
+    let html = `<div class="tla-overview${data.removes ? " tla-overview--trim" : ""}" data-tla-strip="overview" data-from="0" data-to="${end}">`;
     for (let i = 0; i + 1 < bounds.length; i++) {
         const tone = data.removes && !dialog.keeps[i] ? "cut" : (i % 2 === 0 ? "odd" : "even");
         const label = data.removes ? (dialog.keeps[i] ? `Stretch ${i + 1}` : "Cut out") : `Part ${i + 1}`;
-        html += `<span class="tla-part tla-part--${tone}" style="left: ${share(bounds[i], 0, end)}; width: calc(${share(bounds[i + 1], 0, end)} - ${share(bounds[i], 0, end)})">${escapeHtml(label)}</span>`;
+        const named = data.removes ? ` data-tooltip="${escapeHtml(label)}"` : "";
+        html += `<span class="tla-part tla-part--${tone}"${named} style="left: ${share(bounds[i], 0, end)}; width: calc(${share(bounds[i + 1], 0, end)} - ${share(bounds[i], 0, end)})"><span class="tla-part__label">${escapeHtml(label)}</span></span>`;
     }
     data.windows.forEach(([from, to]) => {
         html += `<span class="tla-window" style="left: ${share(from, 0, end)}; width: calc(${share(to, 0, end)} - ${share(from, 0, end)})"></span>`;

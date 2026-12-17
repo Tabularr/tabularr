@@ -69,7 +69,7 @@ These tasks have a measure of their own:
 - {task:0add3a7e}: a fixed file waits when only one of mkvmerge and MediaInfo reads the delay of an audio track.
 - {task:e40c0c9c}: a new MP4 waits when it leaves out a subtitle it cannot hold, or keeps the words of an ASS or SSA subtitle without its styling.
 - {task:ee4009d0} and {task:a0c5135a}: a file with a new track waits when no audio track is marked *Default* and more than one track could have been the main one, because the first is then only a guess.
-- {task:4b48ea81} and {task:d306d14d}: a cleaned subtitle or video waits when the cleaner removed a cue whose score is exactly the *Removal Score Threshold*.
+- {task:4b48ea81} and {task:d306d14d}, and {task:dca621c0} and {task:2b024fe0} with *Subtitle Cleaning* on: a cleaned or fixed subtitle or video waits when the cleaner removed a cue whose score is exactly the *Removal Score Threshold*.
 - {task:e4fe9391} and {task:b3fc5052}: a sync *Against the Audio* waits when its match is weak, which the *Sync to Audio* step calls *Fairly sure*.
 
 Every other task installs every new file under *Wait When Unsure*.

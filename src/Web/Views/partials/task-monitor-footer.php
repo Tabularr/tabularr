@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\TitleCase;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\EditDryRunOptions;
 use App\Tasks\Execution\FoundFilesOffer;
@@ -46,13 +45,13 @@ use App\Web\Presenters\ViewEscape;
  * A finished dry run that found files to change, or files it could not judge, offers Run for
  * Real on the files it found as its next step, as "Run for Real on 5 Files", which counts the
  * files, or the seasons or titles of a run that reports by one, still checked in its list, and
- * Run for Real on Every File, which reads the dry run's whole scope again, stays quiet before it.
+ * Run for Real, which runs on everything the dry run ran on, stays quiet before it.
  * {@see FoundFilesOffer} says when the first is held back and why, and a dry run that found
  * nothing offers the second alone, as its next step.
  *
- * Run for Real on Every File is offered while a dry run waits or works too, beside Cancel Task,
- * and its question then says the dry run stops first and the real run takes every file the dry
- * run was given. The stop refreshes this footer before the answer arrives, so the button holds
+ * Run for Real is offered while a dry run waits or works too, beside Cancel Task, and its
+ * question then says the dry run stops first and the real run takes everything the dry run runs
+ * on. The stop refreshes this footer before the answer arrives, so the button holds
  * its swap shield until its request ends, as `data-confirm-hold` in htmx-confirm.js says. A dry
  * run runs for real once, whichever button runs it, so a dry run it stopped, which ends canceled,
  * and a finished dry run that ran for real open the real run with Open Task in place of both, as
@@ -105,15 +104,15 @@ $footerRealOffered = $dryRun && $footerRealRunIn < 1 && ($footerCompleted || $fo
 $footerFound = $footerRealOffered && $footerCompleted && ($foundOffer ?? null) instanceof FoundFilesOffer ? $foundOffer : null;
 $footerFoundWording = TaskResultWording::fromDefinitionArray($definition)->forUnit($job->reportUnit ?? ReportUnit::File);
 // Both Run for Real buttons name the run's rows in the task's own noun, as folders for a task whose
-// rows are folders, so "Run for Real on Every File" reads "Run for Real on Every Folder" there.
-$footerOne = $footerFoundWording->itemNoun(1);
+// rows are folders, so "Run for Real on 2 Files" reads "Run for Real on 2 Folders" there. Run for
+// Real itself names no rows, because it runs on everything the dry run ran on, which can be files,
+// folders, or titles the task was not given one by one.
 $footerMany = $footerFoundWording->itemNoun(2);
-// The label keeps its literal for a task whose rows are files, the name the manual gives it.
-$footerEveryLabel = $footerOne === 'file' ? 'Run for Real on Every File' : TitleCase::apply('Run for Real on every ' . $footerOne);
-$footerEveryTip = 'Reads every ' . $footerOne . " of the dry run's scope again, not only the " . $footerMany . ' it found';
+$footerEveryLabel = 'Run for Real';
+$footerEveryTip = 'Runs on everything the dry run ran on, not only the ' . $footerMany . ' it found.';
 $footerEveryQuestion = $footerRealWhileWorking
-    ? 'The dry run stops first. Then the task runs for real over every ' . $footerOne . ' the dry run was given, including the ' . $footerMany . ' it has not reached yet, so those ' . $footerMany . ' can change.'
-    : 'The task runs for real over every ' . $footerOne . ' dry run #' . $jobId . ' was given and reads each one again, so ' . $footerMany . ' can change.';
+    ? 'The dry run stops first. Then the task runs for real on everything the dry run runs on, including what it has not reached yet, so ' . $footerMany . ' can change.'
+    : 'The task runs for real on everything dry run #' . $jobId . ' ran on and checks it all again, so ' . $footerMany . ' can change.';
 // Edit Options, which opens Run Task on the dry run's options, files, and scope.
 $footerEditOptions = $job !== null && EditDryRunOptions::isOffered($job, (bool) ($definition['task_picker_eligible'] ?? false));
 // The files the run left out because they wait for their Detailed MediaInfo.

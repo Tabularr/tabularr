@@ -9,7 +9,8 @@
  * item is kept, and a task that declares an order also takes the list's order, which the arrows
  * change. Apply runs the task again on the original with the person's choice, and the choice
  * beside it says whether the new output waits in Staged Files or is installed at once, which the
- * browser remembers for the next time.
+ * browser remembers for the next time. On a join that Trim at the Joins cut stretches out of, a
+ * line beside Apply names them, because the join runs again with none cut out.
  */
 
 import {registerActions} from "app/actions";
@@ -26,7 +27,8 @@ const THEN_KEY = "tabularr.choose-items.then";
 /**
  * @typedef {{id: string, label: string, detail: string, kept: boolean, fixed?: boolean}} ChosenItem
  * @typedef {{staged_id: number, title: string, task_label: string, item: string, items_name: string, orders: boolean,
- *     file_name: string, items: ChosenItem[], keeping_all_is_original?: boolean, keeping_none_is_original?: boolean, kept_line: string, left_line: string}} ItemsData
+ *     file_name: string, items: ChosenItem[], keeping_all_is_original?: boolean, keeping_none_is_original?: boolean, kept_line: string, left_line: string,
+ *     trim_line?: string}} ItemsData
  */
 
 /** @type {{data: ItemsData|null, items: ChosenItem[], applying: boolean, opener: HTMLElement|null}} */
@@ -147,12 +149,15 @@ function draw() {
         : keepsWhatWasLeftOut() ? `Keeping every ${data.item} leaves the original as it is, so reject the output instead.`
         : keepsNothingAdded() ? `Keeping no ${data.item} leaves the original as it is, so reject the output instead.` : "";
     const reason = hint || problem;
+    // Apply runs the join again with no stretch cut out, so the stretches Trim at the Joins cut
+    // out of this output are named beside it, in the warning color, before the person goes on.
+    const trim = reason === "" ? (data.trim_line ?? "") : "";
     footer.innerHTML = "<div class=\"tla-footer\"><fieldset class=\"tla-then\"><legend>New output</legend>"
         + `<label><input type="radio" name="cia-then" value="wait"${then === "wait" ? " checked" : ""}> Wait in Staged Files</label>`
         + `<label><input type="radio" name="cia-then" value="install"${then === "install" ? " checked" : ""}> Install at Once</label></fieldset>`
         + '<span class="cia-actions"><button type="button" class="btn" data-action="items.close">Cancel</button>'
         + `<button type="button" class="btn btn--primary" data-action="items.apply"${reason !== "" || dialog.applying ? " disabled" : ""}>Apply</button></span>`
-        + `<span class="${problem === "" ? "cia-hint" : "tla-problem"} cia-status" role="status">${escapeHtml(reason)}</span></div>`;
+        + `<span class="${problem === "" && trim === "" ? "cia-hint" : "tla-problem"} cia-status" role="status">${escapeHtml(reason || trim)}</span></div>`;
 }
 
 /** @param {Event} event */

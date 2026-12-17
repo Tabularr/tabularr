@@ -33,11 +33,14 @@ final readonly class CleanPreview
     ) {}
 
     /**
-     * Previews the same bytes the file cleaner writes for a changed subtitle.
+     * Previews the same bytes the file cleaner writes for a changed subtitle. `thresholdRemovals`
+     * holds each cue the clean removed with a score of exactly the Removal Score Threshold, as
+     * {@see ThresholdRemovalWords::entry()} gives it, which a task that waits when unsure holds
+     * its output for.
      *
      * @param array<string, 'keep'|'remove'> $lineOverrides
      * @param array<string, string> $cueEdits the text a person wrote for a cue, keyed by `CleanCueIdentity`
-     * @return Result<array{before: CueList, after: CueList, afterText: string, wouldWrite: bool, skipped: string, changes: list<array{identity: string, originalIndex: int, kind: string, score: int, reason: string, corrected: string}>, reasons: list<string>}>
+     * @return Result<array{before: CueList, after: CueList, afterText: string, wouldWrite: bool, skipped: string, changes: list<array{identity: string, originalIndex: int, kind: string, score: int, reason: string, corrected: string}>, reasons: list<string>, thresholdRemovals: list<array{at: float, text: string, track: string}>}>
      */
     public function fromText(
         string $text,
@@ -106,6 +109,7 @@ final readonly class CleanPreview
             'skipped' => $skipped,
             'changes' => $changes,
             'reasons' => $reasons,
+            'thresholdRemovals' => $wouldWrite ? array_map(ThresholdRemovalWords::entry(...), $file->getCleanerData()->getThresholdRemovals()) : [],
         ]);
     }
 

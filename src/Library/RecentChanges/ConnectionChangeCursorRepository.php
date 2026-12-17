@@ -43,6 +43,29 @@ class ConnectionChangeCursorRepository
             ->withCategory(LogCategory::forClass(self::class));
     }
 
+    /**
+     * Writes the connection's stored cursor back as it is, which changes nothing and succeeds only
+     * when the database takes a write of it now, so a read asks this before it acts on changes
+     * whose cursor it then saves. A connection with no stored cursor writes nothing and succeeds.
+     *
+     * @return Result<null>
+     */
+    public function confirmWritable(string $connectionKey): Result
+    {
+        $written = $this->runner->execute(
+            'UPDATE "runtime"."connection_change_cursors" SET read_at = read_at WHERE connection_config_key = :key',
+            [':key' => [$connectionKey, SQLITE3_TEXT]],
+            'confirm the connection change cursor takes a write',
+            LogCategory::forClass(self::class),
+        );
+        if ($written->isFailure()) {
+            return $written;
+        }
+
+        /** @var Result<null> */
+        return Result::success('Cursor takes a write.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
     /** @return Result<null> */
     public function save(string $connectionKey, ConnectionChangeCursor $cursor, ?string $now = null): Result
     {
