@@ -361,6 +361,7 @@ the class in its module's `services()`.
 | Media manager | `MediaManagerFileRenamer` | `App\MediaManager` | `MediaManagerFileRenamers` | The rename tasks, `MediaManagerRenameLauncher` | No |
 | Media manager | `MediaManagerFolderRenamer` | `App\MediaManager` | `MediaManagerFolderRenamers` | [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) and Shorten the Title Folder of [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | No |
 | Media manager | `MediaManagerSeriesTypeSource` | `App\MediaManager` | `MediaManagerSeriesTypeSources` | `SeriesTypes`, for [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md) and the maintenance run, see [MEDIA_MANAGERS.md "The series type"](MEDIA_MANAGERS.md#the-series-type) | No |
+| Media manager | `MediaManagerSeasonFolderSource` | `App\MediaManager` | `MediaManagerSeasonFolderSources` | [Move Episodes into Season Folders](../site/content/manual/manage-tasks/move-episodes-into-season-folders.md), which asks Sonarr's Use Season Folders of a series before it moves an episode | No |
 | Media manager | `PlexmatchConsumer` | `App\MediaManager` | `PlexmatchConsumers` | `PlexmatchWarnings`, for [Write .plexmatch Files](../site/content/manual/metadata-tasks/write-plexmatch-files.md) | No |
 | Media manager, media server | `NfoOtherWriter` | `App\Nfo\OtherWriters` | `NfoOtherWriters` | `NfoOtherWriterStatus`, see [NFO_FILES.md "Two writers"](NFO_FILES.md#two-writers) | No |
 | Media manager | `MediaManagerTitleRemover` | `App\MediaManager` | `MediaManagerTitleRemovers` | [Delete Title](../site/content/manual/manage-tasks/delete-title.md) | No |
@@ -1044,7 +1045,8 @@ With those steps and no other edit, a type gets:
   unmonitor, [Add Release Group Tags](../site/content/manual/connection-tasks/add-release-group-tags.md), [Set Audio Languages in Media Manager](../site/content/manual/connection-tasks/set-audio-languages-in-media-manager.md), the format score and
   untracked file finders, Release Info's remote update, the version tag custom format push,
   the filename layout refresh of maintenance, a connection save, and Version Tag settings, and the
-  series types through `MediaManagerSeriesTypeSource`.
+  series types through `MediaManagerSeriesTypeSource`, and Use Season Folders through
+  `MediaManagerSeasonFolderSource`.
 
 ## What a new type does not get
 

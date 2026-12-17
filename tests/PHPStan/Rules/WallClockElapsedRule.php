@@ -98,6 +98,9 @@ final class WallClockElapsedRule implements Rule
         'Library/FileUse/Probes/MtimeRecencyProbe.php' => [
             'time() - $mtime' => 'File recency compares with an external filesystem modification time.',
         ],
+        'Tasks/User/Manage/RemoveEmptyTitleFolders.php' => [
+            'time() - $mtime' => 'A folder\'s recency compares with its filesystem modification time, written by the program that put a file in it.',
+        ],
         'Library/Statistics/LibraryAddedDates.php' => [
             'time() - self::RECENT_DAYS * 86400' => 'The recently added window compares with added dates the sources persisted.',
         ],

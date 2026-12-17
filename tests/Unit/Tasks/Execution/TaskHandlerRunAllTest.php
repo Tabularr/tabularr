@@ -95,6 +95,23 @@ final class TaskHandlerRunAllTest extends TestCase
         self::assertNull($this->createdJob);
     }
 
+    /**
+     * Remove Release Leftover Files takes out only the leftovers it finds among the files it is
+     * given, so a run over every library and a run on a library's folder are what it is for.
+     */
+    public function testATaskThatRemovesOnlyWhatItFindsRunsOverEveryLibraryAndOnALibraryFolder(): void
+    {
+        $taskKey = TaskKeys::of(\App\Tasks\User\Manage\RemoveReleaseLeftoverFiles::class);
+
+        $everyLibrary = $this->handler()->launch(['task_key' => $taskKey, 'run_all' => true, 'trigger_source' => 'external']);
+        self::assertTrue($everyLibrary->isSuccess(), $everyLibrary->getMessage());
+
+        $registry = new TaskRegistry();
+        self::assertFalse($registry->get($taskKey)?->refusesWholeLibraries());
+        self::assertTrue($registry->get($taskKey)->removesFiles(), 'The Block Move to Trash safety policy still refuses it.');
+        self::assertTrue($registry->get(TaskKeys::of(\App\Tasks\User\Manage\MoveToTrash::class))?->refusesWholeLibraries());
+    }
+
     private function handler(): TaskHandler
     {
         $registry = new TaskRegistry();

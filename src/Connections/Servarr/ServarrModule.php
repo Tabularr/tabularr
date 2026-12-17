@@ -33,6 +33,7 @@ use App\Connections\Servarr\Services\ServarrTitleCommands;
 use App\Connections\Servarr\Services\ServarrTitleEdits;
 use App\Connections\Servarr\Services\ServarrTitleRecords;
 use App\Connections\Servarr\Services\SonarrPlexmatchConsumer;
+use App\Connections\Servarr\Services\SonarrSeasonFolders;
 use App\Connections\Servarr\Services\SonarrSeriesTypes;
 use App\Connections\Servarr\Services\VersionTagCustomFormatPusher;
 use App\Connections\Servarr\Tags\ServarrRemoteTagGateway;
@@ -145,6 +146,7 @@ final class ServarrModule implements ConnectionModule
             ServarrHistoryFeed::class,
             SonarrPlexmatchConsumer::class,
             SonarrSeriesTypes::class,
+            SonarrSeasonFolders::class,
             ServarrNfoWriter::class,
         ];
     }

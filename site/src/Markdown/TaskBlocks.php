@@ -549,7 +549,7 @@ final readonly class TaskBlocks
         if ($unit === '%') {
             return $number . '%';
         }
-        if (in_array($unit, ['seconds', 'characters', 'episodes', 'tracks', 'lines', 'points', 'skips'], true) && $number === '1') {
+        if (in_array($unit, ['seconds', 'minutes', 'characters', 'episodes', 'tracks', 'lines', 'points', 'skips'], true) && $number === '1') {
             $unit = substr($unit, 0, -1);
         }
 

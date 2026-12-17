@@ -47,7 +47,7 @@ final class SidecarRowsReleasedInFinallyTest extends TestCase
 
         self::assertSame([], $missing, 'These methods write sidecar moves down and do not release the row in a finally.');
         // The scan must find the places it guards, or it passes while checking nothing.
-        self::assertCount(9, $writers, implode(', ', $writers));
+        self::assertCount(10, $writers, implode(', ', $writers));
     }
 
     /**
