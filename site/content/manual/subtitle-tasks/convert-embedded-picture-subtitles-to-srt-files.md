@@ -18,7 +18,7 @@ Reach for it when a video's only subtitles are pictures of text, the PGS tracks 
 
 A PGS or VobSub track holds each line of a subtitle as a picture, and a player draws the picture over the video. Tabularr reads the text in each picture with Tesseract, an open source text reader, which reads each language with a model of that language. Tesseract misreads some letters, so the task repairs the mistakes it makes most often, such as a capital I read as `l` or `|` and a music note read as another sign, and every SRT file it writes waits in [Staged Files](/manual/tasks/staged-files) for you to read before it takes its place.
 
-Measured on real English Blu-ray subtitles, about one cue in 25 still needs a correction after the repairs, mostly a word Tesseract read wrong. *Open in Edit Subtitles* on the Staged Files row opens the file in the *Edit* step of Edit Subtitles, where you correct those cues before you accept it.
+Measured on real English Blu-ray subtitles, one to three cues in a hundred still need a correction after the repairs, which is 7 to 18 cues of an episode of 600 cues. Most are a short cue read as other signs, a letter of a name read as another, or a small word read in capitals. *Open in Edit Subtitles* on the Staged Files row opens the file in the *Edit* step of Edit Subtitles, where you correct those cues before you accept it.
 
 ## How it works
 
@@ -89,7 +89,7 @@ A picture that shows two lines in two places, such as a sign at the top and dial
 
 ### An English Blu-ray film
 
-`Heat (1995).mkv` holds two English PGS tracks, the full subtitles and the forced ones. With the defaults, the run writes `Heat (1995).en.srt` and `Heat (1995).en.forced.srt`, and both wait in Staged Files with "Tesseract read the text from pictures, and about one cue in 25 still needs a correction, so the SRT file waits for you to check it in Edit Subtitles".
+`Heat (1995).mkv` holds two English PGS tracks, the full subtitles and the forced ones. With the defaults, the run writes `Heat (1995).en.srt` and `Heat (1995).en.forced.srt`, and both wait in Staged Files with "Tesseract read the text from pictures, and one to three cues in a hundred still need a correction, so the SRT file waits for you to check it in Edit Subtitles".
 
 ### A Spanish track without its model
 

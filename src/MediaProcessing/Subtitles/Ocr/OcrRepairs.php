@@ -36,7 +36,8 @@ final class OcrRepairs
      * leave an I right after a dash alone: an I read as a small L or a pipe right after a line's
      * dialogue dash, as in -l can't; a pipe and a space before a contraction, as in | 'm; a slash
      * standing alone before a small word, as in / may, which italic lyrics give; a one next to am or
-     * before a verb a sentence starts with, as in am 1? and 1 think; and to read as fo.
+     * before a verb a sentence starts with, as in am 1? and 1 think; to read as fo; and a pipe standing
+     * alone before a comma or a full stop, as in So was |.
      *
      * @var array<non-empty-string, string>
      */
@@ -46,6 +47,7 @@ final class OcrRepairs
         '/(?<=^|\h|>|♪)(?<![\p{L}\p{N}\/])\/(?=\h\p{Ll})/mu' => 'I',
         '/(?<=\b[Aa]m\h)1(?=[?!.,]|$)|(?<![\p{L}\p{N},.])1(?=\h(?:am|was|have|had|will|can|think|know|mean|just|don\'t|didn\'t)\b)/mu' => 'I',
         '/(?<![\p{L}\'’])fo(?![\p{L}\'’])/u' => 'to',
+        '/(?<![\p{L}\p{N}|])\|(?=[.,!?;:])/u' => 'I',
     ];
 
     /** The text with the repairs of its language made, `$english` saying whether it is English. */

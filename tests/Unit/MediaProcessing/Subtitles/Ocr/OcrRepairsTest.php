@@ -27,6 +27,7 @@ final class OcrRepairsTest extends TestCase
         yield 'a slash for I' => ['/ may not live', 'I may not live'];
         yield 'a one for I' => ["Where am 1?\n1 think so.", "Where am I?\nI think so."];
         yield 'to read as fo' => ['I want fo go.', 'I want to go.'];
+        yield 'a pipe before a full stop or a comma' => ['So was |. Well, |, um...', 'So was I. Well, I, um...'];
     }
 
     #[DataProvider('englishRepairs')]
@@ -45,6 +46,7 @@ final class OcrRepairsTest extends TestCase
         yield 'a date or an amount with a slash' => ['Call 555/1234 today.'];
         yield 'a one in a number' => ['Room 101, then 1 more.'];
         yield 'fo in a word' => ['Fold the form for me.'];
+        yield 'a pipe between two words or in a table' => ['A || B, and C|.'];
         yield 'a dash before a small L word' => ['-like this.'];
     }
 

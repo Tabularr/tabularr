@@ -69,10 +69,10 @@ All notable changes to this project are documented here. The format follows
   Tesseract and writes each as an SRT file beside the video, in English, Spanish, French, German,
   Dutch, Swedish, Polish, Russian, Greek, and Korean. It repairs a music note that Tesseract read as
   another sign in every language, and English text takes the repairs of a capital I that Fix
-  Subtitles makes and five more measured on real subtitles. Every file waits in Staged Files,
-  because about one cue in 25 still needs a correction, and Open in Edit Subtitles on its row
-  corrects it in the Edit step before you accept it. The text has no italics, and a DVB track of a
-  TV recording is left with its reason.
+  Subtitles makes and six more measured on real subtitles. Every file waits in Staged Files,
+  because one to three cues in a hundred still need a correction, and Open in Edit Subtitles on its
+  row corrects it in the Edit step before you accept it. The text has no italics, and a DVB track of
+  a TV recording is left with its reason.
 - **Settings — Tesseract and its language models are on Settings, Media Tools.** Install beside
   Tesseract downloads its English model, and Install beside Other Subtitle Languages downloads the
   models of the other nine languages, each at a pinned version whose checksum Tabularr checks. The

@@ -67,8 +67,9 @@ use App\Tools\Provisioning\OcrModelSet;
  * Tesseract reads a track with the model of the track's language, which Tabularr downloaded, and
  * English text takes Fix Subtitles' repairs of a capital I and the repairs measured on real
  * subtitles, as {@see \App\MediaProcessing\Subtitles\Ocr\OcrRepairs} holds them. Measured on real
- * English Blu-ray subtitles, about one cue in 20 to 30 still needs a correction, so a person reads
- * the file in Edit Subtitles before it is accepted. No reader marks italics, so the SRT has none.
+ * English Blu-ray subtitles of 87 titles, one to three cues in a hundred still need a correction,
+ * so a person reads the file in Edit Subtitles before it is accepted. No reader marks italics, so
+ * the SRT has none.
  *
  * The output is a file beside the video rather than a track in it, `<video stem>.<language>.srt`
  * with `.sdh` and `.forced` as Extract Subtitles names them, because a file is what Edit Subtitles
@@ -128,7 +129,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
     public const array DEFAULT_LANGUAGES = [];
 
     /** Why every output waits, which the Staged Files page shows on its row. */
-    public const string WAITS = 'Tesseract read the text from pictures, and about one cue in 25 still needs a correction, so the SRT file waits for you to check it in Edit Subtitles';
+    public const string WAITS = 'Tesseract read the text from pictures, and one to three cues in a hundred still need a correction, so the SRT file waits for you to check it in Edit Subtitles';
 
     #[SkipReason(when: 'The video has no picture subtitle track.')]
     private const string NO_PICTURES = 'The video has no picture subtitle track';
