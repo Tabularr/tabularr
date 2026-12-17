@@ -2000,6 +2000,236 @@ final class RecentChangesSyncTest extends TestCase
         self::assertSame([['/lib/New Film']], $queued);
     }
 
+    /**
+     * Scans in a row whose cursor cannot be saved queue no folder, because each of them would
+     * read the same changes again and queue the same folder again, which is the loop that a scan
+     * which keeps the cursor would make. A database that refuses the cursor's write, such as a
+     * runtime database that became read-only, refuses the write the read makes before it queues.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('mediaServerTypes')]
+    public function testScansInARowWhoseCursorCannotBeSavedQueueNothing(string $type): void
+    {
+        $key = $type . '_main';
+        $this->connections = [self::connection($key, $type)];
+        $this->storeCursor(self::NOW - 900, [], $key);
+        $this->refuseCursorWrites();
+        $changes = [new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv'], titleItemId: 'movie-7')];
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+
+        foreach ([ScanFence::everyLibrary(), ScanFence::selected(['/lib/New Film']), ScanFence::selected(['/lib/New Film'])] as $fence) {
+            $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u']));
+            $read = $sync->readForScan($this->connections[0], $fence, self::NOW);
+            $sync->finishScanRead($read, true);
+        }
+
+        self::assertSame([], $queued, 'a scan whose cursor cannot be saved queues nothing, so the scans it would queue cannot queue one another');
+        self::assertSame([[$key, self::NOW - 900, '[]']], $this->cursorRows());
+    }
+
+    /**
+     * Runs of Get Recent Changes from Managers and Servers whose cursor cannot be saved queue no
+     * folder either, because each of them, and each scan it queued, would read the same changes
+     * again and queue the same folder again.
+     */
+    public function testRunsWhoseCursorCannotBeSavedQueueNothing(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $this->refuseCursorWrites();
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(90);
+        });
+        $sync = $this->sync();
+
+        foreach ([1, 2, 3] as $run) {
+            $this->answers[] = Result::successWithObject(new ConnectionChangePage([
+                new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv']),
+            ], self::NOW - 40, ['user' => 'u']));
+            $sync->run(self::NOW + $run);
+        }
+
+        self::assertSame([], $queued);
+    }
+
+    /**
+     * A folder a scan's read of a media server's changes queues carries every id the changes gave
+     * it, as the same folder queued by Get Recent Changes from Managers and Servers does, so the
+     * queued scan fetches the folder's title by them, because the scan that queued it took the
+     * change and a search by the folder name finds nothing when the server names the title
+     * otherwise.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('mediaServerTypes')]
+    public function testAFolderAScanQueuesCarriesTheIdsItsChangesGaveIt(string $type): void
+    {
+        $key = $type . '_main';
+        $this->connections = [self::connection($key, $type)];
+        $this->storeCursor(self::NOW - 900, [], $key);
+        $this->answers[] = Result::successWithObject(new ConnectionChangePage([
+            new ConnectionChange('a:e', self::NOW - 60, ['/lib/Held Show/S01E01.mkv'], titleItemId: 'series-9'),
+            new ConnectionChange('b:e', self::NOW - 50, ['/lib/New Film/Film.mkv'], titleItemId: 'movie-7'),
+            new ConnectionChange('c:e', self::NOW - 40, ['/lib/New Film/Film.4k.mkv'], titleItemId: 'movie-8'),
+            new ConnectionChange('d:e', self::NOW - 30, ['/lib/Other Film/Other.mkv']),
+        ], self::NOW - 30, ['user' => 'u']));
+        $this->scanQueue->expects(self::once())->method('queue')
+            ->with(['/lib/New Film', '/lib/Other Film'], [$key => ['/lib/New Film' => ['movie-7', 'movie-8']]])
+            ->willReturn(Result::successWithInt(77));
+        $sync = $this->sync();
+
+        $read = $sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW);
+        $sync->finishScanRead($read, true);
+
+        self::assertSame(['series-9'], $read->titleItemIds['/lib/Held Show'] ?? [], 'the held title keeps its own id for the scan\'s pass');
+    }
+
+    /**
+     * A media server's read tells the feed which of the server's folders a library path covers,
+     * so Plex lists only those sections. A folder counts when one of its local paths overlaps a
+     * library path, and when a library path's path on the server lies inside it, because a path
+     * mapping that names only a folder deep inside a server's library maps none of the library's
+     * own folder. A media manager's read lists no libraries, so it is told nothing.
+     */
+    public function testAMediaServersReadTellsTheFeedWhichFoldersALibraryPathCovers(): void
+    {
+        $this->libraryPaths = ['/lib/Kids', '/tv'];
+        $this->connections = [new Connection('plex_main', 'Plex', 'plex', true, '127.0.0.1', 32400, false, '', 'key-for-a-test', '', [
+            ['remote' => '/srv/movies/Kids', 'local' => '/lib/Kids'],
+        ]), self::connection('sonarr_main', 'sonarr')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $this->storeCursor(self::NOW - 900, []);
+
+        $this->sync()->run(self::NOW);
+
+        self::assertCount(2, $this->queries);
+        $reads = $this->queries[0]->readsFolder;
+        self::assertNotNull($reads);
+        self::assertTrue($reads('/srv/movies'), 'the library path covers a part of this folder');
+        self::assertTrue($reads('/srv/movies/Kids'));
+        self::assertTrue($reads('/srv/movies/Kids/Cartoons'));
+        self::assertTrue($reads('/tv/Anime'), 'a folder no mapping names is read as it is');
+        self::assertFalse($reads('/srv/movies2'));
+        self::assertFalse($reads('/srv/music'));
+        self::assertNull($this->queries[1]->readsFolder);
+    }
+
+    /**
+     * Scans in a row, of every library and of the folder itself, alternately, while the server
+     * answers nothing, answers too slowly, answers with an error, answers a part of the changes
+     * and then fails, or goes away while the scan reads the titles its changes name, queue no
+     * folder, and the first scan that takes the changes queues each folder once. A scan in lanes
+     * reads the feed and finishes it through the same two calls, so this holds it too.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('serversThatFail')]
+    public function testScansInARowWhileTheServerFailsQueueEachFolderOnce(string $type, string $failure): void
+    {
+        $key = $type . '_main';
+        $this->connections = [self::connection($key, $type)];
+        $this->storeCursor(self::NOW - 900, [], $key);
+        $changes = [
+            new ConnectionChange('a:e', self::NOW - 60, ['/lib/Held Show/S01E01.mkv'], titleItemId: 'series-9'),
+            new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv'], titleItemId: 'movie-7'),
+        ];
+        $page = static fn(bool $complete = true): Result => Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u'], $complete));
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+        $failed = match ($failure) {
+            'nothing' => Result::commandFailure('The server accepted the request and sent nothing before the request timed out.'),
+            'slowly' => self::timedOut(),
+            'error' => Result::commandFailure('The server answered 500.'),
+            default => null,
+        };
+
+        foreach ([ScanFence::everyLibrary(), ScanFence::selected(['/lib/New Film']), ScanFence::everyLibrary(), ScanFence::selected(['/lib/Held Show'])] as $index => $fence) {
+            $titlesRead = true;
+            if ($failure === 'a part and then fails' && $index === 0) {
+                // The first part names only the held title, and the read that goes on fails.
+                $this->answers[] = Result::successWithObject(new ConnectionChangePage([$changes[0]], null, ['user' => 'u', 'part' => '1'], false));
+            } elseif ($failure === 'a part and then fails') {
+                $this->answers[] = Result::commandFailure('The server went away in the middle of the read.');
+            } elseif ($failed !== null) {
+                $this->answers[] = $failed;
+            } else {
+                $this->answers[] = $page();
+                $titlesRead = false;
+            }
+            $read = $sync->readForScan($this->connections[0], $fence, self::NOW + $index);
+            $sync->finishScanRead($read, $titlesRead);
+        }
+        self::assertSame([], $queued, 'no scan that failed to take the changes queued a folder');
+
+        foreach ([ScanFence::everyLibrary(), ScanFence::selected(['/lib/New Film']), ScanFence::everyLibrary()] as $index => $fence) {
+            $this->answers[] = $page();
+            $read = $sync->readForScan($this->connections[0], $fence, self::NOW + 10 + $index);
+            $sync->finishScanRead($read, true);
+        }
+        self::assertSame([['/lib/New Film']], $queued, 'the scan that took the changes queued the folder once, and the scans after it read the changes as taken');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function serversThatFail(): iterable
+    {
+        foreach (['plex', 'jellyfin', 'emby'] as $type) {
+            foreach (['nothing', 'slowly', 'error', 'a part and then fails', 'goes away while its titles are read'] as $failure) {
+                yield sprintf('%s answers %s', $type, $failure) => [$type, $failure];
+            }
+        }
+    }
+
+    /**
+     * Two folders whose changes name each other, each read by a scan of its own folder in turn,
+     * queue each other once, because the first scan that takes the changes queues both and the
+     * other scan reads them as taken.
+     */
+    public function testTwoFoldersWhoseChangesNameEachOtherQueueEachOtherOnce(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $changes = [
+            new ConnectionChange('a:e', self::NOW - 50, ['/lib/Film A/A.mkv'], titleItemId: 'movie-1'),
+            new ConnectionChange('b:e', self::NOW - 40, ['/lib/Film B/B.mkv'], titleItemId: 'movie-2'),
+        ];
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+
+        foreach (['/lib/Film A', '/lib/Film B', '/lib/Film A', '/lib/Film B'] as $index => $folder) {
+            $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u']));
+            $read = $sync->readForScan($this->connections[0], ScanFence::selected([$folder]), self::NOW + $index);
+            $sync->finishScanRead($read, true);
+        }
+
+        self::assertSame([['/lib/Film A', '/lib/Film B']], $queued);
+    }
+
+    /** The runtime database refuses every write of a cursor from here on, as a read-only file does. */
+    private function refuseCursorWrites(): void
+    {
+        foreach (['INSERT', 'UPDATE'] as $what) {
+            $this->db->exec(sprintf(
+                "CREATE TRIGGER runtime.refuse_cursor_%s BEFORE %s ON connection_change_cursors BEGIN SELECT RAISE(ABORT, 'attempt to write a readonly database'); END",
+                strtolower($what),
+                $what,
+            ));
+        }
+    }
+
     /** @return array<string, array{string}> */
     public static function mediaServerTypes(): array
     {

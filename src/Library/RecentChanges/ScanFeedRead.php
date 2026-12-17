@@ -27,6 +27,7 @@ final readonly class ScanFeedRead
      * @param bool $upToPresent whether the read took every change the server saved up to the moment it answered at
      * @param ConnectionChangeCursor|null $cursor the cursor to save once the pass read the titles, or null when there is nothing to save
      * @param list<string> $scanFolders the title folders the changes name that Tabularr does not hold, which are queued for a scan of their own when the cursor is saved
+     * @param array<string, list<string>> $scanFolderItemIds every id of the server's that a change gave each of those folders, by title folder, where a change gave one, which the queued scan fetches the folder's title by
      */
     public function __construct(
         public Connection $connection,
@@ -37,5 +38,6 @@ final readonly class ScanFeedRead
         public ?ConnectionChangeCursor $cursor = null,
         public int $changes = 0,
         public array $scanFolders = [],
+        public array $scanFolderItemIds = [],
     ) {}
 }
