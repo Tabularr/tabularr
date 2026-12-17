@@ -170,6 +170,18 @@ the same follower as the Logs settings page. Records carry job, process, and seq
 the viewer excludes concurrent jobs and deduplicates captured output. Closing or pausing
 the dialog stops reads. Completion loads the final saved log after the worker flush.
 
+A system task's run reports its count as a user task's run does: the task passes a
+`SystemTaskCount` to its `SystemTaskOutcome`, the worker stores it in the run's result columns and
+its noun and verb in the run's result snapshot, and the Tasks page writes it under the run's
+results bar, as "1 of 12 titles changed", "32 posters saved", or "No changes needed", and while the
+run works toward a whole it knows, as "3 of 12 checked", through
+`TaskProgressReporter::systemCount()`. The line under the task's name holds only what is not a
+count, as CODING_STANDARDS "A run's counts go under its results bar" says. The closing message the
+notifications, the Events page, the task monitor and the Active Now card read is that line
+followed by the count's sentence, so they still read a whole sentence. A run that finished before
+system tasks counted stored no noun, so it reads as it did, "Completed" under its bar and its whole
+closing sentence under its name.
+
 ## Launch
 
 `TaskHandler::launch()` is the one launch path for the browser, the API, a trigger, a

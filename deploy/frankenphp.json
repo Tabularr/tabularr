@@ -1,31 +1,30 @@
 {
-    "version": "1.14.1",
-    "release": "https://github.com/php/frankenphp/releases/tag/v1.14.1",
+    "version": "1.14.2",
+    "release": "https://github.com/php/frankenphp/releases/tag/v1.14.2",
     "linux-x86_64": {
         "asset": "frankenphp-linux-x86_64",
         "build": "deploy/linux/frankenphp-build.json",
-        "sha256": "327298b92ff73dff332ba92a3f6a5dcb7f6dc3038a582f9b07717fa378a79b62",
-        "php": "8.6.0"
+        "sha256": "46958fa11d6db61b3cb1e4fd96eeecd59bd0ae8710d9a3ae47ed6edd6a246054",
+        "php": "8.6.1"
     },
     "linux-aarch64": {
         "asset": "frankenphp-linux-aarch64",
         "build": "deploy/linux/frankenphp-build.json",
-        "sha256": "e539e2102b2c87c0acf51b660fcf0e68e4b3f60e3d7b19b321d6f5e8b5ea868c",
-        "php": "8.6.0"
+        "pending": "GitHub's arm64 runner builds it with .github/workflows/runtimes.yml, and its SHA-256 is pinned once its attestation is checked.",
+        "php": "8.6.1"
     },
     "macos": {
         "asset": "frankenphp-mac-arm64",
         "build": "deploy/macos/frankenphp-build.json",
-        "published_as": "frankenphp-1.14.1-tabularr-mac-arm64",
-        "sha256": "bea2da929c4f3e903c41566056b4f1ec7631a3d20b573fa36df42ec276ad9c6e",
+        "published_as": "frankenphp-1.14.2-tabularr-mac-arm64",
+        "pending": "GitHub's macOS runner builds it with .github/workflows/runtimes.yml, and python deploy/macos/pin-runtime.py pins it once its attestation is checked.",
         "sources": "frankenphp-mac-arm64-sources.tar",
-        "sources_sha256": "1e753b41948b340aeb1f13b37ec824adf5e3cc1cdadf92abd6900704ffbc5875",
-        "php": "8.6.0"
+        "php": "8.6.1"
     },
     "windows": {
         "asset": "frankenphp-windows-x86_64.zip",
-        "published_as": "frankenphp-1.14.1-windows-x86_64.zip",
-        "sha256": "d261158f3d528ac443aeb0851aa65871c1408c154b0725122157c7ea138659be",
-        "frankenphp_exe_sha256": "eee0a98ef957f65b4fdb85809fcfe686052764e7d7debb302f634b8e21469d3e"
+        "published_as": "frankenphp-1.14.2-windows-x86_64.zip",
+        "sha256": "0f2c4a3b1cbddf57a9a52b976d376c727045b6bb8cef125e01a590990a49d19e",
+        "frankenphp_exe_sha256": "44ab6f012b454c6a2cfd80aa234f286208897e60bb05bf5467ca0bb7082daa65"
     }
 }

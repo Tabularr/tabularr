@@ -127,7 +127,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context($type), $this->reporter()));
 
-        self::assertSame(MediaServerService::from($type)->label() . ' sync finished: 0 titles and 3 files updated. 3 files could not be matched.', $outcome->terminalMessage());
+        self::assertSame(MediaServerService::from($type)->label() . ' lists 3 videos that match no file in the library. 3 files updated.', $outcome->terminalMessage());
         self::assertTrue($outcome->notable());
     }
 
@@ -184,7 +184,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context('plex'), $this->reporter()));
 
-        self::assertSame('Plex sync finished: 2 titles and 3 files updated.', $outcome->terminalMessage());
+        self::assertSame('The sync also brought 3 files up to date. 2 titles updated.', $outcome->terminalMessage());
         self::assertTrue($outcome->notable());
     }
 
@@ -198,7 +198,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context('jellyfin'), $this->reporter()));
 
         self::assertSame('completed', $outcome->terminalStatus());
-        self::assertSame('Jellyfin sync finished: 12 titles and 41 files updated. 2 files could not be matched.', $outcome->terminalMessage());
+        self::assertSame('The sync also brought 41 files up to date. Jellyfin lists 2 videos that match no file in the library. 12 titles updated.', $outcome->terminalMessage());
     }
 
     public function testSeveralConnectionsAreReportedAsOneTotal(): void
@@ -208,7 +208,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context('jellyfin'), $this->reporter()));
 
-        self::assertSame('Jellyfin sync finished: 3 titles and 0 files updated.', $outcome->terminalMessage());
+        self::assertSame('3 titles updated.', $outcome->terminalMessage());
     }
 
     #[DataProvider('shippedTypes')]
@@ -219,7 +219,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context($type), $this->reporter()));
 
-        self::assertSame(MediaServerService::from($type)->label() . ' sync finished; nothing had changed.', $outcome->terminalMessage());
+        self::assertSame('No changes needed.', $outcome->terminalMessage());
         self::assertFalse($outcome->notable());
     }
 
@@ -255,9 +255,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
             self::assertSame('completed_with_errors', $outcome->terminalStatus());
             self::assertTrue($outcome->notable());
             self::assertSame(
-                MediaServerService::from($type)->label()
-                . ($titles === 0 ? ' sync finished with errors.' : ' sync finished: 2 titles and 0 files updated.')
-                . ' 1 server could not be read completely.',
+                '1 server could not be read completely.' . ($titles === 0 ? '' : ' 2 titles updated.'),
                 $outcome->terminalMessage(),
             );
             self::assertSame(['running'], array_column($this->emitted, 'status'));
@@ -286,11 +284,11 @@ final class MediaServerSyncSystemTaskTest extends TestCase
 
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
         self::assertStringStartsWith(
-            'Home Plex and Remote Plex could not be read, so their titles were not read. Nothing is accepting connections at 127.0.0.1:32401.'
+            'Home Plex and Remote Plex could not be read, so nothing was read from them. Nothing is accepting connections at 127.0.0.1:32401.'
             . ' Remote Plex was left out because it has been unavailable since ',
             $outcome->terminalMessage(),
         );
-        self::assertStringEndsWith('Plex sync finished: 2 titles and 0 files updated.', $outcome->terminalMessage());
+        self::assertStringEndsWith('2 titles updated.', $outcome->terminalMessage());
         self::assertStringNotContainsString('could not be read completely', $outcome->terminalMessage());
     }
 

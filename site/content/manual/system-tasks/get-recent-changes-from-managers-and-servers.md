@@ -107,7 +107,7 @@ Plex records no new update time for an item when you edit its labels or its summ
 When nothing changed since the last run, the task ends with this line.
 
 ```text title="Closing line"
-No change on 6 connections.
+6 connections checked; no changes needed.
 ```
 
 After Sonarr imported one episode the library had not found.
@@ -137,11 +137,11 @@ Jellyfin had saved 2,200 of the 2,200 items it holds again, so Tabularr read its
 When Plex had saved 21,560 movies of one library again, after the library was switched to another metadata agent, and saved 12 of them once more while the run read them.
 
 ```text title="Closing line"
-21,560 changes on 1 connection: 21,548 titles read again and 0 folders queued for a scan. Plex named 20,560 more titles in a library that Tabularr had already walked in this run, so Tabularr did not walk the library again: the walk answered 20,548, and the next run reads the 12 that Plex changed after the walk began.
+Found 21,560 changes, so Tabularr looked again at 21,548 titles and queued 0 folders for a scan. Plex named 20,560 more titles in a library that Tabularr had already walked in this run, so Tabularr did not walk the library again: the walk answered 20,548, and the next run reads the 12 that Plex changed after the walk began. 1 connection checked.
 ```
 
 When Jellyfin had saved many items again and its read passed the limit while it read the titles of its second part again.
 
 ```text title="Closing line"
-1,000 changes on 1 connection: 1,000 titles read again and 0 folders queued for a scan. Tabularr read Jellyfin for 10 minutes 4 seconds, past its limit of 10 minutes for one run, and stopped while it read again the titles of the last part of its changes, so the next run reads that part again.
+Found 1,000 changes, so Tabularr looked again at 1,000 titles and queued 0 folders for a scan. Tabularr read Jellyfin for 10 minutes 4 seconds, past its limit of 10 minutes for one run, and stopped while it read again the titles of the last part of its changes, so the next run reads that part again.
 ```

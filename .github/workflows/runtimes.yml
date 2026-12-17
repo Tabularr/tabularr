@@ -6,8 +6,7 @@
 # The maintainer starts it with the Run workflow button, or by pushing a release tag. It holds no
 # secret: the Mac app is assembled, signed, and notarized on the maintainer's build rig, and the
 # provider keys never reach GitHub. Before anything uses a file of a run, the rig checks the file's
-# attestation with sigstore, as docs/PACKAGING.md "The GitHub build of the macOS and arm64 runtimes"
-# says.
+# attestation with sigstore, as docs/PACKAGING.md says of the GitHub build.
 name: Runtimes
 
 on:

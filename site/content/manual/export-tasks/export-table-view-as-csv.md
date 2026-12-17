@@ -88,6 +88,8 @@ Each run saves a file of its own in the `exports` folder, which is `/var/lib/tab
 
 The flat view of a library of 138,000 files, sorted by path, with the four columns of the *Simple* preset.
 
+The *Results* on the {page:Tasks} read "138,000 rows saved", and the closing line under the task's name reads:
+
 ```text title="Closing line"
-Saved 138,000 rows to media-table-215.csv, 12.24 MB. Download it from this run's task monitor.
+Wrote media-table-215.csv, 12.24 MB. Download it from this run's task monitor.
 ```

@@ -40,11 +40,11 @@ final class FindTrashFoldersSystemTaskTest extends TestCase
     /** @return iterable<string, array{int, int, string}> */
     public static function sentences(): iterable
     {
-        yield 'nothing owed' => [0, 0, 'No trash copy needed its drive recorded.'];
-        yield 'one recorded' => [1, 0, 'Recorded the drive of 1 file in the trash.'];
-        yield 'three recorded' => [3, 0, 'Recorded the drive of 3 files in the trash.'];
-        yield 'one waiting' => [0, 1, '1 file waits for a trash folder that did not answer, and Clean Up Tabularr Data records it once it does.'];
-        yield 'both' => [2, 4, 'Recorded the drive of 2 files in the trash. 4 files wait for a trash folder that did not answer, and Clean Up Tabularr Data records them once it does.'];
+        yield 'nothing owed' => [0, 0, ''];
+        yield 'one recorded' => [1, 0, 'Tabularr knows the drive of each one in the trash now.'];
+        yield 'three recorded' => [3, 0, 'Tabularr knows the drive of each one in the trash now.'];
+        yield 'one waiting' => [0, 1, '1 more waits for a trash folder that did not answer, and Clean Up Tabularr Data records it once it does.'];
+        yield 'both' => [2, 4, '4 more wait for a trash folder that did not answer, and Clean Up Tabularr Data records them once it does.'];
     }
 
     /** A copy whose folder was silent is named, so a start on a silent share never reads as done. */

@@ -17,6 +17,7 @@ use App\Core\Utils\CsvWriter;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -113,17 +114,21 @@ final readonly class ExportAsCsvSystemTask implements ExecutableTask
             return Result::runtimeFailure('Export Table View as CSV stopped: ' . ReaderMessage::of($failure))->withCause($failure)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $message = self::outcomeSentence($written->getValue(), ViewCsvFile::name($context->getJobId()), Cast::toInt($finished->getValue()), $this->byteFormatter);
+        $counts = $written->getValue();
+        $outcome = new SystemTaskOutcome(
+            self::outcomeSentence($counts, ViewCsvFile::name($context->getJobId()), Cast::toInt($finished->getValue()), $this->byteFormatter),
+            count: SystemTaskCount::all($counts->rows, 'row', 'rows', 'saved'),
+        );
 
-        return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject($outcome, $outcome->terminalMessage())->withCategory(LogCategory::forClass(self::class));
     }
 
     /** The closing line, naming the file because the Task Monitor's download offers it under that name. */
     public static function outcomeSentence(ViewExportCounts $counts, string $fileName, int $bytes, ByteFormatter $byteFormatter): string
     {
+        // The rows saved are the run's count, which the results bar shows.
         return sprintf(
-            'Saved %s to %s, %s.%s Download it from this run\'s Task Monitor.',
-            CountFormatter::withNoun($counts->rows, 'row', 'rows'),
+            'Wrote %s, %s.%s Download it from this run\'s Task Monitor.',
             $fileName,
             $byteFormatter->format($bytes),
             $counts->purged === 0 ? '' : ' ' . CountFormatter::withNoun($counts->purged, 'file was', 'files were') . ' purged during the run and left out.',

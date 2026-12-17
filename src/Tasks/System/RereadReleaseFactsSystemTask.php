@@ -9,12 +9,12 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -80,19 +80,22 @@ final class RereadReleaseFactsSystemTask implements ExecutableTask
             $processed += $storeResult->getValue();
 
             $percent = $total > 0 ? min(99, (int) (($processed / $total) * 100)) : 99;
+            $reporter->systemCount($processed, $total);
             $reporter->emit(
                 'running',
                 $percent,
-                sprintf('Read release facts for %s of %s.', CountFormatter::format($processed), CountFormatter::withNoun($total, 'file', 'files')),
+                'Reading the release facts of the files.',
                 null,
                 'info',
             );
         }
 
-        $message = sprintf('Release facts updated for %s.', CountFormatter::withNoun($processed, 'file', 'files'));
+        // The files updated are the run's count, which the results bar shows, so the line says nothing more.
+        $outcome = new SystemTaskOutcome('', count: SystemTaskCount::all($processed, 'file', 'files', 'updated'));
+        $message = $outcome->terminalMessage();
         $this->logger->debug($message, LogCategory::forClass(self::class));
 
-        return Result::successWithObject(new SystemTaskOutcome($message), $message, $processed > 0 ? LogLevel::Info : LogLevel::Debug)
+        return Result::successWithObject($outcome, $message, $processed > 0 ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

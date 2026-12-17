@@ -1,9 +1,9 @@
 {
     "frankenphp": {
-        "version": "1.14.1",
+        "version": "1.14.2",
         "repository": "https://github.com/php/frankenphp.git",
-        "tag": "v1.14.1",
-        "commit": "5254154b4d361a40eb8ba938d7989e53b54fd1b7"
+        "tag": "v1.14.2",
+        "commit": "8a98937b7884166142b1afa02639fc14145cc34e"
     },
     "static_php_cli": {
         "repository": "https://github.com/crazywhalecc/static-php-cli.git",
@@ -14,7 +14,7 @@
         "sha256": "dd158c0afd41d15fac89e1b4e47b5d42911fe316c3687cd5edac98319b25d028"
     },
     "builder_image": "ghcr.io/static-php/packages-builder-rhel-8@sha256:53edc92540a58c0fc4918d4a2fe4946e0728675b705284a726d6eadbc54fa6c6",
-    "php": "8.6.0",
+    "php": "8.6.1",
     "caddy": "v2.11.9",
     "xcaddy": {
         "version": "v0.4.7",
@@ -22,7 +22,7 @@
     },
     "caddy_modules": [
         "github.com/dunglas/caddy-cbrotli@v1.0.1",
-        "github.com/dunglas/mercure/caddy@v1.1.7",
+        "github.com/dunglas/mercure/caddy@v1.1.9",
         "github.com/dunglas/vulcain/caddy@v1.4.6"
     ],
     "libraries": ["brotli", "bzip2", "freetype", "libavif", "libcares", "libjpeg", "libwebp", "libxml2", "nghttp2", "nghttp3", "ngtcp2", "watcher", "zstd"],
@@ -134,41 +134,41 @@
             }
         },
         "go-xcaddy": {
-            "version": "1.27.4",
+            "version": "1.27.5",
             "platforms": {
                 "linux-x86_64": {
-                    "url": "https://go.dev/dl/go1.27.4.linux-amd64.tar.gz",
-                    "sha256": "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840",
+                    "url": "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz",
+                    "sha256": "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91",
                     "spc": {
                         "lock_type": "binary",
                         "cache_type": "archive",
-                        "filename": "go1.27.4.linux-amd64.tar.gz",
+                        "filename": "go1.27.5.linux-amd64.tar.gz",
                         "extract": "{pkg_root_path}/go-xcaddy",
-                        "hash": "65a9177f607320c8d70096c12a883b6da496c268",
+                        "hash": "f1a13ea590bd01b130c963c985d279ee228a39a9",
                         "time": 0,
-                        "version": "go1.27.4",
+                        "version": "go1.27.5",
                         "config": {
-                            "url": "https://go.dev/dl/go1.27.4.linux-amd64.tar.gz",
-                            "version": "go1.27.4"
+                            "url": "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz",
+                            "version": "go1.27.5"
                         },
                         "downloader": null,
                         "platform": "linux-x86_64"
                     }
                 },
                 "linux-aarch64": {
-                    "url": "https://go.dev/dl/go1.27.4.linux-arm64.tar.gz",
-                    "sha256": "3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92",
+                    "url": "https://go.dev/dl/go1.27.5.linux-arm64.tar.gz",
+                    "sha256": "6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb",
                     "spc": {
                         "lock_type": "binary",
                         "cache_type": "archive",
-                        "filename": "go1.27.4.linux-arm64.tar.gz",
+                        "filename": "go1.27.5.linux-arm64.tar.gz",
                         "extract": "{pkg_root_path}/go-xcaddy",
-                        "hash": "80c0deda6fbec5976137edafc02a82366e9ceda8",
+                        "hash": "e4653a28fdf79366864b69ccbf52cb1561cbbc8e",
                         "time": 0,
-                        "version": "go1.27.4",
+                        "version": "go1.27.5",
                         "config": {
-                            "url": "https://go.dev/dl/go1.27.4.linux-arm64.tar.gz",
-                            "version": "go1.27.4"
+                            "url": "https://go.dev/dl/go1.27.5.linux-arm64.tar.gz",
+                            "version": "go1.27.5"
                         },
                         "downloader": null,
                         "platform": "linux-aarch64"
@@ -508,20 +508,20 @@
             }
         },
         "php-src": {
-            "url": "https://www.php.net/distributions/php-8.6.0.tar.xz",
-            "version": "8.6.0",
-            "sha256": "5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087",
+            "url": "https://www.php.net/distributions/php-8.6.1.tar.xz",
+            "version": "8.6.1",
+            "sha256": "0f10e14e6ba8727db99623ec63f71db63f7057bb64553b6da5b6332673cb95dd",
             "spc": {
                 "source": {
                     "lock_type": "source",
                     "cache_type": "archive",
-                    "filename": "php-8.6.0.tar.xz",
+                    "filename": "php-8.6.1.tar.xz",
                     "extract": null,
-                    "hash": "4360d8d8bed4063fb2b403cb0f362c20de1b1809",
+                    "hash": "17cea0689e25a02e1315d72a94b3a8654581134e",
                     "time": 0,
                     "version": null,
                     "config": {
-                        "url": "https://www.php.net/distributions/php-8.6.0.tar.xz"
+                        "url": "https://www.php.net/distributions/php-8.6.1.tar.xz"
                     },
                     "downloader": "StaticPHP\\Artifact\\Downloader\\Type\\Url"
                 },

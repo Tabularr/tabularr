@@ -20,6 +20,7 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -54,8 +55,8 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
     public const int PAGE = 50;
 
     /** What the run does about one provider it could not read, and about several. */
-    public const string NOT_READ_ONE = 'the orders it offers are fetched on the next run';
-    public const string NOT_READ_MANY = 'the orders they offer are fetched on the next run';
+    public const string NOT_READ_ONE = 'the next run asks it again';
+    public const string NOT_READ_MANY = 'the next run asks them again';
 
     /** What the run an update owed does about one provider it could not read, and about several. */
     public const string ASKED_AGAIN_ONE = 'Tabularr asks for the orders it offers again by itself after a wait';
@@ -133,7 +134,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
                     break;
                 }
                 if ($done['stopped']) {
-                    $problems[] = self::providerLabel($scheme) . ' ended the run before every series was asked, so the next run fetches the rest.';
+                    $problems[] = self::providerLabel($scheme) . ' ended the run before Tabularr had asked about them all, so the next run asks for the rest.';
                     break;
                 }
             }
@@ -165,8 +166,13 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         $named = array_diff_key($waiting, $unread) === [];
         $message = implode(' ', array_filter([$lead, self::sentence(count($fetched), $requests, array_keys($providers), $problems, $notRead->isEmpty() && $waiting === []), self::waitingSentence($waiting, $again, $named)], static fn(string $part): bool => $part !== ''));
         $errors = $problems !== [] || !$notRead->isEmpty() || $waiting !== [];
+        // The series fetched are the run's count, which the results bar shows. A run that fetched
+        // nothing while a provider did not answer counts nothing, because "No changes needed" would
+        // hide the series it could not ask about.
+        $count = $fetched === [] && $errors ? null : SystemTaskCount::all(count($fetched), 'series', 'series', 'fetched');
+        $outcome = new SystemTaskOutcome($message, $fetched !== [] || $errors, $errors, count: $count);
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $fetched !== [] || $errors, $errors), $message)
+        return Result::successWithObject($outcome, $outcome->terminalMessage())
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -185,17 +191,18 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
             return '';
         }
         $parts = [];
+        // The results bar counts series, so the line counts what each provider still owes in other words.
+        $owes = [];
         foreach ($waiting as $provider => $count) {
-            $parts[] = $parts === []
-                ? CountFormatter::withNoun($count, 'series', 'series') . ' still ' . ($count === 1 ? 'waits' : 'wait') . ' for an answer from ' . $provider
-                : CountFormatter::format($count) . ' from ' . $provider;
+            $owes[] = $provider . ' still owes ' . CountFormatter::format($count) . ' more';
         }
+        $owing = implode(' and ', $owes);
         if ($named) {
-            return implode(' and ', $parts) . '.';
+            return $owing . '.';
         }
         $their = array_sum($waiting) === 1 ? 'its' : 'their';
 
-        return implode(' and ', $parts) . ($byItself
+        return $owing . ($byItself
             ? ', so Tabularr asks for ' . $their . ' episode orders again by itself after a wait.'
             : ', so a later run of Fetch Other Orders asks for ' . $their . ' episode orders again.');
     }
@@ -223,7 +230,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
     public static function sentence(int $fetched, int $requests, array $providers, array $problems, bool $allRead = true): string
     {
         $first = match (true) {
-            $fetched > 0 => 'Tabularr fetched the episode orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from ' . ListWords::joined($providers) . ', in ' . CountFormatter::withNoun($requests, 'request', 'requests') . '.',
+            $fetched > 0 => 'Tabularr asked ' . ListWords::joined($providers) . ' for the episode orders in ' . CountFormatter::withNoun($requests, 'request', 'requests') . '.',
             $allRead => 'Every series holds the episode orders its metadata providers offer, so nothing was fetched.',
             default => '',
         };

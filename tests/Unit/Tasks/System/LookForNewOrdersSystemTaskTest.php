@@ -54,7 +54,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         $ran = $this->runWith([1]);
 
         self::assertTrue($ran->isSuccess());
-        self::assertSame('Tabularr fetched the orders of 1 series from TMDB and TVDB again. Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.', $ran->getMessage());
+        self::assertSame('The orders came from TMDB and TVDB. Tabularr did not ask Plex to refresh the show, because Allow Setting Episode Orders is off in its connection. 1 series fetched again.', $ran->getMessage());
         self::assertSame([1], $this->fetched);
         self::assertSame([], $this->orders->asked, 'Without the permission Plex is not asked to refresh.');
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'), 'The series is read again either way.');
@@ -64,7 +64,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         $this->keepARead();
         $ran = $this->runWith([1]);
         self::assertTrue($ran->isSuccess());
-        self::assertStringStartsWith('Tabularr fetched the orders of 1 series from TMDB and TVDB again. Tabularr asked Plex to refresh 1 series.', $ran->getMessage());
+        self::assertStringStartsWith('The orders came from TMDB and TVDB. Tabularr asked Plex to refresh one show.', $ran->getMessage());
         self::assertSame(['refresh 900'], $this->orders->asked);
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'));
         $outcome = $ran->getValue();
@@ -84,10 +84,10 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
 
     public function testTheClosingSentenceSaysWhatBecameOfTheRefresh(): void
     {
-        self::assertStringContainsString('Tabularr asked Plex to refresh 2 series.', LookForNewOrdersSystemTask::sentence('Plex', 0, 2, true, []));
-        self::assertSame('Plex did not take the request to refresh the series. Plex did not answer.', LookForNewOrdersSystemTask::sentence('Plex', 0, 0, true, ['Plex did not answer.']));
-        self::assertSame('Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence('Plex', 0, 0, false, []));
-        self::assertStringStartsWith('Tabularr fetched the orders of 2 series from TMDB again.', LookForNewOrdersSystemTask::sentence('Plex', 2, 0, true, [], ['TMDB']), 'A series that only TMDB holds names TMDB alone.');
+        self::assertStringContainsString('Tabularr asked Plex to refresh 2 shows.', LookForNewOrdersSystemTask::sentence('Plex', 0, 2, true, []));
+        self::assertSame('Plex did not take the request to refresh the show. Plex did not answer.', LookForNewOrdersSystemTask::sentence('Plex', 0, 0, true, ['Plex did not answer.']));
+        self::assertSame('Tabularr did not ask Plex to refresh the show, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence('Plex', 0, 0, false, []));
+        self::assertStringStartsWith('The orders came from TMDB.', LookForNewOrdersSystemTask::sentence('Plex', 2, 0, true, [], ['TMDB']), 'A series that only TMDB holds names TMDB alone.');
     }
 
     /**
@@ -98,10 +98,10 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
     public function testTheClosingSentenceNamesTheServerTheRunAsked(): void
     {
         self::assertSame(
-            'Tabularr asked Jellyfin to refresh 4 series. Jellyfin takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Jellyfin or open the dialog again.',
+            'Tabularr asked Jellyfin to refresh 4 shows. Jellyfin takes a few seconds for each one, so an order it adds after that shows when you press Read Again from Jellyfin or open the dialog again.',
             LookForNewOrdersSystemTask::sentence('Jellyfin', 0, 4, true, []),
         );
-        self::assertSame('Tabularr did not ask Emby to refresh the series, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence('Emby', 0, 0, false, []));
+        self::assertSame('Tabularr did not ask Emby to refresh the show, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence('Emby', 0, 0, false, []));
     }
 
     /**
@@ -117,7 +117,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         $ran = $this->runWith([1]);
 
         self::assertTrue($ran->isSuccess());
-        self::assertStringEndsWith(' Some Show: Plex did not answer.', $ran->getMessage());
+        self::assertStringEndsWith(' Some Show: Plex did not answer. 1 series fetched again.', $ran->getMessage());
     }
 
     /**
@@ -144,7 +144,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
                 'completed_with_errors',
                 'TMDB and Plex did not answer, so Tabularr did not look for new orders there. '
                 . 'Nothing is accepting connections at api.themoviedb.org or 127.0.0.1:32400. '
-                . 'Tabularr fetched the orders of 2 series from TVDB again.',
+                . 'The orders came from TVDB. 2 series fetched again.',
             ],
             [$outcome->terminalStatus(), $outcome->terminalMessage()],
         );
@@ -169,7 +169,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
                 'completed_with_errors',
                 UnbrokenTimes::in('Plex was left out, so Tabularr did not look for new orders there, because it has been unavailable since 2026-12-09 15:14:00. ')
                 . 'Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there. '
-                . 'Tabularr fetched the orders of 1 series from TMDB and TVDB again.',
+                . 'The orders came from TMDB and TVDB. 1 series fetched again.',
             ],
             [$outcome->terminalStatus(), $outcome->terminalMessage()],
         );

@@ -623,8 +623,10 @@ predict it. Measured from 2026-10-08:
 | `deploy/linux/build-frankenphp.sh` on aarch64, 1.14.1, the runtime the arm64 image pins, read 2026-12-03 | 1.1.7 | Not run |
 | GitHub release `frankenphp-windows-x86_64.zip`, 1.14.1, the bundle the Windows installer pins, read 2026-12-03 | 1.1.7 | Yes |
 | `deploy/macos/build-frankenphp.sh`, 1.14.1, the runtime the Mac app pins, read 2026-12-03 | 1.1.7 | Yes |
+| `deploy/linux/build-frankenphp.sh`, 1.14.2, the runtime the Linux packages and the amd64 image pin, read 2026-12-17 | 1.1.9 | Yes |
+| GitHub release `frankenphp-windows-x86_64.zip`, 1.14.2, the bundle the Windows installer pins, read 2026-12-17 | 1.1.9 | Yes |
 
-The pinned 1.14.1 is the build the lab proves. An earlier 1.x passes the same rule and has
+The pinned 1.14.2 is the build the lab proves. An earlier 1.x passes the same rule and has
 not been run against this block.
 
 A render on another PHP, such as a hand-written unit's system PHP, cannot see the binary and

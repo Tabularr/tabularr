@@ -35,6 +35,7 @@ use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -173,9 +174,10 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         if ($stopped !== null) {
             return $stopped;
         }
-        $message = self::sentence($report, $request) . ($withdrawn === '' ? '' : ' The run ended early. ' . $withdrawn);
+        $message = trim(self::sentence($report, $request) . ($withdrawn === '' ? '' : ' The run ended early. ' . $withdrawn));
+        $outcome = new SystemTaskOutcome($message, $report->set !== [] || !$request->dryRun, $withdrawn !== '' || $report->hasWarnings(), count: self::count($report, $request));
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $report->set !== [] || !$request->dryRun, $withdrawn !== '' || $report->hasWarnings()), $message)
+        return Result::successWithObject($outcome, $outcome->terminalMessage())
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -235,19 +237,24 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         };
     }
 
+    /**
+     * The run's count, which the results bar shows: the series whose order it set of those it met,
+     * the ones that follow their order already included, or null for a run that met none.
+     */
+    public static function count(OrderRunReport $report, OrderRequest $request): ?SystemTaskCount
+    {
+        $set = count($report->set);
+        $whole = $set + count($report->same);
+
+        return $whole === 0 ? null : new SystemTaskCount($set, $whole, 'series', 'series', $request->dryRun ? 'would be set' : 'set');
+    }
+
     /** The closing line. It names the first series of each kind, and the run's log names every one. */
     public static function sentence(OrderRunReport $report, OrderRequest $request): string
     {
-        $set = count($report->set);
-        $series = CountFormatter::withNoun($set, 'series', 'series');
-        $sentences = [match (true) {
-            $set === 0       => $request->dryRun ? 'No order would be set.' : 'No order was set.',
-            $request->dryRun => 'The order of ' . $series . ' would be set.',
-            default          => 'The order of ' . $series . ' is set.',
-        }];
-        if ($report->same !== []) {
-            $sentences[] = CountFormatter::withNoun(count($report->same), 'series follows its order already.', 'series follow their order already.');
-        }
+        // The series set of those asked about are the run's count, which the results bar shows, so
+        // only a run that met no series says so here.
+        $sentences = self::count($report, $request) === null ? [$request->dryRun ? 'No order would be set.' : 'No order was set.'] : [];
         $good = [];
         $warned = 0;
         $told = 0;

@@ -248,7 +248,7 @@ final class MetadataProviderDetailRowsTest extends LibraryMutationDatabaseTest
         $result = $task->execute(new TaskExecutionContext(1, TaskKeys::of(DeleteProviderDetailsSystemTask::class), [], [], null), $reporter);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame('Deleted the details of TheTVDB: 6 rows.', $result->getMessage());
+        self::assertSame('Cleared the details of TheTVDB. 6 rows deleted.', $result->getMessage());
         self::assertSame(0, $this->fetchInt(MetadataProviderDetailPurge::countStatement(), 3));
         self::assertSame(6, $this->fetchInt(MetadataProviderDetailPurge::countStatement(), 4), 'A connection that keeps Detailed keeps its details.');
         self::assertSame('No connection that keeps Standard has details to delete.', $task->execute(new TaskExecutionContext(2, TaskKeys::of(DeleteProviderDetailsSystemTask::class), [], [], null), $reporter)->getMessage());

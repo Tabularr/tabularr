@@ -40,7 +40,6 @@ use App\Tasks\Execution\History\JobSettingsRepository;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\RunSettingSource;
 use App\Tasks\Execution\Models\TaskOutcome;
-use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
 use App\Tasks\Execution\Support\DesktopNotice;
 use App\Tasks\Execution\Support\RunLogFile;
@@ -675,7 +674,7 @@ class TaskWorkerService
         $outcome = $summary instanceof TaskOutcome ? $summary : null;
         $verdict = TaskTerminalVerdict::fromOutcome($outcome);
 
-        $this->jobLifecycle->recordTerminal($jobId, $verdict, $summary instanceof TaskRunSummary ? $summary : null);
+        $this->jobLifecycle->recordTerminal($jobId, $verdict, $outcome);
         $taskProgressReporter->emit($verdict->status, 100, $verdict->message, $context->getPrimaryPath(), $verdict->progressLevel(), DesktopNotice::extra($job->origin, $outcome));
         $this->runEvents->finished(
             $job->id,

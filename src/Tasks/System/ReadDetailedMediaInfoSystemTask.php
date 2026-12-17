@@ -18,6 +18,8 @@ use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\Services\SilentShareBudget;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Jobs\ActiveLibraryScans;
@@ -163,10 +165,9 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
                     $left++;
                 }
             }
+            $reporter->systemCount($done, $total);
             $reporter->emit('running', MediaInfoTaskProgress::percent($done, $total), sprintf(
-                'Read %s of %s, %s.',
-                CountFormatter::format($done),
-                CountFormatter::withNoun($total, 'file', 'files'),
+                'Reading the Detailed MediaInfo, %s.',
                 $this->mediainfoService->detailedReadsNote(),
             ), $path, 'info');
         };
@@ -192,15 +193,19 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
 
             return Result::noOp('Canceled by user.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
-        $message = $stopped === 'scan'
-            ? sprintf('Paused for a library scan after %s of %s: %s. The next run goes on after the scan.', CountFormatter::format($done), CountFormatter::withNoun($total, 'file', 'files'), $counts)
-            : sprintf('Detailed MediaInfo read for %s: %s.', CountFormatter::withNoun($total, 'file', 'files'), $counts);
+        // The files read of those the run reached, and those that failed, are its count, which the
+        // results bar shows, so the line says only what else happened: a pause, the files left as
+        // they are, and the shares that did not answer.
+        $message = trim(($stopped === 'scan' ? 'Paused for a library scan. The next run goes on after the scan. ' : '')
+            . ($left === 0 ? '' : sprintf('%s left as %s.', $left === 1 ? 'One was' : CountFormatter::format($left) . ' were', $left === 1 ? 'it was' : 'they were')));
         $silent = $shares->silentShareSentences();
         if ($silent !== []) {
             $message .= ' ' . implode(' ', $silent);
             // The Events page names the share too, as it does when a scan gives one up.
             Result::success(implode(' ', $silent), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
         }
+
+        $count = new SystemTaskCount($read, $done, 'file', 'files', 'read', $failed);
 
         return Result::successWithObject(new TaskRunSummary(
             total    : $done,
@@ -209,8 +214,9 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
             skipped  : 0,
             changed  : $read,
             // The counts alone would read as a finished run, also when a scan paused this one.
-            closingSentence: $message,
-        ), $message)->withCategory(LogCategory::forClass(self::class));
+            closingSentence: SystemTaskOutcome::closingMessage($count, $message),
+            words: $count->wording(),
+        ), SystemTaskOutcome::closingMessage($count, $message))->withCategory(LogCategory::forClass(self::class));
     }
 
     /** Whether a library scan runs or waits. A question that fails counts as no scan, and is logged. */

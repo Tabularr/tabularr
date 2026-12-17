@@ -8,6 +8,7 @@ use App\Core\Utils\CountFormatter;
 use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Jobs\TaskJob;
@@ -40,9 +41,9 @@ use App\Tasks\Jobs\TaskJob;
  *    "successfully" anywhere, because it invites the reader to ask which of the other rows
  *    were unsuccessful. A failure is stated as a count or not at all.
  *
- * A System-profile task has no per-item accounting, so it reports lifecycle only, as
- * "Completed". It carries no duration, because every surface showing this sentence shows
- * the run's duration next to it.
+ * A System-profile task reports its {@see SystemTaskCount} in the same words, as "1 of 12
+ * titles changed", or lifecycle only, as "Completed", when it counted nothing. It carries no
+ * duration, because every surface showing this sentence shows the run's duration next to it.
  *
  * On vocabulary: total is evaluated plus skipped plus failed, and "processed" here means
  * attempted, which is evaluated plus failed. A skipped file was not examined and is
@@ -296,11 +297,17 @@ final class TaskResultPresenter
             }
         }
 
-        // A system task reports lifecycle only. It never reports a 0/0 item tally, and
-        // never a duration, because the surrounding UI shows how long the run took.
+        // A system task reports its count as a user task does, "3 of 12 checked" while it runs
+        // toward a whole it knows and "1 of 12 titles changed" once it has finished, through
+        // SystemTaskCount. A run that counted nothing, and a run that finished before system
+        // tasks counted, whose words name no noun, report lifecycle only. None reports a 0/0
+        // item tally, or a duration, because the surrounding UI shows how long the run took.
         if ($profile === TaskResultProfile::System) {
             if ($active) {
-                return 'Running…';
+                return $total > 0 ? $this->n($processed) . ' of ' . $this->n($total) . ' ' . $wording->processed : 'Running…';
+            }
+            if (self::countsSystemRun($wording) && $status !== 'failed') {
+                return implode(self::SEPARATOR, SystemTaskCount::clauses($changed, $total, $failed, $wording));
             }
             if ($status === 'completed_with_errors') {
                 return JobLifecycle::CompletedWithErrors->label();
@@ -352,6 +359,31 @@ final class TaskResultPresenter
         }
 
         return implode(self::SEPARATOR, [$sentence, ...$aside]);
+    }
+
+    /**
+     * The closing message of a finished system task's run without the count its results bar
+     * shows, which is what the Task Dashboard writes under the task's name, as "Plex did not
+     * answer." from "Plex did not answer. 1 of 12 titles changed.", or '' where the message said
+     * nothing more. A run that counted nothing keeps its message whole.
+     */
+    public function lineWithoutCount(TaskJob $job, TaskResultProfile $profile, TaskResultWording $wording, string $message): string
+    {
+        if ($profile !== TaskResultProfile::System || !self::countsSystemRun($wording) || JobLifecycle::isUnfinishedStatus($job->status)) {
+            return $message;
+        }
+        $count = SystemTaskCount::sentenceOf(SystemTaskCount::clauses($job->resultChanged, $job->resultTotal, $job->resultFailed, $wording));
+        if (!str_ends_with($message, $count)) {
+            return $message;
+        }
+
+        return trim(substr($message, 0, -strlen($count)));
+    }
+
+    /** Whether a system task's run stored a count, whose words name what it counted. */
+    private static function countsSystemRun(TaskResultWording $wording): bool
+    {
+        return $wording->row !== '';
     }
 
     /**
@@ -452,21 +484,12 @@ final class TaskResultPresenter
 
     /**
      * "3 of 10 files modified", collapsing to "10 files modified" when the part is the
-     * whole, which is the most common case. A task that counts in its own noun, as "2 title
-     * folders renamed", leaves the whole out, because the whole counts the files it read.
+     * whole, through {@see TaskResultWording::partOfWhole()}, which words a system task's count
+     * the same way.
      */
     private function partOfWhole(int $part, int $whole, string $verb, ?TaskResultWording $wording = null): string
     {
-        $counted = $wording?->counted($this->n($part), $part) ?? '';
-        if ($counted !== '') {
-            return $counted . ' ' . $verb;
-        }
-        if ($part >= $whole) {
-            return $this->files($whole, $verb, $wording);
-        }
-        $items = $wording?->items($whole) ?? CountFormatter::withNoun($whole, 'file', 'files');
-
-        return $this->n($part) . ' of ' . $items . ' ' . $verb;
+        return ($wording ?? TaskResultWording::forProfile(TaskResultProfile::Mutation))->partOfWhole($part, $whole, $verb);
     }
 
     /**
@@ -514,7 +537,7 @@ final class TaskResultPresenter
      */
     private function files(int $count, string $verb, ?TaskResultWording $wording = null): string
     {
-        return ($wording?->items($count) ?? CountFormatter::withNoun($count, 'file', 'files')) . ' ' . $verb;
+        return ($wording ?? TaskResultWording::forProfile(TaskResultProfile::Mutation))->itemsDone($count, $verb);
     }
 
     /** A thousands-separated integer, so 366447 renders as "366,447". */

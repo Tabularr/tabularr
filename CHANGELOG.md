@@ -434,6 +434,15 @@ All notable changes to this project are documented here. The format follows
   set it.
 - **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files write DSF files.** The tag of a
   DSF file goes at its end, where its header points, and the samples are copied byte for byte.
+- **Tasks — A system task's count shows under its results bar, as a user task's does.** On the Tasks
+  page a system task, such as Library Scan, Save Posters, or Get Recent Changes from Managers and
+  Servers, now writes what it did under its results bar in the same words as a user task, as "1 of
+  12 titles changed", "32 posters saved", or "No changes needed", and while it runs toward a number
+  it knows, as "3 of 12 checked". The line under the task's name keeps only what the results do not
+  say, such as which connection did not answer, and no longer starts with "Completed". Notifications
+  and the Events page still read the whole sentence. Runs that finished before this update show as
+  they did.
+
 - **Library — Tabularr asks Plex only about the Plex libraries it reads.** A scan and Get Recent
   Changes from Managers and Servers asked Plex what changed in every Plex library, also in the
   libraries that hold no folder of a Tabularr library, which on a Plex with 20 libraries was 20
@@ -748,6 +757,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** PHP 8.6.1 and FrankenPHP 1.14.2,
+  both released on December 17, 2026, fix 15 vulnerabilities in PHP and 13 in FrankenPHP, and Go
+  1.27.5, which builds them, fixes 2 in its web server. Two of PHP's reach Tabularr: a web server
+  worker could crash while pages load scripts the server has not compiled yet, as right after an
+  update, and on a Linux or macOS system set to a Chinese or Japanese legacy character set, a file
+  name made for it could break the quoting of one command Tabularr runs. The hub that updates open
+  pages is Mercure 1.1.9.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could

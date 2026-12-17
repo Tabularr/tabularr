@@ -82,7 +82,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
             [42, 'Removed 1,000 of 2,000 files.', true],
             [92, 'Removed 50 of 100 titles.', true],
         ], $messages);
-        self::assertSame('Purged the scanned data of Movies: 2,000 files and 100 titles. The library was removed.', $outcome);
+        self::assertSame('The scanned data of Movies is gone, along with 100 titles. The library was removed.', $outcome);
     }
 
     /**
@@ -125,7 +125,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
 
         $outcome = $this->outcome(['purge_library_id' => 7, 'then_remove' => 'library', 'remove_key' => 'movies']);
 
-        self::assertSame('The purge of Movies stopped after it removed 2,000 files and 0 titles. Purge it again to remove the rest.', $outcome);
+        self::assertSame('The purge of Movies stopped early. Purge it again to remove the rest.', $outcome);
     }
 
     public function testAFailedPurgeRemovesNothing(): void
@@ -146,7 +146,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
 
         $outcome = $this->outcome(['purge_path' => '/work/downloads', 'then_remove' => 'work-folder', 'remove_key' => 'downloads']);
 
-        self::assertStringEndsWith('3 files and 1 title. The work folder was removed.', $outcome);
+        self::assertStringEndsWith('along with 1 title. The work folder was removed.', $outcome);
     }
 
     public function testARemovalRefusedAfterThePurgeSaysTheDataIsGone(): void
@@ -193,7 +193,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
         $outcome = $this->outcome(['purge_titles' => PurgeScannedDataSystemTask::PURGE_EMPTY_TITLES, 'purge_title_ids' => '7,9']);
 
         self::assertSame([[6, 'Removing the empty titles.']], $messages);
-        self::assertSame('Removed 3 empty titles.', $outcome);
+        self::assertSame('', $outcome);
     }
 
     public function testRemoveEmptyTitlesSaysWhyItRemovedNothing(): void
@@ -212,7 +212,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
         $this->purger->expects(self::once())->method('purgeTitles')->with([3, 4], 'albums without audio or video')
             ->willReturn(Result::successWithArray(['files_deleted' => 2, 'titles_deleted' => 2]));
 
-        self::assertSame('2 albums removed.', $this->outcome(['purge_titles' => PurgeScannedDataSystemTask::PURGE_ALBUMS_WITHOUT_MEDIA, 'purge_title_ids' => '3,4']));
+        self::assertSame('', $this->outcome(['purge_titles' => PurgeScannedDataSystemTask::PURGE_ALBUMS_WITHOUT_MEDIA, 'purge_title_ids' => '3,4']));
     }
 
     public function testAnAlbumThatChangedSinceTheListStopsThePurge(): void

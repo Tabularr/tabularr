@@ -60,12 +60,12 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $request = new OrderRequest([213 => OrderWish::forOrder('tvdbDvd')], false, false);
 
         self::assertSame(
-            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of this order puts 2 files at another episode or leaves them out, and the log of the run names them.",
+            "2 Broke Girls (2011): Plex's list of this order puts 2 files at another episode or leaves them out, and the log of the run names them.",
             SetEpisodeOrderSystemTask::sentence($report, $request),
         );
         $report->outcomes['2 Broke Girls (2011)'] = new OrderOutcome('All as saved', OrderOutcome::GOOD)->withShown($shown);
         self::assertSame(
-            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of this order puts 2 files at another episode or leaves them out, and the log of the run names them. Watch history: all as saved.",
+            "2 Broke Girls (2011): Plex's list of this order puts 2 files at another episode or leaves them out, and the log of the run names them. Watch history: all as saved.",
             SetEpisodeOrderSystemTask::sentence($report, $request),
         );
     }
@@ -86,7 +86,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $report->outcomes['Kodocha (1996)'] = $outcome;
 
         self::assertSame(
-            "The order of 1 series is set. Kodocha (1996): 1 mark moved. Emby's list of this order puts 2 files at another episode or leaves them out, and the log of the run names them. Emby is still applying the new order, so Tabularr reads the series again.",
+            "Kodocha (1996): 1 mark moved. Emby's list of this order puts 2 files at another episode or leaves them out, and the log of the run names them. Emby is still applying the new order, so Tabularr reads the series again.",
             SetEpisodeOrderSystemTask::sentence($report, new OrderRequest([], false, false)),
         );
         self::assertSame(
@@ -115,7 +115,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $report->afterSoonReads(new OrderSoonReads([], [4 => new OrderShown('Plex', [], $waiting)->stillText()]));
 
         self::assertSame(
-            "The order of 1 series is set. Foster's (2004): All as saved. Plex still shows 1 file elsewhere than its list of this order puts it: S01E11 Phone Home.",
+            "Foster's (2004): All as saved. Plex still shows 1 file elsewhere than its list of this order puts it: S01E11 Phone Home.",
             SetEpisodeOrderSystemTask::sentence($report, $request),
         );
         self::assertTrue($report->hasWarnings(), 'The run needs a look.');
@@ -170,7 +170,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         self::assertTrue($this->runWith(['series' => ['1=order:tvdbDvd'], 'dry_run' => true])->isSuccess(), 'A dry run needs no permission.');
 
         $this->allowed = [ConnectionChange::EpisodeOrders];
-        self::assertSame('The order of 1 series is set.', $this->runWith(['series' => ['1=order:tvdbDvd']])->getMessage());
+        self::assertSame('1 series set.', $this->runWith(['series' => ['1=order:tvdbDvd']])->getMessage());
         self::assertSame(['set 900 tvdbDvd'], $this->orders->asked);
     }
 
@@ -182,7 +182,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
         self::assertSame('Watch history can be put back only when it is saved first.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'put_back' => true])->getMessage());
         self::assertSame([], $this->orders->asked);
-        self::assertSame('The order of 1 series is set. Watch history: all as saved.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true])->getMessage());
+        self::assertSame('Watch history: all as saved. 1 series set.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true])->getMessage());
     }
 
     public function testARunEndsWhenItsPermissionIsTakenAway(): void
@@ -235,13 +235,13 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
     {
         $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
 
-        self::assertSame('The order of 1 series is set.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true, 'preserve' => ['2']])->getMessage());
+        self::assertSame('1 series set.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true, 'preserve' => ['2']])->getMessage());
         self::assertSame([], (new WatchHistoryStore($this->logger))->saves(), 'A series the list does not name is set without a save.');
 
-        self::assertSame('The order of 1 series is set. Watch history: all as saved.', $this->runWith(['series' => ['1=order:tvdbAiring'], 'save_first' => true, 'put_back' => true, 'preserve' => []])->getMessage());
+        self::assertSame('Watch history: all as saved. 1 series set.', $this->runWith(['series' => ['1=order:tvdbAiring'], 'save_first' => true, 'put_back' => true, 'preserve' => []])->getMessage());
         self::assertCount(1, (new WatchHistoryStore($this->logger))->saves(), 'An empty list saves every series.');
 
-        self::assertSame('The order of 1 series is set. Watch history: all as saved.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true, 'preserve' => '1'])->getMessage());
+        self::assertSame('Watch history: all as saved. 1 series set.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true, 'preserve' => '1'])->getMessage());
         self::assertCount(2, (new WatchHistoryStore($this->logger))->saves());
     }
 
@@ -256,7 +256,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
 
         self::assertTrue($this->runWith(['series' => ['1=order:tvdbDvd'], 'dry_run' => true])->isSuccess());
         self::assertSame([], $this->published, 'A dry run sets nothing.');
-        self::assertSame('The order of 1 series is set.', $this->runWith(['series' => ['1=order:tvdbDvd']])->getMessage());
+        self::assertSame('1 series set.', $this->runWith(['series' => ['1=order:tvdbDvd']])->getMessage());
 
         self::assertEquals([new ProviderMatchesChangedEvent([1], redraw: true)], $this->published);
     }
@@ -283,7 +283,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $this->orders->order = '';
         $message = $this->runWith(['series' => ['1=order:tvdbDvd']])->getMessage();
         self::assertStringNotContainsString($waits, $message, 'A read soon after the change found Plex done.');
-        self::assertStringStartsWith('The order of 1 series is set.', $message);
+        self::assertStringStartsWith('1 series set.', $message);
     }
 
     /**
@@ -362,7 +362,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $request = new OrderRequest([], true, true);
 
         self::assertSame(
-            'The order of 3 series is set. 1 series follows its order already. C: 1 mark moved. The watch history of 2 series is as saved. The watch history of Alex was not saved. E was left out. Plex no longer lists this order.',
+            'C: 1 mark moved. The watch history of 2 series is as saved. The watch history of Alex was not saved. E was left out. Plex no longer lists this order.',
             SetEpisodeOrderSystemTask::sentence($report, $request),
         );
         self::assertTrue($report->hasWarnings());

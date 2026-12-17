@@ -75,5 +75,5 @@ A music file's name is the name of its track, so nothing is read from it.
 Right after a scan has read every name, nothing is left to update, so the task ends with this line.
 
 ```text title="Closing line"
-Release facts updated for 0 files.
+No changes needed.
 ```

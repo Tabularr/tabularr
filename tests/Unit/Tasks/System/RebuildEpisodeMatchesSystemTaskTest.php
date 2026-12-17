@@ -73,12 +73,12 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
 
         $outcome = $this->runTask(new EpisodeMapBuilder($this->repository()));
 
-        self::assertSame('3 series were matched again, and 9 matches of 3 series changed.', $outcome->message);
+        self::assertSame('The changes reach 9 matches.', $outcome->message);
         self::assertSame($right, $this->storedMatches(), 'Every match is the one a merge by the current matcher makes.');
         self::assertSame([[3, 0], [3, 0], [3, 0]], $this->counts());
         self::assertSame([1801.0, 1802.0, 1803.0], array_column($this->rows('SELECT duration FROM media_entries WHERE media_title_id = 2 ORDER BY id'), 'duration'), 'The provider details of each episode are back, as after a merge.');
         self::assertSame(['v' . EpisodeMapBuilder::VERSION . ':'], $this->keyMarks());
-        self::assertSame(['Matching 3 series again.', 'Matched 3 of 3 series again.'], $this->lines);
+        self::assertSame(['Matching 3 series again.', 'Matching the series again.'], $this->lines);
 
         $this->lines = [];
         $second = $this->runTask(new EpisodeMapBuilder($this->repository()));
@@ -97,7 +97,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
 
         $outcome = $this->runTask($later);
 
-        self::assertSame('3 series were matched again, and no match changed.', $outcome->message);
+        self::assertSame('', $outcome->message);
         self::assertSame($before, $this->storedMatches());
         self::assertSame(['v' . (EpisodeMapBuilder::VERSION + 1) . ':'], $this->keyMarks());
         self::assertSame([], $this->repository()->seriesMatchedBefore($later->keyMark(), 0, 10)->getValue());
@@ -112,8 +112,8 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
 
         $outcome = $this->runTask(new EpisodeMapBuilder($this->repository()));
 
-        self::assertSame('1 series was matched again, and no match changed.', $outcome->message);
-        self::assertSame(['Matching 1 series again.', 'Matched 1 of 1 series again.'], $this->lines);
+        self::assertSame('', $outcome->message);
+        self::assertSame(['Matching 1 series again.', 'Matching the series again.'], $this->lines);
         self::assertSame([], $this->rows("SELECT media_entry_id FROM metadataprovider_entry_matches WHERE updated_at <> '2000-01-01 00:00:00'"));
     }
 
@@ -124,7 +124,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
 
         $outcome = $this->runTask(new EpisodeMapBuilder($this->repository()));
 
-        self::assertSame('3 series were matched again, and 9 matches of 3 series changed.', $outcome->message);
+        self::assertSame('The changes reach 9 matches.', $outcome->message);
         self::assertSame([[3, 0], [3, 0], [3, 0]], $this->counts());
     }
 
@@ -135,14 +135,14 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
 
         $paused = $this->runTask(new EpisodeMapBuilder($this->repository()), 1);
 
-        self::assertSame('Paused for a library scan after 1 of 3 series: 1 series was matched again, and 3 matches of 1 series changed. The next run goes on after the scan.', $paused->message);
+        self::assertSame('Paused for a library scan. The next run goes on after the scan. The changes reach 3 matches.', $paused->message);
         self::assertSame([2, 3], $this->repository()->seriesMatchedBefore('v' . EpisodeMapBuilder::VERSION . ':', 0, 10)->getValue());
 
         $this->scanning = static fn(int $look): bool => false;
         $this->lines = [];
         $rest = $this->runTask(new EpisodeMapBuilder($this->repository()), 1);
-        self::assertSame('2 series were matched again, and 6 matches of 2 series changed.', $rest->message);
-        self::assertSame(['Matching 2 series again.', 'Matched 1 of 2 series again.', 'Matched 2 of 2 series again.'], $this->lines, 'The next run starts at the first series the last one left.');
+        self::assertSame('The changes reach 6 matches.', $rest->message);
+        self::assertSame(['Matching 2 series again.', 'Matching the series again.', 'Matching the series again.'], $this->lines, 'The next run starts at the first series the last one left.');
     }
 
     public function testStopEndsTheRunBeforeTheNextStep(): void

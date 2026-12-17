@@ -19,6 +19,7 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -170,12 +171,14 @@ class UpdateLibraryStatisticsSystemTask implements ExecutableTask
 
         // The digits are grouped. This sentence is read on the dashboard, where "137055" is
         // a number the reader has to count the columns of.
-        $message = sprintf(
-            'Updated the statistics of %s: %s, %s.',
-            $label,
-            CountFormatter::withNoun($titleCount, 'title', 'titles'),
-            CountFormatter::withNoun($fileCount, 'file', 'files'),
+        // The titles counted are the run's count, which the results bar shows, and the files stay
+        // in the line, because they count another thing.
+        $outcome = new SystemTaskOutcome(
+            sprintf('Updated the statistics of %s, with %s.', $label, CountFormatter::withNoun($fileCount, 'file', 'files')),
+            false,
+            count: SystemTaskCount::all($titleCount, 'title', 'titles', 'counted'),
         );
+        $message = $outcome->terminalMessage();
 
         $this->logger->debug($message, LogCategory::forClass(self::class));
 
@@ -188,7 +191,7 @@ class UpdateLibraryStatisticsSystemTask implements ExecutableTask
 
         // A recompute of a cached count. Nothing about the library changed because it
         // ran, so it stays out of the event history.
-        return Result::successWithObject(new SystemTaskOutcome($message, false), $message)
+        return Result::successWithObject($outcome, $message)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

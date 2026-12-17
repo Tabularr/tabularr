@@ -64,7 +64,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         $result = $this->runTask(self::reporter(static fn(): bool => false));
 
-        self::assertSame('The File Added date of 3 files changed.', self::closingLine($result));
+        self::assertSame('3 File Added dates changed.', self::closingLine($result));
         self::assertSame($this->fresh(), $this->stored());
         self::assertSame([], $this->owed());
         self::assertSame('running', $this->events[0][0]);
@@ -85,7 +85,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         $finished = $this->runTask(self::reporter(static fn(): bool => false));
 
-        self::assertSame('The File Added date of 2 files changed.', self::closingLine($finished));
+        self::assertSame('2 File Added dates changed.', self::closingLine($finished));
         self::assertSame($this->fresh(), $this->stored());
         self::assertSame([], $this->owed());
     }
@@ -112,7 +112,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         $result = $this->runTask(self::reporter(static fn(): bool => false));
 
-        self::assertSame('Every file of the media servers turned on or off kept its File Added date.', self::closingLine($result));
+        self::assertSame('Every file of the media servers turned on or off kept its File Added date. No changes needed.', self::closingLine($result));
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
@@ -127,7 +127,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         $result = $this->runTask(self::reporter(static fn(): bool => false));
 
-        self::assertSame('No file was waiting for its File Added date, so none changed.', self::closingLine($result));
+        self::assertSame('No file was waiting for its File Added date, so none changed. No changes needed.', self::closingLine($result));
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);

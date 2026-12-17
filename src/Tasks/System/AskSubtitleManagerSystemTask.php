@@ -16,6 +16,7 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskOptionApplier;
@@ -122,11 +123,35 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
             return Result::dependencyFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithObject(new SystemTaskOutcome($message), $message, $declined > 0 ? LogLevel::Warning : LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        // A run whose every request was declined counts nothing, and its line says so whole.
+        $outcome = $done + $failed === 0
+            ? new SystemTaskOutcome($message)
+            : new SystemTaskOutcome(trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::lineSentence($failed, $declined)), count: new SystemTaskCount($done, $done + $failed, 'request', 'requests', 'done', $failed));
+
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), $declined > 0 ? LogLevel::Warning : LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * The closing line, such as "1 request to the subtitle manager ended as asked, and 1 did not.",
+     * The line under the task's name of a run that finished, which leaves the requests done and
+     * failed to the results bar: how many the subtitle manager declined, which counts another
+     * thing, and where a person reads why.
+     */
+    public static function lineSentence(int $failed, int $declined): string
+    {
+        $sentences = [];
+        if ($declined > 0) {
+            $sentences[] = 'The subtitle manager declined ' . ($declined === 1 ? 'one of them.' : CountFormatter::format($declined) . ' of them.');
+        }
+        if ($failed + $declined > 0) {
+            $sentences[] = 'The New Subtitles page says why on ' . ($failed + $declined === 1 ? 'its row.' : 'each row.');
+        }
+
+        return implode(' ', $sentences);
+    }
+
+    /**
+     * The whole closing sentence of a run that stopped or failed, which no results bar shows, such as
+     * "1 request to the subtitle manager ended as asked, and 1 did not.",
      * then how many the subtitle manager declined, and where a person reads why a request did not
      * end as asked.
      */

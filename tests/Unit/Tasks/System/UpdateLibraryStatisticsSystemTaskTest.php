@@ -44,7 +44,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertFalse($outcome->notable());
-        self::assertSame('Updated the statistics of all libraries: 0 titles, 0 files.', $outcome->terminalMessage());
+        self::assertSame('Updated the statistics of all libraries, with 0 files. No changes needed.', $outcome->terminalMessage());
     }
 
     public function testLibraryProgressUsesItsReservedBandAndCapsOverruns(): void
@@ -167,7 +167,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertSame(
-            'Updated the statistics of all libraries: 2,482 titles, 138,820 files.',
+            'Updated the statistics of all libraries, with 138,820 files. 2,482 titles counted.',
             $outcome->terminalMessage(),
         );
     }
@@ -179,7 +179,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
             ->getValue();
 
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Updated the statistics of all libraries: 1 title, 1 file.', $outcome->terminalMessage());
+        self::assertSame('Updated the statistics of all libraries, with 1 file. 1 title counted.', $outcome->terminalMessage());
     }
 
     /** The worker owns the terminal event; a second one from here is what ate the message. */
@@ -215,7 +215,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Updated the statistics of the library Anime: 5 titles, 6 files.', $outcome->terminalMessage());
+        self::assertSame('Updated the statistics of the library Anime, with 6 files. 5 titles counted.', $outcome->terminalMessage());
     }
 
 

@@ -68,5 +68,5 @@ Both runs are over one album whose tags are correct.
 
 | Run | Closing line |
 |---|---|
-| The default | Cleared 0 artist IDs. Rebuilt 0 titles from 0 files. Music credits: 0 before, 0 after. |
-| *Rebuild All Music Titles* | Cleared 0 artist IDs. Rebuilt 1 title from 1 file. Music credits: 2 before, 2 after. |
+| The default | Cleared 0 artist IDs and read 0 files. Music credits: 0 before, 0 after. No changes needed. |
+| *Rebuild All Music Titles* | Cleared 0 artist IDs and read 1 file. Music credits: 2 before, 2 after. 1 title rebuilt. |

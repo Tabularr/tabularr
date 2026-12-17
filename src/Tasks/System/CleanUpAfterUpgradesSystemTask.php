@@ -7,13 +7,13 @@ namespace App\Tasks\System;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
-use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFolder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskOptionApplier;
@@ -63,11 +63,9 @@ final class CleanUpAfterUpgradesSystemTask implements ExecutableTask
             return $cleaned;
         }
         $moved = $cleaned->getValue();
-        $message = sprintf(
-            'Clean Up After Media Manager Upgrades moved %s to the trash.',
-            CountFormatter::withNoun($moved, 'replaced file', 'replaced files'),
-        );
+        // The files moved are the run's count, which the results bar shows, so the line says nothing more.
+        $outcome = new SystemTaskOutcome('', $moved > 0, count: SystemTaskCount::all($moved, 'replaced file', 'replaced files', 'moved to the trash'));
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $moved > 0));
+        return Result::successWithObject($outcome, $outcome->terminalMessage());
     }
 }

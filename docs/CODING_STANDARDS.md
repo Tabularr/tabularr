@@ -113,6 +113,7 @@ These rules hold for every change.
 - [Prose — text the user reads](#prose--text-the-user-reads)
   - [Names and paths a page shows](#names-and-paths-a-page-shows)
   - [Names of the views of Metadata Matches](#names-of-the-views-of-metadata-matches)
+  - [A run's counts go under its results bar](#a-runs-counts-go-under-its-results-bar)
   - [Alert labels](#alert-labels)
   - [A confirm that destroys data](#a-confirm-that-destroys-data)
 - [Docs that follow the code — `covers` and `tools/docs-affected.php`](#docs-that-follow-the-code--covers-and-toolsdocs-affectedphp)
@@ -2104,6 +2105,22 @@ as Moved Titles or Media Server Episodes, in a page or a template of the website
 tasks the release build exports, and in the strings of the app's code and scripts, because the site's
 label check accepts any whole string the app still holds elsewhere. A retired name is added to its
 list, with the name that replaced it, when a view or an area is renamed.
+
+### A run's counts go under its results bar
+
+A run's counts go under its results bar on the Tasks page, worded by
+`TaskResultPresenter`, for every task, system or user, and the line under the task's name holds
+only what is not a count: why the run ran, what it worked on, and an error's reason, in whole
+sentences. A system task passes its count to its outcome as a `SystemTaskCount`, as
+`new SystemTaskOutcome($line, count: new SystemTaskCount(1, 12, 'title', 'titles', 'changed'))`,
+and the bar reads "1 of 12 titles changed" through the same `TaskResultWording::partOfWhole()` a
+user task's results go through, so the two kinds of task keep one layout. The line never repeats
+a number or a word of the bar, so a line that would say only what the bar says is empty, and it
+names no "Completed", because the status column says it. A count that only makes sense inside a
+sentence, such as the marks of each account a watch history save counts, may stay in the line.
+A system task with nothing to count, such as a backup of one database, passes no count and is
+named with its reason in `SystemTaskCountsUnderTheBarTest`, which fails on a task that does
+neither, and on a line that repeats its bar.
 
 ### Alert labels
 

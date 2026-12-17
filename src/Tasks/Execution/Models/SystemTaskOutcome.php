@@ -5,12 +5,19 @@ declare(strict_types=1);
 namespace App\Tasks\Execution\Models;
 
 /**
- * The {@see TaskOutcome} for a system task: a closing sentence, and nothing else.
+ * The {@see TaskOutcome} for a system task: its count, which the Task Dashboard writes under the
+ * run's results bar, and its line, which the dashboard writes under the task's name.
  *
- * A system task has no per-item accounting to derive a message from, because "3 changed of
- * 12 checked" means nothing for a backup or a stats recompute, so it writes the sentence
- * itself and hands it over here. A connection-level failure can leave the rest of a run
- * completed, while a fatal task failure returns a failure `Result` to the worker.
+ * A task that counts what it did passes a {@see SystemTaskCount}, as "1 of 12 titles changed",
+ * and its line then holds only what is not a count, in whole sentences: why the run ran, what it
+ * worked on, and an error's reason. A line that would only say what the count says is '', and a
+ * count that makes sense only inside a sentence may stay in the line. A task that counts nothing,
+ * such as a backup, passes no count, and its line says what it did. The closing message every
+ * other place reads, the notifications, the Events page, the task monitor and the Active Now card,
+ * is the line followed by the count's sentence, so it is still read whole.
+ *
+ * A connection-level failure can leave the rest of a run completed, while a fatal task failure
+ * returns a failure `Result` to the worker.
  *
  * The task must not also emit its own terminal progress event. The worker emits exactly one,
  * carrying this message. A second one from the task is a duplicate database write and hub
@@ -20,17 +27,20 @@ namespace App\Tasks\Execution\Models;
 final readonly class SystemTaskOutcome implements TaskOutcome
 {
     /**
+     * @param string $message The line under the task's name, '' where the count says all.
      * @param bool $notable false for a periodic run that did nothing this time, such as a
      *        tick that pruned no rows or a sync with nothing to sync. It defaults to true,
      *        because most system tasks run only when someone asks for them.
      * @param bool $news true for a run that brings news a person acts on, such as a new version,
      *        which raises a desktop notification even when nobody started the run.
+     * @param SystemTaskCount|null $count What the run counted, which the bar shows.
      */
     public function __construct(
         public string $message,
         public bool $notable = true,
         public bool $withErrors = false,
         public bool $news = false,
+        public ?SystemTaskCount $count = null,
     ) {}
 
     /** @inheritDoc */
@@ -42,7 +52,21 @@ final readonly class SystemTaskOutcome implements TaskOutcome
     /** @inheritDoc */
     public function terminalMessage(): string
     {
-        return $this->message;
+        return self::closingMessage($this->count, $this->message);
+    }
+
+    /**
+     * The closing message of a run with `$count` and `$line`: the line and then the count's
+     * sentence, so the connections a run could not read lead it, as they lead a user task's, or
+     * the line alone for a run that counts nothing.
+     */
+    public static function closingMessage(?SystemTaskCount $count, string $line): string
+    {
+        if ($count === null) {
+            return $line;
+        }
+
+        return trim(trim($line) . ' ' . $count->sentence());
     }
 
     /** @inheritDoc */

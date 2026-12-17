@@ -3278,7 +3278,7 @@ final class LibraryScannerTest extends TestCase
         self::assertTrue($stats->isEnrichmentOnly());
         self::assertSame(0, $stats->getTotalScanned());
         self::assertSame(
-            'Completed: 1 title refreshed from Sonarr, none changed.',
+            '1 title refreshed from Sonarr, none changed.',
             \App\Library\Scanner\ScanOutcomeSentence::forStats($stats),
         );
     }

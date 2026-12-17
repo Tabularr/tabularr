@@ -206,7 +206,7 @@ final class LicenseDeclarationTest extends TestCase
     }
 
     /**
-     * The code PHP 8.6.0 bundles under licenses of its own, keyed by its heading in
+     * The code PHP 8.6.1 bundles under licenses of its own, keyed by its heading in
      * README.REDIST.BINS or by its path, with the extension that compiles it and its licenses.
      * `core` is PHP's own engine, which every build compiles.
      */
@@ -250,7 +250,7 @@ final class LicenseDeclarationTest extends TestCase
     ];
 
     /**
-     * The extensions of the Linux runtime whose PHP 8.6.0 source was read for bundled code, each
+     * The extensions of the Linux runtime whose PHP 8.6.1 source was read for bundled code, each
      * part of which {@see PHP_PARTS} lists. The rest of each is PHP's own.
      */
     private const array PHP_EXTENSIONS_READ = [
@@ -270,7 +270,7 @@ final class LicenseDeclarationTest extends TestCase
         self::assertSame(self::PHP_EXTENSIONS_READ, $built, 'Read the bundled code of each extension that joined, list its parts in PHP_PARTS, components.json and PHP\'s spdx, and then list the extension in PHP_EXTENSIONS_READ. deploy/notices/README.md has the steps.');
         $record = json_decode($this->read('deploy/linux/frankenphp-build.json'), true);
         self::assertIsArray($record);
-        self::assertSame('8.6.0', $record['php'] ?? null, 'PHP_EXTENSIONS_READ was read from another PHP. Read its source again.');
+        self::assertSame('8.6.1', $record['php'] ?? null, 'PHP_EXTENSIONS_READ was read from another PHP. Read its source again.');
     }
 
     /** Each bundled part README.REDIST.BINS leaves out carries its own entry in the notices. */

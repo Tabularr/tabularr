@@ -109,7 +109,7 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
             $servers[$key] = ['name' => $name, 'report' => isset($servers[$key]) ? $servers[$key]['report']->plus($report) : $report];
         }
         $sentences = [
-            ...array_map(static fn(array $server): string => $server['name'] . ': ' . WatchHistoryRestoreSystemTask::sentence($server['report'], false), array_values($servers)),
+            ...array_map(static fn(array $server): string => $server['name'] . ': ' . WatchHistoryRestoreSystemTask::sentence($server['report'], false, true), array_values($servers)),
             ...array_values(array_unique([...array_merge(...array_map(static fn(WatchPutBackOutcome $outcome): array => $outcome->problems, $outcomes)), ...$problems])),
             ...(array_any($outcomes, static fn(WatchPutBackOutcome $outcome): bool => $outcome->again) ? ['What is left is tried again.'] : []),
         ];

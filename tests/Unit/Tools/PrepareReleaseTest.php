@@ -652,7 +652,14 @@ final class PrepareReleaseTest extends TestCase
         );
         self::assertSame(BuilderFiles::REQUIRED, array_slice(array_keys($pinned), 0, 3));
         self::assertSame([], array_diff(array_keys($pinned), array_keys(BuilderFiles::ORIGINS)));
-        self::assertNotContains('', array_column($pinned, 'sha256'));
+        // A macOS pin that waits for GitHub's build names no file, so a release made from it lacks the
+        // macOS runtime and its sources and is refused until the pin lands.
+        $pins = json_decode((string) file_get_contents(self::REPOSITORY . '/deploy/frankenphp.json'), true);
+        self::assertIsArray($pins);
+        $waiting = is_array($pins['macos'] ?? null) && isset($pins['macos']['pending']) ? ['runtime-macos', 'sources-macos'] : [];
+        foreach ($pinned as $kind => $file) {
+            self::assertSame(in_array($kind, $waiting, true), $file['sha256'] === '', $kind);
+        }
         self::assertCount(count($pinned), array_unique(array_column($pinned, 'name')));
 
         foreach (['', '{}', '{"windows":{"sha256":"' . str_repeat('a', 64) . '"}}', '{"windows":{"published_as":"../x","sha256":"' . str_repeat('a', 64) . '"}}', '{"windows":{"published_as":"frankenphp-1.zip","sha256":"a"}}'] as $pins) {

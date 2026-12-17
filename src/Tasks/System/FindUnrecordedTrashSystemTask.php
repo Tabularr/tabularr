@@ -16,6 +16,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\UnrecordedTrashFinder;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -118,32 +119,47 @@ final readonly class FindUnrecordedTrashSystemTask implements ExecutableTask
             return $stopped;
         }
 
-        $message = self::sentence($choice, $found, $recorded, $restorable, $deleted);
+        $message = self::sentence($choice, $found, $restorable);
         foreach ($roots['silent'] as $root) {
             $message .= ' ' . $root . ' did not answer, so it was not looked through.';
         }
         $message = trim($message . ' ' . implode(' ', array_values(array_unique($problems))));
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $found > 0, $problems !== []), $message)->withCategory(LogCategory::forClass(self::class));
+        $outcome = new SystemTaskOutcome($message, $found > 0, $problems !== [], count: self::count($choice, $found, $recorded, $deleted));
+
+        return Result::successWithObject($outcome, $outcome->terminalMessage())->withCategory(LogCategory::forClass(self::class));
     }
 
-    private static function sentence(string $choice, int $found, int $recorded, int $restorable, int $deleted): string
+    /**
+     * The run's count, which the results bar shows: the files it recorded or deleted of those it found
+     * with no record, or for a run that only lists them, the files it found.
+     */
+    private static function count(string $choice, int $found, int $recorded, int $deleted): SystemTaskCount
+    {
+        return match ($choice) {
+            self::RECORD => new SystemTaskCount($recorded, $found, 'file', 'files', 'recorded'),
+            self::DELETE => new SystemTaskCount($deleted, $found, 'file', 'files', 'deleted'),
+            default => SystemTaskCount::all($found, 'file', 'files', 'found with no record'),
+        };
+    }
+
+    /** The run's line under the task's name, which leaves the count to the results bar. */
+    private static function sentence(string $choice, int $found, int $restorable): string
     {
         if ($found === 0) {
             return self::ALL_RECORDED;
         }
-        $files = CountFormatter::withNoun($found, 'file', 'files');
 
         return match ($choice) {
-            self::RECORD => sprintf('%s in the trash had no record, and %d %s listed in Trash now.', $files, $recorded, $recorded === 1 ? 'is' : 'are')
+            self::RECORD => 'None of them had a record before, and Trash lists them now.'
                 . ($restorable === 0 ? '' : sprintf(
-                    ' %d of them %s the trash copy of a library file, so Restore can put %s back.',
-                    $restorable,
+                    ' %s of them %s the trash copy of a library file, so Restore can put %s back.',
+                    CountFormatter::format($restorable),
                     $restorable === 1 ? 'is' : 'are',
                     $restorable === 1 ? 'it' : 'them',
                 )),
-            self::DELETE => sprintf('%s in the trash had no record, and %d %s deleted.', $files, $deleted, $deleted === 1 ? 'was' : 'were'),
-            default => sprintf('%s in the trash %s no record. The log names each one. A run with Record in Trash lists them in Trash, and one with Delete removes them.', $files, $found === 1 ? 'has' : 'have'),
+            self::DELETE => 'None of them had a record before.',
+            default => 'The log names each one. A run with Record in Trash lists them in Trash, and one with Delete removes them.',
         };
     }
 

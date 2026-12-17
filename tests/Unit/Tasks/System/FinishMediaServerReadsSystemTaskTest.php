@@ -82,7 +82,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $result = $task->execute($context, self::createStub(TaskProgressReporter::class));
         self::assertTrue($result->isSuccess());
         self::assertNotNull($result->getValue());
-        self::assertSame('Finished the reads the media servers had left: 1 title.', $result->getValue()->terminalMessage());
+        self::assertSame('Finished the reads the media servers had left. 1 title read.', $result->getValue()->terminalMessage());
         self::assertSame(['read', 'settle'], $order);
         self::assertSame([[7, [31]]], $this->announced);
         $definition = (new TaskRegistry())->get(TaskKeys::of(FinishMediaServerReadsSystemTask::class));
@@ -134,7 +134,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
 
         self::assertNotNull($result->getValue());
         self::assertSame(
-            'Jellyfin did not answer, so its titles are read on the next run. Nothing is accepting connections at 127.0.0.1:8096. No other media server had a title left to read.',
+            'Jellyfin did not answer, so the next run asks it again. Nothing is accepting connections at 127.0.0.1:8096. No other media server had a title left to read. No changes needed.',
             $result->getValue()->terminalMessage(),
         );
     }
@@ -187,7 +187,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertNull($runWait->until());
-        self::assertSame('No media server has a title left to read.', $result->getValue()?->terminalMessage());
+        self::assertSame('No media server had a title left to read. No changes needed.', $result->getValue()?->terminalMessage());
     }
 
     private function task(OrderFollowUps $followUps, RunWait $runWait, ?MediaServerFollowUpPlan $files = null): FinishMediaServerReadsSystemTask
@@ -219,6 +219,6 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $result = $task->execute(self::createStub(TaskExecutionContext::class), self::createStub(TaskProgressReporter::class));
         self::assertTrue($result->isSuccess());
         self::assertNotNull($result->getValue());
-        self::assertSame('No media server has a title left to read.', $result->getValue()->terminalMessage());
+        self::assertSame('No media server had a title left to read. No changes needed.', $result->getValue()->terminalMessage());
     }
 }
