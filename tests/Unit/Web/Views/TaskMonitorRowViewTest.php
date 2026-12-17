@@ -100,7 +100,7 @@ final class TaskMonitorRowViewTest extends TestCase
      */
     public function testAUnitRowKeepsItsPlaceAndSeasonWholeAndShortensTheTitle(): void
     {
-        $title = '/media/Series/ANIME-DUAL/A Journey Through Another World - Raising Kids W... (2024) {tvdb-442839}';
+        $title = '/media/Series/Anime Dual/The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021)';
         $render = static fn(string $key, string $label): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-unit.php', [
             'unit' => ['id' => 7, 'state' => 3, 'group_key' => $key, 'group_label' => $label, 'counts_json' => '{"unchanged":12}', 'file_total' => 12],
             'jobId' => 1,
@@ -108,18 +108,18 @@ final class TaskMonitorRowViewTest extends TestCase
             'dryRun' => false,
         ]);
 
-        $season = $render($title . '|Season 01', 'A Journey Through Another World - Raising Kids W... (2024) {tvdb-442839} in Anime Shows Dual: Season 01');
+        $season = $render($title . '|Season 01', 'The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021) in Anime Shows Dual: Season 01');
         self::assertStringContainsString('tmr-name tmr-name--unit', $season);
-        self::assertStringContainsString('<span class="tmr-name-head"><bdi>A Journey Through Another World - Raising Kids W... (2024) {tvdb-442839}</bdi></span><span class="tmr-name-tail"><bdi> in Anime Shows Dual: Season 01</bdi></span>', $season);
-        self::assertStringContainsString('title="A Journey Through Another World - Raising Kids W... (2024) {tvdb-442839} in Anime Shows Dual: Season 01" data-title-value', $season);
+        self::assertStringContainsString('<span class="tmr-name-head"><bdi>The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021)</bdi></span><span class="tmr-name-tail"><bdi> in Anime Shows Dual: Season 01</bdi></span>', $season);
+        self::assertStringContainsString('title="The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021) in Anime Shows Dual: Season 01" data-title-value', $season);
 
-        $unique = $render($title . '|Season 01', 'A Journey Through Another World - Raising Kids W... (2024) {tvdb-442839}: Season 01');
+        $unique = $render($title . '|Season 01', 'The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021): Season 01');
         self::assertStringContainsString('<span class="tmr-name-tail"><bdi>: Season 01</bdi></span>', $unique, 'a unique name keeps its season whole too');
 
-        $titleUnit = $render($title, 'A Journey Through Another World - Raising Kids W... (2024) {tvdb-442839} in Anime Shows Dual');
+        $titleUnit = $render($title, 'The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021) in Anime Shows Dual');
         self::assertStringContainsString('<span class="tmr-name-tail"><bdi> in Anime Shows Dual</bdi></span>', $titleUnit);
 
-        $alone = $render($title, 'A Journey Through Another World - Raising Kids W... (2024) {tvdb-442839}');
+        $alone = $render($title, 'The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021)');
         self::assertStringNotContainsString('tmr-name-tail', $alone, 'a name with nothing after its title is one part');
     }
 
