@@ -2860,6 +2860,47 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         );
     }
 
+    /**
+     * A show read by its ID asks for the series first, so a series Jellyfin no longer holds is
+     * recorded gone and its row goes, and its episodes and seasons are not asked for, because
+     * Jellyfin answers a listing under a parent ID it does not hold with HTTP 400.
+     */
+    public function testATargetedShowJellyfinNoLongerHoldsIsRecordedGoneWithoutListingItsChildren(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (3, 'Show', '/media/Movies/Show', 'series', '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (3, 3, 1, '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (3, 3, 3, 1, '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, created_at, updated_at) VALUES (3, 3, 1, '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (3, 3, 3, 1, '{$this->old}')");
+        $db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+                   VALUES (3, 3, '/media/Movies/Show/S01E01.mkv', 'S01E01.mkv', 'mkv', 1024, 1700000000, '{$this->old}')");
+        $db->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at)
+                   VALUES (3, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'series-gone', 'series', '{$this->old}', '{$this->old}')");
+
+        $listed = [];
+        $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn($this->librariesPayload());
+        $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
+        $api->method('getItemsByIds')->willReturn(Result::successWithArray([]));
+        $api->method('getItems')->willReturnCallback(static function (string $b, string $t, string $parentId, array $types) use (&$listed): Result {
+            $listed[] = Cast::toString($types[0] ?? '') . ' under ' . $parentId;
+
+            return Result::invalidArgumentFailure('Jellyfin at 127.0.0.1:8096 answered with an error of its own. HTTP 400 Error processing request.', LogLevel::Warning);
+        });
+
+        $stats = $this->syncScopedForPaths(
+            $this->service($api),
+            MediaServerService::from('jellyfin'),
+            ['/media/Movies/Show'],
+            sweep: false,
+        )['jellyfin_main'];
+
+        self::assertSame([], $listed);
+        self::assertSame(0, $stats->getPagesFailed());
+        self::assertSame(0, $this->rowCount("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = 'series-gone'"));
+    }
+
     /** Music is not targetable. An album scope still takes the library walk. */
     public function testAMusicScopeIsNotTargeted(): void
     {
@@ -4485,6 +4526,31 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     }
 
     /**
+     * Jellyfin answers a listing under a parent ID it no longer holds with HTTP 400, measured on
+     * 10.11.11 and 12.4.0, so a show it no longer lists is asked for by its ID alone. Its rows go
+     * and the library's count is recorded, where listing its episodes and seasons failed two pages,
+     * kept the rows, and every later run asked for them again.
+     */
+    public function testAShowJellyfinNoLongerHoldsIsAskedForByItsIdAloneAndItsRowsGo(): void
+    {
+        $this->seedShow(3, 'series-a', ['ep-a1'], leafCount: 1);
+        $this->seedShow(4, 'series-b', ['ep-b1'], leafCount: 1);
+        $this->seedIncrementalBaseline(watermark: 1786000000, entryTotal: 2, lastWalkedAt: $this->recentDate());
+
+        $calls = [];
+        $api = $this->apiWithShows(probedTotal: 1, shows: ['series-a' => ['ep-a1']], calls: $calls, refusesParentsItDoesNotHold: true);
+        $stats = $this->syncConnection($this->service($api), $this->connection(), null, false, false, null, false, sweepsAfterCountCheck: true);
+
+        self::assertContains('series-b by its id', $calls);
+        self::assertNotContains('Episode under series-b', $calls);
+        self::assertNotContains('Season under series-b', $calls);
+        self::assertSame(0, $stats->getPagesFailed());
+        self::assertSame(0, $this->intScalar("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = 'series-b'"));
+        self::assertSame(0, $this->intScalar("SELECT COUNT(*) FROM mediaserver_files WHERE remote_id = 'ep-b1'"));
+        self::assertSame(1, $this->intScalar('SELECT walked_entry_total FROM mediaserver_libraries WHERE connection_id = 1'));
+    }
+
+    /**
      * A pass that removes no rows reads the show that differs and keeps its rows and the stored
      * count, because recording the count over a row the server no longer holds would hide it.
      */
@@ -4607,8 +4673,10 @@ final class JellyfinFamilySyncServiceTest extends TestCase
      * @param list<string> $calls
      * @param array<string, int> $changedAt when each show last changed, else long ago
      * @param array<string, int> $listedCounts the count the listing gives a show, else its episodes
+     * @param bool $refusesParentsItDoesNotHold whether a listing under a show it does not hold answers
+     *        HTTP 400, as Jellyfin does, rather than an empty page, as Emby does
      */
-    private function apiWithShows(int $probedTotal, array $shows, array &$calls, int $serverTime = 1786009999, array $changedAt = [], bool $administrator = true, array $listedCounts = []): JellyfinFamilyApiClient&MockObject
+    private function apiWithShows(int $probedTotal, array $shows, array &$calls, int $serverTime = 1786009999, array $changedAt = [], bool $administrator = true, array $listedCounts = [], bool $refusesParentsItDoesNotHold = false): JellyfinFamilyApiClient&MockObject
     {
         $titleOf = static fn(string $seriesId): int => ['series-a' => 3, 'series-b' => 4, 'series-c' => 5][$seriesId];
         $episode = static fn(string $seriesId, string $episodeId): array => [
@@ -4666,8 +4734,13 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             return Result::successWithArray($out);
         });
         $api->method('getItems')->willReturnCallback(
-            static function (string $b, string $t, string $parentId, array $types, int $start, int $limit, bool $music, ?string $bound, mixed ...$rest) use (&$calls, $shows, $episode, $series): Result {
+            static function (string $b, string $t, string $parentId, array $types, int $start, int $limit, bool $music, ?string $bound, mixed ...$rest) use (&$calls, $shows, $episode, $series, $refusesParentsItDoesNotHold): Result {
                 $type = Cast::toString($types[0] ?? '');
+                if ($refusesParentsItDoesNotHold && $parentId !== self::LIBRARY_ID && !isset($shows[$parentId])) {
+                    $calls[] = $type . ' under ' . $parentId;
+
+                    return Result::invalidArgumentFailure('Jellyfin at 127.0.0.1:8096 answered with an error of its own. GET /Items?ParentId=' . $parentId . ': HTTP 400 Error processing request.', LogLevel::Warning);
+                }
                 if ($parentId === self::LIBRARY_ID) {
                     $calls[] = $bound === null ? 'full walk' : 'filtered walk';
                     if ($bound !== null) {
