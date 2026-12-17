@@ -1705,10 +1705,35 @@ function handleRunForRealResponse(event) {
     }
     queueAffectedRowsForTask(String(body.data?.task_key || ""), [], body.data?.target_paths || [], String(newJobId));
     const dryRunId = String(document.getElementById("task-monitor-modal")?.dataset.jobId || "");
+    // The count of the files found, in the task's own unit, as the button showed it.
+    const foundLabel = String(body.data?.found_label || "");
     toast.success(body.data?.stopped_dry_run === true && dryRunId !== ""
         ? "Dry run #" + dryRunId + " stopped, and task #" + newJobId + " runs it for real."
-        : "Task #" + newJobId + " launched with dry run turned off.");
+        : (foundLabel !== "" && dryRunId !== ""
+            ? "Task #" + newJobId + " runs dry run #" + dryRunId + " for real on " + foundLabel + "."
+            : "Task #" + newJobId + " launched with dry run turned off."));
     openTaskMonitorFor(String(newJobId));
+}
+
+/**
+ * Draws the footer again once a check box of a dry run's list stored its row, so Run for Real on
+ * the files it found counts the rows still checked. A refused change puts the box back as it was
+ * and says why.
+ * @param {HTMLInputElement} box
+ * @param {{detail?: {successful?: boolean, xhr?: {responseText: string}}}} event
+ */
+function handleFoundFileChosen(box, event) {
+    if (!event?.detail?.successful) {
+        let body;
+        try {
+            body = JSON.parse(String(event?.detail?.xhr?.responseText || "{}"));
+        } catch {
+            body = {};
+        }
+        box.checked = !box.checked;
+        toast.error(extractErrorMessage(body, "The choice was not saved."));
+    }
+    document.getElementById("task-monitor-footer")?.dispatchEvent(new CustomEvent("task-monitor-footer-refresh", {bubbles: true}));
 }
 
 /**
@@ -1922,6 +1947,10 @@ registerActions({
     ),
     "task-monitor.open-task": (element) => openTaskMonitorFor(String(element.dataset.jobId || "")),
     "task-monitor.ran-for-real": (element, event) => handleRunForRealResponse(event),
+    "task-monitor.found-file-chosen": (element, event) => handleFoundFileChosen(
+        /** @type {HTMLInputElement} */ (element),
+        /** @type {{detail?: {successful?: boolean, xhr?: {responseText: string}}}} */ (event),
+    ),
     // Edit Options opens Run Task in the monitor's place once the dry run's options are read, and
     // closing Run Task without a launch brings this monitor back.
     "task-monitor.edit-options": (element) => void openDryRunOptions(String(element.dataset.jobId || ""), () => closeTaskMonitorModal("edit-options")),
@@ -1949,6 +1978,7 @@ export {
     applyViewPreferences,
     handleRetryResponse,
     handleRunForRealResponse,
+    handleFoundFileChosen,
     handleUndoRenameResponse,
     handleUndoLockResponse,
     handleAllowAgainResponse,

@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Services\SubtitleManager;
 use App\Config\Config;
 use App\Core\Utils\DisplayUtils;
 use App\MediaProcessing\Subtitles\Cleaning\CleanCueIdentity;
+use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Cues\CueFactory;
 use App\MediaProcessing\Subtitles\Cues\CueList;
@@ -112,6 +113,49 @@ final class SubtitleCleanDiffTest extends TestCase
         self::assertSame(['Did you turn these away?'], $view->rows[0]->after[0]->lines);
         self::assertSame('The cue holds an ad line, which is removed, and a line of dialogue, which stays. Score 6 against a threshold of 3.', $view->rows[0]->reason);
         self::assertSame(['trimmed' => 1], $view->counts);
+    }
+
+    /**
+     * A cue a person edited is Edited with Undo, which clears the edit, and opens the editor on
+     * the person's text. A removed cue opens it on its own text, and offers Always Keep.
+     */
+    public function testAnEditedCueIsEditedAndARemovedCueCanBeEditedAndTaughtToKeep(): void
+    {
+        $before = $this->list([[1, 1000, "Ad line\nDialogue."], [2, 5000, 'One'], [3, 9000, 'Ad']]);
+        $after = $this->list([[1, 1000, 'Dialogue.'], [2, 5000, 'One']]);
+        $edited = SubtitleCleanDiff::identity($before->cues[0]);
+        $changes = [
+            $this->change($before->cues[0], 'edited', 0, ''),
+            $this->change($before->cues[2], 'removed', 6, 'The cue matches an ad pattern.'),
+        ];
+
+        $view = SubtitleCleanDiff::rows($before, $after, $changes, true, [], 3, [$edited => 'Dialogue.']);
+
+        self::assertSame(['edited', 'same', 'removed'], self::kinds($view));
+        self::assertSame(['undo', '', 'keep'], self::offers($view));
+        self::assertSame('edit', $view->rows[0]->choice?->subject);
+        self::assertSame('', $view->rows[0]->choice->sends());
+        self::assertSame('Dialogue.', $view->rows[0]->edit?->text);
+        self::assertTrue($view->rows[0]->edit->edited);
+        self::assertSame('Ad', $view->rows[2]->edit?->text, 'a removed cue is edited from its own text');
+        self::assertSame(['', '', 'strings_to_keep'], array_map(static fn(CueDiffRow $row): string => $row->teach->list ?? '', $view->rows));
+        self::assertSame(['edited' => 1, 'removed' => 1], $view->counts);
+    }
+
+    /** A cue the person removed offers Always Remove, until Strings to Remove holds its text. */
+    public function testACueThePersonRemovedTeachesTheRemovalListUntilItHoldsTheText(): void
+    {
+        $before = $this->list([[1, 1000, 'Visit our site'], [2, 5000, 'One']]);
+        $removed = SubtitleCleanDiff::identity($before->cues[0]);
+        $changes = [$this->change($before->cues[0], 'removed', 0, 'Removed by choice.')];
+
+        $view = SubtitleCleanDiff::rows($before, $this->list([[2, 5000, 'One']]), $changes, true, [$removed => 'remove'], 3);
+        $taught = SubtitleCleanDiff::rows($before, $this->list([[2, 5000, 'One']]), $changes, true, [$removed => 'remove'], 3, [], SubtitleCleaningOptions::fromValues(['strings_to_remove' => ['visit our SITE']]));
+
+        self::assertSame('strings_to_remove', $view->rows[0]->teach?->list);
+        self::assertSame('Visit our site', $view->rows[0]->teach->text);
+        self::assertSame('Always Remove', $view->rows[0]->teach->label());
+        self::assertNull($taught->rows[0]->teach);
     }
 
     /** The cleaner refuses a choice that names two cues, so a repeated cue offers none. */

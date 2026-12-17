@@ -19,7 +19,7 @@ use App\Web\Presenters\ViewEscape;
 /**
  * The Clean panel of step 2: the preset menu and the run options, the file the preview
  * shows with the way to the others, the kinds the cleaner found, the optional video and the
- * diff with Keep and Remove.
+ * diff with Keep and Remove, the pencil that edits a cue, and Always Keep and Always Remove.
  *
  * Included by partials/subtitle-step.php. The options are drawn by `app/subtitle-step-options`
  * from the schema block, the diff by the shared `_cue-diff.php` and `app/diff-view`, the
@@ -33,7 +33,7 @@ use App\Web\Presenters\ViewEscape;
 /** @var array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, resetChoices: bool, mercureUrl: string, skipped: string, playerKind: string, diff: CueDiff|null, options: array{fields: list<array<string, mixed>>, values: array<string, mixed>, presets: list<array{id: int, name: string, task: string, options: array<string, mixed>, menu: array<string, string>}>, preset: string, changed: bool}, videoId: int, result: array<string, mixed>|null} $panel */
 $options = $panel['options'];
 $diff = $panel['diff'];
-$diffView = ['scope' => 'subtitle-step', 'key' => $panel['focus'], 'choiceAction' => 'subtitles.step-line'];
+$diffView = ['scope' => 'subtitle-step', 'key' => $panel['focus'], 'choiceAction' => 'subtitles.step-line', 'editAction' => 'subtitles.step-edit', 'teachAction' => 'subtitles.step-teach'];
 $diffKinds = ['scope' => 'subtitle-step', 'also' => 'with changes that still apply'];
 ?>
 <div class="sm-act-head sm-act-head--video">
@@ -78,7 +78,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'also' => 'with changes that still app
         <?php elseif ($panel['state'] !== 'ready'): ?>
             <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= ViewEscape::escape($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
             <?php if ($panel['resetChoices']): ?>
-                <?= EmptyState::open(small: true) ?><button type="button" class="btn btn--sm" data-action="subtitles.step-line-reset">Clear the Choices</button><?= EmptyState::close() ?>
+                <?= EmptyState::open(small: true) ?><button type="button" class="btn btn--sm" data-action="subtitles.step-line-reset">Clear the Choices and Edits</button><?= EmptyState::close() ?>
             <?php endif; ?>
         <?php elseif ($panel['skipped'] !== ''): ?>
             <?= EmptyState::open(small: true, tag: 'p') ?><?= ViewEscape::escape($panel['skipped']) ?><?= EmptyState::close('p') ?>

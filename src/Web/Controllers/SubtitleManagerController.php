@@ -39,6 +39,7 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
 use App\Web\Services\SubtitleManager\SubtitleCleanStep;
 use App\Web\Services\SubtitleManager\SubtitleConvertStep;
 use App\Web\Services\SubtitleManager\SubtitleCoverStep;
+use App\Web\Services\SubtitleManager\SubtitleEditStep;
 use App\Web\Services\SubtitleManager\SubtitleFileActionStep;
 use App\Web\Services\SubtitleManager\SubtitleFixStep;
 use App\Web\Services\SubtitleManager\SubtitleLabelCues;
@@ -68,6 +69,7 @@ final class SubtitleManagerController
         private readonly SubtitleStepPresenter $stepPresenter,
         private readonly SubtitleCleanStep $cleanStep,
         private readonly SubtitleFixStep $fixStep,
+        private readonly SubtitleEditStep $editStep,
         private readonly SubtitleSyncStep $syncStep,
         private readonly SubtitleSpeechSyncStep $speechStep,
         private readonly SubtitleConvertStep $convertStep,
@@ -287,6 +289,9 @@ final class SubtitleManagerController
         $fix = $action === SubtitleApplyAction::Fix
             ? $this->fixStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
             : null;
+        $edit = $action === SubtitleApplyAction::Edit
+            ? $this->editStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''))
+            : null;
         $sync = $action === SubtitleApplyAction::Sync && $stepAction !== SubtitleAction::SpeechSync
             ? $this->syncStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
             : null;
@@ -300,6 +305,8 @@ final class SubtitleManagerController
             ? $this->speechStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
             : null;
         $actionPanel = $clean ?? $fix ?? $sync ?? $convert ?? $cover;
+        // Sync to Audio and Edit draw panels of their own shape, so each is passed apart.
+        $ownPanel = $speech ?? $edit;
         $filePanel = SubtitleFileActionStep::handles($action)
             ? $this->fileActionStep->panel($action, $all, $routing, $inventory->getValue(), Cast::toString($body['preset'] ?? ''))
             : null;
@@ -330,9 +337,9 @@ final class SubtitleManagerController
             $excluded,
             Cast::toNonEmptyStringList($body['selected'] ?? []),
             $nameChanges,
-            $speech !== null ? $speech['panel'] : $actionPanel['panel'] ?? $filePanel,
-            $speech !== null ? $speech['results'] : $actionPanel['results'] ?? [],
-            $speech !== null ? $speech['focus'] : $actionPanel['focus'] ?? '',
+            $ownPanel !== null ? $ownPanel['panel'] : $actionPanel['panel'] ?? $filePanel,
+            $ownPanel !== null ? $ownPanel['results'] : $actionPanel['results'] ?? [],
+            $ownPanel !== null ? $ownPanel['focus'] : $actionPanel['focus'] ?? '',
             $previewRefused,
             $this->stagedOutputNote->noun($action, $routing->routes),
         );

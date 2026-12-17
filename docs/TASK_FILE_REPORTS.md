@@ -253,7 +253,10 @@ mode, and fails a writing task whose option says that without it the task only r
 `tasks.prune.enabled` governs both result prunes, and `TaskHistoryPruner` runs them from
 [Prune History and Logs](../site/content/manual/system-tasks/prune-history-and-logs.md). The settings save refuses a no-op period longer than the result period,
 and a result period longer than the record period. The job keeps its counts, so the monitor
-reads a pruned run's tab counts from the job and says the list was cleared.
+reads a pruned run's tab counts from the job and says the list was cleared. A finished dry
+run's real run on the files it found reads its would change, failed, and deferred rows, so
+`DryRunFoundFiles` dims that button once the result prune reached the run, or once the no-op
+prune reached a run that deferred a file.
 
 Every `job_files` row prunes at its cutoff. The records an undo reads live in the main
 database: the backup copies a run kept in `task_trash_copies`, which retention and Empty

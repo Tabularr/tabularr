@@ -20,7 +20,8 @@ use App\Tasks\Batch\Results\FileReport;
  * them with the file on disk and refuses a changed original, and where the original's mount
  * numbers no files that last, also the original's edge hash, which the entries that replace it
  * keep. `reviewReason` says why the
- * task was unsure of the output, and is null when it waits only because auto-accept was off.
+ * task was unsure of the output, and is null when it waits only because Finished Output was
+ * Always Wait.
  */
 final readonly class StagedOutput
 {

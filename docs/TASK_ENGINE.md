@@ -785,6 +785,22 @@ monitor opens the real run through `TaskJobRepository::realRunIdsOf()`. A finish
 opens it the same way, in place of Run for Real, and a second press, such as one from another tab,
 is refused with a sentence, after which that tab's footer is drawn again and offers the real run.
 
+A finished dry run can also run for real on the files it found alone, which the footer offers as
+"Run for Real on 5 Files" beside Run for Real on Every File. `runForReal($jobId, true)` asks
+`DryRunFoundFiles::filesFor()` for the dry run's files that would change, that failed, or that
+were deferred, read from `job_listed_files` by `TaskFileHistoryRepository::foundFilesOfDryRun()`,
+which takes the whole unit of a unit run and leaves out what a person unchecked. The real run gets
+those paths as its target, and a task with a plan gets the plan's own entries for them, read again
+from the files' detailed MediaInfo, so each file is judged again as it is now. Such a run is refused
+for a dry run that has not finished, because it has not judged every file yet. The footer counts
+the units of a unit run and the files of any other run, from the same rows the run would take, and
+it dims the button and says why once `TaskResultRetention::resultsCleared()` or the clearing of the
+dry run's no-op rows took away rows that the run would need. The check box that replaces the flask
+on a finished dry run's row or unit posts to `POST /ui/tasks/{id}/found-files`, and
+`DryRunLeftOutRows` keeps each unchecked row or unit in the run's own `job_data_groups` row, so
+the choice is cleared with the run's other rows and needs no schema step. A file left out is not
+excluded anywhere, so the next run finds it again.
+
 A worker drains the queue on one process, so neither Stop nor `JobDeadlineDuty` may signal a
 worker that has moved on to another run. Each stores a stop request with a write that changes
 the row only while the run is still going, `requestCancel()` for Stop and
@@ -1964,6 +1980,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Copy Files](../site/content/manual/manage-tasks/copy-files.md) | `copy-files` | `24498c2a` | `CopyFiles` |
 | [Cover Burned-in Subtitles](../site/content/manual/subtitle-tasks/cover-burned-in-subtitles.md) | `cover-burned-in-subtitles` | `47b73511` | `CoverBurnedInSubtitles` |
 | [Delete Title](../site/content/manual/manage-tasks/delete-title.md) | `delete-title` | `b03d51b3` | `DeleteTitle` |
+| [Edit Subtitle Files](../site/content/manual/subtitle-tasks/edit-subtitle-files.md) | `edit-subtitle-files` | `364c2758` | `EditSubtitleFiles` |
 | [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) | `edit-tracks` | `c89a360c` | `EditTracks` |
 | [Embed Subtitles](../site/content/manual/subtitle-tasks/embed-subtitles.md) | `embed-subtitles` | `22da6dcb` | `EmbedSubtitles` |
 | [Extract Audio](../site/content/manual/audio-tasks/extract-audio.md) | `extract-audio` | `180b9ff0` | `ExtractAudio` |

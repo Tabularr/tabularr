@@ -26,7 +26,7 @@ final class TaskMovesFilesInventoryTest extends TestCase
 
     private const array KEEPS_FILES_IN_PLACE = [
         'AddBlankForcedSubtitleTracks', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles', 'ConvertAssToSrt',
-        'ConvertSubtitles', 'ConvertToMkv', 'ConvertToMp4', 'ConvertVttToSrt', 'CoverBurnedInSubtitles', 'EditTracks',
+        'ConvertSubtitles', 'ConvertToMkv', 'ConvertToMp4', 'ConvertVttToSrt', 'CoverBurnedInSubtitles', 'EditSubtitleFiles', 'EditTracks',
         'EmbedSubtitles', 'FixAssSubtitlePlayback', 'FixAudioDelay', 'FixEmbeddedSubtitles', 'FixIncompatibleAac', 'FixIsStreamable',
         'FixSubtitleFiles', 'RebuildFrameCountMetadata', 'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt',
         'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks', 'RemoveImageTracks', 'RemoveNonEnglishAudio', 'RemoveNonEnglishSubtitles',

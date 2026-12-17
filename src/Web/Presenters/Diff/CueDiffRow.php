@@ -10,7 +10,9 @@ namespace App\Web\Presenters\Diff;
  * An unchanged row has kind `same` and the run of unchanged rows it folds into. A changed
  * row's kind is its first, which sets its tone. `$startMs` is where a player seeks for the
  * row, `$jumpMs` the middle of its first source cue, and `$top` whether that cue is raised.
- * `$labelTooltip` is the tooltip of the change labels, or empty when they have none.
+ * `$labelTooltip` is the tooltip of the change labels, or empty when they have none. `$edit`
+ * names the cue a person may edit by hand on the row's After side, or null when there is none,
+ * and `$teach` the list of the person's strings the row's cue may go to.
  */
 final readonly class CueDiffRow
 {
@@ -41,6 +43,8 @@ final readonly class CueDiffRow
         public bool $top,
         public bool $timingOnly,
         public string $labelTooltip = '',
+        public ?CueDiffEdit $edit = null,
+        public ?CueDiffTeach $teach = null,
     ) {}
 
     public function isChanged(): bool

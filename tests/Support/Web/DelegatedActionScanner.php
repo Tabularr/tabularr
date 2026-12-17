@@ -93,7 +93,7 @@ final class DelegatedActionScanner
         $patterns = [
             '/\b(' . implode('|', array_map('preg_quote', self::ATTRIBUTES)) . ')="([^"]*)"/',
             "/'(action|[a-z]\\w*Action)'\\s*=>\\s*'([^']*)'/",
-            '/\b(dataset\.action)\s*=\s*"([^"]+)"/',
+            '/\b(dataset\.action(?:Change|Input)?)\s*=\s*"([^"]+)"/',
             "/'(" . implode('|', array_map('preg_quote', self::ATTRIBUTES)) . ")'\\s*=>\\s*'([^']*)'/",
         ];
 

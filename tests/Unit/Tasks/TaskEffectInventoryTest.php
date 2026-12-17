@@ -68,6 +68,7 @@ final class TaskEffectInventoryTest extends TestCase
         'FixIncompatibleAac'              => 'modifies',
         'FixIsStreamable'                 => 'modifies',
         'FixSubtitleFiles'                => 'modifies',
+        'EditSubtitleFiles'               => 'modifies',
         'ImportFiles'                     => 'modifies',
         'JoinVideoParts'                  => 'modifies',
         'ListLibraryFiles'                => 'report-only',

@@ -6,7 +6,8 @@ namespace App\Web\Presenters\Diff;
 
 /**
  * One kind of change a diff names: its key, the label its chip and its note line show, its
- * tone, and its icon. A dashed kind draws its rows' edge dashed.
+ * tone, and its icon. A dashed kind draws its rows' edge dashed. A kind `$onlyWhenFound` draws
+ * its chip only while a row has it, as Edited does, which a person makes.
  *
  * A feature lists its kinds in the order its chips show them.
  */
@@ -19,5 +20,6 @@ final readonly class DiffKind
         public string $iconHtml = '',
         public string $tooltip = '',
         public bool $dashed = false,
+        public bool $onlyWhenFound = false,
     ) {}
 }

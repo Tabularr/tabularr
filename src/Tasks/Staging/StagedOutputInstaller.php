@@ -38,7 +38,7 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
  * Moves verified outputs from their temp paths into the library and archives the original,
  * and returns the outcome that declares them.
  *
- * A live run with auto-accept on calls it at once and Accept calls it later, so a held
+ * A live run that installs its output calls it at once and Accept calls it later, so a held
  * output installs exactly as an unheld one would. Parts are safe to repeat: a part whose
  * temp is gone and whose final path exists, or an original already at its archive, was
  * placed by an earlier attempt and counts as done. The original moves only once every part

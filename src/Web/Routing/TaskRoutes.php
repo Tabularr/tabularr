@@ -46,6 +46,7 @@ final class TaskRoutes
         $router->post('/ui/tasks/{id}/cancel', fn(Request $request): Response => $tasksController->cancel($request));
         $router->post('/ui/tasks/{id}/retry', fn(Request $request): Response => $tasksController->retry($request));
         $router->post('/ui/tasks/{id}/run-for-real', fn(Request $request): Response => $tasksController->runForReal($request));
+        $router->post('/ui/tasks/{id}/found-files', fn(Request $request): Response => $tasksController->chooseFoundFile($request));
         $router->get('/ui/tasks/{id}/edit-options', fn(Request $request): Response => $tasksController->editOptions($request));
         $router->post('/ui/tasks/{id}/edit-options', fn(Request $request): Response => $tasksController->runEditedOptions($request));
         $router->get('/partials/task-picker-modal', fn(): Response => $tasksController->pickerModalPartial());

@@ -20,6 +20,7 @@ use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleRegexCleaner;
 use App\MediaProcessing\Subtitles\Cues\CueFactory;
 use App\MediaProcessing\Subtitles\Cues\CueListAdapter;
+use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
 use App\MediaProcessing\Subtitles\Fixing\CueAnalyzer;
 use App\MediaProcessing\Subtitles\Formatting\AssFormattingPolicy;
 use App\MediaProcessing\Subtitles\Formatting\SrtFormattingPolicy;
@@ -84,5 +85,24 @@ final class SubtitleCleanerFactory
         );
 
         return [$preview, $cleaner];
+    }
+
+    /** The cue editor of the Edit step over the real parser and writers. */
+    public static function cueEditor(): SubtitleCueEditor
+    {
+        $logger = FileTransferFactory::silentLogger();
+        $handler = new ResultHandler($logger);
+        $strings = new StringUtils($logger);
+        $normalizer = new SubtitleTextNormalizer($logger);
+        $lineFactory = new SubtitleLineFactory();
+        $srt = new SrtParsingRule($logger, $lineFactory, $strings);
+
+        return new SubtitleCueEditor(
+            new SubtitleParser($handler, new SubtitleFileReader($logger, $normalizer), $srt, new AssParsingRule($lineFactory, $strings), new VttParsingRule($srt, $handler)),
+            $normalizer,
+            new SubtitleFormatter($handler, new SrtFormattingPolicy($logger, $strings), new AssFormattingPolicy($strings)),
+            new TaskRunFileFactory(),
+            $handler,
+        );
     }
 }

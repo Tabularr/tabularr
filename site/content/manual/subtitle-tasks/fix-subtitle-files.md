@@ -58,6 +58,8 @@ A run you start on a library or a folder looks in the library database for its f
 5. When no cue's text or times changed, it leaves the file with *The subtitle needs no fix*.
 6. Otherwise it keeps a copy of the original and writes the fixed text in its place, under the same name, or holds it in *Staged Files*. The fixed text keeps the original's encoding when it is UTF-16 or UTF-32, its line endings, Windows, Linux, or the carriage returns of an old Mac file, and its byte order mark, so the file differs from the original only where the fix changed a cue. A file whose lines end in more than one way is written with the ending most of its lines use.
 
+A run from the Fix step of *Edit Subtitles* writes what its preview showed. A change you left out with *Undo* is not made, and a cue you edited with its pencil keeps your text and its own times. The fix runs on the other cues, and a fixed cue beside a held one ends where the held one starts, never past the times of the cue it came from. [Edit Subtitles](/manual/media-table/edit-subtitles#change-a-result-by-hand) says how.
+
 The fix runs its steps in this order. The Fix step of *Edit Subtitles* names the same steps beside each change it previews.
 
 | Step | Option | What it does |

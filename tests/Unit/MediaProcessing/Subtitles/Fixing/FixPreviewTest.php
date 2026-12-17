@@ -14,6 +14,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\MediaProcessing\Subtitles\Cues\CueHolds;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Fixing\FixChangeKind;
 use App\MediaProcessing\Subtitles\Fixing\FixPreview;
@@ -23,6 +24,7 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
 use App\MediaProcessing\Subtitles\SubtitleLayout;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Plans\SubtitleFilePlan;
 use App\Tasks\User\Subtitles\FixBuiltInPresets;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -639,6 +641,63 @@ final class FixPreviewTest extends TestCase
     }
 
     /**
+     * A merge a person left out runs again without it: its cues come back as the source wrote
+     * them, every other change stays, and the task writes what the preview shows.
+     */
+    public function testAMergeLeftOutComesBackAsTheSourceWroteIt(): void
+    {
+        $source = (string) file_get_contents(SubFixerGoldenTest::inputPath('05-too-fast.srt'));
+        $before = $this->preview($source, '05-too-fast.srt', self::ONE_LINE)['before'];
+        $merged = [CueHolds::identity($before->cues[2]), CueHolds::identity($before->cues[3])];
+
+        $result = $this->fixture->preview->fromText($source, '05-too-fast.srt', self::ONE_LINE, false, new CueHolds([], [$merged]));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $preview = $result->getValue();
+
+        $pair = array_values(array_filter($preview['groups'], static fn(FixPreviewGroup $group): bool => $group->before === [2, 3]));
+        self::assertCount(1, $pair, 'the two cues the merge took are one row');
+        self::assertFalse($pair[0]->changed, 'a change left out is no change');
+        self::assertCount(2, $pair[0]->after);
+        self::assertSame('That is what I keep telling everyone.', $preview['after']->cues[$pair[0]->after[0]]->markup);
+        self::assertSame(2600, $preview['after']->cues[$pair[0]->after[0]]->startMs);
+        $repeats = array_values(array_filter($preview['groups'], static fn(FixPreviewGroup $group): bool => $group->before === [4, 5, 6]));
+        self::assertContains(FixReason::DuplicatesMerged, $repeats[0]->reasons, 'the other changes stay');
+        self::assertCoversEveryCue($preview['groups'], $preview['before'], $preview['after']);
+        self::assertSame($this->runTask($source, '05-too-fast.srt', self::ONE_LINE, new CueHolds([], [$merged])), $preview['afterText']);
+    }
+
+    /**
+     * A cue a person edited keeps the person's text and times whatever the options, and a cue the
+     * fix lengthened into it ends where the edited cue starts.
+     */
+    public function testAnEditedCueKeepsThePersonsTextAndItsNeighborEndsBeforeIt(): void
+    {
+        $source = "1\n00:00:01,000 --> 00:00:01,300\nHi.\n\n"
+            . "2\n00:00:01,500 --> 00:00:03,000\nan ad line\nand the dialogue\n\n"
+            . "3\n00:00:09,000 --> 00:00:10,000\nLater.\n\n";
+        $edited = CueHolds::identity($this->preview($source, 'episode.srt', [])['before']->cues[1]);
+        $options = ['clean_first' => false, 'extend_short_lines' => true, 'modify_lines' => true, 'merge_too_fast' => true];
+
+        $result = $this->fixture->preview->fromText($source, 'episode.srt', $options, false, new CueHolds([$edited => 'and the dialogue']));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $preview = $result->getValue();
+
+        $cues = $preview['after']->cues;
+        $kept = array_values(array_filter($cues, static fn($cue): bool => $cue->markup === 'and the dialogue'));
+        self::assertCount(1, $kept);
+        self::assertSame([1500, 3000], [$kept[0]->startMs, $kept[0]->endMs]);
+        foreach ($cues as $cue) {
+            if ($cue->startMs < 1500) {
+                self::assertLessThanOrEqual(1500, $cue->endMs, 'a fixed cue never runs into a cue the person settled');
+            }
+        }
+        $row = array_values(array_filter($preview['groups'], static fn(FixPreviewGroup $group): bool => $group->before === [1]));
+        self::assertTrue($row[0]->changed);
+        self::assertSame([], $row[0]->reasons, 'no rule of Fix made the edit');
+        self::assertSame($this->runTask($source, 'episode.srt', $options, new CueHolds([$edited => 'and the dialogue'])), $preview['afterText']);
+    }
+
+    /**
      * @param array<string, mixed> $options
      * @return array{before: CueList, after: CueList, afterText: string, wouldWrite: bool, refused: string, cleanSkipped: string, groups: list<FixPreviewGroup>, kindCounts: array<string, int>, timeAligned: int}
      */
@@ -656,13 +715,24 @@ final class FixPreviewTest extends TestCase
      *
      * @param array<string, mixed> $options
      */
-    private function runTask(string $source, string $name, array $options): ?string
+    private function runTask(string $source, string $name, array $options, ?CueHolds $holds = null): ?string
     {
         $work = $this->dir . '/' . uniqid('task-', true);
         mkdir($work . '/trash', 0777, true);
         $path = $work . '/' . $name;
         file_put_contents($path, $source);
         $staged = $work . '/staged.srt';
+        $admission = SubtitleFilePlanAdmissionFactory::withoutPlan();
+        if ($holds !== null) {
+            clearstatcache();
+            $admission = SubtitleFilePlanAdmissionFactory::forPlan(SubtitleFilePlan::fromArray(['version' => 1, 'entries' => [[
+                'video_id' => 1,
+                'path' => $path,
+                'fingerprint' => ['size' => (int) filesize($path), 'mtime' => (int) filemtime($path)],
+                'cue_edits' => $holds->edits,
+                'undone_changes' => $holds->undone,
+            ]]])->getValue());
+        }
 
         $runOptions = new RunOptions([]);
         $runOptions->setScriptDefaults(['finished_output' => 'always-wait']);
@@ -690,8 +760,9 @@ final class FixPreviewTest extends TestCase
             FileTransferFactory::sameDevice(),
             $tempPaths,
             $this->fixture->cleaner,
-            SubtitleFilePlanAdmissionFactory::withoutPlan(),
+            $admission,
             $this->unlinkedFileGuard(),
+            $this->fixture->preview,
         );
 
         $result = $task->processItem(new TaskRunFile($path));

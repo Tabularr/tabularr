@@ -250,7 +250,7 @@ class SubtitlesWorkflow
                 continue;
             }
 
-            $cleanResult = $this->cleanSubtitle($taskRunFile, $track->getSubtitleFile(), $track->getId(), $options, $planned?->lineOverrides($track) ?? [], $track)
+            $cleanResult = $this->cleanSubtitle($taskRunFile, $track->getSubtitleFile(), $track->getId(), $options, $planned?->lineOverrides($track) ?? [], $track, $planned?->holds($track)->edits ?? [])
                 ->log($this->resultHandler, __METHOD__);
             if ($cleanResult->isFailure()) {
                 return $cleanResult;
@@ -378,7 +378,7 @@ class SubtitlesWorkflow
                 $left[] = ['track' => $summary, 'reason' => TrackLeftReason::Empty];
                 continue;
             }
-            $cleanResult = $this->cleanSubtitle($taskRunFile, $track->getSubtitleFile(), $track->getId(), $options, $planned?->lineOverrides($track) ?? [], $track)
+            $cleanResult = $this->cleanSubtitle($taskRunFile, $track->getSubtitleFile(), $track->getId(), $options, $planned?->lineOverrides($track) ?? [], $track, $planned?->holds($track)->edits ?? [])
                 ->log($this->resultHandler, __METHOD__);
             // A track whose every cue scores as an ad is kept whole, and the other tracks are
             // still cleaned. The patterns are more likely wrong for it than the track all ads.
@@ -722,6 +722,7 @@ class SubtitlesWorkflow
      * @param int|null $streamOrder Overall track index (stream_order) from mediainfo/mkvmerge; null for standalone files.
      * @param array<string, 'keep'|'remove'> $lineOverrides Keep and Remove choices keyed by `CleanCueIdentity`.
      * @param SubtitleTrack|null $track The embedded track the file was taken from, which its backup copies record.
+     * @param array<string, string> $cueEdits The text a person wrote for a cue, keyed by `CleanCueIdentity`.
      * @return Result<mixed>
      */
     public function cleanSubtitle(
@@ -731,6 +732,7 @@ class SubtitlesWorkflow
         ?SubtitleCleaningOptions $options = null,
         array                    $lineOverrides = [],
         ?SubtitleTrack           $track = null,
+        array                    $cueEdits = [],
     ): Result {
         // A sidecar the item is has a place in the library to go back to. An embedded track
         // has only its description.
@@ -803,7 +805,7 @@ class SubtitlesWorkflow
 
         $modified = false;
 
-        $cleanResult = $this->subtitleCleaner->cleanSubtitle($subtitleFile, $options, $beforeWrite, lineOverrides: $lineOverrides)
+        $cleanResult = $this->subtitleCleaner->cleanSubtitle($subtitleFile, $options, $beforeWrite, lineOverrides: $lineOverrides, cueEdits: $cueEdits)
             ->log($this->resultHandler, __METHOD__);
         // getStatus() not isFailure(): the isFailure() assertion narrows to never and
         // phpstan then deems the no-op branch below impossible.

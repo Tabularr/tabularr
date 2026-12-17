@@ -5295,6 +5295,86 @@
             "requires_one_of": [],
             "skips": []
         },
+        "364c2758": {
+            "label": "Edit Subtitle Files",
+            "description": "Subtitle files are written with the cues edited in Edit Subtitles, and the originals are copied to the trash.",
+            "notice": "",
+            "category": "subtitles",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Subtitles/EditSubtitleFiles.php",
+            "launch": {
+                "picker": false,
+                "requires_plan": true
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": [
+                    "srt",
+                    "ass"
+                ]
+            },
+            "options": [],
+            "run_options": [
+                "check_file_use",
+                "ask_connections_to_rescan"
+            ],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "rejected",
+                "in-use",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "No cue of the subtitle was edited",
+                    "when": "The Edit Subtitles plan holds the file but no cue list for it, or its cues are the cues the file holds."
+                },
+                {
+                    "reason": "Not named by the plan",
+                    "when": "The run comes from Edit Subtitles, and its plan does not name the file."
+                },
+                {
+                    "reason": "Could not be read to compare with its preview",
+                    "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
+                },
+                {
+                    "reason": "Changed after its preview",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                },
+                {
+                    "reason": "Cue choices are not accepted by this task",
+                    "when": "The run comes from Edit Subtitles with Keep or Remove choices for the file's cues, which only Clean Subtitle Files applies."
+                }
+            ]
+        },
         "397a792f": {
             "label": "Restore File Version",
             "description": "An earlier version of a file moves back to its path and becomes the current file. Before that, the version that replaced it and any file at the path move to the trash, so the restore can be undone. For a track edit made in place, the old track values are written back instead.",

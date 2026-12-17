@@ -27,6 +27,7 @@ import {
     closeTaskMonitorModal,
     handleRetryResponse,
     handleRunForRealResponse,
+    handleFoundFileChosen,
     handleUndoRenameResponse,
     handleUndoLockResponse,
     handleAllowAgainResponse,
@@ -1213,6 +1214,37 @@ describe('a Run for Real', () => {
         handleRunForRealResponse({detail: {successful: true, xhr: {responseText: JSON.stringify({ok: true, data: {job_id: 77}})}}});
 
         expect(success).toHaveBeenCalledWith('Task #77 launched with dry run turned off.');
+    });
+
+    it('counts what a run for real on the files found takes, in the task\'s own unit', () => {
+        buildModalFixture('42');
+        const success = vi.spyOn(toast, 'success');
+
+        handleRunForRealResponse({detail: {successful: true, xhr: {responseText: JSON.stringify({ok: true, data: {job_id: 77, found_files: 5, found_label: '5 files'}})}}});
+        handleRunForRealResponse({detail: {successful: true, xhr: {responseText: JSON.stringify({ok: true, data: {job_id: 78, found_files: 9, found_label: '1 title folder'}})}}});
+
+        expect(success).toHaveBeenCalledWith('Task #77 runs dry run #42 for real on 5 files.');
+        expect(success).toHaveBeenCalledWith('Task #78 runs dry run #42 for real on 1 title folder.');
+    });
+
+    it('draws the footer again once a check box stored its row, and puts a refused box back', () => {
+        buildModalFixture('42');
+        document.querySelector('.task-monitor-content').insertAdjacentHTML('beforeend',
+            '<div class="modal-footer" id="task-monitor-footer"></div><input type="checkbox" id="box">');
+        const refreshes = [];
+        document.getElementById('task-monitor-footer').addEventListener('task-monitor-footer-refresh', (event) => refreshes.push(event.type));
+        const box = /** @type {HTMLInputElement} */ (document.getElementById('box'));
+        const error = vi.spyOn(toast, 'error');
+
+        box.checked = false;
+        handleFoundFileChosen(box, {detail: {successful: true, xhr: {responseText: '{"ok":true,"data":{"checked":false}}'}}});
+        expect(box.checked).toBe(false);
+        expect(refreshes).toHaveLength(1);
+
+        handleFoundFileChosen(box, {detail: {successful: false, xhr: {responseText: JSON.stringify({ok: false, error: {message: 'Dry run #42 ran for real.'}})}}});
+        expect(box.checked).toBe(true);
+        expect(error).toHaveBeenCalledWith('Dry run #42 ran for real.');
+        expect(refreshes).toHaveLength(2);
     });
 
     it('keeps the refusal on screen when the footer it was pressed in is replaced', async () => {

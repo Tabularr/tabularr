@@ -374,4 +374,39 @@ describe('the diff of a step 2 preview', () => {
         expect(stepRequest().sources[0].line_overrides).toEqual({'id-0': 'keep'});
         document.removeEventListener(STEP_RENDER_EVENT, listener);
     });
+
+    it('leaves a change of Fix out with Undo, by every cue it took', () => {
+        const root = drawStep();
+        root.querySelector('.diff-view__row')?.insertAdjacentHTML('beforeend', '<button data-action="subtitles.step-line" data-identity="1:a 2:b" data-choice="undo" data-choice-subject="change">Undo</button>');
+
+        /** @type {HTMLElement} */ (root.querySelector('[data-choice-subject="change"]')).click();
+
+        expect(stepRequest().sources[0].undone_changes).toEqual([['1:a', '2:b']]);
+    });
+
+    it('edits a cue in place, saves it with Ctrl+Enter, and cancels with Esc back to the pencil', () => {
+        const listener = vi.fn();
+        document.addEventListener(STEP_RENDER_EVENT, listener);
+        const root = drawStep();
+        const cell = /** @type {HTMLElement} */ (root.querySelector('.diff-view__row .diff-view__cell + .diff-view__cell'));
+        cell.setAttribute('data-edit-cell', '');
+        cell.innerHTML = '<span class="diff-view__gone">Removed</span><button data-action="subtitles.step-edit" data-identity="id-0" data-edit-text="Ad line&#10;Dialogue.">Edit</button>';
+
+        /** @type {HTMLElement} */ (cell.querySelector('[data-action="subtitles.step-edit"]')).click();
+        const text = /** @type {HTMLTextAreaElement} */ (cell.querySelector('textarea'));
+        expect(document.activeElement).toBe(text);
+        expect(text.value).toBe('Ad line\nDialogue.');
+        text.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        expect(cell.querySelector('textarea')).toBeNull();
+        expect(document.activeElement).toBe(cell.querySelector('[data-action="subtitles.step-edit"]'));
+
+        /** @type {HTMLElement} */ (cell.querySelector('[data-action="subtitles.step-edit"]')).click();
+        const again = /** @type {HTMLTextAreaElement} */ (cell.querySelector('textarea'));
+        again.value = 'Dialogue.';
+        again.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true, bubbles: true}));
+
+        expect(listener).toHaveBeenCalledTimes(1);
+        expect(stepRequest().sources[0].cue_edits).toEqual({'id-0': 'Dialogue.'});
+        document.removeEventListener(STEP_RENDER_EVENT, listener);
+    });
 });

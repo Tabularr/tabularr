@@ -38,7 +38,7 @@ $bare = str_contains($diffKinds['class'] ?? '', 'diff-kinds--bare');
 <div class="diff-kinds<?= ($diffKinds['class'] ?? '') !== '' ? ' ' . ViewEscape::escape($diffKinds['class'] ?? '') : '' ?>" role="group" aria-label="Kinds">
     <?php foreach ($diff->kinds as $kind): ?>
         <?php $count = $diff->count($kind->key); ?>
-        <?php if ($count === 0 && !$showEmpty) {
+        <?php if ($count === 0 && (!$showEmpty || $kind->onlyWhenFound)) {
             continue;
         } ?>
         <button type="button" class="chip chip--sm chip--wash diff-kind--<?= ViewEscape::escape($kind->tone->value) ?>" aria-pressed="<?= $count === 0 ? 'false' : 'true' ?>"<?= $kind->tooltip !== '' ? ' data-tooltip="' . ViewEscape::escape($kind->tooltip) . '"' : '' ?>

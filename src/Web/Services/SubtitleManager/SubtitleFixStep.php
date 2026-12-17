@@ -11,6 +11,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Cues\CueHolds;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Fixing\FixChangeKind;
@@ -33,6 +34,8 @@ use App\Tasks\SubtitleApply\SubtitleApplyRouting;
 use App\Tasks\User\Subtitles\FixEmbeddedSubtitles;
 use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\Diff\CueDiffBuilder;
+use App\Web\Presenters\Diff\CueDiffChoice;
+use App\Web\Presenters\Diff\CueDiffEdit;
 use App\Web\Presenters\Diff\CueDiffGroup;
 use App\Web\Presenters\Diff\CueDiffNote;
 use App\Web\Services\Subtitles\LocatedSubtitleSource;
@@ -80,6 +83,7 @@ final readonly class SubtitleFixStep
         }
         $keys = [];
         $kinds = [];
+        $holdsOf = [];
         foreach ($request->selections as $selection) {
             $source = $inventory->find($selection->key);
             if ($source === null) {
@@ -88,6 +92,7 @@ final readonly class SubtitleFixStep
             $kinds[$source->origin->value] = $source->origin;
             if (isset($routed[$selection->key]) && !in_array($selection->key, $excluded, true)) {
                 $keys[] = $selection->key;
+                $holdsOf[$selection->key] = new CueHolds($selection->cueEdits, $selection->undoneChanges);
             }
         }
         $tasks = [];
@@ -149,7 +154,8 @@ final readonly class SubtitleFixStep
         $values = [...$defaults, ...$request->options];
         $mp4 = !$source->isExternal() && ContainerFormat::fromExtension(pathinfo($video->path, PATHINFO_EXTENSION)) === ContainerFormat::Mp4;
         $removeOverlaps = Cast::toBool($values[FixEmbeddedSubtitles::MP4_OVERLAP_REMOVAL] ?? FixEmbeddedSubtitles::DEFAULT_MP4_OVERLAP_REMOVAL);
-        $fixed = $this->fixPreview->fromText($read['text'], $read['name'], $values, $mp4 && $removeOverlaps)
+        $holds = $holdsOf[$focus] ?? new CueHolds();
+        $fixed = $this->fixPreview->fromText($read['text'], $read['name'], $values, $mp4 && $removeOverlaps, $holds)
             ->log($this->resultHandler, __METHOD__);
         if ($fixed->isFailure()) {
             $this->logger->notice('Edit Subtitles could not preview Fix on ' . $source->key() . ': ' . $fixed->getMessage(), LogChannel::SUBTITLE_MANAGER);
@@ -166,7 +172,7 @@ final readonly class SubtitleFixStep
         $panel['warning'] = $mp4 && !$removeOverlaps
             ? 'An MP4 shows one cue at a time. Apply fails if the fixed track still overlaps.'
             : ($fix['cleanSkipped'] === '' ? '' : SubtitleCleaningTaskOption::skippedNote());
-        $panel['diff'] = self::diff($fix);
+        $panel['diff'] = self::diff($fix, $holds);
         $fingerprint = $read['fingerprint'];
         $count = count(array_filter($fix['groups'], static fn(FixPreviewGroup $group): bool => $group->changed));
         $chips = match (true) {
@@ -244,26 +250,60 @@ final readonly class SubtitleFixStep
     /**
      * The diff of a fix: one row per fix group, each reason linking to the option behind it.
      *
+     * A changed row offers Undo, which leaves its change out and names every source cue the
+     * change took. A row whose change a person left out is Undone, with Redo, and a row of a cue a
+     * person edited is Edited, with Undo, which gives the cue back to the fix. A row made from one
+     * source cue, whose After side holds at most one cue, lets a person edit that cue.
+     *
      * @param FixPreviewData $fix
      */
-    private static function diff(array $fix): CueDiff
+    private static function diff(array $fix, CueHolds $holds = new CueHolds()): CueDiff
     {
-        $groups = array_map(static fn(FixPreviewGroup $group): CueDiffGroup => new CueDiffGroup(
-            before: $group->before,
-            after: $group->after,
-            kinds: $group->changed ? ($group->kinds === [] ? [FixChangeKind::Rewritten->value] : array_map(static fn(FixChangeKind $kind): string => $kind->value, $group->kinds)) : [],
-            notes: array_map(static fn(FixReason $reason): CueDiffNote => new CueDiffNote($reason->label(), $reason->optionKey()), $group->reasons),
-            // A row whose sides read the same but whose styling a player shows changed draws its
-            // tags, so the change shows.
-            markup: $group->changed && self::onlyStylingChanged($fix['before'], $fix['after'], $group),
-            // The change labels say, one sentence for each rule, what changed the cue, because
-            // a change such as an italic tag closed at the end of a cue shows nothing in either side.
-            labelTooltip: implode(' ', $group->sentences()),
-        ), $fix['groups']);
+        $count = [];
+        foreach ($fix['before']->cues as $cue) {
+            $identity = CueHolds::identity($cue);
+            $count[$identity] = ($count[$identity] ?? 0) + 1;
+        }
+        $groups = array_map(static function (FixPreviewGroup $group) use ($fix, $holds, $count): CueDiffGroup {
+            $identities = array_map(static fn(int $offset): string => CueHolds::identity($fix['before']->cues[$offset]), $group->before);
+            $unique = $identities !== [] && array_filter($identities, static fn(string $identity): bool => ($count[$identity] ?? 0) !== 1) === [];
+            $edited = count($identities) === 1 && isset($holds->edits[$identities[0]]);
+            $undone = $identities !== [] && !$edited && array_filter($identities, static fn(string $identity): bool => !$holds->isUndone($identity)) === [];
+            $kinds = match (true) {
+                $edited => [SubtitleDiffKinds::EDITED],
+                $undone => [SubtitleDiffKinds::UNDONE],
+                $group->changed => $group->kinds === [] ? [FixChangeKind::Rewritten->value] : array_map(static fn(FixChangeKind $kind): string => $kind->value, $group->kinds),
+                default => [],
+            };
+            $choice = match (true) {
+                !$unique => null,
+                $edited => new CueDiffChoice($identities[0], CueDiffChoice::UNDO, true, CueDiffChoice::EDIT),
+                $undone => new CueDiffChoice(implode(' ', $identities), CueDiffChoice::REDO, true, CueDiffChoice::CHANGE),
+                $group->changed => new CueDiffChoice(implode(' ', $identities), CueDiffChoice::UNDO, false, CueDiffChoice::CHANGE),
+                default => null,
+            };
+            $editable = $unique && count($identities) === 1 && count($group->after) <= 1;
+            $shown = $group->after === [] ? $fix['before']->cues[$group->before[0] ?? 0] ?? null : $fix['after']->cues[$group->after[0]] ?? null;
+
+            return new CueDiffGroup(
+                before: $group->before,
+                after: $group->after,
+                kinds: $kinds,
+                notes: $edited || $undone ? [] : array_map(static fn(FixReason $reason): CueDiffNote => new CueDiffNote($reason->label(), $reason->optionKey()), $group->reasons),
+                choice: $choice,
+                // A row whose sides read the same but whose styling a player shows changed draws its
+                // tags, so the change shows.
+                markup: $group->changed && !$edited && self::onlyStylingChanged($fix['before'], $fix['after'], $group),
+                // The change labels say, one sentence for each rule, what changed the cue, because
+                // a change such as an italic tag closed at the end of a cue shows nothing in either side.
+                labelTooltip: $edited || $undone ? '' : implode(' ', $group->sentences()),
+                edit: $editable && $shown !== null ? new CueDiffEdit($identities[0], $holds->edits[$identities[0]] ?? SubtitleCleanDiff::editable($shown->markup), $edited) : null,
+            );
+        }, $fix['groups']);
 
         // A Before cue that shows nothing, as many a cue Fix removes does, writes Empty, so its row
         // says why its Before is blank.
-        return CueDiffBuilder::build($fix['before'], $fix['after'], $groups, SubtitleDiffKinds::fix(), timing: true, markEmpty: true);
+        return CueDiffBuilder::build($fix['before'], $fix['after'], $groups, SubtitleDiffKinds::fixStep(), timing: true, markEmpty: true);
     }
 
     private function nameOf(SubtitleSource $source): string

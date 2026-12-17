@@ -610,7 +610,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         }
         $files = [...$this->stagedFilesFor($filePath, $cutResult->getValue(), $archive->getValue(), $subtitleParts), ...$subtitleArchives];
 
-        // A subtitle whose times cannot be moved waits for a look even with auto-accept on,
+        // A subtitle whose times cannot be moved waits for a look whatever Finished Output says,
         // because it goes to the trash whole with the original once the parts are installed.
         if ($reviewReason !== null) {
             $this->logger->info('Split completed. The parts wait in Staged Files for a look. ' . $reviewReason);

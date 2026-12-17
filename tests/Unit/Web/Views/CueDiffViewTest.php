@@ -29,7 +29,7 @@ final class CueDiffViewTest extends TestCase
         self::assertMatchesRegularExpression(
             '#<div class="diff-view__note">\s*<i class="fa-solid fa-trash"[^>]*></i><span class="diff-view__note-text">Removed</span><span class="diff-view__note-reason">An ad.</span>\s*'
             . '<span class="diff-view__note-actions">\s*<button type="button" class="btn btn--link" data-action="subtitles.fix-option" data-option="purge">Purge Ads</button>\s*'
-            . '<button type="button" class="btn btn--xs btn--ghost" data-action="subtitles.step-line" data-identity="id-0" data-choice="keep">Keep</button>#',
+            . '<button type="button" class="btn btn--xs btn--ghost" data-action="subtitles.step-line" data-identity="id-0" data-choice="keep" data-choice-subject="[^"]*">Keep</button>#',
             $html,
         );
         self::assertStringContainsString('class="diff-view__row diff-view__row--danger has-gone-after"', $html);

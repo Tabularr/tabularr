@@ -53,7 +53,7 @@ final class TaskSubtitleTiming
      *
      * @var list<string>
      */
-    public const array SUBTITLE_TIMING_CHANGED = ['FixSubtitleFiles', 'SyncSubtitleFiles'];
+    public const array SUBTITLE_TIMING_CHANGED = ['EditSubtitleFiles', 'FixSubtitleFiles', 'SyncSubtitleFiles'];
 
     /** What the task does to a video it rewrites. */
     public static function video(string $taskClass): VideoRewrite

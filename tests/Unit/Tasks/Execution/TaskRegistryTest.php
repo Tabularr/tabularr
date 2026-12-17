@@ -83,6 +83,7 @@ use App\Tasks\User\Subtitles\ConvertAssToSrt;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Tasks\User\Subtitles\ConvertVttToSrt;
 use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
+use App\Tasks\User\Subtitles\EditSubtitleFiles;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
 use App\Tasks\User\Subtitles\ExtractSubtitles;
 use App\Tasks\User\Subtitles\FixAssSubtitlePlayback;
@@ -466,6 +467,7 @@ final class TaskRegistryTest extends TestCase
         CoverBurnedInSubtitles::class => 'covered',
         CopyFiles::class                 => 'copied',
         DeleteTitle::class               => 'deleted',
+        EditSubtitleFiles::class         => 'edited',
         EditTracks::class                => 'edited',
         EmbedSubtitles::class            => 'embedded',
         ExtractAudio::class              => 'extracted',

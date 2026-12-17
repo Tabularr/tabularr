@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Web\Config\Icon;
+use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\FileIcon;
+use App\Web\Presenters\ValueTitle;
+use App\Web\Presenters\ViewEscape;
+
+/** @var array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, cues: list<array{key: string, start: int, end: int, text: string}>} $panel */
+/** @var string|null $cspNonce */
+// The editor in app/subtitle-step-edit draws the cue table from the cues below, and draws the
+// person's own list over them when the page holds one.
+$ready = $panel['state'] === 'ready';
+?>
+<div class="sm-act-head sm-act-head--video">
+    <div class="sm-act-title">
+        <h3><?= Icon::EditItem->html() ?> Edit Cues</h3>
+        <span class="sm-act-desc">Changes the text and times of cues, and splits, merges, inserts, and deletes them.</span>
+    </div>
+    <?php include __DIR__ . '/_subtitle-step-video-size.php'; ?>
+</div>
+<div class="sm-vl-frame">
+    <div class="sm-vl<?= $panel['focus'] === '' ? ' is-empty' : '' ?>" data-step-layout>
+        <?php if ($panel['focus'] === ''): ?>
+            <div class="sm-vl-cues"><?= EmptyState::open(small: true, tag: 'p') ?>No subtitle can be edited. Check one on the left.<?= EmptyState::close('p') ?></div>
+        <?php else: ?>
+            <div class="sm-file-bar" data-step-focus="<?= ViewEscape::escape($panel['focus']) ?>">
+                <span class="sm-origin"><?= FileIcon::forFile($panel['name']) ?></span>
+                <span class="sm-fname"<?= ValueTitle::attribute($panel['name']) ?>><b><?= ViewEscape::name($panel['videoName']) ?></b> <?= ViewEscape::name($panel['name']) ?></span>
+                <?php if ($panel['total'] > 1): ?>
+                    <span class="sm-muted sm-file-pos"><?= ViewEscape::escape(CountFormatter::format((int) $panel['position'])) ?> of <?= ViewEscape::escape(CountFormatter::format((int) $panel['total'])) ?></span>
+                    <button type="button" class="btn btn--xs btn--icon btn--ghost" aria-label="Previous file" data-action="subtitles.step-focus" data-key="<?= ViewEscape::escape($panel['previous']) ?>"<?= $panel['previous'] === '' ? ' disabled' : '' ?>><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button>
+                    <button type="button" class="btn btn--xs btn--icon btn--ghost" aria-label="Next file" data-action="subtitles.step-focus" data-key="<?= ViewEscape::escape($panel['next']) ?>"<?= $panel['next'] === '' ? ' disabled' : '' ?>><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <?php endif; ?>
+            </div>
+            <?php if ($ready): ?>
+                <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-edit-cues data-key="<?= ViewEscape::escape($panel['focus']) ?>"><?= ViewEscape::jsonElement($panel['cues']) ?></script>
+                <div class="sm-vl-notes" data-edit-warnings aria-live="polite"></div>
+                <div class="sm-vl-kinds sm-edit-tools" role="toolbar" aria-label="Edit the cues">
+                    <span class="sm-edit-group">
+                        <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-undo" aria-label="Undo" aria-keyshortcuts="Control+Z" data-tooltip="Undo (Ctrl+Z)" disabled><?= Icon::Undo->html() ?></button>
+                        <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-redo" aria-label="Redo" aria-keyshortcuts="Control+Y" data-tooltip="Redo (Ctrl+Y)" disabled><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
+                    </span>
+                    <span class="sm-edit-group">
+                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-insert" data-tooltip="Adds a cue at the video's time, or after the cue you are in when the video is not shown">Insert Cue</button>
+                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-split" data-tooltip="Splits the cue you are in at the cursor in its text">Split at Cursor</button>
+                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-merge" data-tooltip="Joins the cue you are in with the cue after it">Merge with Next</button>
+                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-delete" data-tooltip="Deletes the checked cues, or the cue you are in when none is checked">Delete</button>
+                    </span>
+                    <span class="sm-edit-group">
+                        <label class="sm-edit-field">Seconds to Shift <input type="text" class="control control--sm sm-edit-shift" data-edit-shift inputmode="decimal" placeholder="+1.5" aria-label="Seconds to shift the checked cues by"></label>
+                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-shift" data-tooltip="Moves the checked cues later, or earlier with a minus sign">Shift Checked Cues</button>
+                    </span>
+                    <span class="sm-edit-group">
+                        <input type="search" class="control control--sm sm-edit-find" data-edit-find placeholder="Find" aria-label="Text to find">
+                        <input type="text" class="control control--sm sm-edit-find" data-edit-replace placeholder="Replace with" aria-label="Text to put in its place">
+                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-find">Find Next</button>
+                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-replace">Replace All</button>
+                    </span>
+                </div>
+            <?php endif; ?>
+            <div class="sm-step-scroll sm-vl-cues sm-edit-cues" data-edit-table>
+                <?php if (!$ready): ?>
+                    <?= EmptyState::open(small: true, error: $panel['reason'] !== '', tag: 'p') ?><?= ViewEscape::escape($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+        <div class="sm-vl-side">
+            <?php if ($panel['focus'] !== '' && $ready): ?>
+                <div class="sm-vl-slot">
+                    <div class="sm-step-player" data-step-player data-video-id="<?= (int) $panel['videoId'] ?>" data-source="<?= ViewEscape::escape($panel['focus']) ?>" data-player-kind="text" data-step-keep="player:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always></div>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>

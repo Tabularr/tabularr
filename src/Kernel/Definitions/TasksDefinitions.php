@@ -137,10 +137,12 @@ final class TasksDefinitions
             TrackSnapshotService::class                       => autowire(),
             // The planner is optional for the same reason as TaskHandler's: Retry Deferred and Read
             // Detailed MediaInfo and Run Again plan an Edit Tracks entry made from a fast read again
-            // with it, and without it they refuse every such retry.
+            // with it, and without it they refuse every such retry. Without the found files, Run for
+            // Real on the files a dry run found refuses too.
             \App\Tasks\Execution\TaskLifecycleService::class  => autowire()
                 ->constructorParameter('trackEditLaunchPlanner', get(TrackEditLaunchPlanner::class))
-                ->constructorParameter('endedOutputs', get(EndedOutputTemps::class)),
+                ->constructorParameter('endedOutputs', get(EndedOutputTemps::class))
+                ->constructorParameter('foundFiles', get(\App\Tasks\Execution\DryRunFoundFiles::class)),
             // Cancel and the reconciler remove the unfinished outputs of a worker that ended, which
             // the parameter is optional for only so that a test of something else may leave it out.
             TaskJobLifecycleRepository::class                 => autowire()

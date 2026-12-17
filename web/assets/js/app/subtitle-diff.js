@@ -1,6 +1,7 @@
 /**
  * Step 2's work around its diff: the focus and the results the left column remembers, the
  * queue that previews the other selected subtitles, the wait for an extraction, Keep and
+ * Remove, Undo and Redo of a change of Fix, the editor of a cue's text, Always Keep and Always
  * Remove, and the Only with changes switch.
  *
  * The diff itself is the shared one, drawn by `partials/_cue-diff.php` and shown by
@@ -16,7 +17,9 @@ import {postJson} from "app/csrf";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {paintDiffScope, resetDiffState} from "app/diff-view";
 import {hiddenSentence, onReason, paintHiddenLine} from "app/hidden-line";
-import {clearChoices, clearPreviewRefusals, focusKey, requestStepRender, setChoice, setFingerprint, setFocus, setPreviewRefused, stepAction, stepRequest} from "app/subtitle-step-table";
+import {pushLayer} from "app/escape-layers";
+import {clearChoices, clearPreviewRefusals, focusKey, requestStepRender, setChoice, setEdit, setFingerprint, setFocus, setOption, setPreviewRefused, setUndone, stepAction, stepOptions, stepRequest} from "app/subtitle-step-table";
+import {toast} from "app/toast";
 
 /** The Mercure subscription key of a pending preview. */
 const PENDING_TOPIC_KEY = "subtitle-step-pending";
@@ -48,6 +51,17 @@ const bulkTopics = new Set();
 let stopBulkEvents = null;
 
 let paintedFocus = "";
+
+/**
+ * The control the focus goes back to once step 2 is drawn again after a choice, an edit, or a
+ * string a person added: the button of the same cue, by its identity, and by its action.
+ *
+ * @type {{identity: string, action: string} | null}
+ */
+let focusAfterRender = null;
+
+/** @type {import("app/escape-layers").EscapeLayer | null} */
+let editorLayer = null;
 
 /** @type {(() => void) | null} */
 let stopWaiting = null;
@@ -101,6 +115,7 @@ export function paintStep(root) {
     paintDiffScope(root, STEP_DIFF_SCOPE);
     waitForExtraction(root);
     paintStepAnalysis(root);
+    restoreFocus(root);
     if (focus !== paintedFocus) {
         const scroller = root.querySelector(".sm-diff-scroll");
         if (scroller) {
@@ -521,6 +536,158 @@ function stopWaitingForExtraction() {
     stopWaiting = null;
 }
 
+/**
+ * Puts the focus back on the cue's control once step 2 is drawn again, or on the cue's pencil
+ * when the control left the row, as Always Keep does once the list holds the cue's text.
+ *
+ * @param {ParentNode} root
+ */
+function restoreFocus(root) {
+    const wanted = focusAfterRender;
+    if (!wanted) {
+        return;
+    }
+    focusAfterRender = null;
+    const selector = `.diff-view [data-identity="${CSS.escape(wanted.identity)}"]`;
+    const buttons = /** @type {HTMLElement[]} */ (Array.from(root.querySelectorAll(selector)));
+    const target = buttons.find((button) => button.dataset.action === wanted.action) ?? buttons[0];
+    target?.focus({preventScroll: true});
+}
+
+/**
+ * The words of one change a choice names: Undo and Redo of a change of Fix name every cue the
+ * change took, a space apart.
+ *
+ * @param {string} identity
+ * @returns {string[]}
+ */
+function identitiesOf(identity) {
+    return identity.split(" ").filter((part) => part !== "");
+}
+
+/**
+ * Opens the editor of a cue's text in place of the cue, from its pencil.
+ *
+ * Ctrl+Enter or Save keeps the text, which the person's word holds from then on, and Esc or
+ * Cancel puts the cue back as it was with the focus on its pencil.
+ *
+ * @param {HTMLElement} pencil
+ */
+function openCueEditor(pencil) {
+    const cell = pencil.closest("[data-edit-cell]");
+    if (!(cell instanceof HTMLElement) || cell.querySelector(".cue-diff__editor")) {
+        return;
+    }
+    closeCueEditor();
+    const identity = String(pencil.dataset.identity || "");
+    const saved = cell.innerHTML;
+    const editor = document.createElement("div");
+    editor.className = "cue-diff__editor";
+    editor.dataset.identity = identity;
+    const text = document.createElement("textarea");
+    text.className = "control control--sm control--fill cue-diff__editor-text";
+    text.value = String(pencil.dataset.editText || "");
+    text.rows = Math.max(2, text.value.split("\n").length);
+    text.setAttribute("aria-label", "Text of the cue");
+    const actions = document.createElement("div");
+    actions.className = "cue-diff__editor-actions";
+    actions.innerHTML = '<span class="cue-diff__editor-hint">Ctrl+Enter saves the text, and Esc cancels.</span>'
+        + '<button type="button" class="btn btn--xs btn--primary" data-action="subtitles.step-edit-save">Save</button>'
+        + '<button type="button" class="btn btn--xs btn--ghost" data-action="subtitles.step-edit-cancel">Cancel</button>';
+    editor.append(text, actions);
+    cell.replaceChildren(editor);
+    const save = /** @type {HTMLButtonElement} */ (actions.querySelector('[data-action="subtitles.step-edit-save"]'));
+    const paintSave = () => {
+        save.disabled = text.value.trim() === "";
+        save.dataset.tooltip = save.disabled ? "A cue needs text. To leave a cue out, remove it." : "";
+        if (!save.disabled) {
+            delete save.dataset.tooltip;
+        }
+    };
+    paintSave();
+    text.addEventListener("input", paintSave);
+    text.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            saveCueEditor(editor);
+        }
+    });
+    editorLayer = pushLayer({element: editor, dismiss: () => cancelCueEditor(editor)});
+    editor.dataset.saved = saved;
+    text.focus();
+    text.setSelectionRange(text.value.length, text.value.length);
+}
+
+/** @param {HTMLElement} editor */
+function saveCueEditor(editor) {
+    const text = editor.querySelector("textarea");
+    const key = focusKey();
+    if (!(text instanceof HTMLTextAreaElement) || text.value.trim() === "" || key === "") {
+        return;
+    }
+    const identity = String(editor.dataset.identity || "");
+    editorLayer?.release();
+    editorLayer = null;
+    setEdit(key, identity, text.value);
+    focusAfterRender = {identity, action: "subtitles.step-edit"};
+    requestStepRender();
+}
+
+/** @param {HTMLElement} editor */
+function cancelCueEditor(editor) {
+    const cell = editor.parentElement;
+    editorLayer?.release();
+    editorLayer = null;
+    if (!cell) {
+        return;
+    }
+    const identity = String(editor.dataset.identity || "");
+    cell.innerHTML = String(editor.dataset.saved || "");
+    const pencil = cell.querySelector(`[data-action="subtitles.step-edit"][data-identity="${CSS.escape(identity)}"]`);
+    if (pencil instanceof HTMLElement) {
+        pencil.focus();
+    }
+}
+
+/** Closes an editor left open on another cue, keeping nothing it held. */
+function closeCueEditor() {
+    const open = document.querySelector("#subtitle-manager .cue-diff__editor");
+    if (open instanceof HTMLElement) {
+        cancelCueEditor(open);
+    }
+}
+
+/** The name of each list of strings a person adds to, as Clean Options shows it. */
+const STRING_LISTS = {strings_to_keep: "Strings to Keep", strings_to_remove: "Strings to Remove"};
+
+/**
+ * Adds a cue's text to Strings to Keep or Strings to Remove in Clean Options, which the preview
+ * runs again with, and says what it added and where.
+ *
+ * @param {HTMLElement} button
+ */
+function teachCleaner(button) {
+    const list = String(button.dataset.list || "");
+    const text = String(button.dataset.text || "");
+    if (!(list in STRING_LISTS) || text === "") {
+        return;
+    }
+    const current = stepOptions()[list];
+    const strings = Array.isArray(current) ? current.map(String) : [];
+    if (!strings.some((string) => string.toLowerCase() === text.toLowerCase())) {
+        setOption(list, [...strings, text]);
+    }
+    const row = button.closest(".diff-view__row");
+    const choice = row?.querySelector("[data-choice-subject]");
+    const identity = choice instanceof HTMLElement ? String(choice.dataset.identity || "") : "";
+    if (identity !== "") {
+        focusAfterRender = {identity, action: "subtitles.step-line"};
+    }
+    clearResults();
+    requestStepRender();
+    toast.success(`Added “${text}” to ${STRING_LISTS[/** @type {keyof typeof STRING_LISTS} */ (list)]} in Clean Options.`);
+}
+
 /** @param {HTMLElement} element */
 function modalOf(element) {
     return /** @type {HTMLElement | null} */ (element.closest("#subtitle-manager"));
@@ -566,11 +733,36 @@ registerActions({
     },
     "subtitles.step-line": (element) => {
         const key = focusKey();
-        if (key !== "") {
-            setChoice(key, String(element.dataset.identity || ""), String(element.dataset.choice || ""));
-            requestStepRender();
+        if (key === "") {
+            return;
+        }
+        const identity = String(element.dataset.identity || "");
+        const choice = String(element.dataset.choice || "");
+        const subject = String(element.dataset.choiceSubject || "line");
+        if (subject === "change") {
+            setUndone(key, identitiesOf(identity), choice === "undo");
+        } else if (subject === "edit") {
+            setEdit(key, identity, "");
+        } else {
+            setChoice(key, identity, choice);
+        }
+        focusAfterRender = {identity, action: "subtitles.step-line"};
+        requestStepRender();
+    },
+    "subtitles.step-edit": (element) => openCueEditor(element),
+    "subtitles.step-edit-save": (element) => {
+        const editor = element.closest(".cue-diff__editor");
+        if (editor instanceof HTMLElement) {
+            saveCueEditor(editor);
         }
     },
+    "subtitles.step-edit-cancel": (element) => {
+        const editor = element.closest(".cue-diff__editor");
+        if (editor instanceof HTMLElement) {
+            cancelCueEditor(editor);
+        }
+    },
+    "subtitles.step-teach": (element) => teachCleaner(element),
     "subtitles.step-line-reset": () => {
         clearChoices(focusKey());
         requestStepRender();

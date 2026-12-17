@@ -74,6 +74,7 @@ This document is the contract the code keeps.
 - [Plans and the apply router](#plans-and-the-apply-router)
 - [Tasks](#tasks)
 - [ASS tags in SRT](#ass-tags-in-srt)
+- [Changes by hand](#changes-by-hand)
 - [Label](#label)
 - [Basic Sync](#basic-sync)
 - [Subtitle checks](#subtitle-checks)
@@ -434,8 +435,8 @@ different files, and a task's name and its processed-file record say which one i
 
 | Plan | Names | Carries per entry |
 |---|---|---|
-| `SubtitleFilePlan` | External files | Key, fingerprint, and Clean's cue choices |
-| `VideoSubtitlePlan` | Videos and the tracks to change in each | Video fingerprint, and each track's UID and stream order |
+| `SubtitleFilePlan` | External files | Key, fingerprint, Clean's cue choices, the cues a person edited in Clean and Fix, the Fix changes a person left out, and the Edit step's whole cue list |
+| `VideoSubtitlePlan` | Videos and the tracks to change in each | Video fingerprint, each track's UID and stream order, and the cues a person edited and the Fix changes a person left out |
 | `SubtitleEmbedPlan` | Videos and the files to embed | Language, forced, and SDH as the tree read them |
 | `UploadSubtitlesPlan` | Received files and the video each goes beside | Saved name, language, and the Taken Name choice |
 | `TrackEditPlan` | Every stream of a video, for [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) | The stream list after the change, so a left out stream is removed, and the streams it was made from, so a file that gained one is refused |
@@ -459,6 +460,7 @@ different files, and a task's name and its processed-file record say which one i
 |---|---|---|
 | Clean | `clean-subtitle-files` | `clean-embedded-subtitles` |
 | Fix | `fix-subtitle-files` | `fix-embedded-subtitles` |
+| [Edit](../site/content/manual/subtitle-tasks/edit-subtitle-files.md) | `edit-subtitle-files`, SRT and ASS, plan only | none |
 | Basic Sync | `retime-subtitle-files`, SRT, WebVTT, ASS, and SSA | `retime-embedded-subtitles`, SRT only |
 | Convert | `convert-subtitle-files` | `convert-embedded-ass-to-srt`, `convert-embedded-vtt-to-srt` |
 | [Cover Burned-in Subtitles](../site/content/manual/subtitle-tasks/cover-burned-in-subtitles.md) | `cover-burned-in-subtitles`, SRT only | none |
@@ -519,6 +521,46 @@ A subtitle without ASS overrides or escapes reports "No ASS tags" and is left un
 Sidecars keep their encoding, byte order mark, and line endings. Embedded tracks keep the
 workflow's track ordering, metadata, attachments, and chapters.
 The embedded task defaults to Matroska because MP4 text muxing consumes the ASS overrides.
+
+## Changes by hand
+
+A person changes a preview's result by hand in three ways, and each travels in the plan, so the
+run writes what the preview showed.
+
+- Undo on a row of Fix leaves that one change out. The plan's `undone_changes` names each left
+  out change by the identities of the source cues it took, where an identity is the cue's start
+  in milliseconds and the SHA-256 of its text, as `CueHolds::identity()` and
+  `CleanCueIdentity::forLine()` write it. Redo brings the change back.
+- The pencil on an After cue of Clean or Fix edits that cue's text, and `cue_edits` maps the
+  cue's identity to the person's text. Undo on an edited row gives the cue back to the run.
+- Always Keep on a cue Clean removes adds its text to the step's Strings to Keep, and Always
+  Remove on a cue a person removed adds it to Strings to Remove, so the preview runs again with
+  the run's own option. Nothing outside the step's options changes.
+
+Fix holds a left out change's source cues and each edited cue out of the run.
+`HeldCueSplice` gives SubFixer the text of the other cues, puts the held cues back at their own
+times, and ends a fixed neighbor the run lengthened into a held cue where the held cue starts,
+but never before the neighbor's own source started or after it ended. The cues of one left out
+change trace to every source cue of that change, so the preview shows the change as one row.
+`FixPreview` writes the result as `srtText`, and Fix Subtitle Files writes those bytes for a plan
+entry that holds a cue, so the file is the preview the person approved. Fix Embedded Subtitles
+runs through `FixPreview` already. Clean takes an edit as a Keep choice for its cue, so the
+cleaner never removes it, and gives the cue the person's text after the ad detection, with the
+reason `CuesEditedByHand`.
+
+The Edit step is its own action, because the first page stays a preview. `SubtitleCueEditor`
+reads an SRT or ASS file's cues for the step, each keyed by its identity with `#2` and on added
+to a second cue of the same identity, and writes the list a person left back in the file's own
+format, encoding, byte order mark, and line endings. A written cue starts from a copy of the cue
+it came from, so an ASS cue keeps its style and fields, and an inserted cue starts from the cue
+before it. A cue whose time and text a person left as they were is written as the format writes
+it, and a cue with no text is left out. The page keeps the list in `subtitle-step-table` and draws
+the table in `subtitle-step-edit`, and step 2 is drawn again by the server only when a file turns
+edited or unedited, so the list on the left and the Apply button count it. Edit Subtitle Files
+refuses a list whose cues the file no longer holds, as every plan task refuses a file that
+changed since its preview. A WebVTT file and an embedded track cannot be edited yet, because
+`SubtitleFormatter` writes SRT and ASS alone and the track rewrite runs through the Clean and
+Fix workflow.
 
 ## Label
 

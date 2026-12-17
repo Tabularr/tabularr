@@ -229,7 +229,7 @@ class FixEmbeddedSubtitles extends AbstractBatchProcessor
             $taskRunFile,
             $tracks,
             $planned,
-            fn(SubtitleTrack $track, string $text): Result => $this->trackFixer->fix($track, $text, $taskOptions, $oneCueAtATime, $removeOverlaps),
+            fn(SubtitleTrack $track, string $text): Result => $this->trackFixer->fix($track, $text, $taskOptions, $oneCueAtATime, $removeOverlaps, $planned?->holds($track)),
             // SubFixer merges, splits, and retimes cues, so a check of the old timing no longer holds.
             retimes: true,
         )->log($this->resultHandler, __METHOD__);

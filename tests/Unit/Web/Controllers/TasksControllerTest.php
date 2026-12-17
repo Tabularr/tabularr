@@ -83,6 +83,7 @@ final class TasksControllerTest extends TestCase
     private CsrfService&Stub $csrf;
     /** Set by a test that reads a rendered page, else a stub answers. */
     private ?ViewRenderer $viewRenderer = null;
+    private ?\App\Tasks\Execution\DryRunFoundFiles $foundFiles = null;
 
     protected function setUp(): void
     {
@@ -152,6 +153,7 @@ final class TasksControllerTest extends TestCase
             $this->pathFiles ?? self::createStub(MediaFileRepository::class),
             new \App\Tasks\System\ViewExport\ViewCsvFileSweeper(self::createStub(\App\Core\Database\MainDatabase::class), new \App\Core\Database\SqliteRunnerFactory(), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class)),
             new \App\Tasks\Execution\EditDryRunOptions($this->jobRepo, new TaskRegistry(), $lifecycle, $this->pathFiles ?? self::createStub(MediaFileRepository::class), self::createStub(TaskPresetRepository::class), self::createStub(ResultHandler::class), new \App\Core\Files\UnreachableRootGuard(new \Tests\Support\Logging\SpyLogger(), new \Tests\Support\Clock\SettableMonotonicClock(), new \Tests\Support\Files\InProcessDiskQuestions(), new \App\Core\Files\MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file'))),
+            $this->foundFiles,
         );
     }
 
@@ -384,6 +386,56 @@ final class TasksControllerTest extends TestCase
         $noMoves = $controller->undoRename($this->request(routeParams: ['id' => '7']));
         self::assertSame(400, $noMoves->getStatusCode());
         self::assertStringContainsString('task_undo_failed', $noMoves->getBody());
+    }
+
+    /**
+     * A check box of a finished dry run's list stores its row as the box is now: a file row by its
+     * place in the run, left out once cleared, and a title row by its id, kept once checked.
+     */
+    public function testACheckBoxOfAFinishedDryRunStoresItsRowAsTheBoxIsNow(): void
+    {
+        $dryRun = self::assertSucceeded(TaskJob::fromRow(['id' => 7, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'completed', 'options_json' => '{"dry_run":true}']));
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($dryRun));
+        $this->jobRepo->method('realRunIdsOf')->willReturn(Result::successWithArray([]));
+        $this->foundFiles = $this->createMock(\App\Tasks\Execution\DryRunFoundFiles::class);
+        $this->foundFiles->expects(self::exactly(2))->method('choose')
+            ->willReturnCallback(static function (TaskJob $job, bool $ranForReal, int $id, bool $unit, bool $leftOut): Result {
+                self::assertSame(7, $job->id);
+                self::assertFalse($ranForReal);
+                self::assertSame($unit ? [5, false] : [12, true], [$id, $leftOut]);
+
+                return Result::successWithInt(1);
+            });
+        $controller = $this->controller();
+
+        $cleared = $controller->chooseFoundFile($this->request(['row' => '12'], ['id' => '7']));
+        $checked = $controller->chooseFoundFile($this->request(['unit' => '5', 'checked' => '1'], ['id' => '7']));
+
+        self::assertSame(200, $cleared->getStatusCode());
+        self::assertStringContainsString('"checked":false', $cleared->getBody());
+        self::assertStringContainsString('"checked":true', $checked->getBody());
+    }
+
+    /**
+     * Run for Real asks for the files a dry run found when its button says so, which a lifecycle
+     * without them refuses, and for the whole scope otherwise.
+     */
+    public function testRunForRealAsksForTheFilesFoundWhenTheButtonSaysSo(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(self::assertSucceeded(TaskJob::fromRow([
+            'id' => 7, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'completed',
+            'target_paths_json' => '["/library/A"]', 'options_json' => '{"dry_run":true}',
+        ]))));
+        $this->jobRepo->method('realRunIdsOf')->willReturn(Result::successWithArray([]));
+        $this->taskHandler->expects($this->once())->method('launch')->willReturn(Result::successWithArray(['job_id' => 98]));
+        $controller = $this->controller();
+
+        $found = $controller->runForReal($this->request(['found_files' => '1'], ['id' => '7']));
+        $every = $controller->runForReal($this->request([], ['id' => '7']));
+
+        self::assertSame(400, $found->getStatusCode());
+        self::assertStringContainsString('not available', $found->getBody());
+        self::assertStringContainsString('"job_id":98', $every->getBody());
     }
 
     public function testRunForRealRejectsAMissingOrNonDryJob(): void

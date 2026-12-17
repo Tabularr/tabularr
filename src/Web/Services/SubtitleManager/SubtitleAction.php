@@ -18,6 +18,7 @@ enum SubtitleAction: string
     case Label = 'name';
     case Clean = 'clean';
     case Fix = 'fix';
+    case Edit = 'edit';
     case Sync = 'sync';
     case SpeechSync = 'speech';
     case Convert = 'convert';
@@ -33,6 +34,7 @@ enum SubtitleAction: string
             self::Label => 'Label',
             self::Clean => 'Clean',
             self::Fix => 'Fix',
+            self::Edit => 'Edit',
             self::Sync => 'Basic Sync',
             self::SpeechSync => 'Sync to Audio',
             self::Convert => 'Convert',
@@ -54,6 +56,7 @@ enum SubtitleAction: string
             self::Label => Icon::SubtitleLabel->html(),
             self::Clean => '<i class="fa-solid fa-broom" aria-hidden="true"></i>',
             self::Fix => Icon::SubtitleFix->html(),
+            self::Edit => Icon::EditItem->html(),
             self::Sync => '<i class="fa-solid fa-stopwatch" aria-hidden="true"></i>',
             self::SpeechSync => Icon::SubtitleSpeech->html(),
             self::Convert => Icon::SubtitleConvert->html(),
@@ -80,7 +83,7 @@ enum SubtitleAction: string
     public function hasStep(): bool
     {
         return match ($this) {
-            self::Label, self::Clean, self::Fix, self::Sync, self::SpeechSync, self::Convert, self::Cover, self::Extract, self::Embed, self::Trash => true,
+            self::Label, self::Clean, self::Fix, self::Edit, self::Sync, self::SpeechSync, self::Convert, self::Cover, self::Extract, self::Embed, self::Trash => true,
         };
     }
 
@@ -97,6 +100,7 @@ enum SubtitleAction: string
             self::Label => 'labeled',
             self::Clean => 'cleaned',
             self::Fix => 'fixed',
+            self::Edit => 'edited',
             self::Sync, self::SpeechSync => 'synced',
             self::Convert => 'converted',
             self::Cover => 'covered',

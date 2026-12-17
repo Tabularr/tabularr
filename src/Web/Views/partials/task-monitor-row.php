@@ -11,6 +11,7 @@ use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\User\Manage\MoveFiles;
@@ -20,6 +21,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\FileNameDiff;
+use App\Web\Presenters\FoundFilesChoice;
 use App\Web\Presenters\PreviewableMedia;
 use App\Web\Presenters\RestoreDetail;
 use App\Web\Presenters\RowMenu;
@@ -98,6 +100,9 @@ use App\Web\Services\Files\WrittenFileReader;
  *     Task definition metadata, [] when unavailable.
  * @param DateFormatter|null $dateFormatter The per-request template global.
  * @param bool $inUnit Whether the row lists a file of a season's or title's row, whose Retry is the unit's.
+ * @param FoundFilesChoice|null $foundChoice The check boxes of a finished dry run that has not run
+ *     for real. A row it would change draws its box in place of its status icon, checked unless a
+ *     person left the file out. A file of a season or title is chosen with its unit's row.
  */
 
 /** @var array{id?: int, media_file_id?: int, new_media_file_id?: int, result_status?: string, status?: string, effect?: string|null, matched?: int|null, resolved_at?: string|null, report_json?: string|null, file_path?: string, filename?: string, file_extension?: string, new_file_path?: string, new_filename?: string, file_icon_html?: string, trash_copies_json?: string, has_track_revert?: int, track_revert_refusal?: string, has_file_log?: bool, new_file_extension?: string, output_files_json?: string, original_deleted_at?: string|null, original_trashed_path?: string|null, original_has_snapshot?: int, restored?: int, retried_in_job_id?: int|null} $row */
@@ -568,6 +573,9 @@ $noPreviewTitle = $originalIsDeleted
 $menuId = 'tmr-files-' . ($fileHistId > 0 ? $fileHistId : substr($rowId, 8));
 
 $resolvedAt = (string) ($row['resolved_at'] ?? '');
+$rowFoundChoice = ($foundChoice ?? null) instanceof FoundFilesChoice && !(bool) ($inUnit ?? false)
+    && Cast::toInt($row['state'] ?? -1) === JobFileState::Changed->value && Cast::toInt($row['seq'] ?? 0) > 0
+    ? $foundChoice : null;
 
 // Each path opens the copy rows of a list row's menu, by a right-click or by the menu key once
 // it has the focus, under the name of the file it leads to.
@@ -579,7 +587,11 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
      data-media-file-id="<?= $origFileId > 0 ? $origFileId : '' ?>"
      data-file-path="<?= ViewEscape::path(strtolower(PathNormalizer::toUnix($filePath))) ?>">
     <span class="tmr-time"><?= $resolvedAt !== '' && $rowDateFormatter !== null ? $rowDateFormatter->eventHtml($resolvedAt) : '' ?></span>
-    <span class="tmr-status-icon" aria-hidden="true"><i class="<?= ViewEscape::escape($statusIcon) ?>"></i></span>
+    <?php if ($rowFoundChoice !== null): ?>
+        <span class="tmr-status-icon"><?= $rowFoundChoice->fileBoxHtml(Cast::toInt($row['seq'] ?? 0), $filename !== '' ? $filename : basename(PathNormalizer::toUnix($filePath))) ?></span>
+    <?php else: ?>
+        <span class="tmr-status-icon" aria-hidden="true"><i class="<?= ViewEscape::escape($statusIcon) ?>"></i></span>
+    <?php endif; ?>
     <div class="tmr-main">
         <div class="tmr-name<?= $wholeName ? ' tmr-name--whole' : '' ?>"<?= ValueTitle::attribute($nameTitle) ?>>
             <span class="tmr-name-head"><?= $nameHeadHtml ?></span><?php if ($nameParts['tail'] !== []): ?><span class="tmr-name-tail"><?= $nameTailHtml ?></span><?php endif; ?>

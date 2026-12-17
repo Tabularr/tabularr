@@ -73,7 +73,7 @@ class StagedOutputRepository implements HeldOutputTemps
      * The unique key on task and file refuses a second row, which is the database's half of
      * the rule that two outputs never pile up for one file. A refused row is a failure, so
      * the caller deletes the output it could not record. `$reviewReason` says why a task
-     * staged an output it was unsure of, and is null when auto-accept being off is the reason.
+     * staged an output it was unsure of, and is null when Finished Output at Always Wait is the reason.
      *
      * @param list<StagedFile> $files
      * @return Result<int>

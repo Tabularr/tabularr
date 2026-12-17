@@ -39,8 +39,9 @@ final readonly class SubtitleCleanPreviewer
     /**
      * @param array<string, mixed> $options the run's option values
      * @param array<string, 'keep'|'remove'> $lineOverrides
+     * @param array<string, string> $cueEdits the text a person wrote for a cue, keyed by its identity
      */
-    public function preview(VideoSubtitles $video, SubtitleSource $source, array $options, array $lineOverrides): SubtitleStepPreview
+    public function preview(VideoSubtitles $video, SubtitleSource $source, array $options, array $lineOverrides, array $cueEdits = []): SubtitleStepPreview
     {
         $read = $this->textReader->read($video, $source);
         if ($read->state === SubtitlePreviewState::Pending) {
@@ -53,7 +54,7 @@ final readonly class SubtitleCleanPreviewer
 
         $values = [...$this->defaultsOf($source->origin), ...$options];
         $cleaned = $this->cleanPreview
-            ->fromText($read->text, $name, SubtitleCleaningOptions::fromValues($values, $source->isExternal()), $lineOverrides)
+            ->fromText($read->text, $name, SubtitleCleaningOptions::fromValues($values, $source->isExternal()), $lineOverrides, $cueEdits)
             ->log($this->resultHandler, __METHOD__);
         if ($cleaned->isFailure()) {
             $this->logger->notice('Edit Subtitles could not preview Clean on ' . $source->key() . ': ' . $cleaned->getMessage(), LogChannel::SUBTITLE_MANAGER);

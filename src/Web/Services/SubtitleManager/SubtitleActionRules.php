@@ -41,6 +41,10 @@ final class SubtitleActionRules
 
     public const string FIX_FORMAT = 'Fix reads SRT subtitles only.';
 
+    public const string EDIT_EMBEDDED = 'An embedded track can\'t be edited here yet. Extract it to a file to edit it.';
+
+    public const string EDIT_FORMAT = 'Edit reads SRT and ASS files only.';
+
     public const string SYNC_FORMAT = 'Basic Sync reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
 
     public const string SPEECH_SYNC_FORMAT = 'Sync to Audio reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
@@ -80,6 +84,7 @@ final class SubtitleActionRules
             SubtitleAction::Label, SubtitleAction::Trash => $this->nameAndLanguage($source),
             SubtitleAction::Clean => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canClean()), self::CLEAN_EMBEDDED_FORMATS, self::CLEAN_FORMAT),
             SubtitleAction::Fix => $this->textAction($source, self::FIX_FORMATS, self::FIX_FORMATS, self::FIX_FORMAT),
+            SubtitleAction::Edit => $this->edit($source),
             SubtitleAction::Sync => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canRetime()), self::FIX_FORMATS, self::SYNC_FORMAT),
             SubtitleAction::SpeechSync => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canRetime()), self::FIX_FORMATS, self::SPEECH_SYNC_FORMAT),
             SubtitleAction::Convert => $this->convert($source),
@@ -145,6 +150,17 @@ final class SubtitleActionRules
     private static function embedNeedsMkv(SubtitleFormat $format, string $container): bool
     {
         return !VideoContainers::has(VideoContainers::EMBED_INTO, $container) || ($container === 'mp4' && !$format->canEmbedInMp4());
+    }
+
+    /** Edit rewrites an external SRT or ASS file, and no track inside a video yet. */
+    private function edit(SubtitleSource $source): string
+    {
+        return match (true) {
+            $source->isImageBased() => self::IMAGE_BASED,
+            !$source->isExternal() => self::EDIT_EMBEDDED,
+            !$source->format->canClean() => self::EDIT_FORMAT,
+            default => '',
+        };
     }
 
     /** Extract writes an embedded track of an MKV to a file, in a format it has a name for. */

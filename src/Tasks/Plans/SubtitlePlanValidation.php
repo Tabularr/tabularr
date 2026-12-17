@@ -8,6 +8,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\MediaProcessing\Subtitles\Cues\EditedCue;
 use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 
 /**
@@ -87,6 +88,119 @@ final class SubtitlePlanValidation
         }
 
         return Result::successWithArray($overrides, 'Line overrides parsed.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+    }
+
+    /** The longest text a person may give one cue, far past any cue a player shows. */
+    public const int CUE_EDIT_MAX_LENGTH = 2000;
+
+    /**
+     * The text a person wrote for each cue, keyed by the cue's identity. Absent means none.
+     *
+     * @return Result<array<string, string>>
+     */
+    public static function cueEdits(mixed $raw, string $at): Result
+    {
+        if ($raw === null || $raw === []) {
+            return Result::successWithArray([], 'No cue edits.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+        }
+        if (!is_array($raw) || array_is_list($raw)) {
+            return self::refuse('The cue edits at ' . $at . ' must be an object.');
+        }
+
+        $edits = [];
+        foreach ($raw as $identity => $text) {
+            if (!is_string($identity) || trim($identity) === '') {
+                return self::refuse('A cue edit at ' . $at . ' has no cue identity.');
+            }
+            if (!is_string($text) || trim($text) === '') {
+                return self::refuse('A cue edit at ' . $at . ' needs text.');
+            }
+            if (mb_strlen($text) > self::CUE_EDIT_MAX_LENGTH) {
+                return self::refuse('A cue edit at ' . $at . ' is longer than ' . self::CUE_EDIT_MAX_LENGTH . ' characters.');
+            }
+            $edits[$identity] = str_replace(["\r\n", "\r"], "\n", $text);
+        }
+
+        return Result::successWithArray($edits, 'Cue edits parsed.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+    }
+
+    /**
+     * The changes of a fix a person left out, each as the identities of the cues it took. Absent
+     * means none.
+     *
+     * @return Result<list<list<string>>>
+     */
+    public static function undoneChanges(mixed $raw, string $at): Result
+    {
+        if ($raw === null || $raw === []) {
+            return Result::successWithArray([], 'No changes left out.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+        }
+        if (!is_array($raw) || !array_is_list($raw)) {
+            return self::refuse('The changes left out at ' . $at . ' must be a list.');
+        }
+
+        $changes = [];
+        foreach ($raw as $change) {
+            if (!is_array($change) || !array_is_list($change) || $change === []) {
+                return self::refuse('A change left out at ' . $at . ' must list its cues.');
+            }
+            $identities = [];
+            foreach ($change as $identity) {
+                if (!is_string($identity) || trim($identity) === '') {
+                    return self::refuse('A change left out at ' . $at . ' has no cue identity.');
+                }
+                $identities[] = $identity;
+            }
+            $changes[] = $identities;
+        }
+
+        return Result::successWithArray($changes, 'Changes left out parsed.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+    }
+
+    /** The most cues a subtitle the Edit step saves may hold, far past a film's. */
+    public const int EDITED_CUES_MAX = 50_000;
+
+    /**
+     * The whole cue list a person left in the Edit step. Absent means none. A cue whose end is
+     * before its start, or whose text is empty, is the person's word, so it is taken as it is.
+     *
+     * @return Result<list<EditedCue>>
+     */
+    public static function editedCues(mixed $raw, string $at): Result
+    {
+        if ($raw === null || $raw === []) {
+            return Result::successWithArray([], 'No edited cues.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+        }
+        if (!is_array($raw) || !array_is_list($raw)) {
+            return self::refuse('The cues at ' . $at . ' must be a list.');
+        }
+        if (count($raw) > self::EDITED_CUES_MAX) {
+            return self::refuse('The cues at ' . $at . ' are more than ' . self::EDITED_CUES_MAX . '.');
+        }
+
+        $cues = [];
+        foreach ($raw as $index => $cue) {
+            if (!is_array($cue)) {
+                return self::refuse('Cue ' . $index . ' at ' . $at . ' must be an object.');
+            }
+            $known = self::requireKnownKeys($cue, ['start', 'end', 'text', 'from'], $at . ' cue ' . $index);
+            if ($known->isFailure()) {
+                return $known;
+            }
+            $start = $cue['start'] ?? null;
+            $end = $cue['end'] ?? null;
+            $text = $cue['text'] ?? null;
+            $from = $cue['from'] ?? '';
+            if (!is_int($start) || !is_int($end) || $start < 0 || $end < 0 || !is_string($text) || !is_string($from)) {
+                return self::refuse('Cue ' . $index . ' at ' . $at . ' needs a start and an end in milliseconds and its text.');
+            }
+            if (mb_strlen($text) > self::CUE_EDIT_MAX_LENGTH) {
+                return self::refuse('Cue ' . $index . ' at ' . $at . ' is longer than ' . self::CUE_EDIT_MAX_LENGTH . ' characters.');
+            }
+            $cues[] = new EditedCue($start, $end, str_replace(["\r\n", "\r"], "\n", $text), $from);
+        }
+
+        return Result::successWithArray($cues, 'Edited cues parsed.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
     }
 
     /** @return Result<never> */
