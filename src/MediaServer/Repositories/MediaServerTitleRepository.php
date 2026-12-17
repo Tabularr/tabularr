@@ -581,6 +581,7 @@ class MediaServerTitleRepository
         }
         $allocator = new SqlPlaceholderAllocator();
         $in = SqlFragment::inList('mt.title_path', $titlePaths, $allocator);
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $rows = $this->sqliteStatementRunner->fetchAll(
             'SELECT DISTINCT t.remote_id FROM media_titles mt
                JOIN mediaserver_titles t ON t.media_title_id = mt.id
