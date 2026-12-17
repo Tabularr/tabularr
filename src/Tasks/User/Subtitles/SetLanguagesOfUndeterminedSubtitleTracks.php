@@ -127,11 +127,14 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     private const string CATEGORY = self::class;
 
     /**
-     * How many cues of a picture subtitle track Tesseract reads for its language. Measured on 2026-12-17 on
-     * the synthetic subtitles of every language Tabularr has a model of, as the private notes'
-     * picture-subtitle-ocr evidence gives it.
+     * How many cues of a picture subtitle track Tesseract reads for its language. On synthetic
+     * subtitles of every language Tabularr has a model of, read with every model at once, 60 cues
+     * set the right language on each of 30 samples and 40 cues left one sample in eight unsure,
+     * mostly Russian and Greek, whose letters Tesseract reads as Latin ones beside the other
+     * models. No sample of any size was set to a wrong language. 60 cues take 3 to 11 seconds on
+     * 8 cores.
      */
-    public const int PICTURE_SAMPLE_CUES = 40;
+    public const int PICTURE_SAMPLE_CUES = 60;
 
     #[SkipReason(when: 'Every subtitle track of the video carries a language, or the video has no subtitle track.')]
     private const string NO_UNDETERMINED = 'No subtitle track is undetermined';
