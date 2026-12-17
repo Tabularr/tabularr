@@ -518,6 +518,65 @@ final class SubtitlesWorkflowTest extends TestCase
     }
 
     /**
+     * A copy is cleaned with the language gate read from the file's own name, and the file itself
+     * stays as it was, because the copy waits in Staged Files or is installed once the run is sure.
+     */
+    public function testACleanedCopyLeavesTheFileAsItWas(): void
+    {
+        $path = $this->makeTempFile("1\n00:00:01,000 --> 00:00:02,000\nhello\n", 'Show.en.srt');
+        $copy = dirname($path) . '/copy.srt';
+        $this->cleaner->expects($this->once())->method('languageSkipResult')
+            ->with(self::callback(static fn(SubtitleFile $file): bool => $file->getRealPath() === $path))
+            ->willReturn(null);
+        $this->cleaner->expects($this->once())->method('cleanSubtitle')
+            ->with(self::callback(static fn(SubtitleFile $file): bool => $file->getRealPath() === $copy))
+            ->willReturnCallback(static function (SubtitleFile $file) use ($copy): Result {
+                file_put_contents($copy, 'cleaned');
+
+                return Result::success();
+            });
+
+        $result = $this->workflow->cleanSubtitleCopy(new SubtitleFile($path, new SubtitleCleanerFileData()), new SubtitleFile($copy, new SubtitleCleanerFileData()), new SubtitleCleaningOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame($copy, $result->getValue()->getRealPath());
+        self::assertStringEqualsFile($copy, 'cleaned');
+        self::assertStringEqualsFile($path, "1\n00:00:01,000 --> 00:00:02,000\nhello\n");
+    }
+
+    public function testACopyOfASubtitleOutsideTheLanguagesIsNeverMade(): void
+    {
+        $path = $this->makeTempFile("1\n00:00:01,000 --> 00:00:02,000\nhola\n", 'Show.es.srt');
+        $this->cleaner->method('languageSkipResult')->willReturn(Result::noOp('Spanish subtitle is not cleaned.'));
+        $this->cleaner->expects($this->never())->method('cleanSubtitle');
+
+        $result = $this->workflow->cleanSubtitleCopy(new SubtitleFile($path, new SubtitleCleanerFileData()), new SubtitleFile(dirname($path) . '/copy.srt', new SubtitleCleanerFileData()), new SubtitleCleaningOptions());
+
+        self::assertTrue($result->isNoOp());
+        self::assertFileDoesNotExist(dirname($path) . '/copy.srt');
+    }
+
+    /** A cue the cleaner removed at exactly the threshold leaves the workflow with its track, for Wait When Unsure. */
+    public function testTheCleanPipelineCarriesTheCuesRemovedAtTheThreshold(): void
+    {
+        $this->config->method('getTrashDir')->willReturn($this->makeTempDir());
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $this->extractorMkv->method('extractSubtitles')->willReturn(Result::success());
+        $this->cleanerResultAfterWrite(Result::success());
+        $this->rewriter->method('rewrite')->willReturn(Result::successWithString('/media/.tmp/show.abcd1234.mkv'));
+        $line = new SubtitleLine(new SubtitleCleanerLineData());
+        $line->setText('Subtitles by someone');
+        $line->setStartTime(12.0);
+        $file = $this->subtitleFile(modified: true, substantive: true);
+        $file->getCleanerData()->addThresholdRemoval($line);
+
+        $result = $this->workflow->extractCleanEmbed(new TaskRunFile('/media/show.mkv'), new SubtitleTrackCollection([$this->track($file, id: 3)]), finalize: false);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([['at' => 12.0, 'text' => 'Subtitles by someone', 'track' => 'track 3, eng']], $result->getValue()->thresholdRemovals);
+    }
+
+    /**
      * The pipelines hand the cleaner the run's options rather than the defaults.
      *
      * The language gate rides in that object, so a pipeline that dropped it would clean an

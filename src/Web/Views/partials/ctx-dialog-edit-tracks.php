@@ -56,6 +56,9 @@ use App\Web\Presenters\ViewEscape;
  * FileIconService from a fixed spec map, and echoed raw.
  *
  * @param list<array{mediaFileId:int,path:string,filename:string,container:string,iconHtml:string,supported:bool,reason:string,tracks:list<array<string,mixed>>}> $files
+ * @param int|null $replacesStaged The staged row Open in Edit Tracks opened the dialog on, whose output Apply replaces, or 0.
+ * @param array{preset_ids: list<string>, plan_entry: array<string, mixed>, notice: string}|null $opening The presets and the plan
+ *     of the run that staged that row, which the dialog opens with, in `script[data-et-opening]`.
  */
 
 /** @var list<array<string,mixed>> $files */
@@ -281,7 +284,10 @@ foreach ($files as $file) {
             <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" id="et-title-format-config" data-lang-names><?= ViewEscape::jsonElement($titleFormatConfig) ?></script>
 
             <div class="et-body-region">
-            <div class="et-body" id="edit-tracks-root" data-scroll-host>
+            <div class="et-body" id="edit-tracks-root" data-scroll-host<?= Cast::toInt($replacesStaged ?? 0) > 0 ? ' data-replaces-staged="' . Cast::toInt($replacesStaged ?? 0) . '"' : '' ?>>
+                <?php if (($opening ?? null) !== null): ?>
+                    <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-et-opening><?= ViewEscape::jsonElement($opening) ?></script>
+                <?php endif; ?>
                 <?php // One column header for the whole list, pinned while it scrolls. It shares
                 // the row grid, so each label sits over its column. The select column holds
                 // the box that selects every shown track.?>
@@ -531,7 +537,8 @@ foreach ($files as $file) {
                 <div class="modal-footer__actions">
                     <?php // Shown by app/track-editor while an edit writes a new video.
                     if ($stagesOutput ?? false):
-                        $stagedNoun = 'video'; ?>
+                        $stagedNoun = 'video';
+                        $stagedReplaces = Cast::toInt($replacesStaged ?? 0) > 0; ?>
                         <span class="et-footer-note" id="et-staged-note" hidden><?php include __DIR__ . '/_staged-output-note.php'; ?></span>
                     <?php endif; ?>
                     <?php // The same after options as move, copy and rename. Edit Tracks changes files

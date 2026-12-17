@@ -5,19 +5,24 @@ declare(strict_types=1);
 namespace App\Tasks\User\Subtitles;
 
 use App\Config\Config;
+use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
+use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
+use App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
+use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface;
@@ -25,15 +30,20 @@ use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleFilePlan;
+use App\Tasks\Staging\StagedFile;
+use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
 use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
 use DI\DependencyException;
@@ -50,6 +60,10 @@ use DI\NotFoundException;
     icon                      : 'fa-broom',
     category                  : 'subtitles',
     changeVerb                : 'cleaned',
+    stagesOutput              : true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
+        'label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'clean',
+    ]),
     // A webhook burst from a Sonarr or Radarr import fires many Clean Subtitle Files runs for
     // different files at once, and they run concurrently up to parallelLimit. A same-path
     // request still serializes through the per-path queue in TaskHandler::launch, where it
@@ -145,6 +159,8 @@ class CleanSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteIn
         private readonly TaskRunOptions    $taskRunOptions,
         private readonly SubtitleFilePlanAdmission $planAdmission,
         private readonly SubtitleLanguageFromName $subtitleLanguage,
+        private readonly OutputTempPathProvider $outputTempPathProvider,
+        private readonly FileInstaller $fileInstaller,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -206,6 +222,12 @@ class CleanSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteIn
             return $changed;
         }
 
+        // An output that may wait in Staged Files is cleaned as a copy, and the file stays as it is
+        // until the copy is accepted or the run knows it is sure of it.
+        if ($this->holdsOutput() || $this->waitsWhenUnsure()) {
+            return $this->cleanACopy($taskRunFile, $subtitleFile);
+        }
+
         $cleanResult = $this->subtitlesWorkflow->cleanSubtitle(
             $taskRunFile,
             $subtitleFile,
@@ -245,11 +267,7 @@ class CleanSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteIn
             return HardLinkGuard::deferral($cleanResult);
         }
         if ($cleanResult->isNoOp()) {
-            if (!$this->subtitleLanguage->matchesLanguages($subtitleFile->getBaseName(), $this->cleaningOptions()->languages)) {
-                $name = $this->subtitleLanguage->languageName($subtitleFile->getBaseName()) ?? 'Undetermined';
-                return ItemResult::unchanged(TaskSkip::of(self::OUTSIDE_LANGUAGES, language: $name), $cleanResult->getMessage());
-            }
-            return ItemResult::unchanged(TaskSkip::of(self::ALREADY_CLEAN), $cleanResult->getMessage());
+            return $this->nothingToClean($subtitleFile, $cleanResult->getMessage());
         }
 
         return Result::successWithObject(
@@ -260,6 +278,90 @@ class CleanSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteIn
                 ->report(SubtitleCleaningReport::of($subtitleFile, false))
                 ->build(),
         );
+    }
+
+    /**
+     * Cleans a copy of the subtitle and holds it in Staged Files, as Fix Subtitle Files does, when
+     * Finished Output is Always Wait, or Wait When Unsure and the cleaner removed a cue at exactly
+     * the Removal Score Threshold. A copy the run is sure of under Wait When Unsure is installed over
+     * the subtitle at once, as Accept would install it, with the original kept in the trash.
+     *
+     * @return Result<mixed>
+     */
+    private function cleanACopy(TaskRunFile $taskRunFile, SubtitleFile $subtitleFile): Result
+    {
+        $realPath = $taskRunFile->getRealPath();
+        $pathResult = $this->outputTempPathProvider->forSource($realPath)->log($this->resultHandler, __METHOD__);
+        if ($pathResult->isFailure()) {
+            return Result::fileSystemFailure('Could not stage the subtitle')->withCause($pathResult);
+        }
+        $copyPath = $pathResult->getValue();
+        $keepCopy = false;
+
+        try {
+            $cleaned = $this->subtitlesWorkflow->cleanSubtitleCopy(
+                $subtitleFile,
+                $this->taskRunFileFactory->createSubtitleFile($copyPath),
+                $this->cleaningOptions(),
+                $this->planAdmission->lineOverrides($realPath),
+                $this->planAdmission->holds($realPath)->edits,
+            )->log($this->resultHandler, __METHOD__);
+            if ($cleaned->getStatus() === ResultStatus::Failure) {
+                return Result::commandFailure('Could not clean the subtitle')->withCause($cleaned);
+            }
+            if ($cleaned->isNoOp() || !$cleaned->getValue() instanceof SubtitleFile) {
+                return $this->nothingToClean($subtitleFile, $cleaned->getMessage());
+            }
+            $copy = $cleaned->getValue();
+            $report = SubtitleCleaningReport::of($copy, false);
+            $unsure = ThresholdRemovalWords::clause(
+                array_map(ThresholdRemovalWords::entry(...), $copy->getCleanerData()->getThresholdRemovals()),
+                $this->cleaningOptions()->purgeThreshold,
+            );
+            $reviewReason = $this->holdWhenUnsure($taskRunFile, $unsure, 'the cleaned subtitle waits');
+            if ($this->holdsOutput() || $reviewReason !== null) {
+                $keepCopy = true;
+                $staged = ProcessOutcome::staged(new StagedFile($copyPath, $realPath, StagedFileRole::InPlace))->withReport($report);
+
+                return Result::successWithObject($reviewReason === null ? $staged : $staged->needingALook($reviewReason));
+            }
+
+            $installed = $this->fileInstaller->installInPlaceEdit($taskRunFile, $copyPath)->log($this->resultHandler, __METHOD__);
+            if ($installed->isFailure()) {
+                return Result::fileSystemFailure('Could not install the cleaned subtitle')->withCause($installed);
+            }
+
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())
+                    ->markChanged()
+                    // The run's media manager and media server checkboxes decide whether this is sent.
+                    ->markNeedsUpdate()
+                    ->report($report)
+                    ->build(),
+            );
+        } finally {
+            if (!$keepCopy) {
+                if (is_file(WindowsLongPath::forPhp($copyPath))) {
+                    @unlink(WindowsLongPath::forPhp($copyPath));
+                }
+                $this->outputTempPathProvider->release($copyPath);
+            }
+        }
+    }
+
+    /**
+     * The unchanged outcome of a subtitle outside the languages to clean, or one already clean.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    private function nothingToClean(SubtitleFile $subtitleFile, string $message): Result
+    {
+        if (!$this->subtitleLanguage->matchesLanguages($subtitleFile->getBaseName(), $this->cleaningOptions()->languages)) {
+            $name = $this->subtitleLanguage->languageName($subtitleFile->getBaseName()) ?? 'Undetermined';
+            return ItemResult::unchanged(TaskSkip::of(self::OUTSIDE_LANGUAGES, language: $name), $message);
+        }
+
+        return ItemResult::unchanged(TaskSkip::of(self::ALREADY_CLEAN), $message);
     }
 
     /**

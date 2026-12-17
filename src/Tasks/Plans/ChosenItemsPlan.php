@@ -20,6 +20,9 @@ use App\Core\Utils\Cast;
  *                  "items": [ { "id": "stream:2", "kept": true }, { "id": "stream:3", "kept": false } ] } ] }
  * ```
  *
+ * A join's entry may also carry `trims_ms`, the stretches Trim at the Joins cuts out of the joined
+ * file, each a start and an end in milliseconds, such as `[[300000, 320000]]`.
+ *
  * Each item names an ID the task wrote in its report's adjustment, so the task decides what a
  * kept or a left-out item means for it. See docs/TASK_ENGINE.md "Adjusting a staged output".
  */
@@ -51,7 +54,11 @@ final readonly class ChosenItemsPlan implements PlanInterface
             if ($items === null) {
                 return Result::invalidArgumentFailure('A plan entry lists its items, each with an ID and whether it is kept, and each ID once.', LogLevel::Notice)->withCategory($category);
             }
-            $entries[] = new ChosenItemsEntry($base->getValue()->mediaFileId, $base->getValue()->path, $items);
+            $trims = self::trims($rawEntry['trims_ms'] ?? []);
+            if ($trims === null) {
+                return Result::invalidArgumentFailure('A plan entry lists each stretch to cut out as a start and a later end in milliseconds, in order and apart.', LogLevel::Notice)->withCategory($category);
+            }
+            $entries[] = new ChosenItemsEntry($base->getValue()->mediaFileId, $base->getValue()->path, $items, $trims);
         }
 
         return Result::successWithObject(new self($entries), 'Plan validated.', LogLevel::Debug)->withCategory($category);
@@ -68,6 +75,30 @@ final readonly class ChosenItemsPlan implements PlanInterface
     public function entries(): array
     {
         return $this->entries;
+    }
+
+    /**
+     * The stretches to cut out of an entry, or null when they are not pairs of a start and a later
+     * end in milliseconds, in order and apart.
+     *
+     * @return list<array{int, int}>|null
+     */
+    private static function trims(mixed $value): ?array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            return null;
+        }
+        $trims = [];
+        $end = -1;
+        foreach ($value as $trim) {
+            if (!is_array($trim) || !is_int($trim[0] ?? null) || !is_int($trim[1] ?? null) || $trim[0] < 0 || $trim[1] <= $trim[0] || $trim[0] <= $end) {
+                return null;
+            }
+            $trims[] = [$trim[0], $trim[1]];
+            $end = $trim[1];
+        }
+
+        return $trims;
     }
 
     /**

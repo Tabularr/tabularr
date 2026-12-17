@@ -64,6 +64,33 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Trim at the Joins cuts a stretch out of a joined file that waits in Staged Files.** The
+  button, beside Choose Parts in the row's Outputs, opens a timeline of the joined file with a blue
+  line at each join, where the next part starts. Add a mark on each side of a stretch, such as a
+  recap or credits that one part repeats, clear its Keep box, and Apply runs Join Video Parts again
+  without it, cutting the same stretch out of the joined subtitles and moving the chapters after it
+  earlier. Nothing finds the stretch for you. The new file waits in Staged Files or is installed at
+  once, as you choose beside Apply.
+- **Tasks — Open in Edit Tracks adjusts an Edit Tracks output that waits in Staged Files.** The
+  button in the row's Outputs opens the Edit Tracks dialog on the original video with the presets
+  of the run and the edits the new file holds, and Apply Edits runs Edit Tracks again, so the new
+  file waits in Staged Files in place of the one that waited, which goes to the trash once the new
+  one exists.
+- **Tasks — Wait When Unsure holds a clean that removed a cue at the threshold, and a weak sync
+  against the audio.** Clean Subtitle Files and Clean Embedded Subtitles hold an output whose
+  cleaner removed a cue with a score of exactly the Removal Score Threshold, and the row names the
+  cue by its time and its words. Retime Subtitle Files and Retime Embedded Subtitles hold a sync
+  Against the Audio whose match the Sync to Audio step calls Fairly sure, and the row says how much
+  better the lines fit the place Tabularr found than anywhere else.
+- **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files are new.** Write ReplayGain
+  Tags measures each song, and each album as a whole, with FFmpeg as ReplayGain 2.0 measures them,
+  and writes the track and album gains and peaks in FLAC, Ogg Vorbis, Opus, MP3, M4A, WavPack,
+  Monkey's Audio, Musepack, TAK, WAV, AIFF, and WMA files, so a player plays every song and every
+  album at the same loudness. Embed Cover Art in Music Files writes each album's cover into each of
+  its music files, from the image in the album folder or from the artwork sources, scaled down to
+  the size you choose, so players and devices that read no image beside the music still show it.
+  Both sit under Metadata in Run Task, copy the audio byte for byte, keep every other tag, and can
+  wait in Staged Files.
 - **Tasks — Remove Release Leftover Files moves the files a release brought that nothing reads to
   the trash.** It takes a release's `.txt`, `.url`, `.exe`, `.lnk`, `.nzb`, `.torrent`, `.sfv`,
   `.md5`, and `.par2` files, and a sample video no longer than Longest Sample, 5 minutes unless you
@@ -367,6 +394,17 @@ All notable changes to this project are documented here. The format follows
   missing there.** A folder that held no file Tabularr indexed, such as the old folder of a title
   the library already followed to its new folder name, is no longer named in the closing sentence,
   which said that the files indexed under it were marked missing.
+- **Tasks — Clean Subtitle Files can wait in Staged Files, as Fix Subtitle Files does.** With
+  Finished Output at Always Wait, it cleans a copy of the subtitle, the copy waits in Staged Files,
+  and the subtitle stays as it is until you accept the copy. Open in Edit Subtitles, in the row's
+  Outputs, opens the Clean step on the original with the run's options. At Install, the default,
+  it cleans the file where it stands as before.
+- **Tasks — Fix Audio Sync Delay starts at Wait When Unsure.** If you never set its Finished
+  Output, a fixed file whose audio delay only one of mkvmerge and MediaInfo reads now waits in
+  Staged Files with a sentence that names the track and the reader, and every other fixed file is
+  installed at once, as before. A preset, a schedule, or a run that sets Finished Output keeps its
+  value, and Finished Output on Settings, Tasks no longer decides it for this task, as it does not
+  for Split Multi-Episode Files and Join Video Parts.
 - **Diagnostics — The memory panel names the run each task worker holds.** A task worker's row reads
   "Task worker: Library Scan (run #45934)" where it read "Task worker task #45934", "Task worker:
   between runs" for a worker that has finished its run and not yet taken the next, and "Task worker:
@@ -647,6 +685,16 @@ All notable changes to this project are documented here. The format follows
   task monitor now say "Waiting for Plex to list 10 moved titles at their new folders before it
   refreshes them." with the run's own count, where they showed the last file or the first title's
   folder.
+- **Tasks — Join Video Parts joins parts that have subtitle files again.** A join whose parts had
+  subtitle files beside them read the subtitle files in place of the parts, so it failed with "The
+  joined file does not have the tracks of part 1" and joined nothing. It now reads the parts.
+- **Library — Library Scans no longer queue one another without end.** When a media server named a
+  file that Tabularr does not hold and then did not answer, or the server's changes named a title
+  outside the folders being scanned, each Library Scan queued another scan of the same folders, about
+  two a second, until Tabularr was restarted and the queue emptied by hand. A folder the server's
+  changes name is now queued for a scan once, by the scan or the run of Get Recent Changes from
+  Managers and Servers that reads every title those changes name, and a server that does not answer
+  leaves the changes for the next run, which reads them again.
 - **Tasks — A run on named files lists a file that was deleted since.** A run started on named files,
   such as Run for Real on the files a dry run found, Retry Failed, or a run a connection starts for an
   imported file, now lists such a file as *File not found* under *Blocked* and counts it, where only

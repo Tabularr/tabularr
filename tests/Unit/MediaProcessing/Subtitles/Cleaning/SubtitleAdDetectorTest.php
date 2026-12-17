@@ -40,6 +40,28 @@ final class SubtitleAdDetectorTest extends TestCase
         self::assertSame([], $data->getWarnLines());
     }
 
+    /**
+     * A cue the patterns removed with a score of exactly the threshold is the cleaner's closest call,
+     * which Wait When Unsure holds for a look, while a cue above it, a cue next to an ad, and a cue a
+     * person or a string removed are sure.
+     */
+    public function testOnlyACueThePatternsRemovedAtExactlyTheThresholdIsAThresholdRemoval(): void
+    {
+        $data = new SubtitleCleanerFileData();
+        $atThreshold = $this->createLine('Subtitles by someone', 10.0, 11.0, 3);
+        $neighbor = $this->createLine('Thanks for watching', 11.2, 12.0);
+        $above = $this->createLine('Visit our site for more', 12.2, 13.0, 5);
+        $chosen = $this->createLine('Possibly an ad', 40.0, 41.0, 3);
+        $byString = $this->createLine('Removed by its string', 60.0, 61.0, 3);
+        $options = new SubtitleCleaningOptions(stringsToRemove: ['Removed by its string']);
+        $this->detector->detect($this->createFileMock([$atThreshold, $neighbor, $above, $chosen, $byString], $data), $options, [
+            CleanCueIdentity::forLine($chosen) => 'remove',
+        ]);
+
+        self::assertSame([$atThreshold, $neighbor, $above, $chosen, $byString], $data->getPurgeLines());
+        self::assertSame([$atThreshold], $data->getThresholdRemovals());
+    }
+
     public function testAKeptCueNoLongerCondemnsItsNeighbors(): void
     {
         $opening = $this->createLine('Previously on the show', 10.0, 11.0);

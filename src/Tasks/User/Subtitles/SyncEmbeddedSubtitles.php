@@ -14,6 +14,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -227,11 +228,14 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
         $retimings = [];
         /** @var list<SubtitleSyncChange> $changes */
         $changes = [];
+        /** @var list<string> $weakMatches */
+        $weakMatches = [];
         $result = $this->subtitlesWorkflow->extractFixEmbed(
             $taskRunFile,
             $tracks,
             $planned,
-            function (SubtitleTrack $track, string $text) use ($change, $speech, $videoId, $planned, $startMs, &$retimings, &$changes): Result {
+            function (SubtitleTrack $track, string $text) use ($taskRunFile, $change, $speech, $videoId, $planned, $startMs, &$retimings, &$changes, &$weakMatches): Result {
+                $weakMatch = null;
                 if ($startMs !== 0) {
                     $played = $this->retimer->retime($text, 'srt', SubtitleSyncChange::window($startMs, null))->log($this->resultHandler, __METHOD__);
                     if ($played->isFailure()) {
@@ -249,16 +253,21 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
                         SubtitleSyncTaskOption::keepsEveryLine($this->taskOptions),
                         $planned?->lineOverrides($track) ?? [],
                     );
-                    if (!$found instanceof SubtitleSyncChange) {
+                    if (!is_array($found)) {
                         return $found;
                     }
-                    $change = $found;
+                    [$change, $weakMatch] = $found;
                 }
                 $changes[] = $change;
                 $retimed = $this->retimer->retime($text, 'srt', $change)->log($this->resultHandler, __METHOD__);
                 $written = SubtitleRetimer::trackResult($retimed);
                 if ($written->isSuccess() && $retimed->isSuccess()) {
                     $retimings[] = $retimed->getValue();
+                    // The install reads the hold once every track is fixed, so a weak match sets it here.
+                    if ($weakMatch !== null) {
+                        $weakMatches[] = 'in track ' . ($track->getStreamOrder() ?? $track->getId()) . ', ' . $weakMatch;
+                        $this->holdWhenUnsure($taskRunFile, $weakMatch, 'the synced file waits');
+                    }
                 }
                 if ($startMs === 0 || !$written->isSuccess()) {
                     return $written;
@@ -306,9 +315,10 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
 
         // The workflow installed the new version through the install choke point, which
         // recorded the replacement on the item, so no path is declared.
-        return Result::successWithObject(
-            (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report)->build(),
-        );
+        $built = (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report)->build();
+        $reviewReason = $this->holdWhenUnsure($taskRunFile, $weakMatches === [] ? null : ListWords::joined($weakMatches), 'the synced file waits');
+
+        return Result::successWithObject($reviewReason === null ? $built : $built->needingALook($reviewReason));
     }
 
     /**

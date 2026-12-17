@@ -225,6 +225,25 @@ final class SpeechCheckWords
         return 'The lines fit here ' . self::times($check->ratio) . ' better than anywhere else, and Tabularr needs ' . self::times($check->requiredRatio) . $leaves . '.' . $checkLines;
     }
 
+    /**
+     * What makes a change the step calls Fairly sure a weak match, as a clause for the reason Wait
+     * When Unsure holds the synced subtitle for, or null for a sure change and for a check that
+     * found no change. A change in parts is as weak as its weakest part.
+     */
+    public static function weakMatch(SpeechCheck $check): ?string
+    {
+        if ($check->change() === null || SpeechCertainty::of($check) !== SpeechCertainty::FairlySure) {
+            return null;
+        }
+        if ($check->acceptedByStandout()) {
+            return 'the lines fit the place Tabularr found in the audio only ' . self::times($check->ratio) . ' better than a place a few seconds away';
+        }
+        $subject = count($check->parts) > 1 ? 'a part of the lines fits its place' : 'the lines fit the place Tabularr found';
+
+        return $subject . ' in the audio only ' . self::times($check->ratio) . ' better than anywhere else, where a sure match fits '
+            . self::times(SpeechCertainty::SURE_RATIO) . ' better';
+    }
+
     /** Why the step is as sure as it is of one part of a change in parts, for the tooltip of its How Sure cell. */
     public static function partCertaintyReason(float $ratio): string
     {

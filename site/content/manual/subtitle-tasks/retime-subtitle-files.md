@@ -54,7 +54,7 @@ A synced subtitle waits on {page:NewSubtitles} until you mark it as checked, als
 
 ### Undo
 
-With *Finished Output* at *Always Wait*, the retimed subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* writes it over the original, and *Reject* moves it to the trash, so nothing has changed.
+With *Finished Output* at *Always Wait*, the retimed subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* writes it over the original, and *Reject* moves it to the trash, so nothing has changed. At *Wait When Unsure*, a subtitle synced *Against the Audio* waits there only when the match is weak, which the *Sync to Audio* step of *Edit Subtitles* calls *Fairly sure*: the lines fit the place Tabularr found less than 5 times better than anywhere else. Its row says how much better they fit. Every other retimed subtitle takes the original's place at once.
 
 *Open in Edit Subtitles*, in the *Outputs* of the row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output), opens [Edit Subtitles](/manual/media-table/edit-subtitles) on the original, on the step the run used, *Basic Sync* or *Sync to Audio*, with the options of the run, so you can change an option and apply it again. The new subtitle takes the place of the one that waits in *Staged Files*.
 

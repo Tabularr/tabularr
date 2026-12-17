@@ -32,7 +32,7 @@ final class TaskChoiceOptions
         'fix'         => 'Repair containers, durations, and track statistics that players stumble on.',
         'general'     => 'Run the tasks that belong to no other type.',
         'manage'      => 'Join and split video files, move episodes into season folders, and remove release leftovers and empty folders.',
-        'metadata'    => 'Tell a media server what your videos are, and keep the titles and summaries it shows.',
+        'metadata'    => 'Tell media servers and players what your videos and music are, and keep the titles and summaries a media server shows.',
         'rename'      => 'Rebuild filenames and folder names from metadata, templates, or the media manager.',
         'report'      => "List what the library holds and what it has lost, with each title's IDs.",
         'subtitles'   => 'Clean, fix, convert, embed, extract, and remove subtitles.',
