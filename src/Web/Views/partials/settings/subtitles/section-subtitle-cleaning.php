@@ -19,21 +19,21 @@ use App\Web\Presenters\ViewEscape;
 
         <div class="settings-row">
             <div class="settings-row-key">
-                <label for="subtitles-strings-to-keep"><strong>Strings to Keep</strong></label>
+                <strong>Strings to Keep</strong>
                 <span class="settings-row-desc">A cue that holds one of these strings is never removed, even when it matches an ad pattern. Every task that cleans subtitles reads this list together with the Strings to Keep of its run. A string matches anywhere in a cue, and capital and small letters are the same. Write one string per line.</span>
             </div>
             <div class="settings-row-value">
-                <textarea id="subtitles-strings-to-keep" name="subtitles.strings_to_keep" class="control" rows="5" spellcheck="false"><?= ViewEscape::escape($val('subtitles.strings_to_keep') ?? $def('subtitles.strings_to_keep')) ?></textarea>
+                <textarea id="subtitles-strings-to-keep" name="subtitles.strings_to_keep" aria-label="Strings to Keep" class="control" rows="5" spellcheck="false"><?= ViewEscape::escape($val('subtitles.strings_to_keep') ?? $def('subtitles.strings_to_keep')) ?></textarea>
             </div>
         </div>
 
         <div class="settings-row">
             <div class="settings-row-key">
-                <label for="subtitles-strings-to-remove"><strong>Strings to Remove</strong></label>
+                <strong>Strings to Remove</strong>
                 <span class="settings-row-desc">A whole cue that holds one of these strings is removed, unless it also holds a string to keep. Every task that cleans subtitles reads this list together with the Strings to Remove of its run. A string matches anywhere in a cue, and capital and small letters are the same. Write one string per line.</span>
             </div>
             <div class="settings-row-value">
-                <textarea id="subtitles-strings-to-remove" name="subtitles.strings_to_remove" class="control" rows="5" spellcheck="false"><?= ViewEscape::escape($val('subtitles.strings_to_remove') ?? $def('subtitles.strings_to_remove')) ?></textarea>
+                <textarea id="subtitles-strings-to-remove" name="subtitles.strings_to_remove" aria-label="Strings to Remove" class="control" rows="5" spellcheck="false"><?= ViewEscape::escape($val('subtitles.strings_to_remove') ?? $def('subtitles.strings_to_remove')) ?></textarea>
             </div>
         </div>
 

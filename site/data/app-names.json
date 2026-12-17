@@ -930,6 +930,16 @@
             "page": "Settings.Status",
             "description": ""
         },
+        "subtitles.strings_to_keep": {
+            "label": "Strings to Keep",
+            "page": "Settings.Subtitles",
+            "description": "A cue that holds one of these strings is never removed, even when it matches an ad pattern. Every task that cleans subtitles reads this list together with the Strings to Keep of its run. A string matches anywhere in a cue, and capital and small letters are the same. Write one string per line."
+        },
+        "subtitles.strings_to_remove": {
+            "label": "Strings to Remove",
+            "page": "Settings.Subtitles",
+            "description": "A whole cue that holds one of these strings is removed, unless it also holds a string to keep. Every task that cleans subtitles reads this list together with the Strings to Remove of its run. A string matches anywhere in a cue, and capital and small letters are the same. Write one string per line."
+        },
         "tags.export": {
             "label": "Export",
             "page": "Settings.Tags",

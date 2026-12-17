@@ -310,6 +310,7 @@ class SettingsController
         $content = $this->viewRenderer->render('pages/settings/subtitles.php', [
             'values' => $this->loadSettingsForPage(SettingsPage::Subtitles->keys()),
             'defaults' => SettingsRegistry::definitions(),
+            'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
         ]);
 
         return $this->settingsLayout('Subtitles', SettingsDestination::Subtitles->pageId(), $content);

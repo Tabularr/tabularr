@@ -20,6 +20,7 @@ use App\Web\Presenters\ViewEscape;
  * Expected variables injected by the controller:
  *
  * @var array<string, string> $values Stored values, keyed by setting.
+ * @var bool $showAdvancedSettings Whether the Advanced rows show.
  * @var array<string, array{type: string, category: string, default: string, min?: int, max?: int}> $defaults
  */
 
@@ -30,6 +31,10 @@ $csrfEsc = ViewEscape::escape(Cast::toString($_SESSION['_csrf_token'] ?? ''));
 $val = static fn(string $k) => $values[$k] ?? null;
 $def = static fn(string $k) => $defaults[$k]['default'] ?? '';
 
+require __DIR__ . '/../../partials/settings/_advanced.php';
+/** @var callable(SettingsPage, bool): string $advancedToggle */
+$showAdvancedSettings = (bool) ($showAdvancedSettings ?? false);
+
 $shellSections = [
     'subtitle-cleaning' => ['title' => 'Subtitle Cleaning', 'icon' => SettingsDestination::Subtitles->icon()->glyph(), 'description' => 'The strings every task that cleans subtitles keeps or removes, in every run.'],
 ];
@@ -39,7 +44,7 @@ require __DIR__ . '/../../partials/settings/_shell.php';
 $baseline = SettingsPageBaseline::build(SettingsPage::Subtitles->keys(), $values);
 $pageDefaultsJson = ViewEscape::jsonAttribute($baseline['defaults']);
 ?>
-<div class="settings-page">
+<div class="settings-page"<?= $showAdvancedSettings ? '' : ' data-hide-advanced' ?>>
     <form id="settings-subtitles-form" class="js-settings-form"
           hx-post="/settings/subtitles/save" hx-target="#settings-save-status" hx-swap="innerHTML"
           data-defaults="<?= $pageDefaultsJson ?>"
@@ -52,6 +57,7 @@ $pageDefaultsJson = ViewEscape::jsonAttribute($baseline['defaults']);
                 <p class="settings-header-sub">What the tasks that clean subtitles always keep and always remove.</p>
             </div>
             <div class="settings-action-bar-actions">
+                <?= $advancedToggle(SettingsPage::Subtitles, $showAdvancedSettings) ?>
                 <button id="settings-reset-btn" type="button" class="btn btn--ghost"
                         data-action-enter="settings.preview-defaults" data-action-leave="settings.restore-defaults"
                         data-action="settings.commit-defaults"<?= $baseline['allAtDefaults'] ? ' disabled' : '' ?>>
