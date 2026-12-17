@@ -3003,6 +3003,120 @@
                 }
             ]
         },
+        "1ef99d2f": {
+            "label": "Record File Checksums",
+            "description": "Reads every byte of each file and records its checksum with its size and modified time, so Check Files Against Checksums can later find a file whose bytes changed when nothing should have changed them.",
+            "notice": "Each file is read in full, so a first run over a large library takes about as long as copying it.",
+            "category": "check",
+            "labels": [
+                {
+                    "text": "Report only",
+                    "tone": "muted",
+                    "title": "Reads files and reports on them, and changes nothing."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Check/RecordFileChecksums.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "metadata"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": [
+                    "@video",
+                    "@audio",
+                    "@disc",
+                    "@subtitle"
+                ]
+            },
+            "options": [
+                {
+                    "key": "read_speed_limit",
+                    "label": "Read Speed Limit",
+                    "type": "number",
+                    "description": "Each file is read no faster than this, so a player that streams from the same disk keeps its share of it. 0 reads as fast as the disk allows.",
+                    "default": 0,
+                    "min": 0,
+                    "unit": "MB/s"
+                },
+                {
+                    "key": "record_unchanged_again",
+                    "label": "Record Unchanged Files Again",
+                    "type": "checkbox",
+                    "description": "A file whose checksum is recorded with the size and modified time it still has is read and recorded again, which takes its bytes as they are now as right, so Check Files Against Checksums stops listing it as Damaged. Turn it on only for files you checked play correctly, such as audio files a tag editor changed while it kept their modified time.",
+                    "default": false,
+                    "folded": true
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "check_file_use": false,
+                "file_time_limit_seconds": 14400,
+                "include_extensions": [
+                    "@video",
+                    "@audio",
+                    "@disc",
+                    "@subtitle"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "Its checksum was recorded on {date}",
+                    "when": "The file's checksum is recorded with the size and modified time the file still has, so a read now would only record any damage it took since as its right bytes."
+                },
+                {
+                    "reason": "No library scan has read the file yet",
+                    "when": "The file is in no library, or no library scan has read it yet, so Tabularr has no record of the file to keep its checksum with."
+                },
+                {
+                    "reason": "The file changed while it was read",
+                    "when": "The file's size or modified time changed while it was read, because another program was writing it, so the checksum describes no one version of it."
+                }
+            ]
+        },
         "20c92dd9": {
             "label": "Lock Titles and Summaries in Media Servers",
             "description": "Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.",
@@ -12767,6 +12881,125 @@
                 {
                     "reason": "The container ends {seconds} s before the video, so there is nothing to trim",
                     "when": "The container ends before the longest video track by more than Duration Difference Tolerance, and no track runs past it. A trim only shortens a file, so the task reports the file and leaves it as it was."
+                }
+            ]
+        },
+        "874df7b5": {
+            "label": "Check Files Against Checksums",
+            "description": "Lists files whose bytes no longer match their recorded checksum while their size and modified time stayed the same, which is damage no program reported. Each file is read again, and files changed in the ordinary way are listed apart.",
+            "notice": "Each file is read in full, so a run over a large library takes about as long as copying it.",
+            "category": "check",
+            "labels": [
+                {
+                    "text": "Report only",
+                    "tone": "muted",
+                    "title": "Reads files and reports on them, and changes nothing."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Check/CheckFilesAgainstChecksums.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "finder"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": [
+                    "@video",
+                    "@audio",
+                    "@disc",
+                    "@subtitle"
+                ]
+            },
+            "options": [
+                {
+                    "key": "check_again_after_days",
+                    "label": "Check Again After",
+                    "type": "number",
+                    "description": "A file a check found intact within this many days is left for a later run, so runs with a time limit work through a large library over several nights. 0 checks every file at every run.",
+                    "default": 0,
+                    "min": 0,
+                    "unit": "days"
+                },
+                {
+                    "key": "read_speed_limit",
+                    "label": "Read Speed Limit",
+                    "type": "number",
+                    "description": "Each file is read no faster than this, so a player that streams from the same disk keeps its share of it. 0 reads as fast as the disk allows.",
+                    "default": 0,
+                    "min": 0,
+                    "unit": "MB/s"
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "check_file_use": false,
+                "file_time_limit_seconds": 14400,
+                "include_extensions": [
+                    "@video",
+                    "@audio",
+                    "@disc",
+                    "@subtitle"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "No checksum is recorded for the file",
+                    "when": "Record File Checksums has not read the file, or any earlier version of it under another name, yet."
+                },
+                {
+                    "reason": "A check found it intact on {date}",
+                    "when": "A check found the file intact more recently than Check Again After allows."
+                },
+                {
+                    "reason": "No library scan has read the file yet",
+                    "when": "The file is in no library, or no library scan has read it yet, so Tabularr has no record of the file to keep its checksum with."
+                },
+                {
+                    "reason": "The file changed while it was read",
+                    "when": "The file's size or modified time changed while it was read, because another program was writing it, so the checksum describes no one version of it."
                 }
             ]
         },

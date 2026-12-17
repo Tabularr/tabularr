@@ -64,6 +64,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Record File Checksums and Check Files Against Checksums find files damaged without a
+  word.** Record File Checksums reads every byte of each video, audio, disc, and subtitle file and
+  records its checksum with its size and modified time. Check Files Against Checksums reads each file
+  again and lists it as Damaged when its bytes changed while its size and modified time stayed the
+  same, which a failing disk, a bad cable, or faulty memory does and a program's write almost never
+  does. A file
+  a program changed, such as an upgrade by Sonarr or a task of Tabularr, is listed as Changed
+  without being read, and its row offers Record File Checksums to record it again. A renamed or
+  moved file keeps its checksum. Read Speed Limit leaves a player its share of the disk, and Check
+  Again After lets runs with a time limit work through a large library over several nights.
 - **Tasks — Four new tasks set the languages of undetermined subtitles and the titles of tracks and
   files.** Set Languages of Undetermined Subtitle Files renames a subtitle file whose name names no
   language with the language its text reads as, such as `Show - S01E04.srt` to
