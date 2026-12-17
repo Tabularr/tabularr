@@ -67,7 +67,7 @@ With the speech language model installed, what it hears decides first:
 | The original language, in a file whose name says DUBBED or MULTI | Leaves the track, because a dub would not speak the original language |
 | No clear language, because the track holds too little speech or its stretches sound like different languages | Decides from the library alone, as the table above says, and says why it heard nothing |
 
-## Hear the language with the speech language model
+### Hear the language with the speech language model
 
 The speech language model is an optional download on {page:Settings.Tools}: sherpa-onnx's programs, with Silero VAD, which finds the speech in a stretch of audio, and OpenAI's Whisper, which names the language of that speech. Tabularr installs it only when you press its *Install* button, on Windows, Linux, and macOS. It takes about 200 MB of disk space.
 
