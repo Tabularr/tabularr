@@ -25,17 +25,18 @@ final class SubtitleActionRulesTest extends TestCase
         $mkvOnly = SubtitleActionRules::EXTRACT_CONTAINER;
         $cover = SubtitleActionRules::COVER_FORMAT;
         $sync = SubtitleActionRules::SYNC_FORMAT;
+        $editEmbedded = SubtitleActionRules::EDIT_EMBEDDED;
 
-        // The container and format, then the Name, Clean, Fix, Basic Sync, Convert, Cover,
+        // The container and format, then the Name, Clean, Fix, Edit, Basic Sync, Convert, Cover,
         // Extract, Embed and Move to Trash refusals.
-        yield 'SRT in MKV' => ['mkv', SubtitleFormat::Srt, ['', '', '', '', $noConvert, $cover, '', $embedded, '']];
-        yield 'ASS in MKV' => ['mkv', SubtitleFormat::Ass, ['', '', SubtitleActionRules::FIX_FORMAT, $sync, '', $cover, '', $embedded, '']];
-        yield 'WebVTT in MKV' => ['mkv', SubtitleFormat::WebVtt, ['', SubtitleActionRules::CLEAN_FORMAT, SubtitleActionRules::FIX_FORMAT, $sync, '', $cover, '', $embedded, '']];
-        yield 'Timed Text in MP4' => ['mp4', SubtitleFormat::TimedText, ['', '', '', '', $noConvert, $cover, $mkvOnly, $embedded, '']];
-        yield 'PGS in MKV' => ['mkv', SubtitleFormat::Pgs, ['', $image, $image, $image, $image, $image, '', $embedded, '']];
-        yield 'DVB in MKV' => ['mkv', SubtitleFormat::Dvb, ['', $image, $image, $image, $image, $image, SubtitleActionRules::EXTRACT_FORMAT, $embedded, '']];
-        yield 'SRT in AVI' => ['avi', SubtitleFormat::Srt, ['', $notRewritable, $notRewritable, $notRewritable, $noConvert, $cover, $mkvOnly, $embedded, '']];
-        yield 'ASS in MOV' => ['mov', SubtitleFormat::Ass, ['', '', SubtitleActionRules::FIX_FORMAT, $sync, '', $cover, $mkvOnly, $embedded, '']];
+        yield 'SRT in MKV' => ['mkv', SubtitleFormat::Srt, ['', '', '', $editEmbedded, '', $noConvert, $cover, '', $embedded, '']];
+        yield 'ASS in MKV' => ['mkv', SubtitleFormat::Ass, ['', '', SubtitleActionRules::FIX_FORMAT, $editEmbedded, $sync, '', $cover, '', $embedded, '']];
+        yield 'WebVTT in MKV' => ['mkv', SubtitleFormat::WebVtt, ['', SubtitleActionRules::CLEAN_FORMAT, SubtitleActionRules::FIX_FORMAT, $editEmbedded, $sync, '', $cover, '', $embedded, '']];
+        yield 'Timed Text in MP4' => ['mp4', SubtitleFormat::TimedText, ['', '', '', $editEmbedded, '', $noConvert, $cover, $mkvOnly, $embedded, '']];
+        yield 'PGS in MKV' => ['mkv', SubtitleFormat::Pgs, ['', $image, $image, $image, $image, $image, $image, '', $embedded, '']];
+        yield 'DVB in MKV' => ['mkv', SubtitleFormat::Dvb, ['', $image, $image, $image, $image, $image, $image, SubtitleActionRules::EXTRACT_FORMAT, $embedded, '']];
+        yield 'SRT in AVI' => ['avi', SubtitleFormat::Srt, ['', $notRewritable, $notRewritable, $editEmbedded, $notRewritable, $noConvert, $cover, $mkvOnly, $embedded, '']];
+        yield 'ASS in MOV' => ['mov', SubtitleFormat::Ass, ['', '', SubtitleActionRules::FIX_FORMAT, $editEmbedded, $sync, '', $cover, $mkvOnly, $embedded, '']];
     }
 
     /** @param list<string> $refusals */
@@ -56,17 +57,18 @@ final class SubtitleActionRulesTest extends TestCase
         $fix = SubtitleActionRules::FIX_FORMAT;
         $cover = SubtitleActionRules::COVER_FORMAT;
         $sync = SubtitleActionRules::SYNC_FORMAT;
+        $editFormat = SubtitleActionRules::EDIT_FORMAT;
 
         // The file's extension and its video's, then the refusals in the order above.
-        yield 'SRT' => ['srt', 'mkv', ['', '', '', '', '', '', $external, '', '']];
-        yield 'ASS' => ['ass', 'mkv', ['', '', $fix, '', '', $cover, $external, '', '']];
-        yield 'SSA' => ['ssa', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, '', SubtitleActionRules::CONVERT_FORMAT, $cover, $external, '', '']];
-        yield 'WebVTT' => ['vtt', 'mp4', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, '', '', $cover, $external, '', '']];
-        yield 'PGS' => ['sup', 'mkv', ['', $image, $image, $image, $image, $image, $external, '', '']];
-        yield 'SAMI' => ['smi', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, $sync, SubtitleActionRules::CONVERT_FORMAT, $cover, $external, SubtitleActionRules::EMBED_FORMAT, '']];
-        yield 'SRT beside an AVI' => ['srt', 'avi', ['', '', '', '', '', '', $external, '', '']];
-        yield 'SRT beside a WMV' => ['srt', 'wmv', ['', '', '', '', '', '', $external, SubtitleActionRules::EMBED_CONTAINER, '']];
-        yield 'SRT beside a disc image' => ['srt', 'iso', ['', '', '', '', '', '', $external, SubtitleActionRules::EMBED_CONTAINER, '']];
+        yield 'SRT' => ['srt', 'mkv', ['', '', '', '', '', '', '', $external, '', '']];
+        yield 'ASS' => ['ass', 'mkv', ['', '', $fix, '', '', '', $cover, $external, '', '']];
+        yield 'SSA' => ['ssa', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, $editFormat, '', SubtitleActionRules::CONVERT_FORMAT, $cover, $external, '', '']];
+        yield 'WebVTT' => ['vtt', 'mp4', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, $editFormat, '', '', $cover, $external, '', '']];
+        yield 'PGS' => ['sup', 'mkv', ['', $image, $image, $image, $image, $image, $image, $external, '', '']];
+        yield 'SAMI' => ['smi', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, $editFormat, $sync, SubtitleActionRules::CONVERT_FORMAT, $cover, $external, SubtitleActionRules::EMBED_FORMAT, '']];
+        yield 'SRT beside an AVI' => ['srt', 'avi', ['', '', '', '', '', '', '', $external, '', '']];
+        yield 'SRT beside a WMV' => ['srt', 'wmv', ['', '', '', '', '', '', '', $external, SubtitleActionRules::EMBED_CONTAINER, '']];
+        yield 'SRT beside a disc image' => ['srt', 'iso', ['', '', '', '', '', '', '', $external, SubtitleActionRules::EMBED_CONTAINER, '']];
     }
 
     /** @param list<string> $refusals */
@@ -133,8 +135,8 @@ final class SubtitleActionRulesTest extends TestCase
      */
     private static function keyed(array $refusals): array
     {
-        $sync = $refusals[3];
-        array_splice($refusals, 4, 0, [$sync === SubtitleActionRules::SYNC_FORMAT ? SubtitleActionRules::SPEECH_SYNC_FORMAT : $sync]);
+        $sync = $refusals[4];
+        array_splice($refusals, 5, 0, [$sync === SubtitleActionRules::SYNC_FORMAT ? SubtitleActionRules::SPEECH_SYNC_FORMAT : $sync]);
 
         return array_combine(array_map(static fn(SubtitleAction $action): string => $action->value, SubtitleAction::cases()), $refusals);
     }

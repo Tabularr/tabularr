@@ -93,7 +93,7 @@ final class SubtitleManagerControllerTest extends TestCase
         self::assertStringContainsString('<span class="sm-lg" data-col="language" title="English" data-title-value>English</span>', $html);
         self::assertStringNotContainsString('sm-lc sm-lc--plain', $html);
         self::assertStringContainsString('data-subtitle-action="clean"', $html);
-        self::assertStringContainsString('data-refuse="convert:0 cover:1 embed:2"', $html, 'The embedded SRT track cannot be converted, covered or embedded again.');
+        self::assertStringContainsString('data-refuse="edit:0 convert:1 cover:2 embed:3"', $html, 'The embedded SRT track cannot be edited in the Edit step, converted, covered, or embedded again.');
         self::assertStringContainsString('data-refuse="extract:0"', $html, 'The external file cannot be extracted.');
         self::assertStringContainsString('data-subtitle-action="convert"', $html);
         self::assertStringContainsString('data-subtitle-action="extract"', $html);
@@ -810,6 +810,7 @@ final class SubtitleManagerControllerTest extends TestCase
             new SubtitleStepPresenter(new LanguageUtils(), new LanguageCatalog(new LanguageUtils())),
             $this->cleanStep($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot),
             (new \ReflectionClass(SubtitleFixStep::class))->newInstanceWithoutConstructor(),
+            (new \ReflectionClass(\App\Web\Services\SubtitleManager\SubtitleEditStep::class))->newInstanceWithoutConstructor(),
             $this->syncStep($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot, comparisons: $this->comparisons),
             (new \ReflectionClass(\App\Web\Services\SubtitleManager\SubtitleSpeechSyncStep::class))->newInstanceWithoutConstructor(),
             $this->convertStep($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot . '/embedded-text'),

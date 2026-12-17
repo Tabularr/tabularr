@@ -36,6 +36,7 @@ final readonly class CleanPreview
      * Previews the same bytes the file cleaner writes for a changed subtitle.
      *
      * @param array<string, 'keep'|'remove'> $lineOverrides
+     * @param array<string, string> $cueEdits the text a person wrote for a cue, keyed by `CleanCueIdentity`
      * @return Result<array{before: CueList, after: CueList, afterText: string, wouldWrite: bool, skipped: string, changes: list<array{identity: string, originalIndex: int, kind: string, score: int, reason: string, corrected: string}>, reasons: list<string>}>
      */
     public function fromText(
@@ -43,6 +44,7 @@ final readonly class CleanPreview
         string $name,
         ?SubtitleCleaningOptions $options = null,
         array $lineOverrides = [],
+        array $cueEdits = [],
     ): Result {
         $options ??= new SubtitleCleaningOptions();
         if (!SubtitleFormat::fromExtension(pathinfo($name, PATHINFO_EXTENSION))->canClean()) {
@@ -69,7 +71,7 @@ final readonly class CleanPreview
 
         $before = $this->cues->fromSubtitleFile($file);
         $sourceLines = $file->getLines();
-        $cleaned = $this->cleaner->cleanParsedSubtitle($file, $options, $lineOverrides);
+        $cleaned = $this->cleaner->cleanParsedSubtitle($file, $options, $lineOverrides, $cueEdits);
         // The cleaner's only no-op here is the language gate, and its message says why.
         $skipped = $cleaned->getStatus() === ResultStatus::NoOp ? $cleaned->getMessage() : '';
         if ($cleaned->isFailure()) {
@@ -92,7 +94,7 @@ final readonly class CleanPreview
         $reasons = array_map(static fn($reason): string => $reason->value, $file->getChangeReasons());
         $changes = [];
         if ($cleaned->isSuccess()) {
-            $changes = $this->changes($file, $sourceLines, $options, $lineOverrides);
+            $changes = $this->changes($file, $sourceLines, $options, $lineOverrides, $cueEdits);
         }
 
         return Result::successWithArray([
@@ -122,10 +124,11 @@ final readonly class CleanPreview
     /**
      * Records the detector's actual decision for each flagged source cue, and each kept cue
      * whose text the corrections changed. A corrected cue the detector left alone has the
-     * kind `corrected`.
+     * kind `corrected`, and a cue a person edited the kind `edited`.
      *
      * @param array<array-key, SubtitleLine> $sourceLines
      * @param array<string, 'keep'|'remove'> $lineOverrides
+     * @param array<string, string> $cueEdits
      * @return list<array{identity: string, originalIndex: int, kind: string, score: int, reason: string, corrected: string}>
      */
     private function changes(
@@ -133,6 +136,7 @@ final readonly class CleanPreview
         array $sourceLines,
         SubtitleCleaningOptions $options,
         array $lineOverrides,
+        array $cueEdits = [],
     ): array {
         $data = $file->getCleanerData();
         $kinds = [];
@@ -151,16 +155,17 @@ final readonly class CleanPreview
         $changes = [];
         foreach ($sourceLines as $line) {
             $corrected = CueTextCorrection::sentence($line->getCleanerData()->getCorrections());
-            $kind = $kinds[spl_object_id($line)] ?? ($corrected === '' ? null : 'corrected');
+            $identity = CleanCueIdentity::forLine($line);
+            $kind = isset($cueEdits[$identity]) ? 'edited' : ($kinds[spl_object_id($line)] ?? ($corrected === '' ? null : 'corrected'));
             if ($kind === null) {
                 continue;
             }
 
-            $identity = CleanCueIdentity::forLine($line);
             $score = max(0, $line->getCleanerData()->getRegexMatches());
             $override = $lineOverrides[$identity] ?? null;
             $stringText = SubtitleCleaningOptions::textForStrings($line->getText(), $file->getExtension());
             $reason = match (true) {
+                $kind === 'edited' => '',
                 $override === 'keep' => 'Kept by choice.',
                 $override === 'remove' => 'Removed by choice.',
                 $kind === 'protected' && $options->keeps($stringText) => 'The cue holds a string from Strings to Keep.',
@@ -179,7 +184,7 @@ final readonly class CleanPreview
                 'kind' => $kind,
                 'score' => $score,
                 'reason' => $reason,
-                'corrected' => $kind === 'removed' ? '' : $corrected,
+                'corrected' => in_array($kind, ['removed', 'edited'], true) ? '' : $corrected,
             ];
         }
 

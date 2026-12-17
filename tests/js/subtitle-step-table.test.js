@@ -17,12 +17,14 @@ import {
     requestStepRender,
     selectRow,
     setChoice,
+    setEdit,
     setFingerprint,
     setFocus,
     setIncluded,
     setOption,
     setPreviewRefused,
     setRowValue,
+    setUndone,
     setValue,
     STEP_RENDER_EVENT,
     stepAction,
@@ -145,6 +147,21 @@ describe('step 2 of Edit Subtitles', () => {
 
         setChoice('a', '1000:abc', '');
         expect(applySources()).toEqual([{key: 'a', line_overrides: {'4000:def': 'remove'}}]);
+        clearChoices('a');
+        expect(applySources()).toEqual([{key: 'a'}]);
+    });
+
+    it('sends the cues a person edited and the changes left out, and clears them with the choices', () => {
+        beginStep('fix', ['a']);
+        setEdit('a', '1000:abc', 'Hello.');
+        setUndone('a', ['2000:def', '2500:ghi'], true);
+        setUndone('a', ['7000:jkl'], true);
+
+        expect(applySources()).toEqual([{key: 'a', cue_edits: {'1000:abc': 'Hello.'}, undone_changes: [['2000:def', '2500:ghi'], ['7000:jkl']]}]);
+
+        setUndone('a', ['2000:def', '2500:ghi'], false);
+        setEdit('a', '1000:abc', '  ');
+        expect(applySources()).toEqual([{key: 'a', undone_changes: [['7000:jkl']]}]);
         clearChoices('a');
         expect(applySources()).toEqual([{key: 'a'}]);
     });

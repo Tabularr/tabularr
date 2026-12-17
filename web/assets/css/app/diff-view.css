@@ -253,6 +253,52 @@
     font-style: italic;
 }
 
+/* The pencil of an After cue a person may edit sits after its text, and shows on the row's hover
+   and on its own focus, so a row reads as it did until a person reaches for it. */
+.cue-diff__cue.has-edit {
+    grid-template-columns: 38px 92px minmax(0, 1fr) auto;
+}
+
+.cue-diff__edit {
+    align-self: center;
+    opacity: 0;
+}
+
+.diff-view__cell.is-gone > .cue-diff__edit {
+    margin-left: auto;
+}
+
+.diff-view__row:hover .cue-diff__edit,
+.cue-diff__edit:focus-visible {
+    opacity: 1;
+}
+
+/* The editor that takes a cue's place while a person edits its text. */
+.cue-diff__editor {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.cue-diff__editor-text {
+    width: 100%;
+    min-height: 3.4em;
+    font: inherit;
+    resize: vertical;
+}
+
+.cue-diff__editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.cue-diff__editor-hint {
+    margin-right: auto;
+}
+
 /* The words only one side of a row has */
 .cue-diff__x del {
     padding: 0 1px;

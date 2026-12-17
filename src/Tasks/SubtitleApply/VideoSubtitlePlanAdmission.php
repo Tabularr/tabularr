@@ -99,11 +99,13 @@ final readonly class VideoSubtitlePlanAdmission
         }
 
         $overrides = [];
+        $holds = [];
         foreach ($entry->tracks as $track) {
             $overrides[$track->streamOrder] = $track->lineOverrides;
+            $holds[$track->streamOrder] = $track->holds();
         }
 
-        return new PlannedTracks($overrides);
+        return new PlannedTracks($overrides, $holds);
     }
 
     private function entry(string $realPath): ?VideoSubtitleEntry

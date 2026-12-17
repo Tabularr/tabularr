@@ -194,6 +194,30 @@ final class SubtitleApplyRouterTest extends TestCase
         self::assertSame([], $routing->refused);
     }
 
+    /** Fix carries the cues a person edited and the changes a person left out into its plan. */
+    public function testFixCarriesTheEditsAndTheChangesLeftOutIntoItsPlan(): void
+    {
+        $routing = $this->apply(SubtitleApplyAction::Fix, [
+            ['key' => $this->key($this->pilot, '.en.srt'), 'cue_edits' => ['1000:abc' => 'Hello.'], 'undone_changes' => [['2000:def', '2500:ghi']]],
+        ]);
+
+        self::assertSame([], $routing->refused);
+        $plan = SubtitleFilePlan::fromArray($this->launched(0, 'plan'));
+        self::assertTrue($plan->isSuccess(), $plan->getMessage());
+        self::assertSame(['1000:abc' => 'Hello.'], $plan->getValue()->entries()[0]->cueEdits);
+        self::assertSame([['2000:def', '2500:ghi']], $plan->getValue()->entries()[0]->undoneChanges);
+    }
+
+    /** Only Fix leaves a change out, and only Clean and Fix take a cue edited by hand. */
+    public function testAnEditOrAChangeLeftOutIsRefusedByAnActionThatDoesNotTakeIt(): void
+    {
+        $cleanUndone = $this->route(SubtitleApplyAction::Clean, [['key' => $this->key($this->pilot, '.en.srt'), 'undone_changes' => [['2000:def']]]]);
+        $syncEdit = $this->route(SubtitleApplyAction::Sync, [['key' => $this->key($this->pilot, '.en.srt'), 'cue_edits' => ['1000:abc' => 'Hi.']]], ['offset_ms' => 1500]);
+
+        self::assertSame(SubtitleApplyRouter::REASON_UNDONE_CHANGES, $cleanUndone->refused[0]['reason'] ?? '');
+        self::assertSame(SubtitleApplyRouter::REASON_CUE_EDITS, $syncEdit->refused[0]['reason'] ?? '');
+    }
+
     public function testFixRefusesLineChoicesAndFilesItsTaskDoesNotRead(): void
     {
         $routing = $this->route(SubtitleApplyAction::Fix, [

@@ -65,6 +65,7 @@ class SubtitleCleaner
      *
      * @param (callable(): Result<mixed>)|null $beforeWrite
      * @param array<string, 'keep'|'remove'> $lineOverrides
+     * @param array<string, string> $cueEdits the text a person wrote for a cue, keyed by `CleanCueIdentity`
      * @return Result<mixed>
      */
     public function cleanSubtitle(
@@ -72,6 +73,7 @@ class SubtitleCleaner
         ?SubtitleCleaningOptions $options = null,
         ?callable $beforeWrite = null,
         array $lineOverrides = [],
+        array $cueEdits = [],
     ): Result {
         $options ??= new SubtitleCleaningOptions();
 
@@ -100,7 +102,7 @@ class SubtitleCleaner
             }
         }
 
-        $cleanerResult = $this->cleanParsedSubtitle($subtitleFile, $options, $lineOverrides)
+        $cleanerResult = $this->cleanParsedSubtitle($subtitleFile, $options, $lineOverrides, $cueEdits)
             ->log($this->resultHandler, __METHOD__);
         if ($cleanerResult->isFailureOrNoOp()) {
             return $cleanerResult;
@@ -155,13 +157,18 @@ class SubtitleCleaner
     /**
      * Runs the file cleaner's transformation without reading or writing a file.
      *
+     * A cue a person edited is the person's word: it is kept whatever it scores, and it is written
+     * with the person's text whatever the corrections would make of it.
+     *
      * @param array<string, 'keep'|'remove'> $lineOverrides
+     * @param array<string, string> $cueEdits the text a person wrote for a cue, keyed by `CleanCueIdentity`
      * @return Result<mixed>
      */
     public function cleanParsedSubtitle(
         SubtitleFile $subtitleFile,
         ?SubtitleCleaningOptions $options = null,
         array $lineOverrides = [],
+        array $cueEdits = [],
     ): Result {
         $options ??= new SubtitleCleaningOptions();
 
@@ -169,6 +176,13 @@ class SubtitleCleaner
         if ($languageSkip !== null) {
             return $languageSkip;
         }
+
+        $editsResult = $this->validateLineOverrides($subtitleFile, array_map(static fn(string $text): string => 'keep', $cueEdits));
+        if ($editsResult->isFailure()) {
+            return $editsResult;
+        }
+        // An edited cue is kept, whatever choice the plan also names for it.
+        $lineOverrides = [...$lineOverrides, ...array_map(static fn(string $text): string => 'keep', $cueEdits)];
 
         // The corrections run before scoring, so a pattern reads the text the file is written with.
         $this->cueTextCorrector->correctFile($subtitleFile, $options->corrections);
@@ -190,6 +204,8 @@ class SubtitleCleaner
             $this->subtitleAdDetector->detect($subtitleFile, $options, $lineOverrides);
             $this->subtitleAdDetector->removeAds($subtitleFile);
         }
+
+        $this->applyCueEdits($subtitleFile, $cueEdits);
 
         // Recorded here rather than after the write, because the blocks are gone from the
         // document the detector just edited and a dry run has to see them too. It is the
@@ -215,6 +231,26 @@ class SubtitleCleaner
         }
 
         return Result::success();
+    }
+
+    /**
+     * Gives each edited cue the person's text. The identity reads the text the cue had before the
+     * corrections, so a corrected cue is still found.
+     *
+     * @param array<string, string> $cueEdits
+     */
+    private function applyCueEdits(SubtitleFile $subtitleFile, array $cueEdits): void
+    {
+        if ($cueEdits === []) {
+            return;
+        }
+        foreach ($subtitleFile->getLines() as $line) {
+            $text = $cueEdits[CleanCueIdentity::forLine($line)] ?? null;
+            if ($text !== null && $text !== $line->getText()) {
+                $line->setText($text);
+                $subtitleFile->markModified(SubtitleChangeReason::CuesEditedByHand);
+            }
+        }
     }
 
     /**

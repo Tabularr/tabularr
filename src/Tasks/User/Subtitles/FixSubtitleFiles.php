@@ -24,7 +24,9 @@ use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
+use App\MediaProcessing\Subtitles\Cues\CueHolds;
 use App\MediaProcessing\Subtitles\Fixing\CueLossGuard;
+use App\MediaProcessing\Subtitles\Fixing\FixPreview;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerFileOutcome;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerRunner;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
@@ -105,8 +107,9 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     // Sonarr and Radarr hand over the imported video path, which 'srt' rejects. Opting in
     // expands a video target to its adjacent sidecars, and include_extensions then selects them.
     resolvesSidecars          : true,
-    // Edit Subtitles narrows a run to the files it selected. Fix takes no per-line choice,
-    // so a plan entry carrying one is refused.
+    // Edit Subtitles narrows a run to the files it selected, with the cues a person edited and
+    // the changes a person left out. Fix takes no Keep or Remove choice, so a plan entry
+    // carrying one is refused.
     planClass                 : SubtitleFilePlan::class,
     optionsSchema             : self::OPTIONS_SCHEMA,
     builtInPresets            : FixBuiltInPresets::FILES,
@@ -281,6 +284,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor
         private readonly SubtitleCleaner   $subtitleCleaner,
         private readonly SubtitleFilePlanAdmission $planAdmission,
         private readonly HardLinkGuard     $hardLinkGuard,
+        private readonly FixPreview        $fixPreview,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -331,20 +335,31 @@ class FixSubtitleFiles extends AbstractBatchProcessor
         $keepTemp = false;
 
         try {
-            $fixed = $this->fixWorkingCopy($realPath, $tempPath, $taskOptions);
-            if ($fixed->isFailure()) {
-                return Result::commandFailure('Could not fix the subtitle')->withCause($fixed);
-            }
-            ['outcome' => $outcome, 'cleanedFile' => $cleanedFile] = $fixed->getValue();
-
             $before = SubtitleBytes::load($realPath)->log($this->resultHandler, __METHOD__);
             if ($before->isFailure()) {
                 return Result::fileSystemFailure('Could not read the subtitle')->withCause($before);
             }
-            // The fixed text keeps the original's encoding, byte order mark, and line endings, which the fix
-            // does not repair. A fix that keeps every cue as it was leaves the file as it is.
-            $srtText = SubtitleLayout::of($before->getValue())->bytesFor($outcome->srtText);
-            if ($srtText === $before->getValue() || ($cleanedFile === null && $outcome->provenance->changesNoCue($before->getValue()))) {
+            $holds = $this->planAdmission->holds($realPath);
+            if ($holds->isEmpty()) {
+                $fixed = $this->fixWorkingCopy($realPath, $tempPath, $taskOptions);
+                if ($fixed->isFailure()) {
+                    return Result::commandFailure('Could not fix the subtitle')->withCause($fixed);
+                }
+                ['outcome' => $outcome, 'cleanedFile' => $cleanedFile] = $fixed->getValue();
+                // The fixed text keeps the original's encoding, byte order mark, and line endings, which the fix
+                // does not repair. A fix that keeps every cue as it was leaves the file as it is.
+                $srtText = SubtitleLayout::of($before->getValue())->bytesFor($outcome->srtText);
+                $unchanged = $srtText === $before->getValue() || ($cleanedFile === null && $outcome->provenance->changesNoCue($before->getValue()));
+                $report = fn(bool $dryRun = false): FileReport => $this->fixedReport($cleanedFile, $outcome->reportSections, $dryRun);
+            } else {
+                $held = $this->fixHolding($realPath, $before->getValue(), $taskOptions, $holds);
+                if ($held->isFailure()) {
+                    return Result::commandFailure('Could not fix the subtitle')->withCause($held);
+                }
+                ['srtText' => $srtText, 'unchanged' => $unchanged] = $held->getValue();
+                $report = static fn(bool $dryRun = false): FileReport => FileReport::summary($dryRun ? 'Would fix the subtitle' : 'Fixed the subtitle');
+            }
+            if ($unchanged) {
                 return ItemResult::unchanged(TaskSkip::of(self::NEEDS_NO_FIX))->withCategory(LogChannel::SUBFIXER);
             }
 
@@ -366,7 +381,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor
 
             if ($this->runOptions->isDryRun()) {
                 return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()
-                    ->report($this->fixedReport($cleanedFile, $outcome->reportSections, true))->build());
+                    ->report($report(true))->build());
             }
             if (!$this->holdsOutput()) {
                 $installResult = $this->install($taskRunFile, $realPath, $srtText);
@@ -379,7 +394,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor
                         ->markChanged()
                         // The run's media manager and media server checkboxes decide whether this is sent.
                         ->markNeedsUpdate()
-                        ->report($this->fixedReport($cleanedFile, $outcome->reportSections))
+                        ->report($report())
                         ->build(),
                 );
             }
@@ -392,7 +407,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor
 
             return Result::successWithObject(
                 ProcessOutcome::staged(new StagedFile($tempPath, $realPath, StagedFileRole::InPlace))
-                    ->withReport($this->fixedReport($cleanedFile, $outcome->reportSections)),
+                    ->withReport($report()),
             );
         } finally {
             if (!$keepTemp) {
@@ -474,6 +489,31 @@ class FixSubtitleFiles extends AbstractBatchProcessor
         }
 
         return Result::successWithArray(['outcome' => $outcome, 'cleanedFile' => $cleanedFile]);
+    }
+
+    /**
+     * Clean and fix the subtitle with the cues a person settled by hand held out of the run, through
+     * the preview Edit Subtitles showed, so the file gets the bytes the person approved. The language
+     * gate reads the source's name, as the working copy's run does, and {@see CueLossGuard} refuses a
+     * result that keeps too few cues, as there.
+     *
+     * @param array<string, mixed> $taskOptions
+     * @return Result<array{srtText: string, unchanged: bool}>
+     */
+    private function fixHolding(string $realPath, string $source, array $taskOptions, CueHolds $holds): Result
+    {
+        $preview = $this->fixPreview->fromText($source, $realPath, $taskOptions, false, $holds)->log($this->resultHandler, __METHOD__);
+        if ($preview->isFailure()) {
+            return Result::commandFailure('Could not fix the subtitle')->withCause($preview);
+        }
+        $fix = $preview->getValue();
+        if ($fix['refused'] !== '') {
+            return Result::unexpectedValueFailure("Refusing to write the fixed subtitle\n" . $fix['refused'])
+                ->withCategory(LogChannel::SUBFIXER)->log($this->resultHandler, __METHOD__);
+        }
+        $srtText = SubtitleLayout::of($source)->bytesFor($fix['srtText']);
+
+        return Result::successWithArray(['srtText' => $srtText, 'unchanged' => !$fix['wouldWrite'] || $srtText === $source]);
     }
 
     /**

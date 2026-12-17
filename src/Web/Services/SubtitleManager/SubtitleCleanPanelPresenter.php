@@ -38,6 +38,7 @@ final readonly class SubtitleCleanPanelPresenter
      * @param list<string> $keys the subtitles the Clean processes, in the left column's order
      * @param StepOptionsView $options
      * @param array<string, 'keep'|'remove'> $choices the focused subtitle's Keep and Remove choices
+     * @param array<string, string> $edits the focused subtitle's cues a person edited
      * @return CleanPanel
      */
     public function present(
@@ -47,6 +48,7 @@ final readonly class SubtitleCleanPanelPresenter
         ?SubtitleStepPreview $preview,
         array                $options,
         array                $choices,
+        array                $edits = [],
     ): array {
         $position = array_search($focus, $keys, true);
         $source = $position === false ? null : $inventory->find($focus);
@@ -56,14 +58,13 @@ final readonly class SubtitleCleanPanelPresenter
         }
 
         // The cleaner refuses a choice that no longer names one cue of the file.
-        $staleChoices = $preview->state === SubtitlePreviewState::Failed && $preview->clean === null && $choices !== [] && $preview->fingerprint !== null;
+        $staleChoices = $preview->state === SubtitlePreviewState::Failed && $preview->clean === null && ($choices !== [] || $edits !== []) && $preview->fingerprint !== null;
         $clean = $preview->clean;
         $diff = null;
         if ($clean !== null && $clean['skipped'] === '') {
-            $threshold = $source->isExternal()
-                ? SubtitleCleaningOptions::fromValues($options['values'])->purgeThreshold
-                : SubtitleCleaningOptions::DEFAULT_PURGE_THRESHOLD;
-            $diff = SubtitleCleanDiff::rows($clean['before'], $clean['after'], $clean['changes'], $clean['wouldWrite'], $choices, $threshold);
+            $values = SubtitleCleaningOptions::fromValues($options['values']);
+            $threshold = $source->isExternal() ? $values->purgeThreshold : SubtitleCleaningOptions::DEFAULT_PURGE_THRESHOLD;
+            $diff = SubtitleCleanDiff::rows($clean['before'], $clean['after'], $clean['changes'], $clean['wouldWrite'], $choices, $threshold, $edits, $values, $source->format->value);
         }
 
         return [
@@ -76,7 +77,7 @@ final readonly class SubtitleCleanPanelPresenter
             'previous' => $keys[$position - 1] ?? '',
             'next' => $keys[$position + 1] ?? '',
             'state' => $preview->state->value,
-            'reason' => $staleChoices ? 'The Keep and Remove choices no longer match this subtitle, which changed after they were made.' : $preview->reason,
+            'reason' => $staleChoices ? 'The choices and edits you made no longer match this subtitle, which changed after you made them.' : $preview->reason,
             'resetChoices' => $staleChoices,
             'mercureUrl' => $preview->state === SubtitlePreviewState::Pending
                 ? $this->mercureSettings->subscribeUrl([MercureTopics::embeddedText($video->videoId)])

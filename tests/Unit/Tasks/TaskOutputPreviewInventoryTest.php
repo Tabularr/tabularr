@@ -76,6 +76,7 @@ final class TaskOutputPreviewInventoryTest extends TestCase
         'FixIncompatibleAac'           => 'replacement',
         'FixIsStreamable'              => 'replacement',
         'FixSubtitleFiles'             => 'subtitle-file',
+        'EditSubtitleFiles'            => 'subtitle-file',
         'ImportFiles'                  => 'moved',
         'JoinVideoParts'               => 'parts',
         'MoveFiles'                    => 'moved',

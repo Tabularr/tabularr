@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cues\Cue;
+use App\MediaProcessing\Subtitles\Cues\CueHolds;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 
@@ -33,15 +34,17 @@ final class EmbeddedSubtitleFixer
      * The fixed text of one extracted track, or a no-op saying why it is left as it is.
      *
      * `$oneCueAtATime` is true for an MP4. Its fixed track may not keep overlapping cues:
-     * `$removeOverlaps` removes them, and otherwise the track fails the video.
+     * `$removeOverlaps` removes them, and otherwise the track fails the video. `$holds` names the
+     * cues a person edited in Edit Subtitles and the changes a person left out, which stay as the
+     * person left them.
      *
      * @param array<string, mixed> $taskOptions
      * @return Result<string>
      */
-    public function fix(SubtitleTrack $track, string $text, array $taskOptions, bool $oneCueAtATime, bool $removeOverlaps): Result
+    public function fix(SubtitleTrack $track, string $text, array $taskOptions, bool $oneCueAtATime, bool $removeOverlaps, ?CueHolds $holds = null): Result
     {
         $name = $track->getSubtitleFile()->getBaseName();
-        $preview = $this->fixPreview->fromText($text, $name, $taskOptions, $oneCueAtATime && $removeOverlaps)
+        $preview = $this->fixPreview->fromText($text, $name, $taskOptions, $oneCueAtATime && $removeOverlaps, $holds)
             ->log($this->resultHandler, __METHOD__);
         if ($preview->isFailure()) {
             return Result::commandFailure('Could not fix the subtitle track')->withCause($preview);

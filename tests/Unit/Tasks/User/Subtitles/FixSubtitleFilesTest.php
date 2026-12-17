@@ -22,6 +22,7 @@ use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
+use App\MediaProcessing\Subtitles\Fixing\FixPreview;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerRunner;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTuning;
@@ -49,6 +50,7 @@ use Tests\Support\BuildsHardLinkGuard;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\FlatTrashPathProvider;
 use Tests\Support\SubFixerPipelines;
+use Tests\Support\Subtitles\FixPreviewFactory;
 use Tests\Support\Subtitles\SubtitleCleanerFactory;
 use Tests\Support\Subtitles\SubtitleFilePlanAdmissionFactory;
 use Tests\Support\Tasks\TaskKeys;
@@ -202,6 +204,27 @@ final class FixSubtitleFilesTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $result->getValue());
         self::assertTrue($result->getValue()->changed);
         self::assertStringEqualsFile(SubFixerGoldenTest::goldenPathFor('defaults', '01-sdh.srt'), (string) file_get_contents($path));
+    }
+
+    /**
+     * A plan that holds an edited cue writes the person's text for it, keeps every other fix, and
+     * keeps the original in the trash.
+     */
+    public function testAPlanRunWritesTheEditedCueAsThePersonWroteIt(): void
+    {
+        $path = $this->copyFixture('05-too-fast.srt');
+        $this->givenTaskOptions(self::ONE_LINE_OPTIONS);
+        $identity = '1000:' . hash('sha256', 'He said he would never agree to any of it.');
+        $this->givenPlan([$path], [], [$identity => 'He said no.']);
+
+        $result = $this->newTask()->processItem(new TaskRunFile($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertTrue($result->getValue()->changed);
+        $written = (string) file_get_contents($path);
+        self::assertStringStartsWith("1\n00:00:01,000 --> 00:00:01,600\nHe said no.\n\n", $written);
+        self::assertStringNotContainsString('never agree', $written);
+        self::assertFileEquals(SubFixerGoldenTest::inputPath('05-too-fast.srt'), $this->trashDir . '/05-too-fast.ORIGINAL.srt');
     }
 
     /** A file the plan does not name is skipped and left as it was. */
@@ -793,8 +816,9 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
      *
      * @param list<string> $paths
      * @param array<string, 'keep'|'remove'> $lineOverrides
+     * @param array<string, string> $cueEdits
      */
-    private function givenPlan(array $paths, array $lineOverrides = []): void
+    private function givenPlan(array $paths, array $lineOverrides = [], array $cueEdits = []): void
     {
         clearstatcache();
         $plan = SubtitleFilePlan::fromArray([
@@ -804,6 +828,7 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
                 'path' => $path,
                 'fingerprint' => ['size' => (int) filesize($path), 'mtime' => (int) filemtime($path)],
                 'line_overrides' => $lineOverrides,
+                'cue_edits' => $cueEdits,
             ], $paths),
         ]);
         self::assertTrue($plan->isSuccess(), $plan->getMessage());
@@ -826,6 +851,16 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
         $this->taskRunOptions->initialize($options);
     }
 
+    /** The preview a plan that holds cues runs through, over the real cleaner and SubFixer. */
+    private function fixPreview(): FixPreview
+    {
+        $config = self::createStub(Config::class);
+        $config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
+        $config->method('runOptions')->willReturn(new RunOptions([]));
+
+        return (new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview;
+    }
+
     private function newTask(): FixSubtitleFiles
     {
         return new FixSubtitleFiles(
@@ -846,6 +881,7 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
             $this->subtitleCleaner,
             $this->planAdmission,
             $this->guard ?? $this->unlinkedFileGuard(),
+            $this->fixPreview(),
         );
     }
 

@@ -102,6 +102,7 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         '24498c2a' => 'Copy Files copies any file a plan names.',
         '47b73511' => 'Cover Burned-in Subtitles works on subtitle files.',
         'b03d51b3' => 'Delete Title removes a title with every file of it.',
+        '364c2758' => 'Edit Subtitle Files works on subtitle files.',
         'dca621c0' => 'Fix Subtitle Files works on subtitle files.',
         '70f261a3' => 'Import Files imports any file a plan names.',
         'f40cb90c' => 'List Library File History lists the history of any file.',
