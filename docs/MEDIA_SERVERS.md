@@ -882,12 +882,14 @@ left with the folders they went to. Every request is a library scan, never a met
 "Library scans and metadata refreshes" below lists. In a run that `LibraryChangeBroadcaster::beginRun()`
 opened, a server is sent each library scan of a folder once, however many batches name it, and past
 `SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP`, 25 folders, the client's one library scan of the
-whole library is held for the run's end in place of the rest, which a line at Info says once.
+whole library is held for the run's end in place of the rest, which a line at Info says once. A call
+made outside a run, such as a follow-up read or Watch History put back, is a run of its own, so the
+same holds for it.
 
 | Server | Request |
 |---|---|
 | Plex | `PlexNotifyClient` asks for a library scan of each section whose location contains the directory, with the directory as its path. The list of sections is read again after five minutes, and at once for a path no section contains, once in those five minutes. A read that fails keeps the list until it is ten minutes old. A request checks that its section is still listed before it leaves. A path no section contains is skipped with a warning, never widened to a whole section. A folder that goes with its files while another location of the section holds a copy of one is not asked for there, and the whole section is, once, at the end of the run. No request carries `force=1`. A folder that is a section's own location, because a changed file lies directly in it, is asked for as one library scan of the whole section at the run's end. A folder files left is scanned only in a section that holds none of the folders they went to, and after them. Every library scan of a folder leaves through `PlexFolderRefresh`, see "No request reads a whole library" below. |
-| Jellyfin, Emby | `JellyfinFamilyNotifyClient` posts every path of one connection in one `POST /Library/Media/Updated`, as `Created`, `Modified`, or `Deleted`, through `JellyfinFamilyMediaUpdates`, which leaves out a library's own folder as the next section says. |
+| Jellyfin, Emby | `JellyfinFamilyNotifyClient` posts the folders of the titles the server held at its last reading, which it reads alone, in one `POST /Library/Media/Updated` of the batch, as `Created`, `Modified`, or `Deleted`, through `JellyfinFamilyMediaUpdates`. Every other folder, which the server reaches only through its whole library, is held for the run's end, where each library it lies in is sent one library scan of all its folders, once per run. The notifier tells the client which title each folder belongs to and its kind, from `mediaserver_titles`, and marks a folder a moved title went to, which the server does not hold yet. |
 
 ### Library scans and metadata refreshes
 
@@ -913,7 +915,8 @@ evidence is in the private `verify/plex-force-investigation-and-requests-2026-12
 | Plex | `PUT /library/sections/{key}` with an agent | Add to Plex gives a library the agent | Neither | Queued nothing: no metadata refresh and no library scan. |
 | Plex | `GET /library/sections/{key}/refresh?path=…&force=1`, removed | Sent until this change after the work in the first row, a Confirm on Metadata Matches included | Metadata refresh of the whole section | Queued all 230 shows for a metadata refresh, ran 460 match jobs, tried about 1,000 image downloads, and was busy 24.5 s, for one folder. |
 | Plex | `GET /library/sections/{key}/refresh?force=1`, Refresh All Metadata, removed | Sent until this change by Add to Plex | Metadata refresh of the whole section | Queued all 230 shows, ran 460 match jobs, and was busy 16 s. |
-| Jellyfin, Emby | `POST /Library/Media/Updated` with the changed folders | The same work as the first Plex row | Library scan | Measured below. Neither server refreshed the metadata of any item it held, in any case. |
+| Jellyfin, Emby | `POST /Library/Media/Updated` with the changed folders of titles the server holds | The same work as the first Plex row | Library scan | Measured below. Neither server refreshed the metadata of any item it held, in any case. |
+| Jellyfin, Emby | `POST /Library/Media/Updated` with every folder of one library | Once at the end of a run, for each library that holds a folder the server reaches only through its whole library: a new, renamed, or deleted title folder, a title it never had, a file directly in the library's own folder, and in Jellyfin a movie's folder | Library scan | One walk of the whole library, as the table below gives for each such folder, in place of one walk for each. |
 | Jellyfin, Emby | `POST /Items/{id}/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ReplaceAllMetadata=false&ReplaceAllImages=false` | Set Episode Order in Media Servers and Look for New Orders, for the one series | Metadata refresh of one item with its seasons and episodes, which fills in what is missing and replaces nothing | That series alone: 4 NFS calls and 0.15 s of Jellyfin's time, 212 calls and 0.44 s of Emby's, and no item's metadata replaced. |
 
 Jellyfin 10.11.11 and Emby 4.9.5 were measured on lab guest 1377 on 2026-12-16 and 2026-12-17, in a
@@ -933,7 +936,7 @@ one. The evidence is in the private `verify/every-app-request-audit-2026-12-16/`
 | A folder newly made with files moved into it, with the folder they left | The whole library, 3,922 calls | The folder they left and the whole library, 5,704 calls |
 | A deleted video of a movie the server holds | The whole library, 3,121 calls | That movie, 45 calls |
 | A deleted movie folder | The whole library, 7,259 calls | The whole library, 2,924 calls |
-| A file directly in the library's own folder, which Tabularr leaves out | The whole library, 3,818 calls | The whole library, 4,704 calls |
+| A file directly in the library's own folder, which Tabularr sends only as the one library scan of the whole library at the run's end | The whole library, 3,818 calls | The whole library, 4,704 calls |
 | Two new folders 1 s apart | One walk of the whole library, 3,941 calls | Two walks of the whole library, 8,173 calls |
 
 An analyze is neither and is never sent: an analyze of a moved show, or of each moved episode, ran
@@ -944,26 +947,30 @@ subtitle.
 
 A library scan of a library's own folder, or of a folder that holds one, walks the whole library,
 so Tabularr sends one only for a rescan a person asked for, or as the one library scan of a whole
-section a run sends at its end where no folder reaches its changes. It never sends a metadata
+library a run sends at its end where no library scan of a folder reaches its changes, or where the
+server reaches a changed folder only through its whole library. It never sends a metadata
 refresh of a library, whoever asks. `LibraryFolderGuard` holds the rule, and every library scan
 that names a folder passes it: Plex's through `PlexFolderRefresh`, the only caller of
 `PlexApiClient::refreshSectionPath()`, and Jellyfin's and Emby's through
 `JellyfinFamilyMediaUpdates`, the only caller of `JellyfinFamilyApiClient::notifyLibraryUpdates()`.
-`ServerScanRequestsPassTheGuardTest` keeps both so, and keeps `PlexNotifyClient` the only sender of
-`PlexApiClient::refreshSection()`.
+`ServerScanRequestsPassTheGuardTest` keeps both so, keeps `PlexNotifyClient` the only sender of
+`PlexApiClient::refreshSection()`, and keeps `JellyfinFamilyMediaUpdates::sendWholeLibrary()` to the
+Jellyfin and Emby notify client and NFO reader, which hold it for the end of a run.
 
 - A library scan of a path that is or holds the folder of any library on the server is sent only for
-  a rescan a person asked for, `MediaServerNotifier::rescanOnRequest()`. The folder of another
+  a rescan a person asked for, `MediaServerNotifier::rescanOnRequest()`, or as the one library scan
+  of the whole library a run sends at its end. The folder of another
   library counts, because a library scan in one library of a folder that is another library's folder
   walks all of that library's files.
-- For Plex, a changed file that lies directly in a section's own folder, with no title folder around
-  it, as a loose film in a library of movies or any change in a library whose own folder is one
-  series' folder, is asked for as one library scan of the whole section at the run's end, once
+- For every server, a changed file that lies directly in a library's own folder, with no title
+  folder around it, as a loose film in a library of movies or any change in a library whose own
+  folder is one series' folder, is asked for as one library scan of the whole library at the run's
+  end, once
   however many such files changed. A library scan of the file's own path does not do it, because
   Plex 1.43.6.11212 takes the path of a file as a folder, logs "Failed to create iterator to ...:
-  Not a directory", and adds nothing (2026-12-16). Jellyfin and Emby are not asked about such a
-  file, because Jellyfin reads a path it does not hold from the library's own folder.
-- Every other request for such a path is left out: from a move or rename, new episode numbers, a
+  Not a directory", and adds nothing (2026-12-16). Jellyfin and Emby are sent that library scan of
+  the whole library at the run's end too.
+- Every other request for such a path to Plex is left out: from a move or rename, new episode numbers, a
   copy, a change in place, a deletion, a library scan, a follow-up read, a match decision, a read of
   NFO files, and a `.plexmatch` file. Each is logged at Info with its path and the work that asked
   for it, as "Plex was not asked to scan /srv/tv, because that folder is a library's folder or holds
@@ -983,7 +990,15 @@ that names a folder passes it: Plex's through `PlexFolderRefresh`, the only call
   folder of a movie it holds, because it holds a movie as its video file. The table in "Library
   scans and metadata refreshes" gives each case. Each is a library scan, not a metadata refresh.
   Tabularr cannot ask for less there, because Jellyfin reads a new subtitle beside a movie only for
-  a library scan of its folder.
+  a library scan of its folder. So `JellyfinFamilyNotifyClient` sends such a folder as one library
+  scan of its whole library at the end of the run, once per library however many folders asked for
+  it, through `JellyfinFamilyMediaUpdates::sendWholeLibrary()`, which only the client and
+  `JellyfinFamilyNfoReader` call, and a folder of a title the server holds, which it reads alone, at
+  once. A title counts as held where `mediaserver_titles` links it to the connection, its folder is
+  not gone, and no moved title went to it. `JellyfinFamilyNfoReader` does the same for Write NFO
+  Files: a title the server reaches only through its whole library answers `NfoReadAnswer::Held`,
+  and `NfoReadDuty` asks the reader once more after the last title of the run, from
+  `MediaServerNfoReader::afterLedger()`, and counts the held titles as asked only then.
 
 - A folder renamed whole keeps its modified time, and Plex reads the subtitle files beside the
   videos of a folder again in a library scan only when that time is newer than the one it stored.

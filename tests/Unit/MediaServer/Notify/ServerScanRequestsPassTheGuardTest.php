@@ -12,10 +12,15 @@ use RecursiveIteratorIterator;
 /**
  * Every library scan of a folder that Tabularr sends a media server passes the root guard,
  * {@see \App\MediaServer\Notify\LibraryFolderGuard}, because only the class that applies it calls
- * the method that sends it. The one library scan of a whole Plex section, which a run sends once at
- * its end where no library scan of a folder reaches its changes, is sent by the Plex notify client
- * alone. Tabularr sends no metadata refresh of a library at all, which
- * `MediaServerRequestMustStayOnOneTitleRule` holds, and no method that could send one exists.
+ * the method that sends it. The one library scan of a whole library a run sends at its end, of a
+ * Plex section where no library scan of a folder reaches its changes, and of a Jellyfin or Emby
+ * library for every folder the server reaches only through its whole library, is sent by the notify
+ * client of that server, which holds it for the end of the run, and by its NFO reader, which holds it
+ * for the end of the run of Write NFO Files. Tabularr sends no metadata
+ * refresh of a library at all, which `MediaServerRequestMustStayOnOneTitleRule` holds, and no method
+ * that could send one exists. The metadata refresh of one item is pinned to its callers too, Set
+ * Episode Order, Write NFO Files, and Confirm on Metadata Matches, because a new caller in a loop
+ * would refresh the metadata of every item it reached.
  */
 final class ServerScanRequestsPassTheGuardTest extends TestCase
 {
@@ -25,6 +30,17 @@ final class ServerScanRequestsPassTheGuardTest extends TestCase
         yield 'a Plex library scan of a folder' => ['->refreshSectionPath(', ['src/Connections/Plex/Services/PlexFolderRefresh.php']];
         yield 'a Jellyfin or Emby library scan of folders' => ['->notifyLibraryUpdates(', ['src/Connections/Jellyfin/Notify/JellyfinFamilyMediaUpdates.php']];
         yield 'a Plex library scan of a whole section' => ['->refreshSection(', ['src/Connections/Plex/Notify/PlexNotifyClient.php']];
+        yield 'a Jellyfin or Emby library scan of a whole library' => ['->sendWholeLibrary(', [
+            'src/Connections/Jellyfin/Notify/JellyfinFamilyNfoReader.php',
+            'src/Connections/Jellyfin/Notify/JellyfinFamilyNotifyClient.php',
+        ]];
+        yield 'a metadata refresh of one item' => ['->refreshItem(', [
+            'src/Connections/Jellyfin/EpisodeOrders/JellyfinFamilyShowOrders.php',
+            'src/Connections/Plex/Notify/PlexNfoReader.php',
+            'src/Connections/Plex/ProviderSetup/PlexProviderSetup.php',
+        ]];
+        yield 'a Plex metadata refresh of one show' => ['->putRefresh(', ['src/Connections/Plex/EpisodeOrders/PlexShowOrders.php']];
+        yield 'a metadata refresh of the items of one confirmed title' => ['->refreshItems(', ['src/MediaServer/ProviderSetup/ProviderTextRefresh.php']];
         yield 'a Plex metadata refresh of a whole library, which no code sends' => ['->refreshAll(', [
             // These refresh Tabularr's own cached identities of the servers, and send no request.
             'src/Library/Services/LibraryConfigSyncService.php',

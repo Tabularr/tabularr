@@ -171,7 +171,6 @@ final class MediaManagerOwedReadRepositoryTest extends TestCase
         self::assertSucceeded($this->repository->markRescanned(['/s/Unlisted'], '2026-11-15 03:00:00'));
         self::assertSame([], $this->repository->settleReads([2], '2026-11-15 09:00:00')->getValue()->dropped);
         self::assertSame([], $this->repository->dueRescans(['sonarr'])->getValue(), 'a finished rescan is not asked for again');
-        self::assertSame([1 => 2, 2 => 1], $this->repository->heldTitleCounts([1, 2, 1])->getValue());
     }
 
     /**

@@ -28,6 +28,15 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
  */
 class LidarrUpdateProcessor
 {
+    private bool $runIsOpen = false;
+
+    /**
+     * The rescans of a whole root folder the open run holds for its end, by connection and folder.
+     *
+     * @var array<string, array{context: ServarrContext, folder: string}>
+     */
+    private array $heldRoots = [];
+
     public function __construct(
         private readonly LoggerInterface $logger,
         private readonly ResultHandler $resultHandler,
@@ -39,7 +48,38 @@ class LidarrUpdateProcessor
         private readonly MediaManagerArtistFolderRepository $artistFolderRepository,
     ) {}
 
-    /** Rescan the directory represented by a changed file or folder path. */
+    /**
+     * Opens a run, whose rescans of a whole root folder wait for {@see endRun()}, because a track
+     * that lies loose in a root folder makes Lidarr rescan that whole root folder, and a run that
+     * changed many such tracks asks for it once.
+     */
+    public function beginRun(): void
+    {
+        $this->runIsOpen = true;
+        $this->heldRoots = [];
+    }
+
+    /** Sends each rescan of a whole root folder the run held, once, and closes the run. */
+    public function endRun(): void
+    {
+        $held = $this->heldRoots;
+        $this->runIsOpen = false;
+        $this->heldRoots = [];
+        foreach ($held as $root) {
+            $this->rescanFolders($root['context'], [$root['folder']]);
+        }
+    }
+
+    public function runIsOpen(): bool
+    {
+        return $this->runIsOpen;
+    }
+
+    /**
+     * Rescan the directory represented by a changed file or folder path. In an open run, a rescan
+     * of a whole root folder, which a track that lies loose in it asks for, is held for the run's
+     * end and sent once.
+     */
     public function rescanPath(ServarrContext $context, string $path): bool
     {
         $normalized = PathNormalizer::normalize($path);
@@ -51,7 +91,29 @@ class LidarrUpdateProcessor
             ? $normalized
             : PathNormalizer::normalize(dirname($normalized));
 
+        if ($this->runIsOpen && $this->isRootFolder($folder)) {
+            $key = $context->getConnectionKey() . "\0" . PathNormalizer::onDiskKey($folder);
+            if (!isset($this->heldRoots[$key])) {
+                $this->heldRoots[$key] = ['context' => $context, 'folder' => $folder];
+                $this->logger->verbose(
+                    'A track lies loose in the root folder ' . LogText::path($folder) . ', so ' . LogText::name($context->getConnectionName())
+                    . ' is asked to rescan that whole root folder once the run is over.',
+                    LogCategory::forClass(self::class),
+                );
+            }
+
+            return true;
+        }
+
         return $this->rescanFolders($context, [$folder]);
+    }
+
+    /** Whether the folder is a library folder a Lidarr connection covers, which Lidarr rescans whole. */
+    private function isRootFolder(string $folder): bool
+    {
+        $key = PathNormalizer::onDiskKey($folder);
+
+        return array_any($this->contextProcessor->assignedLibraryPaths('lidarr'), static fn(string $root): bool => PathNormalizer::onDiskKey($root) === $key);
     }
 
     /**

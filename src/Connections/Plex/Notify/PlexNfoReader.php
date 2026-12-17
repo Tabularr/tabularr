@@ -101,6 +101,13 @@ final class PlexNfoReader implements MediaServerNfoReader
         return Result::successWithObject(NfoReadAnswer::Asked, '', LogLevel::Debug);
     }
 
+    /** Plex holds nothing for the end of a ledger. */
+    #[Override]
+    public function afterLedger(Connection $connection, string $baseUrl): Result
+    {
+        return Result::success('', LogLevel::Debug);
+    }
+
     /**
      * The keys of the libraries that read NFO files.
      *

@@ -164,6 +164,15 @@ final class MediaServerNotifierTest extends TestCase
         return new RemovalLedgers($this->pacingDirectory . '-owed', $this->spyLogger);
     }
 
+    /**
+     * A connection whose server names the library's folder `$remote`, so two connections to one
+     * server ask it for different folders.
+     */
+    private function connectionAt(string $id, string $type, string $remote): Connection
+    {
+        return new Connection(id: $id, name: ucfirst($id), type: $type, enabled: true, address: $id, port: 1, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '', pathMappings: [['remote' => $remote, 'local' => 'C:/media']], scanRequests: \App\Connections\Registry\ScanRequests::All);
+    }
+
     private function connection(string $id, string $type, bool $notify = true): Connection
     {
         return new Connection(
@@ -200,6 +209,7 @@ final class MediaServerNotifierTest extends TestCase
      * @param array<string, string> $serverIds The id each connection's server answered with, by connection id.
      * @param list<string> $jellyfinFolders The folders of Jellyfin's and Emby's libraries.
      * @param \App\Core\Files\FolderTimes|null $folderTimes What sets the times of a moved folder, a real one by default.
+     * @param array<string, string> $held The kind of each title folder every server held at its last reading.
      * @return array{MediaServerNotifier, PlexApiClient&MockObject, JellyfinFamilyApiClient&MockObject, Config&Stub, RecordingSleeper}
      */
     private function notifier(
@@ -215,6 +225,7 @@ final class MediaServerNotifierTest extends TestCase
         ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null,
         array $jellyfinFolders = [],
         ?\App\Core\Files\FolderTimes $folderTimes = null,
+        array $held = [],
     ): array {
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -276,9 +287,25 @@ final class MediaServerNotifierTest extends TestCase
             $serverKeys,
             $runWatch,
             $folderTimes ?? new \App\Core\Files\FolderTimes(),
+            self::heldTitles($held),
         );
 
         return [$notifier, $plex, $jellyfin, $config, $sleeper];
+    }
+
+    /**
+     * The titles every server held, answered for the folders asked about.
+     *
+     * @param array<string, string> $held title folder => kind
+     */
+    private static function heldTitles(array $held): \App\MediaServer\Repositories\MediaServerTitleRepository
+    {
+        $titles = self::createStub(\App\MediaServer\Repositories\MediaServerTitleRepository::class);
+        $titles->method('heldTitleKinds')->willReturnCallback(
+            static fn(string $connection, array $folders): Result => Result::successWithArray(array_filter($held, static fn(string $folder): bool => in_array($folder, $folders, true), ARRAY_FILTER_USE_KEY)),
+        );
+
+        return $titles;
     }
 
     public function testCreatedChangeFansOutWithMappedServerPaths(): void
@@ -637,9 +664,11 @@ final class MediaServerNotifierTest extends TestCase
                 if (count($media) <= SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP && $types[$id] !== 'plex' && count($sidecar) <= SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP) {
                     $sent += $ownSidecar[$id];
                 }
+                // Two Plex connections to one server ask it once for each folder, as a run does.
+                $as = $types[$id] === 'plex' ? 'plex ' . strtolower(rtrim($servers[$id], '/')) : $id;
                 if ($sent !== []) {
-                    $expected[$id] = array_keys($sent);
-                    sort($expected[$id]);
+                    $expected[$as] = array_values(array_unique([...$expected[$as] ?? [], ...array_keys($sent)]));
+                    sort($expected[$as]);
                 }
             }
 
@@ -651,7 +680,7 @@ final class MediaServerNotifierTest extends TestCase
             $actual = [];
             $plex->method('getSections')->willReturn(Result::successWithArray([['key' => '1', 'Location' => [['path' => '/srv/media']]]]));
             $plex->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path) use (&$actual): Result {
-                $actual[$token][] = $path;
+                $actual['plex ' . strtolower(rtrim($baseUrl, '/'))][] = $path;
 
                 return Result::success();
             });
@@ -2031,18 +2060,33 @@ final class MediaServerNotifierTest extends TestCase
     public function testTwoConnectionsPointingAtOneServerShareTheGap(): void
     {
         [$notifier, $plex, , , $sleeper] = $this->notifier(
-            [$this->connection('movies', 'plex'), $this->connection('shows', 'plex')],
+            [$this->connection('movies', 'plex'), $this->connectionAt('shows', 'plex', '/srv/other')],
             gapSource: static fn(): int => 1000,
             baseUrlSource: static fn(Connection $connection): string => 'http://one-plex:32400',
         );
         $plex->method('getSections')->willReturn(Result::successWithArray([
-            ['key' => '7', 'Location' => [['path' => '/srv/media']]],
+            ['key' => '7', 'Location' => [['path' => '/srv/media'], ['path' => '/srv/other']]],
         ]));
         $plex->expects(self::exactly(2))->method('refreshSectionPath')->willReturn(Result::success());
 
         $notifier->afterCopy(['C:/media/Show/episode.mkv']);
 
         self::assertSame([1_000_000], $sleeper->sleeps, 'The second connection waited behind the first.');
+    }
+
+    /** Two connections to one server that ask it for the same folder in one call send it once, as a run does. */
+    public function testTwoConnectionsToOneServerAskForOneFolderOnce(): void
+    {
+        [$notifier, $plex] = $this->notifier(
+            [$this->connection('movies', 'plex'), $this->connection('shows', 'plex')],
+            baseUrlSource: static fn(Connection $connection): string => 'http://one-plex:32400',
+        );
+        $plex->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => '7', 'Location' => [['path' => '/srv/media']]],
+        ]));
+        $plex->expects(self::once())->method('refreshSectionPath')->willReturn(Result::success());
+
+        $notifier->afterCopy(['C:/media/Show/episode.mkv']);
     }
 
     /**
@@ -2053,14 +2097,14 @@ final class MediaServerNotifierTest extends TestCase
     {
         $urls = ['http://One-Plex:32400/', 'http://one-plex:32400'];
         [$notifier, $plex, , , $sleeper] = $this->notifier(
-            [$this->connection('movies', 'plex'), $this->connection('shows', 'plex')],
+            [$this->connection('movies', 'plex'), $this->connectionAt('shows', 'plex', '/srv/other')],
             gapSource: static fn(): int => 1000,
             baseUrlSource: static function (Connection $connection) use (&$urls): string {
                 return $connection->id === 'movies' ? $urls[0] : $urls[1];
             },
         );
         $plex->method('getSections')->willReturn(Result::successWithArray([
-            ['key' => '7', 'Location' => [['path' => '/srv/media']]],
+            ['key' => '7', 'Location' => [['path' => '/srv/media'], ['path' => '/srv/other']]],
         ]));
         $plex->expects(self::exactly(2))->method('refreshSectionPath')->willReturn(Result::success());
 
@@ -2150,12 +2194,12 @@ final class MediaServerNotifierTest extends TestCase
     public function testTwoConnectionsOnOneServerReportTheWaitTheSecondInherited(): void
     {
         [$notifier, $plex] = $this->notifier(
-            [$this->connection('movies', 'plex'), $this->connection('shows', 'plex')],
+            [$this->connection('movies', 'plex'), $this->connectionAt('shows', 'plex', '/srv/other')],
             gapSource: static fn(): int => 1000,
             baseUrlSource: static fn(Connection $connection): string => 'http://one-plex:32400',
         );
         $plex->method('getSections')->willReturn(Result::successWithArray([
-            ['key' => '7', 'Location' => [['path' => '/srv/media']]],
+            ['key' => '7', 'Location' => [['path' => '/srv/media'], ['path' => '/srv/other']]],
         ]));
         $plex->expects(self::exactly(2))->method('refreshSectionPath')->willReturn(Result::success());
 
@@ -2251,10 +2295,20 @@ final class MediaServerNotifierTest extends TestCase
         self::assertSame([['7', '/srv/media/TV']], $sent->getArrayCopy(), 'A rescan a person asked for is sent.');
     }
 
-    /** Jellyfin and Emby are not told of a library's own folder either, except by a rescan a person asked for. */
-    public function testJellyfinAndEmbyAreToldOfALibrarysOwnFolderOnlyByAPersonsRescan(): void
+    /**
+     * Jellyfin and Emby are sent a library scan of a series they hold at once, and reach a loose
+     * file in a library's own folder, a title they never had, and a title folder the app renamed only
+     * through the whole library, so each library is sent one library scan of all its folders at the
+     * end of the run, however many changes asked for it. A call outside a run is a run of its own, and
+     * a rescan a person asked for is sent as it is.
+     */
+    public function testJellyfinAndEmbyAreSentEachHeldTitleAndOneLibraryScanOfTheirLibraryAtTheRunsEnd(): void
     {
-        [$notifier, , $jellyfin] = $this->notifier([$this->connection('jellyfin', 'jellyfin'), $this->connection('emby', 'emby')], jellyfinFolders: ['/srv/media/TV', 'D:\\Films']);
+        [$notifier, , $jellyfin] = $this->notifier(
+            [$this->connection('jellyfin', 'jellyfin'), $this->connection('emby', 'emby')],
+            jellyfinFolders: ['/srv/media', 'D:\\Films'],
+            held: ['C:/media/Show' => 'series', 'C:/media/Old' => 'series'],
+        );
         $told = new \ArrayObject();
         $jellyfin->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use ($told): Result {
             /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
@@ -2263,13 +2317,73 @@ final class MediaServerNotifierTest extends TestCase
             return Result::success();
         });
 
-        $notifier->afterCopy(['C:/media/TV/Loose.mkv', 'C:/media/TV/Show/S01E01.mkv']);
-        self::assertSame([['http://jellyfin', ['/srv/media/TV/Show']], ['http://emby', ['/srv/media/TV/Show']]], $told->getArrayCopy());
-        self::assertCount(2, array_filter($this->spyLogger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'Jellyfin was not asked to scan /srv/media/TV') || str_contains($line, 'Emby was not asked to scan /srv/media/TV')));
+        $notifier->afterCopy(['C:/media/Loose.mkv', 'C:/media/Show/S01E01.mkv']);
+        self::assertSame([
+            ['http://jellyfin', ['/srv/media/Show']],
+            ['http://emby', ['/srv/media/Show']],
+            ['http://jellyfin', ['/srv/media', 'D:\\Films']],
+            ['http://emby', ['/srv/media', 'D:\\Films']],
+        ], $told->getArrayCopy(), 'A call outside a run sends the library scan of the whole library when it ends.');
 
         $told->exchangeArray([]);
-        $notifier->rescanOnRequest(['C:/media/TV/Loose.mkv']);
-        self::assertSame([['http://jellyfin', ['/srv/media/TV']], ['http://emby', ['/srv/media/TV']]], $told->getArrayCopy());
+        $notifier->beginRun();
+        $notifier->afterCopy(['C:/media/New Show/S01E01.mkv']);
+        $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/Old', 'newPath' => 'C:/media/Renamed']], true);
+        $notifier->afterCopy(['C:/media/Show/S01E02.mkv']);
+        self::assertSame([['http://jellyfin', ['/srv/media/Show']], ['http://emby', ['/srv/media/Show']]], $told->getArrayCopy(), 'Only the held series is sent during the run.');
+        $notifier->endRun();
+        self::assertSame([
+            ['http://jellyfin', ['/srv/media/Show']],
+            ['http://emby', ['/srv/media/Show']],
+            ['http://jellyfin', ['/srv/media', 'D:\\Films']],
+            ['http://emby', ['/srv/media', 'D:\\Films']],
+        ], $told->getArrayCopy(), 'One library scan of the library for each server, once.');
+
+        $told->exchangeArray([]);
+        $notifier->rescanOnRequest(['C:/media/Loose.mkv']);
+        self::assertSame([['http://jellyfin', ['/srv/media/']], ['http://emby', ['/srv/media/']]], $told->getArrayCopy());
+    }
+
+    /**
+     * Jellyfin holds a movie as its video file and reaches a movie's folder only through its whole
+     * library, so a change to a movie it holds is one library scan of the library at the run's end,
+     * where Emby is sent the movie's folder. A folder that is gone is reached through the whole
+     * library by both.
+     */
+    public function testJellyfinReachesAMovieAndBothReachAGoneFolderThroughTheWholeLibrary(): void
+    {
+        [$notifier, , $jellyfin] = $this->notifier(
+            [$this->connection('jellyfin', 'jellyfin'), $this->connection('emby', 'emby')],
+            libraryPath: new LibraryPath('C:/media', 'movies', 2, null, false, ['jellyfin', 'emby']),
+            jellyfinFolders: ['/srv/media'],
+            held: ['C:/media/Film (2001)' => 'movie'],
+        );
+        $told = new \ArrayObject();
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use ($told): Result {
+            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
+            $told->append([$baseUrl, array_column($updates, 'path')]);
+
+            return Result::success();
+        });
+
+        $notifier->afterInPlaceChange(['C:/media/Film (2001)/Film (2001).mkv']);
+
+        self::assertSame([['http://emby', ['/srv/media/Film (2001)']], ['http://jellyfin', ['/srv/media']]], $told->getArrayCopy());
+    }
+
+    /**
+     * A follow-up read that finds more titles than the cap waiting is a run of its own, so past 25
+     * title folders Plex is sent one library scan of the section in place of the rest.
+     */
+    public function testAFollowUpReadPastTheCapIsOneLibraryScanOfTheSection(): void
+    {
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')]);
+        $sent = $this->plexSections($plex, ['7' => ['/srv/media']]);
+
+        $notifier->rescanTitlesFor('plex', self::titles('Show', 30));
+
+        self::assertCount(\App\Config\SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP + 1, $sent->getArrayCopy());
+        self::assertSame(['7', self::WHOLE_SECTION], $sent->getArrayCopy()[\App\Config\SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP]);
     }
 
     /**

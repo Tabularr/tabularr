@@ -23,24 +23,16 @@ final class JellyfinFamilyNfoReaderTest extends TestCase
 {
     private bool $answers = true;
 
-    public function testTheFoldersOfTheFilesAreToldOnceEach(): void
+    public function testTheFoldersOfATitleTheServerHoldsAreToldOnceEach(): void
     {
         $sent = [];
-        $api = self::createStub(JellyfinFamilyApiClient::class);
-        $api->method('getLibraries')->willReturn(Result::successWithArray([['Name' => 'TV', 'Locations' => ['/data/tv']]]));
-        $api->method('notifyLibraryUpdates')->willReturnCallback(function (string $baseUrl, string $token, array $updates) use (&$sent): Result {
-            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
-            $sent[] = array_map(static fn(array $update): string => $update['type']->value . ' ' . $update['path'], $updates);
-
-            return $this->answers ? Result::success() : Result::runtimeFailure('Jellyfin did not answer.');
-        });
-        $reader = new JellyfinFamilyNfoReader(new JellyfinFamilyMediaUpdates($api, new SpyLogger(), new SettableMonotonicClock()), self::createStub(ResultHandler::class));
+        $reader = $this->reader($sent);
         $connection = new Connection('jf', 'Jellyfin', 'jellyfin', true, 'jf', 8096, false, '', 'key', '', [['local' => '/media/tv', 'remote' => '/data/tv']]);
         $title = new NfoReadTitle(1, MediaKind::Series, '/media/tv/Firefly', [
             '/media/tv/Firefly/tvshow.nfo',
             '/media/tv/Firefly/Season 01/S01E01.nfo',
             '/media/tv/Firefly/Season 01/S01E02.nfo',
-        ], []);
+        ], [['library' => '1', 'id' => 'f1']]);
 
         self::assertSame(['jellyfin', 'emby'], $reader->types());
         self::assertSame(NfoReadAnswer::Asked, $reader->read($connection, 'http://jf', $title)->getValue());
@@ -49,11 +41,49 @@ final class JellyfinFamilyNfoReaderTest extends TestCase
 
         $this->answers = false;
         self::assertTrue($reader->read($connection, 'http://jf', $title)->isFailure());
+    }
 
-        $this->answers = true;
+    /**
+     * A title the server does not hold, a title in the library's own folder, and in Jellyfin a movie,
+     * which it holds as its video file, are reached only through the whole library, so the reader
+     * holds one library scan of each library for the end of the run and sends it once, where Emby
+     * reads the folder of a movie it holds alone.
+     */
+    public function testATitleReachedOnlyThroughTheWholeLibraryIsOneLibraryScanAfterTheRun(): void
+    {
         $sent = [];
-        $root = new NfoReadTitle(2, MediaKind::Series, '/media/tv', ['/media/tv/tvshow.nfo'], []);
-        self::assertSame(NfoReadAnswer::Asked, $reader->read($connection, 'http://jf', $root)->getValue());
-        self::assertSame([], $sent, 'A library\'s own folder is not scanned.');
+        $reader = $this->reader($sent);
+        $jellyfin = new Connection('jf', 'Jellyfin', 'jellyfin', true, 'jf', 8096, false, '', 'key', '', [['local' => '/media', 'remote' => '/data']]);
+        $emby = new Connection('emby', 'Emby', 'emby', true, 'emby', 8096, false, '', 'key', '', [['local' => '/media', 'remote' => '/data']]);
+        $new = new NfoReadTitle(2, MediaKind::Series, '/media/tv/New', ['/media/tv/New/tvshow.nfo'], []);
+        $root = new NfoReadTitle(3, MediaKind::Series, '/media/tv', ['/media/tv/tvshow.nfo'], []);
+        $movie = new NfoReadTitle(4, MediaKind::Movie, '/media/films/Alien (1979)', ['/media/films/Alien (1979)/movie.nfo'], [['library' => '2', 'id' => 'a1']]);
+
+        self::assertSame(NfoReadAnswer::Held, $reader->read($jellyfin, 'http://jf', $new)->getValue());
+        self::assertSame(NfoReadAnswer::Held, $reader->read($jellyfin, 'http://jf', $root)->getValue());
+        self::assertSame(NfoReadAnswer::Held, $reader->read($jellyfin, 'http://jf', $movie)->getValue());
+        self::assertSame(NfoReadAnswer::Asked, $reader->read($emby, 'http://emby', $movie)->getValue());
+        $modified = MediaServerUpdateType::Modified->value;
+        self::assertSame([[$modified . ' /data/films/Alien (1979)']], $sent, 'Only Emby\'s movie is sent at once.');
+
+        self::assertTrue($reader->afterLedger($jellyfin, 'http://jf')->isSuccess());
+        self::assertSame([[$modified . ' /data/films/Alien (1979)'], [$modified . ' /data/tv'], [$modified . ' /data/films']], $sent);
+        self::assertTrue($reader->afterLedger($jellyfin, 'http://jf')->isSuccess());
+        self::assertCount(3, $sent, 'What was sent is not sent again.');
+    }
+
+    /** @param list<list<string>> $sent */
+    private function reader(array &$sent): JellyfinFamilyNfoReader
+    {
+        $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn(Result::successWithArray([['Name' => 'TV', 'Locations' => ['/data/tv']], ['Name' => 'Films', 'Locations' => ['/data/films']]]));
+        $api->method('notifyLibraryUpdates')->willReturnCallback(function (string $baseUrl, string $token, array $updates) use (&$sent): Result {
+            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
+            $sent[] = array_map(static fn(array $update): string => $update['type']->value . ' ' . $update['path'], $updates);
+
+            return $this->answers ? Result::success() : Result::runtimeFailure('Jellyfin did not answer.');
+        });
+
+        return new JellyfinFamilyNfoReader(new JellyfinFamilyMediaUpdates($api, new SpyLogger(), new SettableMonotonicClock()), self::createStub(ResultHandler::class));
     }
 }

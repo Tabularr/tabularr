@@ -18,26 +18,29 @@ use App\MediaServer\Notify\MediaServerSender;
 use App\MediaServer\Notify\MediaServerUpdateType;
 
 /**
- * Sends every `/Library/Media/Updated` request Tabularr makes to Jellyfin or Emby, through
- * {@see LibraryFolderGuard}, so none of them scans a whole library.
+ * Sends every `/Library/Media/Updated` request Tabularr makes to Jellyfin or Emby, each a library
+ * scan, never a metadata refresh, through {@see LibraryFolderGuard}, so none of them scans a whole
+ * library except the one library scan of a whole library a run sends at its end.
  *
  * Jellyfin and Emby scan the folder a path names, and a library's own folder, or a folder that holds
- * one, is the whole library, so such a path is left out unless a person asked for the rescan, and the
- * path and the work that asked are logged. The folders are the `Locations` of
- * `/Library/VirtualFolders`, kept for {@see KEEP_SECONDS}. When the server does not list them, nothing
- * can be checked, so no path is sent either. A rescan a person asked for needs no list, because
- * these servers have no forced refresh. A client that builds its request before it sends it asks
- * {@see kept()} first, so the work that asked does not count a path left out as sent.
- * `ServerScanRequestsPassTheGuardTest` keeps every other caller away from
- * {@see JellyfinFamilyApiClient::notifyLibraryUpdates()}.
+ * one, is the whole library, so such a path is left out of {@see send()} unless a person asked for
+ * the rescan, and the path and the work that asked are logged. {@see sendWholeLibrary()} sends the
+ * folders of one library, and only {@see JellyfinFamilyNotifyClient} calls it, for the request it
+ * holds for the end of a run. The folders are the `Locations` of `/Library/VirtualFolders`, kept for
+ * {@see KEEP_SECONDS}. When the server does not list them, nothing can be checked, so no path is
+ * sent either. A rescan a person asked for needs no list, because these servers have no forced
+ * refresh. A client that builds its request before it sends it asks {@see kept()} first, so the work
+ * that asked does not count a path left out as sent. `ServerScanRequestsPassTheGuardTest` keeps
+ * every other caller away from {@see JellyfinFamilyApiClient::notifyLibraryUpdates()} and from
+ * {@see sendWholeLibrary()}.
  */
 final class JellyfinFamilyMediaUpdates
 {
     /** How long the library folders of a connection are kept, in seconds. */
     private const int KEEP_SECONDS = 300;
 
-    /** @var array<string, array{signature: string, at: float, folders: list<string>}> by connection */
-    private array $folders = [];
+    /** @var array<string, array{signature: string, at: float, libraries: list<non-empty-list<string>>}> by connection, each library as its folders */
+    private array $libraries = [];
 
     public function __construct(
         private readonly JellyfinFamilyApiClient $apiClient,
@@ -65,6 +68,22 @@ final class JellyfinFamilyMediaUpdates
     }
 
     /**
+     * Sends a library scan of one whole library, as the folders the server lists for it, which a
+     * run sends once at its end in place of each folder the server reads only through its whole
+     * library.
+     *
+     * @param non-empty-list<string> $folders
+     * @return Result<null>
+     */
+    public function sendWholeLibrary(Connection $connection, string $baseUrl, array $folders): Result
+    {
+        return $this->apiClient->notifyLibraryUpdates($baseUrl, $connection->apiKey, array_map(
+            static fn(string $folder): array => ['path' => $folder, 'type' => MediaServerUpdateType::Modified],
+            $folders,
+        ));
+    }
+
+    /**
      * The updates without those whose path is or holds a library folder, each of which is logged
      * with its path and the work that asked.
      *
@@ -76,13 +95,14 @@ final class JellyfinFamilyMediaUpdates
         if ($updates === [] || LibraryFolderGuard::sends($sender)) {
             return Result::successWithArray($updates, '', LogLevel::Debug);
         }
-        $folders = $this->libraryFolders($connection, $baseUrl);
-        if ($folders->isFailure()) {
-            return $folders;
+        $libraries = $this->libraries($connection, $baseUrl);
+        if ($libraries->isFailure()) {
+            return $libraries;
         }
+        $folders = array_merge(...$libraries->getValue());
         $kept = [];
         foreach ($updates as $update) {
-            if (LibraryFolderGuard::folderAt($update['path'], $folders->getValue()) === null) {
+            if (LibraryFolderGuard::folderAt($update['path'], $folders) === null) {
                 $kept[] = $update;
                 continue;
             }
@@ -92,13 +112,17 @@ final class JellyfinFamilyMediaUpdates
         return Result::successWithArray($kept, '', LogLevel::Debug);
     }
 
-    /** @return Result<list<string>> */
-    private function libraryFolders(Connection $connection, string $baseUrl): Result
+    /**
+     * The libraries of the server, each as the folders it lists, kept for {@see KEEP_SECONDS}.
+     *
+     * @return Result<list<non-empty-list<string>>>
+     */
+    public function libraries(Connection $connection, string $baseUrl): Result
     {
         $signature = $baseUrl . "\0" . $connection->apiKey;
-        $kept = $this->folders[$connection->id] ?? null;
+        $kept = $this->libraries[$connection->id] ?? null;
         if ($kept !== null && $kept['signature'] === $signature && $this->clock->now() - $kept['at'] < self::KEEP_SECONDS) {
-            return Result::successWithArray($kept['folders'], '', LogLevel::Debug);
+            return Result::successWithArray($kept['libraries'], '', LogLevel::Debug);
         }
         $libraries = $this->apiClient->getLibraries($baseUrl, $connection->apiKey);
         if ($libraries->isFailure()) {
@@ -107,17 +131,21 @@ final class JellyfinFamilyMediaUpdates
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class))->withCause($libraries);
         }
-        $folders = [];
+        $listed = [];
         foreach ($libraries->getValue() as $library) {
+            $folders = [];
             foreach (Cast::toList($library['Locations'] ?? null) as $location) {
                 $folder = trim(Cast::toString($location));
                 if ($folder !== '') {
                     $folders[] = $folder;
                 }
             }
+            if ($folders !== []) {
+                $listed[] = $folders;
+            }
         }
-        $this->folders[$connection->id] = ['signature' => $signature, 'at' => $this->clock->now(), 'folders' => $folders];
+        $this->libraries[$connection->id] = ['signature' => $signature, 'at' => $this->clock->now(), 'libraries' => $listed];
 
-        return Result::successWithArray($folders, '', LogLevel::Debug);
+        return Result::successWithArray($listed, '', LogLevel::Debug);
     }
 }

@@ -41,6 +41,18 @@ final class LibraryChangeBroadcasterTest extends TestCase
         self::assertTrue($watch->mayAsk('sonarr_lab'));
     }
 
+    /** A run opens and closes the media managers' run with the media servers', so a run's end sends what each held. */
+    public function testARunOpensAndClosesTheMediaManagersRun(): void
+    {
+        $mediaManagers = $this->createMock(MediaManagerChangeSink::class);
+        $mediaManagers->expects(self::once())->method('beginRun');
+        $mediaManagers->expects(self::once())->method('endRun');
+        $broadcaster = new LibraryChangeBroadcaster($mediaManagers, self::createStub(MediaServerNotifier::class), self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class));
+
+        $broadcaster->beginRun();
+        $broadcaster->endRun();
+    }
+
     /** The media manager half goes through the port, with the flag the caller gave. */
     public function testAMoveReachesTheMediaManagerPortWithItsFlag(): void
     {

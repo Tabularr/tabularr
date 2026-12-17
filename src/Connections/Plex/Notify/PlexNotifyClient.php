@@ -76,6 +76,12 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         return true;
     }
 
+    /** Plex walks the title folder it is asked for alone, whether it holds the title or not. */
+    public function readsHeldTitles(): bool
+    {
+        return false;
+    }
+
     public function requests(Connection $connection, string $baseUrl, array $updates, MediaServerSender $sender): MediaServerRequests
     {
         $sections = $this->plexSectionIndex->sections($connection, $baseUrl, self::paths($updates));

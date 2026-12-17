@@ -15,6 +15,29 @@ use PHPUnit\Framework\TestCase;
 
 final class ServarrSyncCoordinatorTest extends TestCase
 {
+    /**
+     * A call outside a run is a run of its own, so the rescans of a whole Lidarr root folder it held
+     * are sent once when it ends, and a call inside an open run leaves them for that run's end.
+     */
+    public function testACallOutsideARunIsARunOfItsOwn(): void
+    {
+        $outside = $this->createMock(ServarrProcessor::class);
+        $outside->method('runIsOpen')->willReturn(false);
+        $outside->expects(self::once())->method('beginRun');
+        $outside->expects(self::once())->method('endRun');
+        $outside->method('rescanScope')->willReturn('');
+        $outside->expects(self::exactly(2))->method('rescan')->willReturn(true);
+        (new ServarrSyncCoordinator($outside, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)))
+            ->afterCopy(['/music/one.flac', '/music/two.flac']);
+
+        $inside = $this->createMock(ServarrProcessor::class);
+        $inside->method('runIsOpen')->willReturn(true);
+        $inside->expects(self::never())->method('beginRun');
+        $inside->expects(self::never())->method('endRun');
+        (new ServarrSyncCoordinator($inside, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)))
+            ->afterDelete(['/music/three.flac']);
+    }
+
     public function testFolderChangeThatIsATitleRootSyncsPathWithoutExtraRescan(): void
     {
         $servarrProcessor = $this->createMock(ServarrProcessor::class);
