@@ -65,7 +65,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         self::assertSame([], $this->server->writes);
 
         $this->allowed = [ConnectionChange::WatchHistory];
-        self::assertSame('Restored 2 marks for 2 accounts.', $this->done([]));
+        self::assertSame('2 accounts got their watch history back. 2 marks restored.', $this->done([]));
         self::assertSame(['Robin 5101', 'Sam 5102'], $this->server->writes);
     }
 
@@ -106,7 +106,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
 
     public function testADryRunNeedsNoPermissionAndLeavesWhatItFoundWithTheSave(): void
     {
-        self::assertSame('1 mark would change for 1 account.', $this->done(['dry_run' => true, 'clear' => true, 'accounts' => ['1']]));
+        self::assertSame('One account would get its watch history back. 1 mark would change.', $this->done(['dry_run' => true, 'clear' => true, 'accounts' => ['1']]));
         self::assertSame([], $this->server->writes);
         $preview = $this->preview();
         self::assertSame([9, ['1'], true], [$preview->jobId, $preview->request->accountIds, $preview->request->exact]);
@@ -151,7 +151,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         $this->allowed = [ConnectionChange::WatchHistory];
         unset($this->server->names['2']);
 
-        self::assertSame('Restored 1 mark for 1 account. Sam was not restored. The server no longer has this account.', $this->done([]));
+        self::assertSame('One account got its watch history back. Sam was not restored. The server no longer has this account. 1 mark restored.', $this->done([]));
     }
 
     public function testASaveThatIsGoneIsRefused(): void
@@ -192,7 +192,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
 
         $message = $this->done([]);
 
-        self::assertStringStartsWith("Restored 1 mark for 1 account. It stopped there. Allow Writing Watch History is off in Tabularr's Plex connection.", $message);
+        self::assertStringStartsWith("One account got its watch history back. It stopped there. Allow Writing Watch History is off in Tabularr's Plex connection.", $message);
         self::assertSame(['Robin 5101'], $this->server->writes, 'The batch at work is finished and no other begun.');
     }
 
@@ -212,10 +212,10 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
             ['Nothing was restored, because the agent of Series TV-MAIN on Plex has Tabularr as its primary provider. Plex matches every item again when the library is moved back, so marks restored now would count twice. In Plex, move it back to Plex Series, or to Plex Movie for a library of movies, and then restore.', []],
             [$refused->getMessage(), $this->server->writes],
         );
-        self::assertSame('2 marks would change for 2 accounts.', $this->done(['dry_run' => true]));
+        self::assertSame('2 accounts would get their watch history back. 2 marks would change.', $this->done(['dry_run' => true]));
 
         $this->providerPrimary = [];
-        self::assertSame('Restored 2 marks for 2 accounts.', $this->done([]));
+        self::assertSame('2 accounts got their watch history back. 2 marks restored.', $this->done([]));
     }
 
     /**
@@ -233,10 +233,10 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
             ["Nothing was restored, because Tabularr could not read the agents of the libraries on Plex. Plex answered HTTP 503. A restore made while a library's agent has Tabularr as its primary provider counts every mark twice, so run it again once Plex answers.", []],
             [$refused->getMessage(), $this->server->writes],
         );
-        self::assertSame('2 marks would change for 2 accounts.', $this->done(['dry_run' => true]));
+        self::assertSame('2 accounts would get their watch history back. 2 marks would change.', $this->done(['dry_run' => true]));
 
         $this->providerPrimaryFailure = '';
-        self::assertSame('Restored 2 marks for 2 accounts.', $this->done([]));
+        self::assertSame('2 accounts got their watch history back. 2 marks restored.', $this->done([]));
     }
 
     /** A paused connection takes no restore, and one that comes to be paused while it runs ends the run. A dry run still reads. */
@@ -248,13 +248,13 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         $refused = $this->restoreWith([]);
         self::assertTrue($refused->isFailure());
         self::assertSame(['Plex answers as another server.', []], [$refused->getMessage(), $this->server->writes]);
-        self::assertSame('1 mark would change for 1 account.', $this->done(['dry_run' => true, 'clear' => true, 'accounts' => ['1']]));
+        self::assertSame('One account would get its watch history back. 1 mark would change.', $this->done(['dry_run' => true, 'clear' => true, 'accounts' => ['1']]));
 
         $this->paused = '';
         $this->server->onRead = function (): void {
             $this->paused = 'Plex answers as another server.';
         };
-        self::assertStringEndsWith('It stopped there. Plex answers as another server.', $this->done([]));
+        self::assertStringEndsWith('It stopped there. Plex answers as another server. 1 mark restored.', $this->done([]));
         self::assertSame(['Robin 5101'], $this->server->writes);
     }
 
@@ -265,7 +265,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
             $this->address = '10.0.0.9';
         };
 
-        self::assertStringEndsWith('It stopped there. Plex was changed while it ran.', $this->done([]));
+        self::assertStringEndsWith('It stopped there. Plex was changed while it ran. 1 mark restored.', $this->done([]));
         self::assertSame(['Robin 5101'], $this->server->writes);
     }
 
@@ -284,12 +284,12 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
 
         // The accounts that were not restored for one reason are named in one sentence, with why.
         self::assertSame(
-            'Restored 1 mark for 1 account. 1 mark is already so. 1 mark was played since the save and left alone. 1 mark was left alone, because the server holds more. '
-            . '1 mark was left alone, because the change would reach a library the save does not hold. 1 mark was left out, because its file was not found or holds another episode. '
-            . '1 mark was not changed, because the server did not take it. Sam and Lee were not restored. Gone. Kim was not restored. Another reason.',
+            'One account got its watch history back. One is already so. One was played since the save and left alone. One was left alone, because the server holds more. '
+            . 'One was left alone, because the change would reach a library the save does not hold. One was left out, because its file was not found or holds another episode. '
+            . 'One did not change, because the server did not take it. Sam and Lee were not restored. Gone. Kim was not restored. Another reason.',
             WatchHistoryRestoreSystemTask::sentence($report, false),
         );
-        self::assertSame('Nothing would change.', WatchHistoryRestoreSystemTask::sentence(new WatchRestoreReport(), true));
+        self::assertSame('', WatchHistoryRestoreSystemTask::sentence(new WatchRestoreReport(), true));
         self::assertSame('Nothing was changed.', WatchHistoryRestoreSystemTask::sentence(new WatchRestoreReport(), false));
     }
 
@@ -345,8 +345,8 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         }
 
         self::assertSame(
-            'Nothing was changed. 2 marks were left alone, because the changes would reach a library the save does not hold. '
-            . '2 marks were left out, because their files were not found or hold other episodes. 2 marks were not changed, because the server did not take them.',
+            '2 were left alone, because the changes would reach a library the save does not hold. '
+            . '2 were left out, because their files were not found or hold other episodes. 2 did not change, because the server did not take them.',
             WatchHistoryRestoreSystemTask::sentence($report, false),
         );
     }
