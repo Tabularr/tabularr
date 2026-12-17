@@ -79,6 +79,25 @@ All notable changes to this project are documented here. The format follows
   original language when Sonarr or Radarr confirms it.** Every other undetermined track is listed with
   the language Tabularr found and why it was left, and Allow Unconfirmed Languages, after a dry run,
   sets a language nothing confirms.
+- **Tasks — Remove Release Leftover Files moves the files a release brought that nothing reads to
+  the trash.** It takes a release's `.txt`, `.url`, `.exe`, `.lnk`, `.nzb`, `.torrent`, `.sfv`,
+  `.md5`, and `.par2` files, and a sample video no longer than Longest Sample, 5 minutes unless you
+  change it, that no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby lists. An NFO file, a subtitle,
+  a picture, an audio file, a disc image, a playlist, and a file named after a video or a song beside
+  it always stay, because a player or a media manager reads them. You start it yourself, a schedule
+  or a trigger cannot, and a dry run lists each file with a check box first.
+- **Tasks — Remove Empty Title Folders removes series, season, and movie folders that hold no file.**
+  A folder that holds only the files Windows, macOS, or a NAS writes by itself, such as `Thumbs.db`,
+  `.DS_Store`, or `@eaDir`, counts as empty, and any other file keeps it. A folder changed in the last
+  two minutes stays while Skip Files in Use is on. Each media server gets a library scan of the folder
+  that held a removed one, and Sonarr and Radarr are not asked, because a rescan of a title whose
+  folder is gone makes the folder again while their Create Empty Folders setting is on.
+- **Tasks — Move Episodes into Season Folders moves each episode that sits loose in its series folder
+  into the folder of its season.** The episode keeps its file name and takes its subtitles and other
+  sidecars along. The folder the series already has for the season is used whatever its spelling, a
+  series Sonarr manages gets a new folder by the Season Folder Format, which follows Sonarr's own, and
+  a series Sonarr keeps with Use Season Folders off stays as it is. Sonarr rescans the series and each
+  media server gets a library scan of the series folder, never a metadata refresh.
 - **Tasks — Record File Checksums and Check Files Against Checksums find files damaged without a
   word.** Record File Checksums reads every byte of each video, audio, disc, and subtitle file and
   records its checksum with its size and modified time. Check Files Against Checksums reads each file
@@ -101,6 +120,12 @@ All notable changes to this project are documented here. The format follows
   Titles sets the title stored inside a video file, which often holds a release name, to its episode
   or movie title, or clears it.
 
+- **Tasks — Cover Burned-in Subtitles can wait in Staged Files.** With Finished Output at Always
+  Wait, the cover waits beside the subtitle and no file changes until you accept it. Accept puts
+  the cover at its name, moves an earlier cover to the trash, and with Keep Original Subtitle off
+  moves the subtitle there too, and Reject leaves every file as it was. Accept refuses when a file
+  came to the cover's name or the earlier cover changed since the cover was staged. Open in Edit
+  Subtitles, in the row's Outputs, opens the Cover step on the subtitle with the run's options.
 - **Tasks — Find Low Bitrate for Resolution, Find Interlaced Videos, Find Duplicate Episode Files, and
   Find Duplicate Movie Files.** Find Low Bitrate for Resolution lists videos whose bitrate is under the
   lowest bitrate set for their resolution, with figures from Apple's streaming guidance for H.264 and a

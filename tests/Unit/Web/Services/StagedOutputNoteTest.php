@@ -36,7 +36,7 @@ final class StagedOutputNoteTest extends TestCase
         yield 'sync tracks' => [SubtitleApplyAction::Sync, [$track], ['mp4'], 'video'];
         yield 'convert files' => [SubtitleApplyAction::Convert, [$file], [], 'file'];
         yield 'convert tracks' => [SubtitleApplyAction::Convert, [$track], ['mkv'], 'video'];
-        yield 'cover' => [SubtitleApplyAction::Cover, [$file], [], ''];
+        yield 'cover' => [SubtitleApplyAction::Cover, [$file], [], 'file'];
         yield 'extract' => [SubtitleApplyAction::Extract, [$track], ['mkv'], ''];
         yield 'embed' => [SubtitleApplyAction::Embed, [$file], [], ''];
         yield 'label files' => [SubtitleApplyAction::Name, [$file], [], ''];

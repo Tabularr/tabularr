@@ -28,6 +28,19 @@ final class SonarrSeriesFields
         return SonarrSeriesType::of($apiItem['seriesType'] ?? null);
     }
 
+    /**
+     * Whether Sonarr keeps the series' episodes in a folder for each season, its Use Season
+     * Folders, or null when the item carries no such field, as a Radarr movie does not.
+     *
+     * @param array<string, mixed> $apiItem
+     */
+    public static function seasonFolders(array $apiItem): ?bool
+    {
+        $value = $apiItem['seasonFolder'] ?? null;
+
+        return is_bool($value) ? $value : null;
+    }
+
     /** @param array<string, mixed> $apiItem */
     public static function episodeOrder(array $apiItem): ?string
     {

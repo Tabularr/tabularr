@@ -55,7 +55,29 @@ final class FollowingSidecars
             $this->heldPlan = $plan;
             $this->heldKeys = SidecarFiles::heldKeys($plan->targetPaths());
         }
-        $planned = $this->sidecarFiles->planTo($videoPath, $newVideoPath, $this->heldKeys)->log($this->resultHandler, __METHOD__);
+
+        return $this->planHolding($videoPath, $newVideoPath, $this->heldKeys, $withFolders);
+    }
+
+    /**
+     * The sidecars that follow a video that no plan names, as {@see plan()} finds them, so a task
+     * that moves each video it is given on its own, as Move Episodes into Season Folders does, takes
+     * the video's subtitles, pictures, and its folders in `Subs` and `.trickplay` along.
+     *
+     * @return list<SidecarMove>
+     */
+    public function planAlone(string $videoPath, string $newVideoPath): array
+    {
+        return $this->planHolding($videoPath, $newVideoPath, [], true);
+    }
+
+    /**
+     * @param array<string, true> $heldKeys The files a plan moves itself, which no video takes along.
+     * @return list<SidecarMove>
+     */
+    private function planHolding(string $videoPath, string $newVideoPath, array $heldKeys, bool $withFolders): array
+    {
+        $planned = $this->sidecarFiles->planTo($videoPath, $newVideoPath, $heldKeys)->log($this->resultHandler, __METHOD__);
         if ($planned->isFailure()) {
             return [];
         }
