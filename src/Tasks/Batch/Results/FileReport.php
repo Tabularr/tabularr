@@ -78,8 +78,10 @@ final readonly class FileReport
      *
      * `adjustment` is what the adjustment a task's #[Task] attribute declares reads to open on the
      * file, such as a split's timeline with its cuts and the candidates the detection found, and
-     * the Staged Files page and the task monitor show nothing of it themselves. It is empty for a
-     * file whose task offers no adjustment.
+     * the Staged Files page and the task monitor show nothing of it themselves. Its `kind` names the
+     * kind of adjustment, and a task that declares several kinds puts the data of each other kind
+     * in `also`, a list whose entries name their own `kind`, which {@see adjustmentOf()} reads. It
+     * is empty for a file whose task offers no adjustment.
      *
      * `written` is the time and size of the file a row that stands for no library file wrote,
      * such as Write NFO Files' row of a `tvshow.nfo`, read right after the write. The task
@@ -173,6 +175,28 @@ final readonly class FileReport
     public function withAdjustment(array $adjustment): self
     {
         return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $adjustment);
+    }
+
+    /**
+     * What the adjustment of kind `$kind`, the value of a {@see \App\Tasks\Contracts\StagedAdjustmentKind},
+     * opens on: the report's adjustment when it is of that kind, or the entry of that kind in its
+     * `also`, or an empty array when the report carries none.
+     *
+     * @return array<string, mixed>
+     */
+    public function adjustmentOf(string $kind): array
+    {
+        if (($this->adjustment['kind'] ?? null) === $kind) {
+            return $this->adjustment;
+        }
+        foreach (is_array($this->adjustment['also'] ?? null) ? $this->adjustment['also'] : [] as $entry) {
+            if (is_array($entry) && ($entry['kind'] ?? null) === $kind) {
+                /** @var array<string, mixed> $entry */
+                return $entry;
+            }
+        }
+
+        return [];
     }
 
     /**

@@ -1456,11 +1456,24 @@ writes nothing. `FinishedOutput` holds its three values:
 time until it is accepted, and a scheduled run whose outputs wait installs nothing until a person
 comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) and
 [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) declare
-`always-wait`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
-`waitsWhenUnsure()` tells a task whether to hold an output it is unsure of. Split is the only task
-with a measure of its own, a cut nothing confirms or a cut whose black screen or chapter mark lies
-more than half the search window from where it was expected, so every other task installs under
-`wait-when-unsure`. A hold for a look, such as a split whose subtitle file cannot be cut, holds
+`always-wait`, and [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md)
+declares `wait-when-unsure`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
+`waitsWhenUnsure()` tells a task whether to hold an output it is unsure of, which
+`holdWhenUnsure()` does with the clause that says why. These tasks have a measure of their own:
+
+| Task | Unsure of |
+|---|---|
+| Split Multi-Episode Files | A cut nothing confirms, or a cut whose black screen or chapter mark lies more than half the search window from where it was expected |
+| Join Video Parts | A part a fifth of the longest part or shorter |
+| Fix Audio Sync Delay | A delay only one of mkvmerge and MediaInfo reads |
+| Convert to MP4 | A subtitle left out, or an ASS or SSA subtitle kept without its styling |
+| Clean Subtitle Files, Clean Embedded Subtitles | A cue the cleaner removed with a score of exactly the Removal Score Threshold, which `SubtitleAdDetector` records as a threshold removal and the extract, clean, and embed workflow carries out in `SubtitleConversionOutcome::$thresholdRemovals` |
+| Retime Subtitle Files, Retime Embedded Subtitles | A sync against the audio whose match `SpeechCertainty` calls Fairly sure, which `SpeechCheckWords::weakMatch()` words |
+
+Every other task installs under `wait-when-unsure`. Clean Subtitle Files cleans a copy of the
+file while its run may hold the output, through `SubtitlesWorkflow::cleanSubtitleCopy()`, and
+installs a copy it is sure of as Accept would, and Clean Embedded Subtitles embeds first and
+installs after its measure, so the hold is set before the install reads it. A hold for a look, such as a split whose subtitle file cannot be cut, holds
 under every value. Schema step 343 moved every stored value of the old switch, `auto_accept`, to
 `install` or `always-wait` in the setting, presets, schedules, and runs, and the API and the
 command line take only the new values.
@@ -1534,15 +1547,22 @@ A `None` declaration names its `reason`, a sentence for a reviewer that says why
 nothing a person could correct, and `StagedAdjustment::problems()` fails a `None` with no reason,
 an Open Editor that names an editor Tabularr does not have, and a parameter a kind does not take.
 
+A task may declare a list of adjustments of different kinds, one button each in its order, as
+Join Video Parts declares Choose Parts and Trim at the Joins. `TaskDefinition::stagedAdjustments()`
+lists them, and `stagedAdjustmentOf()` finds one by its kind. A task with one kind reads as before,
+and `StagedAdjustmentDeclarationTest` fails a list that names a kind twice or None beside another.
+
 | Kind | Parameters | Tasks | What a person does |
 |---|---|---|---|
-| `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes` | Split Multi-Episode Files | Moves, adds, or removes marks on the original's timeline |
+| `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes`, and `removes` | Split Multi-Episode Files, and Join Video Parts with `removes` | Moves, adds, or removes marks on the original's timeline, or with `removes` marks stretches of the output to cut out |
 | `ChooseItems` | `label`, `item`, `items`, `orders` | Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
-| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles | Opens the editor on the original with the staging run's options |
+| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan |
 | `None` | `reason` | Every other stager | Run Again with Other Options only |
 
 The data an adjustment opens on travels in the file's report, `FileReport::$adjustment`, so a
-staged row and a skipped file carry it with no column of their own. Choose Items reads
+staged row and a skipped file carry it with no column of their own. A task of several kinds puts
+the data of each kind after the first in the adjustment's `also` list, and
+`FileReport::adjustmentOf()` reads the data of one kind. Choose Items reads
 `{kind: 'choose-items', items: [{id, label, detail, kept, fixed}]}`, each item named by an ID the
 task gave it, `stream:3` for a track and `part:2` for a part. A fixed item stays where it is and
 stays kept, as a join's part 1 does, because the joined file takes its place. `ItemsAdjustment`
@@ -1558,6 +1578,18 @@ which Reject keeps, while every part of a join kept is the whole join. The Chang
 the task left out with Keep This and the item's name, such as Keep This Track, which opens the
 dialog with that item checked.
 
+Trim at the Joins opens the Timeline dialog on the joined file that waits, which it plays and
+reads keyframes from, with a line at each join from the timeline's `joins`, no mark set, and a Keep
+box on each stretch the marks bound. Apply sends each stretch left unchecked, in the output's own
+time, and `TimelineAdjustment` moves it to the time of the parts joined whole past the stretches
+the output already lost, from the timeline's `kept`, joins it with those, from its `trims`, and
+runs the join again with the output's parts and every stretch in the `ChosenItemsPlan` entry's
+`trims_ms`. `PartJoiner::trim()` cuts them out of the joined file with mkvmerge's split by parts,
+each stretch kept starting and ending on the first keyframe at or after its mark, moves the
+chapters with them, and `SubtitlePartJoiner::trimmed()` cuts the joined subtitles at the same
+times. Choose Parts joins the parts again with no trim, because a stretch marked on one order of
+the parts lies elsewhere in another.
+
 `EditorAdjustment` opens Edit Subtitles from a staged row, `GET /partials/subtitles?staged_id=`,
 on the original: a subtitle file checked in its folder, or a video with its text tracks checked,
 on the declared step, which is Sync to Audio for a retime whose method is against the audio, with
@@ -1566,6 +1598,11 @@ the staging run's own options. The dialog carries the row, and the run its Apply
 to the trash once the new one waits beside it, and only for a run of the same task on the same
 file. Each step the dialog draws sends the row too, so the sentence beside Apply says the new file
 takes the place of the output waiting in Staged Files, in place of where the originals go.
+It opens Edit Tracks the same way, `GET /partials/ctx-dialog/edit-tracks?staged_id=`, on the
+original video with the presets of the staging run, which `EditDryRunOptions::presetsOf()` finds,
+and the run's plan entry for the video, which the dialog lays over the presets as hand edits, so
+the tracks show what the output holds. Its Apply posts `replaces_staged` with Finished Output
+`always-wait`.
 
 The file menu's Edit, Episode Cuts shows only on a video whose split waits in Staged Files or
 whose last run with a timeline skipped it. The menu asks `GET /ui/timeline/offered` when it opens,

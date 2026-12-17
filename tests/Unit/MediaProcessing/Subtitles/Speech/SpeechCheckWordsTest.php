@@ -4,9 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Speech;
 
+use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
+use App\MediaProcessing\Subtitles\Speech\SpeechChannel;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfile;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
+use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
+use App\MediaProcessing\Subtitles\Timing\SpeechAlignment;
+use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -45,5 +53,34 @@ final class SpeechCheckWordsTest extends TestCase
             self::assertNotSame('', SpeechCheckWords::reason(SpeechCheck::profileRefused($refusal, '2026-12-09 10:00:00')));
         }
         self::assertSame('the video\'s file was not found', SpeechCheckWords::reason(SpeechCheck::profileRefused(SpeechProfileRefusal::FileMissing, '2026-12-09 10:00:00')));
+    }
+
+    /**
+     * A change the step calls Fairly sure is a weak match, which Wait When Unsure holds with the
+     * figures that make it weak, and a sure change or no change at all gives no clause.
+     */
+    public function testAWeakMatchSaysHowMuchBetterTheLinesFit(): void
+    {
+        self::assertNull(SpeechCheckWords::weakMatch(self::check(SpeechAlignment::lined(3, [SubtitleSyncPart::everyLine(1.0, -2_000)], [8.0], 3, 0.9, 8.0, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -2_000, 1.0))));
+        self::assertNull(SpeechCheckWords::weakMatch(self::check(SpeechAlignment::refused(3, SpeechRefusal::TooFewLines, 3, 0.4, 1.1, 1.4, [SubtitleSpeed::None], 0.2, 0.3, 0, 1.0))));
+        self::assertSame(
+            'the lines fit the place Tabularr found in the audio only 3.2 times better than anywhere else, where a sure match fits 5 times better',
+            SpeechCheckWords::weakMatch(self::check(SpeechAlignment::lined(3, [SubtitleSyncPart::everyLine(1.0, -2_000)], [3.2], 3, 0.9, 3.2, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -2_000, 1.0))),
+        );
+        self::assertSame(
+            'the lines fit the place Tabularr found in the audio only 1.2 times better than a place a few seconds away',
+            SpeechCheckWords::weakMatch(self::check(SpeechAlignment::lined(3, [SubtitleSyncPart::everyLine(1.0, -2_000)], [1.2], 3, 0.9, 1.2, SpeechAligner::STANDOUT_NEEDS_NO_RATIO, [SubtitleSpeed::None], 1.0, 1.0, -2_000, 1.0))),
+        );
+        self::assertSame(
+            'a part of the lines fits its place in the audio only 2 times better than anywhere else, where a sure match fits 5 times better',
+            SpeechCheckWords::weakMatch(self::check(SpeechAlignment::lined(3, [SubtitleSyncPart::range(1, 2, 1.0, 0), SubtitleSyncPart::range(3, null, 1.0, -4_000)], [6.0, 2.0], 3, 0.9, 2.0, 1.3, [SubtitleSpeed::None], 0.9, 0.9, 0, 1.0))),
+        );
+    }
+
+    private static function check(SpeechAlignment $alignment): SpeechCheck
+    {
+        $profile = new SpeechProfile(str_repeat("\x80", 2_000), -10.0, new SpeechAudioTrack(1, 'eac3', 6, '5.1', 'en', ''), SpeechChannel::Center);
+
+        return SpeechCheck::ofAlignment($alignment, $profile, 'English', 8_000, '2026-12-09 10:00:00');
     }
 }

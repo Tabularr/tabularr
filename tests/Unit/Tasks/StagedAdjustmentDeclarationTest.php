@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks;
 
+use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\TestCase;
@@ -16,9 +17,14 @@ use PHPUnit\Framework\TestCase;
  */
 final class StagedAdjustmentDeclarationTest extends TestCase
 {
-    /** Each task that stages its output, with the kind of adjustment it offers. */
+    /**
+     * Each task that stages its output, with the kind of adjustment it offers, or its kinds in order where it offers several.
+     *
+     * @var array<string, StagedAdjustmentKind|list<StagedAdjustmentKind>>
+     */
     private const array KINDS = [
         'Clean Embedded Subtitles'                  => StagedAdjustmentKind::OpenEditor,
+        'Clean Subtitle Files'                      => StagedAdjustmentKind::OpenEditor,
         'Convert Embedded ASS to SRT'               => StagedAdjustmentKind::None,
         'Convert Embedded VTT to SRT'               => StagedAdjustmentKind::None,
         'Convert Subtitle Files'                    => StagedAdjustmentKind::None,
@@ -26,7 +32,7 @@ final class StagedAdjustmentDeclarationTest extends TestCase
         'Convert to MP4'                            => StagedAdjustmentKind::None,
         'Cover Burned-in Subtitles'                 => StagedAdjustmentKind::OpenEditor,
         'Edit Subtitle Files'                       => StagedAdjustmentKind::None,
-        'Edit Tracks'                               => StagedAdjustmentKind::None,
+        'Edit Tracks'                               => StagedAdjustmentKind::OpenEditor,
         'Embed Cover Art in Music Files'            => StagedAdjustmentKind::None,
         'Fix AAC 5.1 Channel Layout'                => StagedAdjustmentKind::None,
         'Fix ASS Black Screen'                      => StagedAdjustmentKind::None,
@@ -34,7 +40,7 @@ final class StagedAdjustmentDeclarationTest extends TestCase
         'Fix Embedded Subtitles'                    => StagedAdjustmentKind::OpenEditor,
         'Fix IsStreamable'                          => StagedAdjustmentKind::None,
         'Fix Subtitle Files'                        => StagedAdjustmentKind::OpenEditor,
-        'Join Video Parts'                          => StagedAdjustmentKind::ChooseItems,
+        'Join Video Parts'                          => [StagedAdjustmentKind::ChooseItems, StagedAdjustmentKind::Timeline],
         'Rebuild Frame Count Metadata'              => StagedAdjustmentKind::None,
         'Rebuild Track Size Metadata'               => StagedAdjustmentKind::None,
         'Remove ASS Tags from Embedded SRT'         => StagedAdjustmentKind::None,
@@ -82,13 +88,16 @@ final class StagedAdjustmentDeclarationTest extends TestCase
     {
         $kinds = [];
         foreach ((new TaskRegistry())->all() as $definition) {
-            $adjustment = $definition->stagedAdjustment();
-            if ($adjustment !== null) {
-                $kinds[$definition->getLabel()] = $adjustment->kind->name;
+            $adjustments = $definition->stagedAdjustments();
+            if ($adjustments !== []) {
+                $kinds[$definition->getLabel()] = implode(', ', array_map(static fn(StagedAdjustment $adjustment): string => $adjustment->kind->name, $adjustments));
             }
         }
         ksort($kinds, SORT_STRING | SORT_FLAG_CASE);
-        $expected = array_map(static fn(StagedAdjustmentKind $kind): string => $kind->name, self::KINDS);
+        $expected = array_map(
+            static fn(StagedAdjustmentKind|array $kinds): string => implode(', ', array_map(static fn(StagedAdjustmentKind $kind): string => $kind->name, is_array($kinds) ? $kinds : [$kinds])),
+            self::KINDS,
+        );
         ksort($expected, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($expected, $kinds, 'A task that stages its output was added, renamed, or changed its adjustment. List it here with its kind.');
@@ -98,8 +107,30 @@ final class StagedAdjustmentDeclarationTest extends TestCase
     {
         $problems = [];
         foreach ((new TaskRegistry())->all() as $definition) {
-            foreach ($definition->stagedAdjustment()?->problems() ?? [] as $problem) {
-                $problems[] = $definition->getLabel() . ': ' . $problem;
+            foreach ($definition->stagedAdjustments() as $adjustment) {
+                foreach ($adjustment->problems() as $problem) {
+                    $problems[] = $definition->getLabel() . ': ' . $problem;
+                }
+            }
+        }
+
+        self::assertSame([], $problems);
+    }
+
+    /**
+     * A task that offers several adjustments offers each kind once, one button each, and never None
+     * beside another kind, because None says the output holds nothing to adjust.
+     */
+    public function testATaskOfSeveralAdjustmentsOffersEachKindOnceAndNoneAlone(): void
+    {
+        $problems = [];
+        foreach ((new TaskRegistry())->all() as $definition) {
+            $kinds = array_map(static fn(StagedAdjustment $adjustment): StagedAdjustmentKind => $adjustment->kind, $definition->stagedAdjustments());
+            if (count($kinds) !== count(array_unique(array_map(static fn(StagedAdjustmentKind $kind): string => $kind->value, $kinds)))) {
+                $problems[] = $definition->getLabel() . ' offers one kind twice.';
+            }
+            if (count($kinds) > 1 && in_array(StagedAdjustmentKind::None, $kinds, true)) {
+                $problems[] = $definition->getLabel() . ' offers None beside another kind.';
             }
         }
 
