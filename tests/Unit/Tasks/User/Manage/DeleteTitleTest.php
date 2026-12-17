@@ -518,6 +518,52 @@ final class DeleteTitleTest extends TestCase
         self::assertFileDoesNotExist($paths[0]);
     }
 
+    /**
+     * A library that lists NFO files hands the run each NFO file as a file of its own, and each
+     * still goes to the trash as trashed with the video it belongs to: the one it is named for, or
+     * else the first video at or below its folder, so a restore of that video puts it back. Its
+     * own row then takes no trash entry of its own when the run's outputs are recorded.
+     */
+    public function testAnNfoFileTheLibraryListsGoesAsTrashedWithItsVideo(): void
+    {
+        [, $paths, $episodes] = $this->titleBatch(['S01E01', 'S01E02']);
+        $titleDir = $this->seriesDir . '/TV-MAIN-SD/Show (2020) {tvdb-123}';
+        $ids = [$paths[0] => 11, $paths[1] => 12];
+        $files = $episodes;
+        foreach (['tvshow.nfo' => 21, 'Season 01/season.nfo' => 22, 'Season 01/Show (2020) - S01E02.nfo' => 23, 'poster.jpg' => 24] as $name => $id) {
+            file_put_contents($titleDir . '/' . $name, $name);
+            $file = new TaskRunFile($titleDir . '/' . $name);
+            $ids[$titleDir . '/' . $name] = $id;
+            array_unshift($files, $file);
+        }
+        foreach ($files as $file) {
+            $id = $ids[$file->getRealPath()];
+            $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => $id, 'media_entry_ids' => [], 'library_id' => null, 'title_path' => null]);
+        }
+
+        $this->task($this->removalReturning(Result::noOp('none')), removeFromMediaManager: false)->processBatch(new BatchContext($files));
+
+        $owed = [];
+        foreach ($this->trashMoves->owed as $move) {
+            $owed[basename($move['source'])] = [$move['hint']?->role, $move['hint']?->mediaFileId];
+        }
+        ksort($owed);
+        self::assertSame([
+            'Show (2020) - S01E01.mkv' => ['', 11],
+            'Show (2020) - S01E02.mkv' => ['', 12],
+            'Show (2020) - S01E02.nfo' => [TrashCopyRole::TRASHED_WITH, 12],
+            'poster.jpg'               => ['', 24],
+            'season.nfo'               => [TrashCopyRole::TRASHED_WITH, 11],
+            'tvshow.nfo'               => [TrashCopyRole::TRASHED_WITH, 11],
+        ], $owed);
+        $with = [];
+        foreach ($files as $file) {
+            $with[basename($file->getRealPath())] = $file->getItemDataValue(\App\Tasks\Batch\Processors\OutputFileReconciler::TRASHED_WITH_ITEM);
+        }
+        ksort($with);
+        self::assertSame(['Show (2020) - S01E01.mkv' => null, 'Show (2020) - S01E02.mkv' => null, 'Show (2020) - S01E02.nfo' => 12, 'poster.jpg' => null, 'season.nfo' => 11, 'tvshow.nfo' => 11], $with);
+    }
+
     /** A deleted film takes its movie.nfo and the NFO named for its video. */
     public function testADeletedFilmTakesItsMovieNfoAndItsOwnNfo(): void
     {

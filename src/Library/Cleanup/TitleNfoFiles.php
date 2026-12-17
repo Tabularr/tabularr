@@ -102,6 +102,33 @@ final class TitleNfoFiles
     }
 
     /**
+     * The file among `$mediaPaths` that an NFO file at `$nfoPath` goes to the trash with, when a run
+     * takes the NFO file as a file of its own, as a library that lists NFO files hands it to Delete
+     * Title: the video in its folder it is named for, read as {@see namedOwners()} reads one, or
+     * else the first file at or below its folder, as {@see leftBy()} chooses for a folder's NFO
+     * file. Null when no such file is among them, so the NFO file goes on its own.
+     *
+     * @param list<string> $mediaPaths the paths of the files the run moves, in its order
+     */
+    public static function ownerAmong(string $nfoPath, array $mediaPaths): ?string
+    {
+        $nfoPath = PathNormalizer::normalize($nfoPath);
+        $folder = PathNormalizer::normalize(dirname($nfoPath));
+        $below = [];
+        foreach ($mediaPaths as $path) {
+            if (self::isMedia(PathNormalizer::baseName($path)) && PathNormalizer::isAncestorOrEqualOnDisk($folder, dirname($path))) {
+                $below[] = PathNormalizer::normalize($path);
+            }
+        }
+        if ($below === []) {
+            return null;
+        }
+        $here = array_values(array_filter($below, static fn(string $file): bool => PathNormalizer::equalsOnDisk(dirname($file), $folder)));
+
+        return self::namedOwners($here, [PathNormalizer::baseName($nfoPath)])[PathNormalizer::baseName($nfoPath)] ?? $below[0];
+    }
+
+    /**
      * Whether the file is one that takes NFO files: a video, a disc image, or an audio file, by its
      * extension's category in {@see FileTypeService}. A disc image counts, because the media
      * managers, Jellyfin, and Emby hold one as an episode or a film, as {@see SidecarFiles} does.
