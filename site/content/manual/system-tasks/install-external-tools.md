@@ -1,6 +1,6 @@
 ---
 title: Install External Tools
-description: Install External Tools downloads FFmpeg, MediaInfo, or MKVToolNix into Tabularr's data folder on Windows, and dovi_tool on every system, at the version Tabularr was tested with.
+description: Install External Tools downloads FFmpeg, MediaInfo, or MKVToolNix into Tabularr's data folder on Windows, and dovi_tool and Tesseract's language models on every system, at the version Tabularr was tested with.
 order: 57
 covers:
   - task:34c8eda0
@@ -12,7 +12,7 @@ help:
 
 ## When to use it
 
-It is the task behind a tool's *Install* button and *Install Everything Missing* on {page:Settings.Tools}. It installs FFmpeg, MediaInfo, and MKVToolNix only on Windows, because on Linux and in Docker the package manager provides them. It installs dovi_tool on every system, because no package manager carries it, and only {task:56e572fc} needs it.
+It is the task behind a tool's *Install* button and *Install Everything Missing* on {page:Settings.Tools}. It installs FFmpeg, MediaInfo, and MKVToolNix only on Windows, because on Linux and in Docker the package manager provides them. It installs dovi_tool on every system, because no package manager carries it, and only {task:56e572fc} needs it. It downloads Tesseract's language models on every system, and never Tesseract's program, which your system installs.
 
 ## What it does
 
@@ -43,7 +43,7 @@ It needs a network connection to the download, and a system the package installs
 
 ### Tool Package
 
-`ffmpeg`, `mediainfo`, `mkvtoolnix`, or `dovi_tool`. The first three install on Windows only, and `dovi_tool` on Windows, on Linux on an x86_64 or arm64 processor, and on macOS. Any other name refuses the run. Left empty, it covers FFmpeg, MediaInfo, and MKVToolNix and skips what is already there, as the next section says. dovi_tool installs only by its name, because only the Dolby Vision conversion needs it.
+`ffmpeg`, `mediainfo`, `mkvtoolnix`, `dovi_tool`, `tesseract`, or `tesseract-languages`. The first three install on Windows only, and `dovi_tool` on Windows, on Linux on an x86_64 or arm64 processor, and on macOS. `tesseract` downloads Tesseract's English model and `tesseract-languages` the models of the other subtitle languages, on every system. Any other name refuses the run. Left empty, it covers FFmpeg, MediaInfo, and MKVToolNix and skips what is already there, as the next section says. dovi_tool and the Tesseract models install only by their names, because only one task needs each.
 
 ## What it skips
 
@@ -73,4 +73,8 @@ Tabularr installs FFmpeg, MediaInfo, and MKVToolNix only on Windows. Install the
 
 ```text title="dovi_tool on Debian"
 Tool install completed: installed dovi_tool 2.3.4.
+```
+
+```text title="The other subtitle languages on Debian"
+Tool install completed: installed the Tesseract models of other subtitle languages 4.1.0.
 ```

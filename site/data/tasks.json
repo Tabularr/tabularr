@@ -5978,7 +5978,7 @@
         },
         "34c8eda0": {
             "label": "Install External Tools",
-            "description": "A pinned FFmpeg, MediaInfo, MKVToolNix, or dovi_tool build is downloaded from its official source and installed in Tabularr's data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool on every system.",
+            "description": "A pinned FFmpeg, MediaInfo, MKVToolNix, or dovi_tool build, or a set of Tesseract language models, is downloaded from its official source and installed in Tabularr's data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool and the Tesseract models on every system.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -6008,7 +6008,7 @@
                     "key": "package",
                     "label": "Tool Package",
                     "type": "text",
-                    "description": "The named package is installed: ffmpeg, mediainfo, mkvtoolnix, or dovi_tool. Empty installs each of the first three this system does not already provide.",
+                    "description": "The named package is installed: ffmpeg, mediainfo, mkvtoolnix, dovi_tool, tesseract for the English model of Tesseract, or tesseract-languages for the models of the other subtitle languages. Empty installs each of the first three this system does not already provide.",
                     "default": ""
                 },
                 {
@@ -6104,6 +6104,146 @@
                 {
                     "reason": "Cue choices are not accepted by this task",
                     "when": "The run comes from Edit Subtitles with Keep or Remove choices for the file's cues, which only Clean Subtitle Files applies."
+                }
+            ]
+        },
+        "38fe7369": {
+            "label": "Convert Embedded Picture Subtitles to SRT Files",
+            "description": "The PGS subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.",
+            "notice": "",
+            "category": "subtitles",
+            "labels": [
+                {
+                    "text": "Adds files",
+                    "tone": "neutral",
+                    "title": "Writes new files and leaves the files it reads as they are."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Subtitles/ConvertEmbeddedPictureSubtitlesToSrtFiles.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": false,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [
+                    {
+                        "name": "Tesseract",
+                        "setting": "tools.tesseract_path"
+                    }
+                ],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "mkvmerge",
+                                "setting": "tools.mkvmerge_path"
+                            },
+                            {
+                                "name": "mkvextract",
+                                "setting": "tools.mkvextract_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "Any other file",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            },
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "m2ts",
+                    "mts",
+                    "ts"
+                ]
+            },
+            "options": [
+                {
+                    "key": "languages",
+                    "label": "Track Languages to Convert",
+                    "type": "tag-input",
+                    "description": "Only picture subtitle tracks in these languages are converted. Leave it blank to convert every language Tabularr has a model for.",
+                    "default": [],
+                    "heading": "Tracks"
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "include_extensions": [
+                    "mkv",
+                    "m2ts",
+                    "mts",
+                    "ts"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "read-only",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "The video has no PGS subtitle track",
+                    "when": "The video has no PGS subtitle track."
+                },
+                {
+                    "reason": "No PGS subtitle track of the video can be converted",
+                    "when": "No PGS track of the video can be read: its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, or an SRT file of its name is already beside the video. A line for each track says which."
+                },
+                {
+                    "reason": "The stored media information is older than the file",
+                    "when": "The video is not a Matroska file, and its stored media information was read before the file last changed, so its subtitle tracks may not be the file's."
                 }
             ]
         },
@@ -21456,8 +21596,8 @@
                     "when": "Every subtitle track of the video carries a language, or the video has no subtitle track."
                 },
                 {
-                    "reason": "Every undetermined subtitle track is a picture subtitle, which has no text to read",
-                    "when": "Each undetermined subtitle track is a picture subtitle, such as PGS or VobSub, which has no text to read. Edit Tracks sets its language by hand."
+                    "reason": "Every undetermined subtitle track is a picture subtitle Tabularr cannot read",
+                    "when": "Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a VobSub or DVB track, or a PGS track while Tesseract or its models are not installed on Settings, Media Tools. Edit Tracks sets its language by hand."
                 },
                 {
                     "reason": "Tabularr is not sure of the language of any undetermined subtitle track",

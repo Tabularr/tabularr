@@ -31,18 +31,18 @@ final class OcrModelCatalog
      * @var array<string, array{0: string, 1: string, 2: int, 3: OcrModelSet}>
      */
     private const array MODELS = [
-        'eng' => ['English', '', 15_400_601, OcrModelSet::English],
-        'spa' => ['Spanish', '', 13_570_187, OcrModelSet::OtherLanguages],
-        'fra' => ['French', '', 3_972_885, OcrModelSet::OtherLanguages],
-        'deu' => ['German', '', 8_628_461, OcrModelSet::OtherLanguages],
-        'ita' => ['Italian', '', 8_863_635, OcrModelSet::OtherLanguages],
-        'por' => ['Portuguese', '', 8_159_939, OcrModelSet::OtherLanguages],
-        'nld' => ['Dutch', '', 8_903_736, OcrModelSet::OtherLanguages],
-        'swe' => ['Swedish', '', 14_325_549, OcrModelSet::OtherLanguages],
-        'pol' => ['Polish', '', 11_978_867, OcrModelSet::OtherLanguages],
-        'rus' => ['Russian', '', 15_301_764, OcrModelSet::OtherLanguages],
-        'ell' => ['Greek', '', 8_945_021, OcrModelSet::OtherLanguages],
-        'kor' => ['Korean', '', 12_528_128, OcrModelSet::OtherLanguages],
+        'eng' => ['English', '8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba', 15_400_601, OcrModelSet::English],
+        'spa' => ['Spanish', 'e2c1ffdad8b30f26c45d4017a9183d3a7f9aa69e59918be4f88b126fac99ab2c', 13_570_187, OcrModelSet::OtherLanguages],
+        'fra' => ['French', '907743d98915c91a3906dfbf6e48b97598346698fe53aaa797e1a064ffcac913', 3_972_885, OcrModelSet::OtherLanguages],
+        'deu' => ['German', '8407331d6aa0229dc927685c01a7938fc5a641d1a9524f74838cdac599f0d06e', 8_628_461, OcrModelSet::OtherLanguages],
+        'ita' => ['Italian', '8df9c89176fb93f56bf4b2d4ede04c01c1f31d4b7697fbd76cc336df700f3f38', 8_863_635, OcrModelSet::OtherLanguages],
+        'por' => ['Portuguese', '711de9dbb8052067bd42f16b9119967f30bada80d57e2ef24f65d09f531adb04', 8_159_939, OcrModelSet::OtherLanguages],
+        'nld' => ['Dutch', '92e7a1ad4bf8082e268de57c7823316ec024935702c6ed2a1e473b3a071aa733', 8_903_736, OcrModelSet::OtherLanguages],
+        'swe' => ['Swedish', '360303308aa5d4a912ac3b3637691152b7532d9bd6e960639db1affb83db7ea9', 14_325_549, OcrModelSet::OtherLanguages],
+        'pol' => ['Polish', 'e80cc4cefbdface06e9223f43f089556b9dcf104020fbc0a200f6863c57d4405', 11_978_867, OcrModelSet::OtherLanguages],
+        'rus' => ['Russian', 'b617eb6830ffabaaa795dd87ea7fd251adfe9cf0efe05eb9a2e8128b7728d6b6', 15_301_764, OcrModelSet::OtherLanguages],
+        'ell' => ['Greek', '288b4ea00bab450cf39893d22f04a2835a8469b673b5b20dcb39b159d1bbc9b8', 8_945_021, OcrModelSet::OtherLanguages],
+        'kor' => ['Korean', 'f888d4038348a0c3d25151e7f452bda0d74ca275b18cab146798bcbb94084fff', 12_528_128, OcrModelSet::OtherLanguages],
     ];
 
     /**
