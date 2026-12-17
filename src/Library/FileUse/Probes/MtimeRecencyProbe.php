@@ -144,8 +144,7 @@ final class MtimeRecencyProbe implements FileUseProbe
             return FileUseVerdict::unknown(self::SOURCE, 'could not read the modification time');
         }
 
-        $now = time();
-        $age = $now - $mtime;
+        $age = time() - $mtime;
 
         // A modified time ahead of this server's clock comes from a share whose clock runs ahead,
         // which stamps a copy in flight with its own time, so the file counts as still being
@@ -154,7 +153,7 @@ final class MtimeRecencyProbe implements FileUseProbe
         // farther ahead than FARTHEST_AHEAD_SECONDS is a wrong time and reads as settled, so no
         // file waits for a time years away.
         if ($age < 0) {
-            if (!self::isAhead($mtime, $now) || $this->isOwnFinishedWrite($path, $mtime)) {
+            if (-$age > self::FARTHEST_AHEAD_SECONDS || $this->isOwnFinishedWrite($path, $mtime)) {
                 return FileUseVerdict::free(self::SOURCE);
             }
 
