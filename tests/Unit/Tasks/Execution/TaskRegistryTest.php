@@ -447,6 +447,7 @@ final class TaskRegistryTest extends TestCase
  * profile. See testMetadataProfileTasksAreDeclaredWithTheirVerb().
  */
     private const array METADATA_TASK_VERBS = [
+        \App\Tasks\User\Check\RecordFileChecksums::class => 'recorded',
         AddReleaseGroupTags::class                    => 'tagged',
         AddStreamingServiceTags::class                => 'tagged',
         AddToMediaManager::class                 => 'added',

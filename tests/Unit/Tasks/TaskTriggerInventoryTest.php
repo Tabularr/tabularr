@@ -40,6 +40,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Check for Updates'                             => null,
         'Check Keyframe Gaps'                           => Triggerable::Yes,
         'Check Actual Subtitle Language'                      => Triggerable::Yes,
+        'Check Files Against Checksums'                 => Triggerable::Yes,
         'Check Video Integrity'                         => Triggerable::Yes,
         'Check Video Truncation'                        => Triggerable::Yes,
         'Clean Embedded Subtitles'                      => Triggerable::Yes,
@@ -139,6 +140,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Rebuild Music Credits'                         => Triggerable::WorksOnAFixedTarget,
         'Rebuild Title Metadata'                        => Triggerable::WorksOnAFixedTarget,
         'Rebuild Track Size Metadata'                   => Triggerable::Yes,
+        'Record File Checksums'                         => Triggerable::Yes,
         'Record Trash Drives'                           => null,
         'Record Trash Moves'                            => null,
         'Remove .plexmatch Files'                       => Triggerable::UndoesAChoice,
@@ -221,7 +223,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(96, $offered);
+        self::assertCount(98, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void

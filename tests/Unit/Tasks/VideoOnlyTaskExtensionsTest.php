@@ -108,6 +108,8 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         '3fc27da9' => 'Add Titles Back to Media Manager works on a title, which any of its files names.',
         'eb7dd9e5' => 'Ask Connections to Rescan asks about the folder of any file.',
         '1a61c5be' => 'Check Actual Subtitle Language reads subtitle files as well as the subtitles inside a video.',
+        '874df7b5' => 'Check Files Against Checksums finds damage in any file whose checksum was recorded, an audio track or a subtitle as well as a video.',
+        '1ef99d2f' => 'Record File Checksums records the checksum of video, audio, disc image, and subtitle files, because damage can strike any of them.',
         '4b48ea81' => 'Clean Subtitle Files works on subtitle files.',
         'a5f62764' => 'Convert Subtitle Files works on subtitle files.',
         '24498c2a' => 'Copy Files copies any file a plan names.',

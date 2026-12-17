@@ -49,7 +49,8 @@ use App\MediaInfo\History\MediaInfoSnapshotRepository;
  * did its work, rather than leaving a stale row. Each such table has one owner on this
  * path: the per-file tables mediainfo_*, mediamanager_files and mediaserver_files in
  * {@see RegenerableFileDataCleaner}, media_file_events, media_file_snapshots,
- * task_processed_files and task_track_reverts in step 3 of {@see purgeFileIds()}, and the
+ * task_processed_files and task_track_reverts in step 3 of {@see purgeFileIds()},
+ * media_file_checksums in {@see MediaFileRemovalRepository::deleteFilesByIds()}, and the
  * per-identity tables in each `MediaIdentityPurgeRepository::deleteOrphaned*()` method. A new table referencing media_files
  * or the identity chain joins one of those lists. A staged output keeps its row, because it finds
  * its original by path and still waits for Accept or Reject, and a rejected output keeps its

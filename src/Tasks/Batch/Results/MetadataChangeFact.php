@@ -99,6 +99,15 @@ final readonly class MetadataChangeFact
         return new self(MetadataChangeKind::SidecarWritten, $sidecar, $path, WrittenStamp::ofFile($path));
     }
 
+    /**
+     * The checksum of the file's bytes was recorded, named by its kind and value, as
+     * "xxh128 1f58c640eaaa3d9a…", which File History shows beside the date it was read.
+     */
+    public static function checksumRecorded(string $kind, string $checksum): self
+    {
+        return new self(MetadataChangeKind::ChecksumRecorded, $kind . ' ' . $checksum);
+    }
+
     /** One line for the file-history modal, such as "Tag added: -flux". */
     public function describe(): string
     {

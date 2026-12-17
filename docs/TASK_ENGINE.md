@@ -1170,7 +1170,7 @@ and both clocks read `AwakeClock`. The batch mode never changes either limit.
 
 | Limit | Default | Clock |
 |---|---|---|
-| Time limit per file | 3600 seconds for user tasks, 7200 for [Check Video Integrity](../site/content/manual/check-tasks/check-video-integrity.md) | Starts before `beforeItem()` and ends after `afterItem()` in the per-file `finally`. It includes claim waits and excludes pacing. |
+| Time limit per file | 3600 seconds for user tasks, 7200 for [Check Video Integrity](../site/content/manual/check-tasks/check-video-integrity.md), and 14,400 for [Record File Checksums](../site/content/manual/check-tasks/record-file-checksums.md) and [Check Files Against Checksums](../site/content/manual/check-tasks/check-files-against-checksums.md) | Starts before `beforeItem()` and ends after `afterItem()` in the per-file `finally`. It includes claim waits and excludes pacing. |
 | Time limit per run | Zero for user tasks, and each system task declares its own value | Starts at `BatchProcessor::run()` or immediately before a system task executes. It includes discovery and pacing. |
 
 `CommandRunner` receives the earlier active deadline through the Core `CommandDeadline`
@@ -2028,6 +2028,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) | `ask-connections-to-rescan` | `eb7dd9e5` | `AskConnectionsToRescan` |
 | [Check Actual Subtitle Language](../site/content/manual/check-tasks/check-actual-subtitle-language.md) | `check-actual-subtitle-language` | `1a61c5be` | `CheckSubtitleLanguages` |
 | [Check Browser Stream Skips](../site/content/manual/check-tasks/check-browser-stream-skips.md) | `check-browser-stream-skips` | `f87fd7d4` | `CheckBrowserStreamSkips` |
+| [Check Files Against Checksums](../site/content/manual/check-tasks/check-files-against-checksums.md) | `check-files-against-checksums` | `874df7b5` | `CheckFilesAgainstChecksums` |
 | [Check Keyframe Gaps](../site/content/manual/check-tasks/check-keyframe-gaps.md) | `check-keyframe-gaps` | `f85b4440` | `CheckKeyframeGaps` |
 | [Check Video Integrity](../site/content/manual/check-tasks/check-video-integrity.md) | `check-video-integrity` | `0c099b81` | `CheckVideoIntegrity` |
 | [Check Video Truncation](../site/content/manual/check-tasks/check-video-truncation.md) | `check-video-truncation` | `0efa4f47` | `CheckVideoTruncation` |
@@ -2081,6 +2082,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Name Tracks from MediaInfo](../site/content/manual/edit-tasks/name-tracks-from-mediainfo.md) | `name-tracks-from-mediainfo` | `3294319a` | `NameTracksFromMediaInfo` |
 | [Rebuild Frame Count Metadata](../site/content/manual/fix-tasks/rebuild-frame-count-metadata.md) | `rebuild-frame-count-metadata` | `229f8faa` | `RebuildFrameCountMetadata` |
 | [Rebuild Track Size Metadata](../site/content/manual/fix-tasks/rebuild-track-size-metadata.md) | `rebuild-track-size-metadata` | `aaaae92c` | `RebuildTrackSizeMetadata` |
+| [Record File Checksums](../site/content/manual/check-tasks/record-file-checksums.md) | `record-file-checksums` | `1ef99d2f` | `RecordFileChecksums` |
 | [Remove .plexmatch Files](../site/content/manual/metadata-tasks/remove-plexmatch-files.md) | `remove-plexmatch-files` | `7338df0c` | `RemovePlexmatchFiles` |
 | [Remove ASS Tags from Embedded SRT](../site/content/manual/subtitle-tasks/remove-ass-tags-from-embedded-srt.md) | `remove-ass-tags-from-embedded-srt` | `f57a4307` | `RemoveAssTagsFromEmbeddedSrt` |
 | [Remove ASS Tags from SRT Files](../site/content/manual/subtitle-tasks/remove-ass-tags-from-srt-files.md) | `remove-ass-tags-from-srt-files` | `49f1f2b8` | `RemoveAssTagsFromSrtFiles` |

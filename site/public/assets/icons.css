@@ -1,6 +1,6 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 211 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 213 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: 7beef0e08f345e5b3ecf67f683bf76ab730a24ecc935c623af3f79970fb5e03a */
+   icons.woff2 sha256: cab81d1acbeaad14324f53bbed6078380b7d4665c22f1a6c7e1ecf5bcc2657c9 */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -89,12 +89,14 @@
 .fa-file-import::before { content: "\f56f"; }
 .fa-file-lines::before { content: "\f15c"; }
 .fa-file-pen::before { content: "\f31c"; }
+.fa-file-shield::before { content: "\e4f0"; }
 .fa-file-signature::before { content: "\f573"; }
 .fa-file-video::before { content: "\f1c8"; }
 .fa-file-zipper::before { content: "\f1c6"; }
 .fa-fill-drip::before { content: "\f576"; }
 .fa-film::before { content: "\f008"; }
 .fa-filter::before { content: "\f0b0"; }
+.fa-fingerprint::before { content: "\f577"; }
 .fa-fire::before { content: "\f06d"; }
 .fa-flag-checkered::before { content: "\f11e"; }
 .fa-floppy-disk::before { content: "\f0c7"; }

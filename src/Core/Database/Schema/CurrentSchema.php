@@ -1037,6 +1037,11 @@ final class CurrentSchema
         /* sql-identifier: mediaSubtitleDownloadsDdl() returns a literal */
         $this->db->exec(self::mediaSubtitleDownloadsDdl());
 
+        // media_file_checksums holds the checksum Record File Checksums read from each file, with
+        // the size and modified time the file had then. See self::mediaFileChecksumsDdl().
+        /* sql-identifier: mediaFileChecksumsDdl() returns a literal */
+        $this->db->exec(self::mediaFileChecksumsDdl());
+
         // media_file_unmonitored_items names the Sonarr episodes, Radarr movies and Lidarr
         // albums a trash unmonitored, and only those that were monitored before it. A restore
         // monitors them again when the setting asks, and an album only once no other trashed
@@ -2546,6 +2551,36 @@ CREATE TRIGGER IF NOT EXISTS media_new_subtitles_follow_file
            SET media_item_id = NEW.media_item_id
          WHERE media_file_id = NEW.id AND media_item_id <> NEW.media_item_id;
     END;
+SQL;
+    }
+
+    /**
+     * One row per file version whose bytes Record File Checksums read, with the checksum and the
+     * size and modified time the file had at that read. `kind` names the checksum, `xxh128`,
+     * which is for finding damage and not for security. Check Files Against Checksums reads the
+     * file again and compares: the same size and modified time with other bytes is damage that
+     * nothing reported, and another size or modified time is an ordinary change.
+     *
+     * A row belongs to one `media_files` row, one version of a file. A file renamed, moved, or
+     * changed at its own path gets a new row, and its checksum is found through the rows it
+     * replaced, which share its `media_item_id`, so a rename keeps the checksum and a change is
+     * told apart from damage. `checked_at` is when a check last found the bytes the same, and is
+     * empty until one has. A purge deletes the checksum before the file's row, in
+     * MediaFileRemovalRepository::deleteFilesByIds().
+     */
+    public static function mediaFileChecksumsDdl(): string
+    {
+        return <<<'SQL'
+CREATE TABLE IF NOT EXISTS media_file_checksums (
+    media_file_id INTEGER PRIMARY KEY,
+    kind          TEXT    NOT NULL,
+    checksum      TEXT    NOT NULL,
+    file_size     INTEGER NOT NULL,
+    file_mtime    INTEGER NOT NULL,
+    recorded_at   TEXT    NOT NULL,
+    checked_at    TEXT,
+    FOREIGN KEY (media_file_id) REFERENCES media_files(id)
+)
 SQL;
     }
 
