@@ -22,6 +22,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -306,7 +307,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
             }
             if (!$this->models->isInstalled($model)) {
                 $button = $this->modelCatalog->setOf($model->code) === OcrModelSet::English ? 'Tesseract' : 'Other Subtitle Languages';
-                $notes[] = $name . ' is in ' . $model->language . ', whose model is not installed. Press Install beside ' . $button . ' on Settings → Media Tools.';
+                $notes[] = $name . ' is in ' . $model->language . ', whose model is not installed. Press Install beside ' . $button . ' on ' . SettingsPath::Tools->value . '.';
                 continue;
             }
             $suffix = '.' . $code . ($track->isHearingImpaired() ? '.sdh' : '') . ($track->isForced() ? '.forced' : '');

@@ -11,6 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
@@ -131,7 +132,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
 
         self::assertTrue($outcome->isSkipped());
         self::assertSame('No picture subtitle track of the video can be converted', $outcome->report?->summary);
-        self::assertSame(['Subtitle 3 is in Spanish, whose model is not installed. Press Install beside Other Subtitle Languages on Settings → Media Tools.'], self::lines($outcome));
+        self::assertSame(['Subtitle 3 is in Spanish, whose model is not installed. Press Install beside Other Subtitle Languages on ' . SettingsPath::Tools->value . '.'], self::lines($outcome));
         self::assertSame([], $this->reads);
     }
 
