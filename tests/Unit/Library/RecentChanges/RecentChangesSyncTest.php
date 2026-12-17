@@ -2000,6 +2000,108 @@ final class RecentChangesSyncTest extends TestCase
         self::assertSame([['/lib/New Film']], $queued);
     }
 
+    /**
+     * Scans in a row whose cursor cannot be saved queue no folder, because each of them would
+     * read the same changes again and queue the same folder again, which is the loop that a scan
+     * which keeps the cursor would make. A database that refuses the cursor's write, such as a
+     * runtime database that became read-only, refuses the write the read makes before it queues.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('mediaServerTypes')]
+    public function testScansInARowWhoseCursorCannotBeSavedQueueNothing(string $type): void
+    {
+        $key = $type . '_main';
+        $this->connections = [self::connection($key, $type)];
+        $this->storeCursor(self::NOW - 900, [], $key);
+        $this->refuseCursorWrites();
+        $changes = [new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv'], titleItemId: 'movie-7')];
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+
+        foreach ([ScanFence::everyLibrary(), ScanFence::selected(['/lib/New Film']), ScanFence::selected(['/lib/New Film'])] as $fence) {
+            $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u']));
+            $read = $sync->readForScan($this->connections[0], $fence, self::NOW);
+            $sync->finishScanRead($read, true);
+        }
+
+        self::assertSame([], $queued, 'a scan whose cursor cannot be saved queues nothing, so the scans it would queue cannot queue one another');
+        self::assertSame([[$key, self::NOW - 900, '[]']], $this->cursorRows());
+    }
+
+    /**
+     * Runs of Get Recent Changes from Managers and Servers whose cursor cannot be saved queue no
+     * folder either, because each of them, and each scan it queued, would read the same changes
+     * again and queue the same folder again.
+     */
+    public function testRunsWhoseCursorCannotBeSavedQueueNothing(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $this->refuseCursorWrites();
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(90);
+        });
+        $sync = $this->sync();
+
+        foreach ([1, 2, 3] as $run) {
+            $this->answers[] = Result::successWithObject(new ConnectionChangePage([
+                new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv']),
+            ], self::NOW - 40, ['user' => 'u']));
+            $sync->run(self::NOW + $run);
+        }
+
+        self::assertSame([], $queued);
+    }
+
+    /**
+     * A folder a scan's read of a media server's changes queues carries every id the changes gave
+     * it, as the same folder queued by Get Recent Changes from Managers and Servers does, so the
+     * queued scan fetches the folder's title by them, because the scan that queued it took the
+     * change and a search by the folder name finds nothing when the server names the title
+     * otherwise.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('mediaServerTypes')]
+    public function testAFolderAScanQueuesCarriesTheIdsItsChangesGaveIt(string $type): void
+    {
+        $key = $type . '_main';
+        $this->connections = [self::connection($key, $type)];
+        $this->storeCursor(self::NOW - 900, [], $key);
+        $this->answers[] = Result::successWithObject(new ConnectionChangePage([
+            new ConnectionChange('a:e', self::NOW - 60, ['/lib/Held Show/S01E01.mkv'], titleItemId: 'series-9'),
+            new ConnectionChange('b:e', self::NOW - 50, ['/lib/New Film/Film.mkv'], titleItemId: 'movie-7'),
+            new ConnectionChange('c:e', self::NOW - 40, ['/lib/New Film/Film.4k.mkv'], titleItemId: 'movie-8'),
+            new ConnectionChange('d:e', self::NOW - 30, ['/lib/Other Film/Other.mkv']),
+        ], self::NOW - 30, ['user' => 'u']));
+        $this->scanQueue->expects(self::once())->method('queue')
+            ->with(['/lib/New Film', '/lib/Other Film'], [$key => ['/lib/New Film' => ['movie-7', 'movie-8']]])
+            ->willReturn(Result::successWithInt(77));
+        $sync = $this->sync();
+
+        $read = $sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW);
+        $sync->finishScanRead($read, true);
+
+        self::assertSame(['series-9'], $read->titleItemIds['/lib/Held Show'] ?? [], 'the held title keeps its own id for the scan\'s pass');
+    }
+
+    /** The runtime database refuses every write of a cursor from here on, as a read-only file does. */
+    private function refuseCursorWrites(): void
+    {
+        foreach (['INSERT', 'UPDATE'] as $what) {
+            $this->db->exec(sprintf(
+                "CREATE TRIGGER runtime.refuse_cursor_%s BEFORE %s ON connection_change_cursors BEGIN SELECT RAISE(ABORT, 'attempt to write a readonly database'); END",
+                strtolower($what),
+                $what,
+            ));
+        }
+    }
+
     /** @return array<string, array{string}> */
     public static function mediaServerTypes(): array
     {

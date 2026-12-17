@@ -277,6 +277,7 @@ class RecentChangesSync
             $leftOut === 0 ? $read->cursor : null,
             $read->changes,
             $read->scanTitles,
+            array_intersect_key($read->titleItemIds, array_fill_keys($read->scanTitles, true)),
         );
         if ($read->changes > 0) {
             $this->logger->verbose(sprintf(
@@ -307,7 +308,10 @@ class RecentChangesSync
      * and no other read does. A scan that keeps the cursor queues nothing, so the next reader of
      * the same changes queues those folders, and scans that read the same changes in a row, while
      * a server does not answer for their titles or while the changes name a title outside their
-     * folders, never queue one another. A queue that refuses the folders keeps the cursor too.
+     * folders, never queue one another. A queue that refuses the folders keeps the cursor too, and
+     * so does a cursor the database does not take a write of, as {@see queueAndSave()} says. The
+     * queued scan carries every id the server's changes gave each folder, as a folder Get Recent
+     * Changes from Managers and Servers queues does.
      */
     public function finishScanRead(ScanFeedRead $read, bool $titlesRead): void
     {
@@ -322,10 +326,36 @@ class RecentChangesSync
 
             return;
         }
-        if ($read->scanFolders !== [] && !$this->queueScans([new RecentChangeRead($read->connection, null, $read->scanFolders)], new RecentChangesOutcome())) {
-            return;
+        $this->queueAndSave(new RecentChangeRead($read->connection, $read->cursor, $read->scanFolders, titleItemIds: $read->scanFolderItemIds), new RecentChangesOutcome());
+    }
+
+    /**
+     * Queues a scan of the folders a read's changes name that Tabularr does not hold, and then
+     * saves the read's cursor, so the read that takes the changes is the one that acts on them,
+     * and answers whether it saved the cursor.
+     *
+     * Before it queues anything it asks the database to take a write of the stored cursor, because
+     * a cursor that cannot be saved leaves the same changes to the next read, which would queue
+     * the same folders again, and so would each scan it queued, one scan after another for as
+     * long as the database refuses the write. A read whose cursor the database does not take, or
+     * whose folders the queue refused, queues nothing more and keeps the cursor. A read that stops
+     * between the queue and the save, as a worker that is killed does, has queued the folders and
+     * leaves the changes to the next read, which queues them once more, so no folder is lost and
+     * a scan still waiting in the queue takes the second request in.
+     */
+    private function queueAndSave(RecentChangeRead $read, RecentChangesOutcome $outcome): bool
+    {
+        if ($read->cursor === null) {
+            return false;
         }
-        $this->cursors->save($read->connection->id, $read->cursor)->log($this->resultHandler, __METHOD__);
+        if ($read->scanTitles !== [] && $this->cursors->confirmWritable($read->connection->id)->log($this->resultHandler, __METHOD__)->isFailure()) {
+            return false;
+        }
+        if (!$this->queueScans([$read], $outcome)) {
+            return false;
+        }
+
+        return $this->cursors->save($read->connection->id, $read->cursor)->log($this->resultHandler, __METHOD__)->isSuccess();
     }
 
     /**
@@ -445,10 +475,9 @@ class RecentChangesSync
             // The part's folders that Tabularr does not hold are queued only now, once its titles
             // were read and its cursor is saved, because a part the next run reads again would
             // queue them again, and a scan queued for them ends in more runs of this task.
-            if ($read->cursor === null || !$this->queueScans([$read], $outcome)) {
+            if (!$this->queueAndSave($read, $outcome)) {
                 return;
             }
-            $this->cursors->save($connection->id, $read->cursor)->log($this->resultHandler, __METHOD__);
             if ($read->complete) {
                 return;
             }
