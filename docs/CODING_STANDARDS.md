@@ -97,6 +97,7 @@ These rules hold for every change.
 - [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
 - [Connections in use — `ConnectionInUseSql` is the single authority](#connections-in-use--connectioninusesql-is-the-single-authority)
 - [Work that needs a connection](#work-that-needs-a-connection)
+- [Requests to media servers stay on one title](#requests-to-media-servers-stay-on-one-title)
 - [Title artwork addresses](#title-artwork-addresses)
 - [A title's year, date, and IDs — `ShownTitleIdentity` is the single authority](#a-titles-year-date-and-ids--showntitleidentity-is-the-single-authority)
 - [Displaying counts](#displaying-counts)
