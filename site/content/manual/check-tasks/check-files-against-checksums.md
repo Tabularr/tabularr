@@ -37,7 +37,7 @@ The task reads each file again and compares its checksum with the recorded one. 
 3. Every other file is read from its first byte to its last, no faster than *Read Speed Limit* allows, and its checksum is compared with the recorded one.
 4. A file whose checksum matches is *Intact*, with "The bytes match the checksum recorded on" and the date. A file whose checksum differs is *Damaged*, with "The bytes changed while the size and modified time stayed the same", and below it both checksums.
 
-The results list shows each file's size beside the size and the date recorded with its checksum.
+The results list shows each file's size and modified time beside the size and the date recorded with its checksum.
 
 ### Recording a changed file again
 

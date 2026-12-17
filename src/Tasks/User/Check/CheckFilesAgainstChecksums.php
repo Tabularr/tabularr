@@ -9,6 +9,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Library\Checksums\FileChecksum;
 use App\Library\Checksums\FileChecksumReader;
@@ -72,8 +73,9 @@ use App\Tasks\Execution\Models\TaskResultProfile;
         ['key' => self::RECORDED_ON, 'label' => 'Checksum Recorded', 'type' => 'text', 'scope' => 'file'],
     ],
     resultLayout: [
-        ['column' => 'general.file_size'],
+        ['column' => 'file.file_size'],
         ['result' => self::RECORDED_SIZE],
+        ['column' => 'file.file_mtime'],
         ['result' => self::RECORDED_ON],
     ],
     resultTasks  : [RecordFileChecksums::class],
@@ -188,10 +190,10 @@ final class CheckFilesAgainstChecksums extends AbstractChecksumTask
     private function changed(TaskRunFile $taskRunFile, FileChecksum $recorded, int $size, int $mtime): Result
     {
         $this->recordValues($taskRunFile, $recorded);
-        $bytes = new ByteFormatter();
         $report = FileReport::summary('Changed since its checksum was recorded on ' . $this->when($recorded->recordedAt));
         if ($size !== $recorded->fileSize) {
-            $report = $report->withDetail(FileReportDetail::text(sprintf('The size was %s and is now %s.', $bytes->format($recorded->fileSize), $bytes->format($size))));
+            [$was, $now] = self::sizes($recorded->fileSize, $size);
+            $report = $report->withDetail(FileReportDetail::text(sprintf('The size was %s and is now %s.', $was, $now)));
         }
         if ($mtime !== $recorded->fileMtime) {
             $report = $report->withDetail(FileReportDetail::text(sprintf(
@@ -202,6 +204,22 @@ final class CheckFilesAgainstChecksums extends AbstractChecksumTask
         }
 
         return Result::successWithObject(ProcessOutcome::evaluated()->withReport($report), 'The file changed in the ordinary way.', LogLevel::Verbose);
+    }
+
+    /**
+     * Two sizes as a person reads them, in bytes when the rounded sizes would read the same, as
+     * a few bytes a tag editor added to a 5.83 MB file do.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private static function sizes(int $was, int $now): array
+    {
+        $bytes = new ByteFormatter();
+        if ($bytes->format($was) !== $bytes->format($now)) {
+            return [$bytes->format($was), $bytes->format($now)];
+        }
+
+        return [CountFormatter::withNoun($was, 'byte', 'bytes'), CountFormatter::withNoun($now, 'byte', 'bytes')];
     }
 
     /** The recorded size and date on the file's row of the run's results, which also marks a changed file apart from an intact one. */

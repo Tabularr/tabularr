@@ -81,6 +81,18 @@ final class CheckFilesAgainstChecksumsTest extends ChecksumTaskDatabaseTest
         self::assertStringStartsWith('The modified time was 2023-11-14 22:13', $outcome->report?->details[1]->text ?? '');
     }
 
+    public function testASizeThatRoundsTheSameIsGivenInBytes(): void
+    {
+        $path = $this->videoFile(10, 'S01E01.mkv', str_repeat('frame', 1_000_000));
+        $this->recorded(10, $path);
+        file_put_contents($path, 'tag', FILE_APPEND);
+        touch($path, 1_700_000_900);
+
+        $outcome = self::outcome($this->task(CheckFilesAgainstChecksums::class)->processItem($this->runFile($path, 10)));
+
+        self::assertSame('The size was 5,000,000 bytes and is now 5,000,003 bytes.', $outcome->report?->details[0]->text);
+    }
+
     public function testARenamedFileIsCheckedAgainstTheChecksumOfItsEarlierName(): void
     {
         $this->videoFile(10, 'old name.mkv', '', deletedReason: 'renamed');
