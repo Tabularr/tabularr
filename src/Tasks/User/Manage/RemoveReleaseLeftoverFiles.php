@@ -208,7 +208,7 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
             return ItemResult::skippedReason(TaskSkip::of(self::NAMED_AFTER_MEDIA))->withCategory(LogCategory::forClass(self::class));
         }
 
-        $target = $this->trashFileMover->resolveTarget($realPath, TrashFolder::of(self::class));
+        $target = $this->trashFileMover->resolveTarget($realPath, TrashFolder::of(self::class), fromAnyFolder: true);
         if ($target->isFailure()) {
             return Result::fileSystemFailure('Could not choose the trash destination')->withCause($target);
         }

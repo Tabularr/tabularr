@@ -91,6 +91,17 @@ final class RemoveReleaseLeftoverFilesTest extends TestCase
         self::assertFileExists($this->root . '/trash/RemoveReleaseLeftoverFiles/Heat (1995)/Downloaded From example.url.trashed');
     }
 
+    /** A run on a library's own folder, which holds every title, is what the task is for, so the trash takes its leftovers. */
+    public function testALeftoverGoesToTheTrashFromARunOnTheWholeLibrary(): void
+    {
+        $path = $this->file('/movies/Heat (1995)/RARBG.txt');
+
+        $outcome = $this->runOn($path, directories: [$this->movies]);
+
+        self::assertTrue($outcome->changed, (string) $outcome->report?->summary);
+        self::assertFileDoesNotExist($path);
+    }
+
     public function testADryRunMovesNothing(): void
     {
         $path = $this->file('/movies/Heat (1995)/RARBG.txt');
@@ -177,13 +188,14 @@ final class RemoveReleaseLeftoverFilesTest extends TestCase
     /**
      * @param array{seconds: ?float, listed: bool} $facts
      * @param array<string, mixed> $options
+     * @param list<string> $directories
      */
-    private function runOn(string $path, bool $dryRun = false, array $facts = ['seconds' => null, 'listed' => false], array $options = []): ProcessOutcome
+    private function runOn(string $path, bool $dryRun = false, array $facts = ['seconds' => null, 'listed' => false], array $options = [], array $directories = []): ProcessOutcome
     {
         $file = new TaskRunFile($path);
         $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 7, 'media_entry_ids' => [], 'library_id' => null, 'title_path' => null]);
         $batch = new BatchContext([$file]);
-        $this->task($dryRun, $facts, $options)->processBatch($batch);
+        $this->task($dryRun, $facts, $options, $directories)->processBatch($batch);
         $outcome = $batch->getOutcome($file);
         self::assertNotNull($outcome);
 
@@ -193,12 +205,13 @@ final class RemoveReleaseLeftoverFilesTest extends TestCase
     /**
      * @param array{seconds: ?float, listed: bool} $facts
      * @param array<string, mixed> $options
+     * @param list<string> $directories
      */
-    private function task(bool $dryRun = false, array $facts = ['seconds' => null, 'listed' => false], array $options = []): RemoveReleaseLeftoverFiles
+    private function task(bool $dryRun = false, array $facts = ['seconds' => null, 'listed' => false], array $options = [], array $directories = []): RemoveReleaseLeftoverFiles
     {
         $runOptions = self::createStub(RunOptions::class);
         $runOptions->method('isDryRun')->willReturn($dryRun);
-        $runOptions->method('getDirectories')->willReturn([]);
+        $runOptions->method('getDirectories')->willReturn($directories);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($runOptions);
         $config->method('getTrashDir')->willReturn($this->root . '/trash');
