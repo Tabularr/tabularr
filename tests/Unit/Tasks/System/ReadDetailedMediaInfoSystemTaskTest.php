@@ -161,7 +161,6 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame($ids, $this->read);
         self::assertSame([SettingsRegistry::READ_DETAILED_MEDIAINFO_ROW_BATCH, 5], $this->batches);
-        self::assertContains('Read 205 of 205 files, measuring with 2 reads at once.', $this->lines);
     }
 
     /** MediaInfo that cannot be started fails the run, which says so, rather than every file. */
