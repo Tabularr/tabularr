@@ -431,8 +431,8 @@ All notable changes to this project are documented here. The format follows
   runs, "Task worker: between runs" for a worker that has finished its run and not yet taken the
   next, and "Task worker: run #45934" for a run whose task name cannot be read. Its tooltip says that
   a task worker runs one queued task at a time and ends when no queued task is left for it, and the
-  debug line written at the end of each run says that its peak is PHP memory, names the PHP memory
-  limit in megabytes as it names the peak, and says that the whole process used more.
+  debug line written at the end of each run says that its peak is PHP memory, writes the PHP memory
+  limit in the same units as the peak, such as 768 MB, and says that the whole process used more.
 - **Tasks — A task worker loads only the task it runs.** Each run's process now reads the definitions
   of the tasks from a file the web server and the background runner write when they start, and loads
   the class of its own task alone, so every run starts with about 11 MB less memory. A task that was

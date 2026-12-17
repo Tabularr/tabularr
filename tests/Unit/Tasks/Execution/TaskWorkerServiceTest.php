@@ -652,7 +652,7 @@ final class TaskWorkerServiceTest extends TestCase
         $peaks = array_values(array_filter($logger->messagesAt(LogLevel::Debug), static fn(string $line): bool => str_contains($line, ' peaked at ')));
         self::assertCount(1, $peaks);
         self::assertMatchesRegularExpression(
-            '/^Run #42 peaked at \d+ MB of PHP memory, (against its PHP memory limit of [\d,]+ MB|which no PHP memory limit bounds)\. The whole process used more, which the memory panel shows\.$/',
+            '/^Run #42 peaked at \d+ [KMG]?B of PHP memory, (against its PHP memory limit of \d+ [KMG]?B|which no PHP memory limit bounds)\. The whole process used more, which the memory panel shows\.$/',
             $peaks[0],
         );
     }
@@ -675,14 +675,14 @@ final class TaskWorkerServiceTest extends TestCase
 
         $peaks = array_values(array_filter($logger->messagesAt(LogLevel::Debug), static fn(string $line): bool => str_contains($line, ' peaked at ')));
         self::assertCount(1, $peaks);
-        self::assertStringContainsString(' MB of PHP memory, ' . $named . '. The whole process', $peaks[0]);
+        self::assertMatchesRegularExpression('/^Run #42 peaked at \d+ MB of PHP memory, ' . preg_quote($named, '/') . '\. The whole process/', $peaks[0]);
     }
 
     /** @return iterable<string, array{string, string}> */
     public static function memoryLimits(): iterable
     {
         yield 'megabytes' => ['768M', 'against its PHP memory limit of 768 MB'];
-        yield 'gigabytes' => ['2G', 'against its PHP memory limit of 2,048 MB'];
+        yield 'gigabytes' => ['2G', 'against its PHP memory limit of 2 GB'];
         yield 'no limit' => ['-1', 'which no PHP memory limit bounds'];
     }
 

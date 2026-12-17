@@ -25,8 +25,8 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Process\ProcessIdentity;
+use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
-use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\MediaCompletenessInspector;
@@ -189,16 +189,15 @@ class TaskWorkerService
         }
         // The peak is PHP's own memory, which its memory limit bounds. The process also holds the
         // PHP program, the SQLite page cache, and more, so the line says where the whole figure is.
-        // The limit is named in megabytes as the peak is, because PHP's own "768M" beside "74 MB"
-        // reads as two units, and "-1", a process with no limit, as a number.
+        // The size formatter writes both figures, because PHP's own "768M" beside "74 MB" reads as
+        // two kinds of unit, and "-1", a process with no limit, as a number.
+        $sizes = new ByteFormatter();
         $limit = AppMemoryProbe::parseMemoryLimit((string) ini_get('memory_limit'));
         $this->logger->debug(sprintf(
-            'Run #%d peaked at %d MB of PHP memory, %s. The whole process used more, which the memory panel shows.',
+            'Run #%d peaked at %s of PHP memory, %s. The whole process used more, which the memory panel shows.',
             $jobId,
-            (int) round(memory_get_peak_usage(true) / 1048576),
-            $limit === null
-                ? 'which no PHP memory limit bounds'
-                : 'against its PHP memory limit of ' . CountFormatter::format((int) round($limit / 1048576)) . ' MB',
+            $sizes->formatRounded(memory_get_peak_usage(true)),
+            $limit === null ? 'which no PHP memory limit bounds' : 'against its PHP memory limit of ' . $sizes->formatRounded($limit),
         ), LogCategory::forClass(self::class));
     }
 
