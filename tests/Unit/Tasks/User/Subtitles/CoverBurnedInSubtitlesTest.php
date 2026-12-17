@@ -25,6 +25,7 @@ use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Plans\SubtitleFilePlan;
 use App\Tasks\User\Subtitles\CoverBuiltInPresets;
 use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
@@ -65,7 +66,9 @@ final class CoverBurnedInSubtitlesTest extends TestCase
         self::assertSame('Cover Burned-in Subtitles', $attribute->label);
         self::assertSame(SubtitleFilePlan::class, $attribute->planClass);
         self::assertTrue($attribute->resolvesSidecars);
-        self::assertFalse($attribute->stagesOutput);
+        self::assertTrue($attribute->stagesOutput);
+        self::assertInstanceOf(\App\Tasks\Contracts\StagedAdjustment::class, $attribute->stagedAdjustment);
+        self::assertSame(['kind' => 'open-editor', 'parameters' => ['label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'cover']], $attribute->stagedAdjustment->toArray());
         self::assertSame(['update_version_tag'], $attribute->hiddenSharedOptions);
         self::assertSame(['srt'], $attribute->defaults['include_extensions']);
         self::assertFalse($attribute->defaults['skip_processed']);
@@ -206,6 +209,41 @@ final class CoverBurnedInSubtitlesTest extends TestCase
             [['role' => 'original_subtitle', 'filename' => 'Episode.en.srt', 'track' => null, 'original_path' => \App\Core\Utils\PathNormalizer::normalize($this->dir . '/Episode.en.srt'), 'track_info' => null]],
             $item->getItemDataValue('__trash_files'),
         );
+    }
+
+    /**
+     * At Always Wait the cover waits in Staged Files beside the subtitle under its own name, and no
+     * file changes: the row names the earlier cover the cover replaces as it is now, and the subtitle
+     * that goes to the trash with Keep Original Subtitle off, which only Accept moves.
+     */
+    public function testAlwaysWaitStagesTheCoverAndChangesNoFile(): void
+    {
+        $earlier = (new CoverAssWriter())->write([new CoverEvent(0, 1_000, 'earlier')], new CoverBoxStyle(bottomMargin: 40))->getValue();
+        file_put_contents($this->dir . '/Episode.en.ass', $earlier);
+        $stamp = \App\Core\Files\FileStamp::of($this->dir . '/Episode.en.ass');
+        $source = \App\Core\Files\FileStamp::of($this->dir . '/Episode.en.srt');
+
+        $outcome = $this->covered($this->task([CoverTaskOptions::KEEP_ORIGINAL => false], ['finished_output' => 'always-wait'])->processItem(new TaskRunFile($this->dir . '/Episode.en.srt')));
+
+        self::assertTrue($outcome->isStaged());
+        [$cover, $subtitle] = $outcome->stagedFiles;
+        self::assertSame([StagedFileRole::Beside, OutputKind::AddIndependent, $this->dir . '/Episode.en.ass', $stamp?->size, $stamp?->mtime], [$cover->role, $cover->kind, $cover->finalPath, $cover->sourceSize, $cover->sourceMtime]);
+        self::assertStringContainsString('[Events]', (string) file_get_contents($cover->tempPath));
+        self::assertSame([StagedFileRole::Archive, OutputKind::Trash, $this->dir . '/Episode.en.srt', $this->dir . '/trash/Episode.en.srt', $source?->size], [$subtitle->role, $subtitle->kind, $subtitle->tempPath, $subtitle->finalPath, $subtitle->sourceSize]);
+        self::assertSame($earlier, file_get_contents($this->dir . '/Episode.en.ass'));
+        self::assertSame(self::SOURCE, file_get_contents($this->dir . '/Episode.en.srt'));
+        self::assertFileDoesNotExist($this->dir . '/trash/Episode.en.srt');
+        self::assertSame('Covered 2 cues', $outcome->report?->summary);
+    }
+
+    /** A cover whose name is free waits with no file named, so Accept refuses a file that takes the name since. */
+    public function testAStagedCoverOfAFreeNameNamesNoFileThere(): void
+    {
+        $outcome = $this->covered($this->task(master: ['finished_output' => 'always-wait'])->processItem(new TaskRunFile($this->dir . '/Episode.en.srt')));
+
+        self::assertCount(1, $outcome->stagedFiles);
+        self::assertNull($outcome->stagedFiles[0]->sourceStamp());
+        self::assertFileDoesNotExist($this->dir . '/Episode.en.ass');
     }
 
     /** A subtitle the trash cannot take gets no cover, so a failed run leaves the folder as it was. */

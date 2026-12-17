@@ -95,7 +95,7 @@ class StagedOutputHolder
             }
             $bytes += $size;
             // The Changes panel compares this probe with the original's stored MediaInfo.
-            $files[] = in_array($file->role, [StagedFileRole::InPlace, StagedFileRole::JoinedSidecar, StagedFileRole::PartSidecar], true)
+            $files[] = in_array($file->role, [StagedFileRole::InPlace, StagedFileRole::Beside, StagedFileRole::JoinedSidecar, StagedFileRole::PartSidecar], true)
                 ? $file
                 : $file->withProbe($this->prober->probe($file->tempPath));
         }

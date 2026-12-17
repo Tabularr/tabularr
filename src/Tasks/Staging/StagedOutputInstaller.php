@@ -129,6 +129,10 @@ class StagedOutputInstaller
             )->withCategory(LogCategory::forClass(self::class));
         }
 
+        if (array_any($files, static fn(StagedFile $file): bool => $file->role === StagedFileRole::Beside)) {
+            return $this->installBeside($files, $original, $builder);
+        }
+
         $ahead = $this->copyJoinedPartsAhead($files);
         if ($ahead->isFailure()) {
             return $ahead;
@@ -179,6 +183,62 @@ class StagedOutputInstaller
         $this->removeEmptyOwnFolders($archives);
 
         return Result::successWithObject($builder->build());
+    }
+
+    /**
+     * Installs the files staged beside the original under names of their own, such as a cover
+     * script beside its subtitle, each over the file at its name, which goes to the trash, and then
+     * sends the original to its trash path when the row archives it. A name whose file changed
+     * since the output was staged, or that a file took since, refuses the whole install before
+     * anything moves.
+     *
+     * @param list<StagedFile> $files
+     * @return Result<ProcessOutcome>
+     */
+    private function installBeside(array $files, TaskRunFile $original, ProcessOutcomeBuilder $builder): Result
+    {
+        foreach ($files as $file) {
+            if ($file->role === StagedFileRole::Beside && !self::nameAsStaged($file)) {
+                return Result::logicFailure(
+                    'The output was not installed, and the original stays where it is. ' . basename($file->finalPath)
+                    . ' changed after the output was staged. Reject the output and run the task again.',
+                )->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+        foreach ($files as $file) {
+            if ($file->role !== StagedFileRole::Beside) {
+                continue;
+            }
+            $installed = $this->fileInstaller->installBeside($original, $file->tempPath, $file->finalPath)->log($this->resultHandler, __METHOD__);
+            if ($installed->isFailure()) {
+                return Result::fileSystemFailure('The output was not installed, and the original stays where it is. ' . ReaderMessage::of($installed))
+                    ->withCause($installed)->withCategory(LogCategory::forClass(self::class));
+            }
+            $builder->withOutput(new OutputFile($file->finalPath, $file->kind ?? OutputKind::AddIndependent));
+        }
+        foreach ($files as $file) {
+            if ($file->role !== StagedFileRole::Archive || !PathNormalizer::equalsOnDisk($file->tempPath, $original->getRealPath())) {
+                continue;
+            }
+            $trashed = $this->fileInstaller->trashOriginal($original, $file->finalPath)->log($this->resultHandler, __METHOD__);
+            if ($trashed->isFailure()) {
+                // The new file is in place either way, and the original stays where it is.
+                $builder->report(FileReport::summary('Installed')->withDetail(FileReportDetail::text('Not moved to the trash: ' . basename($file->tempPath))));
+                continue;
+            }
+            $builder->withOutput(new OutputFile($trashed->getValue(), OutputKind::Trash));
+        }
+
+        return Result::successWithObject($builder->build());
+    }
+
+    /** Whether the file at a beside entry's name is the one that was there when it was staged, or the name is still free. */
+    private static function nameAsStaged(StagedFile $file): bool
+    {
+        $recorded = $file->sourceStamp();
+        $now = FileStamp::of($file->finalPath);
+
+        return $recorded === null ? $now === null : $recorded->matches($now);
     }
 
     /**
@@ -554,6 +614,10 @@ class StagedOutputInstaller
     private static function changedSource(array $files): ?string
     {
         foreach ($files as $file) {
+            // A beside entry's stamp is the file at its name, which the install asks itself.
+            if ($file->role === StagedFileRole::Beside) {
+                continue;
+            }
             $recorded = $file->sourceStamp();
             if ($recorded === null) {
                 continue;
