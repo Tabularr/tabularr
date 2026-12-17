@@ -161,8 +161,37 @@ final class TaskJobRepositoryTest extends TestCase
             502 => 'run #45935',
             503 => 'between runs',
             504 => 'Library Scan (run #45901)',
-        ], $names->describe([501, 502, 503, 504]));
+        ], $names->describe([501 => 0, 502 => 0, 503 => 0, 504 => 0]));
         self::assertSame([], $names->describe([]));
+    }
+
+    /**
+     * On Windows the start of a worker reports no process ID, so a run's row names its worker only
+     * once the worker has started and recorded itself. Until then the worker is named by the run its
+     * command line names, while that run has not ended and no other worker holds it, rather than
+     * said to be between runs while it starts its first run.
+     */
+    public function testAStartingWorkerIsNamedByTheRunItsCommandLineNames(): void
+    {
+        $registry = new TaskRegistry();
+        $scanKey = TaskKeys::scan('scan');
+        $this->db->exec('DELETE FROM jobs');
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, worker_pid) VALUES
+            (46001, '" . $scanKey . "', 'starting', NULL),
+            (46002, '" . $scanKey . "', 'starting', 0),
+            (46003, '" . $scanKey . "', 'completed', NULL),
+            (46004, '" . $scanKey . "', 'running', 705),
+            (46005, '" . $scanKey . "', 'running', 706)");
+
+        $names = new \App\Tasks\Jobs\TaskWorkerRunNames($this->repo, $registry, new \App\Core\Utils\ResultHandler(self::createStub(LoggerInterface::class)));
+
+        self::assertSame([
+            701 => 'Library Scan (run #46001)',
+            702 => 'Library Scan (run #46002)',
+            703 => 'between runs',
+            704 => 'between runs',
+            706 => 'Library Scan (run #46005)',
+        ], $names->describe([701 => 46001, 702 => 46002, 703 => 46003, 704 => 46004, 706 => 46001]));
     }
 
     public function testNewerCompletedRunSharesTheTaskAndUnorderedScope(): void

@@ -361,6 +361,8 @@ final class AppMemoryProbe
     /**
      * The rows with each task worker's detail naming the run it holds now, which the run rows
      * say, because a worker that drains the queue has long left the run its command line names.
+     * That run, which {@see detailFor()} leaves as the worker's detail, names a worker whose row
+     * no run names yet, as on Windows while the worker starts.
      *
      * @param list<ProcessMemory> $processes
      * @return list<ProcessMemory>
@@ -370,7 +372,7 @@ final class AppMemoryProbe
         $workers = [];
         foreach ($processes as $process) {
             if ($process->role === ProcessRole::TaskWorker) {
-                $workers[] = $process->pid;
+                $workers[$process->pid] = ctype_digit($process->detail) ? (int) $process->detail : 0;
             }
         }
         if ($workers === []) {
@@ -388,7 +390,8 @@ final class AppMemoryProbe
 
     /**
      * Labels a scan lane with its connection type's name and other processes with their
-     * argument. A task worker's detail is the run it holds, which {@see withWorkerRuns()} reads.
+     * argument. A task worker's detail is the number of the run its command line names, which
+     * {@see withWorkerRuns()} reads and replaces with the run the worker holds.
      */
     private function detailFor(string $script, string $cmdline, string $binDir): string
     {
@@ -398,7 +401,7 @@ final class AppMemoryProbe
         }
 
         return match (ProcessRole::fromScript($script)) {
-            ProcessRole::TaskWorker => '',
+            ProcessRole::TaskWorker => ctype_digit($argument) ? $argument : '',
             ProcessRole::ScanLane => ConnectionTypes::find($argument)?->laneName() ?? $argument,
             default => $argument,
         };

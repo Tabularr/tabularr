@@ -22,20 +22,31 @@ final readonly class TaskWorkerRunNames implements TaskWorkerRuns
     ) {}
 
     #[\Override]
-    public function describe(array $pids): array
+    public function describe(array $workers): array
     {
-        if ($pids === []) {
+        if ($workers === []) {
             return [];
         }
-        $runs = $this->taskJobRepository->liveRunsByWorker()->log($this->resultHandler, __METHOD__);
+        $runs = $this->taskJobRepository->liveRuns()->log($this->resultHandler, __METHOD__);
         if ($runs->isFailure()) {
             return [];
         }
-        $byWorker = $runs->getValue();
+        // A worker holds one such run at a time, and when two rows name one process ID the newer
+        // run wins, because an older row's process ID can only be one the system has given out
+        // again. A run whose row names no worker yet is held by the worker its command line names.
+        $byWorker = [];
+        $unrecorded = [];
+        foreach ($runs->getValue() as $run) {
+            if ($run['workerPid'] > 0) {
+                $byWorker[$run['workerPid']] = $run;
+            } else {
+                $unrecorded[$run['id']] = $run;
+            }
+        }
 
         $descriptions = [];
-        foreach ($pids as $pid) {
-            $run = $byWorker[$pid] ?? null;
+        foreach ($workers as $pid => $commandLineRun) {
+            $run = $byWorker[$pid] ?? $unrecorded[$commandLineRun] ?? null;
             if ($run === null) {
                 $descriptions[$pid] = 'between runs';
                 continue;
