@@ -58,6 +58,10 @@ CHANNEL="$(constant CHANNEL)"
 REPOSITORY="$(constant REPOSITORY_URL)"
 [ -n "$CHANNEL" ] && RELEASE="$RELEASE-$CHANNEL"
 
+# A pin that waits for GitHub's macOS build names no file, and says why, so the fetch asks nobody.
+PENDING="$(pin_field pending)"
+VERSION="$(sed -n 's/^ *"version": "\([^"]*\)",$/\1/p' "$ROOT/deploy/frankenphp.json" | head -n 1)"
+[ -z "$PENDING" ] || die "deploy/frankenphp.json pins no macOS runtime for FrankenPHP $VERSION yet. $PENDING"
 [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ && "$NAME" =~ ^[A-Za-z0-9._-]+$ ]] || die "deploy/frankenphp.json pins no macOS runtime"
 [ -n "$ASSET" ] && [ -n "$UPSTREAM" ] || die "deploy/frankenphp.json names no FrankenPHP release"
 [ -n "$RELEASE" ] && [ -n "$REPOSITORY" ] || die "src/Core/AppVersion.php names no release"
