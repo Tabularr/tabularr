@@ -348,10 +348,12 @@ class Task
         public readonly ReportUnit         $reportUnit = ReportUnit::File,
         // stagedAdjustment: the adjustment the task's output offers while it waits in Staged
         // Files, as a kind with parameters and no code of its own, such as the Timeline of a
-        // split's cuts. Every task that declares stagesOutput declares one, None included, and
-        // StagedAdjustmentDeclarationTest fails a task that leaves it out, so no task builds an
-        // adjustment of its own beside the shared kinds. See docs/TASK_ENGINE.md
-        // "Adjusting a staged output".
-        public readonly ?StagedAdjustment  $stagedAdjustment = null,
+        // split's cuts, or a list of adjustments of different kinds, one button each, as Join
+        // Video Parts offers Choose Parts and Trim at the Joins. Every task that declares
+        // stagesOutput declares one, None included, and StagedAdjustmentDeclarationTest fails a
+        // task that leaves it out, so no task builds an adjustment of its own beside the shared
+        // kinds. See docs/TASK_ENGINE.md "Adjusting a staged output".
+        /** @var StagedAdjustment|list<StagedAdjustment>|null */
+        public readonly StagedAdjustment|array|null $stagedAdjustment = null,
     ) {}
 }

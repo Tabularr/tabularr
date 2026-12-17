@@ -72,8 +72,8 @@ class EditorAdjustment
             return self::refusal(PathNormalizer::baseName($row->sourcePath) . ' is being installed now, so it cannot be adjusted.');
         }
         $definition = $this->taskRegistry->get($row->taskKey);
-        $declared = $definition?->stagedAdjustment();
-        if ($definition === null || $declared === null || $declared->kind !== StagedAdjustmentKind::OpenEditor) {
+        $declared = $definition?->stagedAdjustmentOf(StagedAdjustmentKind::OpenEditor);
+        if ($definition === null || $declared === null) {
             return self::refusal(($definition?->getLabel() ?? 'This task') . ' opens no editor on its staged output.');
         }
         $job = $this->taskJobRepository->getById($row->jobId)->log($this->resultHandler, __METHOD__);
@@ -105,7 +105,7 @@ class EditorAdjustment
             'plan_entry' => [],
             'notice' => '',
         ];
-        if ($declared->text('editor') === 'edit-tracks') {
+        if ($declared->text('editor') === 'track-editor') {
             return $this->tracksOpening($opening, $row, $job->getValue());
         }
         // A subtitle file opens in its folder, checked by its own ID, as the file menu opens it.

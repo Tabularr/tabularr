@@ -20,6 +20,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -104,9 +105,16 @@ use App\Tasks\Staging\StagedOutputInstaller;
     leavesDiscTreesWhole : true,
     requiredTools        : [ExternalTool::MkvMerge, ExternalTool::MkvExtract, ExternalTool::MkvPropEdit, ExternalTool::Ffprobe, ExternalTool::MediaInfo],
     stagesOutput         : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::ChooseItems, [
-        'label' => 'Choose Parts', 'item' => 'part', 'items' => 'parts', 'orders' => true,
-    ]),
+    // Choose Parts chooses and orders the parts, and Trim at the Joins cuts a stretch out of the
+    // joined file, such as a recap or credits repeated where one part meets the next.
+    stagedAdjustment: [
+        new StagedAdjustment(StagedAdjustmentKind::ChooseItems, [
+            'label' => 'Choose Parts', 'item' => 'part', 'items' => 'parts', 'orders' => true,
+        ]),
+        new StagedAdjustment(StagedAdjustmentKind::Timeline, [
+            'label' => 'Trim at the Joins', 'mark' => 'mark', 'marks' => 'marks', 'adds' => true, 'keyframes' => true, 'removes' => true,
+        ]),
+    ],
     planClass            : ChosenItemsPlan::class,
     notice               : [
         'message' => 'A join waits in Staged Files for review, whatever Finished Output says, when mkvmerge warned about it, when it left out an audio or subtitle track, or when its parts differ in an audio or subtitle language.',
@@ -391,6 +399,17 @@ class JoinVideoParts extends AbstractBatchProcessor
             return Result::commandFailure('Could not join the parts')->withCause($joinedResult);
         }
         $joined = $joinedResult->getValue();
+        // Trim at the Joins cuts the stretches a person marked out of the joined file, and the
+        // joined subtitles are cut at the same times below.
+        $trims = $chosen instanceof ChosenItemsEntry ? $chosen->trimsMs : [];
+        if ($trims !== []) {
+            $trimmed = $this->partJoiner->trim($joined, $parts, $trims)->log($this->resultHandler, __METHOD__);
+            if ($trimmed->isFailure()) {
+                $this->partJoiner->discard($joined->tempPath);
+                return Result::commandFailure('Could not cut the marked stretches out of the joined file')->withCause($trimmed);
+            }
+            $joined = $trimmed->getValue();
+        }
 
         $filesResult = $this->stagedFilesFor($joined, $plannedResult->getValue()->requestedPath, $parts, $subtitles, $subtitlePaths, $texts, $before);
         if ($filesResult->isFailure()) {
@@ -406,7 +425,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         }
 
         $report = $this->joinedReport($joined, $parts, $installedPath, array_values($subtitlePaths), $labels)
-            ->withAdjustment(self::partsAdjustment($paths, $leftOut, $joined));
+            ->withAdjustment(self::partsAdjustment($paths, $leftOut, $joined) + ['also' => [self::trimTimeline($joined, $trims)]]);
         $reasons = [...$languageReason === '' ? [] : [$languageReason], ...$joined->warnings === [] ? [] : ['mkvmerge warned: ' . implode(' ', $joined->warnings)], ...$joined->leftOut === '' ? [] : [$joined->leftOut]];
         if ($reasons !== []) {
             $reason = implode(' ', $reasons);
@@ -475,14 +494,14 @@ class JoinVideoParts extends AbstractBatchProcessor
     {
         $files = [];
         foreach ($texts as $suffix => $partTexts) {
-            $temp = $this->joinedSubtitle($partTexts, $joined->starts, $suffix, $parts[0]);
+            $temp = $this->joinedSubtitle($partTexts, $joined, $suffix, $parts[0]);
             if ($temp->isFailure()) {
                 $this->discard($files);
                 return $temp;
             }
             $files[] = new StagedFile($temp->getValue(), $subtitlePaths[$suffix] ?? '', StagedFileRole::JoinedSidecar, OutputKind::Add);
         }
-        $files[] = new StagedFile($joined->tempPath, $requestedPath, StagedFileRole::Joined, lengthSeconds: $joined->durationSeconds);
+        $files[] = new StagedFile($joined->tempPath, $requestedPath, StagedFileRole::Joined, lengthSeconds: $joined->outputSeconds());
 
         foreach ([...array_slice($parts, 1), ...$subtitles->paths()] as $path) {
             $archive = $this->trashPaths->getTrashFile($path, TrashFolder::of(self::class))->log($this->resultHandler, __METHOD__);
@@ -523,16 +542,19 @@ class JoinVideoParts extends AbstractBatchProcessor
     }
 
     /**
-     * Writes one joined subtitle to a temp file and returns its path.
+     * Writes one joined subtitle to a temp file and returns its path. A join that Trim at the Joins
+     * cut stretches out of cuts the same stretches out of the subtitle.
      *
      * @param list<string> $texts
-     * @param list<float> $starts
      * @return Result<string>
      */
-    private function joinedSubtitle(array $texts, array $starts, string $suffix, string $firstPart): Result
+    private function joinedSubtitle(array $texts, JoinedParts $joined, string $suffix, string $firstPart): Result
     {
         $extension = pathinfo($suffix, PATHINFO_EXTENSION);
-        $text = $this->subtitleJoiner->join($texts, $starts, $extension, basename($firstPart) . $suffix)->log($this->resultHandler, __METHOD__);
+        $text = $this->subtitleJoiner->join($texts, $joined->starts, $extension, basename($firstPart) . $suffix)->log($this->resultHandler, __METHOD__);
+        if ($text->isSuccess() && $joined->kept !== []) {
+            $text = $this->subtitleJoiner->trimmed($text->getValue(), $joined->kept, $extension, basename($firstPart) . $suffix)->log($this->resultHandler, __METHOD__);
+        }
         if ($text->isFailure()) {
             return Result::parsingFailure('Could not join the subtitles')->withCause($text);
         }
@@ -659,12 +681,25 @@ class JoinVideoParts extends AbstractBatchProcessor
             ];
         }
 
-        return self::withCommonDetails(
-            FileReport::summary('Joined ' . CountFormatter::withNoun(count($parts), 'part', 'parts') . ' into ' . basename($installedPath))
-                ->withDetail(FileReportDetail::tags('Parts', $items, FileReportTagTone::Added)),
-            $subtitles,
-            $labels,
-        );
+        $report = FileReport::summary('Joined ' . CountFormatter::withNoun(count($parts), 'part', 'parts') . ' into ' . basename($installedPath))
+            ->withDetail(FileReportDetail::tags('Parts', $items, FileReportTagTone::Added));
+        // The stretches cut out lie between the stretches kept.
+        $cut = [];
+        $at = 0.0;
+        foreach ($joined->kept as [$from, $to]) {
+            if ($from - $at > 0.0005) {
+                $cut[] = DurationFormatter::position($at) . ' to ' . DurationFormatter::position($from);
+            }
+            $at = $to;
+        }
+        if ($joined->kept !== [] && $joined->durationSeconds - $at > 0.0005) {
+            $cut[] = DurationFormatter::position($at) . ' to ' . DurationFormatter::position($joined->durationSeconds);
+        }
+        if ($cut !== []) {
+            $report = $report->withDetail(FileReportDetail::text('Trim at the Joins cut out ' . ListWords::joined($cut) . ' of the parts joined whole.'));
+        }
+
+        return self::withCommonDetails($report, $subtitles, $labels);
     }
 
     /**
@@ -746,6 +781,35 @@ class JoinVideoParts extends AbstractBatchProcessor
         }
 
         return ['kind' => StagedAdjustmentKind::ChooseItems->value, 'items' => $items];
+    }
+
+    /**
+     * What Trim at the Joins opens on: the joined file's timeline, the output's own, with a mark
+     * where each later part starts, the stretches of the parts joined whole the output keeps, and
+     * the stretches already cut out, which a trim on this output keeps cut out.
+     *
+     * @param list<array{int, int}> $trims
+     * @return array<string, mixed>
+     */
+    private static function trimTimeline(JoinedParts $joined, array $trims): array
+    {
+        $joins = [];
+        foreach (array_slice($joined->starts, 1) as $start) {
+            $joins[] = round($joined->outputTime($start), 3);
+        }
+
+        return [
+            'kind' => StagedAdjustmentKind::Timeline->value,
+            'duration' => round($joined->outputSeconds(), 3),
+            'joins' => array_values(array_unique($joins, SORT_REGULAR)),
+            'kept' => $joined->kept,
+            'trims' => $trims,
+            'cuts' => [],
+            'expected' => [],
+            'windows' => [],
+            'blacks' => [],
+            'chapters' => [],
+        ];
     }
 
     /**

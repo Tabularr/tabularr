@@ -22,6 +22,7 @@ use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\User\Convert\ConvertToMkv;
+use App\Tasks\User\Manage\JoinVideoParts;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
@@ -145,6 +146,73 @@ final class TimelineAdjustmentTest extends TestCase
         self::assertFalse(self::assertSucceeded($this->adjustment(null, latestSkipped: true)->offeredFor(0)));
     }
 
+    /** A join carries its parts for Choose Parts and its timeline for Trim at the Joins, the joined file's with a mark at each join. */
+    private const array JOIN_ADJUSTMENT = [
+        'kind' => 'choose-items',
+        'items' => [
+            ['id' => 'part:1', 'label' => 'Part 1', 'detail' => '', 'kept' => true, 'fixed' => true],
+            ['id' => 'part:3', 'label' => 'Part 3', 'detail' => '', 'kept' => true, 'fixed' => false],
+            ['id' => 'part:2', 'label' => 'Part 2', 'detail' => '', 'kept' => true, 'fixed' => false],
+        ],
+        'also' => [[
+            'kind' => 'timeline', 'duration' => 1800.0, 'joins' => [600.0, 1200.0], 'kept' => [[0.0, 300.0], [320.0, 1820.0]], 'trims' => [[300000, 320000]],
+            'cuts' => [], 'expected' => [], 'windows' => [], 'blacks' => [], 'chapters' => [],
+        ]],
+    ];
+
+    /**
+     * Trim at the Joins opens on the joined file, the output that waits, with a mark at each join and
+     * no mark set, so it picks no stretch for the person, and plays and reads keyframes from the
+     * joined file.
+     */
+    public function testTrimAtTheJoinsOpensOnTheJoinedFileWithItsJoins(): void
+    {
+        $dialog = self::assertSucceeded($this->adjustment($this->joinRow())->forStaged(5));
+
+        self::assertSame('Trim at the Joins', $dialog['title']);
+        self::assertTrue($dialog['removes']);
+        self::assertSame([600.0, 1200.0], $dialog['joins']);
+        self::assertSame([], $dialog['cuts']);
+        self::assertSame(1800.0, $dialog['duration']);
+        self::assertSame(['file_id' => 0, 'staged_id' => 5, 'index' => 0, 'ext' => 'mkv'], $dialog['play']);
+    }
+
+    /**
+     * Apply runs the join again with its parts as the output has them and each stretch to cut out in
+     * the time of the parts joined whole, so a stretch marked on an output that already lost one is
+     * moved past it, and the earlier one stays cut out.
+     */
+    public function testApplyRunsTheJoinAgainWithItsPartsAndEveryStretchToCutOut(): void
+    {
+        self::assertSucceeded($this->adjustment($this->joinRow())->applyStaged(5, [], [], TimelineAdjustment::THEN_WAIT, [[590000, 610000]]));
+
+        [$ids, $options, $plan] = $this->reruns[0];
+        self::assertSame([5], $ids);
+        self::assertSame(['finished_output' => 'always-wait'], $options);
+        self::assertSame([['id' => 'part:1', 'kept' => true], ['id' => 'part:3', 'kept' => true], ['id' => 'part:2', 'kept' => true]], self::at($plan, 'entries', 0, 'items'));
+        self::assertSame([[300000, 320000], [610000, 630000]], self::at($plan, 'entries', 0, 'trims_ms'));
+    }
+
+    /** @return iterable<string, array{list<array{int, int}>, string}> */
+    public static function refusedTrims(): iterable
+    {
+        yield 'no stretch' => [[], 'Mark a stretch to cut out, so Join Video Parts has something to trim.'];
+        yield 'a stretch under a second' => [[[600000, 600500]], 'A stretch to cut out is at least a second long, and the one at 10:00.00 is shorter.'];
+        yield 'the whole file' => [[[0, 1800000]], 'Keep some of the joined file, because cutting out all of it leaves nothing.'];
+        yield 'past the end' => [[[1700000, 1900000]], 'A stretch to cut out ends within the joined file, which is 30:00 long.'];
+    }
+
+    /** @param list<array{int, int}> $trims */
+    #[\PHPUnit\Framework\Attributes\DataProvider('refusedTrims')]
+    public function testATrimThatCutsNothingOrEverythingIsRefused(array $trims, string $message): void
+    {
+        $result = $this->adjustment($this->joinRow())->applyStaged(5, [], [], TimelineAdjustment::THEN_WAIT, $trims);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame($message, $result->getMessage());
+        self::assertSame([], $this->reruns);
+    }
+
     public function testATaskWithoutATimelineIsRefused(): void
     {
         $row = new StagedOutput(4, 3, TaskKeys::of(ConvertToMkv::class), 40, '/tv/a.mp4', 8, 1, [], 4, '2026-12-01 10:00:00', FileReport::summary('Converted')->withAdjustment(self::TIMELINE));
@@ -164,6 +232,16 @@ final class TimelineAdjustmentTest extends TestCase
             new StagedFile('/tv/Show/.tmp/a.mkv', '/tv/Show/Show S01E01.mkv', StagedFileRole::Part),
             new StagedFile($source, '/trash/Show S01E01-E02.mkv', StagedFileRole::Archive),
         ], 4, '2026-12-01 10:00:00', FileReport::summary('Split into 2 parts')->withAdjustment($timeline));
+    }
+
+    private function joinRow(): StagedOutput
+    {
+        $source = '/movies/Film (2020)/Film (2020) pt1.mkv';
+
+        return new StagedOutput(5, 3, TaskKeys::of(JoinVideoParts::class), 40, $source, 8, 1, [
+            new StagedFile('/movies/Film (2020)/.tmp/joined.mkv', '/movies/Film (2020)/Film (2020).mkv', StagedFileRole::Joined),
+            new StagedFile('/movies/Film (2020)/Film (2020) pt2.mkv', '/trash/Film (2020) pt2.mkv', StagedFileRole::Archive),
+        ], 4, '2026-12-01 10:00:00', FileReport::summary('Joined 3 parts')->withAdjustment(self::JOIN_ADJUSTMENT));
     }
 
     /** @param array<string, mixed> $skipTimeline */

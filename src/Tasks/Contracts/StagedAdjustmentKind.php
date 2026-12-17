@@ -29,7 +29,7 @@ enum StagedAdjustmentKind: string
     case None = 'none';
 
     /** The editors an Open Editor declaration may name. */
-    public const array EDITORS = ['edit-subtitles', 'edit-tracks'];
+    public const array EDITORS = ['edit-subtitles', 'track-editor'];
 
     /** The steps of Edit Subtitles an Open Editor declaration may open on. */
     public const array STEPS = ['clean', 'fix', 'sync', 'edit', 'cover'];
@@ -44,9 +44,11 @@ enum StagedAdjustmentKind: string
     {
         return match ($this) {
             // label names the button and the dialog, mark and marks name one marker and several,
-            // adds says whether a person adds and removes markers, and keyframes says whether
-            // each marker lands on the first keyframe at or after it, as a stream copy cuts.
-            self::Timeline => ['label' => true, 'mark' => true, 'marks' => true, 'adds' => true, 'keyframes' => true],
+            // adds says whether a person adds and removes markers, keyframes says whether each
+            // marker lands on the first keyframe at or after it, as a stream copy cuts, and
+            // removes says that the markers bound stretches of the output to cut out, as a
+            // join's trims, rather than places to cut the original into parts, as a split's.
+            self::Timeline => ['label' => true, 'mark' => true, 'marks' => true, 'adds' => true, 'keyframes' => true, 'removes' => false],
             // label names the button and the dialog, item and items name one of what is chosen
             // and several, and orders says whether a person also puts the items in another order.
             self::ChooseItems => ['label' => true, 'item' => true, 'items' => true, 'orders' => true],

@@ -105,6 +105,23 @@ final class JoinedChapters
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Chapters>\n<EditionEntry>\n" . $atoms . "</EditionEntry>\n</Chapters>\n";
     }
 
+    /**
+     * The chapter XML `$xml` of a joined file with every chapter time moved by `$moved`, which takes
+     * a time in seconds of the file before a trim and gives where it is after, as
+     * {@see JoinedParts::outputTime()} does. Every edition and nested chapter moves.
+     *
+     * @param \Closure(float): float $moved
+     */
+    public static function moved(string $xml, \Closure $moved): string
+    {
+        return (string) preg_replace_callback(
+            '~<(ChapterTimeStart|ChapterTimeEnd)>([^<]*)</\1>~',
+            static fn(array $match): string => '<' . $match[1] . '>'
+                . self::time((int) round($moved(self::nanoseconds($match[2]) / self::NANOSECONDS) * self::NANOSECONDS)) . '</' . $match[1] . '>',
+            $xml,
+        );
+    }
+
     private static function atom(int $start, string $title, string $language): string
     {
         return '<ChapterAtom><ChapterTimeStart>' . self::time($start) . '</ChapterTimeStart><ChapterDisplay><ChapterString>'

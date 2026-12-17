@@ -209,6 +209,11 @@ final readonly class ScriptTaskDeclaration
     /** Whether the value fits the parameter's declared type, so constructing the attribute cannot fail. */
     private static function matches(\ReflectionParameter $parameter, mixed $value): bool
     {
+        // The one argument of more than one type: an adjustment, a list of adjustments, or none.
+        if ($parameter->getName() === 'stagedAdjustment') {
+            return $value === null || $value instanceof StagedAdjustment
+                || (is_array($value) && array_is_list($value) && array_all($value, static fn(mixed $adjustment): bool => $adjustment instanceof StagedAdjustment));
+        }
         $type = $parameter->getType();
         if (!$type instanceof ReflectionNamedType) {
             return false;

@@ -78,6 +78,12 @@ final class JoinVideoPartsTest extends TestCase
     /** @var list<list<StagedFile>> */
     private array $installs = [];
 
+    /** The plan the run reads, as Choose Parts or Trim at the Joins sends it, or null for none. */
+    private ?\App\Tasks\Plans\ChosenItemsEntry $planned = null;
+
+    /** @var list<list<array{int, int}>> The stretches each trim was asked to cut out. */
+    private array $trims = [];
+
     protected function setUp(): void
     {
         $this->folder = $this->createTemporaryDirectory('join-parts') . '/Movie (1999)';
@@ -194,6 +200,28 @@ final class JoinVideoPartsTest extends TestCase
             ['Movie (1999) - cd2.avi', 'Movie (1999) - cd1.en.srt', 'Movie (1999) - cd2.en.srt', 'Movie (1999) - cd1.avi'],
             array_map(static fn(StagedFile $file): string => basename($file->tempPath), array_slice($outcome->stagedFiles, 2)),
         );
+    }
+
+    /**
+     * Trim at the Joins cuts the marked stretch out of the joined file and out of its subtitles at
+     * the times the trim kept, and the report says what it cut out and carries the trimmed file's
+     * timeline with the join where part 2 now starts, so a second trim opens on the output.
+     */
+    public function testTrimAtTheJoinsCutsTheMarkedStretchOutOfTheFileAndItsSubtitles(): void
+    {
+        file_put_contents($this->path('Movie (1999) - cd1.en.srt'), "1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:05,500 --> 00:00:06,500\nRecap\n");
+        file_put_contents($this->path('Movie (1999) - cd2.en.srt'), "1\n00:00:01,000 --> 00:00:02,000\nTwo\n");
+        $this->planned = new \App\Tasks\Plans\ChosenItemsEntry(40, $this->path('Movie (1999) - cd1.avi'), [['id' => 'part:1', 'kept' => true], ['id' => 'part:2', 'kept' => true]], [[5000, 7000]]);
+
+        $outcome = $this->outcome(autoAccept: false);
+
+        self::assertSame([[[5000, 7000]]], $this->trims);
+        [$subtitle, $joined] = $outcome->stagedFiles;
+        self::assertSame([$this->folder . '/.tmp/trimmed.mkv', 16.05], [$joined->tempPath, $joined->lengthSeconds]);
+        self::assertSame("1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:09,026 --> 00:00:10,026\nTwo\n", file_get_contents($subtitle->tempPath));
+        self::assertContains('Trim at the Joins cut out 0:05 to 0:07 of the parts joined whole.', array_column($outcome->report->details ?? [], 'text'));
+        $timeline = $outcome->report?->adjustmentOf('timeline') ?? [];
+        self::assertSame([16.05, [8.026], [[0.0, 5.0], [7.0, 18.05]], [[5000, 7000]]], [$timeline['duration'] ?? null, $timeline['joins'] ?? null, $timeline['kept'] ?? null, $timeline['trims'] ?? null]);
     }
 
     /** The claim on part 1 holds the later part and every part's subtitles, which the join sends to the trash. */
@@ -552,8 +580,18 @@ final class JoinVideoPartsTest extends TestCase
             new LanguageUtils(),
             self::createStub(StagedOutputHolder::class),
             $this->preparer(),
-            new \App\Tasks\Plans\TaskPlanRegistry(),
+            $this->plans(),
         );
+    }
+
+    private function plans(): \App\Tasks\Plans\TaskPlanRegistry
+    {
+        $plans = new \App\Tasks\Plans\TaskPlanRegistry();
+        if ($this->planned !== null) {
+            $plans->initialize(new \stdClass(), [$this->planned->path => $this->planned]);
+        }
+
+        return $plans;
     }
 
     /** A preparer that adds nothing, so the install gets the files the join staged. */
@@ -584,6 +622,14 @@ final class JoinVideoPartsTest extends TestCase
         });
         $joiner->method('discard')->willReturnCallback(static function (string $temp): void {
             @unlink($temp);
+        });
+        $joiner->method('trim')->willReturnCallback(function (JoinedParts $joined, array $parts, array $trims): Result {
+            /** @var list<array{int, int}> $trims */
+            $this->trims[] = $trims;
+            $temp = $this->folder . '/.tmp/trimmed.mkv';
+            file_put_contents($temp, 'trimmed');
+
+            return Result::successWithObject($joined->trimmedTo($temp, [[0.0, 5.0], [7.0, 18.05]], 16.05));
         });
 
         return $joiner;

@@ -9,14 +9,22 @@ namespace App\Tasks\Plans;
  * output: each item by the ID the task gave it in its report, in the order the person left them,
  * and whether it is kept. The task reads the IDs it wrote itself, such as `stream:3` for a track,
  * and an ID it does not know changes nothing.
+ *
+ * `trimsMs` holds the stretches a person marked in Trim at the Joins, each a start and an end in
+ * milliseconds of the items joined whole, in order and apart, which Join Video Parts cuts out of
+ * the joined file. It is empty for every other run.
  */
 final readonly class ChosenItemsEntry implements PlanEntryInterface
 {
-    /** @param list<array{id: string, kept: bool}> $items */
+    /**
+     * @param list<array{id: string, kept: bool}> $items
+     * @param list<array{int, int}> $trimsMs
+     */
     public function __construct(
         public int    $mediaFileId,
         public string $path,
         public array  $items,
+        public array  $trimsMs = [],
     ) {}
 
     #[\Override]

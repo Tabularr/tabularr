@@ -485,7 +485,7 @@ function openAdjustment(element) {
     const kind = String(element.dataset.kind || "");
     if (kind === "open-editor" && element.dataset.editor === "edit-subtitles") {
         void import("app/context-menus").then((menus) => menus.loadCtxDialog("/partials/subtitles", new URLSearchParams({staged_id: id})));
-    } else if (kind === "open-editor" && element.dataset.editor === "edit-tracks") {
+    } else if (kind === "open-editor" && element.dataset.editor === "track-editor") {
         void import("app/context-menus").then((menus) => menus.loadCtxDialog("/partials/ctx-dialog/edit-tracks", new URLSearchParams({staged_id: id})));
     } else if (kind === "choose-items") {
         void import("app/choose-items").then((choose) => choose.openStagedItems(id, element, String(element.dataset.focusItem || "")));

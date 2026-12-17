@@ -60,7 +60,7 @@ final class CleanSubtitleFilesStagingTest extends TestCase
 
         self::assertNotNull($definition);
         self::assertTrue($definition->stagesOutput());
-        self::assertSame(['kind' => 'open-editor', 'parameters' => ['label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'clean']], $definition->stagedAdjustment()?->toArray());
+        self::assertSame(['kind' => 'open-editor', 'parameters' => ['label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'clean']], $definition->stagedAdjustmentOf(\App\Tasks\Contracts\StagedAdjustmentKind::OpenEditor)?->toArray());
     }
 
     public function testAlwaysWaitHoldsACleanedCopyAndLeavesTheFile(): void

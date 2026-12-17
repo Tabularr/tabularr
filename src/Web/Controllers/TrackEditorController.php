@@ -119,7 +119,7 @@ final class TrackEditorController
                 return $this->dialogError(ReaderMessage::of($opening));
             }
             $staged = $opening->getValue();
-            if ($staged['editor'] !== 'edit-tracks') {
+            if ($staged['editor'] !== 'track-editor') {
                 return $this->dialogError('This output opens in Edit Subtitles, not Edit Tracks.');
             }
             $fileIds = $staged['video_ids'];

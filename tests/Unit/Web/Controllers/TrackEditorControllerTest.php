@@ -296,7 +296,7 @@ final class TrackEditorControllerTest extends TestCase
     {
         $entry = ['media_file_id' => 1, 'tracks' => []];
         $this->editorAdjustment->method('forStaged')->willReturn(Result::successWithArray([
-            'staged_id' => 7, 'editor' => 'edit-tracks', 'step' => '', 'video_ids' => [1], 'folder' => '', 'opened_ids' => [], 'opened_keys' => [],
+            'staged_id' => 7, 'editor' => 'track-editor', 'step' => '', 'video_ids' => [1], 'folder' => '', 'opened_ids' => [], 'opened_keys' => [],
             'options' => [], 'preset_ids' => [5], 'plan_entry' => $entry, 'notice' => '',
         ]));
         $rendered = [];

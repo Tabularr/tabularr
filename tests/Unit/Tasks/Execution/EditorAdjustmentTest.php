@@ -73,7 +73,7 @@ final class EditorAdjustmentTest extends TestCase
             ['ids' => [5, 7], 'unmatched' => 1],
         )->forStaged(4));
 
-        self::assertSame('edit-tracks', $opening['editor']);
+        self::assertSame('track-editor', $opening['editor']);
         self::assertSame([40], $opening['video_ids']);
         self::assertSame([5, 7], $opening['preset_ids']);
         self::assertSame($entry, $opening['plan_entry']);
