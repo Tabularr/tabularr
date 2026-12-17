@@ -76,5 +76,5 @@ An episode's NFO file says which season and episode it describes. When the video
 A run that covers no library path set to read NFO files ends at once, and so does one that finds none.
 
 ```text title="The closing line"
-Completed: no NFO file was found in a library path that reads them.
+No NFO file was found in a library path that reads them.
 ```

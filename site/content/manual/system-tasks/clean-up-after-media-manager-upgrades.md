@@ -60,9 +60,9 @@ Nothing overrides it.
 
 ## Pitfalls and quirks
 
-### The closing line counts only what moved
+### The results count only what moved
 
-It reads "Clean Up After Media Manager Upgrades moved 0 replaced files to the trash." when every file was left in place. The run's file list gives the reason for each.
+They read "No changes needed" when every file was left in place. The run's file list gives the reason for each.
 
 ## Examples
 

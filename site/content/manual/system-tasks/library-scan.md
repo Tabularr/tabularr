@@ -234,18 +234,18 @@ Plex, Jellyfin, and Emby hand over a library's items in pages, so an item the se
 
 ## Examples
 
-On a library of four files. Each line is the run's closing line in the task monitor.
+On a library of four files. *Results* is what the {page:Tasks} shows under the run's bar and the closing line is what it shows under the task's name.
 
-| What the run found | Closing line |
-|---|---|
-| A first scan | Completed: 4 checked, 4 changed of 4. |
-| Nothing new | Completed: 4 checked of 4. |
-| One new file and one renamed file | Completed: 5 checked, 2 changed of 5. |
-| A folder named in the run that is gone, with indexed files under it | Completed, but 1 scanned folder is no longer on disk: `/lib/Series/Gone`. The files indexed under it were marked missing rather than left behind. Identity and history are kept, so putting it back restores them on the next scan. |
-| A folder named in the run that is gone, with its library path also gone | Completed: Nothing to scan. None of these paths could be opened: `/lib/Series/Gone`: The folder does not exist. The deepest part of that path that does exist is `/lib`, so everything below that is missing. That is usually a drive or network share that is not mounted here. No files were indexed and nothing was removed from the library. |
-| *Include All Libraries* with no library set up | Failed: Nothing to scan. No library folder is set up for this scan, so no file was indexed and nothing was removed. Add a library in *Settings → Libraries*, then scan again. |
-| A run of one library, which has been removed | Failed: Nothing to scan. The library this scan covers has been removed, so no file was indexed. Make what starts the scan name a library in *Settings → Libraries*, then scan again. |
-| A library path named in the run that cannot be opened | Failed: Nothing to scan. None of these paths could be opened, followed by the path and why. No files were indexed and nothing was removed from the library. |
+| What the run found | Results | Closing line |
+|---|---|---|
+| A first scan | 4 files changed | None |
+| Nothing new | 4 files checked; No changes needed | None |
+| One new file and one renamed file | 2 of 5 files changed | None |
+| A folder named in the run that is gone, with indexed files under it | The files it marked missing, as changed | 1 scanned folder is no longer on disk: `/lib/Series/Gone`. The files indexed under it were marked missing rather than left behind. Identity and history are kept, so putting it back restores them on the next scan. |
+| A folder named in the run that is gone, with its library path also gone | Completed | Nothing to scan. None of these paths could be opened: `/lib/Series/Gone`: The folder does not exist. The deepest part of that path that does exist is `/lib`, so everything below that is missing. That is usually a drive or network share that is not mounted here. No files were indexed and nothing was removed from the library. |
+| *Include All Libraries* with no library set up | Failed | Nothing to scan. No library folder is set up for this scan, so no file was indexed and nothing was removed. Add a library in *Settings → Libraries*, then scan again. |
+| A run of one library, which has been removed | Failed | Nothing to scan. The library this scan covers has been removed, so no file was indexed. Make what starts the scan name a library in *Settings → Libraries*, then scan again. |
+| A library path named in the run that cannot be opened | Failed | Nothing to scan. None of these paths could be opened, followed by the path and why. No files were indexed and nothing was removed from the library. |
 
 A folder named in the run that is gone but held no indexed file, as the old folder of a title the library already followed to its new folder, is not named in the closing line, because no file was marked missing there.
 

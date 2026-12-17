@@ -98,7 +98,9 @@ final readonly class MarkNewSubtitlesCheckedSystemTask implements ExecutableTask
                 return false;
             }
             $reporter->systemCount($reached, $total);
-            $reporter->emit('running', min(99, max(1, intdiv($reached * 100, max(1, $total)))), 'Marking the subtitles as checked.');
+            // The New Subtitles page shows this line above its list while the run goes, so it keeps
+            // its count there, where no results bar stands beside it.
+            $reporter->emit('running', min(99, max(1, intdiv($reached * 100, max(1, $total)))), 'Marked ' . CountFormatter::format($reached) . ' of ' . CountFormatter::withNoun($total, 'subtitle', 'subtitles') . ' as checked');
 
             return true;
         })->log($this->resultHandler, __METHOD__);

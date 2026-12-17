@@ -57,7 +57,7 @@ It has no schedule of its own, because {task:aa11a5b7} measures every day.
 
 ### The count changes with what exists
 
-On a new install the closing line can count fewer than the eight folders listed above, because a cache that has never been written does not exist yet.
+On a new install the results can count fewer than the eight folders listed above, because a cache that has never been written does not exist yet.
 
 ## Examples
 
