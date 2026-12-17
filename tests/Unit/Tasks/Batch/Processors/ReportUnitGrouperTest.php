@@ -97,24 +97,24 @@ final class ReportUnitGrouperTest extends TestCase
      */
     public function testUnitsOfOneNameInTwoLibrariesNameTheirLibrary(): void
     {
-        $anime = '/media/Series/ANIME/Mage {tvdb-473642}';
-        $dual = '/media/Series/ANIME-DUAL/Mage {tvdb-473642}';
-        $other = '/media/Series/ANIME/Other';
+        $anime = '/media/Series/CARTOONS/Mage {tvdb-1001}';
+        $dual = '/media/Series/CARTOONS-DUB/Mage {tvdb-1001}';
+        $other = '/media/Series/CARTOONS/Other';
         $grouper = $this->grouper(titles: [$anime, $dual, $other]);
 
         $seasons = $grouper->group([$anime . '/Season 01/e1.mkv', $dual . '/Season 01/e1.mkv', $other . '/Season 01/e1.mkv', $anime . '/Season 02/e1.mkv'], ReportUnit::Season);
         self::assertSame([
-            'Mage {tvdb-473642} in Anime Shows: Season 01',
-            'Mage {tvdb-473642} in Anime Shows Dual: Season 01',
+            'Mage {tvdb-1001} in Cartoons: Season 01',
+            'Mage {tvdb-1001} in Cartoons Dubbed: Season 01',
             'Other: Season 01',
-            'Mage {tvdb-473642}: Season 02',
+            'Mage {tvdb-1001}: Season 02',
         ], array_map(static fn(ReportUnitGroup $g): string => $g->label, $seasons));
 
         $titles = $grouper->group([$anime . '/Season 01/e1.mkv', $dual . '/Season 01/e1.mkv'], ReportUnit::Title);
-        self::assertSame(['Mage {tvdb-473642} in Anime Shows', 'Mage {tvdb-473642} in Anime Shows Dual'], array_map(static fn(ReportUnitGroup $g): string => $g->label, $titles));
+        self::assertSame(['Mage {tvdb-1001} in Cartoons', 'Mage {tvdb-1001} in Cartoons Dubbed'], array_map(static fn(ReportUnitGroup $g): string => $g->label, $titles));
 
-        $loose = $grouper->group(['/media/Series/ANIME/Loose.mkv', '/media/Series/ANIME-DUAL/Loose.mkv'], ReportUnit::Title);
-        self::assertSame(['Loose.mkv in Anime Shows', 'Loose.mkv in Anime Shows Dual'], array_map(static fn(ReportUnitGroup $g): string => $g->label, $loose));
+        $loose = $grouper->group(['/media/Series/CARTOONS/Loose.mkv', '/media/Series/CARTOONS-DUB/Loose.mkv'], ReportUnit::Title);
+        self::assertSame(['Loose.mkv in Cartoons', 'Loose.mkv in Cartoons Dubbed'], array_map(static fn(ReportUnitGroup $g): string => $g->label, $loose));
     }
 
     /**
@@ -124,20 +124,20 @@ final class ReportUnitGrouperTest extends TestCase
      */
     public function testUnitsOfOneNameInOneLibraryNameTheirFolder(): void
     {
-        $hq = '/media/Series/KIDS-HQ/Show';
-        $lq = '/media/Series/KIDS-LQ/Show';
-        $deepA = '/media/Series/KIDS-HQ/A/Deep';
-        $deepB = '/media/Series/KIDS-HQ/B/Deep';
+        $hq = '/media/Series/TV-HD/Show';
+        $lq = '/media/Series/TV-SD/Show';
+        $deepA = '/media/Series/TV-HD/A/Deep';
+        $deepB = '/media/Series/TV-HD/B/Deep';
         $outA = '/elsewhere/one/Show';
         $outB = '/elsewhere/two/Show';
         $grouper = $this->grouper(titles: [$hq, $lq, $deepA, $deepB, $outA, $outB]);
 
         $groups = $grouper->group([$hq . '/a.mkv', $lq . '/a.mkv', $deepA . '/a.mkv', $deepB . '/a.mkv'], ReportUnit::Title);
         self::assertSame([
-            'Show in the KIDS-HQ folder of Kids Shows',
-            'Show in the KIDS-LQ folder of Kids Shows',
-            'Deep in /media/Series/KIDS-HQ/A',
-            'Deep in /media/Series/KIDS-HQ/B',
+            'Show in the TV-HD folder of Series',
+            'Show in the TV-SD folder of Series',
+            'Deep in /media/Series/TV-HD/A',
+            'Deep in /media/Series/TV-HD/B',
         ], array_map(static fn(ReportUnitGroup $g): string => $g->label, $groups));
 
         $outside = $grouper->group([$outA . '/a.mkv', $outB . '/a.mkv'], ReportUnit::Title);
@@ -177,9 +177,9 @@ final class ReportUnitGrouperTest extends TestCase
         $units->method('seasonNumbersOf')->willReturn(Result::successWithArray($dbSeasons, 'Seasons read.'));
 
         $libraries = [
-            new Library('anime', 'Anime Shows', '', [new LibraryPath('/media/Series/ANIME', 'series', 1, null, false)]),
-            new Library('dual', 'Anime Shows Dual', '', [new LibraryPath('/media/Series/ANIME-DUAL', 'series', 1, null, false)]),
-            new Library('kids', 'Kids Shows', '', [new LibraryPath('/media/Series/KIDS-HQ', 'series', 2, null, false), new LibraryPath('/media/Series/KIDS-LQ', 'series', 1, null, false)]),
+            new Library('cartoons', 'Cartoons', '', [new LibraryPath('/media/Series/CARTOONS', 'series', 1, null, false)]),
+            new Library('dubbed', 'Cartoons Dubbed', '', [new LibraryPath('/media/Series/CARTOONS-DUB', 'series', 1, null, false)]),
+            new Library('series', 'Series', '', [new LibraryPath('/media/Series/TV-HD', 'series', 2, null, false), new LibraryPath('/media/Series/TV-SD', 'series', 1, null, false)]),
         ];
         $registry = self::createStub(LibraryRegistry::class);
         $registry->method('findLibraryForPath')->willReturnCallback(static function (string $path) use ($libraries): ?array {

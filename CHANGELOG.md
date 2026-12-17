@@ -418,7 +418,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Media Table — The Bitrate column of the Video group shows the bitrate Find Low Bitrate for
+- **UI — The Bitrate column of the Video group shows the bitrate Find Low Bitrate for
   Resolution compares.** Where MediaInfo's own figure for a video is not the stream's, such as the
   encoder's target of a short clip or the statistics tags a file kept from the file it was made
   from, the column showed that figure while the task worked out another. The column now shows,
