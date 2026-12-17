@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tasks\Staging;
 
 use App\Core\Database\MainDatabase;
+use App\Core\Database\NaturalCollation;
+use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
@@ -51,7 +53,20 @@ class StagedOutputRepository implements HeldOutputTemps
     /** The status a live run writes for a file it evaluated, which Accept writes for it. */
     private const string ACCEPTED_STATUS = 'evaluated';
 
+    /** The SQL function that gives a path's file name, which the File order sorts by. */
+    private const string FILE_NAME_FUNCTION = 'tabularr_staged_file_name';
+
+    /** The SQL function that gives a path's file name lowercased, which the search matches. */
+    private const string NAME_KEY_FUNCTION = 'tabularr_staged_name_key';
+
+    /** The SQL function that says whether two paths name one file on this computer's disks. */
+    private const string SAME_PATH_FUNCTION = 'tabularr_staged_same_path';
+
     private readonly SqliteStatementRunner $sqliteStatementRunner;
+
+    private readonly SqliteConnection $db;
+
+    private bool $functionsRegistered = false;
 
     public function __construct(
         MainDatabase     $mainDatabase,
@@ -60,8 +75,9 @@ class StagedOutputRepository implements HeldOutputTemps
         private readonly TaskRegistry $taskRegistry,
         private readonly ResultHandler $resultHandler,
     ) {
+        $this->db = $mainDatabase->getDb();
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner(
-            $mainDatabase->getDb(),
+            $this->db,
             $logger,
             SqliteRetryPolicy::defaultWrite(),
         );
@@ -195,6 +211,225 @@ class StagedOutputRepository implements HeldOutputTemps
 
         return Result::successWithArray($outputs, 'Staged outputs listed.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::CATEGORY));
+    }
+
+    /**
+     * What every waiting row adds up to, for the Staged Files page's totals, task pills, and run
+     * menu, read in SQL so the page never decodes a row it does not show. A row its own run is
+     * installing, one of `$installingIds`, does not count as needing a look.
+     *
+     * @param array<int, true> $installingIds
+     * @return Result<WaitingRowsSummary>
+     */
+    public function waitingSummary(array $installingIds = []): Result
+    {
+        $registered = $this->registerFunctions();
+        if ($registered->isFailure()) {
+            return $registered;
+        }
+        $installing = self::idsJson($installingIds);
+        $replaced = self::replacedBytesSql();
+        // The order a task or a run first appears in when the rows are read newest first.
+        $newest = "MAX(s.staged_at || '|' || printf('%020d', s.id))";
+        /* sql-identifier: replacedBytesSql() and $newest are fixed SQL text of this class */
+        $totals = $this->sqliteStatementRunner->fetchOne(
+            "SELECT COUNT(*) AS waiting, COALESCE(SUM({$replaced}), 0) AS originals, COALESCE(SUM(s.bytes), 0) AS outputs,
+                    COALESCE(SUM(s.review_reason IS NOT NULL AND s.id NOT IN (SELECT value FROM json_each(:installing))), 0) AS needs_look
+               FROM staged_outputs s",
+            [':installing' => [$installing, SQLITE3_TEXT]],
+            'waitingSummary',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($totals->isFailure()) {
+            return $totals;
+        }
+        /* sql-identifier: $newest is fixed SQL text of this method */
+        $tasks = $this->sqliteStatementRunner->fetchAll(
+            "SELECT s.task_key, COUNT(*) AS waiting FROM staged_outputs s GROUP BY s.task_key ORDER BY {$newest} DESC",
+            [],
+            'waitingSummary tasks',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($tasks->isFailure()) {
+            return $tasks;
+        }
+        /* sql-identifier: $newest is fixed SQL text of this method */
+        $runs = $this->sqliteStatementRunner->fetchAll(
+            "SELECT s.job_id, MAX(s.task_key) AS task_key, COUNT(*) AS waiting, MAX(s.staged_at) AS staged_at FROM staged_outputs s GROUP BY s.job_id ORDER BY {$newest} DESC",
+            [],
+            'waitingSummary runs',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($runs->isFailure()) {
+            return $runs;
+        }
+        $row = $totals->getValue() ?? [];
+
+        return Result::successWithObject(new WaitingRowsSummary(
+            RowCast::int($row['waiting'] ?? null),
+            RowCast::int($row['originals'] ?? null),
+            RowCast::int($row['outputs'] ?? null),
+            RowCast::int($row['needs_look'] ?? null),
+            array_map(static fn(array $task): array => ['taskKey' => RowCast::string($task['task_key'] ?? null), 'count' => RowCast::int($task['waiting'] ?? null)], $tasks->getValue()),
+            array_map(static fn(array $run): array => [
+                'jobId'    => RowCast::int($run['job_id'] ?? null),
+                'taskKey'  => RowCast::string($run['task_key'] ?? null),
+                'count'    => RowCast::int($run['waiting'] ?? null),
+                'stagedAt' => RowCast::string($run['staged_at'] ?? null),
+            ], $runs->getValue()),
+        ), 'Waiting rows summed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
+    }
+
+    /**
+     * One page of the waiting rows `$filter` names, in `$order`, and how many rows the filter
+     * names. Only the page's rows are decoded. A page past the last is the last page, and the
+     * page read is returned with the rows. Rows that tie in the order stay newest first.
+     *
+     * @param array<int, true> $installingIds the rows their own run is installing, which need no look
+     * @return Result<array{total: int, page: int, rows: list<StagedOutput>}>
+     */
+    public function waitingPage(WaitingRowsFilter $filter, WaitingRowsOrder $order, bool $descending, int $page, int $pageSize, array $installingIds = []): Result
+    {
+        $registered = $this->registerFunctions();
+        if ($registered->isFailure()) {
+            return $registered;
+        }
+        $where = '(:task = \'\' OR s.task_key = :task)
+              AND (:needs_look = 0 OR (s.review_reason IS NOT NULL AND s.id NOT IN (SELECT value FROM json_each(:installing))))
+              AND (:job = 0 OR s.job_id = :job)
+              AND (:search = \'\' OR instr(' . self::searchTextSql() . ', :search) > 0)';
+        $bindings = [
+            ':task'       => [$filter->taskKey, SQLITE3_TEXT],
+            ':needs_look' => [$filter->needsLook ? 1 : 0, SQLITE3_INTEGER],
+            ':installing' => [self::idsJson($installingIds), SQLITE3_TEXT],
+            ':job'        => [$filter->jobId, SQLITE3_INTEGER],
+            ':search'     => [$filter->search, SQLITE3_TEXT],
+        ];
+        /* sql-identifier: the WHERE clause is fixed SQL text of this method */
+        $counted = $this->sqliteStatementRunner->fetchScalarInt(
+            "SELECT COUNT(*) FROM staged_outputs s WHERE {$where}",
+            $bindings,
+            'waitingPage count',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($counted->isFailure()) {
+            return $counted;
+        }
+        $total = $counted->getValue();
+        $pageSize = max(1, $pageSize);
+        $page = min(max(1, $page), max(1, (int) ceil($total / $pageSize)));
+        /* sql-identifier: the WHERE clause and orderSql() are fixed SQL text of this class */
+        $rowsResult = $this->sqliteStatementRunner->fetchAll(
+            "SELECT s.* FROM staged_outputs s WHERE {$where} ORDER BY " . self::orderSql($order, $descending) . ' LIMIT :limit OFFSET :offset',
+            $bindings + [':limit' => [$pageSize, SQLITE3_INTEGER], ':offset' => [($page - 1) * $pageSize, SQLITE3_INTEGER]],
+            'waitingPage',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($rowsResult->isFailure()) {
+            return $rowsResult;
+        }
+        $outputs = [];
+        foreach ($rowsResult->getValue() as $row) {
+            $decoded = StagedOutput::fromRow($row)->log($this->resultHandler, __METHOD__);
+            if ($decoded->isFailure()) {
+                return $decoded;
+            }
+            $outputs[] = $decoded->getValue();
+        }
+
+        return Result::successWithArray(['total' => $total, 'page' => $page, 'rows' => $outputs], 'A page of staged outputs read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::CATEGORY));
+    }
+
+    /**
+     * The bytes Accept replaces for row `s`, as {@see StagedOutput::replacedBytes()} counts them:
+     * the original's size and the size each file of the row sends to the trash, except part 1's
+     * own entry and an archive entry of the original itself. An entry that names no temp path or
+     * no known role is not a file of the row, as {@see StagedFile::fromArray()} reads it.
+     */
+    private static function replacedBytesSql(): string
+    {
+        $roles = implode(', ', array_map(static fn(StagedFileRole $role): string => "'" . $role->value . "'", StagedFileRole::cases()));
+
+        return "(s.source_size + COALESCE((SELECT SUM(COALESCE(CAST(json_extract(f.value, '$.source_size') AS INTEGER), 0))
+               FROM json_each(CASE WHEN json_valid(s.outputs_json) AND json_type(s.outputs_json) = 'array' THEN s.outputs_json ELSE '[]' END) f
+              WHERE json_type(f.value) = 'object'
+                AND COALESCE(json_extract(f.value, '$.temp_path'), '') <> ''
+                AND json_extract(f.value, '$.role') IN ({$roles})
+                AND json_extract(f.value, '$.role') <> '" . StagedFileRole::ReplacedPart->value . "'
+                AND NOT (json_extract(f.value, '$.role') = '" . StagedFileRole::Archive->value . "'
+                         AND " . self::SAME_PATH_FUNCTION . "(json_extract(f.value, '$.temp_path'), s.source_path))), 0))";
+    }
+
+    /**
+     * The text the search matches for row `s`: the original's file name and the file name of
+     * each file the row puts in place, lowercased and joined by spaces.
+     */
+    private static function searchTextSql(): string
+    {
+        $roles = implode(', ', array_map(
+            static fn(StagedFileRole $role): string => "'" . $role->value . "'",
+            array_filter(StagedFileRole::cases(), static fn(StagedFileRole $role): bool => $role->holdsTemp()),
+        ));
+
+        return '(' . self::NAME_KEY_FUNCTION . "(s.source_path) || COALESCE((SELECT ' ' || group_concat(" . self::NAME_KEY_FUNCTION . "(COALESCE(json_extract(f.value, '$.final_path'), '')), ' ')
+               FROM json_each(CASE WHEN json_valid(s.outputs_json) AND json_type(s.outputs_json) = 'array' THEN s.outputs_json ELSE '[]' END) f
+              WHERE json_type(f.value) = 'object'
+                AND COALESCE(json_extract(f.value, '$.temp_path'), '') <> ''
+                AND json_extract(f.value, '$.role') IN ({$roles})), ''))";
+    }
+
+    /**
+     * The ORDER BY of `$order`. Rows that tie stay newest first, and a row that replaces no bytes
+     * has no percentage, so it sorts after every other row ascending and before them descending.
+     */
+    private static function orderSql(WaitingRowsOrder $order, bool $descending): string
+    {
+        $direction = $descending ? 'DESC' : 'ASC';
+        $replaced = self::replacedBytesSql();
+        $column = match ($order) {
+            WaitingRowsOrder::Date    => "s.staged_at {$direction}",
+            WaitingRowsOrder::File    => self::FILE_NAME_FUNCTION . '(s.source_path) COLLATE ' . NaturalCollation::NAME . " {$direction}",
+            WaitingRowsOrder::Size    => "{$replaced} {$direction}",
+            WaitingRowsOrder::Percent => "({$replaced} = 0) {$direction}, s.bytes * 1.0 / NULLIF({$replaced}, 0) {$direction}",
+        };
+
+        return $column . ', s.staged_at DESC, s.id DESC';
+    }
+
+    /**
+     * Registers the functions and the collation the page's SQL calls on this connection, once.
+     *
+     * @return Result<null>
+     */
+    private function registerFunctions(): Result
+    {
+        if ($this->functionsRegistered) {
+            return Result::success();
+        }
+        $name = static fn(mixed $path): string => basename(PathNormalizer::toUnix(is_string($path) ? $path : ''));
+        $registered = $this->db->createFunction(self::FILE_NAME_FUNCTION, $name, 1, SQLITE3_DETERMINISTIC)
+            && $this->db->createFunction(self::NAME_KEY_FUNCTION, static fn(mixed $path): string => mb_strtolower($name($path)), 1, SQLITE3_DETERMINISTIC)
+            && $this->db->createFunction(
+                self::SAME_PATH_FUNCTION,
+                static fn(mixed $a, mixed $b): int => is_string($a) && is_string($b) && PathNormalizer::equalsOnDisk($a, $b) ? 1 : 0,
+                2,
+                SQLITE3_DETERMINISTIC,
+            )
+            && $this->db->createCollation(NaturalCollation::NAME, NaturalCollation::compare(...));
+        if (!$registered) {
+            return Result::databaseFailure('The functions that read the Staged Files page could not be registered.')
+                ->withCategory(LogCategory::forClass(self::CATEGORY));
+        }
+        $this->functionsRegistered = true;
+
+        return Result::success();
+    }
+
+    /** @param array<int, true> $ids */
+    private static function idsJson(array $ids): string
+    {
+        return Json::encodeValue(array_keys($ids)) ?? '[]';
     }
 
     /**

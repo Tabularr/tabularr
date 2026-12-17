@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\Core\Utils\PathNormalizer;
-use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\WaitingRowsOrder;
 
 /**
  * A column the Staged Files table sorts by. Date, newest first, is the table's default.
@@ -29,25 +28,18 @@ enum StagedFilesSort: string
         };
     }
 
-    /** Orders two rows ascending by this column. */
-    public function compare(StagedOutput $a, StagedOutput $b): int
+    /**
+     * The order the rows are read in for this column: the date, the original's file name in
+     * natural order, the original's size, and the output's size over the original's, where an
+     * original of no size sorts after every ratio.
+     */
+    public function order(): WaitingRowsOrder
     {
         return match ($this) {
-            self::Date    => $a->stagedAt <=> $b->stagedAt,
-            self::File    => strnatcasecmp(self::name($a), self::name($b)),
-            self::Size    => $a->replacedBytes() <=> $b->replacedBytes(),
-            self::Percent => self::ratio($a) <=> self::ratio($b),
+            self::Date    => WaitingRowsOrder::Date,
+            self::File    => WaitingRowsOrder::File,
+            self::Size    => WaitingRowsOrder::Size,
+            self::Percent => WaitingRowsOrder::Percent,
         };
-    }
-
-    private static function name(StagedOutput $row): string
-    {
-        return basename(PathNormalizer::toUnix($row->sourcePath));
-    }
-
-    /** The output's size over the original's. An original of no size sorts after every ratio. */
-    private static function ratio(StagedOutput $row): float
-    {
-        return $row->replacedBytes() > 0 ? $row->bytes / $row->replacedBytes() : INF;
     }
 }

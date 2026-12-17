@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Config\SettingsRegistry;
-use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\WaitingRowsFilter;
 
 /**
  * What the Staged Files page shows: a task, a run and a search narrow the rows, a column
@@ -55,23 +55,15 @@ final readonly class StagedFilesQuery
         };
     }
 
-    /** @param string $searchText The row's file names, lowercased. */
-    public function matches(string $taskKey, int $jobId, bool $needsLook, string $searchText): bool
+    /** The rows the page holds: those of the task or of Needs a look, of the run, and of the search. */
+    public function filter(): WaitingRowsFilter
     {
-        $task = $this->task === ''
-            || ($this->task === self::NEEDS_LOOK ? $needsLook : $this->task === $taskKey);
-
-        return $task
-            && ($this->job === 0 || $this->job === $jobId)
-            && ($this->search === '' || str_contains($searchText, $this->search));
-    }
-
-    /** Orders two rows as the table shows them. */
-    public function compare(StagedOutput $a, StagedOutput $b): int
-    {
-        $order = $this->sort->compare($a, $b);
-
-        return $this->descending ? -$order : $order;
+        return new WaitingRowsFilter(
+            $this->task === self::NEEDS_LOOK ? '' : $this->task,
+            $this->task === self::NEEDS_LOOK,
+            $this->job,
+            $this->search,
+        );
     }
 
     /** Whether the rows are in the table's default order, the date newest first. */

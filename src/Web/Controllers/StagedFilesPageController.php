@@ -17,6 +17,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\WaitingRowsSummary;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -143,25 +144,19 @@ class StagedFilesPageController
         return ['item' => $declared->text('item'), 'items' => $items];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The page's view model. The database sums every waiting row for the totals, the pills and the
+     * run menu, and filters, sorts and pages the rows, so only the page's rows are read and
+     * decoded, because 20,000 rows that a run at Always Wait leaves are too many to decode for
+     * one page.
+     *
+     * @return array<string, mixed>
+     */
     private function viewModel(Request $request): array
     {
-        $listed = $this->stagedOutputs->listWaiting()->log($this->resultHandler, __METHOD__);
-        $rows = $listed->isSuccess() ? $listed->getValue() : [];
-
-        $jobs = [];
-        foreach ($rows as $row) {
-            if (isset($jobs[$row->jobId])) {
-                continue;
-            }
-            $job = $this->jobs->getById($row->jobId)->log($this->resultHandler, __METHOD__);
-            if ($job->isSuccess() && $job->getValue() instanceof TaskJob) {
-                $jobs[$row->jobId] = $job->getValue();
-            }
-        }
-
         $beingAccepted = $this->stagedOutputs->idsBeingAccepted()->log($this->resultHandler, __METHOD__);
         $beingInstalled = $this->stagedOutputs->idsBeingInstalled()->log($this->resultHandler, __METHOD__);
+        $installing = $beingInstalled->isSuccess() ? $beingInstalled->getValue() : [];
 
         $query = new StagedFilesQuery(
             $request->getStringQuery('task'),
@@ -172,13 +167,26 @@ class StagedFilesPageController
             $request->getStringQuery('sort'),
             $request->getStringQuery('dir'),
         );
+        $summary = $this->stagedOutputs->waitingSummary($installing)->log($this->resultHandler, __METHOD__);
+        $page = $this->stagedOutputs->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, $installing)
+            ->log($this->resultHandler, __METHOD__);
+        $summaryValue = $summary->isSuccess() ? $summary->getValue() : new WaitingRowsSummary();
+
+        $jobs = [];
+        foreach ($summaryValue->runs as $run) {
+            $job = $this->jobs->getById($run['jobId'])->log($this->resultHandler, __METHOD__);
+            if ($job->isSuccess() && $job->getValue() instanceof TaskJob) {
+                $jobs[$run['jobId']] = $job->getValue();
+            }
+        }
 
         return $this->presenter->present(
-            $rows,
+            $summaryValue,
+            $page->isSuccess() ? $page->getValue() : ['total' => 0, 'page' => 1, 'rows' => []],
             $jobs,
             $beingAccepted->isSuccess() ? $beingAccepted->getValue() : [],
             $query,
-            $beingInstalled->isSuccess() ? $beingInstalled->getValue() : [],
+            $installing,
         );
     }
 }
