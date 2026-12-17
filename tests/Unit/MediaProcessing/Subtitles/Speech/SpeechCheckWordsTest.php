@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Speech;
 
-use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
-use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
 use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
 use App\MediaProcessing\Subtitles\Speech\SpeechChannel;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfile;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
 use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
