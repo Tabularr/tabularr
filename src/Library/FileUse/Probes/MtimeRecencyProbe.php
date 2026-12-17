@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\FileUse\CompletenessVerdict;
@@ -164,7 +165,7 @@ final class MtimeRecencyProbe implements FileUseProbe
 
             return FileUseVerdict::inUse(
                 self::SOURCE,
-                sprintf("modified %d s ahead of this server's clock, so it is taken as still being written", -$age),
+                sprintf("modified %s ahead of this server's clock, so it is taken as still being written", self::seconds(-$age)),
                 FileUseCause::RecentModification,
             );
         }
@@ -217,8 +218,8 @@ final class MtimeRecencyProbe implements FileUseProbe
                 return FileUseVerdict::inUse(
                     self::SOURCE,
                     sprintf(
-                        'modified %d s ago and the end of the file will not decode, so it is still being written',
-                        $age,
+                        'modified %s ago and the end of the file will not decode, so it is still being written',
+                        self::seconds($age),
                     ),
                     FileUseCause::IncompleteTail,
                 );
@@ -231,7 +232,7 @@ final class MtimeRecencyProbe implements FileUseProbe
             if ($completeness === CompletenessVerdict::Complete && $this->stillGrows($path, $mtime, $size)) {
                 return FileUseVerdict::inUse(
                     self::SOURCE,
-                    sprintf('modified %d s ago, and the file grew while it was read, so it is still being written', $age),
+                    sprintf('modified %s ago, and the file grew while it was read, so it is still being written', self::seconds($age)),
                     FileUseCause::IncompleteTail,
                 );
             }
@@ -254,8 +255,8 @@ final class MtimeRecencyProbe implements FileUseProbe
                 return FileUseVerdict::inUse(
                     self::SOURCE,
                     sprintf(
-                        'modified %d s ago, after the launch that vouched for it, so a newer writer is assumed',
-                        $age,
+                        'modified %s ago, after the launch that vouched for it, so a newer writer is assumed',
+                        self::seconds($age),
                     ),
                     FileUseCause::RecentModification,
                 );
@@ -263,12 +264,18 @@ final class MtimeRecencyProbe implements FileUseProbe
 
             return FileUseVerdict::inUse(
                 self::SOURCE,
-                sprintf('modified %d s ago, so it may still be open for writing', $age),
+                sprintf('modified %s ago, so it may still be open for writing', self::seconds($age)),
                 FileUseCause::RecentModification,
             );
         }
 
         return FileUseVerdict::free(self::SOURCE);
+    }
+
+    /** A count of seconds with its word, as "1 second" or "599 seconds", for a reason a person reads in the task monitor. */
+    private static function seconds(int $count): string
+    {
+        return CountFormatter::withNoun($count, 'second', 'seconds');
     }
 
     /**

@@ -24,9 +24,19 @@ final class TitleFolderFileUseTest extends TestCase
 
         $outcome = TitleFolderFileUse::deferral('/media/Ghosts (US) (2021)/Season 06/Ghosts - S06E03.mkv', $verdict);
 
-        self::assertSame('Deferred: the title folder waits for Ghosts - S06E03.mkv, which is in use: Plex is playing it', $outcome->report?->summary);
+        self::assertSame('Deferred: the title folder waits for Ghosts - S06E03.mkv, which is in use, because Plex is playing it', $outcome->report?->summary);
         self::assertSame(FileUseCheckReport::CODE_PREFIX . 'playback', $outcome->report->code);
         self::assertTrue($outcome->isDeferred());
+    }
+
+    /** A modified time that holds the title folder reads as a whole clause, with no second colon and no probe tag. */
+    public function testATitleHeldByARecentModifiedTimeSaysSoInOneSentence(): void
+    {
+        $verdict = FileUseVerdict::inUse('mtime', "modified 599 seconds ahead of this server's clock, so it is taken as still being written", FileUseCause::RecentModification);
+
+        $outcome = TitleFolderFileUse::deferral('/media/Movies/Castle (1986)/Castle.en.srt', $verdict);
+
+        self::assertSame("Deferred: the title folder waits for Castle.en.srt, which is in use, because it was modified 599 seconds ahead of this server's clock, so it is taken as still being written", $outcome->report?->summary);
     }
 
     /** A file a task defers for a check of Skip Files in Use keeps that check in its report too. */

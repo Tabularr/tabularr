@@ -6,6 +6,7 @@ namespace App\Tasks\Batch\Results;
 
 use App\Core\Utils\SettingsPath;
 use App\Library\FileUse\FileUseCause;
+use App\Library\FileUse\Probes\MtimeRecencyProbe;
 
 /**
  * The check of Skip Files in Use that deferred a file, kept as the code of the file's report, so
@@ -28,6 +29,24 @@ final class FileUseCheckReport
     public static function code(FileUseCause $cause): string
     {
         return $cause->checkName() === null ? '' : self::CODE_PREFIX . $cause->value;
+    }
+
+    /**
+     * What a check found, as the clause that follows "because" in a row that names the file in
+     * use, as in "Castle.en.srt is in use, because it was modified 599 seconds ahead of this
+     * server's clock". A reason of Check Modification Time starts with what was done to the file,
+     * so it gets "it was" before it, and the tag that names that check for the log is left out,
+     * because the row's tooltip names the check. Every other check's reason is a clause already,
+     * such as "Plex is playing it".
+     */
+    public static function because(string $found): string
+    {
+        $tag = ' (' . MtimeRecencyProbe::SOURCE . ')';
+        if (str_ends_with($found, $tag)) {
+            $found = substr($found, 0, -strlen($tag));
+        }
+
+        return str_starts_with($found, 'modified ') ? 'it was ' . $found : $found;
     }
 
     /**

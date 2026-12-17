@@ -184,8 +184,9 @@ class ReportUnitTracker
     /**
      * The report of a unit that ended deferred and whose task gave none: what held its first
      * deferred file. A check of Skip Files in Use speaks of the file alone, so the unit's line
-     * names the file before what the check found, and keeps the code that names the check in the
-     * row's tooltip. Any other deferral already says what holds the title, so it stands as it is.
+     * names the file and then says, in the same sentence, what the check found, and keeps the code
+     * that names the check in the row's tooltip. Any other deferral already says what holds the
+     * title, so it stands as it is.
      */
     private static function heldBy(string $path, FileReport $report): FileReport
     {
@@ -194,7 +195,7 @@ class ReportUnitTracker
         }
         $found = str_starts_with($report->summary, 'Deferred: ') ? substr($report->summary, strlen('Deferred: ')) : $report->summary;
 
-        return FileReport::summary('Deferred: ' . basename($path) . ' is in use: ' . $found)->withCode($report->code);
+        return FileReport::summary('Deferred: ' . basename($path) . ' is in use, because ' . FileUseCheckReport::because($found) . '.')->withCode($report->code);
     }
 
     private function write(int $unitId, ReportUnitState $state, OutcomeTally $tally, ?FileReport $report = null): void
