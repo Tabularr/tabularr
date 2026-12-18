@@ -7,6 +7,8 @@ namespace App\Tasks\Batch\Progress;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
@@ -17,7 +19,8 @@ use App\Tasks\Jobs\TaskJobRepository;
 
 /**
  * Seeds a task's file table from a freshly discovered path list and publishes the discovery
- * accelerator event.
+ * accelerator event. A list that cannot be written is given back as a failure, which stops the
+ * run before its first file.
  *
  * Both {@see \App\Tasks\Cli\BatchProgressBridge} and
  * {@see \App\Tasks\Execution\Support\WorkerBatchProgressListener} delegate here, so the resolve,
@@ -46,7 +49,8 @@ class DiscoveredFilesRecorder
      *        for the ID of a file that is gone from its path.
      * @param int $scopeFileCount Regular files found before task input rules.
      * @param int $eligibleFileCount Files accepted by task input rules.
-     * @return int Number of not-yet-seen (fresh) paths recorded this call.
+     * @return Result<int> The number of not-yet-seen (fresh) paths recorded this call, or the
+     *         failure of a list that could not be written, after which the run lists no more.
      */
     public function record(
         int $taskJobId,
@@ -54,12 +58,14 @@ class DiscoveredFilesRecorder
         array &$seenPaths,
         int $scopeFileCount,
         int $eligibleFileCount,
-    ): int {
+    ): Result {
         if ($taskJobId < 1) {
-            return 0;
+            return Result::successWithInt(0, 'No run to list the files of.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        // Best-effort side work: seeding queued rows must never interrupt a run.
+        // The counts and the announcements are best-effort side work, but the list is not: a
+        // run that cannot write it would change files with no record of what it changed, so a
+        // failure to write it is given back and the run stops.
         try {
             $eligibleFileCount = max(count($files), $eligibleFileCount);
             $scopeFileCount = max($eligibleFileCount, $scopeFileCount);
@@ -70,7 +76,7 @@ class DiscoveredFilesRecorder
             )->log($this->resultHandler, __METHOD__);
 
             if ($files === []) {
-                return 0;
+                return Result::successWithInt(0, 'No files to list.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
 
             // Resolved and inserted in chunks rather than as one whole-run map. Holding
@@ -99,7 +105,11 @@ class DiscoveredFilesRecorder
                 $freshCount++;
 
                 if (count($chunk) >= SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS) {
-                    [$resolved, $unresolved] = $this->seedChunk($taskJobId, $chunk, $seenPaths);
+                    $seeded = $this->seedChunk($taskJobId, $chunk, $seenPaths);
+                    if ($seeded->isFailure()) {
+                        return $seeded;
+                    }
+                    [$resolved, $unresolved] = $seeded->getValue();
                     $resolvedCount += $resolved;
                     $unresolvedCount += $unresolved;
                     $chunk = [];
@@ -107,14 +117,18 @@ class DiscoveredFilesRecorder
             }
 
             if ($chunk !== []) {
-                [$resolved, $unresolved] = $this->seedChunk($taskJobId, $chunk, $seenPaths);
+                $seeded = $this->seedChunk($taskJobId, $chunk, $seenPaths);
+                if ($seeded->isFailure()) {
+                    return $seeded;
+                }
+                [$resolved, $unresolved] = $seeded->getValue();
                 $resolvedCount += $resolved;
                 $unresolvedCount += $unresolved;
                 $chunk = [];
             }
 
             if ($freshCount === 0) {
-                return 0;
+                return Result::successWithInt(0, 'Every file was listed already.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
 
             $this->logger->debug(sprintf(
@@ -125,10 +139,9 @@ class DiscoveredFilesRecorder
                 CountFormatter::format($unresolvedCount),
             ), LogCategory::forClass(self::class));
 
-            return $freshCount;
+            return Result::successWithInt($freshCount, 'Files listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         } catch (\Throwable $e) {
-            $this->logger->warning('Failed to list the discovered files: ' . $e->getMessage(), LogCategory::forClass(self::class));
-            return 0;
+            return Result::databaseFailure('Could not list the run\'s files: ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
     }
 
@@ -143,9 +156,9 @@ class DiscoveredFilesRecorder
      *
      * @param list<string> $chunk
      * @param array<string, int> $seenPaths As in {@see record()}.
-     * @return array{0: int, 1: int} [resolved count, unresolved count]
+     * @return Result<array{0: int, 1: int}> [resolved count, unresolved count], or the failure to list the chunk
      */
-    private function seedChunk(int $taskJobId, array $chunk, array &$seenPaths): array
+    private function seedChunk(int $taskJobId, array $chunk, array &$seenPaths): Result
     {
         $fetchResult = $this->taskJobRepository->getMediaFileRowsByPaths($chunk);
         $mediaRowsByPath = $fetchResult->isSuccess() ? $fetchResult->getValue() : [];
@@ -168,8 +181,11 @@ class DiscoveredFilesRecorder
             }
         }
 
-        $this->taskJobLifecycleRepository->seedJobFiles($taskJobId, $files)
+        $listed = $this->taskJobLifecycleRepository->seedJobFiles($taskJobId, $files)
             ->log($this->resultHandler, __METHOD__);
+        if ($listed->isFailure()) {
+            return $listed;
+        }
 
         // Publish the discovery accelerator for the resolved ids only. An unresolved path
         // has no integer key and appears on the next authoritative pull.
@@ -178,6 +194,6 @@ class DiscoveredFilesRecorder
                 ->log($this->resultHandler, __METHOD__);
         }
 
-        return [count($resolvedIds), $unresolvedCount];
+        return Result::successWithArray([count($resolvedIds), $unresolvedCount], 'Chunk listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

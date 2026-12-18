@@ -207,7 +207,7 @@ final class BatchProgressBridgeTest extends TestCase
     {
         $this->recorder->expects(self::once())
             ->method('record')
-            ->willReturn(3); // fresh count >= 1 to an event is published
+            ->willReturn(\App\Core\Models\Result::successWithInt(3)); // fresh count >= 1 to an event is published
 
         $this->publisher->expects(self::once())
             ->method('publishTaskEvent')
@@ -454,7 +454,7 @@ final class BatchProgressBridgeTest extends TestCase
  */
     public function testTheDiscoveryEventCarriesTheWidenedCounts(): void
     {
-        $this->recorder->method('record')->willReturn(3);
+        $this->recorder->method('record')->willReturn(\App\Core\Models\Result::successWithInt(3));
 
         $payload = $this->capturePublishedEvent(static function (BatchProgressBridge $bridge): void {
             // 4 files handed over but a claimed total of 1, inside a claimed scope
@@ -474,7 +474,7 @@ final class BatchProgressBridgeTest extends TestCase
     /** One file is "1 file", not "1 files". */
     public function testTheDiscoveryLabelIsSingularForOneFile(): void
     {
-        $this->recorder->method('record')->willReturn(1);
+        $this->recorder->method('record')->willReturn(\App\Core\Models\Result::successWithInt(1));
 
         $payload = $this->capturePublishedEvent(static function (BatchProgressBridge $bridge): void {
             $bridge->onFilesDiscovered(['/m/a'], 1, 1);
@@ -490,7 +490,7 @@ final class BatchProgressBridgeTest extends TestCase
  */
     public function testAScopeWithNothingEligibleSaysWhy(): void
     {
-        $this->recorder->method('record')->willReturn(0);
+        $this->recorder->method('record')->willReturn(\App\Core\Models\Result::successWithInt(0));
 
         $payload = $this->capturePublishedEvent(static function (BatchProgressBridge $bridge): void {
             $bridge->onFilesDiscovered([], 0, 1200);
@@ -508,7 +508,7 @@ final class BatchProgressBridgeTest extends TestCase
  */
     public function testDiscoveryIsSilentOnlyWhenThereIsNeitherAFreshFileNorAScope(): void
     {
-        $this->recorder->method('record')->willReturn(0);
+        $this->recorder->method('record')->willReturn(\App\Core\Models\Result::successWithInt(0));
         $this->publisher->expects(self::never())->method('publishTaskEvent');
 
         $this->bridge->register(9, 't', ['/m']);
@@ -521,7 +521,7 @@ final class BatchProgressBridgeTest extends TestCase
 
     public function testARepeatBatchInsideAKnownScopeStillPublishes(): void
     {
-        $this->recorder->method('record')->willReturn(0);
+        $this->recorder->method('record')->willReturn(\App\Core\Models\Result::successWithInt(0));
 
         $payload = $this->capturePublishedEvent(static function (BatchProgressBridge $bridge): void {
             $bridge->onFilesDiscovered([], 0, 40);
