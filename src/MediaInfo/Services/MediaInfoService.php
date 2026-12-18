@@ -800,7 +800,7 @@ class MediaInfoService
         if ($paths === []) {
             return;
         }
-        $stored = 0;
+        $stored = [];
         foreach ($this->statisticsWriters->readMany($paths, $atOnce) as $mediaFileId => $read) {
             if ($read->isFailure()) {
                 continue;
@@ -811,13 +811,19 @@ class MediaInfoService
                 continue;
             }
             $written = $this->mediainfoRepository->storeStatisticsWriter($current, $read->getValue())->log($this->resultHandler, __METHOD__);
-            $stored += $written->isSuccess() && $written->getValue() === true ? 1 : 0;
+            if ($written->isSuccess() && $written->getValue() === true) {
+                $stored[] = $mediaFileId;
+            }
+        }
+        if ($stored !== []) {
+            // An open Media page then shows the bitrate each new writer changed.
+            $this->announceRead($stored);
         }
         $this->logger->verbose(sprintf(
             'Read the writer of the statistics tags of %s with up to %s ffprobe processes at once, and stored %s.',
             CountFormatter::withNoun(count($paths), 'file', 'files'),
             CountFormatter::format(max(1, $atOnce)),
-            CountFormatter::format($stored),
+            CountFormatter::format(count($stored)),
         ), LogCategory::forClass(self::class));
     }
 
