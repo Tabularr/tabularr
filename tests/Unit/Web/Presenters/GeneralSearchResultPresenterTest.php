@@ -275,12 +275,12 @@ final class GeneralSearchResultPresenterTest extends TestCase
 
         self::assertSame(
             [
-                0 => ['label' => 'Folder', 'value' => '/tv/TV-SHOW/Sanctuary (2008) {tvdb-80159}', 'path' => true],
+                0 => ['label' => 'Folder', 'value' => '/tv/shows/Sanctuary (2008) {tvdb-80159}', 'path' => true],
                 1 => ['label' => 'Folder', 'value' => '/tv/FOREIGN/Sanctuary (2008) {tvdb-80159}', 'path' => true],
                 2 => ['label' => 'Folder', 'value' => '/tv/FOREIGN/SANCTUARY (2008)', 'path' => true],
             ],
             GeneralSearchResultPresenter::places([
-                $copy('Sanctuary', '/tv/TV-SHOW/Sanctuary (2008) {tvdb-80159}', 'TV Shows', '80159', '1310'),
+                $copy('Sanctuary', '/tv/shows/Sanctuary (2008) {tvdb-80159}', 'TV Shows', '80159', '1310'),
                 $copy('Sanctuary', '/tv/FOREIGN/Sanctuary (2008) {tvdb-80159}', 'Foreign', '80159'),
                 $copy('SANCTUARY', '/tv/FOREIGN/SANCTUARY (2008)', 'Foreign', null),
                 $copy('Sanctuary (Dub)', '/tv/FOREIGN/Sanctuary (2008) (Dub) {tvdb-80159}', 'Foreign', '80159'),
