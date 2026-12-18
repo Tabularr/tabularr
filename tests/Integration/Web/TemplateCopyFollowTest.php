@@ -137,6 +137,34 @@ final class TemplateCopyFollowTest extends TestCase
         self::assertSame($before, [$this->row('Movie Browser'), $this->row('My Episodes')]);
     }
 
+    /**
+     * A copy a person renamed, or gave another description, and then set back by hand is theirs for good,
+     * as one whose columns they changed and set back is.
+     */
+    public function testACopyChangedAndSetBackByHandStaysTheirs(): void
+    {
+        $this->addFromTemplates('Movie Browser', 'movie-browser');
+        $this->addFromTemplates('TV Episode Browser', 'tv-episode-browser');
+        $this->addFromTemplates('Music Browser', 'music-browser');
+        $movies = $this->row('Movie Browser');
+        $this->save(['name' => 'My Movies', 'preset_id' => $movies['id'], 'columns_json' => $movies['config_json']]);
+        $this->save(['name' => 'Movie Browser', 'preset_id' => $movies['id'], 'columns_json' => $movies['config_json']]);
+        $episodes = $this->row('TV Episode Browser');
+        $this->save(['name' => 'TV Episode Browser', 'preset_id' => $episodes['id'], 'columns_json' => $episodes['config_json'], 'description' => 'Mine.']);
+        $this->save(['name' => 'TV Episode Browser', 'preset_id' => $episodes['id'], 'columns_json' => $episodes['config_json'], 'description' => $episodes['description']]);
+        $music = $this->row('Music Browser');
+        $columns = Cast::toList(json_decode($music['config_json'], true, flags: JSON_THROW_ON_ERROR));
+        $this->save(['name' => 'Music Browser', 'preset_id' => $music['id'], 'columns_json' => json_encode(array_slice($columns, 0, 2), JSON_THROW_ON_ERROR)]);
+        $this->save(['name' => 'Music Browser', 'preset_id' => $music['id'], 'columns_json' => $music['config_json']]);
+        $newer = $this->newerTemplate(['description' => 'A newer form.'], ['movie-browser', 'tv-episode-browser', 'music-browser']);
+
+        self::assertSame(0, $this->assertSucceeded($this->follow($newer)->follow()));
+
+        self::assertNotSame('A newer form.', $this->row('Movie Browser')['description']);
+        self::assertNotSame('A newer form.', $this->row('TV Episode Browser')['description']);
+        self::assertNotSame('A newer form.', $this->row('Music Browser')['description']);
+    }
+
     /** A renamed template gives its new name to an unchanged copy that has its earlier name. */
     public function testAnUnchangedCopyTakesTheTemplatesNewName(): void
     {
