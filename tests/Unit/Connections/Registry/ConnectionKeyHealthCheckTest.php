@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Registry;
 
-use App\Config\Config;
-use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionKeyHealthCheck;
@@ -14,6 +12,7 @@ use App\Core\Cache\VersionedCache;
 use App\Core\Health\HealthSeverity;
 use App\Core\Logging\LoggerInterface;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Library\StoresLibrariesAndConnections;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -28,15 +27,14 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class ConnectionKeyHealthCheckTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use StoresLibrariesAndConnections;
 
     private string $tempDir = '';
-    private string $configPath = '';
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->tempDir = $this->createTemporaryDirectory('connkeyhealth');
-        $this->configPath = $this->tempDir . '/config.json';
     }
 
     protected function tearDown(): void
@@ -122,34 +120,18 @@ final class ConnectionKeyHealthCheckTest extends TestCase
         self::assertStringContainsString('"Sonarr", "Radarr", and "Jellyfin"', $issues[0]->message);
     }
 
-    /** An unreadable config is "cannot tell", which the HealthCheck contract spells as no issues. */
-    public function testAnUnreadableConfigReportsNothing(): void
+    /** A store that cannot be read is "cannot tell", which the HealthCheck contract spells as no issues. */
+    public function testAnUnreadableStoreReportsNothing(): void
     {
-        file_put_contents($this->configPath, '{ this is not json');
+        $check = $this->check(['sonarr' => $this->connection('sonarr', 'Sonarr', '')]);
+        $this->storedDatabase()->exec('ALTER TABLE connections RENAME TO connections_gone');
 
-        self::assertSame([], $this->buildCheck()->issues());
+        self::assertSame([], $check->issues());
     }
 
-    /**
- * @param array<string, array<string, mixed>> $connections
- */
+    /** @param array<string, array<string, mixed>> $connections */
     private function check(array $connections): ConnectionKeyHealthCheck
     {
-        file_put_contents($this->configPath, json_encode([
-            'schema_version' => 2,
-            'global_config'  => [],
-            'connections'    => $connections,
-            'libraries'      => [],
-        ], JSON_THROW_ON_ERROR));
-
-        return $this->buildCheck();
-    }
-
-    private function buildCheck(): ConnectionKeyHealthCheck
-    {
-        $config = self::createStub(Config::class);
-        $config->method('getConfigJsonPath')->willReturn($this->configPath);
-
         // Bypass the versioned cache: run the loader every time.
         $cache = self::createStub(VersionedCache::class);
         $cache->method('get')->willReturnCallback(
@@ -157,8 +139,7 @@ final class ConnectionKeyHealthCheckTest extends TestCase
         );
 
         return new ConnectionKeyHealthCheck(new ConnectionRegistry(
-            $config,
-            new ConfigDocumentLoader(),
+            $this->storeLibrariesAndConnections($this->tempDir, $connections, []),
             new ConfigNormalizer(),
             $cache,
             self::createStub(LoggerInterface::class),

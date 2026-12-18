@@ -20,6 +20,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
 use App\Library\Services\LibrariesAndConnectionsStart;
@@ -89,6 +90,7 @@ final class LibrariesAndConnectionsStartTest extends TestCase
         self::assertSame(5, $config['schema_version'] ?? null);
         self::assertArrayNotHasKey('libraries', $config);
         self::assertArrayNotHasKey('connections', $config);
+        self::assertIsArray($config['global_config'] ?? null);
         self::assertSame($this->root . '/trash', $config['global_config']['trash_dir'] ?? null, 'The machine\'s wiring stays in config.json.');
         $copy = $this->readJson($this->copyPath());
         self::assertSame(LibrariesAndConnectionsCopy::FORMAT, $copy['format'] ?? null);
@@ -351,7 +353,7 @@ final class LibrariesAndConnectionsStartTest extends TestCase
         self::assertNotFalse($result);
         $values = [];
         while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
-            $values[] = (string) $row[0];
+            $values[] = RowCast::string($row[0]);
         }
 
         return $values;

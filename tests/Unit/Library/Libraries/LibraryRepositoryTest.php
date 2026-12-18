@@ -33,6 +33,8 @@ final class LibraryRepositoryTest extends TestCase
                 name TEXT NOT NULL,
                 description TEXT,
                 kind TEXT NOT NULL DEFAULT \'library\' CHECK (kind IN (\'library\', \'work_folder\')),
+                settings_json TEXT NOT NULL DEFAULT \'{}\',
+                position INTEGER NOT NULL DEFAULT 0,
                 deleted_at TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -46,6 +48,8 @@ final class LibraryRepositoryTest extends TestCase
                 media_type TEXT NOT NULL DEFAULT \'unknown\',
                 title_depth INTEGER NOT NULL DEFAULT 1,
                 media_manager_connection_id INTEGER,
+                settings_json TEXT NOT NULL DEFAULT \'{}\',
+                position INTEGER NOT NULL DEFAULT 0,
                 deleted_at TEXT,
                 first_scan_started_at TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -54,10 +58,10 @@ final class LibraryRepositoryTest extends TestCase
                 FOREIGN KEY(media_manager_connection_id) REFERENCES connections(id)
             )',
         );
-        // Projection of config.json's per-path media-server allowlist. syncFromConfig
-        // rewrites it per path, and a failed write aborts the whole sync by design (the
-        // DB would otherwise disagree with config.json about which servers may decorate
-        // a path). So the fixture must carry it or every sync test fails.
+        // The media servers each path allows. syncFromConfig rewrites it per path, and a
+        // failed write aborts the whole save by design, because the path would otherwise
+        // be saved without the servers it was saved with. So the fixture must carry it or
+        // every sync test fails.
         $db->exec(
             'CREATE TABLE library_path_media_servers (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -83,6 +87,8 @@ final class LibraryRepositoryTest extends TestCase
                 base_url TEXT NOT NULL DEFAULT \'\',
                 api_key TEXT NOT NULL DEFAULT \'\',
                 web_url TEXT NOT NULL DEFAULT \'\',
+                settings_json TEXT NOT NULL DEFAULT \'{}\',
+                position INTEGER NOT NULL DEFAULT 0,
                 deleted_at TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -709,6 +715,8 @@ final class LibraryRepositoryTest extends TestCase
                 config_key TEXT,
                 name TEXT NOT NULL UNIQUE CHECK (name <> \'bad\'),
                 description TEXT,
+                settings_json TEXT NOT NULL DEFAULT \'{}\',
+                position INTEGER NOT NULL DEFAULT 0,
                 deleted_at TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -722,6 +730,8 @@ final class LibraryRepositoryTest extends TestCase
                 media_type TEXT NOT NULL DEFAULT \'unknown\',
                 title_depth INTEGER NOT NULL DEFAULT 1,
                 media_manager_connection_id INTEGER,
+                settings_json TEXT NOT NULL DEFAULT \'{}\',
+                position INTEGER NOT NULL DEFAULT 0,
                 deleted_at TEXT,
                 first_scan_started_at TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
