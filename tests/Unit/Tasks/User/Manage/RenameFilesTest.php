@@ -1689,6 +1689,8 @@ final class RenameFilesTest extends TestCase
 
         $result = $this->task()->processItem($this->taskRunFile($src));
         $withSidecar = $this->task()->processItem($this->taskRunFile($sidecarVideo));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertTrue($withSidecar->isSuccess(), $withSidecar->getMessage());
 
         $why = 'The name ' . $long . ' is 256 characters, past the 255 a file name can hold.';
         foreach ([[$result, $why], [$withSidecar, 'The name ' . str_repeat('b', 252) . '.en.srt is 259 characters, past the 255 a file name can hold.']] as [$skipped, $reason]) {

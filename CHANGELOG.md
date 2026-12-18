@@ -943,7 +943,7 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Move Files and Import Files leave no empty folder behind for a file they put off.** When
   a file waits because it changed moments ago or another program has it open, the folder made for it
   is removed again, so the next file that goes there makes the folder, and Undo removes it.
-- **Media servers — Jellyfin and Emby get a library scan of the title folder, not of the whole
+- **Connections — Jellyfin and Emby get a library scan of the title folder, not of the whole
   library, when Tabularr removes a folder inside a title folder or moves files into a title folder
   they already list.** When an Undo removes a season folder that its run made, or puts episodes back
   in a series folder that holds other episodes, a server that lists the series gets a library scan of

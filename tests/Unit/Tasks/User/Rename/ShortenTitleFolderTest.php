@@ -99,7 +99,7 @@ final class ShortenTitleFolderTest extends TestCase
     /** The limit that the episode at its floor fits in the shorter folder and nothing shorter does. */
     private SpyLogger $logger;
 
-    /** @var array<string, array<string, list<array<string, mixed>>>> What the run wrote down for Undo, by group and list. */
+    /** @var array<string, array<string, list<array<array-key, mixed>>>> What the run wrote down for Undo, by group and list. */
     private array $undoGroups = [];
 
     /** Whether the run writes down its moves for Undo, as a run with a job does. */

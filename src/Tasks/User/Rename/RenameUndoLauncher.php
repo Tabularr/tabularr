@@ -117,7 +117,7 @@ final readonly class RenameUndoLauncher
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        if (in_array($this->taskRegistry->get($job->taskKey)?->getClassName(), RenameMoveList::UNDONE_BY_A_MOVE, true)) {
+        if (in_array($this->taskRegistry->get($job->taskKey)->getClassName(), RenameMoveList::UNDONE_BY_A_MOVE, true)) {
             return $this->launchMoveBack($job, $moves, $madeFolders ?? [], $movedFolders, $asked);
         }
 
