@@ -29,9 +29,9 @@ use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
+use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
-use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
-use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
+use App\MediaProcessing\Subtitles\Extraction\PictureSubtitleExtractor;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
@@ -64,15 +64,14 @@ use App\Tools\Provisioning\OcrModels;
  * the language its text reads as.
  *
  * The text is read by {@see LanguageTagChecker}, the reader Check Actual Subtitle Language uses,
- * and only a reliable reading sets a language. A PGS picture subtitle, and a VobSub picture subtitle
- * of an MKV, is read the same way once
- * Tesseract and its language models are installed: {@see PictureSubtitleOcr} reads
+ * and only a reliable reading sets a language. A PGS, VobSub, or DVB picture subtitle is read the
+ * same way once Tesseract and its language models are installed: {@see PictureSubtitleOcr} reads
  * {@see self::PICTURE_SAMPLE_CUES} cues spread over the track with every installed model at once,
  * and the text goes to the same reader by the same rule, a number measured on 2026-12-17 on
  * synthetic subtitles of every language Tabularr has a model of. A track Tabularr is not sure of,
- * a PGS or VobSub track while Tesseract or every model is missing, a VobSub track of another
- * container, which only mkvextract writes as files the reader takes, and a DVB picture subtitle keep
- * their tag and are listed in the file's result, so a person sets them in Edit Tracks.
+ * and a picture track while Tesseract or every model is missing, keep their tag and are listed in
+ * the file's result, so a person sets them in Edit Tracks. {@see PictureSubtitleExtractor} writes
+ * each picture track as its reader takes it, from any container.
  *
  * An MKV's tracks are read with mkvmerge, and an MP4's or an M4V's through
  * {@see ContainerSubtitleTracks}, which numbers them as FFmpeg extracts them. A track is text when
@@ -137,10 +136,17 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
      */
     public const int PICTURE_SAMPLE_CUES = 60;
 
+    /**
+     * A track whose cues read as another language in more than one of this many, of the cues that
+     * name a language, stays undetermined, because a track that holds two languages, such as one
+     * whose cues alternate English and Spanish or a dual subtitle, is not wholly either.
+     */
+    private const int MIXED_CUES_DENOMINATOR = 3;
+
     #[SkipReason(when: 'Every subtitle track of the video carries a language, or the video has no subtitle track.')]
     private const string NO_UNDETERMINED = 'No subtitle track is undetermined';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a DVB track, a VobSub track of a file other than MKV, or a PGS or VobSub track while Tesseract or its models are not installed on ' . SettingsPath::Tools->value . '. Edit Tracks sets its language by hand.', blocked: true)]
+    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle Tabularr cannot read yet, because Tesseract or its models are not installed on ' . SettingsPath::Tools->value . '. Edit Tracks sets its language by hand.', blocked: true)]
     private const string ONLY_PICTURES = 'Every undetermined subtitle track is a picture subtitle Tabularr cannot read';
 
     #[SkipReason(when: 'Tabularr is not sure of the language of any undetermined text track, because each is too short, holds two languages, reads alike in two close languages, or holds too few words of a language it knows. The lines below the result name each track and why, and Edit Tracks sets the language by hand.', blocked: true)]
@@ -157,8 +163,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         private readonly SubtitleTrackProvider          $subtitleTrackProvider,
         private readonly ContainerSubtitleTracks        $containerTracks,
         private readonly SubtitleHelper                 $subtitleHelper,
-        private readonly SubtitleExtractorUsingMkvMerge $mkvMergeExtractor,
-        private readonly SubtitleExtractorUsingFfmpeg   $ffmpegExtractor,
+        private readonly PictureSubtitleExtractor       $extractor,
         private readonly CueListLoader                  $cueListLoader,
         private readonly LanguageTagChecker             $languageTagChecker,
         private readonly LanguageUtils                  $languageUtils,
@@ -220,7 +225,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         $pictures = $undetermined->filter(static fn(SubtitleTrack $track): bool => !self::isText($track));
         $texts = $undetermined->filter(static fn(SubtitleTrack $track): bool => self::isText($track));
         $models = $this->readingModels();
-        $readable = $models === [] ? new SubtitleTrackCollection([]) : $pictures->filter(fn(SubtitleTrack $track): bool => $this->isReadable($taskRunFile, $track));
+        $readable = $models === [] ? new SubtitleTrackCollection([]) : $pictures->filter(self::isReadable(...));
         $notes = [];
         foreach ($pictures as $picture) {
             if (in_array($picture, $readable->toArray(), true)) {
@@ -228,9 +233,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
             }
             $format = self::pictureFormat($picture);
             $notes[] = match (true) {
-                $this->isReadable($taskRunFile, $picture) => self::trackName($picture) . ' is a picture subtitle (' . $format . '), whose language Tabularr reads once Tesseract and its English model are installed on ' . SettingsPath::Tools->value . ', so it stays undetermined.',
-                $format === 'VobSub' => self::trackName($picture) . ' is a picture subtitle (VobSub), which Tabularr reads only from an MKV file, so it stays undetermined.',
-                $format === 'DVB' => self::trackName($picture) . ' is a picture subtitle (DVB), which Tabularr does not read, so it stays undetermined.',
+                self::isReadable($picture) => self::trackName($picture) . ' is a picture subtitle (' . $format . '), whose language Tabularr reads once Tesseract and its English model are installed on ' . SettingsPath::Tools->value . ', so it stays undetermined.',
                 default => self::trackName($picture) . ' is a picture subtitle (' . $format . '), which has no text to read, so it stays undetermined.',
             };
         }
@@ -285,22 +288,18 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     private function tracks(TaskRunFile $taskRunFile): Result
     {
         if (!$this->isMatroska($taskRunFile)) {
-            return $this->containerTracks->read($taskRunFile)->log($this->resultHandler, __METHOD__);
+            return $this->containerTracks->read($taskRunFile, withDvb: true)->log($this->resultHandler, __METHOD__);
         }
         $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
         /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
         return $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)->log($this->resultHandler, __METHOD__);
     }
 
-    /**
-     * Whether Tesseract reads a picture subtitle once it is installed: a PGS track, and a VobSub
-     * track of an MKV, which mkvextract writes as the `.idx` and `.sub` files the reader takes.
-     */
-    private function isReadable(TaskRunFile $taskRunFile, SubtitleTrack $track): bool
+    /** Whether Tesseract reads a picture subtitle once it is installed: a PGS, VobSub, or DVB track of any container. */
+    private static function isReadable(SubtitleTrack $track): bool
     {
-        $format = SubtitleFormat::fromExtension($track->getExtension());
-
-        return $format === SubtitleFormat::Pgs || ($format === SubtitleFormat::VobSub && $this->isMatroska($taskRunFile));
+        return PictureSubtitleExtractor::isDvb($track)
+            || in_array(SubtitleFormat::fromExtension($track->getExtension()), [SubtitleFormat::Pgs, SubtitleFormat::VobSub], true);
     }
 
     /** Whether a track holds text: mkvmerge says so, or its format is SRT, ASS, SSA, WebVTT, or an MP4's timed text. */
@@ -350,10 +349,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         // Only these tracks are extracted, so the cleanup removes exactly what was written.
         $tracks = new SubtitleTrackCollection([...$texts, ...$pictures]);
         $taskRunFile->setItemDataValue('tracks', $tracks);
-        $extractor = $this->isMatroska($taskRunFile)
-            ? $this->mkvMergeExtractor
-            : $this->ffmpegExtractor;
-        $extracted = $extractor->extractSubtitles($taskRunFile, $tracks)->log($this->resultHandler, __METHOD__);
+        $extracted = $this->extractor->extract($taskRunFile, $tracks)->log($this->resultHandler, __METHOD__);
         if ($extracted->isFailure()) {
             return Result::dependencyFailure('Could not extract the subtitles')->withCause($extracted);
         }
@@ -369,12 +365,14 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
                     return Result::commandFailure("Could not read the picture subtitle track\n" . self::trackName($track))->withCause($sample);
                 }
                 $text = $sample->getValue()['text'];
+                $cueTexts = $sample->getValue()['texts'] ?? [];
             } else {
                 $cues = $this->cueListLoader->fromPath($track->getSubtitleFile()->getRealPath())->log($this->resultHandler, __METHOD__);
                 if ($cues->isFailure()) {
                     return Result::parsingFailure("Could not read the subtitle track\n" . self::trackName($track))->withCause($cues);
                 }
                 $text = LanguageTagChecker::cueText($cues->getValue());
+                $cueTexts = array_map(static fn(Cue $cue): string => $cue->text, $cues->getValue()->cues);
             }
             $check = $this->languageTagChecker->check($text, LanguageTagChecker::UNDETERMINED_TAG);
             $detection = $check->detection;
@@ -383,6 +381,11 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
                 continue;
             }
             $code = strtolower($detection->language);
+            [$other, $named] = $this->languageTagChecker->cuesInAnotherLanguage($cueTexts, $detection->language);
+            if ($other * self::MIXED_CUES_DENOMINATOR > $named) {
+                $unsure[] = self::trackName($track) . ': Tabularr is not sure which language the text is in, because another language holds more than a third of its cues. It reads most like ' . $this->languageName($code) . '.';
+                continue;
+            }
             if ($chosen !== [] && !$this->languageMatcher->matches($code, $chosen)) {
                 $leftOut[] = self::trackName($track) . ' reads as ' . $this->languageName($code) . ', which is not in Languages to Set.';
                 continue;
@@ -546,7 +549,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         return match (strtolower($track->getExtension())) {
             'sup' => 'PGS',
             'sub', 'idx' => 'VobSub',
-            default => strtoupper($track->getCodecId()) === 'S_DVBSUB' ? 'DVB' : strtoupper($track->getExtension()),
+            default => PictureSubtitleExtractor::isDvb($track) ? 'DVB' : strtoupper($track->getExtension()),
         };
     }
 

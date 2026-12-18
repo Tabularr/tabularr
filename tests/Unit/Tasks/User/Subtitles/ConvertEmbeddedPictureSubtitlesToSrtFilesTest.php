@@ -14,8 +14,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
-use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
-use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
+use App\MediaProcessing\Subtitles\Extraction\PictureSubtitleExtractor;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\Ocr\PictureSubtitleOcr;
@@ -58,6 +57,12 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
 
     /** @var list<string> The model each reading used. */
     private array $reads = [];
+
+    /** How many times the run extracted tracks. */
+    private int $extractions = 0;
+
+    /** @var list<bool> Whether each read of another container's tracks kept its DVB tracks. */
+    private array $withDvb = [];
 
     protected function setUp(): void
     {
@@ -117,17 +122,36 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertSame(['eng'], $this->reads);
     }
 
-    public function testADvbTrackIsLeftWithItsReason(): void
+    public function testADvbTrackOfAnMkvWaitsAsAnSrtFileToo(): void
     {
         $dvb = $this->track(3, 'eng', '');
         $dvb->setCodecId('S_DVBSUB');
 
         $outcome = $this->runOn('Movie.mkv', [$dvb]);
 
-        self::assertTrue($outcome->isSkipped());
-        self::assertSame('No picture subtitle track of the video can be converted', $outcome->report?->summary);
-        self::assertSame(['Subtitle 3 is a DVB subtitle, which Tabularr does not read, because Tesseract misreads its punctuation more often than that of a Blu-ray or DVD subtitle.'], self::lines($outcome));
-        self::assertSame([], $this->reads);
+        self::assertTrue($outcome->isStaged());
+        self::assertSame($this->dir . DIRECTORY_SEPARATOR . 'Movie.en.srt', $outcome->stagedFiles[0]->finalPath);
+        self::assertSame(['eng'], $this->reads);
+        self::assertSame(1, $this->extractions);
+    }
+
+    /**
+     * A VobSub track and a DVB track of a container other than MKV, such as a recording kept as an
+     * MP4 or a transport stream, are read as an MKV's are, through the tracks FFmpeg numbers.
+     */
+    public function testAVobSubAndADvbTrackOfAnotherContainerWaitAsSrtFiles(): void
+    {
+        $vobSub = $this->track(0, 'eng', 'idx');
+        $dvb = $this->track(1, 'spa', 'ts');
+        $dvb->setCodecId('S_DVBSUB');
+        file_put_contents(OcrModels::directory() . '/spa.traineddata', 'spanish');
+
+        $outcome = $this->runOn('Movie.mp4', [$vobSub, $dvb]);
+
+        self::assertTrue($outcome->isStaged());
+        self::assertSame(['Movie.en.srt', 'Movie.es.srt'], array_map(static fn($file): string => basename($file->finalPath), $outcome->stagedFiles));
+        self::assertSame(['eng', 'spa'], $this->reads);
+        self::assertSame([true], $this->withDvb);
     }
 
     public function testAForcedAndAHearingImpairedTrackTakeTheirOwnNames(): void
@@ -160,6 +184,21 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertSame([
             'Subtitle 3 is tagged undetermined, so Tabularr does not know which language to read it in. Set Languages of Undetermined Subtitle Tracks reads its language.',
             'Subtitle 4 is in Japanese, which Tabularr has no model to read.',
+        ], self::lines($outcome));
+    }
+
+    /**
+     * Set Languages of Undetermined Subtitle Tracks reads only an MKV, an MP4, or an M4V, and a VOB
+     * cannot hold a track's language, so the line of an undetermined track in a VOB names Convert
+     * to MKV as the step before it.
+     */
+    public function testAnUndeterminedTrackOfAVobNamesConvertToMkvFirst(): void
+    {
+        $outcome = $this->runOn('Movie.vob', [$this->track(1, 'und', 'idx')]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame([
+            'Subtitle 1 is tagged undetermined, so Tabularr does not know which language to read it in. Set Languages of Undetermined Subtitle Tracks reads its language once Convert to MKV has made the video an MKV file.',
         ], self::lines($outcome));
     }
 
@@ -215,8 +254,18 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $provider->method('getTrackCollection')->willReturn(Result::successWithObject(new SubtitleTrackCollection($tracks), 'ok'));
         $mkvMerge = self::createStub(MkvMergeProvider::class);
         $mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
-        $extractor = self::createStub(SubtitleExtractorUsingMkvMerge::class);
-        $extractor->method('extractSubtitles')->willReturn(Result::success());
+        $extractor = self::createStub(PictureSubtitleExtractor::class);
+        $extractor->method('extract')->willReturnCallback(function (): Result {
+            $this->extractions++;
+
+            return Result::success();
+        });
+        $container = self::createStub(ContainerSubtitleTracks::class);
+        $container->method('read')->willReturnCallback(function (TaskRunFile $file, bool $withDvb = false) use ($tracks): Result {
+            $this->withDvb[] = $withDvb;
+
+            return Result::successWithObject(new SubtitleTrackCollection($tracks), 'ok');
+        });
         $catalog = new OcrModelCatalog([
             'eng' => ['English', hash('sha256', 'english'), 7, OcrModelSet::English],
             'spa' => ['Spanish', hash('sha256', 'spanish'), 7, OcrModelSet::OtherLanguages],
@@ -234,10 +283,9 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
             new ResultHandler(FileTransferFactory::silentLogger()),
             $mkvMerge,
             $provider,
-            self::createStub(ContainerSubtitleTracks::class),
+            $container,
             self::createStub(SubtitleHelper::class),
             $extractor,
-            self::createStub(SubtitleExtractorUsingFfmpeg::class),
             $ocr,
             $catalog,
             new OcrModels($catalog),

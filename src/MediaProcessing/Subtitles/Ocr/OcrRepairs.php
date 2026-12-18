@@ -11,24 +11,40 @@ use App\MediaProcessing\Subtitles\Fixing\EnglishOcrPatterns;
  *
  * English text takes Fix Subtitles' four repairs of a capital I, which {@see EnglishOcrPatterns}
  * holds for both, and the repairs measured on 5,256 cues of real English Blu-ray subtitles on
- * 2026-12-17. Text of every language takes the repair of the music note, because Tesseract has no
- * music note in any model and reads one as another sign whatever the language. Each repair was kept
- * only where it changed no cue that was already right on the cues it was tuned on, and moved every
- * cue it changed closer to the text track of the same video.
+ * 2026-12-17. Italian text takes the repair of Io, which Tesseract reads as lo. Text of every
+ * language takes the repairs of the music note, because Tesseract has no music note in any model
+ * and reads one as another sign whatever the language. Each repair was kept only where it changed
+ * no cue that was already right on the cues it was tuned on, and the repairs added on 2026-12-18
+ * also changed none of 200,000 written sentences of each of twenty languages, whole or wrapped
+ * into two lines.
  */
 final class OcrRepairs
 {
     /**
-     * The repair of the music note, which opens or closes a lyric line: J, >, », or D> at the start
+     * The repairs of the music note, which opens or closes a lyric line. J, >, », or D> at the start
      * of a line, after its dialogue dash if it has one and before a letter or a quote, becomes ♪, and
      * so does J, >, », or D at the end of a line that starts with one. A » that ends a line which
-     * starts with no note stays, because French closes a quote with it.
+     * starts with no note stays, because French closes a quote with it. A line that starts with one
+     * of the other signs or letters Tesseract reads a note as, such as +, 0, N, X, or JS, before a
+     * capital or a quote, and ends with another, such as », O, U, or QD, has both made notes,
+     * because a written line does not start and end that way.
      *
      * @var array<non-empty-string, string>
      */
     public const array MUSIC_NOTE = [
         '/^(-?)\h?(?:J|>|»|D>)\h+(?=[\p{L}"\'“])/mu' => '$1♪ ',
         '/^(-?♪ .*?)\h+(?:J|>|»|D)$/mu' => '$1 ♪',
+        '/^(-?)\h?(?:JS|QD|>»|[+»>)(*,NXDÙJ03])\h+(?=[\p{Lu}"\'“])(.+?)\h+(?:QD|JS|\+»|7!|[+»>)(*NXDOUJ035])$/mu' => '$1♪ $2 ♪',
+    ];
+
+    /**
+     * The repair of Italian text: Io, the word for I, read as lo at the start of a cue, after a
+     * dialogue dash, or after the end of a sentence, where the word lo would be written Lo.
+     *
+     * @var array<non-empty-string, string>
+     */
+    public const array ITALIAN = [
+        '/(?:\A|(?<=^-)|(?<=^- )|(?<=[^.][.!?]\h)|(?<=[^.][.!?]\n))lo(?=\h)/mu' => 'Io',
     ];
 
     /**
@@ -50,11 +66,21 @@ final class OcrRepairs
         '/(?<![\p{L}\p{N}|])\|(?=[.,!?;:])/u' => 'I',
     ];
 
-    /** The text with the repairs of its language made, `$english` saying whether it is English. */
-    public static function repair(string $text, bool $english): string
+    /**
+     * The text with the repairs of its language and format made, `$language` being the code of the
+     * Tesseract model that read it, such as eng, and `$dvb` saying whether it was read from a DVB
+     * track.
+     */
+    public static function repair(string $text, string $language, bool $dvb = false): string
     {
         $text = self::apply($text, self::MUSIC_NOTE);
-        if (!$english) {
+        if ($dvb) {
+            $text = self::apply($text, self::DVB);
+        }
+        if ($language === 'ita') {
+            return self::apply($text, self::ITALIAN);
+        }
+        if ($language !== 'eng') {
             return $text;
         }
         foreach (EnglishOcrPatterns::ALL as $patterns) {
@@ -63,6 +89,14 @@ final class OcrRepairs
 
         return self::apply($text, self::ENGLISH);
     }
+
+    /**
+     * The repairs of text read from a DVB track, whose small standard definition letters Tesseract
+     * misreads in ways it does not on a Blu-ray or DVD. Measured on real DVB tracks: none yet.
+     *
+     * @var array<non-empty-string, string>
+     */
+    public const array DVB = [];
 
     /** @param array<non-empty-string, string> $patterns */
     private static function apply(string $text, array $patterns): string

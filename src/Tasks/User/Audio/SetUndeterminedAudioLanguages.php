@@ -39,6 +39,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsAudioFfmpegCannotDecode;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
@@ -116,6 +117,8 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
 )]
 class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
 {
+    use SkipsAudioFfmpegCannotDecode;
+
     /** A language nothing confirms could be a dub's, so a run sets one only when a person asks. */
     public const bool DEFAULT_SET_UNCONFIRMED = false;
 
@@ -189,6 +192,10 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        $undecodable = self::undecodableAudioSkip($taskRunFile);
+        if ($undecodable !== null) {
+            return $undecodable;
+        }
         $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $read = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {

@@ -24,11 +24,11 @@ use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
-use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
-use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
+use App\MediaProcessing\Subtitles\Extraction\PictureSubtitleExtractor;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
@@ -62,8 +62,8 @@ use App\Tools\Provisioning\OcrModels;
 use App\Tools\Provisioning\OcrModelSet;
 
 /**
- * Reads each picture subtitle track inside a video, a Blu-ray's PGS or a DVD's VobSub, with
- * Tesseract and writes what it reads as an SRT file beside the video, which always waits in Staged
+ * Reads each picture subtitle track inside a video, a Blu-ray's PGS, a DVD's VobSub, or a
+ * television recording's DVB, with Tesseract and writes what it reads as an SRT file beside the video, which always waits in Staged
  * Files for a person to check, whatever Finished Output says.
  *
  * Tesseract reads a track with the model of the track's language, which Tabularr downloaded, and
@@ -80,10 +80,9 @@ use App\Tools\Provisioning\OcrModelSet;
  * track stays where it is to compare against. A track whose language has no installed model, and a
  * track tagged undetermined, is left with a line that says why.
  *
- * A DVB subtitle of a television recording is left with a line too, because Tesseract misread its
- * dashes and dots in 3 of 40 cues measured, where it read 40 of 40 VobSub cues right. A VobSub
- * track is read only from an MKV file, because only mkvextract writes it as the `.idx` and `.sub`
- * files the reader takes.
+ * {@see PictureSubtitleExtractor} writes each track as its reader takes it, a VobSub track of a
+ * container other than MKV through a temp MKV and a DVB track of any container as a transport
+ * stream, and text read from a DVB track takes the repairs measured on real DVB tracks too.
  */
 #[Task(
     key             : '38fe7369',
@@ -95,7 +94,7 @@ use App\Tools\Provisioning\OcrModelSet;
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
         'label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'edit',
     ]),
-    description     : 'The PGS and VobSub subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.',
+    description     : 'The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.',
     changeVerb      : 'converted',
     icon            : 'fa-closed-captioning',
     category        : 'subtitles',
@@ -120,14 +119,25 @@ use App\Tools\Provisioning\OcrModelSet;
     toolsFor        : [
         ToolFiles::MKV => [ExternalTool::MkvMerge, ExternalTool::MkvExtract],
         ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
+        self::VOBSUB_OUTSIDE_MKV => [ExternalTool::Ffmpeg, ExternalTool::MkvExtract],
+        self::DVB_TRACK => [ExternalTool::Ffmpeg],
     ],
 )]
 class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
 {
     use SkipsStaleMediaInfo;
 
-    /** @var list<string> The containers a Blu-ray's PGS tracks and a DVD's VobSub tracks are found in. */
-    public const array DEFAULT_INCLUDE_EXTS = ['mkv', 'm2ts', 'mts', 'ts'];
+    /**
+     * @var list<string> The containers a Blu-ray's PGS tracks, a DVD's VobSub tracks, and a
+     *     television recording's DVB tracks are found in.
+     */
+    public const array DEFAULT_INCLUDE_EXTS = ['mkv', 'm2ts', 'mts', 'ts', 'mp4', 'm4v', 'mov', 'vob', 'mpg', 'mpeg'];
+
+    /** The files whose VobSub tracks need FFmpeg and mkvextract, which completes "... needs FFmpeg". */
+    public const string VOBSUB_OUTSIDE_MKV = 'A VobSub track of a file other than an MKV';
+
+    /** The tracks FFmpeg copies for the DVB reader, which completes "... needs FFmpeg". */
+    public const string DVB_TRACK = 'A DVB track';
 
     /** @var list<string> Blank, so every language with a model is converted. */
     public const array DEFAULT_LANGUAGES = [];
@@ -142,11 +152,8 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
     #[SkipReason(when: 'The video has no picture subtitle track.')]
     private const string NO_PICTURES = 'The video has no picture subtitle track';
 
-    #[SkipReason(when: 'No picture subtitle track of the video can be read: its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, it is a DVB subtitle, or an SRT file of its name is already beside the video. A line for each track says which.', blocked: true)]
+    #[SkipReason(when: 'No picture subtitle track of the video can be read: its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, or an SRT file of its name is already beside the video. A line for each track says which.', blocked: true)]
     private const string NONE_READABLE = 'No picture subtitle track of the video can be converted';
-
-    /** The Matroska codec id of a DVB subtitle, which the task names and leaves. */
-    private const string DVB_CODEC = 'S_DVBSUB';
 
     public function __construct(
         Config $config,
@@ -156,8 +163,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
         private readonly SubtitleTrackProvider $subtitleTrackProvider,
         private readonly ContainerSubtitleTracks $containerTracks,
         private readonly SubtitleHelper $subtitleHelper,
-        private readonly SubtitleExtractorUsingMkvMerge $mkvMergeExtractor,
-        private readonly SubtitleExtractorUsingFfmpeg $ffmpegExtractor,
+        private readonly PictureSubtitleExtractor $extractor,
         private readonly PictureSubtitleOcr $ocr,
         private readonly OcrModelCatalog $modelCatalog,
         private readonly OcrModels $models,
@@ -171,7 +177,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
         parent::__construct($config, $logger, $resultHandler);
     }
 
-    /** A run reads only the videos whose MediaInfo lists a PGS, VobSub, or DVB track, so a DVB track is named with its reason. */
+    /** A run reads only the videos whose MediaInfo lists a PGS, VobSub, or DVB track. */
     #[\Override]
     public function getDefaultSearchMode(): string
     {
@@ -201,7 +207,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
         /** @var SubtitleTrackCollection $tracks */
         $tracks = $tracksResult->getValue();
         $pictures = $tracks->filter(static fn(SubtitleTrack $track): bool => in_array(SubtitleFormat::fromExtension($track->getExtension()), [SubtitleFormat::Pgs, SubtitleFormat::VobSub], true)
-            || strtoupper($track->getCodecId()) === self::DVB_CODEC);
+            || PictureSubtitleExtractor::isDvb($track));
         if ($pictures->isEmpty()) {
             return ItemResult::unchanged(TaskSkip::of(self::NO_PICTURES));
         }
@@ -221,8 +227,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
 
         $chosen = new SubtitleTrackCollection(array_map(static fn(array $entry): SubtitleTrack => $entry['track'], $planned));
         $taskRunFile->setItemDataValue('tracks', $chosen);
-        $extractor = $this->isMatroska($taskRunFile) ? $this->mkvMergeExtractor : $this->ffmpegExtractor;
-        $extracted = $extractor->extractSubtitles($taskRunFile, $chosen)->log($this->resultHandler, __METHOD__);
+        $extracted = $this->extractor->extract($taskRunFile, $chosen)->log($this->resultHandler, __METHOD__);
         if ($extracted->isFailure()) {
             return Result::dependencyFailure('Could not extract the picture subtitles')->withCause($extracted);
         }
@@ -241,7 +246,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
                 $notes[] = self::trackName($track) . ' holds no text Tesseract could read, so no file was written for it.';
                 continue;
             }
-            $staged = $this->stage($taskRunFile, $entry['destination'], PictureSubtitleOcr::srt($cues['cues']), $track->getSubtitleFile()->getRealPath());
+            $staged = $this->stage($taskRunFile, $entry['destination'], PictureSubtitleOcr::srt($cues['cues']));
             if ($staged instanceof Result) {
                 return $staged;
             }
@@ -286,16 +291,11 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
         $taken = [];
         foreach ($pictures as $track) {
             $name = self::trackName($track);
-            if (strtoupper($track->getCodecId()) === self::DVB_CODEC) {
-                $notes[] = $name . ' is a DVB subtitle, which Tabularr does not read, because Tesseract misreads its punctuation more often than that of a Blu-ray or DVD subtitle.';
-                continue;
-            }
-            if (SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub && !$this->isMatroska($taskRunFile)) {
-                $notes[] = $name . ' is a VobSub subtitle, which Tabularr reads only from an MKV file.';
-                continue;
-            }
             if (LanguageTagChecker::isUntagged($track->getLanguageTag())) {
-                $notes[] = $name . ' is tagged undetermined, so Tabularr does not know which language to read it in. Set Languages of Undetermined Subtitle Tracks reads its language.';
+                // Set Languages reads only the containers Edit Tracks edits, so any other video
+                // takes Convert to MKV first, a VOB or an MPG also because it cannot hold a language.
+                $notes[] = $name . ' is tagged undetermined, so Tabularr does not know which language to read it in. Set Languages of Undetermined Subtitle Tracks reads its language'
+                    . (in_array(strtolower(pathinfo($video, PATHINFO_EXTENSION)), VideoContainers::EDIT_TRACKS, true) ? '.' : ' once Convert to MKV has made the video an MKV file.');
                 continue;
             }
             $code = strtolower($this->languageUtils->normalizeToIso2($track->getLanguageTag()) ?? '');
@@ -332,14 +332,13 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
 
     /**
      * The SRT text written to a temp file and held in Staged Files beside the video. The free space
-     * it needs is that of the extracted picture track, `$pictures`, which is larger than the text
-     * read from it, rather than that of the video.
+     * it needs is that of the text itself rather than that of the video.
      *
      * @return StagedFile|Result<never>
      */
-    private function stage(TaskRunFile $taskRunFile, string $destination, string $srt, string $pictures): StagedFile|Result
+    private function stage(TaskRunFile $taskRunFile, string $destination, string $srt): StagedFile|Result
     {
-        $path = $this->tempPaths->forSource($taskRunFile->getRealPath(), 'srt', [$pictures])->log($this->resultHandler, __METHOD__);
+        $path = $this->tempPaths->forSource($taskRunFile->getRealPath(), 'srt', outputBytes: strlen($srt))->log($this->resultHandler, __METHOD__);
         if ($path->isFailure()) {
             return Result::fileSystemFailure('Could not write the SRT file')->withCause($path);
         }
@@ -364,7 +363,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
     private function tracks(TaskRunFile $taskRunFile): Result
     {
         if (!$this->isMatroska($taskRunFile)) {
-            return $this->containerTracks->read($taskRunFile)->log($this->resultHandler, __METHOD__);
+            return $this->containerTracks->read($taskRunFile, withDvb: true)->log($this->resultHandler, __METHOD__);
         }
         $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
         /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
