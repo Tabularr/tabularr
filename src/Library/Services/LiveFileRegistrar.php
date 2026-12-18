@@ -100,7 +100,7 @@ class LiveFileRegistrar
      *
      * @return Result<RegisteredFileRow>
      */
-    public function insertNewFileRow(ScannedFile $scanned, ?int $knownTitleId = null, ?int $relocatedFileId = null, ?int $replacedFileId = null): Result
+    public function insertNewFileRow(ScannedFile $scanned, ?int $knownTitleId = null, ?int $relocatedFileId = null, ?int $replacedFileId = null, bool $startsLine = false): Result
     {
         \assert($scanned->titleMetadata !== null);
         \assert($scanned->now !== null);
@@ -126,7 +126,7 @@ class LiveFileRegistrar
             $adoptedFileIds = $adopted->getValue();
         }
 
-        [$mediaItemId, $keptItemId] = $title->withheld ? [0, null] : $this->resolveItem($scanned, $title->id, $relocatedFileId, $replacedFileId);
+        [$mediaItemId, $keptItemId] = $title->withheld ? [0, null] : $this->resolveItem($scanned, $title->id, $relocatedFileId, $replacedFileId, $startsLine);
         if ($mediaItemId < 1 && !$title->withheld) {
             return Result::databaseFailure('Could not resolve an item for file registration.');
         }
@@ -227,7 +227,7 @@ class LiveFileRegistrar
      *
      * @return array{int, ?int}
      */
-    private function resolveItem(ScannedFile $scanned, int $titleId, ?int $relocatedFileId, ?int $replacedFileId = null): array
+    private function resolveItem(ScannedFile $scanned, int $titleId, ?int $relocatedFileId, ?int $replacedFileId = null, bool $startsLine = false): array
     {
         \assert($scanned->now !== null);
 
@@ -251,9 +251,26 @@ class LiveFileRegistrar
             $scanned->filePath,
             $scanned->titlePath,
             $replacedFileId,
+            $this->itemOfRow($relocatedFileId ?? $replacedFileId),
+            $startsLine,
         );
 
         return [$mediaItemId, $keptItemId];
+    }
+
+    /**
+     * The line of the file row `$mediaFileId` this file renamed or replaced, which the file
+     * continues where it is a line of the same episodes, or null where there is none or the database
+     * did not answer, which is logged, because the file then goes by its episodes alone.
+     */
+    private function itemOfRow(?int $mediaFileId): ?int
+    {
+        if ($mediaFileId === null) {
+            return null;
+        }
+        $read = $this->mediaFileRepository->findFileById($mediaFileId)->log($this->resultHandler, __METHOD__);
+
+        return $read->isSuccess() ? $read->getValue()?->mediaItemId : null;
     }
 
     /**
@@ -334,7 +351,7 @@ class LiveFileRegistrar
      * @param (\Closure(int): void)|null $onInserted
      * @return array<string, mixed>|null null on a fatal DB error, an empty title path, or a file in the output temp folder
      */
-    public function register(string $filePath, string $titlePath, ?\Closure $onInserted = null): ?array
+    public function register(string $filePath, string $titlePath, ?\Closure $onInserted = null, bool $startsLine = false): ?array
     {
         if ($titlePath === '') {
             $this->logger->notice('Not registered, outside every library: ' . LogText::path($filePath), LogCategory::forClass(self::class));
@@ -368,11 +385,11 @@ class LiveFileRegistrar
         $this->logger->verbose('Auto-registering untracked file: ' . LogText::path($filePath), LogCategory::forClass(self::class));
 
         try {
-            $result = $this->mediaWriteTransaction->run(function () use ($filePath, $titlePath): array|Result {
+            $result = $this->mediaWriteTransaction->run(function () use ($filePath, $titlePath, $startsLine): array|Result {
                 $scanned = $this->buildScannedFile($filePath, $titlePath);
                 $inserted = $scanned === null
                     ? Result::databaseFailure('The film of the side file was not answered, so the file is not registered now.')->withCategory(LogCategory::forClass(self::class))
-                    : $this->insertNewFileRow($scanned);
+                    : $this->insertNewFileRow($scanned, startsLine: $startsLine);
                 $this->resultHandler->log($inserted, __METHOD__);
                 if ($inserted->isFailure()) {
                     return $inserted;

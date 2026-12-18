@@ -119,18 +119,22 @@ final class FilmPartStackResolutionTest extends TestCase
         self::assertSame(1, $this->partOf($film));
     }
 
-    /** Renumbering the item a version shares with a lone part would carry the version along. */
-    public function testAnItemAVersionSharesIsLeftAsItIs(): void
+    /**
+     * A whole film and a lone part beside it are two files, so each has a line of its own, and the
+     * part's line alone becomes part 2 when its first part arrives, which takes a line of its own.
+     */
+    public function testAWholeFilmKeepsItsLineWhenALonePartBesideItBecomesPartTwo(): void
     {
         $title = $this->root . '/Rovan Tels (1942)';
         $titleId = $this->title($title);
         $version = $this->arrive($titleId, $title, 'Rovan Tels (1942).mkv');
         $lone = $this->arrive($titleId, $title, 'Rovan Tels (1942) - cd2.mkv');
-        self::assertSame($version, $lone);
+        self::assertNotSame($version, $lone);
 
         $one = $this->arrive($titleId, $title, 'Rovan Tels (1942) - cd1.mkv');
 
-        self::assertSame([$version, 1], [$one, $this->partOf($version)]);
+        self::assertCount(3, array_unique([$version, $lone, $one]));
+        self::assertSame([1, 2, 1], [$this->partOf($version), $this->partOf($lone), $this->partOf($one)]);
     }
 
     /** Resolves a file as a scan does, then records it, and returns its item. */
@@ -155,6 +159,11 @@ final class FilmPartStackResolutionTest extends TestCase
 
     private function record(int $itemId, string $filePath): int
     {
+        // The file is written too, because a line whose file is gone from the disk takes the next file.
+        if (!is_dir(dirname($filePath))) {
+            mkdir(dirname($filePath), 0777, true);
+        }
+        file_put_contents($filePath, 'video');
         $db = $this->mainDatabase()->getDb();
         $insert = $db->prepare('INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (:item, :path, :name, :ext, 1, 1, :now)');
         self::assertNotFalse($insert);

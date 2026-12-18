@@ -514,7 +514,7 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
         $identity->expects(self::atLeastOnce())->method('findTitleByPath')->with('/lib/Show')->willReturn(Result::successWithArray(['id' => 50]));
         $identity->expects(self::atLeastOnce())->method('findOrCreateMediaVolume')->with(50, 1, self::anything())->willReturn(60);
         $identity->expects(self::atLeastOnce())->method('findOrCreateMediaEntry')->with(50, 60, 1, self::anything())->willReturn(77);
-        $identity->expects(self::atLeastOnce())->method('findOrCreateEntryItem')->with(50, [77], 1, self::anything())->willReturn(Result::successWithInt(900));
+        $identity->expects(self::atLeastOnce())->method('lineForEntries')->with(50, [77], 1, self::anything())->willReturn(Result::successWithInt(900));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);

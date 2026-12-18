@@ -19,16 +19,18 @@ namespace App\Library\Identity;
 final class MediaItemKind
 {
     /**
-     * The title's own item, found or created by
-     * {@see MediaIdentityRepository::findOrCreateTitleItem()}. Every file of a movie title lands
-     * on it, the film included, and elsewhere it holds the companions that named no entry.
+     * The line of a film's file for a part, found or created by
+     * {@see MediaIdentityRepository::lineForTitle()}, with the companions that ride it, so two
+     * copies of a film are two such items. Elsewhere it is the title's own item, found or created
+     * by {@see MediaIdentityRepository::findOrCreateTitleItem()}, for the companions that named no
+     * entry.
      */
     public const string TITLE = 'title';
 
     /**
-     * An item linked to an exact ordered entry set, created by
-     * {@see MediaIdentityRepository::findOrCreateEntryItem()}. It is one episode, one track, or
-     * the combined set a multi-episode file carries.
+     * The line of one file linked to an exact ordered entry set, found or created by
+     * {@see MediaIdentityRepository::lineForEntries()}: one episode, one track, or the combined set
+     * a multi-episode file carries. Two copies of an episode are two such items.
      */
     public const string ENTRY = 'entry';
 

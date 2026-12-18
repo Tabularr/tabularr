@@ -1659,6 +1659,20 @@ class ScannedFilePipeline
             $oldMediaFileId,
         ), LogChannel::LIBRARY_SCAN);
 
+        $ownLine = $this->ownLineRenumbered($scanned, $oldMediaFileId, $state);
+        if ($ownLine !== null) {
+            if ($ownLine > 0) {
+                $state->unseePath($scanned->filePath);
+                $state->queueLiveInsert($oldMediaFileId);
+                $state->noteChangedTitlePath($scanned->titlePath, ScanPhase::changedFileCategory($scanned->fileExtension));
+                $state->incrementRelinked();
+                $this->rowUpdatePublisher->publishFileUpdated($oldMediaFileId);
+                $this->logger->debug('Relinked media_file ' . $oldMediaFileId . ' on its own line ' . $ownLine, LogChannel::LIBRARY_SCAN);
+            }
+
+            return;
+        }
+
         $targetMediaItemId = $this->resolveItemIdentity(
             $scanned->filePath,
             $scanned->titlePath,
@@ -1709,6 +1723,49 @@ class ScannedFilePipeline
 
         $this->rowUpdatePublisher->publishFileUpdated($oldMediaFileId);
         $this->logger->debug('Relinked media_file ' . $oldMediaFileId . ' → media_item ' . $targetMediaItemId, LogChannel::LIBRARY_SCAN);
+    }
+
+    /**
+     * The line of a relinked video of a series that stays in its title and holds no other video,
+     * pointed at the episodes its name gives, as a file of several episodes found on its first
+     * episode alone is, see {@see EpisodeSpanCheck}. The line is the file's versions, so it keeps
+     * them and the side files on it, and the episodes it leaves are kept in its spans. Null where the
+     * file goes by {@see resolveItemIdentity()} instead, as where its name holds no episode the line
+     * can be pointed at, and 0 where the database did not answer, which is logged and leaves the file
+     * as it was for the next scan.
+     */
+    private function ownLineRenumbered(ScannedFile $scanned, int $mediaFileId, ScanState $state): ?int
+    {
+        \assert($scanned->now !== null);
+        \assert($scanned->titleMetadata !== null);
+        if ($scanned->mediaKind !== MediaKind::Series || !FileTypeService::isPrimaryMediaExtension($scanned->fileExtension)) {
+            return null;
+        }
+        $item = $this->mediaFileRepository->findItemIdOfFile($mediaFileId)->log($this->resultHandler, __METHOD__);
+        $itemId = $item->isSuccess() ? (int) $item->getValue() : 0;
+        if ($itemId < 1) {
+            return $item->isFailure() ? 0 : null;
+        }
+        $title = $this->resolveTitle($scanned->titlePath, $scanned->titleMetadata, $scanned->now, $state, false);
+        $itemTitle = $this->mediaItemIdentityResolver->titleIdOfItem($itemId)->log($this->resultHandler, __METHOD__);
+        if ($itemTitle->isFailure()) {
+            return 0;
+        }
+        if ($title->withheld || $title->id < 1 || $itemTitle->getValue() !== $title->id) {
+            return null;
+        }
+        $shared = $this->mediaIdentityRepository->itemHoldsOtherMedia($itemId, $mediaFileId)->log($this->resultHandler, __METHOD__);
+        if ($shared->isFailure()) {
+            return 0;
+        }
+        if ($shared->getValue()) {
+            return null;
+        }
+        $renumbered = $this->mediaWriteTransaction->run(fn(): Result => $this->mediaItemIdentityResolver->renumberItem($itemId, $scanned->filePath, (string) $scanned->now))
+            ?? Result::databaseFailure('The renumbering transaction returned nothing.');
+        $this->resultHandler->log($renumbered, __METHOD__);
+
+        return $renumbered->isFailure() ? null : $itemId;
     }
 
     /**

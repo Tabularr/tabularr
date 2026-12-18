@@ -66,18 +66,20 @@ final class ProcessedFileLineageMoveIdentityTest extends LibraryMutationDatabase
         $this->seedFile(200, 20, $this->obrien . '/feature.mkv');
     }
 
+    /** The title it moves into holds a film file already, so the moved file is a second copy there, with a line of its own. */
     public function testAMoveIntoAnotherTitleJoinsThatTitle(): void
     {
         $destination = $this->moveOnDisk($this->beta . '/in-1.avi', $this->obrien . '/in-1.avi');
 
-        self::assertSame(20, $this->itemAfterMovingFile100To($destination), 'The moved file belongs to the title it was moved into.');
+        self::assertSame(21, $this->itemAfterMovingFile100To($destination), 'The moved file belongs to the title it was moved into.');
+        self::assertSame([['media_title_id' => 2, 'kind' => 'title']], $this->rows('SELECT media_title_id, kind FROM media_items WHERE id = 21'));
         self::assertSame(
             [['id' => 100, 'media_item_id' => 10, 'deleted_reason' => 'moved']],
             $this->rows('SELECT id, media_item_id, deleted_reason FROM media_files WHERE id = 100'),
             'The source row stays on its own item as history.',
         );
         self::assertSame([['id' => 1], ['id' => 2]], $this->rows('SELECT id FROM media_titles ORDER BY id'));
-        self::assertSame([['id' => 10], ['id' => 20]], $this->rows('SELECT id FROM media_items ORDER BY id'), 'No identity row is deleted or minted.');
+        self::assertSame([['id' => 10], ['id' => 20], ['id' => 21]], $this->rows('SELECT id FROM media_items ORDER BY id'), 'No identity row is deleted, and the copy has a line of its own.');
     }
 
     public function testAMoveInsideTheTitleKeepsTheItem(): void

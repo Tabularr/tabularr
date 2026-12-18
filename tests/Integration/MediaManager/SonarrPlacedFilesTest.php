@@ -144,8 +144,8 @@ final class SonarrPlacedFilesTest extends EpisodeLibraryTest
         self::assertSame(['S01E02' => 'destination'], $this->answers(), 'The match a person chose stays with the file that stayed.');
     }
 
-    /** A copy Sonarr does not have stays where it is, and the file Sonarr has joins it as a version of one item. */
-    public function testAFileJoinsTheOtherFileOfItsEpisodeAsAVersion(): void
+    /** A copy Sonarr does not have stays where it is, and the file Sonarr has takes its own line to the episode, because two files are never versions of one line. */
+    public function testAFileTakesItsOwnLineToAnEpisodeAnotherFileHolds(): void
     {
         $this->add('Goedam - S01E03 - Special Guest.mkv', 'a copy');
         $this->add(self::GUEST, 'guest');
@@ -155,7 +155,7 @@ final class SonarrPlacedFilesTest extends EpisodeLibraryTest
         $this->sync();
 
         self::assertSame(['Goedam - S01E03 - Special Guest.mkv' => ['S01E03'], self::GUEST => ['S01E03']], $this->places());
-        self::assertSame($this->item('Goedam - S01E03 - Special Guest.mkv'), $this->item(self::GUEST));
+        self::assertNotSame($this->item('Goedam - S01E03 - Special Guest.mkv'), $this->item(self::GUEST));
     }
 
     public function testTwoFilesOnEachOthersEpisodesSwapAndTakeTheirChosenMatchesAlong(): void
@@ -398,8 +398,8 @@ final class SonarrPlacedFilesTest extends EpisodeLibraryTest
         self::assertSame([['media_entry_id' => $this->entry('S01E03'), 'numbers_fit' => 1, 'is_winner' => 1]], $this->rows('SELECT media_entry_id, numbers_fit, is_winner FROM nfo_entries'));
     }
 
-    /** A person marks a subtitle checked against its video, and another version of the episode may stay. */
-    public function testTheSubtitleChecksOfAFileThatLeavesAnotherVersionGoAlong(): void
+    /** A person marks a subtitle checked against its video, and a file that leaves another copy of its episode keeps its line and the checks on it. */
+    public function testTheSubtitleChecksOfAFileThatLeavesAnotherCopyGoAlong(): void
     {
         $this->add('Goedam - S01E02 - Destination.mkv', 'destination');
         $this->add(self::GUEST, 'guest');
@@ -411,7 +411,8 @@ final class SonarrPlacedFilesTest extends EpisodeLibraryTest
         $this->has(self::GUEST, ['S01E03']);
         $this->sync();
 
-        self::assertNotSame($from, $this->item(self::GUEST));
+        self::assertSame($from, $this->item(self::GUEST));
+        self::assertNotSame($from, $this->item('Goedam - S01E02 - Destination.mkv'));
         self::assertSame([['subtitle_hash' => self::GUEST]], $this->rows('SELECT subtitle_hash FROM media_subtitle_checks WHERE media_item_id = ' . $this->item(self::GUEST)));
     }
 
