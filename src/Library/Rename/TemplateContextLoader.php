@@ -291,7 +291,7 @@ final class TemplateContextLoader implements TemplateContextSource
                 mme.title AS mme_title, mme.release_date AS mme_release_date, mme.absolute_number AS mme_absolute_number,
                 mg.format AS general_format, mg.duration AS general_duration, mg.file_extension AS general_file_extension,
                 mi.kind AS item_kind,
-                (SELECT COUNT(DISTINCT parts.id)
+                (SELECT COUNT(DISTINCT parts.part_number)
                    FROM media_items parts
                    JOIN media_files pf ON pf.media_item_id = parts.id AND pf.deleted_at IS NULL
                   WHERE parts.media_title_id = mi.media_title_id AND parts.kind = \'' . MediaItemKind::TITLE . '\') AS title_part_count,
@@ -423,12 +423,12 @@ final class TemplateContextLoader implements TemplateContextSource
         if ($role !== FilmFileRole::Feature) {
             $values[FilenameTemplateEngine::FILM_ROLE_KEY] = $role->value;
         }
-        // A film in parts holds a live file on more than one of its title's items, and an
-        // episode in parts holds a live file on items of more than one part number. Two items of
-        // one part number are a file that also holds the next episode and a file of that episode
-        // alone, which are not parts. The folder's names count too, because a run over files no
-        // scan has read registers each file only when it reaches it, so a pt1 comes before the
-        // library knows its pt2.
+        // A film or an episode in parts holds a live file on items of more than one part number.
+        // Two items of one part number are not parts: on a film they are two versions, such as a
+        // 1080p and a 480p copy, because each version has an item of its own, and on an episode
+        // they are a file that also holds the next episode and a file of that episode alone. The
+        // folder's names count too, because a run over files no scan has read registers each file
+        // only when it reaches it, so a pt1 comes before the library knows its pt2.
         if ($scope === MediaKind::Movie && RowCast::string($row['item_kind'] ?? null) === MediaItemKind::TITLE) {
             $partCount = max(RowCast::int($row['title_part_count'] ?? null), $this->partsOnDisk($path, $scope));
             if ($partCount > 1) {
