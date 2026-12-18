@@ -70,7 +70,7 @@ enum ScannedData implements Consequence
             self::TaskHistory => ['runtime.job_listed_files', 'runtime.job_files', 'task_track_reverts'],
             self::HandledFiles => ['task_processed_files'],
             self::NewSubtitles => ['media_new_subtitles'],
-            self::Titles => ['media_entries', 'media_entry_items', 'media_entry_people', 'media_items', 'media_title_details', 'media_title_names', 'media_title_people', 'media_titles', 'media_volumes', 'people', 'plexmatch_files.media_title_id'],
+            self::Titles => ['media_entries', 'media_entry_items', 'media_entry_item_spans', 'media_entry_people', 'media_items', 'media_title_details', 'media_title_names', 'media_title_people', 'media_titles', 'media_volumes', 'people', 'plexmatch_files.media_title_id'],
             self::TitleSources => [
                 'mediamanager_entries', 'mediamanager_released_titles', 'mediamanager_title_absences', 'mediamanager_titles', 'mediamanager_volumes',
                 'mediaserver_entries', 'mediaserver_titles', 'mediaserver_volumes',

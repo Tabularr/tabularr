@@ -1368,15 +1368,18 @@ manages takes no answer, as "A file Sonarr manages" below says.
 
 ### Copies of an episode's file
 
-A scan keeps a second video file of an episode, such as a 720p version beside a 1080p one, on the
-same media item as the first. `EpisodeMapRepository::filesAndCopies()` reads every video file of
-each item. Where an item holds several, the entry's file is the one whose record Sonarr's row of one
-of the item's episodes names, else one Sonarr keeps a record of, else the first, because the first
-file in the database need not be Sonarr's, and Sonarr's rescan keeps the record of a file it imported
-onto an episode whose file was gone, on no episode, once the episode's own file is imported again.
-Each other video file of the item is an `EpisodeCopy` of its entry, but only where the item holds
-that one episode alone and the episode has no other item, because only then is each file the whole
-episode. A subtitle beside the file is no copy, and neither is a file beside one part of an episode
+A second video file of an episode, such as a 720p version beside a 1080p one, has a line of
+versions of its own, a media item linked to the same episodes as the first's, see MEDIA_IDENTITY.md
+"History by identity". `EpisodeMapRepository::filesAndCopies()` reads the items of one kind, part,
+and ordered set of episodes as one, `setOfEachItem()`, and every video file of them in the order of
+their rows. Where such a set holds several, the entry's file is the one whose record Sonarr's row of
+one of the set's episodes names, else one Sonarr keeps a record of, else the first, because the
+first file in the database need not be Sonarr's, and Sonarr's rescan keeps the record of a file it
+imported onto an episode whose file was gone, on no episode, once the episode's own file is imported
+again. Each other video file of the set is an `EpisodeCopy` of its entry, but only where the set
+holds that one episode alone and the episode has no other set, because only then is each file the
+whole episode. `EpisodeMapBuilderTest` holds that the schema step that gave each copy its own line
+changed nothing this reads. A subtitle beside the file is no copy, and neither is a file beside one part of an episode
 split in parts or beside a file of two episodes, nor a file Sonarr has on another episode, which
 `SonarrFilePlacer` puts on that episode.
 

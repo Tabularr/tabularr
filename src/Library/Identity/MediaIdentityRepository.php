@@ -745,9 +745,11 @@ class MediaIdentityRepository
      * produced 20 such rows.
      *
      * @param list<int> $orderedEntryIds
+     * @param bool $keepsDropped Whether the item may hold links this drops, which are kept in
+     *        `media_entry_item_spans`. An item made a moment ago holds none.
      * @return Result<null>
      */
-    public function replaceItemEntryLinks(int $mediaItemId, int $mediaTitleId, array $orderedEntryIds, string $now): Result
+    public function replaceItemEntryLinks(int $mediaItemId, int $mediaTitleId, array $orderedEntryIds, string $now, bool $keepsDropped = true): Result
     {
         if ($mediaItemId < 1 || $mediaTitleId < 1 || $orderedEntryIds === [] || count($orderedEntryIds) !== count(array_unique($orderedEntryIds))) {
             return Result::invalidArgumentFailure('Entry link list must be non-empty and unique.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
@@ -774,7 +776,11 @@ class MediaIdentityRepository
             return Result::invalidArgumentFailure('Entry/item links must belong to the supplied title.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $this->withSavepoint('sp_replace_item_entry_links', function () use ($mediaItemId, $mediaTitleId, $orderedEntryIds, $now): Result {
+        return $this->withSavepoint('sp_replace_item_entry_links', function () use ($mediaItemId, $mediaTitleId, $orderedEntryIds, $now, $keepsDropped): Result {
+            $kept = $keepsDropped ? $this->keepDroppedLinks($mediaItemId, $orderedEntryIds, $now) : Result::success('', LogLevel::Debug);
+            if ($kept->isFailure()) {
+                return $kept;
+            }
             $delete = $this->db->prepare('DELETE FROM media_entry_items WHERE media_item_id = :item_id');
             if ($delete === false) {
                 return Result::databaseFailure('Could not prepare old link deletion: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
@@ -809,6 +815,37 @@ class MediaIdentityRepository
 
             return Result::success('Entry links replaced.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         });
+    }
+
+    /**
+     * Keeps in `media_entry_item_spans` each link of the item that `$orderedEntryIds` leaves out
+     * or puts at another position, from the time it was made until `$now`, so the History of the
+     * item's files still lists the other files of the episodes it held before and the order it held
+     * them in. See docs/MEDIA_IDENTITY.md "History by
+     * identity".
+     *
+     * @param list<int> $orderedEntryIds
+     * @return Result<null>
+     */
+    private function keepDroppedLinks(int $mediaItemId, array $orderedEntryIds, string $now): Result
+    {
+        $keep = $this->db->prepare(
+            'INSERT INTO media_entry_item_spans (media_entry_id, media_item_id, position, started_at, ended_at)
+             SELECT media_entry_id, media_item_id, position, created_at, :now FROM media_entry_items
+              WHERE media_item_id = :item_id
+                AND NOT EXISTS (SELECT 1 FROM json_each(:kept) k WHERE k.value = media_entry_items.media_entry_id AND k.key + 1 = media_entry_items.position)',
+        );
+        if ($keep === false) {
+            return Result::databaseFailure('Could not prepare keeping the old entry links: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $keep->bindValue(':now', $now, SQLITE3_TEXT);
+        $keep->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
+        $keep->bindValue(':kept', '[' . implode(',', array_map(intval(...), $orderedEntryIds)) . ']', SQLITE3_TEXT);
+        if ($keep->execute() === false) {
+            return Result::databaseFailure('Could not keep the old entry links: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::success('Old entry links kept.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1929,7 +1966,7 @@ class MediaIdentityRepository
                 return Result::databaseFailure('Could not insert entry item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
             }
             $itemId = (int) $this->db->lastInsertRowID();
-            $links = $this->replaceItemEntryLinks($itemId, $mediaTitleId, $orderedEntryIds, $now);
+            $links = $this->replaceItemEntryLinks($itemId, $mediaTitleId, $orderedEntryIds, $now, keepsDropped: false);
             if ($links->isFailure()) {
                 return Result::databaseFailure('Could not link entry item: ' . $links->getMessage())->withCategory(LogCategory::forClass(self::class));
             }

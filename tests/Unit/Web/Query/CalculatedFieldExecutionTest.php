@@ -39,7 +39,7 @@ final class CalculatedFieldExecutionTest extends TestCase
             edge_hash BLOB, file_mtime INTEGER, deleted_at TEXT, created_at TEXT,
             directory TEXT
         )');
-        $db->exec("CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER, kind TEXT NOT NULL DEFAULT 'title')");
+        $db->exec("CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER, kind TEXT NOT NULL DEFAULT 'title', extra_key TEXT)");
         $db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title TEXT)');
         $db->exec('CREATE TABLE media_file_server_added_dates (media_file_id INTEGER PRIMARY KEY, added_at INTEGER NOT NULL)');
         $db->exec('CREATE TABLE media_title_details (media_title_id INTEGER PRIMARY KEY, genres_json TEXT)');
@@ -180,6 +180,30 @@ final class CalculatedFieldExecutionTest extends TestCase
         self::assertSame([1, 2], $this->runFilter($db, 'calc_title', 'total_duration', 'eq', '400'));
         // Files on This Item counts the film with its version, and the extra alone.
         self::assertSame([4, 5], $this->runFilter($db, 'calc_file', 'item_file_count', 'eq', '2'));
+    }
+
+    /**
+     * Each copy of a film or an episode has a line of versions, an item, of its own. The rollups
+     * that counted the files of one item count them across the lines of one identity, so two
+     * copies of a film's first part count once in its running time and are two files on it.
+     */
+    public function testCopiesOnLinesOfTheirOwnCountAsOneIdentity(): void
+    {
+        $db = $this->createDb();
+        $this->seed($db);
+        $db->exec("INSERT INTO media_titles (id, title) VALUES (3, 'Film')");
+        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind) VALUES (4, 3, 1, 'title'), (8, 3, 1, 'title'), (5, 3, 2, 'title'), (9, 1, 1, 'entry'), (10, 1, 1, 'entry')");
+        $db->exec('INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position) VALUES (3, 9, 1, 1), (3, 10, 1, 1)');
+        foreach ([[4, 4, 90.0], [8, 8, 100.0], [6, 5, 120.0], [9, 9, 40.0], [10, 10, 40.0]] as [$file, $item, $duration]) {
+            $db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, created_at, directory)
+                       VALUES ({$file}, {$item}, '/m/F/{$file}.mkv', '{$file}.mkv', 'mkv', 1, '2026-01-0" . ($file % 10) . " 00:00:00', '/m/F')");
+            $db->exec("INSERT INTO mediainfo_general_tracks (media_file_id, duration) VALUES ({$file}, {$duration})");
+        }
+
+        self::assertSame([4, 6, 8], $this->runFilter($db, 'calc_title', 'total_duration', 'eq', '220'));
+        self::assertSame([4, 8, 9, 10], $this->runFilter($db, 'calc_file', 'item_file_count', 'eq', '2'));
+        self::assertSame([4, 6, 8], $this->runFilter($db, 'calc_title', 'item_count', 'eq', '2'));
+        self::assertSame([1, 2, 9, 10], $this->runFilter($db, 'calc_entry', 'item_count', 'eq', '1'));
     }
 
     public function testCorrelatedAudioLanguageCountFiltersOnDistinctLanguages(): void

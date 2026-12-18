@@ -17,28 +17,34 @@ use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
+use App\Library\Identity\SameIdentitySql;
 
 /**
  * Reads what the library held on a date and what has left it since, from the write-once
  * `media_files` versions and the durable identity chain.
  *
  * A version is present at an instant D when `created_at <= D` and it was not yet deleted at D.
- * Removal is judged per logical file, the media item: an item is removed when none of its
- * versions is live, and its last version's deletion says when and why. A file without a title
- * has no item, so its logical file is its path, removed when no version at the path is live. A
- * file that came back has a live version again, so its absence leaves no trace here. See
- * docs/MEDIA_IDENTITY.md.
+ * Removal is judged per identity, the episodes, film part, or extra a file holds: an identity is
+ * removed when no version of any of its lines of versions is live, and the last version's deletion
+ * says when and why. Each copy of an episode has a line of its own, so a copy that left while
+ * another stays, or an upgrade a scan found beside the file it replaced, is no removal. A file
+ * without a title has no item, so its logical file is its path, removed when no version at the
+ * path is live. A file that came back has a live version again, so its absence leaves no trace
+ * here. See docs/MEDIA_IDENTITY.md.
  */
 class LibraryHistoryRepository
 {
     /**
-     * Every item with no live version, with its last version's removal.
+     * Every identity with no live version, with its last version's removal, on the line of
+     * versions that version belongs to. {@see SameIdentitySql} tells the lines of one identity.
      *
      * Only items with at least one deleted version can qualify, so the read starts from the
      * deleted-row index rather than grouping the whole table. Ties on `deleted_at` go to the
      * later version.
      */
-    private const string REMOVED_ITEMS_CTE = "removed_items AS MATERIALIZED (
+    private static function removedItemsCte(): SqlFragment
+    {
+        return SqlFragment::raw("removed_items AS MATERIALIZED (
         SELECT v.media_item_id, v.id AS last_media_file_id, v.deleted_at AS removed_at,
                v.deleted_reason AS removed_reason,
                COALESCE(tr.task_key, (
@@ -57,7 +63,14 @@ class LibraryHistoryRepository
         ) v
         LEFT JOIN media_file_trash_entries tr ON tr.media_file_id = v.id
         WHERE v.version_rank = 1 AND v.versions = v.deleted_versions
-    )";
+          AND NOT EXISTS (
+              SELECT 1 FROM media_items vi
+              CROSS JOIN media_files sf INDEXED BY idx_media_files_media_item_id
+              WHERE vi.id = v.media_item_id AND sf.media_item_id IN (" . SameIdentitySql::itemIds('vi')->sql . ") AND sf.media_item_id <> vi.id
+                AND (sf.deleted_at IS NULL OR sf.deleted_at > v.deleted_at OR (sf.deleted_at = v.deleted_at AND sf.id > v.id))
+          )
+    )");
+    }
 
     /**
      * Every path whose last version has no title and no version at the path is live, with that
@@ -208,7 +221,7 @@ class LibraryHistoryRepository
         $removedSql = $removedOnly ? '(ri.media_item_id IS NOT NULL OR ru.removed_path IS NOT NULL)' : '1 = 1';
 
         return $this->streamFiles(
-            static fn(SqlFragment $paths): string => 'WITH ' . self::REMOVED_ITEMS_CTE . ', ' . self::REMOVED_UNTITLED_CTE . ' SELECT ' . self::FILE_COLUMNS . '
+            static fn(SqlFragment $paths): string => 'WITH ' . self::removedItemsCte()->sql . ', ' . self::REMOVED_UNTITLED_CTE . ' SELECT ' . self::FILE_COLUMNS . '
              FROM media_files mf ' . self::FILE_JOINS . '
              LEFT JOIN removed_items ri ON ri.media_item_id = mf.media_item_id
              ' . self::UNTITLED_JOIN . '
@@ -241,7 +254,7 @@ class LibraryHistoryRepository
         }
 
         return $this->streamFiles(
-            static fn(SqlFragment $paths): string => 'WITH ' . self::REMOVED_ITEMS_CTE . ', ' . self::REMOVED_UNTITLED_CTE . ' SELECT ' . self::FILE_COLUMNS . '
+            static fn(SqlFragment $paths): string => 'WITH ' . self::removedItemsCte()->sql . ', ' . self::REMOVED_UNTITLED_CTE . ' SELECT ' . self::FILE_COLUMNS . '
              FROM (
                 SELECT last_media_file_id, removed_at FROM removed_items
                 UNION ALL
@@ -283,7 +296,7 @@ class LibraryHistoryRepository
         $removedSql = $removedOnly ? 'x.files_removed > 0' : '1 = 1';
 
         return $this->runner->fetchUntil(
-            'WITH ' . self::REMOVED_ITEMS_CTE . ', ' . self::REMOVED_UNTITLED_CTE . ',
+            'WITH ' . self::removedItemsCte()->sql . ', ' . self::REMOVED_UNTITLED_CTE . ',
              present AS (
                 SELECT mi.media_title_id AS title_id, MIN(mf.library_id) AS library_id,
                        COUNT(*) AS files_then, SUM(mf.file_size) AS size_then,

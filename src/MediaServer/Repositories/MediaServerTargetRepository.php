@@ -27,6 +27,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Extensions\FileTypeService;
+use App\Library\Identity\SameIdentitySql;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Sync\MediaServerServedPaths;
 
@@ -175,12 +176,21 @@ class MediaServerTargetRepository
         return RowCast::int($fetch->getValue()['id'] ?? null);
     }
 
-    /** How many items an entry holds, or 0 when the read failed. */
-    public function countItemsOnEntry(int $entryId): int
+    /**
+     * How many sets of episodes hold an entry, or how many items where `$copiesCountOnce` is false,
+     * or 0 when the read failed. The copies of one set of episodes each have a line of versions of
+     * their own, and they count once, because {@see SameIdentitySql} groups them. A track's entry
+     * counts each item, because two files on one track number can be two songs.
+     */
+    public function countItemsOnEntry(int $entryId, bool $copiesCountOnce = true): int
     {
         $count = $this->sqliteStatementRunner->fetchScalarInt(
-            'SELECT COUNT(*) FROM media_entry_items WHERE media_entry_id = :entry_id',
-            [':entry_id' => [$entryId, SQLITE3_INTEGER]],
+            'SELECT COUNT(*) FROM media_entry_items l JOIN media_items i ON i.id = l.media_item_id
+              WHERE l.media_entry_id = :entry_id
+                AND (:each_item = 1
+                     OR NOT EXISTS (SELECT 1 FROM media_entry_items lo JOIN media_items o ON o.id = lo.media_item_id
+                                     WHERE lo.media_entry_id = :entry_id AND o.id < i.id AND ' . SameIdentitySql::condition('o', 'i')->sql . '))',
+            [':entry_id' => [$entryId, SQLITE3_INTEGER], ':each_item' => [$copiesCountOnce ? 0 : 1, SQLITE3_INTEGER]],
             'countItemsOnEntry',
             LogCategory::forClass(self::class),
         );

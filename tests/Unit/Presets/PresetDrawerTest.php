@@ -378,8 +378,9 @@ final class PresetDrawerTest extends TestCase
         // helper, and 262 adds the two that give a Bitrate cell the tooltip that says where its figure comes from.
         // 265 adds the three that let a drawn filter, tag set, and cell treat a value Tabularr works out
         // again as the table does: WaitingMediaInfo, the MediaInfoDerivation it reads the versions from,
-        // and the LIMIT clause of the tag rules' test of whether any file waits.
-        self::assertLessThan(266, count($record['files']), 'A drawing loads much more of the app than it did.');
+        // and the LIMIT clause of the tag rules' test of whether any file waits. 266 adds SameIdentitySql,
+        // through which the copy and duplicate fields read the other files of a file's episode or film.
+        self::assertLessThan(267, count($record['files']), 'A drawing loads much more of the app than it did.');
         self::assertIsArray($record['refused']);
         self::assertSame(
             ['Rule 1: “file.file_size” has no value.', 'Rule 1: “file.file_mtime” cannot read its value, because “1080p” is not a date.'],

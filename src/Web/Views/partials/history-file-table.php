@@ -56,8 +56,12 @@ use App\Web\Presenters\ViewEscape;
  * }> $historyRows
  *     Version entries for the file. An empty list renders the empty-state placeholder.
  *
+ * @param list<array{key: string, heading: string, note: string, rows: list<array<string, mixed>>}> $historySections
+ *     The same rows in the sections drawn: the file's own versions, then the other files of each
+ *     episode, track, film, or extra the file holds or held, each under its heading.
  * @param string $scopePath Full Path of the selected file (drives the breadcrumb).
- * @param int $fileCount Total version count.
+ * @param int $fileCount The number of the file's own versions.
+ * @param int $otherFileCount The number of other files listed under the episodes, film, or extra.
  * @param string $emptyMessage Custom empty-state message.
  */
 
@@ -65,6 +69,9 @@ use App\Web\Presenters\ViewEscape;
 $historyRows = $history_rows ?? $historyRows ?? [];
 $scopePath = Cast::toString($scope_path ?? $scopePath ?? '');
 $fileCount = Cast::toInt($file_count ?? $fileCount ?? count($historyRows));
+$otherFileCount = Cast::toInt($other_file_count ?? $otherFileCount ?? 0);
+/** @var list<array<string, mixed>> $historySections */
+$historySections = $history_sections ?? $historySections ?? [['key' => 'own', 'heading' => '', 'note' => '', 'rows' => $historyRows]];
 $emptyMessage = Cast::toString($empty_message ?? $emptyMessage ?? 'No linked versions were found for this file.');
 $hasNoImpactTasks = (bool) ($has_no_impact_tasks ?? $hasNoImpactTasks ?? false);
 
@@ -107,6 +114,9 @@ $compareButton = static fn(int $beforeId, int $afterId, string $title): string =
     </div>
     <div class="history-file-head-meta">
         <span class="history-file-count"><i class="<?= Icon::GroupedItems->classes() ?>" aria-hidden="true"></i><?= ViewEscape::escape(CountFormatter::withNoun($fileCount, 'version', 'versions')) ?></span>
+        <?php if ($otherFileCount > 0): ?>
+            <span class="history-file-count"><i class="<?= Icon::FileHistory->classes() ?>" aria-hidden="true"></i><?= ViewEscape::escape(CountFormatter::withNoun($otherFileCount, 'other file', 'other files')) ?></span>
+        <?php endif; ?>
         <span class="history-file-order"><i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i>Newest first</span>
         <?php // Reveals rows that ran without touching the file (skipped /
               // no-change). Hidden on load; toggles a class on the modal body so
@@ -144,8 +154,21 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
 <?php if ($historyRows === []): ?>
     <?= EmptyState::html($emptyMessage, icon: Icon::FileHistory) ?>
 <?php else: ?>
+    <?php foreach ($historySections as $section): ?>
+    <?php
+    $sectionHeading = Cast::toString($section['heading'] ?? '');
+    $sectionNote = Cast::toString($section['note'] ?? '');
+    /** @var list<array<string, mixed>> $sectionRows */
+    $sectionRows = is_array($section['rows'] ?? null) ? $section['rows'] : [];
+    ?>
+    <?php if ($sectionHeading !== ''): ?>
+        <h3 class="history-identity-head"><?= ViewEscape::escape($sectionHeading) ?></h3>
+        <?php if ($sectionNote !== ''): ?>
+            <p class="history-identity-note"><?= ViewEscape::escape($sectionNote) ?></p>
+        <?php endif; ?>
+    <?php endif; ?>
     <ol class="history-timeline">
-        <?php foreach ($historyRows as $row): ?>
+        <?php foreach ($sectionRows as $row): ?>
             <?php
             $statusKey = Cast::toString($row['status_key'] ?? 'removed');
             $statusLabel = Cast::toString($row['status_label'] ?? '');
@@ -203,7 +226,9 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                     <div class="history-v-name">
                         <?php // Version number as a dimmed lead badge, always visible, so
                               // "which is newer" reads without opening Details.?>
-                        <?= Badge::html('v' . number_format($versionNumber)); ?>
+                        <?php if ($versionNumber > 0): ?>
+                            <?= Badge::html('v' . number_format($versionNumber)); ?>
+                        <?php endif; ?>
                         <span class="history-v-title<?= $isLive ? '' : ' history-v-title--gone'; ?>"<?= ValueTitle::attribute($filename) ?>><?= ViewEscape::name($displayTitle); ?></span>
                     </div>
 
@@ -357,4 +382,5 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
             <?php endforeach; ?>
         <?php endforeach; ?>
     </ol>
+    <?php endforeach; ?>
 <?php endif; ?>
