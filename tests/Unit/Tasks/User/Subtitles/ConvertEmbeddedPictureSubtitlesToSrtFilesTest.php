@@ -102,6 +102,12 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/\bin a hundred\b|\bpercent\b|%|\b(one|two|three|\d+) (to|or) (one|two|three|\d+)\b/i', ConvertEmbeddedPictureSubtitlesToSrtFiles::WAITS);
     }
 
+    /** The reason stands on the Staged Files row as a sentence of its own, as every other task's reason does. */
+    public function testTheStagedReasonEndsAsASentence(): void
+    {
+        self::assertStringEndsWith('.', ConvertEmbeddedPictureSubtitlesToSrtFiles::WAITS);
+    }
+
     public function testAVobSubTrackOfAnMkvWaitsAsAnSrtFileToo(): void
     {
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'eng', 'idx')]);
