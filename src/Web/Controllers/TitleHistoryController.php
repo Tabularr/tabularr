@@ -18,6 +18,7 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\TitleHistoryPresenter;
 use App\Web\Templating\ViewRenderer;
 
@@ -50,7 +51,7 @@ final class TitleHistoryController
             return Response::html($this->error('A title is required.'), 400);
         }
 
-        return $this->body($titleId, '', false);
+        return $this->body($titleId, '', StatusTone::Success);
     }
 
     /** GET /partials/history/title?path=, the dialog's body for the title at a title folder. */
@@ -72,7 +73,7 @@ final class TitleHistoryController
             return Response::html($this->error('No title holds this folder.'), 404);
         }
 
-        return $this->body($titleId, '', false);
+        return $this->body($titleId, '', StatusTone::Success);
     }
 
     /** POST /ui/title/{id}/split-apart, splitting `merged_title_id` apart from title `{id}`. */
@@ -85,14 +86,15 @@ final class TitleHistoryController
         }
         $facts = $this->merges->findFacts([$mergedId])->log($this->resultHandler, __METHOD__);
         if (!$facts->isSuccess() || ($facts->getValue()[$mergedId]['merged_into'] ?? null) !== $titleId) {
-            return $this->body($titleId, 'This merge was split apart already.', true);
+            return $this->body($titleId, 'This merge was split apart already.', StatusTone::Error);
         }
         $split = $this->merge->split($mergedId, TitleChangeCause::person(), true, DbClock::now())->log($this->resultHandler, __METHOD__);
         if ($split->isFailure()) {
-            return $this->body($titleId, ReaderMessage::of($split), true);
+            return $this->body($titleId, ReaderMessage::of($split), StatusTone::Error);
         }
+        [$readAgain, $tone] = $this->readAgain($titleId);
 
-        return $this->body($titleId, 'Split apart. ' . $this->readAgain($titleId), false);
+        return $this->body($titleId, 'Split apart. ' . $readAgain, $tone);
     }
 
     /** POST /ui/title/{id}/merge-again, merging `other_title_id` into title `{id}` again after a person split them. */
@@ -105,19 +107,25 @@ final class TitleHistoryController
         }
         $merged = $this->merge->mergeAgain($otherId, $titleId, DbClock::now())->log($this->resultHandler, __METHOD__);
         if ($merged->isFailure()) {
-            return $this->body($titleId, ReaderMessage::of($merged), true);
+            return $this->body($titleId, ReaderMessage::of($merged), StatusTone::Error);
         }
+        [$readAgain, $tone] = $this->readAgain($titleId);
 
-        return $this->body($titleId, 'Merged again. ' . $this->readAgain($titleId), false);
+        return $this->body($titleId, 'Merged again. ' . $readAgain, $tone);
     }
 
-    /** Queues a Scan & Update of the title's folder, and says so. */
-    private function readAgain(int $titleId): string
+    /**
+     * Queues a Scan & Update of the title's folder, and says so in the tone of the notice: a
+     * success, or a warning when the scan could not be queued, though the change itself was made.
+     *
+     * @return array{string, StatusTone}
+     */
+    private function readAgain(int $titleId): array
     {
         $facts = $this->merges->findFacts([$titleId])->log($this->resultHandler, __METHOD__);
         $path = $facts->isSuccess() ? ($facts->getValue()[$titleId]['path'] ?? '') : '';
         if ($path === '') {
-            return '';
+            return ['', StatusTone::Success];
         }
         $scan = $this->taskHandler->launch([
             'task_key'       => $this->taskRegistry->scanKeyFor('scan-and-update'),
@@ -128,13 +136,13 @@ final class TitleHistoryController
         if ($scan->isFailure()) {
             $this->logger->notice('Scan & Update was not queued after a title change: ' . $scan->getMessage(), LogCategory::forClass(self::class));
 
-            return 'Scan & Update could not be queued: ' . rtrim(ReaderMessage::of($scan), '.') . '.';
+            return ['Scan & Update could not be queued: ' . rtrim(ReaderMessage::of($scan), '.') . '.', StatusTone::Warning];
         }
 
-        return 'Scan & Update reads the title again next.';
+        return ['Scan & Update reads the title again next.', StatusTone::Success];
     }
 
-    private function body(int $titleId, string $notice, bool $failed): Response
+    private function body(int $titleId, string $notice, StatusTone $tone): Response
     {
         $model = $this->presenter->model($titleId)->log($this->resultHandler, __METHOD__);
         if ($model->isFailure()) {
@@ -144,12 +152,12 @@ final class TitleHistoryController
         return Response::html($this->viewRenderer->render('partials/history-title.php', [
             'model'  => $model->getValue(),
             'notice' => $notice,
-            'failed' => $failed,
+            'tone'   => $tone,
         ]));
     }
 
     private function error(string $message): string
     {
-        return $this->viewRenderer->render('partials/history-title.php', ['model' => null, 'notice' => $message, 'failed' => true]);
+        return $this->viewRenderer->render('partials/history-title.php', ['model' => null, 'notice' => $message, 'tone' => StatusTone::Error]);
     }
 }
