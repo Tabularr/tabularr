@@ -18,10 +18,13 @@ use App\MediaTable\Presets\PresetMaker;
 /**
  * The tag sets that come with the app, one JSON file each under `web/assets/templates/tag_set`,
  * named by its id. A file holds a set's file with the template's `category`, `description`, and
- * `keywords` beside it, as the other preset templates do, and passes {@see TagSetFileReader} as a
- * stranger's set would. A file that does not is left out and logged.
+ * `keywords` beside it, as the other preset templates do, and may give each rule an `id` of its own,
+ * which a saved copy of a starter rule names so that it follows the starter through a rename. The
+ * rest passes {@see TagSetFileReader} as a stranger's set would, because the rule IDs are taken off
+ * first, as they are from the file Export and the preset website give, so every version reads that
+ * file. A file that does not pass is left out and logged.
  *
- * @phpstan-type IncludedTagSet array{id: string, name: string, category: string, description: string, keywords: list<string>, set: TagSet}
+ * @phpstan-type IncludedTagSet array{id: string, name: string, category: string, description: string, keywords: list<string>, set: TagSet, rule_ids: list<string>}
  */
 final readonly class IncludedTagSets
 {
@@ -30,6 +33,9 @@ final readonly class IncludedTagSets
 
     /** The template keys a set's file does not have. */
     private const array TEMPLATE_KEYS = ['category', 'description', 'keywords'];
+
+    /** The key of a rule's own ID, which a rule of a set's file does not have. */
+    private const string RULE_ID = 'id';
 
     public function __construct(
         private Config $config,
@@ -88,9 +94,29 @@ final readonly class IncludedTagSets
     public static function fileOf(array $template, ?string $madeWith = null): array
     {
         $file = array_diff_key($template, array_flip(self::TEMPLATE_KEYS));
+        $config = $file['config'] ?? null;
+        if (is_array($config) && is_array($config['rules'] ?? null)) {
+            $config['rules'] = array_map(static fn(mixed $rule): mixed => is_array($rule) ? array_diff_key($rule, [self::RULE_ID => true]) : $rule, $config['rules']);
+            $file['config'] = $config;
+        }
 
         // The keys stand in the order Export writes them.
         return ['version' => $file['version'] ?? null, PresetMaker::KEY => $madeWith ?? PresetMaker::ofThisApp()] + $file;
+    }
+
+    /**
+     * The ID each rule of a template's set has, in the order of its rules, and an empty one for a rule
+     * the file gives none.
+     *
+     * @param array<array-key, mixed> $template
+     * @return list<string>
+     */
+    private static function ruleIds(array $template): array
+    {
+        $config = $template['config'] ?? null;
+        $rules = is_array($config) && is_array($config['rules'] ?? null) ? $config['rules'] : [];
+
+        return array_values(array_map(static fn(mixed $rule): string => is_array($rule) && is_string($rule[self::RULE_ID] ?? null) ? $rule[self::RULE_ID] : '', $rules));
     }
 
     /** @return IncludedTagSet|null */
@@ -117,6 +143,7 @@ final readonly class IncludedTagSets
             'description' => trim(Cast::toString($template['description'] ?? '')),
             'keywords'    => Cast::toStringList($template['keywords'] ?? []),
             'set'         => $read->getValue(),
+            'rule_ids'    => self::ruleIds($template),
         ];
     }
 }
