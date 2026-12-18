@@ -57,6 +57,12 @@ final class FileLineageSplit
         'wv', 'ape', 'mp2', 'mpc', 'spx', 'tak', 'ofr', 'm4b', 'aifc', 'dsf',
     ];
 
+    /**
+     * The line that keeps the item, which no root can name, because a root is a file row ID and those
+     * start at 1. An item ID would not do, because an item and a file row can share an ID.
+     */
+    private const int KEEPS_ITEM = 0;
+
     /** The titles read at once, so memory stays the size of a batch on a library of any size. */
     private const int TITLES_PER_BATCH = 2000;
 
@@ -306,14 +312,14 @@ final class FileLineageSplit
         }
         $statements = $this->statements;
         foreach ($homed as $home => $roots) {
-            $targets = $this->targetsOnItem($byId, $components, $roots, $home);
-            $lines = $this->linesOf($targets, $home);
+            $targets = $this->targetsOnItem($byId, $components, $roots);
+            $lines = $this->linesOf($targets);
             if (count($lines) > 1) {
                 $this->counts['items_split']++;
             }
-            $itemOfLine = [$home => $home];
+            $itemOfLine = [self::KEEPS_ITEM => $home];
             foreach ($lines as $line) {
-                if ($line === $home) {
+                if ($line === self::KEEPS_ITEM) {
                     continue;
                 }
                 $item = $items[$home] ?? null;
@@ -434,7 +440,7 @@ final class FileLineageSplit
 
     /**
      * The line each physical file homed on an item belongs to, as the root of the line's video or
-     * audio file, or `$home` for the line that keeps the item.
+     * audio file, or {@see self::KEEPS_ITEM} for the line that keeps the item.
      *
      * The video or audio file whose newest version is live and newest keeps the item. Every other
      * such file is a line of its own. A side file is a line of its own while side files go apart,
@@ -445,9 +451,9 @@ final class FileLineageSplit
      * @param array<int, array{id: int, item: int, path: string, name: string, media: bool, ext: string, size: int, hash: ?string, created: string, deleted: ?string, reason: ?string}> $byId
      * @param array<int, non-empty-list<int>> $components
      * @param list<int> $roots
-     * @return array<int, int> The line of each root, `$home` for the line that keeps the item.
+     * @return array<int, int> The line of each root.
      */
-    private function targetsOnItem(array $byId, array $components, array $roots, int $home): array
+    private function targetsOnItem(array $byId, array $components, array $roots): array
     {
         $media = [];
         $sideFiles = [];
@@ -468,14 +474,14 @@ final class FileLineageSplit
 
         $targets = [];
         foreach ($media as $index => $root) {
-            $targets[$root] = $index === 0 ? $home : $root;
+            $targets[$root] = $index === 0 ? self::KEEPS_ITEM : $root;
         }
         foreach ($sideFiles as $root) {
             if ($this->sideFilesApart) {
-                $targets[$root] = $media === [] && $root === min($sideFiles) ? $home : $root;
+                $targets[$root] = $media === [] && $root === min($sideFiles) ? self::KEEPS_ITEM : $root;
                 continue;
             }
-            $targets[$root] = $this->videoLineOf($byId[max($components[$root])]['name'], $byId, $components, $targets, $home);
+            $targets[$root] = $this->videoLineOf($byId[max($components[$root])]['name'], $byId, $components, $targets);
         }
 
         return $targets;
@@ -483,18 +489,18 @@ final class FileLineageSplit
 
     /**
      * The line of the video whose name, without its extension, starts the side file's name before a
-     * dot, the longest such name winning, or `$home` when none does.
+     * dot, the longest such name winning, or the line that keeps the item when none does.
      *
      * @param array<int, array{id: int, item: int, path: string, name: string, media: bool, ext: string, size: int, hash: ?string, created: string, deleted: ?string, reason: ?string}> $byId
      * @param array<int, non-empty-list<int>> $components
      * @param array<int, int> $targets
      */
-    private function videoLineOf(string $sideName, array $byId, array $components, array $targets, int $home): int
+    private function videoLineOf(string $sideName, array $byId, array $components, array $targets): int
     {
         $videos = array_values(array_filter(array_keys($targets), static fn(int $root): bool => $byId[max($components[$root])]['media']));
         $video = $this->videoNamed($sideName, $byId, $components, $videos);
 
-        return $video === null ? $home : $targets[$video];
+        return $video === null ? self::KEEPS_ITEM : $targets[$video];
     }
 
     /**
@@ -503,10 +509,10 @@ final class FileLineageSplit
      * @param array<int, int> $targets
      * @return list<int>
      */
-    private function linesOf(array $targets, int $home): array
+    private function linesOf(array $targets): array
     {
         $lines = array_values(array_unique($targets));
-        usort($lines, static fn(int $a, int $b): int => [$a !== $home, $a] <=> [$b !== $home, $b]);
+        sort($lines);
 
         return $lines;
     }

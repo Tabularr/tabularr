@@ -84,6 +84,20 @@ final class V349FileLineagesTest extends TestCase
         self::assertSame([[103, 10, 2]], $this->newSubtitles());
     }
 
+    public function testACopyWhoseFirstRowHasTheItemsOwnIdGetsALineOfItsOwn(): void
+    {
+        // An item and a file row can share an ID, which says nothing about which line keeps the item.
+        $this->item(100, 1, 'entry', [1]);
+        $this->file(100, 100, '/tv/Show/Show - S01E01.mkv', 'aa', 700);
+        $this->file(101, 100, '/tv/Show/Show - S01E01 - 1080p.mkv', 'bb', 900);
+
+        self::assertTrue($this->apply());
+
+        $items = $this->itemsOf([100, 101]);
+        self::assertSame(100, $items[101], 'The newest live video keeps the item.');
+        self::assertNotSame(100, $items[100], 'The other copy is a line of its own.');
+    }
+
     public function testAnUpgradeUnderANewNameIsAnotherFileAndTheNewOneKeepsTheItem(): void
     {
         $this->item(10, 1, 'entry', [2]);
