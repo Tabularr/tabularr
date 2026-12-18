@@ -593,7 +593,7 @@ class BatchProcessor
                         $after = $rows === [] ? $after : $rows[count($rows) - 1]['seq'];
                     }
                     if ($page->isFailure()) {
-                        $this->logger->error('The run could not read its next files from its working table: ' . $page->getMessage(), LogCategory::forClass(self::class));
+                        $this->logger->error('The run stopped before its next files, because their list could not be read: ' . $page->getMessage(), LogCategory::forClass(self::class));
                         break;
                     }
                     if ($rows === []) {
@@ -621,7 +621,7 @@ class BatchProcessor
         } finally {
             $closed = $list->close();
             if ($closed->isFailure()) {
-                $this->logger->warning('The run\'s working table could not be dropped, and the worker drops it when it ends: ' . $closed->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->warning('The run\'s temporary list of files could not be removed, so it is removed when the worker ends: ' . $closed->getMessage(), LogCategory::forClass(self::class));
             }
         }
     }
@@ -844,7 +844,7 @@ class BatchProcessor
         if (!$this->deadline->stopAsked()) {
             return false;
         }
-        $this->logger->info('Stop was asked while the run was listing its files, so it works on none of them.', LogCategory::forClass(self::class));
+        $this->logger->info('Stop was asked while the run was finding its files, so it works on none of them.', LogCategory::forClass(self::class));
 
         return true;
     }

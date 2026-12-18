@@ -98,9 +98,12 @@ class JobListedFileRepository
     }
 
     /**
-     * Removes every file row of a run and the `job_files` rows that hold its paths, for a run that
-     * ended while it was still listing its files and worked on none of them. It removes them a few
-     * thousand at a time, so another run's writes wait for none of it long.
+     * Removes the file rows a run listed but never worked on, and the `job_files` rows that hold
+     * only their paths, for a run that ended while it was still listing its files. A row that
+     * holds a result stays, because a run that waited and looks again, as Ask Connections to
+     * Rescan does when a server is busy, lists its files again under the rows its first look
+     * worked on. It removes them a few thousand at a time, so another run's writes wait for none
+     * of it long.
      *
      * @return Result<int> How many file rows were removed.
      */
@@ -108,8 +111,9 @@ class JobListedFileRepository
     {
         $removed = 0;
         foreach ([
-            'DELETE FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND seq IN (SELECT seq FROM "runtime"."job_listed_files" WHERE job_id = :job_id LIMIT 5000)',
-            'DELETE FROM "runtime"."job_files" WHERE id IN (SELECT id FROM "runtime"."job_files" WHERE job_id = :job_id LIMIT 5000)',
+            'DELETE FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND seq IN (SELECT seq FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND state = 0 LIMIT 5000)',
+            'DELETE FROM "runtime"."job_files" WHERE id IN (SELECT f.id FROM "runtime"."job_files" f WHERE f.job_id = :job_id AND f.status = \'queued\'
+                 AND NOT EXISTS (SELECT 1 FROM "runtime"."job_listed_files" l WHERE l.job_id = :job_id AND l.job_file_id = f.id) LIMIT 5000)',
         ] as $index => $sql) {
             do {
                 $deleted = $this->runner->execute($sql, [':job_id' => [$jobId, SQLITE3_INTEGER]], 'dropList', LogCategory::forClass(self::class));

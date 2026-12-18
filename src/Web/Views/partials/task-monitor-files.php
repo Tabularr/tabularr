@@ -157,7 +157,7 @@ $showsFoundNote = $foundChoice !== null && !empty($listed) && in_array($tab, [Ta
                 <?php elseif ($status === 'failed' || $status === 'canceled'): ?>
                     <?= EmptyState::textOpen() ?>
                         <span class="empty-state__title"><?= $status === 'failed' ? 'Task failed' : 'Task canceled' ?></span>
-                        <span class="empty-state__hint"><?= $findingFiles ? ($status === 'failed' ? 'The task stopped while it was finding files, so it has no file results.' : 'The task was canceled while it was finding files, so it has no file results.') : 'This task recorded no file results.' ?></span>
+                        <span class="empty-state__hint"><?= $findingFiles ? ($status === 'failed' ? 'The task failed while it was finding files, so it has no file results.' : 'The task was canceled while it was finding files, so it has no file results.') : 'This task recorded no file results.' ?></span>
                     <?= EmptyState::textClose() ?>
                 <?php else: ?>
                     <?php

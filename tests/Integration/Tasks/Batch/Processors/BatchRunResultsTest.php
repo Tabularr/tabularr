@@ -370,6 +370,40 @@ final class BatchRunResultsTest extends TestCase
     }
 
     /**
+     * A run that waited and looks again, as Ask Connections to Rescan does when a server is busy,
+     * is the same run, so it lists its files again under the rows of its first look. Stop asked
+     * while it lists them again ends it with the rows its first look worked kept as they were,
+     * and only the rows the new listing added are taken away.
+     */
+    #[DataProvider('ends')]
+    public function testAStopWhileARunThatWaitedListsItsFilesAgainKeepsTheRowsOfItsFirstLook(string $status): void
+    {
+        $this->clearJob();
+        $options = ['run_all' => true, 'batch_mode' => BatchMode::SEASON, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+        $this->service(RunOptions::class)->beginRun($options);
+        $task = new RunResultsSeasonTask($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), SearchMode::FILESYSTEM);
+        $this->runStoppable($task, null, null);
+        $first = $this->rows();
+        $firstUnits = $this->units();
+        self::assertCount(count(self::SHOWS) + count(self::EXTRAS), $first, 'The first look listed and worked every file.');
+
+        // A file added while the run waited is listed by its second look.
+        $this->write($this->shows . '/Beta (2019)/Season 01/Beta - S01E03.mkv');
+        $this->db()->exec("UPDATE jobs SET status = 'running', finished_at = NULL, progress_stages_json = NULL WHERE id = " . self::JOB);
+        $this->service(RunOptions::class)->beginRun($options);
+        $again = new RunResultsSeasonTask($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), SearchMode::FILESYSTEM);
+        $this->runStoppable($again, function (): void {
+            $this->db()->exec('UPDATE jobs SET cancel_requested_at = CURRENT_TIMESTAMP WHERE id = ' . self::JOB);
+        }, null);
+        self::assertSame([], $again->batches, 'The second look works on no file.');
+
+        self::assertTrue($this->service(TaskJobLifecycleRepository::class)->finalizeUnresolvedJobFiles(self::JOB, $status)->isSuccess());
+
+        self::assertSame($first, $this->rows(), 'The rows the first look worked stay as they were.');
+        self::assertSame($firstUnits, $this->units(), 'The season rows of the first look stay as they were.');
+    }
+
+    /**
      * Stop asked while the run works ends it between two batches, with the files it never reached
      * listed as not reached, and a run started again gives every row a full run gives. A worker
      * killed then leaves its rows to the sweep of a dead worker, which lists them the same way.
