@@ -1282,7 +1282,7 @@
                 },
                 {
                     "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
-                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -1484,7 +1484,7 @@
                 },
                 {
                     "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
-                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -4546,7 +4546,7 @@
                 },
                 {
                     "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
-                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 },
                 {
                     "reason": "The file is not in a music format Tabularr can write tags in",
@@ -7445,7 +7445,7 @@
                 },
                 {
                     "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
-                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -14923,7 +14923,7 @@
                 },
                 {
                     "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
-                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -19414,7 +19414,7 @@
                 },
                 {
                     "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
-                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -24007,7 +24007,7 @@
                 },
                 {
                     "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
-                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 }
             ]
         },

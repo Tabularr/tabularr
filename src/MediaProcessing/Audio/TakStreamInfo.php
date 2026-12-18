@@ -11,13 +11,13 @@ use App\Core\Process\WindowsLongPath;
  *
  * A TAK file starts with `tBaK` and a run of metadata blocks, each one byte of type and three bytes
  * of size, least significant first. The stream info block, type 1, starts with six bits of codec
- * type, read from the low bits of its first byte, as FFmpeg reads the whole block. TAK 2 writes
- * codec type 2 for mono and stereo and 4 for more channels, which FFmpeg decodes, while TAK 1.0
- * writes codec type 0, which FFmpeg refuses as not yet implemented.
+ * type, read from the low bits of its first byte, as FFmpeg reads the whole block. FFmpeg decodes
+ * codec type 2, for mono and stereo, and 4, for more channels, which TAK 2.2 writes, and refuses
+ * every other type as not yet implemented, as it refuses the codec type 0 that TAK 1.0 writes.
  */
 final class TakStreamInfo
 {
-    /** The codec types FFmpeg decodes: TAK 2's codec for mono and stereo, and its codec for more channels. */
+    /** The codec types FFmpeg decodes, its `TAK_CODEC_MONO_STEREO` and `TAK_CODEC_MULTICHANNEL`. */
     public const array FFMPEG_DECODES = [2, 4];
 
     /** How much of the file is read to find the stream info, which follows the 4-byte magic at once in every TAK file measured. */

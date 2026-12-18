@@ -20,7 +20,7 @@ trait SkipsAudioFfmpegCannotDecode
     #[SkipReason(when: 'The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it.', blocked: true)]
     private const string FFMPEG_CANNOT_DECODE = 'FFmpeg cannot decode OptimFROG audio';
 
-    #[SkipReason(when: 'The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it.', blocked: true)]
+    #[SkipReason(when: 'The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it.', blocked: true)]
     private const string FFMPEG_CANNOT_DECODE_TAK_ONE = 'FFmpeg cannot decode TAK audio that TAK 1 wrote';
 
     /**
