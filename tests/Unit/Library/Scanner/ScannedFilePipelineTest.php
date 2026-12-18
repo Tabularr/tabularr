@@ -4343,8 +4343,10 @@ final class ScannedFilePipelineTest extends TestCase
                 \App\Library\ValueObjects\ScanPhase $phase,
                 int $percent,
                 string $message,
+                ?\App\Core\Progress\ProgressCount $checked = null,
             ): void {
-                $this->test->recordProgress($message);
+                // The walk's count goes to the results bar, so the walk's line names no count.
+                $this->test->recordProgress($checked !== null ? $checked->figure() . ': ' . $message : $message);
             }
         };
 

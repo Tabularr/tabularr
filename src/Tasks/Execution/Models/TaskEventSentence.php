@@ -32,7 +32,7 @@ final class TaskEventSentence
             // to say, names the task, as a user task's run does.
             $words = $summary->words;
             if ($words->profile === TaskResultProfile::System && $words->row !== ''
-                && trim($summary->closingSentence) === SystemTaskCount::sentenceOf(SystemTaskCount::clauses($summary->changed, $summary->total, $summary->failed, $words))) {
+                && trim($summary->closingSentence) === SystemTaskCount::sentenceOf(SystemTaskCount::clauses($summary->changed, $summary->total, $summary->failed, $words, $summary->matched))) {
                 return sprintf("'%s' finished: %s", $label, lcfirst(trim($summary->closingSentence)));
             }
 

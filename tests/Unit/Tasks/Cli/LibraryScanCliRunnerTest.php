@@ -148,7 +148,7 @@ final class LibraryScanCliRunnerTest extends TestCase
 
         $this->assertOpenedJob();
         self::assertSame([[self::JOB_ID, 'completed', null]], $this->finished);
-        $this->assertClosingProgress('completed', '2 files changed.');
+        $this->assertClosingProgress('completed', '1 of 2 files added; 1 changed.');
         self::assertSame([[self::JOB_ID, 'Scan & Update', 41, self::TARGET_PATHS]], $this->announced, 'The scan announces its titles from the id before it ran.');
         self::assertSame([[self::JOB_ID, [
             'total' => 2,
@@ -156,13 +156,13 @@ final class LibraryScanCliRunnerTest extends TestCase
             'failed' => 0,
             'skipped' => 0, 'deferred' => 0,
             'changed' => 2,
-            'matched' => 0,
+            'matched' => 1,
             'would_change' => 0,
             'scope_file_count' => 0,
         ]]], $this->counts);
         self::assertSame([
             [EventType::TaskStarted, "Started '$this->taskLabel' on 1 folder.", self::JOB_ID],
-            [EventType::TaskFinished, "'$this->taskLabel' finished: 2 files changed.", self::JOB_ID],
+            [EventType::TaskFinished, "'$this->taskLabel' finished: 1 of 2 files added; 1 changed.", self::JOB_ID],
         ], $this->events);
     }
 

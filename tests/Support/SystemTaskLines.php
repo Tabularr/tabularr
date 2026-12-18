@@ -41,7 +41,7 @@ final class SystemTaskLines
      */
     public static function repeatedIn(string $line, SystemTaskCount $count): array
     {
-        $clauses = SystemTaskCount::clauses($count->part, $count->storedWhole(), $count->failed, $count->wording());
+        $clauses = SystemTaskCount::clauses($count->part, $count->storedWhole(), $count->failed, $count->wording(), $count->added);
         $bar = implode(' ', $clauses);
         // "No changes needed" is how every run that changed nothing reads, so a line may still name
         // a thing such as the recent changes of a connection.

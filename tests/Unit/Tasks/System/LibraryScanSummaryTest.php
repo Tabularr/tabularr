@@ -241,4 +241,43 @@ final class LibraryScanSummaryTest extends TestCase
         self::assertStringContainsString('3 pages that Jellyfin was asked for could not be read, so the next run reads their libraries again.', (string) $summary->closingSentence);
         self::assertStringNotContainsString('Plex', (string) $summary->closingSentence);
     }
+
+    /**
+     * A first scan finds every file new, so its bar reads what it added rather than what it
+     * changed, a scan that finds new files and other changes reads both, and a scan that finds no
+     * new file reads as one that only changed files.
+     */
+    public function testNewFilesAreCountedApartAsAdded(): void
+    {
+        $first = self::scanned(3, new: 3);
+        $both = self::scanned(5, new: 2, renamed: 1, missing: 1);
+        $none = self::scanned(5, renamed: 1);
+
+        $summary = LibraryScanSummary::fromStats($first);
+        self::assertSame([3, 3, 3], [$summary->total, $summary->changed, $summary->matched]);
+        self::assertSame('3 files added.', $summary->closingSentence);
+        self::assertSame('2 of 5 files added; 2 changed.', LibraryScanSummary::fromStats($both)->closingSentence);
+        self::assertSame(2, LibraryScanSummary::fromStats($both)->matched);
+        self::assertSame('1 of 5 files changed.', LibraryScanSummary::fromStats($none)->closingSentence);
+        self::assertSame(0, LibraryScanSummary::fromStats($none)->matched);
+    }
+
+    private static function scanned(int $files, int $new = 0, int $renamed = 0, int $missing = 0): ScanStats
+    {
+        $stats = new ScanStats();
+        for ($i = 0; $i < $files; $i++) {
+            $stats->incrementTotalScanned();
+        }
+        for ($i = 0; $i < $new; $i++) {
+            $stats->incrementNewFiles();
+        }
+        for ($i = 0; $i < $renamed; $i++) {
+            $stats->incrementRenamed();
+        }
+        if ($missing > 0) {
+            $stats->addMissing($missing);
+        }
+
+        return $stats;
+    }
 }
