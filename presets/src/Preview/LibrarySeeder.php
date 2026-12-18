@@ -9,11 +9,11 @@ use App\Core\Database\SqlIdentifier;
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
-use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\VideoBitrate;
 use RuntimeException;
 

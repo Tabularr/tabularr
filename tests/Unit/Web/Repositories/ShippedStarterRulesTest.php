@@ -39,10 +39,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\InMemoryTitleTagPinStore;
+use Tests\Support\MediaInfo\WorksOutStoredMediaInfo;
 use Tests\Support\ProvidesDefaultExtensionGroups;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\TitleTagStackFactory;
-use Tests\Support\MediaInfo\WorksOutStoredMediaInfo;
 
 /**
  * Every starter Auto Tagging rule the app ships reads, saves off with its tag, and tags exactly

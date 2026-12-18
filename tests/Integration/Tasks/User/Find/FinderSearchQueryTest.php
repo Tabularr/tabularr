@@ -9,7 +9,6 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\CacheSchema;
-use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
@@ -43,10 +42,10 @@ use App\Tasks\User\Find\FindTracksLongerThanVideo;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\ProvidesBatchLogPresenter;
+use Tests\Support\MediaInfo\WorksOutStoredMediaInfo;
 use Tests\Support\MigrationStates;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
-use Tests\Support\MediaInfo\WorksOutStoredMediaInfo;
 
 /**
  * Each MediaInfo finder's search query, run on the migrated schema, keeps every file its

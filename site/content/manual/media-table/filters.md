@@ -98,7 +98,7 @@ A field whose values are *Yes* and *No*, such as *Forced* or *Default* on a trac
 
 ### A value Tabularr is working out again
 
-After an update, Tabularr works out some values of every file again by newer rules, in the background, newest files first: a file's length, frame count, and overall bitrate, the video's bitrate, a track's start, length, and *Language Normalized*, and whether an audio track has ReplayGain. Until it has worked out a file's value, a rule on that value matches neither the file nor its opposite, so the file shows under neither. A line under the path bar says how many files wait, such as "Tabularr is working out the Overall Bit Rate of 76,014 files again, so the filter leaves them out, because the value may change." The table shows such a value faded, and sorts it after every other value.
+After an update, Tabularr works out some values of every file again by newer rules, in the background, newest files first: a file's length, frame count, and overall bitrate, the video's bitrate, a track's start, length, and *Language Normalized*, and whether an audio track has ReplayGain. Until it has worked out a file's value, a rule on that value matches neither the file nor its opposite, so the file shows under neither. A line under the path bar says how many files wait, such as "Tabularr is working out the Overall Bit Rate of 1,250 files again, so the filter leaves them out, because the value may change." The table shows such a value faded, and sorts it after every other value.
 
 ### Capital letters and spaces
 

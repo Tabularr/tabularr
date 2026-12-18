@@ -448,7 +448,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Media Table — A value Tabularr is working out again shows faded, and a filter leaves its file
+- **UI — A value Tabularr is working out again shows faded, and a filter leaves its file
   out.** After an update that changes how Tabularr works out a file's length, frame count, overall
   bitrate, video bitrate, a track's start, length, or Language Normalized, or an audio track's
   ReplayGain, Tabularr works the value out again for every file in the background, newest files
@@ -456,7 +456,8 @@ All notable changes to this project are documented here. The format follows
   shows the stored value faded with a tooltip and sorts it after every other value, and a filter, an
   Auto Tagging rule, and a Folder view count leave the file out of the rule and of its opposite, with
   a line under the path bar that says how many files wait. A task works the value out on the spot.
-  On a library of 700,000 files the update spends 2.2 seconds on these values, where it spent 8.
+  On a library of 134,000 files the update spends about half a second on these values, where it
+  spent about 1.6 seconds.
 - **Tasks — Find Low Bitrate for Resolution puts off a file whose bitrate waits for Tabularr to read
   which program wrote its statistics tags.** The file is listed under Deferred with what to do, and
   Retry Deferred checks it once Tabularr has read the writer, where the run used to take the file's
