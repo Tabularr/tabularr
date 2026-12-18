@@ -1588,7 +1588,7 @@ class ScannedFilePipeline
             $state->noteChangedTitlePath($scanned->titlePath, $category);
             $sourceTitle = $matchedLive['title_path'] ?? '';
             if ($sourceTitle !== $scanned->titlePath) {
-                $state->noteTitleMove($sourceTitle, $scanned->titlePath, $category);
+                $state->noteTitleMove($sourceTitle, $scanned->titlePath, $category, $newMediaFileId);
             } elseif ($scanned->mediaKind === MediaKind::Series && $superseded['newItemId'] !== ($matchedLive['media_item_id'] ?? 0)) {
                 $state->noteRenumberedFile((int) $matchedLive['media_file_id'], $newMediaFileId);
             }

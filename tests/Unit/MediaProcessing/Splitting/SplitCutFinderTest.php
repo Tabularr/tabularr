@@ -157,6 +157,32 @@ final class SplitCutFinderTest extends TestCase
         self::assertNull($sent->cutNote());
     }
 
+    /**
+     * A part whose cut has no keyframe within 15 seconds starts on the first keyframe after the cut,
+     * however far, so its row says so: with the seconds once the split has read where the part
+     * starts, and without them before, as a dry run does.
+     */
+    public function testAPartFarFromItsCutSaysHowFarAndWhy(): void
+    {
+        $plan = $this->find(blacks: [[700.0, 701.0]]);
+        $sent = $this->finder(keyframes: [600.0, 760.0])->keyframeCuts($this->file, $plan);
+
+        self::assertSame(
+            ['Part 2 starts on the first keyframe after its cut, because no keyframe lies within 15 seconds of the cut.'],
+            $sent->farCutNotes(null),
+        );
+        self::assertSame(
+            ['Part 2 starts 24 seconds after its cut, on the first keyframe after it, because no keyframe lies within 15 seconds of the cut.'],
+            $sent->farCutNotes([0.0, 724.98]),
+        );
+        self::assertSame(
+            ['Part 2 starts 1 minute 35 seconds after its cut, on the first keyframe after it, because no keyframe lies within 15 seconds of the cut.'],
+            $sent->farCutNotes([0.0, 795.6]),
+        );
+        $near = $this->finder(keyframes: [690.0, 699.96, 709.2])->keyframeCuts($this->file, $plan);
+        self::assertSame([], $near->farCutNotes([0.0, 699.96]), 'A part on a keyframe within reach says nothing.');
+    }
+
     public function testKeyframesThatCannotBeReadSendTheWholeSecondAndTheRowSaysSo(): void
     {
         $plan = $this->find(blacks: [[700.0, 701.0]]);
