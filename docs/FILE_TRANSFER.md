@@ -320,7 +320,8 @@ during the copy, so the caller asks with `removeAbandonedCopies()`, which remove
 copies the ledger names for that source in the `.tmp/` folder beside that destination. A copy
 whose process is alive stays, unless the caller names the process as one it knows to have ended,
 as a start mark tells. Reject of a staged output calls it for each file the install was sending to
-the trash, and `OwedTrashRecordSettler` calls it for each owed record it settles.
+the trash, and `OwedTrashRecordSettler` calls it for each owed record of an ended run it settles. A
+run recording the files it moved with another, whose copies are already in the trash, does not.
 
 Progress is reported only for a copy that has run `TRANSFER_PROGRESS_AFTER_SECONDS`, and then at
 most once every `TRANSFER_PROGRESS_MIN_INTERVAL_SECONDS`. A two-second copy reports nothing, and
