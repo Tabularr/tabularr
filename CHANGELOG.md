@@ -966,8 +966,11 @@ All notable changes to this project are documented here. The format follows
   The task asked FFmpeg to cut at the whole second before each cut it found, and a stream copy
   starts a part on the first keyframe after that, which in a release with a keyframe every few
   seconds started the part up to ten seconds into the next episode. It now reads the keyframes near
-  each cut and starts the part on the one nearest the cut, before or after it. A cut you set with
-  Adjust Cuts is sent as you set it.
+  each cut and starts the part on the one nearest the cut, before or after it, up to 15 seconds
+  away, and otherwise on the first keyframe after the cut. Every keyframe of an HEVC video counts,
+  and the times count from the start of the video, so a TV recording whose clock starts hours from
+  zero has its keyframes read too. A cut you set with Adjust Cuts is sent as you set it, and in
+  Choose Where to Cut and Adjust Cuts the arrow keys move a cut by one frame of the video.
 - **Tasks — Two scans started at the same moment queue one Library Scan.** When two launches of a
   scan, such as a schedule and a folder change, found no waiting Library Scan at the same moment, each
   queued one, and both ran. The second launch now joins the scan the first one queued.

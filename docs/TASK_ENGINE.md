@@ -1791,7 +1791,10 @@ expected place and search window, every black stretch and chapter mark found, an
 part may become. A cut the task found is sent a thousandth of a second before the keyframe nearest
 it, which `SplitCutFinder::keyframeCuts()` reads within 15 seconds of the cut, because the stream
 copy starts a part on the first keyframe at or after the time sent, and the timeline carries that
-time so the dialog's keyframe line names the keyframe the part starts on. A cut a person set is
+time so the dialog's keyframe line names the keyframe the part starts on. The keyframes come from
+`FfprobeClient::keyframeTimes()`, which takes the packets flagged as keyframes, the ones the segment
+muxer starts a part on, and counts them from the video stream's start as a read of the stream alone
+gives it, which is the time the stream copy compares a cut with. A cut a person set is
 sent as set. A skip because nothing confirms a cut carries the same timeline.
 
 `SplitCutSearch::episodesHeld()` says a file may hold fewer episodes than its name gives only when
