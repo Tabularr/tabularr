@@ -32,6 +32,8 @@ use Tests\Support\Tasks\TaskKeys;
  */
 final class TaskJobLifecycleTest extends TestCase
 {
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
+
     /** @var list<array<mixed>> */
     private array $opened = [];
     /** @var list<array{int, int}> */
@@ -184,6 +186,25 @@ final class TaskJobLifecycleTest extends TestCase
         self::assertTrue($result->isSuccess());
         self::assertSame(
             [['type' => EventType::TaskStarted->value, 'message' => sprintf("Started '%s' on 1 folder.", $this->label)]],
+            $this->events,
+        );
+    }
+
+    /**
+     * A command-line run on files records their folders as its targets, and its start names the
+     * files it was started on, because the Events page says what the person ran it on.
+     */
+    public function testACliRunOnFilesNamesTheFilesItStartedOn(): void
+    {
+        $folder = $this->createTemporaryDirectory('cli-files');
+        touch($folder . '/a.mkv');
+        touch($folder . '/b.mkv');
+
+        $result = $this->lifecycle()->openCliJob(TaskKeys::scan('scan'), [$folder], startedOn: [$folder . '/a.mkv', $folder . '/b.mkv']);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(
+            [['type' => EventType::TaskStarted->value, 'message' => sprintf("Started '%s' on 2 files.", $this->label)]],
             $this->events,
         );
     }
