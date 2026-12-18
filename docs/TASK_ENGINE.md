@@ -213,7 +213,11 @@ A batch run works a page of whole batches at a time and holds no list of the who
 memory does not grow with its scope, unless its batch is every file. `BatchProcessor::runsByPage()`
 decides it. A run in batches of every file, `--batch-mode all`, asks for the whole run in one
 batch, so it holds the whole list, its group index, and an item for every file, as a run with the
-whole list does. A batch mode set by a preset or an API call reaches the run through `RunOptions`
+whole list does. A run of a task that settles its own library files, through
+`SettlesLibraryFilesInterface`, as List Library File History and Add Titles Back to Media Manager
+do, keeps the whole list too, because the task already holds every file it hands over with its
+library record, so a working table would hold them a second time, save no memory, and take longer.
+A batch mode set by a preset or an API call reaches the run through `RunOptions`
 as the command line's does, so it takes the same path. A batch of a named folder holds every file
 of that folder, which is what the mode asks for, and the rest of the run holds a page.
 
