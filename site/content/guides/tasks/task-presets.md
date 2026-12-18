@@ -121,7 +121,7 @@ The templates are written for English. *Language* swaps it for another language,
 
 A file none of whose tracks match, or whose only match is commentary, keeps them all. A template that orders tracks puts commentary and audio description last. A template that orders subtitles puts forced subtitles, such as the Signs and Songs tracks of an anime, before every other subtitle, however many a file holds and whatever their language, and a full subtitle becomes the default, because a forced subtitle never does. Running a template again changes nothing more.
 
-A preset you imported from a template is yours, and an update leaves it as you made it. When an update changes a template, a preset you imported from it and never changed takes the template's new settings and description, and keeps its name.
+A preset you imported from a template is yours. When an update changes a template, a preset you imported from it and never changed takes the template's new settings and description, and keeps its name. A preset you changed in any way, its name included, stays as you made it, even when you set it back by hand.
 
 ### Presets that remove tracks
 

@@ -183,6 +183,10 @@ opens its preview, the dialog *Preview* in its menu opens. Turn it on to tag the
 name is used rather than a new one. The same twelve are the *Starter Rules* [tag set](#tag-sets),
 which adds them all at once with their groups.
 
+A rule you add from *Starter Rules*, or save from *Start From* without a change, takes a later fix of
+its starter when an update ships one, and keeps its name, its tags, and whether it is on. A rule you
+change in any way, its name included, stays as you saved it, even when you set it back by hand.
+
 *Send Stopped* beside a rule's name means one of its tags reaches a connection whose own auto tagging rule adds the same tag, so this rule doesn't send it there. Hovering it names the linked connection's rule, as [Sending to connections](#sending-to-connections) explains.
 
 ### Make a rule

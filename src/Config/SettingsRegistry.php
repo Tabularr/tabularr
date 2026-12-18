@@ -136,12 +136,6 @@ final class SettingsRegistry
         // Set only by the fresh-database build, and cleared by the first web boot as it saves
         // the starter presets. See StarterPresetSeeder.
         'media_table.starter_presets_pending' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
-        // The version of the shipped track templates whose unchanged copies this install has
-        // upgraded, raised by the first web boot after a template changes. See TrackTemplateCopyUpgrade.
-        'track_presets.template_copies_version' => ['type' => 'int', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
-        // The version of the starter Auto Tagging rules whose unchanged copies this install has
-        // upgraded, raised by the first web boot after a starter changes. See StarterRuleCopyUpgrade.
-        'title_tags.starter_copies_version' => ['type' => 'int', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
         // The setup steps the person saved in Setup, by step name. A step's rail mark needs it.
         // See SetupSavedSteps.
         'setup.saved_steps' => ['type' => 'json', 'category' => 'ui', 'default' => '[]', 'store' => self::STORE_DB, 'internal' => true],

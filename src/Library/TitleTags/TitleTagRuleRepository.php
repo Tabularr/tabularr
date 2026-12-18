@@ -172,6 +172,76 @@ final class TitleTagRuleRepository
     }
 
     /**
+     * The IDs of the rules that keep a record of the starter they are a copy of.
+     *
+     * @return Result<list<int>>
+     */
+    public function templateCopyIds(): Result
+    {
+        $read = $this->runner->fetchAll(
+            "SELECT id FROM tag_definitions WHERE kind = 'rule' AND template_json <> '' ORDER BY id",
+            [],
+            'templateCopyIds',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::successWithArray(
+            array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $read->getValue()),
+            'Starter copies listed.',
+            LogLevel::Debug,
+        );
+    }
+
+    /**
+     * A rule as it is stored, for a copy of a starter: its record of the starter, empty for a rule
+     * that keeps none or is gone, its name, whether it is on, and the settings a fingerprint of the
+     * copy reads.
+     *
+     * @return Result<array{template_json: string, name: string, enabled: bool, config: array<array-key, mixed>}>
+     */
+    public function storedCopy(int $ruleId): Result
+    {
+        $read = $this->runner->fetchOne(
+            "SELECT template_json, name, enabled, config_json FROM tag_definitions WHERE id = :id AND kind = 'rule'",
+            [':id' => [$ruleId, SQLITE3_INTEGER]],
+            'storedCopy',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $row = $read->getValue() ?? [];
+        $config = Json::decodeValue(RowCast::string($row['config_json'] ?? null), $problem);
+
+        return Result::successWithArray([
+            'template_json' => RowCast::string($row['template_json'] ?? null),
+            'name'          => RowCast::string($row['name'] ?? null),
+            'enabled'       => RowCast::bool($row['enabled'] ?? null),
+            'config'        => is_array($config) ? $config : [],
+        ], 'The rule was read.', LogLevel::Debug);
+    }
+
+    /**
+     * Keeps a rule's record of the starter it is a copy of, empty for none.
+     *
+     * @return Result<null>
+     */
+    public function noteTemplateRecord(int $ruleId, string $templateJson): Result
+    {
+        $written = $this->runner->execute(
+            "UPDATE tag_definitions SET template_json = :template_json WHERE id = :id AND kind = 'rule'",
+            [':template_json' => [$templateJson, SQLITE3_TEXT], ':id' => [$ruleId, SQLITE3_INTEGER]],
+            'noteTemplateRecord',
+            LogCategory::forClass(self::class),
+        );
+
+        return $written->isFailure() ? $written : Result::success('The starter of the rule was noted.', LogLevel::Debug);
+    }
+
+    /**
      * Persists the rule row. The output tags are replaced separately inside the caller's
      * shared transaction. An empty description leaves the key out of `config_json`, and empty file
      * extensions are stored as they are, so the rule looks at every file.
@@ -225,10 +295,14 @@ final class TitleTagRuleRepository
         }
 
         // stats_json is untouched, because an edit is not a run and clobbering the counters
-        // would erase the last reconcile's outcome the moment a name changed.
+        // would erase the last reconcile's outcome the moment a name changed. A copy of a starter
+        // keeps its record of the starter only while the save leaves its name and settings as they
+        // were, so a change makes it the person's own for good, while turning it on or off does not.
+        // SQLite reads every column here as the row held it before the update.
         $update = $this->runner->execute(
             "UPDATE tag_definitions
-                SET name = :name,
+                SET template_json = CASE WHEN name = :name AND config_json = :config_json THEN template_json ELSE '' END,
+                    name = :name,
                     name_normalized = :name_normalized,
                     enabled = :enabled,
                     config_json = :config_json,

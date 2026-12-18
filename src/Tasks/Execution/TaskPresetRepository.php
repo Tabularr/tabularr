@@ -261,9 +261,12 @@ class TaskPresetRepository
         }
 
         // A name Tabularr made stays its own while the name is the same, and a name a person
-        // writes is theirs. SQLite reads preset_name here as the row held it before the update.
+        // writes is theirs. A copy of a template keeps its record of the template only while the
+        // save leaves its name, description, and options as they were, so a change makes it the
+        // person's own for good. SQLite reads every column here as the row held it before the update.
         $stmt = $this->db->prepare("UPDATE task_presets
-            SET name_kind = CASE WHEN preset_name = :preset_name THEN name_kind END,
+            SET template_json = CASE WHEN preset_name = :preset_name AND description = :description AND options_json = :options_json THEN template_json ELSE '' END,
+                name_kind = CASE WHEN preset_name = :preset_name THEN name_kind END,
                 name_prefix = CASE WHEN preset_name = :preset_name THEN name_prefix ELSE '' END,
                 name_suffix = CASE WHEN preset_name = :preset_name THEN name_suffix ELSE '' END,
                 preset_name = :preset_name,
@@ -291,6 +294,77 @@ class TaskPresetRepository
         }
 
         return Result::success('Preset updated.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The IDs of the presets of a task that keep a record of the template they are a copy of.
+     *
+     * @return Result<list<int>>
+     */
+    public function templateCopyIds(string $taskKey): Result
+    {
+        $read = $this->sqliteStatementRunner->fetchAll(
+            "SELECT id FROM task_presets WHERE task_key = :task_key AND template_json <> '' ORDER BY id",
+            [':task_key' => [$taskKey, SQLITE3_TEXT]],
+            'TaskPresetRepository templateCopyIds',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::successWithArray(
+            array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $read->getValue()),
+            'Template copies listed.',
+            LogLevel::Debug,
+        );
+    }
+
+    /**
+     * A preset as it is stored, for a copy of a template: its record of the template, empty for a
+     * preset that keeps none or is gone, and the name, description, and options a fingerprint of
+     * the copy reads.
+     *
+     * @return Result<array{template_json: string, name: string, description: string, options: array<array-key, mixed>}>
+     */
+    public function storedCopy(int $presetId): Result
+    {
+        $read = $this->sqliteStatementRunner->fetchOne(
+            'SELECT template_json, preset_name, description, options_json FROM task_presets WHERE id = :id',
+            [':id' => [$presetId, SQLITE3_INTEGER]],
+            'TaskPresetRepository storedCopy',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $row = $read->getValue();
+        $row ??= [];
+        $options = Json::decodeValue(RowCast::string($row['options_json'] ?? null), $problem);
+
+        return Result::successWithArray([
+            'template_json' => RowCast::string($row['template_json'] ?? null),
+            'name'          => RowCast::string($row['preset_name'] ?? null),
+            'description'   => RowCast::string($row['description'] ?? null),
+            'options'       => is_array($options) ? $options : [],
+        ], 'The preset was read.', LogLevel::Debug);
+    }
+
+    /**
+     * Keeps a preset's record of the template it is a copy of, empty for none.
+     *
+     * @return Result<null>
+     */
+    public function noteTemplateRecord(int $presetId, string $templateJson): Result
+    {
+        $written = $this->sqliteStatementRunner->execute(
+            'UPDATE task_presets SET template_json = :template_json WHERE id = :id',
+            [':template_json' => [$templateJson, SQLITE3_TEXT], ':id' => [$presetId, SQLITE3_INTEGER]],
+            'TaskPresetRepository noteTemplateRecord',
+            LogCategory::forClass(self::class),
+        );
+
+        return $written->isFailure() ? $written : Result::success('The template of the preset was noted.', LogLevel::Debug);
     }
 
     /** @return Result<null> */

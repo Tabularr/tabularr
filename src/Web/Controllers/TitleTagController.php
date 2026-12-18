@@ -188,6 +188,9 @@ final class TitleTagController
         if ($result->isFailure()) {
             return $this->dialogError(ReaderMessage::of($result));
         }
+        if ($starter !== '') {
+            $this->starterInstaller->noteCopy($starter, $result->getValue()->id);
+        }
         $sendNote = '';
         if ($sends !== null) {
             // Only the boxes the dialog showed change, so a tag whose list did not load keeps its links.

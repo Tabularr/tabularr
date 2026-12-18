@@ -448,12 +448,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **UI — A preset you add from Templates takes each later fix of its template while you leave it as
-  it is.** A column, filter, or style preset added from the Templates tab, and each starter preset,
-  now takes the template's new form when an update ships one, its new name included while the
-  preset still has the template's name. A preset you change in any way, its name or its description
-  included, keeps what you saved from then on, and so does a duplicate of a preset. The update finds
-  the copies you saved before it that still match a form their template had, and those follow too.
+- **UI — A preset or rule you add from Templates takes each later fix of its template while you leave
+  it as it is.** A column, filter, or style preset added from the Templates tab, each starter preset,
+  an Edit Tracks preset added from its Templates, and an Auto Tagging rule added from Starter Rules or
+  saved unchanged from Start From now take the template's new form when an update ships one. A column,
+  filter, or style preset takes the new name too while it still has the template's name, an Edit
+  Tracks preset and a rule keep their names, and a rule keeps its On switch and its tags. A preset or
+  rule you change in any way, its name or its description included, keeps what you saved from then
+  on, even when you set it back by hand, and so does a duplicate of a preset, so an Edit Tracks preset
+  you renamed no longer takes the fixes of its template. The update finds the copies you saved before
+  it that still match a form their template had, and those follow too.
 - **UI — The path bar names a title's folder only when another title would read the same.** The last
   part of the path bar shows the folder name rather than the title only when another title of the
   same kind and the same year has that title, as two copies of one movie do. The movie Zodiac (2007)
@@ -833,6 +837,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Two scans started at the same moment queue one Library Scan.** When two launches of a
+  scan, such as a schedule and a folder change, found no waiting Library Scan at the same moment, each
+  queued one, and both ran. The second launch now joins the scan the first one queued.
+- **Library — While the schedule of Get Recent Changes from Managers and Servers is off, its closing
+  line says that the next Library Scan reads a connection it could not use.** When a connection answers
+  with something Tabularr cannot use, the closing line said that the next run asks it again, though no
+  run comes while the schedule is off. It now says that the next Library Scan reads it again.
 - **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
   server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
   or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Config;
 
+use App\Core\Database\Migration\Steps\V351TrackAndStarterCopiesFollowTheirTemplate;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
@@ -14,7 +15,6 @@ use App\Tasks\TrackEdit\Recipe\TrackRecipeRemoval;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackFileSnapshot;
 use App\Web\Services\StarterPresetSeeder;
-use App\Web\Services\TrackEditor\RetiredTrackTemplateForms;
 use App\Web\Services\TrackEditor\TrackPresetFormMapper;
 use App\Web\Services\TrackEditor\TrackPresetWarnings;
 use App\Web\Services\TrackEditor\TrackTemplateLanguage;
@@ -364,12 +364,16 @@ final class ShippedTrackTemplatesTest extends TestCase
         ];
         mt_srand(20261129);
         $compared = 0;
-        foreach (RetiredTrackTemplateForms::forms() as $id => $forms) {
+        // Step 351 keeps every form each template had, the present one first and the earlier ones oldest first.
+        $templates = json_decode(Cast::toString((new \ReflectionClassConstant(V351TrackAndStarterCopiesFollowTheirTemplate::class, 'TRACKS'))->getValue()), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($templates);
+        foreach ($templates as $id => $template) {
+            $forms = array_slice(Cast::toList(Cast::toStringKeyedArray($template)['forms'] ?? []), 1);
             if (count($forms) < 3) {
                 continue;
             }
-            $current = self::template($id)['config'];
-            foreach ([$forms[1]] as $form) {
+            $current = self::template(Cast::toString($id))['config'];
+            foreach ([Cast::toStringKeyedArray($forms[1])] as $form) {
                 for ($sample = 0; $sample < 300; $sample++) {
                     $tracks = [['audio', 'ja', '', ['default']]];
                     for ($count = mt_rand(1, 6); $count > 0; $count--) {
@@ -377,7 +381,7 @@ final class ShippedTrackTemplatesTest extends TestCase
                         $tracks[] = ['text', $language, $title, array_keys(array_filter(['default' => mt_rand(0, 3) === 0, 'forced' => mt_rand(0, 4) === 0]))];
                     }
                     $file = TrackRecipes::file($tracks, mt_rand(0, 1) === 0 ? 'ja' : 'en');
-                    $before = self::subtitleOutcome($recipes->compile($file, $form['config']));
+                    $before = self::subtitleOutcome($recipes->compile($file, Cast::toStringKeyedArray($form['recipe'])));
                     $after = self::subtitleOutcome($recipes->compile($file, $current));
                     self::assertSame($before, $after, $id . ' on ' . Json::encodeValue($tracks));
                     $compared++;

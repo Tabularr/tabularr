@@ -1592,6 +1592,11 @@ final class CurrentSchema
             /* sql-identifier: owedWorkStatements() returns only literal DDL */
             $this->db->exec($sql);
         }
+        // The record of the track template or the starter rule a saved copy follows. See
+        // V351TrackAndStarterCopiesFollowTheirTemplate.
+        foreach (['task_presets', 'tag_definitions'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'template_json', "TEXT NOT NULL DEFAULT ''");
+        }
     }
 
     /**
