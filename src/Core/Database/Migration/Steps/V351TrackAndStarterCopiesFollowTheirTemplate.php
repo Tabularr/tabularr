@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
@@ -134,7 +135,11 @@ JSON;
         }
         ['tracks' => $tracks, 'rules' => $rules] = $counts->getValue();
         if ($tracks + $rules > 0) {
-            $logger->info(sprintf('Saved copies that follow their template from now on: %d Edit Tracks presets and %d Auto Tagging rules.', $tracks, $rules), $category);
+            $logger->info(sprintf(
+                'Saved copies that follow their template from now on: %s and %s.',
+                CountFormatter::withNoun($tracks, 'Edit Tracks preset', 'Edit Tracks presets'),
+                CountFormatter::withNoun($rules, 'Auto Tagging rule', 'Auto Tagging rules'),
+            ), $category);
         }
 
         return Result::success('Every unchanged copy of a track template and a starter rule follows its template.', LogLevel::Debug)->withCategory($category);
