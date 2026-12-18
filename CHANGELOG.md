@@ -779,6 +779,11 @@ All notable changes to this project are documented here. The format follows
   none or only some of the series a run asked about, the run's line said once "Plex does not hold this
   series." however many it missed. It now says how many, as "Plex does not hold 2 of the 3 shows.".
 
+- **Tasks — Read Detailed MediaInfo with nothing to read says so.** A run that found no file waiting
+  for its Detailed MediaInfo showed "Completed: no files were found in the selected location." on the
+  Tasks page, as if a chosen folder were empty. It now shows "No file waits for its Detailed
+  MediaInfo.".
+
 - **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** PHP 8.6.1 and FrankenPHP 1.14.2,
   both released on December 17, 2026, fix 15 vulnerabilities in PHP and 13 in FrankenPHP, and Go
   1.27.5, which builds them, fixes 2 in its web server. Two of PHP's reach Tabularr: a web server
