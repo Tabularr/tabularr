@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Web\Confirm;
 
 use App\Backup\ConfigRestoreSection;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -90,10 +91,10 @@ final class HistoryConfirmsTest extends ControllerDatabaseTest
             'security_authentication_method' => 'forms', 'server.port' => 9999, 'trash_dir' => '/elsewhere', 'db_dir' => '/elsewhere', 'library_read_only' => true,
         ];
         $backup['path_mappings'] = ['client_filesystem' => 'linux', 'client_mounts' => ['/media' => 'M:/']];
-        $backup['libraries'] = [['id' => 'kept', 'name' => 'Kept', 'media_type' => 'movie', 'paths' => [['path' => $this->libraryPath]]]];
+        $backup['libraries'] = [['id' => 'library', 'name' => 'Kept', 'media_type' => 'movie', 'paths' => [['path' => $this->libraryPath]]]];
         $backup['connections'] = ['sonarr-1' => ['name' => 'Sonarr', 'type' => 'sonarr', 'address' => '127.0.0.1', 'port' => 1, 'api_key' => 'k', 'enabled' => false]];
 
-        $applied = $this->service(ConfigRestoreSection::class)->apply((string) Json::encodeValue($backup), $notes);
+        $applied = $this->service(ConfigRestoreSection::class)->apply((string) Json::encodeValue($backup), [], $notes);
         self::assertTrue($applied->isSuccess(), $applied->getMessage());
         self::assertSame([], array_values(array_filter($notes, static fn(string $note): bool => str_contains($note, 'could not be applied'))));
 
@@ -154,6 +155,10 @@ final class HistoryConfirmsTest extends ControllerDatabaseTest
             }
             $keys['config.' . $key] = (string) Json::encodeValue($value);
         }
+        // The libraries and the connections are rows, so they are read from the store.
+        $stored = $this->service(StoredLibrariesAndConnections::class);
+        $keys['libraries'] = (string) Json::encodeValue($stored->libraryEntries()->getValue());
+        $keys['connections'] = (string) Json::encodeValue($stored->connectionEntries()->getValue());
 
         return $keys;
     }

@@ -33,7 +33,8 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 
 /**
- * The single implementation of connection/library normalization for config.json.
+ * The single implementation of connection and library normalization, for the stored libraries and
+ * connections, a save, the copy of the libraries and the connections, and a two-store config.json.
  *
  * The boot path, through {@see \App\Config\Config}, and the save path, through
  * {@see \App\Library\Services\LibraryConfigSyncService}, both call in here, so the validation
@@ -42,10 +43,10 @@ use App\Core\Utils\PathReachability;
  * connection type, path overlap and duplicate detection.
  *
  * Errors come back as {@see Result} failures. The boot path unwraps and rethrows one as a
- * fatal `RuntimeException`, because an invalid config.json is boot-fatal, and the save path
+ * fatal `RuntimeException`, because stored settings that do not load are boot-fatal, and the save path
  * propagates the Result to the controller.
  *
- * Both input shapes are accepted. config.json keys connections by id and its library paths
+ * Both input shapes are accepted. The store and its copy key connections by id and their library paths
  * use `connection_id`. The settings UI sends connections as a list with an inner `id` and
  * its library paths use `connection_config_key`. Reading the superset of keys covers both.
  *
@@ -268,7 +269,7 @@ final class ConfigNormalizer
      *                                exist on disk, and false at boot, where
      *                                DirectoryValidator checks existence separately
      * @param MountMap|null $mountMap the Windows-mount topology applied to each path before
-     *                                matching, from config.json's `path_mappings`. Null
+     *                                matching, from the connection's `path_mappings`. Null
      *                                means no mapping, so it canonical-normalizes alone.
      * @param list<string> $acknowledgedPaths the paths the user chose to save despite this
      *                                machine not being able to open them. See
@@ -277,7 +278,7 @@ final class ConfigNormalizer
      *                                check.
      * @param list<string>|null $missingConnections the ids a path may name although
      *                                `$connections` has none of them, or null for any id. A
-     *                                stored config.json that lost a connection must still load,
+     *                                store that lost a connection must still load,
      *                                and its paths keep naming it until it is added again. A
      *                                save names the ids a stored path names.
      * @param array<string, list<string>>|null $keptBlankPaths the paths that name no folder which
@@ -470,8 +471,8 @@ final class ConfigNormalizer
             }
 
             // The media servers that serve this path. An empty list is None. An absent key is a
-            // path LibraryMediaServersMigration has not migrated, because its evidence read
-            // failed, and it reads its retired keys as they read before the migration.
+            // path from a version before `media_servers`, in a two-store config.json or a bundle that is
+            // imported, and it reads its retired keys as they read in that version.
             $mediaServerIds = [];
             $rawMediaServerIds = array_key_exists('media_servers', $pathDefinition)
                 ? $pathDefinition['media_servers']
@@ -557,8 +558,7 @@ final class ConfigNormalizer
      * A work folder or a path that set `media_servers_disabled` has none. A path listing
      * `media_server_connection_ids` keeps the media servers among them that still exist. A
      * path with neither was Automatic, which every media server served, so it keeps every
-     * one. Reading such a path as None would stop every server syncing it until a restart
-     * retried {@see \App\Config\Migration\LibraryMediaServersMigration}.
+     * one, because reading such a path as None would stop every server syncing it.
      *
      * @param array<array-key, mixed> $pathDefinition
      * @param array<string, Connection> $connections
@@ -661,7 +661,7 @@ final class ConfigNormalizer
      * The episode notations a library path reads, normalized to one of the two spellings.
      *
      * Anything unrecognized becomes strict, which is what the path read before this key
-     * existed. A typo in config.json must not quietly turn on a reading that writes episode
+     * existed. A typo in a stored value must not quietly turn on a reading that writes episode
      * numbers a name does not carry.
      */
     private static function episodeNotations(mixed $value): string
@@ -825,7 +825,7 @@ final class ConfigNormalizer
         if ($mediaType !== MediaKind::UNKNOWN_PATH_TYPE && MediaKind::fromPathType($mediaType) === null) {
             $allowed = array_map(static fn(MediaKind $kind): string => $kind->value, MediaKind::cases());
             $invalid = PathMessage::of(
-                'A path of library {library} has media_type "{written}" in config.json, which may be {allowed}, or {unknown}: {path}',
+                'A path of library {library} has media_type "{written}", which may be {allowed}, or {unknown}: {path}',
                 ['{path}' => $path],
                 ['{library}' => $libraryId, '{written}' => $written, '{allowed}' => implode(', ', $allowed), '{unknown}' => MediaKind::UNKNOWN_PATH_TYPE],
             );

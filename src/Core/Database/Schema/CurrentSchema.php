@@ -789,7 +789,7 @@ final class CurrentSchema
                 config_key TEXT,
                 name TEXT NOT NULL,
                 description TEXT,
-                -- library or work_folder, from the config.json entry's kind.
+                -- library or work_folder, the entry's kind.
                 kind TEXT NOT NULL DEFAULT 'library' CHECK (kind IN ('library', 'work_folder')),
                 deleted_at TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -813,7 +813,7 @@ final class CurrentSchema
             )",
         );
 
-        // The media servers each path names, projected from config.json `media_servers`. No
+        // The media servers each path names, a library path's `media_servers`. No
         // rows for a path is None. It is a join table rather than a column because `library_paths.media_manager_connection_id` is single-valued and owned by
         // Servarr, while a path can be served by Plex and Emby at the same time.
         $this->db->exec(
@@ -1602,6 +1602,20 @@ final class CurrentSchema
         }
         $this->db->exec(self::DERIVATION_INDEX);
         $this->db->exec(self::WAITS_FOR_READ_INDEX);
+        // The record of the track template or the starter rule a saved copy follows. See
+        // V352TrackAndStarterCopiesFollowTheirTemplate.
+        foreach (['task_presets', 'tag_definitions'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'template_json', "TEXT NOT NULL DEFAULT ''");
+        }
+        // Every setting of the libraries, their paths, and the connections, and their order. See
+        // V353LibrariesAndConnectionsKeepTheirSettings.
+        foreach (['libraries', 'library_paths', 'connections'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'settings_json', "TEXT NOT NULL DEFAULT '{}'");
+            $this->ddl->addColumnIfMissing($table, 'position', 'INTEGER NOT NULL DEFAULT 0');
+        }
+        // When the Title History began, which a new database leaves empty, because it keeps the
+        // history of every title from the start. See V354TitleHistoryStart.
+        $this->db->exec(self::TITLE_HISTORY_START);
     }
 
     /**
@@ -3504,6 +3518,16 @@ SQL;
     public const string MOVE_PAIR_MATCHED_WHILE_AWAY = 'INTEGER NOT NULL DEFAULT 0';
 
     public const string TITLE_MERGED_INTO = 'INTEGER REFERENCES media_titles(id) ON DELETE SET NULL';
+
+    /**
+     * The one row that says when the Title History began, in Unix seconds, for a database that
+     * held titles before step 331 kept their history. A database with no row kept the history of
+     * every title from the start.
+     */
+    public const string TITLE_HISTORY_START = 'CREATE TABLE IF NOT EXISTS media_title_history_starts (
+                id       INTEGER PRIMARY KEY CHECK (id = 1),
+                began_at INTEGER NOT NULL
+            )';
 
     /**
      * The time a Title History trigger writes, in Unix seconds, which SQLite 3.37 reads too, where

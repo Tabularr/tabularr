@@ -35,6 +35,8 @@ final class ConnectionRepositoryTest extends TestCase
                 api_key TEXT NOT NULL DEFAULT \'\',
                 web_url TEXT NOT NULL DEFAULT \'\',
                 properties_json TEXT NOT NULL DEFAULT \'{}\',
+                settings_json TEXT NOT NULL DEFAULT \'{}\',
+                position INTEGER NOT NULL DEFAULT 0,
                 episodes_unread_since TEXT,
                 deleted_at TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -400,10 +402,7 @@ final class ConnectionRepositoryTest extends TestCase
         self::assertSame([$ids[1]], $told->calls[2], 'A deleted connection leaves use.');
 
         self::syncOrFail($repository, [$tmdb('old', false)]);
-        self::assertSame([$ids[2]], $told->calls[3], 'A connection gone from config.json leaves use.');
-
-        self::syncOrFail($repository, [$tmdb('old', false), $tmdb('spare', true)]);
-        self::assertSame([$ids[2]], $told->calls[4], 'A connection added again comes back into use.');
+        self::assertCount(3, $told->calls, 'A connection a save leaves out stays as it was, so it stays in use.');
     }
 
     /** A sync whose listener fails writes nothing, so the change and its debt commit together. */
@@ -548,7 +547,7 @@ final class ConnectionRepositoryTest extends TestCase
         }
     }
 
-    public function testSyncFromConfigMarksMissingAsDeleted(): void
+    public function testASaveDeletesOnlyTheConnectionsItNamesDeleted(): void
     {
         $db = $this->createInMemoryDb();
         $this->insertConnection($db, [
@@ -568,12 +567,17 @@ final class ConnectionRepositoryTest extends TestCase
 
         $repo = $this->createRepository($db);
 
-        // Only sonarr-main in config. Radarr-main should be soft-deleted
+        // A save that leaves radarr-main out leaves it alone, and one that names it deleted
+        // deletes it, because only a person's delete removes a connection.
         $connections = [
             new Connection('sonarr-main', 'Sonarr Main', 'sonarr', true, '192.168.1.10', 8989, false, '', 'abc', ''),
         ];
 
-        $result = $repo->syncFromConfig($connections);
+        self::assertTrue($repo->syncFromConfig($connections)->isSuccess());
+        $kept = $repo->listConnections();
+        self::assertCount(2, $kept->isSuccess() ? $kept->getValue() : []);
+
+        $result = $repo->syncFromConfig($connections, ['radarr-main']);
         self::assertTrue($result->isSuccess());
 
         $listResult = $repo->listConnections();
@@ -604,6 +608,8 @@ final class ConnectionRepositoryTest extends TestCase
                 api_key TEXT NOT NULL DEFAULT \'\',
                 web_url TEXT NOT NULL DEFAULT \'\',
                 properties_json TEXT NOT NULL DEFAULT \'{}\',
+                settings_json TEXT NOT NULL DEFAULT \'{}\',
+                position INTEGER NOT NULL DEFAULT 0,
                 episodes_unread_since TEXT,
                 deleted_at TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -631,10 +637,9 @@ final class ConnectionRepositoryTest extends TestCase
         $db->exec('DROP TABLE connections');
         $repo = $this->createRepository($db);
         try {
-            self::assertSame([true, true, true, true, true], [
+            self::assertSame([true, true, true, true], [
                 $repo->getIdByConfigKey('sonarr')->isDatabaseFailure(), $repo->resolveById(1)->isDatabaseFailure(),
                 $repo->listStates()->isDatabaseFailure(), $repo->listConnections()->isDatabaseFailure(),
-                $repo->snapshotConfig()->isDatabaseFailure(),
             ]);
         } finally {
             $db->close();
@@ -671,7 +676,7 @@ final class ConnectionRepositoryTest extends TestCase
             self::assertSame([true, null], [
                 $result->isDatabaseFailure(), $db->querySingle('SELECT deleted_at FROM connections'),
             ]);
-            self::assertSame('Failed syncing connections transaction.', $result->getMessage());
+            self::assertSame('Failed saving the connections.', $result->getMessage());
         } finally {
             $db->setAuthorizer(null);
             $db->close();

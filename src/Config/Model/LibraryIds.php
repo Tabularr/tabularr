@@ -7,7 +7,7 @@ namespace App\Config\Model;
 use App\Config\Loading\ConfigNormalizer;
 
 /**
- * The id a new library takes in config.json, which both library dialogs make from the name the
+ * The id a new library takes, which both library dialogs make from the name the
  * person typed, so nobody has to choose one. The id of a deleted library is free again, and a
  * library that takes it brings back the deleted library's database row with its history.
  */

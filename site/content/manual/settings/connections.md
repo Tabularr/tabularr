@@ -52,7 +52,7 @@ A metadata provider, TVDB or TMDB, is an online service, so its dialog doesn't a
 | *Mappings* | Its path mappings, and a link that manages them |
 | *Update* | Its *Scan Requests* choice: *All Changes*, *Tabularr's Changes*, or *Off*, with a gray line under it when the server misses changes |
 | *Priority* | Its place in *Metadata Priority* on {page:Settings.Metadata}, and the number opens that section. The list there also holds sources that are not connections, such as NFO files, and gives Radarr, Sonarr, and Lidarr one place, so a number can be missing from this column |
-| *Status* | *Enabled*, *Disabled*, or *Unavailable* with how long it hasn't answered, *Paused* for a media server that answers as another server, *Deleting* or *Clearing* while a task deletes its data, and *Missing* for one that is no longer in `config.json` |
+| *Status* | *Enabled*, *Disabled*, or *Unavailable* with how long it hasn't answered, *Paused* for a media server that answers as another server, and *Deleting* or *Clearing* while a task deletes its data |
 
 The *Update* column shows the connection's *Scan Requests* choice:
 
@@ -103,22 +103,9 @@ Undo of them is refused for good. *Forget Earlier Server* in the row's menu list
 
 The server the connection reaches now is never offered, and neither is any server while the connection has never answered with its ID.
 
-### A connection marked Missing
+### Where the connections are kept
 
-A connection that disappeared from `config.json` without *Delete Connection* is marked *Missing*. Editing the file by hand, using a `config.json` from another install, or restoring a backup can cause this. Tabularr stops using it and deletes nothing. Its row says what Tabularr still has from it, and the health list on {page:Settings.Status} names it too.
-
-| In its menu | What it does |
-|---|---|
-| *Add Again* | Opens *Add Connection* with its name and address filled in. Enter the API key, and its data is back as before. Adding a connection with the same service and name also keeps the data, and so does putting it back into `config.json` |
-| *Clear Data* | Deletes what it supplied, with the same dialog as for any connection, and the row disappears |
-
-<!-- fold What is config.json? -->
-Tabularr keeps its libraries and connections in a text file named `config.json` in its data folder, and reads it when it starts. The *Settings* pages write it for you, so you never need to open it.
-<!-- /fold -->
-
-Changing a connection's type by hand in `config.json` also marks the old one *Missing*, with its data, and the new one starts with no data.
-
-A library path keeps the connection it names, so a connection you add again works with it as before. Its path mappings were lost with it, so enter them again.
+Tabularr keeps your connections in its database, and a connection leaves only when you press *Delete Connection*. After every change, Tabularr also writes a copy of them to `libraries-and-connections.json` in its data folder, which a new database takes them from. A change you make in that file or in `config.json` by hand changes nothing, so change a connection on this page. [Where the libraries and connections are kept](backups.md#where-the-libraries-and-connections-are-kept) says more.
 
 ### What each permission changes
 

@@ -64,9 +64,13 @@ class OutputTempPathProvider
      * @param list<string>|null $sizedBy The files whose sizes together estimate the output's,
      *                                   when the source does not, as for a subtitle file read
      *                                   from a video's picture track, or null for the source.
-     * @param int|null $outputBytes The output's size, when the task knows it before it writes,
-     *                              as for a subtitle it has read or a script it has written,
-     *                              which takes the place of every other estimate.
+     * @param int|null $outputBytes The output's size, or the most it can be, when the task knows
+     *                              it before it writes, as for a subtitle it has read or a
+     *                              script it has written, which takes the place of every other
+     *                              estimate. A task whose output can be larger than its source,
+     *                              such as a music file with a cover added, gives it or sizes the
+     *                              output by every file it holds, because an estimate under a
+     *                              hundredth of the margin keeps no margin.
      * @return Result<string>
      */
     public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
@@ -386,10 +390,10 @@ class OutputTempPathProvider
         }
         $size = new ByteFormatter();
         $message = $margin === 0
-            ? sprintf('The disk of %s has %s free, less than the %s the output of %s needs, so it was not written.', $root, $size->formatStaged((int) $free), $size->formatStaged($needed), LogText::path($sourcePath))
+            ? sprintf('The disk of %s has %s free, less than the %s the output of %s needs, so it was not written.', LogText::path($root), $size->formatStaged((int) $free), $size->formatStaged($needed), LogText::path($sourcePath))
             : sprintf(
                 'The disk of %s has %s free, and Tabularr keeps %s free beside each output it writes, so the output of %s, about %s, was not written.',
-                $root,
+                LogText::path($root),
                 $size->formatStaged((int) $free),
                 $size->formatStaged($margin),
                 LogText::path($sourcePath),

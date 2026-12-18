@@ -12,7 +12,7 @@ use App\Core\Utils\CountFormatter;
  * the threshold that decides whether it may.
  *
  * The two passes this guards are correct on the inputs they are given and catastrophic on
- * inputs neither can recognize as wrong. A config.json that does not know about this database
+ * inputs neither can recognize as wrong. An import that does not know about this database
  * names no libraries, so every library in the database reads as removed. A library root that
  * is mounted but empty offers no files, so every file under it reads as gone. Both produce a
  * well-formed instruction to delete nearly everything, and the instruction itself does not

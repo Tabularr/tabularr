@@ -38,7 +38,7 @@ enum DetailsKept: string
     }
 
     /**
-     * The stored choice, or Standard, which a connection holds when config.json names none or
+     * The stored choice, or Standard, which a connection holds when its settings name none or
      * names one this version does not know.
      */
     public static function fromStored(mixed $value): self

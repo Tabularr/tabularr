@@ -195,81 +195,34 @@ final class SqliteFileSwapTest extends TestCase
         self::assertSame('untouched', (string) file_get_contents($livePath));
     }
 
-    //  The config snapshot travels with the pending database
+    //  The report travels with the pending database
 
     /**
-     *  The two halves of a restore have to land together.
-     *
-     * Libraries and connections live in config.json, not in the database, so a restore is
-     * only a restore when both move. On the deferred path they cannot move at the same
-     * moment. The database is swapped in a constructor, the settings need a container.
-     * so the rename below is the handshake: the snapshot becomes *applicable* only once
-     * the database it belongs to is actually live.
+     * The report of a parked restore becomes applicable only once its database is live, because
+     * a report shown before the swap says a restore is done that may still be refused. The rename
+     * below is that handshake.
      */
-    public function testAPendingConfigBecomesApplicableOnlyWhenItsDatabaseLands(): void
+    public function testAPendingReportBecomesApplicableOnlyWhenItsDatabaseLands(): void
     {
         $livePath = $this->dir . '/live.db';
         file_put_contents($livePath, 'the old database');
         file_put_contents(SqliteFileSwap::pendingPath($livePath), 'the restored database');
-        self::assertTrue(ParkedCompanions::config($livePath, '{"libraries":[]}'));
+        self::assertTrue(ParkedCompanions::report($livePath, '{"rows":7}'));
 
         // Before the swap it is inert: nothing looks at the pending name.
-        self::assertFileExists(SqliteFileSwap::pendingConfigPath($livePath));
-        self::assertFileDoesNotExist(SqliteFileSwap::applicableConfigPath($livePath));
+        self::assertFileExists(SqliteFileSwap::pendingReportPath($livePath));
+        self::assertFileDoesNotExist(SqliteFileSwap::applicableReportPath($livePath));
 
         $applied = SqliteFileSwap::applyPending($livePath);
 
         self::assertNotNull($applied);
         self::assertTrue($applied->isSuccess(), $applied->getMessage());
         self::assertSame('the restored database', (string) file_get_contents($livePath));
-        self::assertFileDoesNotExist(SqliteFileSwap::pendingConfigPath($livePath));
+        self::assertFileDoesNotExist(SqliteFileSwap::pendingReportPath($livePath));
         self::assertSame(
-            '{"libraries":[]}',
-            (string) file_get_contents(SqliteFileSwap::applicableConfigPath($livePath)),
+            '{"rows":7}',
+            (string) file_get_contents(SqliteFileSwap::applicableReportPath($livePath)),
         );
-    }
-
-    /**
-     * What each connection served before the restore lands with its database, and an older
-     * landed file goes even when this restore parked none, so a previous restore's connections
-     * never stand in for this one's. A refused swap leaves it parked.
-     */
-    public function testWhatTheConnectionsServedBeforeLandsWithItsDatabase(): void
-    {
-        $livePath = $this->dir . '/live.db';
-        file_put_contents($livePath, 'the old database');
-        file_put_contents(SqliteFileSwap::applicableServingPath($livePath), '{"1":"from an older restore"}');
-        self::assertTrue(ParkedCompanions::serving($livePath, '{"7":{"type":"plex","libraries":[1],"server":true}}'));
-        self::assertNull(SqliteFileSwap::applyPending($livePath), 'no database is parked yet');
-        self::assertFileExists(SqliteFileSwap::pendingServingPath($livePath));
-
-        file_put_contents(SqliteFileSwap::pendingPath($livePath), 'the restored database');
-        self::assertTrue(self::assertNotNullResult(SqliteFileSwap::applyPending($livePath))->isSuccess());
-        self::assertFileDoesNotExist(SqliteFileSwap::pendingServingPath($livePath));
-        self::assertSame('{"7":{"type":"plex","libraries":[1],"server":true}}', file_get_contents(SqliteFileSwap::applicableServingPath($livePath)));
-
-        file_put_contents(SqliteFileSwap::pendingPath($livePath), 'a later restored database');
-        self::assertTrue(ParkedCompanions::serving($livePath, ''));
-        self::assertTrue(self::assertNotNullResult(SqliteFileSwap::applyPending($livePath))->isSuccess());
-        self::assertFileDoesNotExist(SqliteFileSwap::applicableServingPath($livePath));
-    }
-
-    /**
-     * A restore that parked no settings removes the settings an older restore left landed and
-     * unapplied, so they never land on this restore's database.
-     */
-    public function testALandedSnapshotFromAnOlderRestoreGoesWhenThisOneParkedNone(): void
-    {
-        $livePath = $this->dir . '/live.db';
-        file_put_contents($livePath, 'the old database');
-        file_put_contents(SqliteFileSwap::applicableConfigPath($livePath), '{"libraries":["from an older restore"]}');
-        file_put_contents(SqliteFileSwap::pendingPath($livePath), 'the restored database');
-        self::assertTrue(ParkedCompanions::config($livePath, ''));
-
-        self::assertTrue(self::assertNotNullResult(SqliteFileSwap::applyPending($livePath))->isSuccess());
-
-        self::assertSame('the restored database', (string) file_get_contents($livePath));
-        self::assertFileDoesNotExist(SqliteFileSwap::applicableConfigPath($livePath));
     }
 
     /**
@@ -291,7 +244,7 @@ final class SqliteFileSwapTest extends TestCase
             var_export(SqliteFileSwap::applyLockPath($livePath), true),
             var_export(SqliteFileSwap::pendingPath($livePath), true),
             var_export($livePath, true),
-            var_export(SqliteFileSwap::applicableServingPath($livePath), true),
+            var_export(SqliteFileSwap::applicableReportPath($livePath), true),
         );
         $process = proc_open([PHP_BINARY, '-n', '-r', $code], [1 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);
@@ -305,7 +258,7 @@ final class SqliteFileSwapTest extends TestCase
         }
 
         self::assertSame('the restored database', (string) file_get_contents($livePath));
-        self::assertSame('promoted by the first', (string) file_get_contents(SqliteFileSwap::applicableServingPath($livePath)));
+        self::assertSame('promoted by the first', (string) file_get_contents(SqliteFileSwap::applicableReportPath($livePath)));
     }
 
     /**
@@ -427,8 +380,6 @@ final class SqliteFileSwapTest extends TestCase
         $livePath = $this->dir . '/live.db';
         file_put_contents($livePath, 'the old database');
         file_put_contents(SqliteFileSwap::pendingPath($livePath), 'the restored database');
-        self::assertTrue(ParkedCompanions::config($livePath, '{}'));
-        self::assertTrue(ParkedCompanions::serving($livePath, '[]'));
         self::assertTrue(ParkedCompanions::report($livePath, '{}'));
 
         self::assertTrue(SqliteFileSwap::discardPending($livePath));
@@ -492,21 +443,18 @@ final class SqliteFileSwapTest extends TestCase
 
     /**
      * The other side of the handshake, and the one that matters: a swap that could not
-     * happen must leave the settings where they are.
-     *
-     * Applying them anyway would point config.json at libraries the live database has
-     * never held. The same broken half-restore the database-only case produces, in mirror
-     * image, and a restore that gets refused every boot would produce it indefinitely.
+     * happen must leave the report where it is, because showing it would tell the person a
+     * restore is done that a refused boot never made.
      */
-    public function testARefusedSwapLeavesTheConfigSnapshotUnapplicable(): void
+    public function testARefusedSwapLeavesTheReportUnapplicable(): void
     {
         $livePath = $this->dir . '/live.db';
         // No pending database at all: applyPending() returns null and touches nothing.
-        self::assertTrue(ParkedCompanions::config($livePath, '{"libraries":[]}'));
+        self::assertTrue(ParkedCompanions::report($livePath, '{"rows":7}'));
 
         self::assertNull(SqliteFileSwap::applyPending($livePath));
 
-        self::assertFileExists(SqliteFileSwap::pendingConfigPath($livePath));
-        self::assertFileDoesNotExist(SqliteFileSwap::applicableConfigPath($livePath));
+        self::assertFileExists(SqliteFileSwap::pendingReportPath($livePath));
+        self::assertFileDoesNotExist(SqliteFileSwap::applicableReportPath($livePath));
     }
 }

@@ -12,7 +12,6 @@ use App\Connections\Registry\ConnectionProperty;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeCatalog;
-use App\Connections\Registry\MissingConnections;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -39,7 +38,6 @@ final readonly class ConnectionDataController
         private ConnectionDataClearRepository $clearRepository,
         private ConnectionDataClearLauncher $launcher,
         private ConnectionReadCheck $readCheck,
-        private MissingConnections $missingConnections,
         private ResultHandler $resultHandler,
         private LoggerInterface $logger,
         private EarlierServers $earlierServers,
@@ -56,7 +54,7 @@ final readonly class ConnectionDataController
         if ($named instanceof Response) {
             return $named;
         }
-        [$connection, $connectionId, $missing] = $named;
+        [$connection, $connectionId] = $named;
         $counts = $this->clears->countData($connectionId)->log($this->resultHandler, __METHOD__);
         if ($counts->isFailure()) {
             return Response::json(['ok' => false, 'error' => 'The connection\'s data could not be counted. See the log.'], 500);
@@ -69,16 +67,14 @@ final readonly class ConnectionDataController
             'deleted' => $text->deleted(),
             'stays_after_deletion' => $text->staysAfterDeletion(),
             'cleared' => $text->cleared(),
-            'stays_after_clear' => $missing ? $text->staysAfterDeletion() : $text->staysAfterClear(),
+            'stays_after_clear' => $text->staysAfterClear(),
             'details' => $text->details(),
-            'missing' => $missing,
         ]);
     }
 
     /**
-     * Clears what the connection stored, in a task, and keeps the connection. One missing from
-     * config.json ends as a deleted connection does. It is refused while a scan reads the
-     * connection.
+     * Clears what the connection stored, in a task, and keeps the connection. It is refused while
+     * a scan reads the connection.
      *
      * POST /settings/connections/clear-data
      */
@@ -88,12 +84,12 @@ final readonly class ConnectionDataController
         if ($named instanceof Response) {
             return $named;
         }
-        [$connection, $connectionId, $missing] = $named;
+        [$connection, $connectionId] = $named;
         $reader = $this->readCheck->runningTask($connection);
         if ($reader !== null) {
             return $this->refused(sprintf('%s is reading %s. Cancel it or wait until it ends, then clear the data.', $reader, $connection->name));
         }
-        $owed = $this->clearRepository->owe($connectionId, $missing ? ConnectionDataClearReason::Deleted : ConnectionDataClearReason::Cleared)->log($this->resultHandler, __METHOD__);
+        $owed = $this->clearRepository->owe($connectionId, ConnectionDataClearReason::Cleared)->log($this->resultHandler, __METHOD__);
         if ($owed->isFailure()) {
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($owed)], 500);
         }
@@ -164,17 +160,9 @@ final readonly class ConnectionDataController
         return Response::json(['ok' => true, 'message' => ReaderMessage::of($forgotten)]);
     }
 
-    /** @return array{Connection, int, bool}|Response the connection, its database id, and whether it is missing from config.json, or the refusal */
+    /** @return array{Connection, int}|Response the connection and its database id, or the refusal */
     private function named(string $id): array|Response
     {
-        $missing = $this->missingConnections->find($id)->log($this->resultHandler, __METHOD__);
-        if ($missing->isFailure()) {
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($missing)], 500);
-        }
-        $found = $missing->getValue();
-        if ($found !== null) {
-            return [$found->connection, $found->connectionId, true];
-        }
         $connection = $this->connections->getConnection($id);
         $connectionId = $connection === null
             ? Result::successWithInt(0, 'No connection has the ID.', LogLevel::Debug)
@@ -187,7 +175,7 @@ final readonly class ConnectionDataController
             return Response::json(['ok' => false, 'error' => 'This connection no longer exists. Reload the page.'], 404);
         }
 
-        return [$connection, $connectionId->getValue(), false];
+        return [$connection, $connectionId->getValue()];
     }
 
     private function refused(string $error): Response

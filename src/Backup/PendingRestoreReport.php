@@ -25,9 +25,9 @@ use App\Scheduling\ScheduleRealigner;
  * nothing had. This runs on the boot that landed it and produces the report the in-place
  * path produces inline.
  *
- * It is the sibling of {@see PendingConfigRestore} and runs immediately after it, for a
- * reason beyond symmetry: applying the backup's config writes the `libraries` and
- * `connections` tables, and the report counts those. A report produced first shows the
+ * It runs immediately after {@see RestoredSettings}, for a reason beyond symmetry: applying
+ * the backup's settings writes the `libraries` and `connections` tables, and the report
+ * counts those. A report produced first shows the
  * pre-restore library set beside restored media rows, which is the mismatch this area of
  * the code exists to end.
  *

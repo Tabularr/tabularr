@@ -58,12 +58,13 @@ final class TrackRemovalReport
     }
 
     /**
-     * MediaInfo's formats of the tracks, which the task monitor names as the media table does.
+     * MediaInfo's formats of the tracks, which the task monitor, the Staged Files page, and Keep
+     * Tracks name as the media table does.
      *
      * @param list<MediaInfoAudio|MediaInfoText> $tracks
      * @return list<array{kind: string, format: string, profile: string}>
      */
-    private static function formats(array $tracks): array
+    public static function formats(array $tracks): array
     {
         return array_map(static fn(MediaInfoAudio|MediaInfoText $track): array => [
             'kind'    => $track instanceof MediaInfoAudio ? MediaInfoDisplayLabels::KIND_AUDIO : MediaInfoDisplayLabels::KIND_TEXT,

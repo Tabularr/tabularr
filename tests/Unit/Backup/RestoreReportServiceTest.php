@@ -6,18 +6,13 @@ namespace Tests\Unit\Backup;
 
 use App\Backup\RestoreOutcome;
 use App\Backup\RestoreReportService;
-use App\Config\Model\Library;
-use App\Config\Model\LibraryPath;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
-use App\Library\Cleanup\HeldRemoval;
-use App\Web\Presenters\HeldLibrariesPanel;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
-use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The post-restore report's storage and its counting.
@@ -111,30 +106,6 @@ final class RestoreReportServiceTest extends TestCase
         $report = $service->pendingReport();
         self::assertNotNull($report);
         self::assertSame(3, $this->countFor($report['counts'], 'Media files'));
-    }
-
-    /** Restore Complete says what the guard holds, with the two answers and what each is about. */
-    public function testRestoreCompleteOffersTheTwoAnswersToAHeldRemoval(): void
-    {
-        $library = static fn(string $id, string $name): Library => new Library($id, $name, '', [new LibraryPath('/media/' . $id, 'movie', 1, null, false)]);
-        $removal = new HeldRemoval([$library('films', 'Films')], [$library('kids', 'Kids')], 1200, ['mtime' => 1, 'hash' => 'x']);
-        $views = new CheckedViewRenderer(dirname(__DIR__, 3) . '/src/Web/Views');
-        $with = $views->render('partials/restore-report-modal.php', ['outcome' => $this->outcome(), 'heldPanel' => new HeldLibrariesPanel($removal)]);
-        $without = $views->render('partials/restore-report-modal.php', ['outcome' => $this->outcome(), 'heldPanel' => null]);
-        $unread = $views->render('partials/restore-report-modal.php', ['outcome' => $this->outcome(), 'heldPanel' => new HeldLibrariesPanel(null, 'It could not be read.')]);
-
-        self::assertStringContainsString('Libraries on Hold', $with);
-        self::assertStringContainsString('On hold: Films, with 1,200 files. config.json names Kids in their place.', str_replace("\u{A0}", ' ', html_entity_decode(strip_tags($with))));
-        self::assertSame(2, substr_count($with, 'hx-post="/partials/settings/restore-report/held-libraries"'));
-        self::assertSame(2, substr_count($with, $removal->fingerprint));
-        self::assertStringContainsString('data-confirm-check="', $with);
-        self::assertSame(2, substr_count($with, 'data-confirm-focus="cancel"'));
-        self::assertStringContainsString('href="/settings/status?setting=status.health#health"', $with);
-        self::assertStringNotContainsString('bulk_delete_guard_percent', $with);
-        self::assertStringNotContainsString('href="/settings/libraries"', $with);
-        self::assertStringNotContainsString('Libraries on Hold', $without);
-        self::assertStringContainsString('It could not be read.', $unread);
-        self::assertStringNotContainsString('hx-post="/partials/settings/restore-report/held-libraries"', $unread);
     }
 
     public function testATableThisSchemaDoesNotHaveIsOmittedRatherThanCountedAsZero(): void

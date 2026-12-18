@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
-use App\Config\Writing\ConfigJsonStore;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Connections\Registry\ConnectionHealthLedger;
 use App\Connections\Registry\ConnectionMonitoringDuty;
 use App\Connections\Registry\ConnectionRegistry;
@@ -145,8 +145,16 @@ foreach ((glob($fixtureDir . DIRECTORY_SEPARATOR . 'logs' . DIRECTORY_SEPARATOR 
 
 $configPath = $fixtureDir . DIRECTORY_SEPARATOR . 'config.json';
 $configDocument = VisualFixtureSeed::configDocument($fixtureRoot, $fixtureMediaRoot, $fixturePort);
+// The connections go in the copy of the libraries and the connections, which the first start of a
+// new database imports into the tables, and config.json keeps the rest.
+$copyJson = json_encode(
+    ['format' => LibrariesAndConnectionsCopy::FORMAT, 'connections' => $configDocument['connections'], 'libraries' => []],
+    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+);
+unset($configDocument['connections']);
 $configJson = json_encode($configDocument, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-if (file_put_contents($configPath, $configJson . "\n") === false) {
+if (file_put_contents($configPath, $configJson . "\n") === false
+    || file_put_contents(LibrariesAndConnectionsCopy::pathBeside($configPath), $copyJson . "\n") === false) {
     fwrite(STDERR, "Could not write visual fixture configuration.\n");
     exit(1);
 }
@@ -234,23 +242,6 @@ try {
             deleted_at = NULL,
             updated_at = excluded.updated_at
         SQL);
-    // Pre-seed the config→DB sync signature so the first request finds config.json and the
-    // database already in agreement and skips LibraryConfigSyncService::syncFromConfigIfNeeded().
-    // That sync is not cosmetic here: the fixture config declares no libraries, so letting it
-    // run would purge the seeded `libraries`/`library_paths` rows and every page would render
-    // against an empty library. The signature must therefore cover the config the app actually
-    // reads. Config::getConfigJsonPath(), i.e. THIS fixture's config.json. (It pointed at
-    // an in-tree src/Config/config.json, which no longer exists. See docs/DATA_DIRECTORY.md.)
-    // Read it after Bootstrap, which may normalize the file on boot, and drop the stat cache so
-    // the mtime is the post-boot one rather than the value cached at write time.
-    clearstatcache(true, $configPath);
-    $appConfigMtime = filemtime($configPath);
-    $appConfigHash = sha1_file($configPath);
-    if ($appConfigMtime === false || $appConfigHash === false) {
-        BootError::log('Could not read the application config signature.', 'visual-fixture');
-        exit(1);
-    }
-
     foreach ([
         // The registry owns each key's type and category; fixture rows carry values only.
         ['general.theme', 'dark', 'string', 'general', 'Visual-regression default theme'],
@@ -270,9 +261,6 @@ try {
         ['ui.path_display', 'client', 'string', 'ui', 'Show the fixture data root through its stable client alias'],
         ['ui.check_file', '0', 'bool', 'ui', 'Do not probe synthetic fixture paths'],
         ['ui.check_file_auto_scan', '0', 'bool', 'ui', 'Do not launch work from visual fixtures'],
-        ['config_sync.config_json_mtime', (string) $appConfigMtime, 'int', 'config_sync', 'Visual fixture config signature'],
-        ['config_sync.config_json_hash', $appConfigHash, 'string', 'config_sync', 'Visual fixture config signature'],
-        ['config_sync.schema_version', (string) ConfigJsonStore::SCHEMA_VERSION, 'int', 'config_sync', 'Visual fixture config signature'],
     ] as [$key, $value, $type, $category, $description]) {
         if ($setting === false) {
             BootError::log('Could not prepare the settings fixture statement.', 'visual-fixture');
@@ -302,10 +290,8 @@ try {
 
 // The built-in system schedules, created here so that they can be switched off here.
 //
-// This runs AFTER the seed above rather than next to the Bootstrap call, and the order is not
-// cosmetic: resolving anything out of the container wakes the library-config sync, which writes
-// the config.json library into `libraries`, and the seed's own INSERT then dies on
-// `UNIQUE constraint failed: libraries.config_key`.
+// This runs AFTER the seed above rather than next to the Bootstrap call, so the schedules are
+// seeded against the fixture's own rows.
 //
 // Left alone, the background runner seeds these itself on the suite's first request, with due
 // times taken from whatever clock that run started on, and then fires them. A "Back Up Database"

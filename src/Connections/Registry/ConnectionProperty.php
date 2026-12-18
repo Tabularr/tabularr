@@ -42,8 +42,9 @@ enum ConnectionProperty: string
     case ServerChangedFrom = 'mediaserver.changed_from';
 
     /**
-     * Set on a connection that went missing from config.json without anyone choosing it, with
-     * what it holds. It goes when the connection is added again or its data is cleared.
+     * Set on a connection that left without anyone choosing it, with what it holds: one that an
+     * earlier version found missing from config.json, or one whose key a two-store import gave
+     * another type. It goes when the connection is added again or its data is cleared.
      */
     case MissingFromConfig = 'config.missing';
 }

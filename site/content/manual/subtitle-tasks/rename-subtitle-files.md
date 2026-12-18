@@ -36,7 +36,7 @@ The task monitor's line says "Renamed to Show - S01E01.en.sdh.srt", with a *Repl
 
 ### Undo
 
-The task never holds its output in *Staged Files*. [File History](/manual/tasks/file-history) records each rename as *Renamed*, and offers no *Restore* for it, because the file is the same. Rename it back to undo the rename, in the *Label* step or by hand. A file that *Replace* moved aside waits in [the trash](/manual/tasks/trash) for as long as it keeps it, and *Restore* on its version in *File History* puts it back under the name it had.
+The task never holds its output in *Staged Files*. The run's row on the {page:Tasks} and its *Run Info* panel in [the task monitor](/manual/tasks/task-monitor) offer *Undo Rename*, which gives every subtitle its previous name back. [File History](/manual/tasks/file-history) records each rename as *Renamed*, and offers no *Restore* for it, because the file is the same. A file that *Replace* moved aside waits in [the trash](/manual/tasks/trash) for as long as it keeps it, and *Restore* on its version in *File History* puts it back under the name it had.
 
 ## What it needs
 

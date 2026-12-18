@@ -56,6 +56,13 @@ for the reasoning.
   from the folder it left. A folder that Sonarr or Radarr renamed on their own is
   not Tabularr's to mend, so Tabularr sends at most a library scan of it, never a metadata refresh
   and never a changed folder time.
+- Correct a fault at its cause, not at its symptom. Where the cause is in a shared structure, such
+  as a table, a repository, a read path, or a pattern many callers copy, change that structure,
+  with the schema steps, tests, and docs it needs, rather than add a special case beside it.
+  Measure what the change costs before it lands, in time, in memory, and in what a page shows, and
+  bring a cost to the maintainer with its measured number. Make such a change as soon as the cause
+  is found, because every released version adds an update path the change must carry later. The
+  guide's "Correct the cause, not the symptom" gives the reasons and examples.
 - LF line endings, which `.gitattributes` holds.
 - Every comment, docblock and doc you write follows CODING_STANDARDS "Prose — comments,
   docblocks and docs", whose first rule is to be understandable: a developer who has not seen
@@ -184,8 +191,8 @@ The app runs and its database can be queried on a development machine.
 - A worktree's code on that shared root, in a preview or in a `bin/` script run with
   `TABULARR_DATA_DIR` there, updates its database copy only with the schema steps develop has,
   because the `shared-copy.json` in the root and in the copy's folder names the main checkout, and
-  a root whose `db_dir` names that folder is held the same way, never syncs its own
-  `config.json` into the copy, and refuses a save of its connections or libraries. A worktree that holds a step
+  a root whose `db_dir` names that folder is held the same way, imports nothing of its own
+  data root into the copy, and starts no background runner. A worktree that holds a step
   develop lacks, or meets a copy newer than its code, does not start: the preview tool refuses, a
   running server shows a page, and a script exits with code 1. Try such a worktree on a private
   data root with its own copy, as [docs/RUNNING_LOCALLY.md](docs/RUNNING_LOCALLY.md) "A worktree

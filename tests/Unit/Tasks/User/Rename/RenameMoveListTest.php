@@ -100,4 +100,23 @@ final class RenameMoveListTest extends TestCase
         self::assertSame([], RenameMoveList::fromGroupValues([]));
         self::assertSame([], RenameMoveList::fromGroupValues(['moves' => 'broken']));
     }
+
+    /**
+     * Every task Undo takes back writes its own moves or takes the contract that has the batch write
+     * them, and every task that takes the contract is one Undo takes back.
+     */
+    public function testEveryTaskUndoTakesBackHasItsMovesWrittenDown(): void
+    {
+        $writesItsOwn = [\App\Tasks\User\Manage\RenameFiles::class, \App\Tasks\User\Rename\RenameFromTemplate::class, \App\Tasks\User\Rename\RenameToEpisodeOrder::class];
+        $contracted = array_values(array_filter(
+            array_map(static fn(\App\Tasks\Execution\Models\TaskDefinition $definition): string => $definition->getClassName(), (new \App\Tasks\Execution\TaskRegistry())->all()),
+            static fn(string $class): bool => is_a($class, \App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface::class, true),
+        ));
+        sort($contracted);
+        $listed = array_values(array_diff(RenameMoveList::TASK_CLASSES, $writesItsOwn));
+        sort($listed);
+
+        self::assertSame($listed, $contracted);
+        self::assertSame([], array_values(array_diff(RenameMoveList::MOVING_TASK_CLASSES, RenameMoveList::TASK_CLASSES)));
+    }
 }

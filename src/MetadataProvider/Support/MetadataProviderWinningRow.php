@@ -14,7 +14,7 @@ use App\MetadataProvider\Models\ExternalIdScheme;
  * the same row.
  *
  * A provider's row of a title comes from its lowest connection that is on and not deleted, so a
- * lower connection that is turned off, deleted, or missing from config.json leaves the title to the
+ * lower connection that is turned off, deleted, or marked missing leaves the title to the
  * next connection of that provider. When no connection of the provider is on, the provider gives
  * the title nothing. A season or an episode is read from the lowest such connection that holds
  * episodes, as the merge joins them. An episode joins through the episode map, where `joined` is 1,

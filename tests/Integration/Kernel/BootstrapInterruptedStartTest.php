@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Kernel;
 
-use App\Backup\PendingConfigRestore;
+use App\Backup\RestoredSettings;
 use App\Config\AppDataRoot;
 use App\Config\Loading\ConfigDocumentLoader;
 use App\Core\Database\DatabaseOpenedRecord;
@@ -77,7 +77,7 @@ final class BootstrapInterruptedStartTest extends TestCase
 
         $container = $bootstrap->getContainer();
         // A service of the start's last part that cannot be built stops the start there.
-        $container->set(PendingConfigRestore::class, \DI\get('a.service.that.is.missing'));
+        $container->set(RestoredSettings::class, \DI\get('a.service.that.is.missing'));
 
         foreach (['the start', 'the request after it'] as $try) {
             $reason = 'none, so the start that did not finish was taken as finished';
@@ -90,7 +90,7 @@ final class BootstrapInterruptedStartTest extends TestCase
             self::assertStringContainsString('a.service.that.is.missing', $reason, $try);
         }
 
-        $container->set(PendingConfigRestore::class, \DI\autowire());
+        $container->set(RestoredSettings::class, \DI\autowire());
         $bootstrap->initialize(['silent' => true], $this->configPath);
         self::assertNull($bootstrap->databaseUnavailable());
     }

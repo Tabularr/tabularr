@@ -344,7 +344,7 @@ class SplitSubtitleCutter
      */
     private function writePiece(SplitSubtitleFile $file, string $bytes, SplitSegment $segment): Result
     {
-        $temp = $this->outputTemps->forSource($file->path, strtolower(pathinfo($file->path, PATHINFO_EXTENSION)))->log($this->resultHandler, __METHOD__);
+        $temp = $this->outputTemps->forSource($file->path, strtolower(pathinfo($file->path, PATHINFO_EXTENSION)), outputBytes: strlen($bytes))->log($this->resultHandler, __METHOD__);
         if ($temp->isFailure()) {
             return $temp;
         }

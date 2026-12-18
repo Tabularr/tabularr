@@ -6,7 +6,6 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
-use App\Web\Presenters\HeldLibrariesPanel;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ValueTitle;
@@ -32,7 +31,6 @@ use App\Web\Presenters\ViewEscape;
  * @param string $databasePath Where the live database is.
  * @param string $databaseSize Its size on disk, already formatted.
  * @param int $schemaVersion Its `PRAGMA user_version`.
- * @param HeldLibrariesPanel|null $heldPanel What the bulk removal guard holds back.
  */
 
 /** @var RestoreOutcome|null $outcome */
@@ -46,7 +44,6 @@ $counts = is_array($counts ?? null) ? $counts : [];
 $databasePath = Cast::toString($databasePath ?? '');
 $databaseSize = Cast::toString($databaseSize ?? '');
 $schemaVersion = Cast::toInt($schemaVersion ?? 0);
-$heldPanel = ($heldPanel ?? null) instanceof HeldLibrariesPanel ? $heldPanel : null;
 
 $dateFormatter = $dateFormatter ?? null;
 /** @var \App\Core\Utils\DateFormatter|null $dateFormatter */
@@ -96,8 +93,6 @@ $when = static function (string $utc) use ($dateFormatter): string {
                     </tbody>
                 </table>
             </div>
-
-            <?php include __DIR__ . '/restore-report-held.php'; ?>
 
             <div class="field">
                 <label>Database File</label>

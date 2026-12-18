@@ -21,6 +21,7 @@ final class BootErrorCallersTest extends TestCase
         'Config/Loading/DirectoryValidator.php',
         'Connections/Registry/ConnectionHostLabels.php',
         'Core/Database/DatabaseDamageWatch.php',
+        'Core/Database/DatabaseFileInspector.php',
         'Core/Database/Migration/MigrationState.php',
         'Core/Utils/CssNamedColor.php',
         'Web/Presenters/ViewEscape.php',

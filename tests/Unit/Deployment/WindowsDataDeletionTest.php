@@ -520,14 +520,15 @@ final class WindowsDataDeletionTest extends TestCase
         }
         foreach ([
             SqliteFileSwap::APPLY_LOCK_SUFFIX, SqliteFileSwap::JOURNAL_SUFFIX, SqliteFileSwap::LANDED_LOCK_SUFFIX, SqliteFileSwap::STAGING_LOCK_SUFFIX, SqliteFileSwap::PENDING_SUFFIX,
-            SqliteFileSwap::PENDING_CONFIG_SUFFIX, SqliteFileSwap::PENDING_SERVING_SUFFIX, SqliteFileSwap::PENDING_REPORT_SUFFIX,
-            SqliteFileSwap::APPLICABLE_CONFIG_SUFFIX, SqliteFileSwap::APPLICABLE_SERVING_SUFFIX, SqliteFileSwap::APPLICABLE_REPORT_SUFFIX,
+            SqliteFileSwap::PENDING_REPORT_SUFFIX, SqliteFileSwap::APPLICABLE_REPORT_SUFFIX,
             SqliteFileSwap::SET_ASIDE_INFIX . '20261123-101112-2-wal', '.swap-0123456789ab', SqliteFileSwap::STAGING_INFIX . '0123456789ab' . SqliteFileSwap::STAGING_SUFFIX,
         ] as $suffix) {
             $databases[] = MainDatabase::DEFAULT_FILE_NAME . $suffix;
         }
         foreach ([
             'config.json', 'config.json.lock', 'config.restored-from-backup.json', 'claim-code.txt', '.write-probe-4120-0123456789ab',
+            \App\Config\Writing\LibrariesAndConnectionsCopy::FILE_NAME, \App\Config\Writing\LibrariesAndConnectionsCopy::FILE_NAME . '.lock',
+            \App\Config\Writing\LibrariesAndConnectionsCopy::FILE_NAME . '.4120.tmp', \App\Library\Services\LibrariesAndConnectionsStart::KEPT_ASIDE_FILE,
             'backups\\backup_v0.1.0.1234-beta_20261123_101112.db.gz',
             'library-lists\\library-list-20261123-101112\\export.json', 'library-lists\\library-list-20261123-101112\\tabularr-titles-2026-11-23.csv',
             'library-lists\\library-list-20261123-101112\\tabularr-files-2026-11-23.csv.gz', 'library-lists\\library-list-20261123-101112\\radarr-list.json',
@@ -548,6 +549,7 @@ final class WindowsDataDeletionTest extends TestCase
             $this->file($root . '\\' . $file, "tabularr\n");
         }
         $this->file($root . '\\config.json', "{}\n");
+        $this->file($root . '\\' . \App\Config\Writing\LibrariesAndConnectionsCopy::FILE_NAME, "{\"format\": 1, \"connections\": {}, \"libraries\": []}\n");
         $this->file($root . '\\logs\\app.log', self::LOG_LINE);
         $this->file($root . '\\logs\\app.log.20261123-101112.gz', (string) gzencode(self::LOG_LINE));
         $this->file($root . '\\logs\\check-for-updates.log.20261123-101112', self::LOG_LINE);

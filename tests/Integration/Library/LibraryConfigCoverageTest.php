@@ -7,15 +7,15 @@ namespace Tests\Integration\Library;
 use App\Config\AppSettingsRepository;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
-use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MountMap;
 use App\Config\Registry\LibraryRegistry;
-use App\Config\Writing\ConfigJsonStore;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
@@ -33,18 +33,12 @@ use App\Core\Utils\Json;
 use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Library\Cleanup\BulkDeletionGuard;
-use App\Library\Cleanup\HeldConfigRemoval;
-use App\Library\Cleanup\HeldLibraries;
 use App\Library\Cleanup\LibraryPathDeletionCleaner;
 use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
-use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Libraries\LibraryRepository;
-use App\Library\Libraries\Location\MediaLocationMoveJournal;
 use App\Library\Scanner\FileSearch;
 use App\Library\Services\LibraryConfigSyncService;
-use App\Library\Services\LibraryWriteOrigin;
 use App\Library\TitleTags\TitleTagRepository;
 use App\MediaServer\MediaServerIdentityRefresh;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
@@ -110,11 +104,11 @@ final class LibraryConfigCoverageTest extends TestCase
         $config->method('getConfigJsonPath')->willReturn($this->configPath);
         $config->method('getMountMap')->willReturn(new MountMap([]));
         $config->method('settingInt')->willReturn(0);
-        $loader = new ConfigDocumentLoader();
         $normalizer = new ConfigNormalizer();
         $resolver = new MountMapResolver($config, $this->logger);
-        $connections = new ConnectionRegistry($config, $loader, $normalizer, $cache, $this->logger);
-        $this->registry = new LibraryRegistry($config, $loader, $normalizer, $cache, $connections, $this->logger, $resolver);
+        $stored = new StoredLibrariesAndConnections($main, $factory, $this->logger);
+        $connections = new ConnectionRegistry($stored, $normalizer, $cache, $this->logger);
+        $this->registry = new LibraryRegistry($config, $stored, $normalizer, $cache, $connections, $this->logger, $resolver);
         $this->settings = new AppSettingsRepository($main, $this->logger, $factory, $cache, $handler);
         $this->libraries = new LibraryRepository(new \App\Core\Utils\SystemMonotonicClock(), $main, $factory, $this->logger, $cache, $handler);
         $cleaner = self::createStub(LibraryPathDeletionCleaner::class);
@@ -137,7 +131,6 @@ final class LibraryConfigCoverageTest extends TestCase
             $handler,
             $this->logger,
             $normalizer,
-            new ConfigJsonStore($loader, $normalizer, $cache, $handler),
             $connections,
             $this->registry,
             $cache,
@@ -145,19 +138,13 @@ final class LibraryConfigCoverageTest extends TestCase
             $supervisor,
             self::createStub(MediaServerIdentityRefresh::class),
             $events,
-            new MediaFileScopeRepository($main, $this->logger, $factory),
-            new BulkDeletionGuard($config),
             new DirectoryWriteProbe(),
             ProbeGuardFactory::probesEverything(),
-            new MediaLocationMoveJournal($this->tempDir . '/media-location-move.json'),
             FixedWritePolicy::readAndWrite(),
-            new \App\Connections\Registry\MissingConnections($main, $this->logger, $factory, new \App\Connections\Registry\ConnectionDataPurges()),
-            new HeldLibraries(new HeldConfigRemoval($this->settings, $handler), $config, new ConfigJsonStore($loader, $normalizer, $cache, $handler), $normalizer, $this->libraries, new MediaFileScopeRepository($main, $this->logger, $factory)),
             new \App\Library\Merge\ScanOwedMergeRepository($main, $this->logger, $factory, new \App\Library\Owed\OwedWorkLedger($main, $this->logger, $factory)),
             self::createStub(\App\Library\Exclusions\AppFolderPlaces::class),
             new \Tests\Support\Realtime\RecordingMercurePublisher(),
-            // No marker in the test's folders, so the hold never applies.
-            new \App\Core\Database\Migration\SharedCopyHold($this->tempDir, $this->tempDir, $this->tempDir . '/tabularr.db'),
+            new LibrariesAndConnectionsCopy($config, $stored, $this->logger),
         );
         $this->webSettingsConfig = $this->settingsConfig();
         $this->pathListRepository = new PathNavRepository($this->settings, $this->webSettings($this->settings, $this->webSettingsConfig));
@@ -305,7 +292,7 @@ final class LibraryConfigCoverageTest extends TestCase
         $missing = $this->tempDir . '/Absent 日本語';
         $entries = $this->entries('offline', 'Offline', $missing);
         $refused = $this->sync->saveLibraries($entries);
-        $initial = [$refused->isFailure(), $this->libraries->listLibraries()->getValue(), $this->readConfig()['libraries']];
+        $initial = [$refused->isFailure(), $this->libraries->listLibraries()->getValue(), $this->registry->getLibraries()];
         $imported = $this->sync->saveLibraries($entries, requirePathsExist: false);
         $renamed = $this->sync->saveLibraries($this->entries('offline', 'Sleeping NAS', $missing));
         $scan = $this->scan([$missing]);
@@ -356,144 +343,6 @@ final class LibraryConfigCoverageTest extends TestCase
         ]);
     }
 
-    /** @return iterable<string, array{bool, bool}> */
-    public static function disagreements(): iterable
-    {
-        yield 'only in config' => [true, false];
-        yield 'only in database' => [false, true];
-        yield 'different roots and names' => [true, true];
-    }
-
-    /** Reconciliation follows the file and preserves its bytes in every disagreement direction. */
-    #[DataProvider('disagreements')]
-    public function testConfigOwnsTheProjectionWhenTheStoresDisagree(bool $inConfig, bool $inDb): void
-    {
-        $fileRoot = $this->root('Configured');
-        $dbRoot = $this->root('Database');
-        if ($inDb) {
-            self::assertSucceeded($this->libraries->syncFromConfig([new Library('library', 'Database', '', [new LibraryPath($dbRoot, 'movie', 1, null, false)])]));
-        }
-        $this->writeConfig($inConfig ? $this->entries('library', 'Configured', $fileRoot) : []);
-        $before = file_get_contents($this->configPath);
-        $sync = $this->sync->syncFromConfigIfNeeded();
-        self::assertSame([true, $before, $inConfig ? [$fileRoot] : [], $inConfig ? 200 : 403, 403, 'file_to_db'], [
-            $sync->isSuccess(), file_get_contents($this->configPath), $this->libraries->listPathStrings()->getValue(),
-            $this->subfolders($fileRoot)->getStatusCode(), $this->subfolders($dbRoot)->getStatusCode(), $this->sync->getSyncStatus()['last_sync_direction'],
-        ]);
-    }
-
-    /** An unchanged file signature skips reconciliation until the caller forces it. */
-    public function testMatchingSignatureLeavesDatabaseDriftUntilForcedSync(): void
-    {
-        $root = $this->root('Movies');
-        self::assertSucceeded($this->sync->saveLibraries($this->entries('movies', 'Movies', $root)));
-        $this->db->exec("UPDATE libraries SET name = 'Database edit'");
-        $noop = $this->sync->syncFromConfigIfNeeded();
-        $drift = array_values($this->libraries->loadNameMap());
-        $forced = $this->sync->syncFromConfigIfNeeded(force: true);
-        self::assertSame([true, ['Database edit'], true, ['Movies'], [$root . '/Title']], [
-            $noop->isNoOp(), $drift, $forced->isSuccess(), array_values($this->libraries->loadNameMap()), $this->folderTargets($root),
-        ]);
-    }
-
-    /** A save of the libraries is the confirmation, so nothing reports the removal as held after it. */
-    public function testARestoreOfTheLibrariesEndsAHeldRemovalAndASaveIsRefusedUntilThen(): void
-    {
-        $old = $this->root('Old');
-        $new = $this->root('New');
-        self::assertSucceeded($this->sync->saveLibraries($this->entries('old', 'Old', $old)));
-        $this->db->exec("INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('" . $this->db->escapeString($old . '/Title/movie.mkv') . "', 'movie.mkv', 'mkv', 1, 1, CURRENT_TIMESTAMP)");
-        self::assertSucceeded($this->libraries->recomputeMediaFileLibraryAffinity());
-        $this->writeConfig($this->entries('new', 'New', $new));
-        $held = new HeldConfigRemoval($this->settings, new ResultHandler($this->logger));
-
-        self::assertTrue($this->sync->syncFromConfigIfNeeded()->isNoOp());
-        self::assertNotNull($held->record()->getValue());
-        self::assertSame(['Old'], array_values($this->libraries->loadNameMap()));
-
-        self::assertTrue($this->sync->saveLibraries($this->entries('new', 'New', $new))->isFailure());
-        self::assertSame(['Old'], array_values($this->libraries->loadNameMap()));
-        self::assertNotNull($held->record()->getValue());
-
-        self::assertSucceeded($this->sync->saveLibraries($this->entries('new', 'New', $new), origin: LibraryWriteOrigin::Settled));
-
-        self::assertSame(['New'], array_values($this->libraries->loadNameMap()));
-        self::assertNull($held->record()->getValue());
-    }
-
-    /**
-     * A media location move that died after writing config.json and before its commit gets
-     * config.json back, so the sync retires nothing.
-     */
-    public function testAMoveThatStoppedBeforeItsCommitGetsConfigJsonBack(): void
-    {
-        $old = $this->root('Old');
-        $new = $this->root('New');
-        self::assertSucceeded($this->sync->saveLibraries($this->entries('library', 'Library', $old)));
-        $this->writeMoveRecord($this->readConfig());
-        $this->writeConfig($this->entries('library', 'Library', $new));
-
-        $sync = $this->sync->syncFromConfigIfNeeded();
-
-        self::assertFalse($sync->isFailure(), $sync->getMessage());
-        self::assertSame([[$old], $old, []], [
-            $this->libraries->listPathStrings()->getValue(), self::at($this->readConfig(), 'libraries', 0, 'paths', 0, 'path'), $this->cleaned,
-        ]);
-        self::assertFileDoesNotExist($this->tempDir . '/media-location-move.json');
-    }
-
-    /** A move that died after its commit keeps the config.json it wrote. */
-    public function testAMoveThatStoppedAfterItsCommitKeepsConfigJson(): void
-    {
-        $old = $this->root('Old');
-        $new = $this->root('New');
-        self::assertSucceeded($this->sync->saveLibraries($this->entries('library', 'Library', $old)));
-        $original = $this->readConfig();
-        self::assertSucceeded($this->sync->saveLibraries($this->entries('library', 'Library', $new)));
-        $this->writeMoveRecord($original);
-
-        $sync = $this->sync->syncFromConfigIfNeeded();
-
-        self::assertTrue($sync->isNoOp(), $sync->getMessage());
-        self::assertSame([[$new], $new], [$this->libraries->listPathStrings()->getValue(), self::at($this->readConfig(), 'libraries', 0, 'paths', 0, 'path')]);
-        self::assertFileDoesNotExist($this->tempDir . '/media-location-move.json');
-    }
-
-    /** The sync waits while a move holds its record, because config.json is ahead of the commit. */
-    public function testASyncWaitsWhileAMoveIsRunning(): void
-    {
-        $old = $this->root('Old');
-        $new = $this->root('New');
-        self::assertSucceeded($this->sync->saveLibraries($this->entries('library', 'Library', $old)));
-        $running = new MediaLocationMoveJournal($this->tempDir . '/media-location-move.json');
-        self::assertSucceeded($running->begin($this->readConfig()));
-        $this->writeConfig($this->entries('library', 'Library', $new));
-
-        try {
-            $sync = $this->sync->syncFromConfigIfNeeded();
-        } finally {
-            $running->end();
-        }
-
-        self::assertSame([true, 'A media location move is running, so config.json is synced after it.', [$old], []], [
-            $sync->isNoOp(), $sync->getMessage(), $this->libraries->listPathStrings()->getValue(), $this->cleaned,
-        ]);
-    }
-
-    /** A refused signature write reports failure after library rows become visible. */
-    public function testFailedSyncMetadataReportsFailureAfterTheProjectionChanges(): void
-    {
-        $root = $this->root('Configured');
-        $this->writeConfig($this->entries('library', 'Configured', $root));
-        $before = file_get_contents($this->configPath);
-        $this->db->exec("CREATE TRIGGER refuse_signature BEFORE INSERT ON app_settings WHEN NEW.setting_key = 'config_sync.config_json_hash' BEGIN SELECT RAISE(ABORT, 'Refused signature'); END");
-        $sync = $this->sync->syncFromConfigIfNeeded(force: true);
-        self::assertSame([true, $before, [$root], [$root . '/Title'], ''], [
-            $sync->isFailure(), file_get_contents($this->configPath), $this->libraries->listPathStrings()->getValue(),
-            $this->folderTargets($root), $this->sync->getSyncStatus()['config_json_hash'],
-        ]);
-    }
-
     /** A replacement root changes navigation scope, cleanup reason and file affinity. */
     public function testReplacingARootRetiresTheOldPathAndReassignsFileAffinity(): void
     {
@@ -530,16 +379,11 @@ final class LibraryConfigCoverageTest extends TestCase
         yield 'unreadable file' => ['unreadable'];
     }
 
-    /** A damaged document refuses both saves before any database write. */
+    /** config.json holds no library or connection, so a damaged one stops no save and stays as it was. */
     #[DataProvider('damagedConfigs')]
-    public function testDamagedConfigPreservesLibrariesAndConnections(string $damage): void
+    public function testADamagedConfigJsonStopsNoSave(string $damage): void
     {
         $root = $this->root('Movies');
-        self::assertSucceeded($this->sync->saveConnections(['radarr' => ['name' => 'Radarr', 'type' => 'radarr', 'address' => 'localhost']]));
-        self::assertSucceeded($this->sync->saveLibraries($this->entries('movies', 'Movies', $root)));
-        $this->db->exec('CREATE TABLE save_attempts (target TEXT)');
-        $this->db->exec("CREATE TRIGGER observe_libraries AFTER UPDATE ON libraries BEGIN INSERT INTO save_attempts VALUES ('libraries'); END");
-        $this->db->exec("CREATE TRIGGER observe_connections AFTER UPDATE ON connections BEGIN INSERT INTO save_attempts VALUES ('connections'); END");
         if ($damage === 'missing' || $damage === 'unreadable') {
             unlink($this->configPath);
             if ($damage === 'unreadable') {
@@ -549,68 +393,55 @@ final class LibraryConfigCoverageTest extends TestCase
             file_put_contents($this->configPath, $damage);
         }
 
-        $librarySave = @$this->sync->saveLibraries($this->entries('new', 'New', $root));
-        $connectionSave = @$this->sync->saveConnections([]);
+        self::assertSucceeded($this->sync->saveConnections(['radarr' => ['name' => 'Radarr', 'type' => 'radarr', 'address' => 'localhost']]));
+        self::assertSucceeded($this->sync->saveLibraries($this->entries('movies', 'Movies', $root)));
 
-        self::assertSame([true, true, ['Movies'], [$root], 'Radarr', 0, []], [
-            $librarySave->isFailure(), $connectionSave->isFailure(), array_values($this->libraries->loadNameMap()),
-            $this->libraries->listPathStrings()->getValue(),
+        self::assertSame([['Movies'], [$root], 'Radarr'], [
+            array_values($this->libraries->loadNameMap()), $this->libraries->listPathStrings()->getValue(),
             $this->db->querySingle('SELECT name FROM connections WHERE deleted_at IS NULL'),
-            $this->db->querySingle('SELECT count(*) FROM save_attempts'), $this->cleaned,
         ]);
         self::assertSame(in_array($damage, ['missing', 'unreadable'], true) ? false : $damage, is_file($this->configPath) ? file_get_contents($this->configPath) : false);
     }
 
-    /** A failed file write restores database libraries, work folders and connection fields. */
-    public function testReadOnlyConfigRestoresDatabaseStateDespiteFileDrift(): void
+    /**
+     * Every save writes the copy of the libraries and the connections beside config.json after the
+     * tables. A copy that cannot be written leaves the save done, and the next change writes it.
+     */
+    public function testEverySaveWritesTheCopyAndACopyThatFailedIsWrittenAtTheNextChange(): void
     {
-        if (DIRECTORY_SEPARATOR !== '\\') {
-            self::markTestSkipped('Windows refuses replacement of a read-only config file.');
-        }
         $root = $this->root('Movies');
-        $workRoot = $this->root('Downloads');
-        self::assertSucceeded($this->sync->saveConnections([
-            'radarr' => ['name' => 'Radarr', 'type' => 'radarr', 'address' => 'localhost', 'api_key' => 'fixture-key'],
-            'plex' => ['name' => 'Plex', 'type' => 'plex', 'address' => 'localhost'],
-        ]));
-        $entries = [
-            ['id' => 'movies', 'name' => 'Movies', 'description' => 'Database description', 'paths' => [[
-                'path' => $root, 'media_type' => 'movie', 'connection_id' => 'radarr', 'title_depth' => 2,
-                'media_servers' => [],
-            ]]],
-            ['id' => 'downloads', 'name' => 'Downloads', 'kind' => 'work_folder', 'paths' => [[
-                'path' => $workRoot, 'media_type' => 'movie', 'connection_id' => 'radarr', 'media_servers' => ['plex'],
-            ]]],
-            ['id' => 'empty', 'name' => 'Empty', 'paths' => []],
-        ];
-        self::assertSucceeded($this->sync->saveLibraries($entries));
-        $before = $this->libraries->listLibrariesWithPaths()->getValue();
-        $workId = $this->libraries->listHiddenLibraryIds()->getValue();
-        $snapshot = $this->libraries->snapshotConfig()->getValue();
-        $this->writeConfig([]);
-        $fileBefore = file_get_contents($this->configPath);
-        chmod($this->configPath, 0444);
-        try {
-            $librarySave = $this->sync->saveLibraries([], keepUnsubmittedWorkFolders: false);
-            $connectionSave = $this->sync->saveConnections([]);
-        } finally {
-            chmod($this->configPath, 0644);
-            $temporaryPath = $this->configPath . '.' . getmypid() . '.tmp';
-            if (is_file($temporaryPath)) {
-                chmod($temporaryPath, 0600);
-                unlink($temporaryPath);
-            }
-        }
+        $copyPath = $this->tempDir . '/' . LibrariesAndConnectionsCopy::FILE_NAME;
+        self::assertSucceeded($this->sync->saveConnections(['radarr' => ['name' => 'Radarr', 'type' => 'radarr', 'address' => 'localhost']]));
+        self::assertSame(['radarr'], self::keysOf(self::copied($copyPath)['connections'] ?? null));
 
-        self::assertTrue($librarySave->isFailure());
-        self::assertTrue($connectionSave->isFailure());
-        self::assertSame($before, $this->libraries->listLibrariesWithPaths()->getValue());
-        self::assertSame($workId, $this->libraries->listHiddenLibraryIds()->getValue());
-        self::assertEquals($snapshot, $this->libraries->snapshotConfig()->getValue());
-        self::assertSame('fixture-key', $this->db->querySingle("SELECT api_key FROM connections WHERE config_key = 'radarr' AND deleted_at IS NULL"));
-        self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM connections WHERE deleted_at IS NULL'));
-        self::assertSame($fileBefore, file_get_contents($this->configPath));
-        self::assertSame([], $this->cleaned);
+        // A folder in the copy's place makes its write fail.
+        unlink($copyPath);
+        mkdir($copyPath);
+        self::assertSucceeded($this->sync->saveLibraries($this->entries('movies', 'Movies', $root)));
+        self::assertSame(['Movies'], array_values($this->libraries->loadNameMap()), 'The save is done although the copy was not written.');
+
+        rmdir($copyPath);
+        self::assertSucceeded($this->sync->saveLibraries($this->entries('movies', 'Cinema', $root)));
+        self::assertSame('Cinema', self::at(self::copied($copyPath), 'libraries', 0, 'name'));
+        self::assertSame(['radarr'], self::keysOf(self::copied($copyPath)['connections'] ?? null));
+        self::assertSame('{"libraries":[],"connections":[],"global_config":[]}', file_get_contents($this->configPath), 'A save writes nothing into config.json.');
+    }
+
+    /** @return array<array-key, mixed> */
+    private static function copied(string $path): array
+    {
+        $copy = json_decode((string) file_get_contents($path), true);
+        self::assertIsArray($copy);
+
+        return $copy;
+    }
+
+    /** @return list<array-key> */
+    private static function keysOf(mixed $value): array
+    {
+        self::assertIsArray($value);
+
+        return array_keys($value);
     }
 
     /** A denied directory listing keeps the configured root and reports an incomplete scan. */
@@ -633,10 +464,9 @@ final class LibraryConfigCoverageTest extends TestCase
                 self::markTestSkipped('This account lists a directory its permissions refuse.');
             }
             self::assertTrue(is_dir($root), 'The fixture keeps directory metadata readable.');
-            $sync = $this->sync->syncFromConfigIfNeeded(force: true);
             $scan = $this->scan([$root]);
             $response = $this->subfolders($root);
-            $observed = [$sync->isSuccess(), $this->libraries->listPathStrings()->getValue(), $response->getStatusCode(), str_contains($response->getBody(), 'No subfolders'), $this->batchFolders([$root]), $scan->getFiles(), $scan->getUnreadableDirectories()];
+            $observed = [$this->libraries->listPathStrings()->getValue(), $response->getStatusCode(), str_contains($response->getBody(), 'No subfolders'), $this->batchFolders([$root]), $scan->getFiles(), $scan->getUnreadableDirectories()];
         } finally {
             if (DIRECTORY_SEPARATOR === '\\') {
                 (new Process(['icacls', $root, '/remove:d', $account]))->mustRun();
@@ -645,7 +475,7 @@ final class LibraryConfigCoverageTest extends TestCase
             }
             clearstatcache();
         }
-        self::assertSame([[true, [$root], 200, true, [$root => false], [], [$root]], $before], [$observed, $this->tree($root)]);
+        self::assertSame([[[$root], 200, true, [$root => false], [], [$root]], $before], [$observed, $this->tree($root)]);
     }
 
     /** Favorite forms and panels round-trip edits through the owning settings store. */
@@ -751,12 +581,6 @@ final class LibraryConfigCoverageTest extends TestCase
         file_put_contents($this->configPath, json_encode(['libraries' => $entries, 'connections' => [], 'global_config' => []], JSON_THROW_ON_ERROR));
     }
 
-    /** Leaves the record a media location move writes before it touches config.json. */
-    private function writeMoveRecord(mixed $original): void
-    {
-        file_put_contents($this->tempDir . '/media-location-move.json', json_encode($original, JSON_THROW_ON_ERROR));
-    }
-
     /** The value at a key path, asserting every level on the way is an array that has the key. */
     private static function at(mixed $value, int|string ...$keys): mixed
     {
@@ -767,12 +591,6 @@ final class LibraryConfigCoverageTest extends TestCase
         }
 
         return $value;
-    }
-
-    /** @return array<string, mixed> */
-    private function readConfig(): array
-    {
-        return Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
     }
 
     /** @return list<array<string, mixed>> */

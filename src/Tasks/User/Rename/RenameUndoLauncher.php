@@ -14,6 +14,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -35,7 +36,9 @@ use App\Tasks\User\Manage\RenameFiles;
  * its new one, see {@see RenameMoveList::carriedOnto()}, because the video comes back to the name the
  * sidecar left. A file that moved to another folder goes back to the one it left. A file whose title
  * folder the run renamed afterwards gets its name back in the renamed folder, which keeps its name. The
- * undo of a rename to an episode order also has watch history follow the files back.
+ * undo of a rename to an episode order also has watch history follow the files back. The undo of a task
+ * whose moves the batch writes down, such as Move Episodes into Season Folders, names the folders the run
+ * made, so it removes only those when it leaves them empty.
  */
 final readonly class RenameUndoLauncher
 {
@@ -50,9 +53,10 @@ final readonly class RenameUndoLauncher
     ) {}
 
     /**
-     * The moves job `$jobId` recorded, oldest first.
+     * The moves job `$jobId` recorded, oldest first, and the folders it made for them, or null when it
+     * wrote none down.
      *
-     * @return Result<list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}>>
+     * @return Result<array{moves: list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}>, madeFolders: list<string>|null}>
      */
     private function moves(int $jobId): Result
     {
@@ -63,7 +67,10 @@ final readonly class RenameUndoLauncher
         }
 
         return Result::successWithArray(
-            RenameMoveList::followingFolders(RenameMoveList::fromGroupValues($values->getValue()), RenameMoveList::foldersFromGroupValues($values->getValue())),
+            [
+                'moves' => RenameMoveList::followingFolders(RenameMoveList::fromGroupValues($values->getValue()), RenameMoveList::foldersFromGroupValues($values->getValue())),
+                'madeFolders' => RenameMoveList::madeFoldersFromGroupValues($values->getValue()),
+            ],
             'Rename moves loaded.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
@@ -92,7 +99,12 @@ final readonly class RenameUndoLauncher
         if ($movesResult->isFailure()) {
             return $movesResult;
         }
-        $moves = $movesResult->getValue();
+        ['moves' => $moves, 'madeFolders' => $madeFolders] = $movesResult->getValue();
+        // A task whose moves the batch writes down says which folders it made, none when it made
+        // none, so its undo removes only those. A rename task's run says nothing of folders.
+        if ($madeFolders === null && is_a(Cast::toString($this->taskRegistry->get($job->taskKey)->getClassName()), RecordsMovesForUndoInterface::class, true)) {
+            $madeFolders = [];
+        }
         if ($moves === []) {
             return Result::invalidArgumentFailure(
                 'Task #' . $jobId . ' has no renames to undo. Undo lasts as long as the task history.',
@@ -186,7 +198,7 @@ final readonly class RenameUndoLauncher
                 'undo_of'                => $jobId,
                 'preserve_subtitle_tags' => false,
                 'entries'                => $entries,
-            ] + $this->choices($job),
+            ] + ($madeFolders === null ? [] : [RenameMoveList::MADE_FOLDERS_KEY => $madeFolders]) + $this->choices($job),
             'trigger_source' => 'manual',
         ])->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
@@ -221,7 +233,8 @@ final readonly class RenameUndoLauncher
                 'put_watch_history_back'    => Cast::toBool($job->options[RenameToEpisodeOrder::SAVE_WATCH_HISTORY] ?? true),
             ];
         }
-        $choices = ['ask_connections_to_rescan' => Cast::toBool($job->plan['ask_connections_to_rescan'] ?? false)];
+        // A run of Rename Files carries the choice in its plan, and a run of any other task in its options.
+        $choices = ['ask_connections_to_rescan' => Cast::toBool($job->plan['ask_connections_to_rescan'] ?? $job->options['ask_connections_to_rescan'] ?? false)];
 
         return Cast::toBool($job->plan['renumbers'] ?? false)
             ? $choices + ['renumbers' => true, 'put_watch_history_back' => Cast::toBool($job->plan['put_watch_history_back'] ?? false)]

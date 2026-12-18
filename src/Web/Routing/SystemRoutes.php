@@ -10,7 +10,6 @@ use App\Web\Controllers\ApiTokenController;
 use App\Web\Controllers\SystemMemoryController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
-use App\Web\Services\HeldLibrariesAnswers;
 
 final class SystemRoutes
 {
@@ -50,10 +49,6 @@ final class SystemRoutes
         $router->post(
             \App\Web\Setup\SetupWebhookPortMove::URL,
             fn(Request $r): Response => $settingsStatusController->updateSetupWebhooks($r),
-        );
-        $router->post(
-            HeldLibrariesAnswers::STATUS_URL,
-            fn(Request $r): Response => $settingsStatusController->settleHeldLibraries($r),
         );
         // The About settings page, and the third-party notices file it links to.
         $router->get('/settings/about', fn(Request $r): Response => $settingsStatusController->about($r));

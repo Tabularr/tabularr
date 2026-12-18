@@ -2304,7 +2304,7 @@
         },
         "de89cee9": {
             "label": "Set Languages of Undetermined Subtitle Tracks",
-            "description": "A text subtitle track tagged undetermined is tagged with the language its text reads as.",
+            "description": "A subtitle track tagged undetermined, text or picture, is tagged with the language its text reads as.",
             "icon": "fa-earth-americas"
         },
         "df67aee3": {
@@ -3690,8 +3690,6 @@
         "Jump to Cue",
         "Jump to End",
         "Keep Data",
-        "Keep Held Libraries",
-        "Keep Libraries",
         "Keep Names",
         "Keep New Name",
         "Keep Running",
@@ -3809,9 +3807,7 @@
         "Remove Albums",
         "Remove Block",
         "Remove Empty Titles",
-        "Remove Held Libraries",
         "Remove Key",
-        "Remove Libraries",
         "Remove This Folder",
         "Remove Tracks",
         "Remove Work Folder",
@@ -3960,6 +3956,7 @@
         "Undo All",
         "Undo First Source",
         "Undo Lock",
+        "Undo Move",
         "Undo Rename",
         "Unhide",
         "Unlink",

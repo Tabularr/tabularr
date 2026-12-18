@@ -5,7 +5,7 @@ use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
-use App\Web\Presenters\HeldLibrariesLink;
+use App\Web\Presenters\ViewEscape;
 
 /**
  * The tools action status banner on the settings pages.
@@ -41,7 +41,7 @@ $iconClass = match ($state) {
 };
 ?>
 <?= Callout::html(
-    '<i class="fa-solid ' . $iconClass . '" aria-hidden="true"></i><span>' . HeldLibrariesLink::html($message) . '</span>',
+    '<i class="fa-solid ' . $iconClass . '" aria-hidden="true"></i><span>' . ViewEscape::escape($message) . '</span>',
     $tone,
     attributes: [
         'id' => $targetId,

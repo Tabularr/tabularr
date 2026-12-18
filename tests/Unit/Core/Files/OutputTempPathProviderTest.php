@@ -13,6 +13,7 @@ use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TempFileRegistry;
 use App\Core\Files\TempPlacement;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -233,6 +234,23 @@ final class OutputTempPathProviderTest extends TestCase
     }
 
     /**
+     * The refusal names the folder as it names the file, in the form a person reads on the system,
+     * so on Windows the folder is not written with forward slashes before a backslash.
+     */
+    public function testTheRefusalNamesTheFolderInTheFormItsFileIsNamedIn(): void
+    {
+        file_put_contents($this->source, str_repeat('x', 4 * 1024 * 1024));
+
+        foreach ([null, 4 * 1024] as $outputBytes) {
+            $message = $this->provider(freeSpace: 1.0)->forSource($this->source, 'srt', outputBytes: $outputBytes)->getMessage();
+
+            $folder = preg_match('/^The disk of (.+?) has /', $message, $match) === 1 ? $match[1] : '';
+            self::assertNotSame('', $folder, $message);
+            self::assertSame(LogText::path($folder), $folder, 'The folder is named as a person reads it.');
+        }
+    }
+
+    /**
      * A small output made from a large source, such as an SRT file read from a video's picture
      * subtitle, needs room for the files that estimate it rather than for the video, and is still
      * named and placed after the video.
@@ -326,7 +344,7 @@ final class OutputTempPathProviderTest extends TestCase
         $result = $provider->forSource($this->source);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('The disk of ' . $library, $result->getMessage());
+        self::assertStringContainsString('The disk of ' . LogText::path($library), $result->getMessage());
     }
 
     /** A share that will not answer the question has not said no. */

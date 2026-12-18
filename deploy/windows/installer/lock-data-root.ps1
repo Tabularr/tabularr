@@ -25,7 +25,9 @@
 
     Where a link below the data root leads to a library, to a folder that holds one, or to a
     folder inside one, every entry stays as it is, and Setup logs it. The link's own entries are
-    closed with the root's. The libraries are the paths the data root's config.json names.
+    closed with the root's. The libraries are the paths libraries-and-connections.json names, the
+    copy Tabularr writes in the data root after every change of a library, or config.json while
+    there is no copy yet, as after a version that kept the libraries there.
 
     Without a switch, Setup runs this copy from its own temporary folder in PrepareToInstall,
     before anything is stopped or copied. It exits 1 and names the folder when the data root
@@ -481,12 +483,21 @@ function Read-SharedText([string] $Path) {
     }
 }
 
-# Each library path the config.json in a data root folder names, in Windows' spelling, with the
-# folder it leads to when that is another one, as Folders. Unreadable says that the file is there
-# and cannot be read, so nothing shows where the libraries are.
+# The file that names the libraries: the copy Tabularr writes beside config.json after every change
+# of a library, or config.json itself while no copy is there yet, as after a version that kept the
+# libraries in config.json, until the first start of the update moves them.
+function Get-TabularrLibrariesFile([string] $DataDir) {
+    $copy = Join-Path $DataDir 'libraries-and-connections.json'
+    if (Test-Path -LiteralPath $copy) { return $copy }
+    return Join-Path $DataDir 'config.json'
+}
+
+# Each library path a data root folder names, in Windows' spelling, with the folder it leads to
+# when that is another one, as Folders. Unreadable says that the file is there and cannot be read,
+# so nothing shows where the libraries are.
 function Get-TabularrLibraryFolders([string] $Path) {
     $read = @{ Folders = @(); Unreadable = $false }
-    $file = Join-Path $Path 'config.json'
+    $file = Get-TabularrLibrariesFile $Path
     if (-not (Test-Path -LiteralPath $file)) { return $read }
     try {
         $config = Read-SharedText $file | ConvertFrom-Json
@@ -804,7 +815,7 @@ function Close-TabularrDataRoot([string] $Path, [string] $Account) {
     if ($plan.Refusal -ne '') { return $notes + @("warning: $($plan.Refusal)") }
     foreach ($left in $plan.Libraries) {
         $why = "the library folder $($left.Library) is there"
-        if ($left.Library -eq '') { $why = "config.json cannot be read, so nothing shows whether a library is there" }
+        if ($left.Library -eq '') { $why = "the file that names the libraries cannot be read, so nothing shows whether a library is there" }
         $notes += "left $($left.Landing) as it is, where $($left.Link) leads, because $why"
     }
     foreach ($inner in $plan.Folders) {

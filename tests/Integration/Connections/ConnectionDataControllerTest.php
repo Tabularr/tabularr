@@ -9,7 +9,6 @@ use App\Connections\Registry\ConnectionDataClear;
 use App\Connections\Registry\ConnectionDataClearReason;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
-use App\Connections\Registry\MissingConnections;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\Sync\TagSyncScheduleStore;
@@ -56,7 +55,7 @@ final class ConnectionDataControllerTest extends TestCase
         self::assertTrue($body['ok'] ?? null);
         self::assertSame('Plex', $body['service'] ?? null);
         self::assertSame('2 titles', $body['details'] ?? null);
-        self::assertFalse($body['missing'] ?? null);
+        self::assertArrayNotHasKey('missing', $body);
         $cleared = $body['cleared'] ?? null;
         $deleted = $body['deleted'] ?? null;
         self::assertIsArray($cleared);
@@ -76,32 +75,9 @@ final class ConnectionDataControllerTest extends TestCase
         self::assertSame(['ok' => true, 'message' => 'Clear Connection Data is queued for Plex A.'], $body);
         self::assertSame(1, $this->launches);
         self::assertSame([[1, ConnectionDataClearReason::Cleared]], array_map(static fn(ConnectionDataClear $clear): array => [$clear->connectionId, $clear->reason], $this->owedClears($this->library, $this->logger)));
-        $states = (new ConnectionDataStates($this->clearRepository($this->library, $this->logger), $this->repository(), $this->missing(), new ResultHandler($this->logger)))->states();
+        $states = (new ConnectionDataStates($this->clearRepository($this->library, $this->logger), $this->repository(), new ResultHandler($this->logger)))->states();
         self::assertSame(['plex_a'], array_keys($states['clearing']), 'Settings shows it as clearing.');
         self::assertSame([], $states['deleting']);
-    }
-
-    /** A connection config.json lost is counted and cleared as a deletion, and stays nowhere. */
-    public function testAMissingConnectionsDataIsClearedAsADeletion(): void
-    {
-        self::assertTrue($this->repository()->syncFromConfig([])->isSuccess());
-        $body = $this->answer($this->controller()->data($this->get('plex_a')), 200);
-        self::assertTrue($body['missing'] ?? null);
-        self::assertSame('2 titles', $body['details'] ?? null);
-        self::assertIsString($body['stays_after_clear'] ?? null);
-        self::assertStringStartsWith('Plex itself is not changed.', $body['stays_after_clear']);
-        $states = (new ConnectionDataStates($this->clearRepository($this->library, $this->logger), $this->repository(), $this->missing(), new ResultHandler($this->logger)))->states();
-        self::assertSame(['plex_a'], array_column($states['missing'], 'configKey'));
-
-        $this->reader = 'Scan & Update';
-        $this->answer($this->controller()->clear($this->post('plex_a')), 409);
-        $this->reader = null;
-        $body = $this->answer($this->controller()->clear($this->post('plex_a')), 200);
-        self::assertSame('Clear Connection Data is queued for Plex A.', $body['message'] ?? null);
-        self::assertSame(1, $this->launches);
-        $owed = $this->owedClears($this->library, $this->logger);
-        self::assertSame([[1, ConnectionDataClearReason::Deleted, true]], array_map(static fn(ConnectionDataClear $clear): array => [$clear->connectionId, $clear->reason, $clear->deleted], $owed));
-        $this->answer($this->controller()->data($this->get('plex_a')), 404);
     }
 
     public function testClearDataIsRefusedWhileAScanReadsTheConnection(): void
@@ -207,19 +183,10 @@ final class ConnectionDataControllerTest extends TestCase
             $this->clearRepository($this->library, $this->logger),
             $launcher,
             $check,
-            $this->missing(),
             new ResultHandler($this->logger),
             $this->logger,
             $earlier,
         );
-    }
-
-    private function missing(): MissingConnections
-    {
-        $missing = $this->clearContainer($this->library, $this->logger)->get(MissingConnections::class);
-        self::assertInstanceOf(MissingConnections::class, $missing);
-
-        return $missing;
     }
 
     private function repository(): ConnectionRepository

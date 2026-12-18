@@ -19,6 +19,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
+use App\Library\Files\MediaWriteTransaction;
 use App\MediaTable\Presets\PresetOrigin;
 use App\MediaTable\Presets\PresetSource;
 use App\MediaTable\Presets\UiPresetRepository;
@@ -33,6 +34,7 @@ use App\Web\Services\IncludedPresets;
 use App\Web\Services\StarterPresetSeeder;
 use App\Web\Services\TemplateCopyFollow;
 use App\Web\Services\TrackEditor\TrackPresetTemplates;
+use App\Web\Services\TrackEditor\TrackTemplateCopyFollow;
 use App\Web\ValueCatalogs\LanguageCatalog;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
@@ -88,6 +90,8 @@ final class StarterPresetSeederTest extends TestCase
                 $tasks,
                 new TrackRecipeV2Parser(new TrackLanguageNormalizer($languages), new TrackCustomRuleParser()),
                 new LanguageCatalog($languages),
+                new TrackTemplateCopyFollow($this->taskPresets, $tasks, $templates, new TrackRecipeV2Parser(new TrackLanguageNormalizer($languages), new TrackCustomRuleParser()), new LanguageCatalog($languages), new MediaWriteTransaction($main, $logger, new SqliteRunnerFactory()), $handler, $logger),
+                $handler,
             ),
             new TemplateCopyFollow($this->presets, $templates, $handler),
             $handler,

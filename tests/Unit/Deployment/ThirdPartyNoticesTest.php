@@ -184,7 +184,7 @@ final class ThirdPartyNoticesTest extends TestCase
         self::assertStringContainsString('Copyright (c) 2022-2024 Werner Robitza', $notices);
         self::assertStringContainsString('The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.', (string) preg_replace('/\s+/', ' ', $notices));
 
-        foreach (['src/MediaProcessing/Splitting/BlackScreenDetector.php', 'src/Tasks/User/Manage/SplitMultiEpisodeFile.php'] as $port) {
+        foreach (['src/MediaProcessing/Splitting/BlackScreenDetector.php', 'src/MediaProcessing/Splitting/SplitCutFinder.php'] as $port) {
             $source = self::read($port);
             self::assertStringContainsString('ffmpeg-black-split', $source, "$port no longer names the project it ports.");
             self::assertStringContainsString('Werner Robitza', $source, "$port no longer names the author of the code it ports.");

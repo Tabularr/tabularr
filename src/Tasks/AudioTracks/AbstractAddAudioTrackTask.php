@@ -14,6 +14,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\AudioCodecFamily;
+use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -282,10 +283,25 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
             }
         }
         if (!$this->isSource($main)) {
-            return TaskSkip::of(self::MAIN_NOT_A_SOURCE, format: $main->format === '' ? 'in an unknown format' : $main->format);
+            return TaskSkip::of(self::MAIN_NOT_A_SOURCE, format: $main->format === '' ? 'in an unknown format' : $this->formatName($main));
         }
 
         return null;
+    }
+
+    /**
+     * The track's format as the media table names it while the setting that turns those names on is
+     * on, MP3 for MediaInfo's "MPEG Audio" of Layer 3, and MediaInfo's own format while it is off.
+     * A skip's sentence is stored once for every file it names, so it is named when the run writes it.
+     */
+    private function formatName(TrackSnapshot $track): string
+    {
+        if (!$this->config->settingBool('ui.mediainfo_friendly_labels')) {
+            return $track->format;
+        }
+        $format = TrackLabel::format($track);
+
+        return MediaInfoDisplayLabels::label($format['kind'], $format['format'], $format['profile'] === '' ? null : $format['profile']) ?? $track->format;
     }
 
     /** Whether two tracks share a language, which an undetermined track does with every track. */
@@ -453,11 +469,13 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
     private function adjustment(array $spoken, array $sources): array
     {
         $items = [];
+        $named = [];
         foreach ($spoken as $track) {
             if (!$this->isSource($track) || $this->isAdded($track)) {
                 continue;
             }
             $used = in_array($track, $sources, true);
+            $named[] = $track;
             $items[] = [
                 'id' => self::itemId($track),
                 'label' => ucfirst($this->addedNoun()) . ' from ' . TrackLabel::line($this->languageUtils, $track),
@@ -466,7 +484,7 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
             ];
         }
 
-        return ['kind' => StagedAdjustmentKind::ChooseItems->value, 'items' => $items, ItemsAdjustment::KEEPING_NONE_IS_ORIGINAL => true];
+        return ['kind' => StagedAdjustmentKind::ChooseItems->value, 'items' => $items, ItemsAdjustment::KEEPING_NONE_IS_ORIGINAL => true, ItemsAdjustment::FORMATS => TrackLabel::formats($named)];
     }
 
     /**

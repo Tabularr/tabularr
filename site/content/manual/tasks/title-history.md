@@ -20,6 +20,8 @@ Right-click a title's folder in the *Media Table* and choose *Title History*, or
 
 A title that nothing has happened to since Tabularr found it says so.
 
+Tabularr keeps a title's history since the update that added it. A title Tabularr found before then has no line for its first folder, because nothing recorded it, and while nothing has happened to it since, it says "Tabularr keeps a title's history since" that day, "and nothing has changed since then."
+
 ## What it lists
 
 | A line about | Says |

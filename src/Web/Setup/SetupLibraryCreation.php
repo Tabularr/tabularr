@@ -21,7 +21,6 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryRootWriteVerifier;
 use App\Library\Services\LibraryConfigSyncService;
-use App\Library\Services\LibraryWriteOrigin;
 
 /**
  * Creates the libraries the Libraries step has checked, through the library and path services
@@ -63,11 +62,6 @@ class SetupLibraryCreation
      */
     public function create(array $plans, array $chosen): Result
     {
-        $held = $this->libraryConfigSyncService->heldRefusal(LibraryWriteOrigin::ConfigFile);
-        if ($held !== null) {
-            return $held;
-        }
-
         $entries = [];
         $mappings = [];
         $takenIds = array_map(static fn(Library $library): string => $library->id, $this->libraryRegistry->getLibrariesAndWorkFolders());
@@ -124,7 +118,7 @@ class SetupLibraryCreation
     }
 
     /**
-     * The config.json entry of one posted library, and the path mapping each of its missing
+     * The stored entry of one posted library, and the path mapping each of its missing
      * folders asks for, added to `$mappings` by connection id.
      *
      * A posted library is `{name, default_view, paths: [{key, folder, local, media_type, manager,

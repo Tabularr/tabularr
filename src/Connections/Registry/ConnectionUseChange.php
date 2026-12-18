@@ -8,7 +8,7 @@ use App\Core\Models\Result;
 
 /**
  * Hears which connections were taken into use or out of it: turned on or off, deleted, marked
- * missing from config.json, or brought back.
+ * missing, or brought back.
  *
  * `ConnectionRepository` calls it inside the transaction that makes the change, so what another
  * domain records about it commits with the change or not at all. The interface lives in

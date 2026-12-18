@@ -863,55 +863,9 @@ class TaskHandler
             }
         }
 
-        // A scan that has to wait adds its folders to a scan of the same kind already waiting,
-        // so a burst of imports, changes, and presses leaves one waiting scan, whose folders wait
-        // in scan_owed_folders, see docs/TASK_ENGINE.md "One waiting scan of each kind". A
-        // schedule, a retry, and a Run for Real keep a run of their own, because their records
-        // name it. A scan that may start now still keeps its folders there until a worker starts
-        // it, because a full queue can leave it waiting, and the launches after it join it then.
-        $owesFolders = $validatedPlan === [] && $scanPreset !== null && $targetPaths !== []
-            && $retryOfJobId === 0 && $realRunOfJobId === 0 && !TaskExecutionContext::isScheduleSource($origin);
-        if ($owesFolders && $shouldQueue) {
-            $joined = $this->owedFolders->addToWaitingScan(new QueuedScanJoin(
-                taskKey: $taskKey,
-                paths: $targetPaths,
-                options: $jobOptions,
-                presetIds: $presetIds,
-                source: $triggerSource,
-                byPerson: TaskRunEventRecorder::isStartedByPerson($origin),
-                handsOver: $handsOver,
-                notBefore: $this->notBefore ?? '',
-                onlySource: Cast::toBool($input[self::JOINS_OWN_SOURCE_INPUT] ?? false) ? $triggerSource : null,
-                mayJoin: $this->waitsLongEnough(...),
-                outsideLibraries: $this->libraryPathGuard->pathsOutsideLibrary($targetPaths) !== [],
-            ))->log($this->resultHandler, __METHOD__);
-            $joinedScan = $joined->isSuccess() ? $joined->getValue() : null;
-            if ($joinedScan !== null && $joinedScan->jobId > 0) {
-                if ($joinedScan->startMoved) {
-                    $this->announceLaterStart($joinedScan->jobId, $taskKey);
-                }
-                $this->logger->verbose(sprintf(
-                    '%s %s to queued job #%d for %s.',
-                    $joinedScan->grew ? 'Added' : 'Found',
-                    CountFormatter::withNoun(count($targetPaths), 'path', 'paths'),
-                    $joinedScan->jobId,
-                    LogText::name($definition->getLabel()),
-                ), LogCategory::forClass(self::class));
-
-                return Result::successWithArray([
-                    'job_id' => $joinedScan->jobId,
-                    'status' => 'queued',
-                    'task_key' => $taskKey,
-                    'target_paths' => $targetPaths,
-                    'trigger_source' => $triggerSource,
-                    'queued_only' => true,
-                    'deduplicated' => !$joinedScan->grew,
-                    'joined' => true,
-                ], 'Scan paths joined queued job #' . $joinedScan->jobId . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-            }
-        }
-
-        $jobCreateResult = $this->taskJobLifecycleRepository->createJob([
+        // The job a launch queues, which a scan that owes folders queues inside the transaction that found
+        // no waiting scan of its kind, see docs/TASK_ENGINE.md "One waiting scan of each kind".
+        $createJob = fn(): Result => $this->taskJobLifecycleRepository->createJob([
             'preset_snapshots' => $this->presetSnapshots($presets),
             'task_key' => $taskKey,
             'status' => 'queued',
@@ -939,6 +893,60 @@ class TaskHandler
             'result_columns' => $definition->getResultColumns(),
         ])->log($this->resultHandler, __METHOD__);
 
+        // A scan that has to wait adds its folders to a scan of the same kind already waiting,
+        // so a burst of imports, changes, and presses leaves one waiting scan, whose folders wait
+        // in scan_owed_folders, see docs/TASK_ENGINE.md "One waiting scan of each kind". A
+        // schedule, a retry, and a Run for Real keep a run of their own, because their records
+        // name it. A scan that may start now still keeps its folders there until a worker starts
+        // it, because a full queue can leave it waiting, and the launches after it join it then.
+        $owesFolders = $validatedPlan === [] && $scanPreset !== null && $targetPaths !== []
+            && $retryOfJobId === 0 && $realRunOfJobId === 0 && !TaskExecutionContext::isScheduleSource($origin);
+        $queuedByJoin = 0;
+        if ($owesFolders && $shouldQueue) {
+            $joined = $this->owedFolders->findOrQueueWaitingScan(new QueuedScanJoin(
+                taskKey: $taskKey,
+                paths: $targetPaths,
+                options: $jobOptions,
+                presetIds: $presetIds,
+                source: $triggerSource,
+                byPerson: TaskRunEventRecorder::isStartedByPerson($origin),
+                handsOver: $handsOver,
+                notBefore: $this->notBefore ?? '',
+                onlySource: Cast::toBool($input[self::JOINS_OWN_SOURCE_INPUT] ?? false) ? $triggerSource : null,
+                mayJoin: $this->waitsLongEnough(...),
+                outsideLibraries: $this->libraryPathGuard->pathsOutsideLibrary($targetPaths) !== [],
+            ), $createJob)->log($this->resultHandler, __METHOD__);
+            // A join that failed queues the launch's own scan below, as one that found none did.
+            $joinedScan = $joined->isSuccess() ? $joined->getValue() : null;
+            if ($joinedScan !== null && $joinedScan->queued) {
+                $queuedByJoin = $joinedScan->jobId;
+            } elseif ($joinedScan !== null && $joinedScan->jobId > 0) {
+                if ($joinedScan->startMoved) {
+                    $this->announceLaterStart($joinedScan->jobId, $taskKey);
+                }
+                $this->logger->verbose(sprintf(
+                    '%s %s to queued job #%d for %s.',
+                    $joinedScan->grew ? 'Added' : 'Found',
+                    CountFormatter::withNoun(count($targetPaths), 'path', 'paths'),
+                    $joinedScan->jobId,
+                    LogText::name($definition->getLabel()),
+                ), LogCategory::forClass(self::class));
+
+                return Result::successWithArray([
+                    'job_id' => $joinedScan->jobId,
+                    'status' => 'queued',
+                    'task_key' => $taskKey,
+                    'target_paths' => $targetPaths,
+                    'trigger_source' => $triggerSource,
+                    'queued_only' => true,
+                    'deduplicated' => !$joinedScan->grew,
+                    'joined' => true,
+                ], 'Scan paths joined queued job #' . $joinedScan->jobId . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+
+        $jobCreateResult = $queuedByJoin > 0 ? Result::successWithInt($queuedByJoin, 'Queued as the waiting scan of its kind.', LogLevel::Debug) : $createJob();
+
         // A no-op is a second Run for Real of a dry run that already has its real run, whose
         // answer names that run, and nothing was written.
         if ($jobCreateResult->isFailureOrNoOp()) {
@@ -948,7 +956,7 @@ class TaskHandler
         $jobId = $jobCreateResult->getValue();
         // The new waiting scan's folders move into scan_owed_folders, so the launches of its kind
         // that follow add theirs to it. A scan a worker claimed meanwhile keeps them.
-        if ($owesFolders) {
+        if ($owesFolders && $queuedByJoin === 0) {
             $this->owedFolders->holdFoldersOf($jobId, $triggerSource)->log($this->resultHandler, __METHOD__);
         }
 

@@ -176,8 +176,6 @@ foreach (ConnectionRole::cases() as $role) {
                   data-refresh-on-save="#connection-edit-index" method="post">
                 <input type="hidden" id="connection-edit-index" name="_prev_id" value="">
                 <input type="hidden" id="connection-id" name="id" value="">
-                <?php // The missing connection Add Again brings back with its data.?>
-                <input type="hidden" id="connection-missing-key" name="_missing_key" value="">
                 <?php // The kind picker sets the type before the form shows. It decides the
                 // port, the key row and half the wording below, and never changes after
                 // saving.?>

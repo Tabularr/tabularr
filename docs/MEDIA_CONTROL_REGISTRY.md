@@ -372,8 +372,8 @@ sets the library to All, and a new library empties a folder outside it.
   request reads the controls, and `followShownColumnPreset()` puts the other one in the field when a
   table swap goes from titles to files or back.
 
-- `view` follows the library selection too. Each library can name a Default View, which config.json
-  keeps as the library's `default_view` and `App\Config\Model\LibraryDefaultView` reads. When one
+- `view` follows the library selection too. Each library can name a Default View, which the library's
+  row keeps as its `default_view` and `App\Config\Model\LibraryDefaultView` reads. When one
   library is picked and it names a view, or several are picked and every one names the same view,
   the table shows that view. Otherwise it shows the person's own view, which is the gate's view when
   `ui.default_view_mode` names one and the remembered `media_table.last_view` when it is

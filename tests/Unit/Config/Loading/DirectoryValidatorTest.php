@@ -22,6 +22,7 @@ use App\Core\Logging\BootError;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
+use App\Core\Utils\RowCast;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\HeldPathAnswerProbe;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -84,39 +85,61 @@ final class DirectoryValidatorTest extends TestCase
     /**
  * @param array<string, mixed> $globalConfig
  * @param list<array<string, mixed>> $libraries
- * @param list<array<string, mixed>> $connections
  */
-    private function buildConfig(array $globalConfig, array $libraries = [], array $connections = []): Config
+    private function buildConfig(array $globalConfig, array $libraries = []): Config
     {
         $configPath = $this->tempRoot . '/config.json';
         file_put_contents($configPath, json_encode([
-            'schema_version' => 2,
+            'schema_version' => 5,
             'global_config'  => $globalConfig,
-            'connections'    => $connections,
-            'libraries'      => $libraries,
             'defaults'       => ['mediainfo_workers' => 1],
         ], JSON_THROW_ON_ERROR));
+        $config = new Config([], $configPath);
+        if ($libraries !== []) {
+            $this->storeLibraryPaths(MainDatabase::pathFor($config), $libraries, ownFolder: !isset($globalConfig['db_dir']));
+        }
 
-        return new Config([], $configPath);
+        return $config;
+    }
+
+    /**
+     * The library paths in the database file the validator reads them from, which is their one
+     * store, with only the two tables its read joins. The read lists them by path.
+     *
+     * @param list<array<string, mixed>> $libraries
+     * @param bool $ownFolder whether the database is in the data root's own folder, which the
+     *        validator creates, rather than in a `db_dir` a test names
+     */
+    private function storeLibraryPaths(string $databasePath, array $libraries, bool $ownFolder): void
+    {
+        // A db_dir a test leaves missing holds no database, so no library path either.
+        if (!is_dir(dirname($databasePath))) {
+            if (!$ownFolder) {
+                return;
+            }
+            mkdir(dirname($databasePath), 0777, true);
+        }
+        $db = new \SQLite3($databasePath);
+        $db->exec('CREATE TABLE libraries (id INTEGER PRIMARY KEY, deleted_at TEXT)');
+        $db->exec('CREATE TABLE library_paths (id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL, path TEXT NOT NULL, deleted_at TEXT)');
+        foreach (array_values($libraries) as $index => $library) {
+            $db->exec('INSERT INTO libraries (id) VALUES (' . ($index + 1) . ')');
+            $paths = is_array($library['paths'] ?? null) ? $library['paths'] : [];
+            foreach ($paths as $path) {
+                $statement = $db->prepare('INSERT INTO library_paths (library_id, path) VALUES (:library, :path)');
+                self::assertNotFalse($statement);
+                $statement->bindValue(':library', $index + 1, SQLITE3_INTEGER);
+                $statement->bindValue(':path', is_array($path) ? RowCast::string($path['path'] ?? '') : '');
+                self::assertNotFalse($statement->execute());
+            }
+        }
+        $db->close();
     }
 
     /** Everything the validator reported, as one string. */
     private function reported(): string
     {
         return implode('', $this->bootErrorLines);
-    }
-
-    /** The app starts and says which library, in the sentence a save has. */
-    public function testALibraryPathThatNamesNoFolderIsAWarningAndNoRefusalToStart(): void
-    {
-        $config = $this->buildConfig([], [
-            ['id' => 'films', 'name' => 'Films', 'paths' => [['path' => ' /', 'media_type' => 'movie'], ['path' => $this->tempRoot, 'media_type' => 'movie']]],
-        ]);
-
-        $result = (new DirectoryValidator())->validate($config);
-
-        self::assertFalse($result->isFailure() && str_contains($result->getMessage(), 'Library path'));
-        self::assertStringContainsString('Library path cannot be empty for library: films', $this->reported());
     }
 
     public function testValidConfigurationPasses(): void
@@ -449,17 +472,16 @@ final class DirectoryValidatorTest extends TestCase
  * loop, inverting the skip guard, inverting the `is_dir` test, deleting the log call,
  * and stopping after the first path.
  *
- * Kills `DirectoryValidator:64:Coalesce` (the libraries never reach the normalizer),
- * `:132`/`:133:Foreach_`, `:135:Identical`, `:135:LogicalOrNegation`,
+ * Kills the library loop's `Foreach_`, `:135:Identical`, `:135:LogicalOrNegation`,
  * `:135:LogicalOrAllSubExprNegation`, `:138:LogicalNot`, `:144:MethodCallRemoval`
  * and `:153:Continue_`.
  */
     public function testEveryMissingLibraryPathIsReportedAsAWarning(): void
     {
         mkdir($this->tempRoot . '/logs', 0777, true);
-        // The normalizer canonicalizes separators before the validator ever sees a path,
-        // so the message names the normalized spelling. Assert against that, not against
-        // the Windows-flavored string this test typed in.
+        // A save stores a path in its normalized spelling, so the message names that
+        // spelling. Assert against it, not against the Windows-flavored string this test
+        // typed in.
         $first  = PathNormalizer::normalize($this->tempRoot . '/no-such-media-one');
         $second = PathNormalizer::normalize($this->tempRoot . '/no-such-media-two');
         $config = $this->buildConfig(
@@ -583,53 +605,6 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         self::assertStringNotContainsString('probably renamed', $reported);
         self::assertStringContainsString('a share mounted on ' . PathNormalizer::forDisplay(PathNormalizer::normalize($this->tempRoot . '/above')) . ' is not mounted now', $reported);
         self::assertStringContainsString('the next library scan of it says which', $reported);
-    }
-
-    /**
- * A connection reaches the library normalizer, which is what lets a path claim one.
- *
- * `normalizeLibraryPaths()` rejects a `connection_config_key` it cannot resolve, and
- * `validate()` turns that rejection into a thrown `RuntimeException`. A hard boot
- * failure. So handing the normalizer an empty connection map breaks exactly the
- * installs that have Servarr configured, and every test that omits connections passes
- * regardless.
- *
- * Kills `DirectoryValidator:60:Coalesce` (`$document['connections'] ?? []` swapped to
- * `[] ?? $document['connections']`, which is always `[]`).
- */
-    public function testADeclaredConnectionIsAvailableToTheLibraryPathsThatClaimIt(): void
-    {
-        mkdir($this->tempRoot . '/logs', 0777, true);
-        mkdir($this->tempRoot . '/media', 0777, true);
-        $config = $this->buildConfig(
-            ['log_dir' => $this->tempRoot . '/logs'],
-            [['id' => 'a', 'name' => 'A', 'paths' => [[
-                'path'                  => $this->tempRoot . '/media',
-                'media_type'            => 'series',
-                'connection_config_key' => 'sonarr_main',
-            ]]]],
-            [['id' => 'sonarr_main', 'type' => 'sonarr', 'address' => '127.0.0.1', 'port' => 8989]],
-        );
-
-        self::assertTrue((new DirectoryValidator())->validate($config)->isSuccess());
-    }
-
-    /** A config.json that lost its connections still starts, so Settings can name them. */
-    public function testALibraryPathThatNamesAMissingConnectionStarts(): void
-    {
-        mkdir($this->tempRoot . '/logs', 0777, true);
-        mkdir($this->tempRoot . '/media', 0777, true);
-        $config = $this->buildConfig(
-            ['log_dir' => $this->tempRoot . '/logs'],
-            [['id' => 'a', 'name' => 'A', 'paths' => [[
-                'path'          => $this->tempRoot . '/media',
-                'media_type'    => 'series',
-                'connection_id' => 'sonarr_main',
-                'media_servers' => ['plex_main'],
-            ]]]],
-        );
-
-        self::assertTrue((new DirectoryValidator())->validate($config)->isSuccess());
     }
 
     /**
@@ -989,8 +964,9 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
     {
         mkdir($this->tempRoot . '/logs', 0777, true);
         $first = PathNormalizer::normalize($this->tempRoot . '/silent-share/Movies');
-        $second = PathNormalizer::normalize($this->tempRoot . '/silent-share/Series');
-        $third = PathNormalizer::normalize($this->tempRoot . '/silent-share/Music');
+        // In the order the database read lists them, which is by path.
+        $second = PathNormalizer::normalize($this->tempRoot . '/silent-share/Music');
+        $third = PathNormalizer::normalize($this->tempRoot . '/silent-share/Series');
         $config = $this->buildConfig(
             ['log_dir' => $this->tempRoot . '/logs'],
             [['id' => 'a', 'name' => 'A', 'paths' => [

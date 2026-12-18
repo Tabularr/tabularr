@@ -170,7 +170,7 @@ final class TaskCatalogExportTest extends TestCase
             \array_slice(array_column(self::list($catalog, 'tasks', '5b39c7e4', 'own_skips'), 'reason'), 3),
         );
         self::assertArrayNotHasKey('own_skips', (array) self::at($catalog, 'tasks', '09d9afa7'));
-        self::assertSame(['FFmpeg cannot decode OptimFROG audio'], array_column(self::list($catalog, 'tasks', '0c099b81', 'own_skips'), 'reason'));
+        self::assertSame(['FFmpeg cannot decode OptimFROG audio', 'FFmpeg cannot decode TAK audio that TAK 1 wrote'], array_column(self::list($catalog, 'tasks', '0c099b81', 'own_skips'), 'reason'));
 
         self::assertSame(
             [

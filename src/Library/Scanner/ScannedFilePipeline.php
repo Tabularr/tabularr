@@ -2218,7 +2218,7 @@ class ScannedFilePipeline
     }
 
     /**
-     * Drops the rows no library path holds while a library path of config.json names no folder,
+     * Drops the rows no library path holds while a library path names no folder,
      * because such a path may stand for theirs and no walk looked for them.
      *
      * @param list<string> $missingPaths

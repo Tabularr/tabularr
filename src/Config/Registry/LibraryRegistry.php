@@ -6,7 +6,6 @@ namespace App\Config\Registry;
 
 use App\Config\Config;
 use App\Config\LibraryPathMatcher;
-use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
@@ -16,6 +15,7 @@ use App\Config\Model\TitleFolderException;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
@@ -24,16 +24,16 @@ use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\PathNormalizer;
 
 /**
- * The single read API for media libraries and their paths defined in config.json.
+ * The single read API for media libraries and their paths, which the `libraries`,
+ * `library_paths`, and `library_path_media_servers` tables hold.
  *
- * This owns everything that used to be a library method on {@see Config}
- * (`getLibraries`, `findLibraryPathForPath`, `getMediaKindForPath`,
- * `resolveConnectionForPath`, `getInotifyEnabledPaths`). Like {@see ConnectionRegistry} it
- * loads through {@see VersionedCache} (namespace {@see CacheNamespace::CONFIG_LIBRARIES}) so a
- * `saveLibraries()` in one worker refreshes every worker rather than leaving them on a
- * boot-time snapshot.
+ * Like {@see ConnectionRegistry} it loads through {@see VersionedCache} (namespace
+ * {@see CacheNamespace::CONFIG_LIBRARIES}), so a save of the libraries in one worker refreshes
+ * every worker rather than leaving them on what they read at their start.
+ * {@see StoredLibrariesAndConnections} reads the rows in the shape {@see ConfigNormalizer}
+ * normalizes.
  *
- * A config.json entry is a library or a work folder, per {@see LibraryKind}. Every method
+ * An entry is a library or a work folder, per {@see LibraryKind}. Every method
  * that answers whether a path is in a library reads libraries alone unless its name says it
  * reads work folders. A consumer that was not taught about work folders then treats one as
  * outside every library, which skips its files rather than misfiling them.
@@ -48,7 +48,7 @@ class LibraryRegistry
 {
     public function __construct(
         private readonly Config               $config,
-        private readonly ConfigDocumentLoader $documentLoader,
+        private readonly StoredLibrariesAndConnections $stored,
         private readonly ConfigNormalizer     $normalizer,
         private readonly VersionedCache       $cache,
         private readonly ConnectionRegistry   $connectionRegistry,
@@ -94,10 +94,10 @@ class LibraryRegistry
     }
 
     /**
-     * Every entry in config.json, libraries and work folders, in their stored order.
+     * Every entry, libraries and work folders, in the order a person listed them.
      *
-     * The config sync and the file identity consumers read this. A consumer that drops the work
-     * folders from it writes a config.json or a `libraries` table without them.
+     * The saves and the file identity consumers read this. A save that drops the work folders
+     * from it writes a `libraries` table without them.
      *
      * @return list<Library>
      */
@@ -106,7 +106,7 @@ class LibraryRegistry
         return $this->all();
     }
 
-    /** Whether a library path of config.json names no folder, so a row may belong to a library no path holds. */
+    /** Whether a library path names no folder, so a row may belong to a library no path holds. */
     public function refusesAPath(): bool
     {
         return array_any($this->getLibrariesAndWorkFolders(), static fn(Library $library): bool => $library->refusedPaths !== []);
@@ -277,9 +277,9 @@ class LibraryRegistry
     /** @return list<Library> */
     private function load(): array
     {
-        $documentResult = $this->documentLoader->load($this->config->getConfigJsonPath());
-        if ($documentResult->isFailure()) {
-            $this->logger->error('Failed to load config document: ' . $documentResult->getMessage(), LogCategory::forClass(self::class));
+        $entries = $this->stored->libraryEntries();
+        if ($entries->isFailure()) {
+            $this->logger->error('Failed to read the libraries: ' . $entries->getMessage(), LogCategory::forClass(self::class));
             return [];
         }
 
@@ -290,7 +290,7 @@ class LibraryRegistry
         }
 
         $librariesResult = $this->normalizer->normalizeLibraries(
-            (array) ($documentResult->getValue()['libraries'] ?? []),
+            $entries->getValue(),
             $connections,
             mountMap: $this->config->getMountMap(),
             missingConnections: null,
@@ -300,7 +300,7 @@ class LibraryRegistry
             $this->logger->error('Failed to normalize libraries: ' . $librariesResult->getMessage(), LogCategory::forClass(self::class));
             return [];
         }
-        // The start has warned and Status names it, so a later read of the file logs at notice.
+        // Settings, Status names it, so a read logs it at notice.
         foreach ($librariesResult->getValue() as $library) {
             if ($library->refusedPaths !== []) {
                 $this->logger->notice(Library::blankPathRefusal($library->id), LogCategory::forClass(self::class));

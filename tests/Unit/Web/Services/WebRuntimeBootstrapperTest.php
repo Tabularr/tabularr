@@ -52,7 +52,6 @@ use App\ImageCache\IconCacheStore;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Files\TrashLedgerCopies;
 use App\Library\Paths\TitlePathResolver;
-use App\Library\Services\LibraryConfigSyncService;
 use App\Library\TitleTags\TagSets\IncludedTagSets;
 use App\Library\TitleTags\TitleTagRuleRepository;
 use App\MediaTable\Presets\UiPresetRepository;
@@ -97,12 +96,12 @@ use App\Web\Security\SessionAuthenticator;
 use App\Web\Services\IconAvailability;
 use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
 use App\Web\Services\StarterPresetSeeder;
-use App\Web\Services\StarterRuleCopyUpgrade;
+use App\Web\Services\StarterRuleCopyFollow;
 use App\Web\Services\TemplateCopyFollow;
 use App\Web\Services\ThemeDiscovery;
 use App\Web\Services\TopbarCounts;
 use App\Web\Services\TrackEditor\TrackPresetTemplates;
-use App\Web\Services\TrackEditor\TrackTemplateCopyUpgrade;
+use App\Web\Services\TrackEditor\TrackTemplateCopyFollow;
 use App\Web\Services\WebRuntimeBootstrapper;
 use App\Web\Templating\ViewRenderer;
 use App\Web\ValueCatalogs\LanguageCatalog;
@@ -163,9 +162,6 @@ final class WebRuntimeBootstrapperTest extends TestCase
 
     /** @var Result<bool>|null */
     private ?Result $versionClaim = null;
-
-    /** @var Result<null>|null */
-    private ?Result $librarySync = null;
 
     /** @var array<string, string|false> */
     private array $originalMercure = [];
@@ -305,17 +301,19 @@ final class WebRuntimeBootstrapperTest extends TestCase
         // An existing install has no starter presets marker.
         $starterMarker = self::createStub(AppSettingsRepository::class);
         $starterMarker->method('getByKey')->willReturn(Result::successWithArray([]));
-        // The copies of the track templates are up to date, so the boot upgrades none.
-        $copiesDone = self::createStub(AppSettingsRepository::class);
-        $copiesDone->method('getByKey')->willReturn(Result::successWithArray(['value' => TrackTemplateCopyUpgrade::VERSION]));
-        // The copies of the starter rules are up to date too, so the boot upgrades none.
-        $starterCopiesDone = self::createStub(AppSettingsRepository::class);
-        $starterCopiesDone->method('getByKey')->willReturn(Result::successWithArray(['value' => StarterRuleCopyUpgrade::VERSION]));
-        $sync = self::createStub(LibraryConfigSyncService::class);
-        $sync->method('syncFromConfigIfNeeded')->willReturnCallback(function (): Result {
-            $this->bootCalls[] = ['sync'];
-            return $this->librarySync ?? Result::success();
-        });
+        // No Edit Tracks preset is a copy of a track template, so the boot follows none.
+        $taskPresets = self::createStub(TaskPresetRepository::class);
+        $taskPresets->method('templateCopies')->willReturn(Result::successWithArray([]));
+        $trackCopies = new TrackTemplateCopyFollow(
+            $taskPresets,
+            new TaskRegistry(),
+            new PresetTemplateRepository($this->config, $this->logger),
+            new TrackRecipeV2Parser(new TrackLanguageNormalizer(new LanguageUtils()), new TrackCustomRuleParser()),
+            new LanguageCatalog(new LanguageUtils()),
+            self::createStub(MediaWriteTransaction::class),
+            $resultHandler,
+            $this->logger,
+        );
         $presets = self::createStub(UiPresetRepository::class);
         $presets->method('listTemplateCopies')->willReturn(Result::successWithArray([]));
         $presets->method('seedSystemPresetsIfMissing')->willReturnCallback(function (string $type): void {
@@ -390,7 +388,6 @@ final class WebRuntimeBootstrapperTest extends TestCase
         $this->bootstrapper = new WebRuntimeBootstrapper(
             $resultHandler,
             $this->logger,
-            $sync,
             $this->csrf,
             $presets,
             $views,
@@ -433,23 +430,15 @@ final class WebRuntimeBootstrapperTest extends TestCase
                     new TaskRegistry(),
                     new TrackRecipeV2Parser(new TrackLanguageNormalizer(new LanguageUtils()), new TrackCustomRuleParser()),
                     new LanguageCatalog(new LanguageUtils()),
+                    $trackCopies,
+                    $resultHandler,
                 ),
                 new TemplateCopyFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
                 $resultHandler,
             ),
             new TemplateCopyFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
-            new TrackTemplateCopyUpgrade(
-                $copiesDone,
-                self::createStub(TaskPresetRepository::class),
-                new TaskRegistry(),
-                new PresetTemplateRepository($this->config, $this->logger),
-                new TrackRecipeV2Parser(new TrackLanguageNormalizer(new LanguageUtils()), new TrackCustomRuleParser()),
-                new LanguageCatalog(new LanguageUtils()),
-                $resultHandler,
-                $this->logger,
-            ),
-            new StarterRuleCopyUpgrade(
-                $starterCopiesDone,
+            $trackCopies,
+            new StarterRuleCopyFollow(
                 new TitleTagRuleRepository(self::createStub(MainDatabase::class), $this->logger, new SqliteRunnerFactory(), $resultHandler),
                 new StarterRuleRepository(new IncludedTagSets($this->config, $this->logger)),
                 self::createStub(MediaWriteTransaction::class),
@@ -515,7 +504,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
 
         self::assertSame('https://request.test/hub', getenv()['MERCURE_HUB_URL'] ?? false);
         self::assertSame([
-            ['sync'], ['preset', 'rename'], ['read', 'app.last_seen_version'],
+            ['preset', 'rename'], ['read', 'app.last_seen_version'],
         ], $this->bootCalls);
         self::assertSame([[EventType::AppStarted, sprintf('Tabularr started (version %s).', AppVersion::full())]], $this->events);
         self::assertSame(1, $this->catalogSyncs, 'The task catalog table syncs once at boot, not per request.');
@@ -575,12 +564,11 @@ final class WebRuntimeBootstrapperTest extends TestCase
         $this->versionClaim = $claimFails
             ? Result::databaseFailure('Version claim failed')
             : Result::successWithBool($claimed);
-        $this->librarySync = Result::fileSystemFailure('Library sync failed');
         $this->console->setEnabled(false);
 
         $this->bootstrapper->bootstrap();
 
-        $calls = [['sync'], ['preset', 'rename'], ['read', 'app.last_seen_version']];
+        $calls = [['preset', 'rename'], ['read', 'app.last_seen_version']];
         if (!$readFails && $lastSeen !== AppVersion::full()) {
             $calls[] = ['claim', 'app.last_seen_version', $lastSeen, AppVersion::full()];
         }

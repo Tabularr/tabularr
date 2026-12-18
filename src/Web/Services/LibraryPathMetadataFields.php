@@ -28,7 +28,7 @@ final readonly class LibraryPathMetadataFields
     /** What a path's metadata summary says of a path that reads its NFO files. */
     public const string READS_NFO = 'Reads NFO files';
 
-    /** The config.json key of each part, which is also the field the dialog posts. */
+    /** The stored key of each part, which is also the field the dialog posts. */
     public const array KEYS = [
         'first_source'          => 'metadata_source',
         'episode_order'         => 'episode_order',

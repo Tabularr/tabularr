@@ -15,6 +15,7 @@ use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Contracts\Task;
@@ -57,6 +58,27 @@ final class AbstractBatchProcessorReportLineTest extends TestCase
         self::assertSame([], $logger->messagesAt(LogLevel::Info));
     }
 
+    /**
+     * The log names a track's format as the media table does while that setting is on, TrueHD for
+     * MediaInfo's "MLP FBA", both in a changed file's report line and in a skip's message, because
+     * the log is written once and reads as the task monitor does.
+     */
+    public function testTheLogNamesFormatsAsTheMediaTableDoes(): void
+    {
+        $report = FileReport::summary('Added 1 stereo AAC track')
+            ->withDetail(FileReportDetail::text('Tabularr is unsure of the main track, because English, Audio 1, MLP FBA came first.')->withFormats([['kind' => 'audio', 'format' => 'MLP FBA']]));
+        $left = FileReport::summary('Left 1 track as it is')
+            ->withDetail(FileReportDetail::text('Left English, Audio 2, MLP FBA as it is.')->withFormats([['kind' => 'audio', 'format' => 'MLP FBA']]));
+
+        $changed = $this->runWith(Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->report($report)->build(), 'Added.'), friendlyLabels: true);
+        $skipped = $this->runWith(ItemResult::skipped($left), friendlyLabels: true);
+        $raw = $this->runWith(ItemResult::skipped($left), friendlyLabels: false);
+
+        self::assertSame(['Added 1 stereo AAC track (Tabularr is unsure of the main track, because English, Audio 1, TrueHD came first.)'], $changed->messagesAt(LogLevel::Info));
+        self::assertSame(['Skipped: Left 1 track as it is (Left English, Audio 2, TrueHD as it is.).'], $skipped->messagesAt(LogLevel::Info));
+        self::assertSame(['Skipped: Left 1 track as it is (Left English, Audio 2, MLP FBA as it is.).'], $raw->messagesAt(LogLevel::Info));
+    }
+
     public function testAChangeWithoutAReportKeepsTheProcessorMessage(): void
     {
         $logger = $this->runWith(Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->build(), 'Moved a.mkv to b.mkv'));
@@ -65,10 +87,11 @@ final class AbstractBatchProcessorReportLineTest extends TestCase
     }
 
     /** @param Result<ProcessOutcome> $result */
-    private function runWith(Result $result): SpyLogger
+    private function runWith(Result $result, bool $friendlyLabels = false): SpyLogger
     {
         $logger = new SpyLogger();
         $config = self::createStub(Config::class);
+        $config->method('settingBool')->willReturnCallback(static fn(string $key): bool => $key === 'ui.mediainfo_friendly_labels' && $friendlyLabels);
         $runOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($runOptions);
         $task = new ReportingFixtureTask($config, $logger, new ResultHandler($logger));

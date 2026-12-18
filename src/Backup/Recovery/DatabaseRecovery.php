@@ -226,8 +226,8 @@ final readonly class DatabaseRecovery
     /**
      * Sets the current database aside and lets the next start build a new, empty one.
      *
-     * Libraries and connections live in config.json and stay. A library scan indexes the
-     * files again.
+     * The new database imports the libraries and the connections from the copy Tabularr keeps of
+     * them beside config.json, so they stay. A library scan indexes the files again.
      *
      * @return Result<string> A success message naming where the replaced file went.
      */

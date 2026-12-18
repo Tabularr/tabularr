@@ -115,7 +115,7 @@
     "task-monitor.css": {"kind": "feature", "feature": "task-monitor", "owns": ["task-monitor", "tm", "tmr", "tms", "task-results"]},
     "task-log.css": {"kind": "feature", "feature": "task-monitor", "owns": ["task-log", "task-outcome"]},
     "subtitle-preview.css": {"kind": "feature", "feature": "subtitle-preview", "owns": ["sp", "subtitle-preview"]},
-    "settings.css": {"kind": "feature", "feature": "settings", "owns": ["dir-status", "dir-create", "version-tag", "bundle", "report", "managed-tool", "managed-tools", "database-action", "auto-field", "path-display", "tool-download", "tool-install", "restore-report", "held-libraries", "js-settings", "js-version", "filename-layout"]},
+    "settings.css": {"kind": "feature", "feature": "settings", "owns": ["dir-status", "dir-create", "version-tag", "bundle", "report", "managed-tool", "managed-tools", "database-action", "auto-field", "path-display", "tool-download", "tool-install", "restore-report", "js-settings", "js-version", "filename-layout"]},
     "settings-shell.css": {"kind": "feature", "feature": "settings", "owns": ["settings", "desktop-settings"]},
     "settings-connections.css": {"kind": "feature", "feature": "settings-connections", "owns": ["connection", "connections", "metadata-priority", "plex-provider"]},
     "settings-libraries.css": {"kind": "feature", "feature": "settings-libraries", "owns": ["library-detail", "library-path", "library-paths", "library-group", "library-col", "library-reachability", "path-connection", "path-media", "path-title", "path-preview", "path-inotify", "path-actions", "path-several", "library-work-folders", "library-owed-refreshes", "library-mediainfo-waiting", "media-location"]},

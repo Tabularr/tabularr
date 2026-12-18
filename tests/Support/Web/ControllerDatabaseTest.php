@@ -6,6 +6,7 @@ namespace Tests\Support\Web;
 
 use App\Config\AppDataRoot;
 use App\Config\Config;
+use App\Config\ConfigSchema;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\ConnectionRegistry;
@@ -62,9 +63,8 @@ abstract class ControllerDatabaseTest extends TestCase
         $this->previousSession = $_SESSION ?? null;
         $_SESSION = ['_csrf_token' => 'controller-token'];
         file_put_contents($this->root . '/config.json', json_encode([
-            'schema_version' => 4,
+            'schema_version' => ConfigSchema::VERSION,
             'global_config' => ['db_dir' => $this->root, 'trash_dir' => $this->root . '/trash', 'library_cache_size_mb' => 0],
-            'libraries' => [], 'connections' => [],
         ], JSON_THROW_ON_ERROR) . "\n");
         $this->config = new Config([], $this->root . '/config.json');
         $logger = new SpyLogger();

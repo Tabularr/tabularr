@@ -139,10 +139,17 @@ moves and writes nothing.
    it, and from a folder that holds another title's files, or from a library's own folder, only the
    NFO files named for a video it moved. A library that lists NFO files as files of their own hands
    Delete Title each of the title's NFO files as an item of the run, which goes to the trash with
-   the file `TitleNfoFiles::ownerAmong()` chooses among the run's files, the same way. Each is a
+   the file `TitleNfoFiles::ownerAmong()` chooses among the run's files, the same way, and Move to
+   Trash hands each one to the video `VideoNfoFiles::ownerIn()` chooses among the run's videos in its
+   folder, whichever of the two the run reaches first. The row of such an item counts it changed and
+   says "Moved to the trash with" and the video's file name, and a dry run's says "Would move to the
+   trash with" it, in both tasks. Each is a
    `task_trash_copies` row of role `trashed_with` with the file's `media_file_id` and its
-   `original_path`, which Record Trash Moves writes from the owed record once the run ended, a few
-   seconds later. That holds where the library lists the NFO file too: `OutputFileReconciler`
+   `original_path`, which the batch that moved it writes from the owed record through
+   `TrashedWithMoves` once it recorded its own files, so a run that ends normally leaves no such
+   move to Record Trash Moves. A move Delete Title holds for a title until the title leaves its
+   media manager waits for that release, and a run that stops first leaves the move to Record
+   Trash Moves, which writes the same row. That holds where the library lists the NFO file too: `OutputFileReconciler`
    soft-deletes the NFO file's own row with no trash entry when the item carries
    `OutputFileReconciler::TRASHED_WITH_ITEM`, and `OwedTrashRecordSettler` soft-deletes it the same
    way when the row is still live, so the Trash page lists the copy once, as trashed with its video,

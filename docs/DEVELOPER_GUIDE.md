@@ -220,6 +220,36 @@ when it was last emptied over a week ago or holds more than 300 MB. `NoThrowaway
 fails when a tool, a script, the visual suite, or a launch entry names a new folder under `var/`,
 and its list of kept folders says why each one stays.
 
+## Correct the cause, not the symptom
+
+A fault is corrected where it starts, not where it shows. A special case beside the code that
+shows the fault leaves the cause in place, so the next caller that reads the same table, copies the
+same pattern, or takes the same read path meets the same fault and needs a special case of its own.
+In the maintainer's words, "Do it for long term not quick fixes".
+
+Where the cause is in a shared structure, the structure changes. A column that holds the wrong
+value is corrected in the table, with a schema step for the rows already written, rather than
+read around in each query that shows it. A repository that answers wrongly for one kind of row is
+corrected in the repository, rather than in the page that happened to show the wrong answer first.
+A pattern that many callers copy is corrected once, in a helper they all use, and the callers
+follow it, rather than one caller getting a variant of its own. The change carries the schema
+steps, the tests, and the docs it needs, because a structure that changes without them is a new
+cause of the next fault.
+
+A change to a shared structure is measured before it lands, because it reaches every caller. Time
+it on a library of realistic size, read the memory it takes, and look at what each page that reads
+the structure now shows. When the change costs something a person would notice, such as a slower
+page or a longer update, bring it to the maintainer with the measured number, so the decision is
+made on the number and not on a guess.
+
+Such a change is made as soon as its cause is found, because the cost of making it grows with
+every release. Each released version is a schema and a set of saved forms that a later update must
+still carry forward, so a structural change made after a release must also handle every form that
+release left behind. The template steps of 0.1.0-beta, for example, stay in the migrator for as
+long as Tabularr updates a database from schema 81, which is the oldest schema it still accepts,
+so a change that could have replaced them before that release now has to keep them working. In the
+maintainer's words, "I hate avoiding work only for that work to be needed doing later on anyway".
+
 ## Running the app and querying the database
 
 - Run the app with the `.claude/launch.json` configurations, which [RUNNING_LOCALLY.md](RUNNING_LOCALLY.md)
@@ -297,14 +327,11 @@ worktree's code, and when `TABULARR_DB_PATH` names another database at another s
 would write its backup into the shared root and prune backups there by the rows that database holds.
 The preview tool asks the same before it starts a server, a started worker asks again at every
 request, because the main checkout may bring the copy past the worker's code while it runs, and a
-script exits with code 1. A held start that opens the copy never syncs its own root's `config.json`
-into it, because `LibraryConfigSyncService` asks `SharedCopyHold` first, so another root's
-connections never replace the main root's in the copy. For the same reason a save of the
-connections or the libraries on such a start, and Keep or Remove on a held library removal there,
-are refused when the start's own data root holds no file, which
-`SharedCopyHold::refusesSaves()` decides, while a worktree on the main root, which holds the file,
-saves into its `config.json` and the copy together. A data root and a database folder without
-the file, which are every install's, are never held. The
+script exits with code 1. The copy is the one store of its libraries and connections, as every
+database is, so a start that opens it imports nothing of its own data root into it. A data root
+that names the copy and holds no file of its own, which `OtherRootsCopy` tells, also starts no
+background runner, so only the main root runs schedules and the folder watcher on the copy. A data
+root and a database folder without the file, which are every install's, are never held. The
 main checkout's own previews and scripts, and `tabularr-master`, which serves the main checkout's
 code, are not held. Every started worker on a root with the file reads the copy's schemas at each
 request through `SharedCopyWatch`, and one that finds the copy older than its code, as a copy the

@@ -18,7 +18,7 @@ final class ConnectionFolderTimes
     /** The switch's description, which gives the reason. */
     public const string DESCRIPTION = 'Sets the modified time of a title folder that Tabularr moves or renames, or asks Sonarr or Radarr to rename, and of the folders inside it, because Plex reads the subtitle files beside the videos again only in a folder whose modified time changed.';
 
-    /** The key in `config.json`, and the name of the dialog's field. */
+    /** The key in a connection's stored settings, and the name of the dialog's field. */
     public const string FIELD = 'folder_times';
 
     private function __construct() {}

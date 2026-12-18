@@ -23,7 +23,7 @@ use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\Models\ArtworkFlags;
 use App\Library\Models\ArtworkKind;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsImport;
 use App\Library\Statistics\LibraryStatisticsCalculator;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
@@ -44,6 +44,7 @@ use Tests\Support\Connections\FakeConnectionModule;
 use Tests\Support\Connections\FakeServer\FakeServerArtworkSource;
 use Tests\Support\Connections\FakeServer\FakeServerCastPhotoSource;
 use Tests\Support\Connections\FakeServer\FakeServerModule;
+use Tests\Support\Library\ConfigJsonLibraries;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -316,7 +317,7 @@ final class MediaServerArtworkExtensibilityTest extends TestCase
         ]);
         $this->container = $builder->build();
 
-        $sync = $this->service(LibraryConfigSyncService::class)->syncFromConfigIfNeeded(true);
+        $sync = $this->service(LibrariesAndConnectionsImport::class)->replace(ConfigJsonLibraries::of($this->service(Config::class)));
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         foreach ([1 => 'Alpha', 2 => 'Beta'] as $id => $name) {
             $this->seedTitle($id, $name, $movies);

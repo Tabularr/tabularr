@@ -26,11 +26,8 @@ use App\Core\Process\ProcessSwitch;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DateFormatterFactory;
-use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
-use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Paths\TitlePathResolver;
-use App\Library\Services\LibraryConfigSyncService;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Realtime\Mercure\MercureSettings;
 use App\Tasks\Execution\TaskCatalogTable;
@@ -54,7 +51,7 @@ use App\Web\Security\LoopbackRelay;
 use App\Web\Security\PlainHttpVisitor;
 use App\Web\Security\SessionAuthenticator;
 use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
-use App\Web\Services\TrackEditor\TrackTemplateCopyUpgrade;
+use App\Web\Services\TrackEditor\TrackTemplateCopyFollow;
 use App\Web\Templating\ViewRenderer;
 
 class WebRuntimeBootstrapper
@@ -68,7 +65,6 @@ class WebRuntimeBootstrapper
     public function __construct(
         private readonly ResultHandler                 $resultHandler,
         private readonly Logger                        $logger,
-        private readonly LibraryConfigSyncService      $libraryConfigSyncService,
         private readonly CsrfService                   $csrfService,
         private readonly UiPresetRepository            $uiPresetRepository,
         private readonly ViewRenderer                  $viewRenderer,
@@ -103,10 +99,9 @@ class WebRuntimeBootstrapper
         private readonly LoopbackRelay                 $loopbackRelay,
         private readonly StarterPresetSeeder           $starterPresets,
         private readonly TemplateCopyFollow            $templateCopyFollow,
-        private readonly TrackTemplateCopyUpgrade      $trackTemplateCopies,
-        private readonly StarterRuleCopyUpgrade        $starterRuleCopies,
+        private readonly TrackTemplateCopyFollow       $trackTemplateCopies,
+        private readonly StarterRuleCopyFollow         $starterRuleCopies,
         private readonly DesktopOpener                 $desktopOpener,
-        private readonly MonotonicClock                $clock = new SystemMonotonicClock(),
         /** One "Tabularr started" row for each launch, which the container builds over the data root's runtime folder. */
         private readonly ?LaunchLatch                  $launches = null,
     ) {}
@@ -129,14 +124,6 @@ class WebRuntimeBootstrapper
         // which runs after this boot in the same request.
         $this->recoveryAccount->install()->log($this->resultHandler, __METHOD__);
 
-        // A sync that runs writes config.json's libraries and connections into the database, which
-        // can take seconds on a large library, so its time is logged with the first page it delays.
-        $syncBegan = $this->clock->now();
-        $synced = $this->libraryConfigSyncService->syncFromConfigIfNeeded()->log($this->resultHandler, __METHOD__);
-        if (!$synced->isNoOp()) {
-            $this->logger->debug(sprintf('The sync of config.json took %d ms of this boot.', (int) round(($this->clock->now() - $syncBegan) * 1000)), LogCategory::forClass(self::class));
-        }
-
         // Seed the system presets. The seed is idempotent and safe against a worker-boot
         // race. See UiPresetRepository::seedSystemPresetsIfMissing().
         //
@@ -150,13 +137,9 @@ class WebRuntimeBootstrapper
         // A copy of a template that nobody changed follows its template when this version ships another form of it.
         $this->templateCopyFollow->follow()->log($this->resultHandler, __METHOD__);
 
-        // A saved copy of a track template that nobody changed follows the template, once per
-        // change of the templates.
-        $this->trackTemplateCopies->upgradeIfPending()->log($this->resultHandler, __METHOD__);
-
-        // A copy of a starter Auto Tagging rule that nobody changed follows the starter, once per
-        // change of the starters.
-        $this->starterRuleCopies->upgradeIfPending()->log($this->resultHandler, __METHOD__);
+        // So does a saved copy of a track template, an Edit Tracks preset, and of a starter Auto Tagging rule.
+        $this->trackTemplateCopies->follow()->log($this->resultHandler, __METHOD__);
+        $this->starterRuleCopies->follow()->log($this->resultHandler, __METHOD__);
 
         // runtime.tasks follows the registry, so a query over jobs can read task labels.
         $this->taskCatalogTable->sync()->log($this->resultHandler, __METHOD__);

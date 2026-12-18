@@ -18,6 +18,7 @@ use App\Web\WebKernel;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Library\ConfigJsonLibraries;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -306,5 +307,7 @@ final class HotRequestStatementsTest extends TestCase
         $config['connections'] = ['tmdb' => ['name' => 'TMDB', 'type' => 'themoviedb', 'enabled' => true, 'address' => 'http://127.0.0.1:1', 'api_key' => 'a key of a test']];
 
         file_put_contents($this->root . '/config.json', (string) json_encode($config, JSON_PRETTY_PRINT));
+        // A new database imports its libraries and connections from the copy, not from config.json.
+        ConfigJsonLibraries::moveIntoTheCopy($this->root . '/config.json');
     }
 }

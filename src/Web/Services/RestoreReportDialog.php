@@ -14,15 +14,13 @@ use App\Web\Templating\ViewRenderer;
  *
  * Settings, Backups draws it into the page it sends, so the dialog opens as the page loads
  * rather than after the page's other sections have answered. The restore-report partial draws
- * it again after the held-libraries answer or a dismissal. Both read it here, so the two cannot
- * show different reports.
+ * it again after a dismissal. Both read it here, so the two cannot show different reports.
  */
 final readonly class RestoreReportDialog
 {
     public function __construct(
         private RestoreReportService $restoreReportService,
         private ByteFormatter        $byteFormatter,
-        private HeldLibrariesAnswers $heldLibraries,
         private ViewRenderer         $viewRenderer,
     ) {}
 
@@ -43,9 +41,6 @@ final readonly class RestoreReportDialog
             'databasePath'  => $report['databasePath'],
             'databaseSize'  => $this->byteFormatter->format($report['databaseBytes']),
             'schemaVersion' => $report['schemaVersion'],
-            // Read when the dialog is drawn. On the deferred path the sync the guard stops runs
-            // after the outcome is written, and an answer ends the hold.
-            'heldPanel'     => $this->heldLibraries->panel(),
         ]);
     }
 }

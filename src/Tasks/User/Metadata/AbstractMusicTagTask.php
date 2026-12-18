@@ -9,6 +9,7 @@ use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\ProducedFile;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\MusicTags\MusicTagContents;
 use App\MediaProcessing\MusicTags\MusicTagEdit;
@@ -86,7 +87,9 @@ abstract class AbstractMusicTagTask extends AbstractBatchProcessor
     protected function writeInPlaceOf(TaskRunFile $taskRunFile, MusicTagFormat $format, MusicTagEdit $edit, ?string $unsure, string $waits): Result
     {
         $path = $taskRunFile->getEffectivePath();
-        $temp = $this->outputTempPaths->forSource($path)->log($this->resultHandler, __METHOD__);
+        // The copy is the file with the edit's fields and cover, which may be larger than the file.
+        $size = @filesize(WindowsLongPath::forPhp($path));
+        $temp = $this->outputTempPaths->forSource($path, outputBytes: $size === false ? null : $size + $edit->mostBytesAdded())->log($this->resultHandler, __METHOD__);
         if ($temp->isFailure()) {
             return Result::fileSystemFailure('Could not make room for the new copy')->withCause($temp);
         }

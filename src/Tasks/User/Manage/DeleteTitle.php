@@ -163,10 +163,10 @@ class DeleteTitle extends AbstractBatchProcessor
 
     /**
      * The file each NFO file of this batch goes to the trash with, by the `spl_object_id()` of the
-     * NFO file's TaskRunFile, as the `media_file_id` of that file. A library that lists NFO files
+     * NFO file's TaskRunFile, always a file with a `media_file_id`. A library that lists NFO files
      * hands the run each one as a file of its own. Per-run state, cleared in {@see beforeBatch()}.
      *
-     * @var array<int, int>
+     * @var array<int, TaskRunFile>
      */
     private array $nfoOwners = [];
 
@@ -514,7 +514,7 @@ class DeleteTitle extends AbstractBatchProcessor
      * `spl_object_id()`. An NFO file with no such file, or whose file has no row, goes on its own.
      *
      * @param array<array-key, TaskRunFile> $taskRunFiles
-     * @return array<int, int>
+     * @return array<int, TaskRunFile>
      */
     private function nfoOwnersOf(array $taskRunFiles): array
     {
@@ -533,9 +533,9 @@ class DeleteTitle extends AbstractBatchProcessor
             $titlePath = $this->titlePathFor($file);
             $media = $titlePath === '' ? [] : ($byTitle[PathNormalizer::onDiskKey($titlePath)] ?? []);
             $owner = TitleNfoFiles::ownerAmong($file->getRealPath(), array_values(array_map(static fn(TaskRunFile $video): string => $video->getRealPath(), $media)));
-            $ownerId = $owner === null ? 0 : ($media[PathNormalizer::onDiskKey($owner)]?->getMediaFileId() ?? 0);
-            if ($ownerId > 0) {
-                $owners[spl_object_id($file)] = $ownerId;
+            $video = $owner === null ? null : ($media[PathNormalizer::onDiskKey($owner)] ?? null);
+            if (($video?->getMediaFileId() ?? 0) > 0) {
+                $owners[spl_object_id($file)] = $video;
             }
         }
 
@@ -640,7 +640,7 @@ class DeleteTitle extends AbstractBatchProcessor
         $held = $titlePath !== '' && isset($this->removals[PathNormalizer::onDiskKey($titlePath)]) ? $titlePath : null;
         // An NFO file the library lists goes as trashed with its video, so restoring the video
         // puts it back, as it does an NFO file the library does not list.
-        $owner = $this->nfoOwners[spl_object_id($taskRunFile)] ?? 0;
+        $owner = ($this->nfoOwners[spl_object_id($taskRunFile)] ?? null)?->getMediaFileId() ?? 0;
         $hint = $owner > 0
             ? new TrashRecordHint(role: TrashCopyRole::TRASHED_WITH, mediaFileId: $owner, originalPath: $realPath, heldTitlePath: $held)
             : new TrashRecordHint(mediaFileId: $taskRunFile->getMediaFileId() ?? 0, heldTitlePath: $held);
@@ -673,12 +673,19 @@ class DeleteTitle extends AbstractBatchProcessor
         );
     }
 
-    /** The trash move, with the removal projected until the title's files all arrive. */
+    /**
+     * The trash move, with the video an NFO file goes with and the removal projected until the
+     * title's files all arrive.
+     */
     private function trashReport(TaskRunFile $file): FileReport
     {
         $dry = $this->runOptions->isDryRun();
         $name = $this->router->connectionName($this->titlePathFor($file));
         $summary = $dry ? 'Would move to the trash' : 'Moved to the trash';
+        $video = $this->nfoOwners[spl_object_id($file)] ?? null;
+        if ($video !== null) {
+            $summary .= ' with ' . $video->getBaseName();
+        }
         if ($dry && $this->removeFromMediaManagerRequested()
             && $this->router->serviceFor($this->removers, $this->titlePathFor($file)) !== null) {
             $summary .= ', and remove the title from ' . $name . ' if it is held there at this folder';
