@@ -83,7 +83,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
         parent::setUp();
         $this->root = $this->createTemporaryDirectory('path_metadata_');
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
-        $this->exec('CREATE TABLE runtime.metadataprovider_owed_fetches (connection_id INTEGER, media_title_id INTEGER, owed_at TEXT, credits INTEGER, failures INTEGER DEFAULT 0, next_try_at TEXT, PRIMARY KEY (connection_id, media_title_id))');
+        \Tests\Support\OwedProviderFetchesView::create($this->db);
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr', 'Sonarr', 'sonarr'), (3, 'themoviedb', 'TMDB', 'themoviedb')");
         foreach ([1 => ['series', '/anime/One'], 2 => ['series', '/anime/Two'], 3 => ['series', '/anime/Three'], 4 => ['movie', '/movies/Film'], 5 => ['series', '/anime/Inside/Five']] as $id => [$kind, $path]) {
             $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES ($id, 'T$id', '$path', '$kind', '" . self::NOW . "', '" . self::NOW . "')");
@@ -282,7 +282,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
 
         self::assertEquals(new LibraryPathMetadataSaved(['TMDB is asked again in the background.']), $this->metadata()->saved($plan));
 
-        self::assertSame([['media_title_id' => 1, 'connection_id' => 3]], $this->rows('SELECT media_title_id, connection_id FROM "runtime"."metadataprovider_owed_fetches"'));
+        self::assertSame([['media_title_id' => 1, 'connection_id' => 3]], $this->rows('SELECT media_title_id, connection_id FROM owed_provider_fetches'));
         self::assertSame([null, 'fetch-owed-themoviedb'], array_map(static fn(array $task): mixed => $task['scan_gates'] ?? null, $this->launched), 'The merge of every title, then the pass.');
         self::assertNull($cache->read('v4_1_poster'));
         self::assertNotNull($cache->read('v4_4_poster'));
@@ -322,7 +322,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
             'The titles could not be merged now, so their values follow after the next scan.',
             'TMDB could not be asked again. Busy. The next Get Recent Changes from Metadata Providers asks it.',
         ], true), $this->metadata(Result::runtimeFailure('Busy.'))->saved($plan));
-        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'), 'What is owed stays owed.');
+        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM owed_provider_fetches'), 'What is owed stays owed.');
     }
 
     public function testAValueThatNamesNothingIsRefused(): void

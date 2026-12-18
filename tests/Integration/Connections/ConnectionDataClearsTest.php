@@ -119,7 +119,7 @@ final class ConnectionDataClearsTest extends TestCase
         $this->write("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, created_at, updated_at) VALUES (10, 4, 'themoviedb', '1', 'source_id', :now, :now, :now)");
         $this->write("INSERT INTO metadataprovider_title_choices (media_title_id, service, provider_id, confirmed_at) VALUES (10, 'themoviedb', '1', :now)");
         $this->write("INSERT INTO media_title_metadata_choices (media_title_id, first_source, provider_language, chosen_at) VALUES (10, 'themoviedb', 'es-MX', :now)");
-        $this->write('INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (4, 10, :now), (5, 10, :now)');
+        $this->write("INSERT INTO owed_work (reason, source, subject_id, subject_path, written_at, written_seq) VALUES ('provider-fetch', '4', 10, '', :now, 0), ('provider-fetch', '5', 10, '', :now, 0)");
         $this->clear(4);
 
         self::assertNotContains('Tmdb Person', $this->column('SELECT name FROM people'));
@@ -127,7 +127,7 @@ final class ConnectionDataClearsTest extends TestCase
         self::assertSame([], $this->rows('SELECT id FROM metadataprovider_titles'));
         self::assertCount(1, $this->rows('SELECT media_title_id FROM metadataprovider_title_choices'));
         self::assertSame(['themoviedb'], $this->column('SELECT first_source FROM media_title_metadata_choices'), 'A choice is the person\'s, and outlives the connection.');
-        self::assertSame([5], $this->column('SELECT connection_id FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([5], $this->column("SELECT CAST(source AS INTEGER) FROM owed_work WHERE reason = 'provider-fetch'"));
         self::assertSame(['{}'], $this->column('SELECT properties_json FROM connections WHERE id = 4'), 'The change feed is read from the start.');
     }
 

@@ -67,6 +67,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
     protected function setUp(): void
     {
         parent::setUp();
+        \Tests\Support\OwedProviderFetchesView::create($this->db);
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
         foreach (RuntimeSchema::metadataProviderOwedFetchStatements() as $sql) {
             $this->exec($sql);
@@ -94,7 +95,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
     public function testEveryOrderIsFetchedAndScoredAndTheBestComesFirst(): void
     {
         $this->rebuild();
-        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'), 'The map owes the series a fetch.');
+        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM owed_provider_fetches'), 'The map owes the series a fetch.');
         $this->pass();
 
         self::assertSame(['aired:', 'alternate:g1'], $this->asked);
@@ -114,7 +115,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
     {
         $this->onTvdb();
         $this->rebuild();
-        self::assertSame([['connection_id' => 4, 'media_title_id' => 1]], $this->rows('SELECT connection_id, media_title_id FROM "runtime"."metadataprovider_owed_fetches"'), 'The map owes TVDB the fetch.');
+        self::assertSame([['connection_id' => 4, 'media_title_id' => 1]], $this->rows('SELECT connection_id, media_title_id FROM owed_provider_fetches'), 'The map owes TVDB the fetch.');
         $this->pass();
 
         self::assertSame(['aired:', 'alternate:g1'], $this->asked);
@@ -149,12 +150,12 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
     {
         $this->rebuild();
         $this->pass();
-        $this->exec('DELETE FROM "runtime"."metadataprovider_owed_fetches"');
+        $this->exec('DELETE FROM owed_provider_fetches');
 
         $this->exec("UPDATE mediamanager_entries SET title = 'Another Show Entirely', release_date = '2030-01-01' WHERE media_entry_id = 201");
         $this->rebuild();
 
-        self::assertSame([], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
         self::assertFalse($this->stored()[0]->score?->fits(), 'S02E01 is no episode TMDB lists any more.');
     }
 
@@ -176,7 +177,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         $this->pass();
 
         self::assertSame(['alternate:g1', 'dvd:g2'], $this->asked);
-        self::assertSame([], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
         $this->pass(EpisodeOrderAsk::Missing);
         self::assertSame(['alternate:g1', 'dvd:g2'], $this->asked, 'The orders were fetched, so nothing is asked again.');
     }

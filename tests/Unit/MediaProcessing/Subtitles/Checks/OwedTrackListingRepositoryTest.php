@@ -23,6 +23,9 @@ final class OwedTrackListingRepositoryTest extends TestCase
         $this->db = new SqliteConnection(':memory:');
         $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
         (new RuntimeSchema())->ensure($this->db);
+        foreach (\App\Core\Database\Schema\CurrentSchema::owedWorkStatements() as $sql) {
+            $this->db->exec($sql);
+        }
         $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, deleted_at TEXT)');
         $this->db->exec("INSERT INTO media_files (id, deleted_at) VALUES (1, NULL), (2, NULL), (3, '2026-11-29 10:00:00'), (4, NULL)");
         $main = self::createStub(MainDatabase::class);
@@ -41,7 +44,7 @@ final class OwedTrackListingRepositoryTest extends TestCase
         self::assertTrue($this->owed->owe([1, 2, 3, 1])->isSuccess());
         self::assertTrue($this->owed->owe([2])->isSuccess());
 
-        self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_track_listings'));
+        self::assertSame(2, $this->db->querySingle("SELECT COUNT(*) FROM owed_work WHERE reason = 'subtitle-track-listing'"));
     }
 
     /** Taking some videos leaves the others owed, and a taken video is not taken again. */
@@ -54,7 +57,7 @@ final class OwedTrackListingRepositoryTest extends TestCase
         $all = $this->owed->take()->getValue();
         sort($all);
         self::assertSame([1, 4], $all);
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_track_listings'));
+        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM owed_work WHERE reason = 'subtitle-track-listing'"));
     }
 
     /** A video that is gone since it was owed is dropped, not taken. */
@@ -64,6 +67,6 @@ final class OwedTrackListingRepositoryTest extends TestCase
         $this->db->exec("UPDATE media_files SET deleted_at = '2026-11-29 11:00:00' WHERE id = 4");
 
         self::assertSame([1], $this->owed->take()->getValue());
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_track_listings'));
+        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM owed_work WHERE reason = 'subtitle-track-listing'"));
     }
 }

@@ -37,6 +37,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
     protected function setUp(): void
     {
         parent::setUp();
+        \Tests\Support\OwedProviderFetchesView::create($this->db);
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
         foreach ([...RuntimeSchema::metadataProviderOwedFetchStatements(), ...RuntimeSchema::metadataProviderConversionAbsenceStatements()] as $sql) {
             $this->exec($sql);
@@ -115,7 +116,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
         self::assertSame('Named Title', $row['title']);
         self::assertSame(2026, $row['release_year']);
         self::assertSame([['tmdb_id' => null, 'tvdb_id' => null, 'imdb_id' => null]], $this->rows('SELECT tmdb_id, tvdb_id, imdb_id FROM media_titles'));
-        self::assertSame([], $this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
     }
 
     public function testAMatchOnAnNfoFilesIdLeavesTheIdsTheTitleHas(): void
@@ -138,7 +139,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
 
         $this->merge(providerUsable: true)->log(new ResultHandler($this->logger));
 
-        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
     }
 
     public function testANewIdTheRecordOfAnNfoFilesMatchHoldsIsNotOwed(): void
@@ -150,7 +151,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
         $this->merge(providerUsable: true)->log(new ResultHandler($this->logger));
 
         self::assertSame([['tmdb_id' => 306666, 'tvdb_id' => 80]], $this->rows('SELECT tmdb_id, tvdb_id FROM media_titles'));
-        self::assertSame([], $this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
     }
 
     public function testChangedNfoIdsOweTheTitlesWhoseRowAFileMayReplace(): void
@@ -164,7 +165,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($this->idChanges(providerUsable: true)->nfoIdsChanged([2, 3, 4, 5, 6, 7])->isSuccess());
 
-        self::assertSame([2, 3, 4, 7], array_column($this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches ORDER BY media_title_id'), 'media_title_id'));
+        self::assertSame([2, 3, 4, 7], array_column($this->rows('SELECT media_title_id FROM owed_provider_fetches ORDER BY media_title_id'), 'media_title_id'));
     }
 
     public function testChangedNfoIdsOweATitleOnItsFoldersIdOnlyForItsConflictFlag(): void
@@ -186,7 +187,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
 
         self::assertSame(
             [3, 5, 6, 7],
-            array_column($this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches ORDER BY media_title_id'), 'media_title_id'),
+            array_column($this->rows('SELECT media_title_id FROM owed_provider_fetches ORDER BY media_title_id'), 'media_title_id'),
             'One names another id, one has the flag, one was not told, and one has no record.',
         );
     }
@@ -206,7 +207,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
     {
         $this->merge(providerUsable: true)->log(new ResultHandler($this->logger));
 
-        self::assertSame([['connection_id' => 3, 'media_title_id' => 1]], $this->rows('SELECT connection_id, media_title_id FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([['connection_id' => 3, 'media_title_id' => 1]], $this->rows('SELECT connection_id, media_title_id FROM owed_provider_fetches'));
     }
 
     public function testANewTitlesIdIsNotOwedToAProviderWhoseRowStandsOnIt(): void
@@ -216,7 +217,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
         $this->merge(providerUsable: true)->log(new ResultHandler($this->logger));
 
         self::assertSame(306666, $this->canonical()['tmdb_id']);
-        self::assertSame([], $this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
     }
 
     public function testANewTitlesIdIsOwedWhenTheProviderRowStandsOnAnother(): void
@@ -225,7 +226,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
 
         $this->merge(providerUsable: true)->log(new ResultHandler($this->logger));
 
-        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
     }
 
     public function testANewTitlesOtherIdIsNotOwedWhenTheProviderAnsweredItHoldsNothingUnderIt(): void
@@ -236,7 +237,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
         $this->merge(providerUsable: true)->log(new ResultHandler($this->logger));
 
         self::assertSame('tt100', $this->rows('SELECT imdb_id FROM media_titles WHERE id = 1')[0]['imdb_id']);
-        self::assertSame([], $this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
     }
 
     public function testTheShippedFieldOrderGivesTmdbsReleaseDateBeforeAMediaServersWhenTheManagerHasNone(): void
@@ -263,7 +264,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
         $this->merge(providerUsable: true)->log(new ResultHandler($this->logger));
 
         self::assertSame(12549, $this->canonical()['tmdb_id'], 'The column keeps the manager\'s id.');
-        self::assertSame([], $this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches'), 'The pass chose the record Sonarr\'s TheTVDB id confirms.');
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_provider_fetches'), 'The pass chose the record Sonarr\'s TheTVDB id confirms.');
     }
 
     public function testANewTitlesOwnIdIsNotOwedWhenTheProviderAnsweredItHoldsNothingUnderIt(): void
@@ -273,7 +274,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
         $this->merge(providerUsable: true)->log(new ResultHandler($this->logger));
 
         self::assertSame(306666, $this->canonical()['tmdb_id']);
-        self::assertSame([], $this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
     }
 
     public function testAnIdThatMovesIsOwedEvenWhenTheProviderRowStandsOnIt(): void
@@ -283,7 +284,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
 
         $this->merge(providerUsable: true)->log(new ResultHandler($this->logger));
 
-        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
     }
 
     public function testAManagersLanguageOtherThanEnglishOutranksAProvidersEnglish(): void
@@ -320,7 +321,7 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
     {
         $this->merge(providerUsable: false)->log(new ResultHandler($this->logger));
 
-        self::assertSame([], $this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
     }
 
     private function providerRow(string $matchKind, string $title, int $year, string $language, int $tmdbId): void

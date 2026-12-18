@@ -201,7 +201,7 @@ final class SettingsBundleServiceTest extends TestCase
             new \App\MediaTable\Presets\PresetFileReader(new \App\Core\Database\Migration\PresetShapes([new \Tests\Support\Presets\MadeUpColumnShape()]), null),
             new \App\Library\References\ReferenceDirectory($mainDatabase, $logger, $runnerFactory),
             new \App\Tasks\Execution\TaskOptionReferences(new \App\Tasks\Execution\TaskRegistry()),
-            new \App\Library\Merge\ScanOwedMergeRepository($mainDatabase, $logger, $runnerFactory),
+            new \App\Library\Merge\ScanOwedMergeRepository($mainDatabase, $logger, $runnerFactory, new \App\Library\Owed\OwedWorkLedger($mainDatabase, $logger, $runnerFactory)),
         );
 
         // CurrentSchema::create() also SEEDS. Demo task presets, default app_settings rows.
@@ -1311,10 +1311,10 @@ final class SettingsBundleServiceTest extends TestCase
     public function testAnImportThatMovesASettingTheMergeFollowsOwesAMerge(): void
     {
         $owed = function (string $key, string $value): int {
-            $this->db->exec('DELETE FROM scan_owed_merges');
+            $this->db->exec("DELETE FROM owed_work WHERE reason = 'canonical-merge'");
             $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'settings' => [['key' => $key, 'value' => $value]]]);
 
-            return (int) $this->db->querySingle('SELECT COUNT(*) FROM scan_owed_merges');
+            return (int) $this->db->querySingle("SELECT COUNT(*) FROM owed_work WHERE reason = 'canonical-merge'");
         };
 
         self::assertSame(0, $owed('ui.show_advanced_settings', '1'));

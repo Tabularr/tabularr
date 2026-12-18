@@ -164,6 +164,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     protected function setUp(): void
     {
         parent::setUp();
+        \Tests\Support\OwedProviderFetchesView::create($this->db);
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
         foreach ([...RuntimeSchema::metadataProviderOwedFetchStatements(), ...RuntimeSchema::metadataProviderPassStatements(), ...RuntimeSchema::metadataProviderMatchStatements(), ...RuntimeSchema::metadataProviderConversionAbsenceStatements(), ...RuntimeSchema::mediaServerTitleAbsenceStatements()] as $sql) {
             $this->exec($sql);
@@ -373,7 +374,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE runtime.metadataprovider_conversion_absences SET asked_at = '{$aged}'");
         $this->provider->titles['movie:551'] = FakeMetadataProviderTitles::title('551', MediaKind::Movie, 'Film');
         $this->exec('DELETE FROM metadataprovider_titles');
-        $this->exec('DELETE FROM runtime.metadataprovider_owed_fetches');
+        $this->exec('DELETE FROM owed_provider_fetches');
         $this->refresh();
         self::assertSame([], $this->rows('SELECT * FROM runtime.metadataprovider_conversion_absences'), 'The refresh asks again before the answer expires.');
         self::assertContains([1, 0], $owed());
@@ -1523,7 +1524,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     public function testATitleThePassDoesNotSearchStaysOwed(): void
     {
         $this->title(1, '/tv/Moone Boy (2012)');
-        $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES (3, 1, '" . self::NOW . "')");
 
         $stats = $this->sync([]);
 
@@ -1838,7 +1839,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame([], $this->provider->fetched);
 
         // After the wait, a plain scan asks for the bad answer again, and never for the not found one.
-        $this->exec("UPDATE runtime.metadataprovider_owed_fetches SET next_try_at = '2000-01-01 00:00:00'");
+        $this->exec("UPDATE owed_provider_fetches SET next_try_at = '2000-01-01 00:00:00'");
         $this->sync([], found: []);
         $this->sync([], found: []);
         self::assertSame(['movie:552'], $this->provider->fetched);
@@ -1846,16 +1847,16 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         // Scan & Update asks for every title whose last fetch failed, the not found one too.
         $this->provider->fetched = [];
-        $this->exec("UPDATE runtime.metadataprovider_owed_fetches SET next_try_at = '2000-01-01 00:00:00'");
+        $this->exec("UPDATE owed_provider_fetches SET next_try_at = '2000-01-01 00:00:00'");
         $this->sync([1, 2, 3], found: []);
         self::assertSame(['movie:551', 'movie:552'], $this->provider->fetched);
 
         // A Scan & Update that did not find the titles still leaves those with no answer or a bad one owed.
-        $this->exec('DELETE FROM runtime.metadataprovider_owed_fetches');
+        $this->exec('DELETE FROM owed_provider_fetches');
         $this->provider->fetched = [];
         $this->sync([3, 4], found: []);
         self::assertSame([3, 4], $this->owed(), 'A title that got no answer or a bad one stays owed.');
-        $this->exec("UPDATE runtime.metadataprovider_owed_fetches SET next_try_at = '2000-01-01 00:00:00'");
+        $this->exec("UPDATE owed_provider_fetches SET next_try_at = '2000-01-01 00:00:00'");
         $this->provider->fetched = [];
         $this->sync([], found: []);
         self::assertContains('movie:553', $this->provider->fetched, 'The next plain scan asks again.');
@@ -2055,11 +2056,11 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame([], $this->provider->creditRequests);
         $this->exec('DELETE FROM media_title_people');
 
-        $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, 2, '" . self::NOW . "')");
+        $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES (3, 2, '" . self::NOW . "')");
         $this->sync([]);
         self::assertSame(['series:20'], $this->provider->fetched, 'A plain debt of a current answer fetches nothing.');
 
-        $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at, credits) VALUES (3, 2, '" . self::NOW . "', 1)");
+        $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at, credits) VALUES (3, 2, '" . self::NOW . "', 1)");
         $this->sync([]);
 
         self::assertSame(['series:20'], $this->provider->creditRequests);
@@ -2083,13 +2084,13 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     {
         $this->title(1, '/tv/Show');
         $this->sonarr(1, ['tmdb_id' => 10]);
-        $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES (3, 1, '" . self::NOW . "')");
         $this->provider->titles['series:10'] = FakeMetadataProviderTitles::title('10', MediaKind::Series, 'Show');
 
         $this->sync([]);
 
         self::assertSame(['series:10'], $this->provider->fetched);
-        self::assertSame([], $this->rows('SELECT * FROM runtime.metadataprovider_owed_fetches'));
+        self::assertSame([], $this->rows('SELECT * FROM owed_provider_fetches'));
     }
 
     /**
@@ -2104,7 +2105,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
             $this->title($id, '/tv/Show ' . $id);
             $this->sonarr($id, ['tmdb_id' => 10_000 + $id]);
             $owedAt = $id > $bound ? '2026-12-03 12:00:00' : self::NOW;
-            $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, {$id}, '{$owedAt}')");
+            $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES (3, {$id}, '{$owedAt}')");
             $this->provider->titles['series:' . (10_000 + $id)] = FakeMetadataProviderTitles::title((string) (10_000 + $id), MediaKind::Series, 'Show ' . $id);
         }
 
@@ -2130,7 +2131,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         for ($id = 1; $id <= $bound + 5; $id++) {
             $this->title($id, '/tv/Show ' . $id);
             $this->sonarr($id, ['tmdb_id' => 10_000 + $id]);
-            $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, {$id}, '" . self::NOW . "')");
+            $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES (3, {$id}, '" . self::NOW . "')");
             $this->provider->titles['series:' . (10_000 + $id)] = FakeMetadataProviderTitles::title((string) (10_000 + $id), MediaKind::Series, 'Show ' . $id);
         }
         $service = $this->service();
@@ -2158,12 +2159,12 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         for ($id = 1; $id <= $bound; $id++) {
             // No source names these titles, so a pass that does not search leaves each one owed.
             $this->title($id, '/tv/Nameless ' . $id);
-            $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, {$id}, '2026-12-01 00:00:00')");
+            $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES (3, {$id}, '2026-12-01 00:00:00')");
         }
         foreach ([$bound + 1, $bound + 2] as $id) {
             $this->title($id, '/tv/Show ' . $id);
             $this->sonarr($id, ['tmdb_id' => 10_000 + $id]);
-            $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, {$id}, '2026-12-02 00:00:00')");
+            $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES (3, {$id}, '2026-12-02 00:00:00')");
             $this->provider->titles['series:' . (10_000 + $id)] = FakeMetadataProviderTitles::title((string) (10_000 + $id), MediaKind::Series, 'Show ' . $id);
         }
 
@@ -2180,12 +2181,12 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     {
         $this->title(1, '/tv/Show');
         $this->sonarr(1, ['tmdb_id' => 10]);
-        $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES (3, 1, '" . self::NOW . "')");
         $this->provider->failures['series:10'] = MetadataProviderFailure::Unreachable;
 
         $this->sync([]);
 
-        self::assertCount(1, $this->rows('SELECT * FROM runtime.metadataprovider_owed_fetches'));
+        self::assertCount(1, $this->rows('SELECT * FROM owed_provider_fetches'));
     }
 
     public function testAFoundTitleWhoseFetchFailedIsOwedAndANotFoundAnswerIsNot(): void
@@ -2262,7 +2263,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     {
         $this->title(1, '/tv/Show');
         $this->sonarr(1, ['tmdb_id' => 10]);
-        $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES (3, 1, '" . self::NOW . "')");
         $this->provider->failures['series:10'] = MetadataProviderFailure::Unreachable;
 
         $this->sync([]);
@@ -2276,7 +2277,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame(1, $this->failures(1));
 
         for ($failure = 2; $failure <= SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT; $failure++) {
-            $this->exec("UPDATE runtime.metadataprovider_owed_fetches SET next_try_at = '2000-01-01 00:00:00'");
+            $this->exec("UPDATE owed_provider_fetches SET next_try_at = '2000-01-01 00:00:00'");
             $this->sync([]);
         }
 
@@ -2289,12 +2290,12 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     {
         $this->title(1, '/tv/Show');
         $this->sonarr(1, ['tmdb_id' => 10]);
-        $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (4, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES (4, 1, '" . self::NOW . "')");
 
         $this->sync([]);
 
         self::assertSame([], $this->provider->fetched, 'Another connection owes this title.');
-        self::assertCount(1, $this->rows('SELECT * FROM runtime.metadataprovider_owed_fetches WHERE connection_id = 4'));
+        self::assertCount(1, $this->rows('SELECT * FROM owed_provider_fetches WHERE connection_id = 4'));
     }
 
     public function testAProviderTheMonitorHoldsUnavailableIsSkippedWithoutARequest(): void
@@ -3176,7 +3177,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->sync([1]);
         $this->exec('DELETE FROM metadataprovider_episode_orders');
         $this->exec('UPDATE metadataprovider_titles SET episode_lists_fetched_at = NULL');
-        $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES (3, 1, '" . self::NOW . "')");
         $this->episodes->asked = [];
 
         $this->sync([]);
@@ -4174,12 +4175,12 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     /** @return list<int> The titles connection 3 owes, in id order. */
     private function owed(): array
     {
-        return array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $this->rows('SELECT media_title_id FROM runtime.metadataprovider_owed_fetches WHERE connection_id = 3 ORDER BY media_title_id'));
+        return array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $this->rows('SELECT media_title_id FROM owed_provider_fetches WHERE connection_id = 3 ORDER BY media_title_id'));
     }
 
     private function failures(int $titleId): int
     {
-        $rows = $this->rows('SELECT failures FROM runtime.metadataprovider_owed_fetches WHERE connection_id = 3 AND media_title_id = ' . $titleId);
+        $rows = $this->rows('SELECT failures FROM owed_provider_fetches WHERE connection_id = 3 AND media_title_id = ' . $titleId);
         self::assertCount(1, $rows);
 
         return RowCast::int($rows[0]['failures'] ?? null);

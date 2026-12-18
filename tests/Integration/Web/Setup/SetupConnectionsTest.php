@@ -252,7 +252,7 @@ final class SetupConnectionsTest extends SettingsControllerFixture
         );
         self::assertArrayNotHasKey('HX-Trigger', $again->getHeaders(), 'A save that leaves the provider on queues nothing.');
         $connectionId = $this->db->querySingle("SELECT id FROM connections WHERE config_key = 'tmdb'");
-        $owed = $this->db->querySingle('SELECT group_concat(media_title_id) FROM (SELECT media_title_id FROM runtime.metadataprovider_owed_fetches WHERE connection_id = ' . Cast::toInt($connectionId) . ' ORDER BY media_title_id)');
+        $owed = $this->db->querySingle("SELECT group_concat(subject_id) FROM (SELECT subject_id FROM owed_work WHERE reason = 'provider-fetch' AND source = '" . Cast::toInt($connectionId) . "' ORDER BY subject_id)");
         self::assertSame('41,42', $owed, 'The movie and the series are owed, and the album is not.');
     }
 

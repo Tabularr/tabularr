@@ -553,7 +553,16 @@ class ScanFoldersOwedRepository
 
         $committed = $this->transactions->runImmediate(
             function () use ($join, $incoming, $sameFile, &$joined, &$rollbackOutcome): bool {
-                $forget = $this->runner->execute(
+                // A waiting scan that was canceled or failed keeps the folders it waited for in
+                // its own record, and its rows go.
+                $kept = $this->runner->execute(
+                    "UPDATE jobs SET target_paths_json = (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_folders_owed o WHERE o.job_id = jobs.id ORDER BY o.id))
+                      WHERE finished_at IS NOT NULL AND target_paths_json = '[]' AND id IN (SELECT job_id FROM scan_folders_owed)",
+                    [],
+                    'addToWaitingScan(keep)',
+                    LogCategory::forClass(self::class),
+                );
+                $forget = $kept->isFailure() ? $kept : $this->runner->execute(
                     'DELETE FROM scan_folders_owed WHERE job_id NOT IN (SELECT id FROM jobs WHERE finished_at IS NULL)',
                     [],
                     'addToWaitingScan(forget)',

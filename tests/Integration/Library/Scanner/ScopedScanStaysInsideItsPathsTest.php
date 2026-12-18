@@ -479,7 +479,7 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
         $this->write('DELETE FROM "runtime"."mediaserver_library_fills" WHERE library_id = ' . $movies . ' AND connection_id = ' . $jellyfin);
         $this->write('UPDATE "runtime"."mediaserver_library_fills" SET open_since = \'' . $now . '\' WHERE library_id = ' . $tv . ' AND connection_id = ' . $plex);
         $this->write('DELETE FROM "runtime"."mediamanager_library_fills" WHERE library_id = ' . $tv . ' AND connection_id = ' . $sonarr);
-        $this->write('INSERT INTO "runtime"."metadataprovider_owed_fetches" (connection_id, media_title_id, owed_at) VALUES (' . $tmdb . ', ' . $outside . ', \'' . $now . '\') ON CONFLICT DO NOTHING');
+        $this->write("INSERT INTO owed_work (reason, source, subject_id, subject_path, written_at, written_seq) VALUES ('provider-fetch', '" . $tmdb . "', " . $outside . ", '', '" . $now . "', 0) ON CONFLICT DO NOTHING");
         $statement = $this->db()->prepare('INSERT INTO "runtime"."mediamanager_owed_reads" (title_path, owed_at, next_read_at) VALUES (:path, :now, :now)');
         self::assertNotFalse($statement);
         $statement->bindValue(':path', $world->titles['outside']['folder']);
@@ -511,7 +511,7 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
             'manager fills'   => $this->rows('SELECT * FROM "runtime"."mediamanager_library_fills" ORDER BY library_id, connection_id'),
             'server owed'     => array_values(array_filter($this->rows('SELECT * FROM "runtime"."mediaserver_owed_reads" ORDER BY connection_id, media_file_id'), static fn(array $row): bool => !str_starts_with(Cast::toString($row['title_path']), $inside))),
             'manager owed'    => array_values(array_filter($this->rows('SELECT * FROM "runtime"."mediamanager_owed_reads" ORDER BY title_path'), static fn(array $row): bool => $row['title_path'] !== $inside)),
-            'provider owed'   => array_values(array_filter($this->rows('SELECT * FROM "runtime"."metadataprovider_owed_fetches" ORDER BY connection_id, media_title_id'), static fn(array $row): bool => $row['media_title_id'] !== $insideId)),
+            'provider owed'   => array_values(array_filter($this->rows("SELECT reason, source, subject_id, subject_path, detail, attempts, due_at, written_at FROM owed_work WHERE reason = 'provider-fetch' ORDER BY source, subject_id"), static fn(array $row): bool => $row['subject_id'] !== $insideId)),
             'server absences' => array_values(array_filter($this->rows('SELECT * FROM "runtime"."mediaserver_title_absences" ORDER BY connection_id, media_title_id'), static fn(array $row): bool => $row['media_title_id'] !== $insideId)),
         ];
     }

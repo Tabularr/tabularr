@@ -60,6 +60,8 @@ use Tests\Support\Connections\ConnectionReaches;
 #[AllowMockObjectsWithoutExpectations]
 final class RecentChangesSyncTest extends TestCase
 {
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
+
     private const int NOW = 1_795_245_518;
 
     private SqliteConnection $db;
@@ -69,6 +71,12 @@ final class RecentChangesSyncTest extends TestCase
     private array $answers = [];
     /** @var ?\Closure(ConnectionChangeQuery): void runs as the feed takes each query, before it answers */
     private ?\Closure $onQuery = null;
+
+    /** Called after each read of a stored cursor, before what read it acts on it. */
+    private ?\Closure $onCursorRead = null;
+
+    /** The files of a test that runs a second connection beside the sync's own. */
+    private ?string $files = null;
     private SettableMonotonicClock $clock;
 
     /** @var array<string, string> why each connection, by config key, is paused */
@@ -96,14 +104,7 @@ final class RecentChangesSyncTest extends TestCase
         $this->db = new SqliteConnection(':memory:');
         $this->clock = new SettableMonotonicClock(0.0);
         $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
-        foreach (RuntimeSchema::connectionChangeCursorStatements() as $statement) {
-            $this->db->exec($statement);
-        }
-        $this->db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title_path TEXT NOT NULL)');
-        $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, file_path TEXT NOT NULL, deleted_at TEXT)');
-        $this->db->exec("INSERT INTO media_titles VALUES (1, '/lib/Held Show')");
-        $this->db->exec("INSERT INTO media_files VALUES (1, '/lib/Held Show/S01E01.mkv', NULL), (2, '/lib/Held Show/S01E02.mkv', NULL),
-            (3, '/lib/Held Show/Old.mkv', '2026-11-20 00:00:00')");
+        $this->createTables();
 
         $this->sonarr = $this->createMock(MediaManagerScanSync::class);
         $this->owedReads = $this->createMock(MediaManagerOwedReads::class);
@@ -113,6 +114,18 @@ final class RecentChangesSyncTest extends TestCase
         $this->scanQueue = $this->createMock(ChangeScanQueue::class);
         $this->scanQueue->method('foldersToScan')->willReturnArgument(0);
         $this->connections = [self::connection('sonarr_main', 'sonarr')];
+    }
+
+    private function createTables(): void
+    {
+        foreach ([...RuntimeSchema::connectionChangeCursorStatements(), ...\App\Core\Database\Schema\CurrentSchema::owedWorkStatements()] as $statement) {
+            $this->db->exec($statement);
+        }
+        $this->db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title_path TEXT NOT NULL)');
+        $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, file_path TEXT NOT NULL, deleted_at TEXT)');
+        $this->db->exec("INSERT INTO media_titles VALUES (1, '/lib/Held Show')");
+        $this->db->exec("INSERT INTO media_files VALUES (1, '/lib/Held Show/S01E01.mkv', NULL), (2, '/lib/Held Show/S01E02.mkv', NULL),
+            (3, '/lib/Held Show/Old.mkv', '2026-11-20 00:00:00')");
     }
 
     protected function tearDown(): void
@@ -468,6 +481,7 @@ final class RecentChangesSyncTest extends TestCase
             'Sonarr could not be read, so the next run asks it again. The request to Sonarr at 127.0.0.1:8989 failed. No connection was read.',
             $outcome->sentence(),
         );
+        self::assertSame([], $this->owedChangeReads(), 'A failure of no known kind is not taken for a connection that does not answer.');
         self::assertTrue($outcome->hasErrors());
     }
 
@@ -489,7 +503,7 @@ final class RecentChangesSyncTest extends TestCase
         $outcome = $this->sync()->run(self::NOW);
 
         self::assertSame(
-            'Sonarr and Jellyfin did not answer, so the next run asks them again. '
+            'Sonarr and Jellyfin did not answer, so Tabularr reads them again once they answer. '
             . 'Nothing is accepting connections at 127.0.0.1:8989 or 127.0.0.1:8096. No connection was read.',
             $outcome->sentence(),
         );
@@ -505,8 +519,9 @@ final class RecentChangesSyncTest extends TestCase
         $outcome = $this->sync()->run(self::NOW);
 
         self::assertCount(0, $this->queries, 'no request is sent to a connection held unavailable');
+        self::assertSame(['sonarr_main'], $this->owedChangeReads(), 'A run reads it once the monitor sees it answer again.');
         self::assertSame(
-            UnbrokenTimes::in('Sonarr was left out, so the next run asks it again, because it has been unavailable since 2026-12-09 15:14:00. ')
+            UnbrokenTimes::in('Sonarr was left out, so Tabularr reads it again once it answers, because it has been unavailable since 2026-12-09 15:14:00. ')
             . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. No connection was read.',
             $outcome->sentence(),
         );
@@ -2810,7 +2825,20 @@ final class RecentChangesSyncTest extends TestCase
         return new RecentChangesSync(
             $registry,
             new ConnectionChangeFeeds(['sonarr' => $feed, 'plex' => $feed, 'jellyfin' => $feed, 'emby' => $feed]),
-            new ConnectionChangeCursorRepository($database, $logger, new SqliteRunnerFactory()),
+            new class ($this, $database, $logger, new SqliteRunnerFactory()) extends ConnectionChangeCursorRepository {
+                public function __construct(private readonly RecentChangesSyncTest $test, MainDatabase $database, LoggerInterface $logger, SqliteRunnerFactory $factory)
+                {
+                    parent::__construct($database, $logger, $factory);
+                }
+
+                public function find(string $connectionKey): Result
+                {
+                    $found = parent::find($connectionKey);
+                    $this->test->cursorRead();
+
+                    return $found;
+                }
+            },
             new RecentChangeTargetRepository($database, $logger, new SqliteRunnerFactory()),
             $titles,
             $libraries,
@@ -2824,6 +2852,7 @@ final class RecentChangesSyncTest extends TestCase
             $logger,
             $this->clock,
             ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $this->outages),
+            new \App\Library\RecentChanges\OwedRecentChangesReads($database, $logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($database, $logger, new SqliteRunnerFactory())),
             $this->runWatch,
         );
     }
@@ -2859,6 +2888,180 @@ final class RecentChangesSyncTest extends TestCase
         }
 
         return array_shift($this->answers) ?? Result::successWithObject(new ConnectionChangePage([]));
+    }
+
+    /**
+     * A server that gives a run no answer is owed a read, and the run's line says Tabularr reads it
+     * once it answers, which a run the connection monitor starts does. A run that then reads its
+     * changes settles the debt, and a server that answered something Tabularr could not use is owed
+     * nothing, because the monitor sees it answer at once.
+     */
+    public function testAServerThatGivesNoAnswerIsOwedAReadUntilARunReadsIt(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $this->answers = [Result::runtimeFailure('Failed to connect')->withFailureReason(ConnectionFailure::Refused)];
+
+        $outcome = $this->sync()->run(self::NOW);
+
+        self::assertStringStartsWith('Plex did not answer, so Tabularr reads it again once it answers.', $outcome->sentence());
+        self::assertSame(['plex_main'], $this->owedChangeReads());
+
+        $this->answers = [Result::successWithObject(new ConnectionChangePage([], self::NOW, ['user' => 'u']))];
+        $this->sync()->run(self::NOW + 300, null, null, 'plex_main');
+
+        self::assertSame([], $this->owedChangeReads(), 'The read settles the debt.');
+
+        $this->answers = [Result::runtimeFailure('HTTP 500')->withFailureReason(ConnectionFailure::ServiceError)];
+        $outcome = $this->sync()->run(self::NOW + 600);
+
+        self::assertStringContainsString('so the next run asks it again', $outcome->sentence());
+        self::assertSame([], $this->owedChangeReads());
+    }
+
+    /** A scan whose read of a server's changes got no answer owes the server a read too. */
+    public function testAScanWhoseReadOfAServerGotNoAnswerOwesItARead(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        // The server accepts the connection and sends nothing back in time, as a silent Plex does.
+        $this->answers = [Result::runtimeFailure('Operation timed out after 30000 milliseconds with 0 bytes received')->withFailureReason(ConnectionFailure::Silent)];
+
+        $this->sync()->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW);
+
+        self::assertSame(['plex_main'], $this->owedChangeReads());
+    }
+
+    /** A run for one connection reads that connection and asks no other, and reads no owed titles of other connections. */
+    public function testARunForOneConnectionReadsThatConnectionAlone(): void
+    {
+        $this->connections = [self::connection('sonarr_main', 'sonarr'), self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, []);
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $this->owedReads->expects(self::never())->method('due');
+        $this->serverWaits->expects(self::never())->method('runLibraryWaits');
+        $this->answers = [Result::successWithObject(new ConnectionChangePage([], self::NOW, ['user' => 'u']))];
+
+        $outcome = $this->sync()->run(self::NOW, null, null, 'plex_main');
+
+        self::assertCount(1, $this->queries, 'Only Plex is asked.');
+        self::assertSame(1, $outcome->connections);
+    }
+
+    /** @return list<string> the config keys of the connections owed a read of their recent changes */
+    private function owedChangeReads(): array
+    {
+        $rows = [];
+        $result = $this->db->query("SELECT source FROM owed_work WHERE reason = 'recent-changes-read' ORDER BY source");
+        self::assertNotFalse($result);
+        while (is_array($row = $result->fetchArray(SQLITE3_NUM))) {
+            $rows[] = \App\Core\Utils\RowCast::string($row[0] ?? null);
+        }
+
+        return $rows;
+    }
+
+    /** Runs the hook a test set for a read of a stored cursor. */
+    public function cursorRead(): void
+    {
+        if ($this->onCursorRead !== null) {
+            ($this->onCursorRead)();
+        }
+    }
+
+    /**
+     * Two saves of one connection's cursor at the same moment: while the sync's save has read the
+     * stored cursor and not yet written it, another read's save records a queued change. Each save
+     * reads and writes in one transaction, so the other save waits for this one to be written and
+     * then adds to it, and the change it recorded is kept. Read and written in two steps, the
+     * sync's save wrote the cursor it read back over the other save, and the next read queued that
+     * change's folder once more.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('savesOfOneCursor')]
+    public function testTwoSavesOfOneCursorAtOnceKeepWhatEachRecorded(string $save): void
+    {
+        $this->useFileDatabase();
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $this->scanQueue->method('queue')->willReturn(Result::successWithInt(81));
+        $sync = $this->sync();
+        $other = $this->secondConnection();
+        $waited = null;
+        $this->onCursorRead = function () use ($save, $other, &$waited): void {
+            if (!in_array($save, array_column(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS), 'function'), true)) {
+                return;
+            }
+            $this->onCursorRead = null;
+            // The other save goes on at once when nothing holds the cursor, and otherwise waits
+            // until the save that holds it is written.
+            $waited = !self::recordQueuedOn($other);
+        };
+
+        if ($save === 'saveTimedOutReads') {
+            $this->answers = [Result::commandFailure('The answer took too long.')->withFailureReason(TransferFailure::TimeLimit)];
+            $sync->run(self::NOW + 5);
+        } else {
+            $this->answers = [Result::successWithObject(new ConnectionChangePage([new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv'])], self::NOW - 40, ['user' => 'u']))];
+            $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW), true);
+        }
+        self::assertNotNull($waited, 'The other save came while ' . $save . ' held what it read.');
+        if ($waited) {
+            self::assertTrue(self::recordQueuedOn($other), 'The other save goes on once the first is written.');
+        }
+        $other->close();
+
+        $stored = (new ConnectionChangeCursorRepository($this->databaseOf(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory()))->find('plex_main')->getValue();
+        self::assertNotNull($stored);
+        self::assertArrayHasKey('other:e', $stored->queued, 'The change the other save recorded is kept.');
+    }
+
+    /** @return array<string, array{string}> */
+    public static function savesOfOneCursor(): array
+    {
+        return [
+            'the record of a folder a read queued' => ['recordQueued'],
+            'the cursor a read moves on'           => ['saveTaking'],
+            'the count of reads that ran out of time' => ['saveTimedOutReads'],
+        ];
+    }
+
+    /** Moves the test's tables into files, so a second connection can work beside the sync's. */
+    private function useFileDatabase(): void
+    {
+        $this->db->close();
+        $this->files = $this->createTemporaryDirectory('cursor-saves');
+        $this->db = new SqliteConnection($this->files . '/tabularr.db');
+        $this->db->exec('PRAGMA journal_mode = WAL');
+        $this->db->exec("ATTACH DATABASE '" . $this->files . "/runtime.db' AS runtime");
+        $this->db->exec('PRAGMA runtime.journal_mode = WAL');
+        $this->createTables();
+    }
+
+    /** A second connection to the test's files, which waits for no lock. */
+    private function secondConnection(): SqliteConnection
+    {
+        self::assertNotNull($this->files);
+        $other = new SqliteConnection($this->files . '/tabularr.db');
+        $other->exec("ATTACH DATABASE '" . $this->files . "/runtime.db' AS runtime");
+        $other->exec('PRAGMA busy_timeout = 0');
+
+        return $other;
+    }
+
+    /** Records the change `other:e` as queued on the stored cursor through `$other`, as another read's save does, and answers whether it was written. */
+    private static function recordQueuedOn(SqliteConnection $other): bool
+    {
+        $row = $other->querySingle("SELECT since, seen_json, state_json FROM runtime.connection_change_cursors WHERE connection_config_key = 'plex_main'", true);
+        self::assertIsArray($row);
+        /** @var array<string, mixed> $row */
+        $cursor = ConnectionChangeCursor::fromRow($row);
+        $state = $cursor->withQueued($cursor->queued + ['other:e' => null])->storedState();
+        self::assertNotNull($state);
+        $statement = $other->prepare("UPDATE runtime.connection_change_cursors SET state_json = :state WHERE connection_config_key = 'plex_main'");
+        self::assertNotFalse($statement);
+        $statement->bindValue(':state', (string) json_encode((object) $state), SQLITE3_TEXT);
+
+        return @$statement->execute() !== false;
     }
 
     /** @param list<string> $seen */

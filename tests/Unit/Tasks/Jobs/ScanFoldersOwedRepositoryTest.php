@@ -76,7 +76,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
 
         self::assertSame(['/media/Movies/One', '/media/Series/Two'], $this->foldersOf(90));
         self::assertSame('[]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 90'), 'The waiting scan holds no paths of its own.');
-        self::assertSame(['watch' => 2], $this->requestsOf(90));
+        self::assertSame(['watch' => 1], $this->requestsOf(90), 'The launch that queued the scan is its own trigger source, and each join counts.');
     }
 
     /**
@@ -139,7 +139,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
 
         self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM jobs WHERE status = 'queued'"));
         self::assertSame(['/media/Movies/Late (2024)'], $this->foldersOf(93));
-        self::assertSame([TaskQueueRepository::RECENT_CHANGES_TRIGGER => 1, 'watch' => 1], $this->requestsOf(93));
+        self::assertSame(['watch' => 1], $this->requestsOf(93));
     }
 
     /** A folder the waiting scan holds already is written again and not added twice. */
@@ -254,7 +254,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
 
         self::assertSame(['/media/Series/A/E01.mkv', '/media/Series/B'], $this->foldersOf(60));
         self::assertSame(0, $this->db->querySingle('SELECT writer_handover FROM jobs WHERE id = 60'), 'the watcher vouches for no file');
-        self::assertSame(['sonarr' => 1, 'watch' => 1], $this->requestsOf(60));
+        self::assertSame(['watch' => 1], $this->requestsOf(60));
     }
 
     /** A Re-read MediaInfo shares the plain scan's task key and does other work, so the watcher's folders never join it. */
@@ -503,7 +503,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertSame('["/media/Movies"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 113'));
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_folders_owed'));
         self::assertFalse($this->job(113)->holdsOwedFolders());
-        self::assertSame(['watch' => 2], $this->job(113)->scanRequests(), 'The run still says who asked for it.');
+        self::assertSame(['watch' => 1], $this->job(113)->scanRequests(), 'The run still says who asked for it.');
         self::assertNull(self::assertSucceeded($this->owed->takeForRun(113)), 'A run with folders of its own keeps them.');
     }
 
@@ -528,15 +528,16 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_folders_owed'));
     }
 
-    /** The rows of a scan that finished are forgotten at the next join. */
-    public function testTheFoldersOfAFinishedScanAreForgotten(): void
+    /** A waiting scan that was canceled keeps its folders in its own record, and its rows are forgotten at the next join. */
+    public function testACanceledScanKeepsItsFoldersAndTheRowsAreForgotten(): void
     {
-        $this->waitingScan(116, ['/media/Movies/One']);
+        $this->waitingScan(116, ['/media/Movies/One', '/media/Movies/Two']);
         $this->db->exec("UPDATE jobs SET status = 'canceled', finished_at = CURRENT_TIMESTAMP WHERE id = 116");
 
-        self::assertSame(0, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Movies/Two'])));
+        self::assertSame(0, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Series/Three'])));
 
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_folders_owed'));
+        self::assertSame('["/media/Movies/One","/media/Movies/Two"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 116'));
     }
 
     /** Every reader of a job sees a waiting scan's folders as its target paths. */
@@ -593,7 +594,6 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertNotFalse($statement->execute());
 
         self::assertTrue(self::assertSucceeded(($owed ?? $this->owed)->holdFoldersOf($id, $source)));
-        $this->db->exec('UPDATE jobs SET options_json = json_set(options_json, ' . "'$." . TaskJob::SCAN_REQUESTS_OPTION . '."' . $source . "\"', 1) WHERE id = " . $id);
     }
 
     private function onDisk(SameFileOnDisk $sameFile): ScanFoldersOwedRepository
@@ -615,7 +615,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         return $this->job($jobId)->scanRequests();
     }
 
-    /** @return array<string, mixed> */
+    /** @return array<mixed> */
     private function optionsOf(int $jobId): array
     {
         return Json::decodeArrayOrEmpty(Cast::toString($this->db->querySingle('SELECT options_json FROM jobs WHERE id = ' . $jobId)));

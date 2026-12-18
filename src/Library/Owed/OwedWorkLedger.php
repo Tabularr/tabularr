@@ -41,6 +41,9 @@ final class OwedWorkLedger
     /** The titles a metadata provider owes an answer. Source: the connection id. Subject: the media title id. Detail: `credits` when the fetch asks for the cast. */
     public const string PROVIDER_FETCH = 'provider-fetch';
 
+    /** The connections whose recent changes a run or a scan could not read, which a run reads once each answers again. Source: the connection's config key. */
+    public const string RECENT_CHANGES_READ = 'recent-changes-read';
+
     /** The name of the ledger's sequence in `owed_sequences`. */
     private const string SEQUENCE = 'owed_work';
 

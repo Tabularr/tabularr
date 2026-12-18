@@ -774,6 +774,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
+  server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
+  or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the
+  connection check sees it answer again, also while the task's schedule is turned off, so a new
+  folder its changes name no longer waits for the next Library Scan. The run's closing line then says
+  that Tabularr reads the server again once it answers, where it said that the next run asks it again
+  though no run came while the schedule was off. Two reads of one server that save where they read up
+  to at the same moment no longer write over each other, so a folder is no longer queued for a scan a
+  second time.
 - **Library — A folder that changes while a long Library Scan runs is never left unscanned.** The
   folders that the folder watcher, Get Recent Changes from Managers and Servers, Sonarr, Radarr,
   Lidarr, the API, and the scan buttons ask to scan behind a running scan now wait in one list of

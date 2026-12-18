@@ -82,6 +82,8 @@ final class V208MergedTextsTest extends LibraryMutationDatabaseTest
 
         $this->apply();
         self::assertTrue((new V236TableFamilies())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess());
+        $moved = (new \App\Core\Database\Migration\Steps\V348OwedWork())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger);
+        self::assertTrue($moved->isSuccess(), $moved->getMessage());
 
         $settings = self::createStub(AppSettingsRepository::class);
         $settings->method('getByKey')->willReturn(Result::successWithArray([]));
@@ -99,7 +101,7 @@ final class V208MergedTextsTest extends LibraryMutationDatabaseTest
         self::assertSame([['summary_id' => 1, 'tagline' => 'One line.']], $this->rows('SELECT summary_id, tagline FROM media_title_details'));
         self::assertSame([['name' => 'Book One', 'summary_id' => 2]], $this->rows('SELECT name, summary_id FROM media_volumes'));
         self::assertSame([['name' => 'Pilot', 'summary_id' => 3]], $this->rows('SELECT name, summary_id FROM media_entries'));
-        self::assertSame([], $this->rows('SELECT job_id FROM scan_owed_merges'), 'The merge settles the debt, which the rename carried.');
+        self::assertSame([], $this->rows("SELECT subject_id FROM owed_work WHERE reason = 'canonical-merge'"), 'The merge settles the debt, which the rename and V348 carried into the ledger.');
     }
 
     public function testAnEmptyLibraryOwesNothing(): void

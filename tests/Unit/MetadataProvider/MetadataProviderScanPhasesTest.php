@@ -28,6 +28,7 @@ final class MetadataProviderScanPhasesTest extends LibraryMutationDatabaseTest
     protected function setUp(): void
     {
         parent::setUp();
+        \Tests\Support\OwedProviderFetchesView::create($this->db);
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
         foreach (RuntimeSchema::metadataProviderOwedFetchStatements() as $sql) {
             $this->exec($sql);
@@ -90,7 +91,7 @@ final class MetadataProviderScanPhasesTest extends LibraryMutationDatabaseTest
             [[9, 1], [9, 2]],
             array_map(
                 static fn(array $row): array => [RowCast::int($row['connection_id'] ?? null), RowCast::int($row['media_title_id'] ?? null)],
-                $this->rows('SELECT connection_id, media_title_id FROM runtime.metadataprovider_owed_fetches ORDER BY connection_id, media_title_id'),
+                $this->rows('SELECT connection_id, media_title_id FROM owed_provider_fetches ORDER BY connection_id, media_title_id'),
             ),
         );
     }

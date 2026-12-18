@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
 use App\Library\RecentChanges\RecentChangesOutcome;
 use App\Library\RecentChanges\RecentChangesSync;
 use App\Tasks\Contracts\ReadsConnections;
@@ -15,8 +18,10 @@ use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Execution\TaskRunOptions;
 use Override;
 
 /**
@@ -33,6 +38,9 @@ final class RecentChangesSyncSystemTask implements ExecutableTask
     public function __construct(
         private readonly RecentChangesSync $sync,
         private readonly TaskDeadline $deadline,
+        private readonly TaskRunOptions $taskRunOptions,
+        private readonly TaskOptionApplier $optionApplier,
+        private readonly ResultHandler $resultHandler,
     ) {}
 
     /** @return Result<null> */
@@ -46,6 +54,12 @@ final class RecentChangesSyncSystemTask implements ExecutableTask
     #[Override]
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
+        $applied = $this->optionApplier->apply([], $context->getConfig())->log($this->resultHandler, __METHOD__);
+        if ($applied->isFailure()) {
+            return $applied;
+        }
+        // A run the connection monitor starts for a connection owed a read reads that connection alone.
+        $only = trim(Cast::toString($this->taskRunOptions->get('only_connection', SettingsRegistry::SYSTEM_RECENT_CHANGES_ONLY_CONNECTION)));
         $outcome = $this->sync->run(
             null,
             fn(): bool => !$this->deadline->runLimitReached() && !$this->deadline->stopAsked(),
@@ -57,6 +71,7 @@ final class RecentChangesSyncSystemTask implements ExecutableTask
                 }
                 $reporter->emit('running', 10, $line);
             },
+            $only,
         );
         $closing = new SystemTaskOutcome($outcome->sentence(), $outcome->didWork() || $outcome->hasErrors(), $outcome->hasErrors(), count: self::countOf($outcome));
         $message = $closing->terminalMessage();

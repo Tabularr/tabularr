@@ -1379,9 +1379,13 @@ class TaskRegistry implements TaskLabels
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
+                ['key' => 'only_connection', 'type' => 'text', 'label' => 'Only Connection', 'description' => 'Only the recent changes of this connection are read, named by its connection key. Empty reads every connection.', 'showInTaskPicker' => false],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
-            ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_RECENT_CHANGES_RUN_TIME_LIMIT_SECONDS],
+            [
+                'only_connection' => SettingsRegistry::SYSTEM_RECENT_CHANGES_ONLY_CONNECTION,
+                'run_time_limit_seconds' => SettingsRegistry::SYSTEM_RECENT_CHANGES_RUN_TIME_LIMIT_SECONDS,
+            ],
             'fa-rss',
             'system',
             showInTaskPicker: false,

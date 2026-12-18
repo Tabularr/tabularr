@@ -86,7 +86,7 @@ final class ScanChangeAbsorberTest extends TestCase
                 return [$delta, [], []];
             },
         );
-        $read = new QueuedWatchFolders([$root . '/Show A/Season 1', $root . '/Show B'], '2026-11-15 08:00:00');
+        $read = new QueuedWatchFolders([$root . '/Show A/Season 1', $root . '/Show B'], 4);
         $queued = $this->createMock(QueuedWatchScans::class);
         $queued->expects(self::once())->method('foldersWithin')->with([$root])->willReturn(Result::successWithObject($read));
         $queued->expects(self::once())->method('takeWalked')->willReturnCallback(
@@ -243,7 +243,7 @@ final class ScanChangeAbsorberTest extends TestCase
         $pipeline = $this->createMock(ScannedFilePipeline::class);
         $pipeline->expects(self::never())->method('reconcile');
         $queued = $this->createMock(QueuedWatchScans::class);
-        $queued->method('foldersWithin')->willReturn(Result::successWithObject(new QueuedWatchFolders([$folder], '2026-11-15 08:00:00')));
+        $queued->method('foldersWithin')->willReturn(Result::successWithObject(new QueuedWatchFolders([$folder], 4)));
         $queued->expects(self::never())->method('takeWalked');
         $state = new ScanState([]);
 
@@ -273,7 +273,7 @@ final class ScanChangeAbsorberTest extends TestCase
             return [$delta, [], []];
         });
         $queued = $this->createMock(QueuedWatchScans::class);
-        $queued->method('foldersWithin')->willReturn(Result::successWithObject(new QueuedWatchFolders([$unreadable, $readable], '2026-11-15 08:00:00')));
+        $queued->method('foldersWithin')->willReturn(Result::successWithObject(new QueuedWatchFolders([$unreadable, $readable], 4)));
         $queued->expects(self::once())->method('takeWalked')
             ->with(self::anything(), [$readable], 7)->willReturn(Result::successWithInt(0));
         $state = new ScanState([]);
@@ -399,7 +399,7 @@ final class ScanChangeAbsorberTest extends TestCase
     private function queued(array $folders): QueuedWatchScans
     {
         $queued = self::createStub(QueuedWatchScans::class);
-        $queued->method('foldersWithin')->willReturn(Result::successWithObject(new QueuedWatchFolders($folders, '2026-11-15 08:00:00')));
+        $queued->method('foldersWithin')->willReturn(Result::successWithObject(new QueuedWatchFolders($folders, 4)));
         $queued->method('takeWalked')->willReturn(Result::successWithInt(0));
 
         return $queued;
