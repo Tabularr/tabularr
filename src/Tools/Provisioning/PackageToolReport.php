@@ -135,6 +135,7 @@ final readonly class PackageToolReport
             HostPackage::MkvToolNix   => 'editing and extracting tracks in MKV files',
             HostPackage::InotifyTools,
             HostPackage::Fswatch      => 'noticing a changed file at once (scheduled scans still run)',
+            HostPackage::Tesseract    => 'reading picture subtitles as text',
         };
     }
 

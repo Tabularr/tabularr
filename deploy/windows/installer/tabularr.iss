@@ -2504,7 +2504,7 @@ end;
 // `where.exe` rather than a reimplementation of the search, because it is Windows' own
 // resolver, it honors PATHEXT, and getting that wrong produces a checkbox that lies. The
 // well-known directories are the ones App\Core\Process\ExecutableSearch searches beyond
-// PATH, because these three projects' installers do not all add themselves to it, and
+// PATH, because these projects' installers, Tesseract's included, do not all add themselves to it, and
 // Tests\Unit\Deployment\ExternalToolDeploymentVocabularyTest holds the two lists together.
 function ExecutableExists(Exe: String): Boolean;
 var
@@ -2517,11 +2517,12 @@ begin
   if Result then
     Exit;
 
-  SetArrayLength(Dirs, 4);
+  SetArrayLength(Dirs, 5);
   Dirs[0] := ExpandConstant('{commonpf}') + '\MKVToolNix';
   Dirs[1] := ExpandConstant('{commonpf}') + '\MediaInfo';
   Dirs[2] := ExpandConstant('{commonpf}') + '\ffmpeg\bin';
   Dirs[3] := ExpandConstant('{commonappdata}') + '\chocolatey\bin';
+  Dirs[4] := ExpandConstant('{commonpf}') + '\Tesseract-OCR';
 
   for I := 0 to GetArrayLength(Dirs) - 1 do
   begin

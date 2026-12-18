@@ -23,6 +23,7 @@ use App\Tasks\System\TrashEmptyLauncher;
 use App\Tasks\System\TrashEmptySystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -46,6 +47,7 @@ final class TrashEmptySystemTaskTest extends TestCase
         $result = $this->task($emptier, $handler)->execute($this->context([
             'trash_search' => 'Show', 'trash_source' => 'user', 'trash_task' => 'abc12345', 'trash_selection' => '["file:4","copy:7"]',
         ]), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
@@ -67,6 +69,7 @@ final class TrashEmptySystemTaskTest extends TestCase
             $handler->expects(self::never())->method('launch');
 
             $result = $this->task($emptier, $handler)->execute($this->context(), self::createStub(TaskProgressReporter::class));
+            SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
             self::assertTrue($result->isSuccess(), $count);
         }
@@ -79,6 +82,7 @@ final class TrashEmptySystemTaskTest extends TestCase
         $emptier->expects(self::once())->method('empty')->with('', TrashLedgerSource::All, '', null)->willReturn(Result::successWithArray(self::NOTHING));
 
         $result = $this->task($emptier)->execute($this->context(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertSame('No changes needed.', $result->getMessage());
@@ -126,7 +130,7 @@ final class TrashEmptySystemTaskTest extends TestCase
             . ' 2 were not found and stay listed, because no record says which drive they were on.'
             . ' 1 stays in the trash, because library access is read only.'
             . ' 1 was skipped, because the recorded path is outside every trash folder.'
-            . ' The log says why some failed.',
+            . ' The log says what went wrong.',
         ];
     }
 
@@ -138,6 +142,7 @@ final class TrashEmptySystemTaskTest extends TestCase
             $emptier->method('empty')->willReturn(Result::successWithArray([$count => 1, 'offline_folders' => ['/x/.trash']] + self::NOTHING));
 
             $outcome = $this->task($emptier)->execute($this->context(), self::createStub(TaskProgressReporter::class))->getValue();
+            SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
             self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
             self::assertSame($withErrors, $outcome->withErrors, $count);

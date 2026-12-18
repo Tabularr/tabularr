@@ -27,6 +27,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Database\DatabaseFileFixtures;
 use Tests\Support\Logging\FaultRunningLogger;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -68,6 +69,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
             $events[] = [$status, $percent, $message];
         });
         $result = $this->createTask()->execute($this->createContext(), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertSame([
@@ -94,6 +96,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $this->mainDatabase->expects(self::once())->method('vacuum')->willReturn(Result::success());
 
         $result = $this->createTask()->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isRuntimeFailure());
         self::assertSame('Optimize Databases completed with failures: Provider lookup rows.', $result->getMessage());
@@ -112,6 +115,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
             $events[] = [$status, $percent, $message, $file, $level];
         });
         $result = $this->createTask()->execute($this->createContext(), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         $message = 'Optimize Databases completed with failures: mkvmerge metadata cache.';
 
         self::assertTrue($result->isRuntimeFailure());
@@ -186,6 +190,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
             }
         });
         $result = $this->createTask($deadline)->execute($this->createContext(), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isFailure());
         self::assertSame('Stopped after 5 seconds, the time limit per run.', $result->getMessage());
     }
@@ -258,6 +263,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
 
         $task = $this->createTask();
         $result = $task->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
     }
@@ -269,6 +275,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
 
         $task = $this->createTask();
         $result = $task->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
     }
@@ -298,6 +305,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         });
 
         $result = $this->createTask()->execute($this->createContext(), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         $this->mainConnection->close();
 
         self::assertTrue($result->isDatabaseFailure());
@@ -342,6 +350,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         });
 
         $result = $this->createTask(checkLogger: $logger)->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         $this->mainConnection->close();
 
         $names = implode(' and ', array_merge($mainIsDamaged ? ['leaf-tabularr.db'] : [], $runtimeIsDamaged ? ['leaf-runtime.db'] : []));
@@ -373,6 +382,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $holder->exec("INSERT INTO t(v) VALUES ('held')");
 
         $result = $this->createTask()->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         $holder->exec('ROLLBACK');
         $holder->close();
         $this->mainConnection->close();
@@ -397,6 +407,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $holder->exec("INSERT INTO t(v) VALUES ('held')");
 
         $result = $this->createTask()->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         $holder->exec('ROLLBACK');
         $holder->close();
         $this->mainConnection->close();
@@ -412,6 +423,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $marker->record(['/data/tabularr.db'], 'malformed');
 
         $result = $this->createTask()->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertNull($marker->read());
@@ -423,6 +435,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $this->mkvMergeCache->method('optimize')->willReturn(Result::databaseFailure('boom'));
 
         $result = $this->createTask()->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('mkvmerge metadata cache', $result->getMessage());
@@ -436,6 +449,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
 
         $task = $this->createTask();
         $result = $task->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('Main library database', $result->getMessage());
@@ -448,6 +462,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
 
         $task = $this->createTask();
         $result = $task->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('Runtime database (runtime.db)', $result->getMessage());
@@ -465,6 +480,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
 
         $task = $this->createTask();
         $result = $task->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('Query planner statistics', $result->getMessage());
@@ -479,6 +495,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
 
         $task = $this->createTask();
         $result = $task->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertStringContainsString('refreshed the statistics that keep lists fast', $result->getMessage());
@@ -492,6 +509,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $this->taskDatabase->method('vacuum')->willReturn(Result::databaseFailure('boom'));
 
         $result = $this->createTask()->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('mkvmerge metadata cache', $result->getMessage());

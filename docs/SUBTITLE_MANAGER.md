@@ -628,6 +628,18 @@ track is made in place, so it says nothing. Edit Subtitles opened from a staged 
 Subtitles, sends the row's ID with each step as `replaces_staged`, and its Apply runs Always Wait
 whatever the setting says, so the sentence says the new file takes the place of the output waiting
 in Staged Files, and the originals note is left out.
+
+An SRT file that Convert Embedded Picture Subtitles to SRT Files read from pictures waits in Staged
+Files beside its video, and Edit Subtitles lists it beside the video with the status Waiting in
+Staged Files. `StagedSubtitleFiles` finds those files for the `WaitingSubtitleFiles` port of the
+inventory, `SubtitleInventoryService` adds each as a `SubtitleSource` that carries its staged row's
+ID, and `EditorAdjustment::forStaged()` opens the editor on the Edit step with the waiting file
+chosen by its key. Apply of the Edit step writes the cues into the waiting temp file itself, with
+no trash copy, so the file keeps waiting until a person accepts it, and Edit Subtitle Files declares
+it an untracked output, because the library holds no row for it. Every other action on a waiting
+file is refused with `WaitingSubtitleFile::ONLY_EDIT`, by `SubtitleActionRules` and
+`SubtitleApplyRouter` alike, because only the Edit step leaves the staged output whole.
+
 After an Apply, step 1's note names each task that did not start with its reason and counts the
 subtitles left out, as `startedNote()` builds it.
 

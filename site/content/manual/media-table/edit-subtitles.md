@@ -124,6 +124,8 @@ The options of *Clean* and *Fix* are those of their tasks, and the result update
 
 With {setting:tasks.default_finished_output} at *Always Wait*, a note beside *Apply* says each new file will wait in [Staged Files](/manual/tasks/staged-files). *Open in Edit Subtitles*, on a row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output) of a task that cleans, fixes, retimes, or covers subtitles, opens this dialog on the row's original, on that task's step with the options of its run. Its *Apply* runs the task again, and the note beside *Apply* says the new file takes the place of the output that waits in *Staged Files*. An action that writes no new file, such as a *Label* change in an MKV, takes effect at once.
 
+An SRT file that {task:38fe7369} read from pictures waits in [Staged Files](/manual/tasks/staged-files) beside its video, and *Open in Edit Subtitles* on its row opens this dialog on the *Edit* step with the file chosen and marked *Waiting in Staged Files*. *Apply* writes your corrections into the waiting file, which keeps waiting until you accept it there, and every other action leaves a waiting file alone until you accept it.
+
 ### Watch the result
 
 *Clean*, *Fix*, *Edit*, *Basic Sync*, *Convert*, and *Cover Burned-in Subtitles* can play the video beside the result. *Video*, at the end of the title row, has three sizes:

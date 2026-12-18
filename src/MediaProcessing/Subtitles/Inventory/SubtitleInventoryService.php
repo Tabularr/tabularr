@@ -42,6 +42,7 @@ final readonly class SubtitleInventoryService
         private ResultHandler $resultHandler,
         private LoggerInterface $logger,
         private VobSubLanguages $vobSubLanguages,
+        private WaitingSubtitleFiles $waitingFiles,
     ) {}
 
     /**
@@ -158,6 +159,7 @@ final readonly class SubtitleInventoryService
             $this->matchFolder($folder, $folderRows, $entries, $indexedByFolder[$folder] ?? [], $identity, $externals, $unmatched);
         }
 
+        $waiting = $this->waitingFiles->forVideos($ids);
         $videos = [];
         foreach ($rows as $row) {
             $videos[] = $this->factory->video(
@@ -166,7 +168,7 @@ final readonly class SubtitleInventoryService
                 episodes: $identity[$row->id]['episodes'],
                 entryTitle: $identity[$row->id]['name'],
                 runtimeSeconds: $runtimes->getValue()[$row->id] ?? null,
-                sources: [...self::sortedExternals($externals[$row->id] ?? []), ...$this->embedded($row, $tracks->getValue()[$row->id] ?? [])],
+                sources: [...self::sortedExternals($externals[$row->id] ?? []), ...$this->waiting($row, $waiting[$row->id] ?? []), ...$this->embedded($row, $tracks->getValue()[$row->id] ?? [])],
                 videoListed: in_array($row->folder(), $unlisted, true) ? null : isset($listedKeys[PathNormalizer::onDiskKey($row->filePath)]),
             );
         }
@@ -182,6 +184,32 @@ final readonly class SubtitleInventoryService
         ), LogChannel::SUBTITLE_INVENTORY);
 
         return Result::successWithObject($inventory, 'Subtitle inventory built.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_INVENTORY);
+    }
+
+    /**
+     * The subtitle files that wait in Staged Files beside the video, each named as Accept names it,
+     * so Edit Subtitles lists them for a person to correct before accepting.
+     *
+     * @param list<WaitingSubtitleFile> $files
+     * @return list<SubtitleSource>
+     */
+    private function waiting(InventoryVideoRow $row, array $files): array
+    {
+        $stem = pathinfo($row->filePath, PATHINFO_FILENAME);
+        $sources = [];
+        foreach ($files as $file) {
+            $name = basename($file->finalPath);
+            $follows = str_starts_with($name, $stem);
+            $sources[] = $this->factory->waiting(
+                $file,
+                $follows ? substr($name, strlen($stem)) : $name,
+                $this->nameParser->parse($name, $follows ? $stem : null),
+                // The task names a waiting file after its video, so it follows the video's name.
+                new MatchEvidence(MatchEvidenceKind::ExactStem),
+            );
+        }
+
+        return $sources;
     }
 
     /**

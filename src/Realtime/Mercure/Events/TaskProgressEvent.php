@@ -22,6 +22,12 @@ final readonly class TaskProgressEvent implements MercureEvent
     public const string START_MOVED = 'start_moved';
 
     /**
+     * The field of an event that carries the run's count so far, as `['done' => 2550, 'whole' =>
+     * 3181]`, which app/task-activity-refresh writes under a running system card's results bar.
+     */
+    public const string RESULT_COUNTS = 'result_counts';
+
+    /**
      * @param array<string, mixed> $extra
      */
     private function __construct(

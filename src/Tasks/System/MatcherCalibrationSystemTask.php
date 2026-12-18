@@ -89,10 +89,18 @@ class MatcherCalibrationSystemTask implements ExecutableTask
             return $stopped;
         }
 
-        $value = $run->getValue();
-        // The titles graded are the run's count, which the results bar shows. The requests stay in
-        // the line, because they count another thing.
-        $outcome = new SystemTaskOutcome(
+        $outcome = self::outcome($run->getValue());
+
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The outcome of a calibration run: its line, and the titles graded as its count, which the
+     * results bar shows. The requests stay in the line, because they count another thing.
+     */
+    public static function outcome(CalibrationRun $value): SystemTaskOutcome
+    {
+        return new SystemTaskOutcome(
             sprintf(
                 'Calibration run %d %s: %d requests sent, %d answered from the record.',
                 $value->id,
@@ -103,8 +111,6 @@ class MatcherCalibrationSystemTask implements ExecutableTask
             false,
             count: SystemTaskCount::all($value->titles, 'title', 'titles', 'graded'),
         );
-
-        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     private static function rescoreRun(TaskExecutionContext $context): int

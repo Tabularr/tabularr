@@ -14,6 +14,7 @@ use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\RecentChangesSyncSystemTask;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -91,6 +92,7 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
         });
 
         $result = (new RecentChangesSyncSystemTask($sync, $deadline, ...self::options()))->execute(self::createStub(TaskExecutionContext::class), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertSame([['running', 'Reading the recent changes of Sonarr, connection 1 of 2.']], $said);
@@ -147,6 +149,7 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
         self::assertTrue($task->validate($context)->isSuccess());
 
         $result = $task->execute($context, self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $closing = $result->getValue();

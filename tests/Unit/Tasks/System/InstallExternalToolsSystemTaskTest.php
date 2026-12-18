@@ -28,6 +28,7 @@ use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Outbound\SendsRequestsOnlyToItsOwnListeners;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
@@ -109,6 +110,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         $downloader = $this->downloaderThatMustNotRun();
 
         $result = $this->task($downloader)->execute($this->context([]), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         foreach (ToolPackage::mediaTools() as $package) {
@@ -122,6 +124,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         $downloader = $this->downloaderThatMustNotRun();
 
         $result = $this->task($downloader)->execute($this->context(['package' => 'mediainfo']), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertStringContainsString('MediaInfo', $result->getMessage());
@@ -165,6 +168,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
 
         $result = $this->task($this->downloaderThatMustNotRun())
             ->execute($this->context(['package' => 'ffmpeg']), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertStringContainsString('was up to date already', $result->getMessage());
@@ -174,6 +178,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
     {
         $result = $this->task($this->downloaderFailingWith('the network is on fire'))
             ->execute($this->context(['package' => 'mediainfo']), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('MediaInfo', $result->getMessage());
@@ -191,7 +196,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             $catalog = new class ($address) extends ToolDownloadCatalog {
                 public function __construct(private readonly string $address) {}
 
-                public function for(ToolPackage $package): ToolDownload
+                public function find(ToolPackage $package): ToolDownload
                 {
                     return new ToolDownload(
                         $package,
@@ -217,6 +222,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             $result = $this->task(new \App\Tools\Provisioning\CurlToolDownloader($logger), $catalog, logger: $logger)
                 ->execute($this->context(['package' => 'mediainfo']), $reporter)
                 ->log(new ResultHandler($logger));
+            SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
             self::assertTrue($result->isFailure());
             self::assertSame(LogLevel::Notice, $result->getLogLevel());
@@ -248,6 +254,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         };
         $logger = new SpyLogger();
         $result = $this->task($downloader, logger: $logger)->execute($this->context([]), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertSame(LogLevel::Notice, $result->getLogLevel());
@@ -278,11 +285,13 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         };
 
         $allOffline = $this->task($offline)->execute($this->context([]), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($allOffline);
         self::assertTrue($allOffline->isFailure());
         self::assertSame(FailureCause::Internet, $allOffline->getFailureReason());
 
         $offline->local = ToolPackage::MediaInfo;
         $mixed = $this->task($offline)->execute($this->context([]), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($mixed);
         self::assertTrue($mixed->isFailure());
         self::assertNull($mixed->getFailureReason());
     }
@@ -300,6 +309,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
 
         $result = $this->task($this->downloaderFailingWith('nope'))
             ->execute($this->context(['package' => 'mediainfo']), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertContains('failed', $seen);
@@ -326,6 +336,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
 
         $result = $this->task($this->downloaderThatMustNotRun())
             ->execute($this->context([]), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertStringContainsString('MediaInfo comes with this system', $result->getMessage());
@@ -345,6 +356,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
 
         $result = $this->task($this->downloaderThatMustNotRun())
             ->execute($this->context([]), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
     }
@@ -366,6 +378,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
 
         $result = $this->taskWithFixtureArtifact()
             ->execute($this->context(['package' => 'mediainfo']), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertStringContainsString('MediaInfo 9.9.9-fixture is new', $result->getMessage());
@@ -383,6 +396,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         });
         $result = $this->taskWithFixtureArtifact([[0, 0], [0, -1], [0, 100], [1, 100], [1, 100], [0, 100], [50, 100], [100, 100], [101, 100]])
             ->execute($this->context(['package' => ' mediainfo ']), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertSame([
@@ -406,6 +420,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             $events[] = [$status, $percent, $message];
         });
         $result = $this->task($this->downloaderThatMustNotRun())->execute($this->context([]), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertSame([1, 33, 33, 66, 66, 99], array_column($events, 1));
@@ -429,6 +444,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
 
         $result = $this->taskWithFixtureArtifact()
             ->execute($this->context(['package' => 'mediainfo']), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertStringContainsString('MediaInfo 9.9.9-fixture is new', $result->getMessage());
@@ -443,6 +459,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
 
         $result = $this->task($this->downloaderThatMustNotRun())
             ->execute($this->context([]), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
     }
@@ -462,6 +479,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             $clock->advance(6);
         });
         $result = $this->task($downloader, deadline: $deadline)->execute($this->context([]), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isFailure());
         self::assertSame('Stopped after 5 seconds, the time limit per run.', $result->getMessage());
     }
@@ -480,6 +498,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             $logger,
             new ResultHandler($logger),
             deadline: $deadline ?? new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            ocrModels: new \App\Tools\Provisioning\OcrModelInstaller($downloader, new \App\Tools\Provisioning\OcrModelCatalog(), new \App\Tools\Provisioning\OcrModels(new \App\Tools\Provisioning\OcrModelCatalog())),
         );
     }
 
@@ -498,7 +517,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         $catalog = new class ($payload) extends ToolDownloadCatalog {
             public function __construct(private readonly string $payload) {}
 
-            public function for(ToolPackage $package): ToolDownload
+            public function find(ToolPackage $package): ToolDownload
             {
                 return new ToolDownload(
                     package: $package,
@@ -538,6 +557,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             new SpyLogger(),
             new ResultHandler(new SpyLogger()),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            ocrModels: new \App\Tools\Provisioning\OcrModelInstaller($downloader, new \App\Tools\Provisioning\OcrModelCatalog(), new \App\Tools\Provisioning\OcrModels(new \App\Tools\Provisioning\OcrModelCatalog())),
         );
     }
 
@@ -566,9 +586,13 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
      */
     private function markPackageCurrent(ToolPackage $package): void
     {
+        $download = (new ToolDownloadCatalog())->find($package);
+        if ($download === null) {
+            return;
+        }
         $dir = ManagedToolPaths::packageDir($package);
         @mkdir($dir, 0o777, true);
-        foreach ((new ToolDownloadCatalog())->for($package)->executables as $relative) {
+        foreach ($download->executables as $relative) {
             $program = $dir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
             @mkdir(dirname($program), 0o777, true);
             file_put_contents($program, 'stub');
@@ -577,7 +601,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             ManagedToolPaths::markerPath($package),
             (string) json_encode([
                 'package' => $package->value,
-                'version' => (new ToolDownloadCatalog())->for($package)->version,
+                'version' => $download->version,
             ]),
         );
     }

@@ -22,6 +22,7 @@ declare(strict_types=1);
  * @param InstallInstruction|null $instruction What installs the packages that do not run, where this app does not install tools, or null when all run.
  * @param list<string> $emptyPrograms The labels of the programs that are there and empty, as an antivirus leaves one it removed.
  * @param InstallInstruction|null $reinstallInstruction What installs again the packages whose programs are only emptied, or null.
+ * @param list<array<string, mixed>> $ocrRows Tesseract's row and the other subtitle languages' row, which every system shows; see ocrRows().
  */
 
 use App\Core\Process\ToolAvailability;
@@ -46,6 +47,8 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
 /** @var list<string> $emptyPrograms */
 $emptyPrograms = is_array($emptyPrograms ?? null) ? $emptyPrograms : [];
 $reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstruction ? $reinstallInstruction : null;
+/** @var list<array<string, mixed>> $ocrRows */
+$ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
 ?>
 <?php if (!$supported): ?>
     <?php
@@ -202,5 +205,64 @@ $reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstru
 
             </p>
         <?php endif; ?>
+    </div>
+<?php endif; ?>
+<?php if ($ocrRows !== []): ?>
+    <?php /* Tesseract and its language models, apart from the media tools, because Install Everything
+             Missing and the sentence about replacing your own copy speak of the media tools alone. */ ?>
+    <div class="settings-list">
+        <?php foreach ($ocrRows as $ocrRow): ?>
+            <?php
+            // Tesseract's program comes from the system everywhere, so its row says how to install it,
+            // and its button and the other languages' button download language models.
+            $package = Cast::toString($ocrRow['package'] ?? '');
+            $badge = is_array($ocrRow['badge'] ?? null) ? $ocrRow['badge'] : [];
+            [$badgeTone, $badgeIcon, $badgeText, $badgeAttributes] = $badge + [BadgeTone::Info, null, '', []];
+            $ocrInstruction = ($ocrRow['instruction'] ?? null) instanceof InstallInstruction ? $ocrRow['instruction'] : null;
+            $ocrDesc = Cast::toString($ocrRow['desc'] ?? '');
+            $ocrActionable = !empty($ocrRow['actionable'] ?? false);
+            ?>
+            <div class="settings-row" data-tool-package="<?= ViewEscape::escape($package) ?>">
+                <div class="settings-row-key">
+                    <span class="settings-row-heading">
+                        <strong><?= ViewEscape::escape(Cast::toString($ocrRow['label'] ?? '')) ?></strong>
+                        <?php if ($badgeTone instanceof BadgeTone): ?>
+                            <?= Badge::html(Cast::toString($badgeText), $badgeTone, icon: $badgeIcon instanceof Icon ? $badgeIcon : null, attributes: is_array($badgeAttributes) ? array_map(Cast::toString(...), Cast::toStringKeyedArray($badgeAttributes)) : []) ?>
+                        <?php endif; ?>
+                    </span>
+                    <?php if ($ocrDesc !== '' || $ocrInstruction !== null): ?>
+                        <span class="settings-row-desc">
+                            <?= ViewEscape::escape($ocrDesc) ?>
+                            <?php if ($ocrInstruction !== null): ?>
+                                <?= InstallInstructionPresenter::html($ocrInstruction) ?>
+                            <?php endif; ?>
+                        </span>
+                    <?php endif; ?>
+                </div>
+                <div class="settings-row-value settings-row-value--stack managed-tool-actions">
+                    <?php if ($ocrActionable): ?>
+                        <button type="button"
+                                class="btn tool-install-btn"
+                                data-tool-install="<?= ViewEscape::escape($package) ?>"
+                                hx-post="/partials/settings/install-tool"
+                                hx-vals="<?= ViewEscape::jsonAttribute(['package' => $package]) ?>"
+                                hx-target="#managed-tools-status"
+                                hx-swap="outerHTML">
+                            Install
+                        </button>
+                    <?php else: ?>
+                        <span class="settings-row-desc">Up to date.</span>
+                    <?php endif; ?>
+                    <span class="managed-tool-links">
+                        <?php if ($ocrActionable): ?>
+                            <span class="settings-row-desc"><?= ViewEscape::escape(Cast::toString($ocrRow['size'] ?? '')) ?></span>
+                        <?php endif; ?>
+                        <a class="tool-download-link"
+                           href="<?= ViewEscape::escape(Cast::toString($ocrRow['homepageUrl'] ?? '')) ?>"
+                           target="_blank" rel="noopener noreferrer">Project page</a>
+                    </span>
+                </div>
+            </div>
+        <?php endforeach; ?>
     </div>
 <?php endif; ?>

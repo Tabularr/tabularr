@@ -75,7 +75,7 @@ Nothing overrides it.
 
 ### A connection that does not answer
 
-When a connection does not answer five times in a row, the task asks it for nothing more, and its closing line names it. Sonarr, Radarr, Lidarr, and the media servers are not asked at all while Tabularr already knows that they are unavailable. The posters it gives load when a page first shows them.
+When a connection does not answer five times in a row, the task asks it for nothing more, and its closing line names it. Sonarr, Radarr, Lidarr, and the media servers are not asked at all while Tabularr already knows that they are unavailable. The pictures such a connection gives load when a page first shows them.
 
 ### How long it takes
 
@@ -86,6 +86,6 @@ A poster from TMDB took about a fifth of a second and 75 KB, so 1,000 posters ta
 | Moment | The closing line |
 |---|---|
 | The run after a first scan | "60 posters saved." |
-| A run in a library whose posters do not all fit | "Save Posters stopped because the space Tabularr keeps for artwork is full, and only the 1,000 newest titles still get their posters saved then. The posters left load when a page first shows them. 24,900 of 69,600 posters saved." |
+| A run in a library whose posters do not all fit | "Save Posters stopped because the space Tabularr keeps for artwork is full, which then keeps pictures only for the 1,000 newest titles. The rest load when a page first shows them. 24,900 of 69,600 posters saved." |
 | A run for three new titles after the space filled up | "To make room, Tabularr dropped 3 older pictures, which load again when a page shows them. 3 posters saved." |
 | A run a library scan ended | "Paused for a library scan. The next run goes on after the scan. 250 of 1,200 posters saved." |
