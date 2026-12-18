@@ -40,6 +40,13 @@ final class TaskRunSummaryTest extends TestCase
         );
     }
 
+    /** A finder that found one file says "1 match", as Check Files Against Checksums does for one damaged file. */
+    public function testOneMatchIsCountedInTheSingular(): void
+    {
+        self::assertSame('Completed: 21 checked, 1 match of 21.', (new TaskRunSummary(21, 21, 0, 0, 0, matched: 1))->terminalMessage());
+        self::assertSame('Completed: 21 checked, 2 matches of 21.', (new TaskRunSummary(21, 21, 0, 0, 0, matched: 2))->terminalMessage());
+    }
+
     public function testFromProcessStateCopiesCanonicalCounts(): void
     {
         $state = new ProcessState();

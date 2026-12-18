@@ -623,7 +623,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             $parts[] = CountFormatter::format($this->wouldChange) . ' would change';
         }
         if ($this->matched > 0) {
-            $parts[] = CountFormatter::format($this->matched) . ' matches';
+            $parts[] = CountFormatter::withNoun($this->matched, 'match', 'matches');
         }
         if ($this->plainlySkipped() > 0) {
             $reasons = $this->skipReasons();
