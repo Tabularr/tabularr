@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Extraction;
 
+use App\Core\Files\FittedFileName;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -115,14 +116,16 @@ class PictureSubtitleExtractor
 
     /**
      * Copies a VobSub track of a container other than MKV alone into a temp MKV beside its `.idx`
-     * file, writes the `.idx` and `.sub` files from it with mkvextract, and deletes the MKV.
+     * file, named as the `.idx` file is and fitted to the longest file name, writes the `.idx` and
+     * `.sub` files from it with mkvextract, and deletes the MKV.
      *
      * @return Result<null>
      */
     private function vobSubThroughMatroska(TaskRunFile $taskRunFile, SubtitleTrack $track): Result
     {
         $idx = $track->getSubtitleFile()->getRealPath();
-        $mkv = $idx . '.remux.mkv';
+        // The track's own name is fitted to the longest file name, so the MKV's is fitted too.
+        $mkv = dirname($idx) . '/' . FittedFileName::fit('', pathinfo($idx, PATHINFO_FILENAME), '.remux.mkv');
         try {
             $copied = $this->run($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with(
                 '-y',

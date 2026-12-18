@@ -242,9 +242,9 @@ final class WriteReplayGainTagsTest extends TestCase
      */
     public function testATakFileOfTheFirstTakIsSkippedAndOneOfTakTwoIsMeasured(): void
     {
-        $streamInfo = static fn(int $firstByte): string => 'tBaK' . "\x01\x0D\x00\x00" . chr($firstByte) . "\x14\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
-        file_put_contents($this->album . '/04.tak', $streamInfo(0x80) . "\x02\x7D\x02\x00" . str_repeat("\0", 700));
-        file_put_contents($this->album . '/05.tak', $streamInfo(0x82) . "\x07\x0B\x00\x00" . str_repeat("\0", 700));
+        $streamInfo = static fn(string $firstByte): string => 'tBaK' . "\x01\x0D\x00\x00" . $firstByte . "\x14\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+        file_put_contents($this->album . '/04.tak', $streamInfo("\x80") . "\x02\x7D\x02\x00" . str_repeat("\0", 700));
+        file_put_contents($this->album . '/05.tak', $streamInfo("\x82") . "\x07\x0B\x00\x00" . str_repeat("\0", 700));
 
         $old = $this->runTask('04.tak');
 

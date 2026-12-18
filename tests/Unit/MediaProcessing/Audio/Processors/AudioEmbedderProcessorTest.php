@@ -73,7 +73,7 @@ final class AudioEmbedderProcessorTest extends TestCase
 
         $tempPathProvider = self::createStub(OutputTempPathProvider::class);
         $tempPathProvider->method('forSource')->willReturnCallback(function (string $source, ?string $extension = null, ?array $sizedBy = null): Result {
-            $this->sizedBy[] = $sizedBy;
+            $this->sizedBy[] = $sizedBy === null ? null : array_values(array_map(static fn(mixed $path): string => is_string($path) ? $path : '', $sizedBy));
 
             return Result::successWithString($this->tempFile);
         });
