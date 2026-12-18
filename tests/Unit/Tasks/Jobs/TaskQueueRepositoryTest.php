@@ -2054,22 +2054,6 @@ final class TaskQueueRepositoryTest extends TestCase
         };
     }
 
-    /** @return list<string> */
-    private function jobTargetPaths(int $id): array
-    {
-        $raw = $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = ' . $id);
-        $this->assertIsString($raw);
-        $decoded = json_decode($raw, true);
-        $this->assertIsArray($decoded);
-        $paths = [];
-        foreach ($decoded as $path) {
-            $this->assertIsString($path);
-            $paths[] = $path;
-        }
-
-        return $paths;
-    }
-
     // not_before(). The wait a directory webhook puts on its job.
 
     /** Insert a queued job, optionally holding it back until an offset from now. */

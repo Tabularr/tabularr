@@ -42,7 +42,7 @@ enum NewDatabase implements Consequence
                 'mediamanager_auto_tag_rules', 'mediamanager_empty_tag_catalogs', 'mediamanager_entries', 'mediamanager_file_custom_formats', 'mediamanager_files',
                 'mediamanager_owed_paths', 'mediamanager_released_titles', 'mediamanager_tags', 'mediamanager_title_absences', 'mediamanager_titles', 'mediamanager_volumes',
                 'mediaserver_collections', 'mediaserver_entries', 'mediaserver_files', 'mediaserver_labels', 'mediaserver_libraries',
-                'mediaserver_titles', 'mediaserver_volumes', 'owed_work', 'metadataprovider_entries', 'metadataprovider_episode_orders',
+                'mediaserver_titles', 'mediaserver_volumes', 'scan_owed_work_items', 'metadataprovider_entries', 'metadataprovider_episode_orders',
                 'metadataprovider_titles', 'metadataprovider_volumes', 'metadataprovider_releases', 'metadataprovider_trailers', 'metadataprovider_awards', 'metadataprovider_inspirations', 'metadataprovider_links', 'nfo_entries', 'nfo_files', 'nfo_people', 'nfo_titles', 'nfo_volumes', 'media_title_owed_merges', 'people', 'plexmatch_files', 'mediamanager_custom_formats', 'shared_strings',
                 'metadataprovider_keywords', 'metadataprovider_title_keywords', 'metadataprovider_companies', 'metadataprovider_title_companies',
                 'metadataprovider_ratings', 'metadataprovider_title_ratings', 'metadataprovider_lists', 'metadataprovider_title_lists',
@@ -60,7 +60,7 @@ enum NewDatabase implements Consequence
             ],
             self::Access => ['api_tokens', 'users'],
             self::History => [
-                'job_preset_snapshots', 'job_settings', 'jobs', 'scan_folders_owed', 'media_file_checksums', 'media_file_events', 'media_file_snapshots', 'mediaserver_field_locks', 'mediaserver_order_changes', 'staged_output_rejections',
+                'job_preset_snapshots', 'job_settings', 'jobs', 'scan_owed_folders', 'scan_owed_sequences', 'media_file_checksums', 'media_file_events', 'media_file_snapshots', 'mediaserver_field_locks', 'mediaserver_order_changes', 'staged_output_rejections',
                 'staged_outputs', 'task_processed_files', 'task_track_reverts',
             ],
             self::Trash => ['media_file_trash_entries', 'media_owed_trash_records', 'task_trash_copies'],

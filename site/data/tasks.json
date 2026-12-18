@@ -14554,6 +14554,14 @@
             },
             "options": [
                 {
+                    "key": "only_connection",
+                    "label": "Only Connection",
+                    "type": "text",
+                    "description": "Only the recent changes of this connection are read, named by its connection key. Empty reads every connection.",
+                    "default": "",
+                    "in_picker": false
+                },
+                {
                     "key": "run_time_limit_seconds",
                     "label": "Time Limit Per Run",
                     "type": "number",

@@ -156,7 +156,7 @@ final class ScanOwedMergeRepositoryTest extends TestCase
     public function testQueryAndDeleteFailuresRemainDatabaseFailures(): void
     {
         $repository = $this->repository();
-        self::assertTrue($this->db->exec('DROP TABLE owed_work'));
+        self::assertTrue($this->db->exec('DROP TABLE scan_owed_work_items'));
 
         self::assertTrue($repository->findAbandoned(99)->isDatabaseFailure());
         self::assertTrue($repository->settle([], 2)->isDatabaseFailure());

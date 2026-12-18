@@ -21,7 +21,7 @@ final class NamesBeforeTableFamilies
     {
         // The merge debts had a table of their own until V348OwedWork moved them into the owed
         // work ledger, so an older database holds that table and none of the ledger's.
-        foreach (['DROP TABLE IF EXISTS scan_folders_owed', 'DROP TABLE IF EXISTS owed_work', 'DROP TABLE IF EXISTS owed_sequences',
+        foreach (['DROP TABLE IF EXISTS scan_owed_folders', 'DROP TABLE IF EXISTS scan_owed_work_items', 'DROP TABLE IF EXISTS scan_owed_sequences',
             'CREATE TABLE IF NOT EXISTS scan_owed_merges (job_id INTEGER PRIMARY KEY, owed_at TEXT NOT NULL)'] as $statement) {
             Assert::assertTrue($db->exec($statement), $statement);
         }

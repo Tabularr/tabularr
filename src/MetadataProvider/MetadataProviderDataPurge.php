@@ -45,7 +45,7 @@ final readonly class MetadataProviderDataPurge implements ConnectionDataPurge
         'DELETE FROM "runtime"."metadataprovider_match_attempts" WHERE connection_id = :connection_id',
         'DELETE FROM "runtime"."metadataprovider_conversion_absences" WHERE connection_id = :connection_id',
         // The titles the connection owes an answer, in the owed work ledger, whose source is the connection.
-        "DELETE FROM \"main\".\"owed_work\" WHERE reason = 'provider-fetch' AND source = CAST(:connection_id AS TEXT)",
+        "DELETE FROM \"main\".\"scan_owed_work_items\" WHERE reason = 'provider-fetch' AND source = CAST(:connection_id AS TEXT)",
         // A login token names its provider and no connection, so every token of the provider goes.
         'DELETE FROM "runtime"."metadataprovider_tokens" WHERE service = (SELECT type FROM "main"."connections" WHERE id = :connection_id)',
         // The matcher calibration's record of the provider's answers names no connection either, so it goes the same way.

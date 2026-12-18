@@ -54,7 +54,7 @@ class ScanOwedMergeRepository
     public function record(int $jobId): Result
     {
         return $this->ledger->write(fn(int $seq): Result => $this->sqliteStatementRunner->execute(
-            'INSERT INTO owed_work (reason, source, subject_id, subject_path, written_at, written_seq) VALUES (:reason, \'\', :job_id, \'\', :owed_at, :seq)
+            'INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, written_at, written_seq) VALUES (:reason, \'\', :job_id, \'\', :owed_at, :seq)
              ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET written_at = excluded.written_at, written_seq = excluded.written_seq',
             [
                 ':reason'  => [OwedWorkLedger::CANONICAL_MERGE, SQLITE3_TEXT],
@@ -77,7 +77,7 @@ class ScanOwedMergeRepository
     public function findAbandoned(int $exceptJobId): Result
     {
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
-            "SELECT d.subject_id AS job_id, d.written_seq FROM owed_work d
+            "SELECT d.subject_id AS job_id, d.written_seq FROM scan_owed_work_items d
              WHERE d.reason = :reason AND (d.subject_id <> :except_job_id OR d.subject_id = 0)
                AND NOT EXISTS (
                    SELECT 1 FROM jobs j
@@ -114,7 +114,7 @@ class ScanOwedMergeRepository
         $settled = 0;
         foreach (($ownJobId === null ? [] : [max(0, $ownJobId) => null]) + $abandoned as $jobId => $writtenSeq) {
             $result = $this->sqliteStatementRunner->execute(
-                'DELETE FROM owed_work WHERE reason = :reason AND subject_id = :job_id AND (:written_seq IS NULL OR written_seq = :written_seq)',
+                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND subject_id = :job_id AND (:written_seq IS NULL OR written_seq = :written_seq)',
                 [':reason' => [OwedWorkLedger::CANONICAL_MERGE, SQLITE3_TEXT], ':job_id' => [$jobId, SQLITE3_INTEGER], ':written_seq' => [$writtenSeq, $writtenSeq === null ? SQLITE3_NULL : SQLITE3_INTEGER]],
                 'settle',
                 LogCategory::forClass(self::CATEGORY),

@@ -35,7 +35,7 @@ final class V348OwedWorkTest extends TestCase
         $this->ddl = new SchemaDdlOperations($main, self::createStub(LoggerInterface::class));
         (new CurrentSchema($main, $this->ddl))->create();
         // The database as version 347 left it.
-        foreach (['scan_folders_owed', 'owed_work', 'owed_sequences'] as $table) {
+        foreach (['scan_owed_folders', 'scan_owed_work_items', 'scan_owed_sequences'] as $table) {
             self::assertTrue($this->db->exec('DROP TABLE ' . $table));
         }
         self::assertTrue($this->db->exec('CREATE TABLE scan_owed_merges (job_id INTEGER PRIMARY KEY, owed_at TEXT NOT NULL)'));
@@ -69,7 +69,7 @@ final class V348OwedWorkTest extends TestCase
             [2, '/media/Series/A/E01.mkv', 'sonarr'],
             [3, '/media/Series/B', 'manual'],
             [4, '/media/Series/C', 'manual'],
-        ], $this->rows('SELECT job_id, folder, source FROM scan_folders_owed ORDER BY job_id, id'));
+        ], $this->rows('SELECT job_id, folder, source FROM scan_owed_folders ORDER BY job_id, id'));
         foreach ([1, 2, 3, 4] as $moved) {
             self::assertSame('[]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = ' . $moved));
             self::assertTrue(Json::decodeArrayOrEmpty(Cast::toString($this->db->querySingle('SELECT options_json FROM jobs WHERE id = ' . $moved)))['owed_folders'] ?? false);
@@ -78,8 +78,8 @@ final class V348OwedWorkTest extends TestCase
             self::assertNotSame('[]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = ' . $kept), 'Job #' . $kept . ' keeps its folders.');
             self::assertNull($this->db->querySingle("SELECT json_extract(options_json, '$.owed_folders') FROM jobs WHERE id = " . $kept));
         }
-        self::assertSame(1, $this->db->querySingle("SELECT value FROM owed_sequences WHERE name = 'scan_folders_owed'"));
-        self::assertSame(1, $this->db->querySingle('SELECT MAX(written_seq) FROM scan_folders_owed'));
+        self::assertSame(1, $this->db->querySingle("SELECT value FROM scan_owed_sequences WHERE name = 'scan_owed_folders'"));
+        self::assertSame(1, $this->db->querySingle('SELECT MAX(written_seq) FROM scan_owed_folders'));
     }
 
     public function testEveryMergeDebtBecomesARowOfTheLedger(): void
@@ -91,7 +91,7 @@ final class V348OwedWorkTest extends TestCase
         self::assertSame([
             ['canonical-merge', 0, '2026-12-01 10:00:00', 1],
             ['canonical-merge', 42, '2026-12-02 11:00:00', 1],
-        ], $this->rows('SELECT reason, subject_id, written_at, written_seq FROM owed_work ORDER BY subject_id'));
+        ], $this->rows('SELECT reason, subject_id, written_at, written_seq FROM scan_owed_work_items ORDER BY subject_id'));
         self::assertNull($this->db->querySingle("SELECT 1 FROM sqlite_master WHERE name = 'scan_owed_merges'"));
     }
 
@@ -104,7 +104,7 @@ final class V348OwedWorkTest extends TestCase
 
         self::assertTrue($step->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class))->isSuccess());
 
-        self::assertSame([[1, '/media/Movies/One']], $this->rows('SELECT job_id, folder FROM scan_folders_owed'));
+        self::assertSame([[1, '/media/Movies/One']], $this->rows('SELECT job_id, folder FROM scan_owed_folders'));
         self::assertSame('[]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 1'));
     }
 

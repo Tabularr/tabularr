@@ -15,7 +15,7 @@ use App\Core\Models\Result;
 
 /**
  * v347 to v348: the folders waiting scans owe move out of the queued scan jobs into
- * `scan_folders_owed`, and the merge debts of `scan_owed_merges` into the ledger `owed_work`.
+ * `scan_owed_folders`, and the merge debts of `scan_owed_merges` into the ledger `scan_owed_work_items`.
  *
  * A queued scan that another launch could join held its folders in `target_paths_json`, and a
  * running scan took the folders it walked out of that list. Each such job now holds none: every
@@ -25,7 +25,7 @@ use App\Core\Models\Result;
  * and a scan of every library. A job is a scan when its options record `scan_gates`, which every
  * launch of a scan writes.
  *
- * Each row of `scan_owed_merges` becomes an `owed_work` row of the reason `canonical-merge` whose
+ * Each row of `scan_owed_merges` becomes an `scan_owed_work_items` row of the reason `canonical-merge` whose
  * subject is the job, and the old table goes. RuntimeSteps\R121OwedWorkFromRuntime moves the owed
  * rows of runtime.db once the main schema is current.
  */
@@ -61,10 +61,10 @@ final class V348OwedWork implements MigrationStep
                    AND retry_of_job_id IS NULL AND real_run_of_job_id IS NULL
                    AND COALESCE(plan_json, '') IN ('', '[]', '{}')
                    AND json_valid(target_paths_json) AND json_array_length(target_paths_json) > 0",
-            "UPDATE owed_sequences SET value = value + 1 WHERE name = 'scan_folders_owed'",
-            "INSERT OR IGNORE INTO scan_folders_owed (job_id, folder, source, written_seq, written_at)
+            "UPDATE scan_owed_sequences SET value = value + 1 WHERE name = 'scan_owed_folders'",
+            "INSERT OR IGNORE INTO scan_owed_folders (job_id, folder, source, written_seq, written_at)
                 SELECT j.id, p.value, CASE WHEN COALESCE(j.trigger_source, '') = '' THEN 'manual' ELSE j.trigger_source END,
-                       (SELECT value FROM owed_sequences WHERE name = 'scan_folders_owed'), COALESCE(j.updated_at, j.queued_at, CURRENT_TIMESTAMP)
+                       (SELECT value FROM scan_owed_sequences WHERE name = 'scan_owed_folders'), COALESCE(j.updated_at, j.queued_at, CURRENT_TIMESTAMP)
                   FROM jobs j, json_each(j.target_paths_json) p
                  WHERE j.id IN (SELECT id FROM v348_owed_jobs) AND p.type = 'text' AND p.value <> ''",
             "UPDATE jobs SET target_paths_json = '[]', options_json = json_set(options_json, '$.owed_folders', json('true'))
@@ -72,9 +72,9 @@ final class V348OwedWork implements MigrationStep
             'DROP TABLE v348_owed_jobs',
         ];
         if ($db->querySingle("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'scan_owed_merges'") !== null) {
-            $statements[] = "UPDATE owed_sequences SET value = value + 1 WHERE name = 'owed_work'";
-            $statements[] = "INSERT OR IGNORE INTO owed_work (reason, source, subject_id, subject_path, written_at, written_seq)
-                SELECT 'canonical-merge', '', job_id, '', owed_at, (SELECT value FROM owed_sequences WHERE name = 'owed_work') FROM scan_owed_merges";
+            $statements[] = "UPDATE scan_owed_sequences SET value = value + 1 WHERE name = 'scan_owed_work_items'";
+            $statements[] = "INSERT OR IGNORE INTO scan_owed_work_items (reason, source, subject_id, subject_path, written_at, written_seq)
+                SELECT 'canonical-merge', '', job_id, '', owed_at, (SELECT value FROM scan_owed_sequences WHERE name = 'scan_owed_work_items') FROM scan_owed_merges";
             $statements[] = 'DROP TABLE scan_owed_merges';
         }
         foreach ($statements as $sql) {

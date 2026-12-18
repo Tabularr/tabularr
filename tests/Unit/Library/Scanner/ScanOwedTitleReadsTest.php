@@ -87,7 +87,7 @@ final class ScanOwedTitleReadsTest extends TestCase
         $this->owed->settle($take);
 
         self::assertSame(1, $this->rows());
-        self::assertSame('/m/Music/Flume/Palaces', $this->db->querySingle('SELECT subject_path FROM owed_work'));
+        self::assertSame('/m/Music/Flume/Palaces', $this->db->querySingle('SELECT subject_path FROM scan_owed_work_items'));
     }
 
     public function testATitleOwedForFilesOfTwoCategoriesIsReadByEverySource(): void
@@ -111,6 +111,6 @@ final class ScanOwedTitleReadsTest extends TestCase
 
     private function rows(): int
     {
-        return RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM owed_work'));
+        return RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM scan_owed_work_items'));
     }
 }

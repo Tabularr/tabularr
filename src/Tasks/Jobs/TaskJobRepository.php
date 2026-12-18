@@ -57,13 +57,13 @@ class TaskJobRepository
     public const string OPTIONS_COLUMN = "CASE WHEN json_valid(options_json) THEN json_remove(options_json, '$." . TaskJob::WATCHED_FILES_OPTION . "') ELSE options_json END AS options_json";
 
     /**
-     * The job's target paths, which for a queued scan whose folders wait in `scan_folders_owed` are
+     * The job's target paths, which for a queued scan whose folders wait in `scan_owed_folders` are
      * those folders, in the order they were asked for. Such a job holds none of its own until its
      * worker takes them, see {@see ScanFoldersOwedRepository::takeForRun()}, and every reader of a
      * job sees what it will scan.
      */
-    public const string TARGET_PATHS_COLUMN = "CASE WHEN target_paths_json = '[]' AND EXISTS (SELECT 1 FROM scan_folders_owed o WHERE o.job_id = jobs.id)"
-        . ' THEN (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_folders_owed o WHERE o.job_id = jobs.id ORDER BY o.id))'
+    public const string TARGET_PATHS_COLUMN = "CASE WHEN target_paths_json = '[]' AND EXISTS (SELECT 1 FROM scan_owed_folders o WHERE o.job_id = jobs.id)"
+        . ' THEN (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_owed_folders o WHERE o.job_id = jobs.id ORDER BY o.id))'
         . ' ELSE target_paths_json END AS target_paths_json';
 
     /** Every stored column used to build a TaskJob, with the target paths as {@see TARGET_PATHS_COLUMN} and the options as {@see OPTIONS_COLUMN} read them. */

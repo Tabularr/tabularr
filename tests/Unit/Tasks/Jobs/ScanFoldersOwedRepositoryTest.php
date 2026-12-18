@@ -146,12 +146,12 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
     public function testAFolderTheWaitingScanHoldsIsWrittenAgainOnce(): void
     {
         $this->waitingScan(91, ['/media/Movies/One']);
-        $before = Cast::toInt($this->db->querySingle('SELECT written_seq FROM scan_folders_owed WHERE job_id = 91'));
+        $before = Cast::toInt($this->db->querySingle('SELECT written_seq FROM scan_owed_folders WHERE job_id = 91'));
 
         self::assertSame(91, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Movies/One'])));
 
         self::assertSame(['/media/Movies/One'], $this->foldersOf(91));
-        self::assertGreaterThan($before, Cast::toInt($this->db->querySingle('SELECT written_seq FROM scan_folders_owed WHERE job_id = 91')));
+        self::assertGreaterThan($before, Cast::toInt($this->db->querySingle('SELECT written_seq FROM scan_owed_folders WHERE job_id = 91')));
     }
 
     /** A folder that differs only in case is another folder on Linux, so its change joins the waiting scan. */
@@ -278,7 +278,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertSame(0, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Series/B'])));
         self::assertSame(62, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Series/A/Season 01'])), 'A folder its scope covers adds nothing to it.');
         self::assertSame('["/media/Series/A"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 62'));
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_folders_owed'));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_owed_folders'));
     }
 
     /** A folder whose name is not UTF-8 costs a waiting scan no folder, its own included. */
@@ -309,7 +309,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
             $taken = self::assertSucceeded($owed->takeWalked($read, ['C:/TV/show'], 9));
             self::assertSame($identities === $one ? ['C:/TV/Show'] : ['C:/TV/show'], $taken->folders);
             $this->db->exec('DELETE FROM jobs');
-            $this->db->exec('DELETE FROM scan_folders_owed');
+            $this->db->exec('DELETE FROM scan_owed_folders');
         }
     }
 
@@ -501,7 +501,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertSame(1, self::assertSucceeded($this->owed->takeForRun(113)));
 
         self::assertSame('["/media/Movies"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 113'));
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_folders_owed'));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_owed_folders'));
         self::assertFalse($this->job(113)->holdsOwedFolders());
         self::assertSame(['watch' => 1], $this->job(113)->scanRequests(), 'The run still says who asked for it.');
         self::assertNull(self::assertSucceeded($this->owed->takeForRun(113)), 'A run with folders of its own keeps them.');
@@ -511,7 +511,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
     public function testAWaitingScanWithNoFolderLeftHasNothingToRun(): void
     {
         $this->waitingScan(114, ['/media/Movies/One']);
-        $this->db->exec('DELETE FROM scan_folders_owed');
+        $this->db->exec('DELETE FROM scan_owed_folders');
 
         self::assertSame(0, self::assertSucceeded($this->owed->takeForRun(114)));
     }
@@ -525,7 +525,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertFalse(self::assertSucceeded($this->owed->holdFoldersOf(115, 'watch')));
 
         self::assertSame('["/media/Movies/One"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 115'));
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_folders_owed'));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_owed_folders'));
     }
 
     /** A waiting scan that was canceled keeps its folders in its own record, and its rows are forgotten at the next join. */
@@ -536,7 +536,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
 
         self::assertSame(0, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Series/Three'])));
 
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_folders_owed'));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_owed_folders'));
         self::assertSame('["/media/Movies/One","/media/Movies/Two"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 116'));
     }
 

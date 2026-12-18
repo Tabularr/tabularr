@@ -1311,10 +1311,10 @@ final class SettingsBundleServiceTest extends TestCase
     public function testAnImportThatMovesASettingTheMergeFollowsOwesAMerge(): void
     {
         $owed = function (string $key, string $value): int {
-            $this->db->exec("DELETE FROM owed_work WHERE reason = 'canonical-merge'");
+            $this->db->exec("DELETE FROM scan_owed_work_items WHERE reason = 'canonical-merge'");
             $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'settings' => [['key' => $key, 'value' => $value]]]);
 
-            return (int) $this->db->querySingle("SELECT COUNT(*) FROM owed_work WHERE reason = 'canonical-merge'");
+            return (int) $this->db->querySingle("SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = 'canonical-merge'");
         };
 
         self::assertSame(0, $owed('ui.show_advanced_settings', '1'));

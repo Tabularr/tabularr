@@ -88,7 +88,7 @@ class MetadataProviderOwedFetchRepository
         $kinds = SqlFragment::inList('t.kind', [MediaKind::Movie->titleKind(), MediaKind::Series->titleKind()], new SqlPlaceholderAllocator());
 
         return $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
-            'INSERT INTO owed_work (reason, source, subject_id, subject_path, written_at, written_seq)
+            'INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, written_at, written_seq)
              SELECT :reason, :source, t.id, \'\', :owed_at, :seq FROM media_titles t
               WHERE ' . $kinds->sql . '
                 AND NOT EXISTS (SELECT 1 FROM metadataprovider_titles m WHERE m.media_title_id = t.id AND m.connection_id = :connection_id)
@@ -144,7 +144,7 @@ class MetadataProviderOwedFetchRepository
                     }
                     $written = $this->runner->execute(
                         /* sql-identifier: the VALUES list is placeholders built above */
-                        'INSERT INTO owed_work (reason, source, subject_id, subject_path, detail, written_at, written_seq) VALUES '
+                        'INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq) VALUES '
                         . implode(', ', $values) . ' ON CONFLICT(reason, source, subject_id, subject_path) ' . $onConflict,
                         $bindings,
                         'owe metadata provider fetches',
@@ -171,7 +171,7 @@ class MetadataProviderOwedFetchRepository
     {
         $rows = $this->runner->fetchAll(
             /* bulk-read-allow: two ints per owed title, at most one per movie and series title, 47,000 on the reference library */
-            'SELECT subject_id, detail FROM owed_work
+            'SELECT subject_id, detail FROM scan_owed_work_items
               WHERE reason = :reason AND source = :source AND (due_at IS NULL OR ' . DueTime::condition('due_at', ':now', self::longestWaitSeconds())->sql . ')
               ORDER BY written_at, subject_id',
             [':reason' => [OwedWorkLedger::PROVIDER_FETCH, SQLITE3_TEXT], ':source' => [(string) $connectionId, SQLITE3_TEXT], ':now' => [$now ?? DbClock::now(), SQLITE3_TEXT]],
@@ -204,7 +204,7 @@ class MetadataProviderOwedFetchRepository
             $in = SqlFragment::inList('subject_id', $chunk, new SqlPlaceholderAllocator());
             $bindings = [':reason' => [OwedWorkLedger::PROVIDER_FETCH, SQLITE3_TEXT], ':source' => [(string) $connectionId, SQLITE3_TEXT], ...$in->bindings];
             $counted = $this->runner->execute(
-                'UPDATE owed_work
+                'UPDATE scan_owed_work_items
                     SET attempts = attempts + 1,
                         due_at = datetime(:now, (:retry_hours << (2 * min(attempts, 8))) || :hours)
                   WHERE reason = :reason AND source = :source AND ' . $in->sql,
@@ -216,7 +216,7 @@ class MetadataProviderOwedFetchRepository
                 return $counted;
             }
             $deleted = $this->runner->execute(
-                'DELETE FROM owed_work
+                'DELETE FROM scan_owed_work_items
                   WHERE reason = :reason AND source = :source AND attempts >= :limit AND ' . $in->sql,
                 [...$bindings, ':limit' => [SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT, SQLITE3_INTEGER]],
                 'settle repeatedly failed metadata provider fetches',
@@ -246,7 +246,7 @@ class MetadataProviderOwedFetchRepository
         foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
             $in = SqlFragment::inList('subject_id', $chunk, new SqlPlaceholderAllocator());
             $moved = $this->runner->execute(
-                'UPDATE owed_work SET written_at = :now WHERE reason = :reason AND source = :source AND ' . $in->sql,
+                'UPDATE scan_owed_work_items SET written_at = :now WHERE reason = :reason AND source = :source AND ' . $in->sql,
                 [':reason' => [OwedWorkLedger::PROVIDER_FETCH, SQLITE3_TEXT], ':source' => [(string) $connectionId, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ...$in->bindings],
                 'requeue metadata provider fetches',
                 LogCategory::forClass(self::class),
@@ -271,7 +271,7 @@ class MetadataProviderOwedFetchRepository
         foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
             $in = SqlFragment::inList('subject_id', $chunk, new SqlPlaceholderAllocator());
             $deleted = $this->runner->execute(
-                'DELETE FROM owed_work WHERE reason = :reason AND source = :source AND ' . $in->sql,
+                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND source = :source AND ' . $in->sql,
                 [':reason' => [OwedWorkLedger::PROVIDER_FETCH, SQLITE3_TEXT], ':source' => [(string) $connectionId, SQLITE3_TEXT], ...$in->bindings],
                 'settle metadata provider fetches',
                 LogCategory::forClass(self::class),
@@ -294,7 +294,7 @@ class MetadataProviderOwedFetchRepository
     public function purgeConnection(int $connectionId): Result
     {
         $deleted = $this->runner->execute(
-            'DELETE FROM owed_work WHERE reason = :reason AND source = :source',
+            'DELETE FROM scan_owed_work_items WHERE reason = :reason AND source = :source',
             [':reason' => [OwedWorkLedger::PROVIDER_FETCH, SQLITE3_TEXT], ':source' => [(string) $connectionId, SQLITE3_TEXT]],
             'purge a connection\'s owed metadata provider fetches',
             LogCategory::forClass(self::class),

@@ -42,14 +42,14 @@ final class OwedRecentChangesReadsTest extends TestCase
     public function testOneDebtIsStartedOnceAndAReadSettlesIt(): void
     {
         self::assertTrue($this->owed->owe(['plex_main', 'plex_main', 'emby_main'], '2026-12-18 01:00:00')->isSuccess());
-        self::assertSame(2, $this->db->querySingle("SELECT COUNT(*) FROM owed_work WHERE reason = 'recent-changes-read'"));
+        self::assertSame(2, $this->db->querySingle("SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = 'recent-changes-read'"));
 
         self::assertTrue($this->owed->start('plex_main', '2026-12-18 01:05:00')->getValue());
         self::assertFalse($this->owed->start('plex_main', '2026-12-18 01:10:00')->getValue(), 'A started read is not started again.');
         self::assertFalse($this->owed->start('jellyfin_main')->getValue(), 'A connection owed nothing has nothing to start.');
 
         self::assertTrue($this->owed->settle('plex_main')->isSuccess());
-        self::assertSame('emby_main', $this->db->querySingle("SELECT group_concat(source) FROM owed_work WHERE reason = 'recent-changes-read'"));
+        self::assertSame('emby_main', $this->db->querySingle("SELECT group_concat(source) FROM scan_owed_work_items WHERE reason = 'recent-changes-read'"));
     }
 
     public function testAReadThatFailsAgainOwesItAnewAndAGivenBackStartCanStartAgain(): void
@@ -58,7 +58,7 @@ final class OwedRecentChangesReadsTest extends TestCase
         self::assertTrue($this->owed->start('plex_main')->getValue());
 
         self::assertTrue($this->owed->owe(['plex_main'], '2026-12-18 01:20:00')->isSuccess());
-        self::assertSame('2026-12-18 01:20:00', $this->db->querySingle("SELECT written_at FROM owed_work WHERE source = 'plex_main'"));
+        self::assertSame('2026-12-18 01:20:00', $this->db->querySingle("SELECT written_at FROM scan_owed_work_items WHERE source = 'plex_main'"));
         self::assertTrue($this->owed->start('plex_main')->getValue(), 'A read owed anew can be started again.');
 
         self::assertTrue($this->owed->unstart('plex_main')->isSuccess());

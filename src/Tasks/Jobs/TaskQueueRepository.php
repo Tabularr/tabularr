@@ -1870,9 +1870,9 @@ class TaskQueueRepository
             : $stored . ' = ' . $param;
 
         return [
-            // A queued scan whose folders wait in scan_folders_owed names them there.
+            // A queued scan whose folders wait in scan_owed_folders names them there.
             'EXISTS (SELECT 1 FROM (SELECT value FROM json_each(jobs.target_paths_json)'
-                . ' UNION ALL SELECT folder AS value FROM scan_folders_owed WHERE job_id = jobs.id) t WHERE ' . $match . ')',
+                . ' UNION ALL SELECT folder AS value FROM scan_owed_folders WHERE job_id = jobs.id) t WHERE ' . $match . ')',
             [$param => [$key, SQLITE3_TEXT]],
         ];
     }

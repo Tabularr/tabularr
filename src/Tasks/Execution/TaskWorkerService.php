@@ -329,7 +329,7 @@ class TaskWorkerService
                 return Result::noOp('Task run #' . $jobId . ' was no longer waiting for a worker when its worker started.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
             }
             $claimed = true;
-            // A waiting scan whose folders wait in scan_folders_owed takes them now, so its record
+            // A waiting scan whose folders wait in scan_owed_folders takes them now, so its record
             // names what it scans and later launches queue a scan of their own. One whose folders
             // a running scan walked meanwhile has none left and ends.
             // A failed read leaves the run on the folders its row showed when it was read above.

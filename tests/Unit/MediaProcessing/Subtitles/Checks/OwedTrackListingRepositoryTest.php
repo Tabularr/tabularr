@@ -44,7 +44,7 @@ final class OwedTrackListingRepositoryTest extends TestCase
         self::assertTrue($this->owed->owe([1, 2, 3, 1])->isSuccess());
         self::assertTrue($this->owed->owe([2])->isSuccess());
 
-        self::assertSame(2, $this->db->querySingle("SELECT COUNT(*) FROM owed_work WHERE reason = 'subtitle-track-listing'"));
+        self::assertSame(2, $this->db->querySingle("SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = 'subtitle-track-listing'"));
     }
 
     /** Taking some videos leaves the others owed, and a taken video is not taken again. */
@@ -57,7 +57,7 @@ final class OwedTrackListingRepositoryTest extends TestCase
         $all = $this->owed->take()->getValue();
         sort($all);
         self::assertSame([1, 4], $all);
-        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM owed_work WHERE reason = 'subtitle-track-listing'"));
+        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = 'subtitle-track-listing'"));
     }
 
     /** A video that is gone since it was owed is dropped, not taken. */
@@ -67,6 +67,6 @@ final class OwedTrackListingRepositoryTest extends TestCase
         $this->db->exec("UPDATE media_files SET deleted_at = '2026-11-29 11:00:00' WHERE id = 4");
 
         self::assertSame([1], $this->owed->take()->getValue());
-        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM owed_work WHERE reason = 'subtitle-track-listing'"));
+        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = 'subtitle-track-listing'"));
     }
 }

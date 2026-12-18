@@ -28,19 +28,19 @@ final class OwedProviderFetchesView
             "CREATE TEMP VIEW owed_provider_fetches AS
              SELECT CAST(source AS INTEGER) AS connection_id, subject_id AS media_title_id, written_at AS owed_at,
                     attempts AS failures, due_at AS next_try_at, CASE WHEN detail = 'credits' THEN 1 ELSE 0 END AS credits
-               FROM main.owed_work WHERE reason = {$reason}",
+               FROM main.scan_owed_work_items WHERE reason = {$reason}",
             "CREATE TEMP TRIGGER owed_provider_fetches_insert INSTEAD OF INSERT ON owed_provider_fetches BEGIN
-                 INSERT OR IGNORE INTO main.owed_work (reason, source, subject_id, subject_path, detail, attempts, due_at, written_at, written_seq)
+                 INSERT OR IGNORE INTO main.scan_owed_work_items (reason, source, subject_id, subject_path, detail, attempts, due_at, written_at, written_seq)
                  VALUES ({$reason}, CAST(NEW.connection_id AS TEXT), NEW.media_title_id, '', CASE WHEN NEW.credits = 1 THEN 'credits' END,
                          COALESCE(NEW.failures, 0), NEW.next_try_at, NEW.owed_at, 0);
              END",
             "CREATE TEMP TRIGGER owed_provider_fetches_update INSTEAD OF UPDATE ON owed_provider_fetches BEGIN
-                 UPDATE main.owed_work SET attempts = NEW.failures, due_at = NEW.next_try_at, written_at = NEW.owed_at,
+                 UPDATE main.scan_owed_work_items SET attempts = NEW.failures, due_at = NEW.next_try_at, written_at = NEW.owed_at,
                         detail = CASE WHEN NEW.credits = 1 THEN 'credits' END
                   WHERE {$match};
              END",
             "CREATE TEMP TRIGGER owed_provider_fetches_delete INSTEAD OF DELETE ON owed_provider_fetches BEGIN
-                 DELETE FROM main.owed_work WHERE {$match};
+                 DELETE FROM main.scan_owed_work_items WHERE {$match};
              END",
         ];
         foreach ($statements as $sql) {

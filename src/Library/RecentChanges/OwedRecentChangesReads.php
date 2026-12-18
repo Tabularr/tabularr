@@ -61,7 +61,7 @@ class OwedRecentChangesReads
         return $this->ledger->write(function (int $seq) use ($connectionKeys, $now): Result {
             foreach (array_values(array_unique($connectionKeys)) as $key) {
                 $written = $this->runner->execute(
-                    "INSERT INTO owed_work (reason, source, subject_id, subject_path, written_at, written_seq)
+                    "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, written_at, written_seq)
                      VALUES (:reason, :source, 0, '', :now, :seq)
                      ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET due_at = NULL, written_at = excluded.written_at, written_seq = excluded.written_seq",
                     [
@@ -91,7 +91,7 @@ class OwedRecentChangesReads
     public function settle(string $connectionKey): Result
     {
         $deleted = $this->runner->execute(
-            'DELETE FROM owed_work WHERE reason = :reason AND source = :source',
+            'DELETE FROM scan_owed_work_items WHERE reason = :reason AND source = :source',
             [':reason' => [OwedWorkLedger::RECENT_CHANGES_READ, SQLITE3_TEXT], ':source' => [$connectionKey, SQLITE3_TEXT]],
             'settle a read of recent changes',
             self::category(),
@@ -114,7 +114,7 @@ class OwedRecentChangesReads
     public function start(string $connectionKey, ?string $now = null): Result
     {
         $started = $this->runner->executeReturning(
-            'UPDATE owed_work SET due_at = :now WHERE reason = :reason AND source = :source AND due_at IS NULL RETURNING source',
+            'UPDATE scan_owed_work_items SET due_at = :now WHERE reason = :reason AND source = :source AND due_at IS NULL RETURNING source',
             [
                 ':reason' => [OwedWorkLedger::RECENT_CHANGES_READ, SQLITE3_TEXT],
                 ':source' => [$connectionKey, SQLITE3_TEXT],
@@ -139,7 +139,7 @@ class OwedRecentChangesReads
     public function unstart(string $connectionKey): Result
     {
         $updated = $this->runner->execute(
-            'UPDATE owed_work SET due_at = NULL WHERE reason = :reason AND source = :source',
+            'UPDATE scan_owed_work_items SET due_at = NULL WHERE reason = :reason AND source = :source',
             [':reason' => [OwedWorkLedger::RECENT_CHANGES_READ, SQLITE3_TEXT], ':source' => [$connectionKey, SQLITE3_TEXT]],
             'give back an owed read of recent changes',
             self::category(),

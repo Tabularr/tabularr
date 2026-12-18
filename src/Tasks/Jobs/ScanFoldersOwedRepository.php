@@ -32,7 +32,7 @@ use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Execution\TaskRegistry;
 
 /**
- * The folders a scan owes, `scan_folders_owed`, which every source of a scan appends to and the
+ * The folders a scan owes, `scan_owed_folders`, which every source of a scan appends to and the
  * running scan drains.
  *
  * A scan launch that has to wait adds its folders to the queued scan of the same kind, so a burst
@@ -62,8 +62,8 @@ class ScanFoldersOwedRepository
     /** How often a step that compares spellings asks the disk again about rows written while it asked. */
     private const int SPELLING_ATTEMPTS = 3;
 
-    /** The name of the table's sequence in `owed_sequences`. */
-    private const string SEQUENCE = 'scan_folders_owed';
+    /** The name of the table's sequence in `scan_owed_sequences`. */
+    private const string SEQUENCE = 'scan_owed_folders';
 
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $runner;
@@ -230,7 +230,7 @@ class ScanFoldersOwedRepository
     public function takeForRun(int $jobId): Result
     {
         $rows = $this->runner->fetchAll(
-            'SELECT folder FROM scan_folders_owed WHERE job_id = :id ORDER BY id',
+            'SELECT folder FROM scan_owed_folders WHERE job_id = :id ORDER BY id',
             [':id' => [$jobId, SQLITE3_INTEGER]],
             'takeForRun(read)',
             LogCategory::forClass(self::class),
@@ -268,7 +268,7 @@ class ScanFoldersOwedRepository
                     LogCategory::forClass(self::class),
                 );
                 $deleted = $updated->isFailure() ? $updated : $this->runner->execute(
-                    'DELETE FROM scan_folders_owed WHERE job_id = :id',
+                    'DELETE FROM scan_owed_folders WHERE job_id = :id',
                     [':id' => [$jobId, SQLITE3_INTEGER]],
                     'takeForRun(rows)',
                     LogCategory::forClass(self::class),
@@ -340,7 +340,7 @@ class ScanFoldersOwedRepository
 
         $scanKey = $this->taskRegistry->scanKeyFor('scan');
         $rows = $this->runner->fetchAll(
-            'SELECT o.id, o.job_id, o.folder, o.written_seq FROM scan_folders_owed o JOIN jobs j ON j.id = o.job_id'
+            'SELECT o.id, o.job_id, o.folder, o.written_seq FROM scan_owed_folders o JOIN jobs j ON j.id = o.job_id'
             . " WHERE j.status = 'queued' AND j.task_key = :task_key AND j.schedule_id IS NULL AND o.written_seq <= :seq ORDER BY o.id",
             [':task_key' => [$scanKey, SQLITE3_TEXT], ':seq' => [$readSeq, SQLITE3_INTEGER]],
             'foldersWithin(rows)',
@@ -422,7 +422,7 @@ class ScanFoldersOwedRepository
                 $jobIds = [];
                 foreach ($inside as $folder) {
                     $deleted = $this->runner->execute(
-                        'DELETE FROM scan_folders_owed WHERE id = :id AND written_seq = :seq',
+                        'DELETE FROM scan_owed_folders WHERE id = :id AND written_seq = :seq',
                         [':id' => [$folder->id, SQLITE3_INTEGER], ':seq' => [$folder->writtenSeq, SQLITE3_INTEGER]],
                         'takeWalked(row)',
                         LogCategory::forClass(self::class),
@@ -442,7 +442,7 @@ class ScanFoldersOwedRepository
                 foreach (array_keys($jobIds) as $jobId) {
                     $end = $this->runner->execute(
                         'UPDATE jobs SET status = :completed, percent = 100, latest_log_line = :line, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP'
-                        . " WHERE id = :id AND status = 'queued' AND NOT EXISTS (SELECT 1 FROM scan_folders_owed WHERE job_id = :id)",
+                        . " WHERE id = :id AND status = 'queued' AND NOT EXISTS (SELECT 1 FROM scan_owed_folders WHERE job_id = :id)",
                         [
                             ':completed' => [JobLifecycle::Completed->value, SQLITE3_TEXT],
                             ':line'      => [$line, SQLITE3_TEXT],
@@ -495,7 +495,7 @@ class ScanFoldersOwedRepository
         }
         $in = SqlFragment::inList('job_id', $jobIds, new SqlPlaceholderAllocator());
         $rows = $this->runner->fetchAll(
-            'SELECT job_id, MAX(written_seq) AS last_write FROM scan_folders_owed WHERE ' . $in->sql . ' GROUP BY job_id',
+            'SELECT job_id, MAX(written_seq) AS last_write FROM scan_owed_folders WHERE ' . $in->sql . ' GROUP BY job_id',
             $in->bindings,
             'lastWritesOf',
             LogCategory::forClass(self::class),
@@ -556,14 +556,14 @@ class ScanFoldersOwedRepository
                 // A waiting scan that was canceled or failed keeps the folders it waited for in
                 // its own record, and its rows go.
                 $kept = $this->runner->execute(
-                    "UPDATE jobs SET target_paths_json = (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_folders_owed o WHERE o.job_id = jobs.id ORDER BY o.id))
-                      WHERE finished_at IS NOT NULL AND target_paths_json = '[]' AND id IN (SELECT job_id FROM scan_folders_owed)",
+                    "UPDATE jobs SET target_paths_json = (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_owed_folders o WHERE o.job_id = jobs.id ORDER BY o.id))
+                      WHERE finished_at IS NOT NULL AND target_paths_json = '[]' AND id IN (SELECT job_id FROM scan_owed_folders)",
                     [],
                     'addToWaitingScan(keep)',
                     LogCategory::forClass(self::class),
                 );
                 $forget = $kept->isFailure() ? $kept : $this->runner->execute(
-                    'DELETE FROM scan_folders_owed WHERE job_id NOT IN (SELECT id FROM jobs WHERE finished_at IS NULL)',
+                    'DELETE FROM scan_owed_folders WHERE job_id NOT IN (SELECT id FROM jobs WHERE finished_at IS NULL)',
                     [],
                     'addToWaitingScan(forget)',
                     LogCategory::forClass(self::class),
@@ -650,7 +650,7 @@ class ScanFoldersOwedRepository
         if ($plan->replaced !== []) {
             $in = SqlFragment::inList('folder', $plan->replaced, new SqlPlaceholderAllocator());
             $gone = $this->runner->execute(
-                'DELETE FROM scan_folders_owed WHERE job_id = :id AND ' . $in->sql,
+                'DELETE FROM scan_owed_folders WHERE job_id = :id AND ' . $in->sql,
                 [':id' => [$jobId, SQLITE3_INTEGER], ...$in->bindings],
                 'addToWaitingScan(replaced)',
                 LogCategory::forClass(self::class),
@@ -678,7 +678,7 @@ class ScanFoldersOwedRepository
             return Result::success('No folder to write.', LogLevel::Debug);
         }
         $next = $this->runner->executeReturning(
-            'UPDATE owed_sequences SET value = value + 1 WHERE name = :name RETURNING value',
+            'UPDATE scan_owed_sequences SET value = value + 1 WHERE name = :name RETURNING value',
             [':name' => [self::SEQUENCE, SQLITE3_TEXT]],
             'scan folders owed (sequence)',
             LogCategory::forClass(self::class),
@@ -691,7 +691,7 @@ class ScanFoldersOwedRepository
         $source = trim($source) !== '' ? trim($source) : 'manual';
         foreach ($added as $folder) {
             $written = $this->runner->execute(
-                'INSERT INTO scan_folders_owed (job_id, folder, source, written_seq, written_at) VALUES (:job_id, :folder, :source, :seq, :now)'
+                'INSERT INTO scan_owed_folders (job_id, folder, source, written_seq, written_at) VALUES (:job_id, :folder, :source, :seq, :now)'
                 . ' ON CONFLICT (job_id, folder) DO UPDATE SET written_seq = excluded.written_seq, written_at = excluded.written_at',
                 [
                     ':job_id' => [$jobId, SQLITE3_INTEGER],
@@ -710,7 +710,7 @@ class ScanFoldersOwedRepository
         if ($askedAgain !== []) {
             $in = SqlFragment::inList('folder', $askedAgain, new SqlPlaceholderAllocator());
             $touched = $this->runner->execute(
-                'UPDATE scan_folders_owed SET written_seq = :seq, written_at = :now WHERE job_id = :job_id AND ' . $in->sql,
+                'UPDATE scan_owed_folders SET written_seq = :seq, written_at = :now WHERE job_id = :job_id AND ' . $in->sql,
                 [':seq' => [$seq, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT], ':job_id' => [$jobId, SQLITE3_INTEGER], ...$in->bindings],
                 'scan folders owed (asked again)',
                 LogCategory::forClass(self::class),
@@ -1014,7 +1014,7 @@ class ScanFoldersOwedRepository
     private function lastWrite(): Result
     {
         $row = $this->runner->fetchOne(
-            'SELECT value FROM owed_sequences WHERE name = :name',
+            'SELECT value FROM scan_owed_sequences WHERE name = :name',
             [':name' => [self::SEQUENCE, SQLITE3_TEXT]],
             'scan folders owed (last write)',
             LogCategory::forClass(self::class),

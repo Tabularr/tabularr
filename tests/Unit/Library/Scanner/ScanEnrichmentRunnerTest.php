@@ -4930,7 +4930,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
             self::assertSame([
                 [['owed reads', 'radarr'], ['owed reads', 'sonarr'], ['owed reads', 'lidarr']],
                 0,
-            ], [$calls, (int) $db->querySingle('SELECT COUNT(*) FROM owed_work')]);
+            ], [$calls, (int) $db->querySingle('SELECT COUNT(*) FROM scan_owed_work_items')]);
         } finally {
             $db->close();
         }
@@ -5032,7 +5032,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         });
         $sync = static function (string $service, array $paths, DeferredMerge $deferred) use (&$calls, &$debtAtWrite, $db, $failed, $stats, $offlineServer): array {
             $calls[] = [$service, $paths];
-            $debtAtWrite[] = (int) $db->querySingle('SELECT COUNT(*) FROM owed_work');
+            $debtAtWrite[] = (int) $db->querySingle('SELECT COUNT(*) FROM scan_owed_work_items');
             if ($service === $failed) {
                 return $offlineServer->syncScopedForPaths([], false);
             }
@@ -5062,7 +5062,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
             ], [
                 'calls' => $calls,
                 'debt_at_write' => $debtAtWrite,
-                'remaining_debts' => (int) $db->querySingle('SELECT COUNT(*) FROM owed_work'),
+                'remaining_debts' => (int) $db->querySingle('SELECT COUNT(*) FROM scan_owed_work_items'),
                 'warnings' => $warnings,
             ]);
         } finally {
@@ -5176,7 +5176,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         try {
             $this->runEnrichment(new ScanGates(), ['/raw'], [], owedScanMerges: $debts, identityRepository: $identity);
 
-            self::assertSame([1, []], [(int) $db->querySingle('SELECT COUNT(*) FROM owed_work'), $merges]);
+            self::assertSame([1, []], [(int) $db->querySingle('SELECT COUNT(*) FROM scan_owed_work_items'), $merges]);
         } finally {
             $db->close();
         }

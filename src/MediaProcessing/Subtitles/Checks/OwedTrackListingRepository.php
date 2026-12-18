@@ -60,7 +60,7 @@ class OwedTrackListingRepository
             foreach ($chunks as $chunk) {
                 $in = SqlFragment::inList('id', $chunk, new SqlPlaceholderAllocator());
                 $written = $this->runner->execute(
-                    'INSERT INTO owed_work (reason, source, subject_id, subject_path, written_at, written_seq)
+                    'INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, written_at, written_seq)
                      SELECT :reason, \'\', id, \'\', :now, :seq FROM media_files WHERE deleted_at IS NULL AND ' . $in->sql . '
                      ON CONFLICT(reason, source, subject_id, subject_path) DO NOTHING',
                     [...$in->bindings, ':reason' => [OwedWorkLedger::TRACK_LISTING, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':seq' => [$seq, SQLITE3_INTEGER]],
@@ -95,7 +95,7 @@ class OwedTrackListingRepository
         foreach ($chunks as $chunk) {
             $in = $chunk === null ? SqlFragment::raw('1 = 1') : SqlFragment::inList('subject_id', $chunk, new SqlPlaceholderAllocator());
             $deleted = $this->runner->executeReturning(
-                'DELETE FROM owed_work WHERE reason = :reason AND ' . $in->sql . ' RETURNING subject_id',
+                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND ' . $in->sql . ' RETURNING subject_id',
                 [...$in->bindings, ':reason' => [OwedWorkLedger::TRACK_LISTING, SQLITE3_TEXT]],
                 'Take owed listings of subtitle tracks',
                 self::category(),

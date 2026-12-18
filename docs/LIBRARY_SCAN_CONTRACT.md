@@ -1088,10 +1088,10 @@ library to a full walk again.
 
 The ledger lives as long as one scan, so work done outside a scan, or a scan that stops, owes the
 next scan through a record. Four kinds of that record are rows of one table of the main database,
-`owed_work`, which their writers append to and the scan and the background tasks drain. A row
-names a reason, a source where more than one drains it, a subject that is a title folder or an id,
+`scan_owed_work_items`, which their writers append to and the scan and the background tasks drain. A row
+names a reason, a source where more than one drains it, a subject that is a title folder or an ID,
 a detail, the tries that failed, the time the next try may run, the time it was written, and the
-number of its write. Each write takes the next value of the sequence `owed_sequences.owed_work`
+number of its write. Each write takes the next value of the sequence `scan_owed_sequences.scan_owed_work_items`
 in the same transaction, and a pass that read the rows ends only those still holding the number it
 read, so a row written again while the pass ran waits for the next one. `OwedWorkLedger` holds the
 sequence.
@@ -2094,9 +2094,9 @@ safety net for a canceled or crashed scan, and a plain scan works them as before
   filtered listing is so long that the walk goes to the full walk at once, because that, too,
   means the stored count no longer anchors a filtered walk.
 - A file the library holds no live row for, or still holds after the service removed it, queues a
-  plain targeted scan of its title folder through the `ChangeScanQueue` port. A queued watch scan
-  takes the folders in, and otherwise the scan is queued under the `recent-changes` trigger,
-  which a running full scan takes in as it takes in a watch scan. See
+  plain targeted scan of its title folder through the `ChangeScanQueue` port. The folders are added
+  to the waiting plain scan, or queue one under the `recent-changes` trigger, and a running full
+  scan takes them in as it takes in the watcher's. See
   [A full scan takes in the folders that changed while it ran](#a-full-scan-takes-in-the-folders-that-changed-while-it-ran).
   The scan carries every ID a media server's changes gave each folder, by connection, as the
   job option `feed_item_ids`, which a join adds to. This run takes the change, so the scan's own
@@ -2637,7 +2637,7 @@ in its own process, through `ScanChangeAbsorber`:
 
 1. It reads the folders waiting scans owe inside its scope, through the `QueuedWatchScans`
    port, with `ScanFoldersOwedRepository::foldersWithin()`, which reads the rows of
-   `scan_folders_owed` and the number of the last write each one saw. The read changes no folder.
+   `scan_owed_folders` and the number of the last write each one saw. The read changes no folder.
    `ScanFoldersOwedRepository::isTakenInByARunningScan()` names the scans it reads, in the table
    below.
 2. It adds the title folders of the files the media info pass counted gone, and of the files
@@ -2694,8 +2694,8 @@ after it enrich them as their own. In the parallel arrangement every one of them
 in both shapes, `ScanState::getTakenInTitlePaths()`, those the ledger held before the walk
 too, because the lanes may have read them before the walk changed their files. A title whose
 file Radarr replaced is usually one of those, so wave 2's media server pass is what reads the
-new file. A forced refresh does not take the queue, because a queued watch scan is a plain
-scan, and a force run does not do what it does.
+new file. A forced refresh does not take the queue, because a waiting scan of changed folders is a
+plain scan, and a force run does not do what it does.
 
 While the scan runs, the task dashboard's Active Now cards and the sidebar's task activity
 count the queued scans it will take in on the running scan's card, as in "3 folders changed

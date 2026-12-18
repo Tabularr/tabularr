@@ -1223,7 +1223,7 @@ from `ScanEnrichmentRunner`, which lists a noted video's tracks once MediaInfo h
 MediaInfo is read for them only while `listsArrivingTracks()` is true. A noted video whose read
 failed has no MediaInfo record when its chunk ends, and the note lives only as long as the scan,
 so `EmbeddedTrackChecks::oweListing()` keeps it as a `subtitle-track-listing` row of the owed work
-ledger `owed_work`. A
+ledger `scan_owed_work_items`. A
 later scan's gap fill reads only the live files with no MediaInfo, and the chunk that reads an
 owed video takes it with `takeOwedListings()` and lists its tracks, so no scan reads a video
 again for this. A forced MediaInfo pass takes every owed video. A task reaches it from

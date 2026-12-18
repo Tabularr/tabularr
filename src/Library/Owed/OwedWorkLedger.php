@@ -16,7 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 
 /**
- * The ledger of the work a library scan and the background tasks owe, the `owed_work` table of the
+ * The ledger of the work a library scan and the background tasks owe, the `scan_owed_work_items` table of the
  * main database, which the repository of each kind of owed work writes and reads by its reason.
  *
  * One row is a subject a later pass owes something: the reason says what and whether the subject is
@@ -44,8 +44,8 @@ final class OwedWorkLedger
     /** The connections whose recent changes a run or a scan could not read, which a run reads once each answers again. Source: the connection's config key. */
     public const string RECENT_CHANGES_READ = 'recent-changes-read';
 
-    /** The name of the ledger's sequence in `owed_sequences`. */
-    private const string SEQUENCE = 'owed_work';
+    /** The name of the ledger's sequence in `scan_owed_sequences`. */
+    private const string SEQUENCE = 'scan_owed_work_items';
 
     private readonly SqliteStatementRunner $runner;
     private readonly SqliteTransactionRunner $transactions;
@@ -70,7 +70,7 @@ final class OwedWorkLedger
         return $this->transactions->runSavepoint(
             function () use ($write, $context): Result {
                 $next = $this->runner->executeReturning(
-                    'UPDATE owed_sequences SET value = value + 1 WHERE name = :name RETURNING value',
+                    'UPDATE scan_owed_sequences SET value = value + 1 WHERE name = :name RETURNING value',
                     [':name' => [self::SEQUENCE, SQLITE3_TEXT]],
                     $context . ' (sequence)',
                     LogCategory::forClass(self::class),
@@ -98,7 +98,7 @@ final class OwedWorkLedger
     public function lastWrite(): Result
     {
         $row = $this->runner->fetchOne(
-            'SELECT value FROM owed_sequences WHERE name = :name',
+            'SELECT value FROM scan_owed_sequences WHERE name = :name',
             [':name' => [self::SEQUENCE, SQLITE3_TEXT]],
             'owed work sequence',
             LogCategory::forClass(self::class),

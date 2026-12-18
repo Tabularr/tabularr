@@ -615,7 +615,7 @@ not interchangeable:
 Both compare paths with `SameFileOnDisk`, so a launch collapses only into a job that names the same
 file on this host. Two names that differ only in case are two files on Linux. On Windows and macOS
 they are one file where the disk gives them one device and inode, or gives no answer, as
-[PATHS.md "Comparison keys"](PATHS.md#comparison-keys) says. The folders a queued watch scan takes in
+[PATHS.md "Comparison keys"](PATHS.md#comparison-keys) says. The folders a waiting scan takes in
 compare the same way. A job on a folder does not answer a launch for a file in it, because its run
 may leave that file out, and a job on a file does not answer a launch for the folder. The check that
 makes a launch wait, `hasActiveJobForPath()`, compares by one key for every spelling of a file on
@@ -679,7 +679,7 @@ files runs for hours, and on 2026-11-25 production queued 125 Library Scans behi
 all from Sonarr and Radarr import hooks.
 
 The waiting scan holds no folders of its own. Each folder it owes is a row of the main database's
-table `scan_folders_owed`, which names the job, the folder, the source that asked for it, and the
+table `scan_owed_folders`, which names the job, the folder, the source that asked for it, and the
 number of the write that last touched it. A launch that no waiting scan takes in queues its own
 scan, whose folders `holdFoldersOf()` then moves into the table and whose options it marks
 `owed_folders`, so the launches after it add theirs to it. `TaskJobRepository::JOB_COLUMNS` reads
@@ -687,7 +687,7 @@ a marked job's rows as its target paths, so the task list, the queue, and every 
 its folders. The worker that starts the job takes the rows into the job's own target paths,
 `takeForRun()`, so the run's record names what it scans, and a job whose every folder a running
 scan took meanwhile ends at its start with nothing to do. Every write of a row takes the next
-value of the sequence `owed_sequences.scan_folders_owed` in the same transaction, which never goes
+value of the sequence `scan_owed_sequences.scan_owed_folders` in the same transaction, which never goes
 back, so a running scan tells a folder written after its read from one it read without comparing
 clocks. The table is in the main database and not in runtime.db because a lost row is a change no
 scan reads until a whole scan, and because the take ends a waiting job in the same transaction as

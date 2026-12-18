@@ -61,7 +61,7 @@ final readonly class TaskJob
     public const string DECIDED_TITLES_OPTION = 'decided_titles';
 
     /**
-     * The option that marks a queued scan whose folders wait in `scan_folders_owed` rather than in
+     * The option that marks a queued scan whose folders wait in `scan_owed_folders` rather than in
      * its own target paths, until its worker takes them. It is engine plumbing, as `scan_gates` is.
      * See {@see ScanFoldersOwedRepository}.
      */
@@ -76,7 +76,7 @@ final readonly class TaskJob
 
     /**
      * The option a running library scan writes when it reads the folders waiting scans owe: the
-     * number of the last write to `scan_folders_owed` it read, so the task list shows as taken in
+     * number of the last write to `scan_owed_folders` it read, so the task list shows as taken in
      * only the waiting scans whose every folder it read. It is engine plumbing, as `scan_gates` is.
      */
     public const string OWED_READ_OPTION = 'owed_read_seq';
@@ -509,7 +509,7 @@ final readonly class TaskJob
         return $options;
     }
 
-    /** Whether this queued scan's folders wait in `scan_folders_owed`, see {@see OWED_FOLDERS_OPTION}. */
+    /** Whether this queued scan's folders wait in `scan_owed_folders`, see {@see OWED_FOLDERS_OPTION}. */
     public function holdsOwedFolders(): bool
     {
         return Cast::toBool($this->options[self::OWED_FOLDERS_OPTION] ?? false);
@@ -535,7 +535,7 @@ final readonly class TaskJob
     }
 
     /**
-     * The number of the last write to `scan_folders_owed` this running scan read, or null while it
+     * The number of the last write to `scan_owed_folders` this running scan read, or null while it
      * has not read them, see {@see OWED_READ_OPTION}.
      */
     public function owedReadSeq(): ?int

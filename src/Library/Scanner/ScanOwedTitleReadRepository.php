@@ -64,7 +64,7 @@ class ScanOwedTitleReadRepository
             foreach (array_chunk($ids, 400) as $chunk) {
                 $in = SqlFragment::inList('mt.id', $chunk, new SqlPlaceholderAllocator());
                 $result = $this->runner->execute(
-                    'INSERT INTO owed_work (reason, source, subject_id, subject_path, detail, written_at, written_seq)
+                    'INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
                      SELECT :reason, \'\', 0, mt.title_path, :category, :now, :seq FROM media_titles mt
                       WHERE ' . $in->sql . ' AND mt.title_path <> \'\'
                      ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET written_at = excluded.written_at, written_seq = excluded.written_seq,
@@ -104,7 +104,7 @@ class ScanOwedTitleReadRepository
     public function all(): Result
     {
         $fetch = $this->runner->fetchAll(
-            'SELECT subject_path, detail FROM owed_work WHERE reason = :reason',
+            'SELECT subject_path, detail FROM scan_owed_work_items WHERE reason = :reason',
             [':reason' => [OwedWorkLedger::TITLE_READ, SQLITE3_TEXT]],
             'scan owed title reads',
             LogCategory::forClass(self::class),
@@ -134,7 +134,7 @@ class ScanOwedTitleReadRepository
         foreach (array_chunk(array_values(array_unique($titlePaths)), 400) as $chunk) {
             $in = SqlFragment::inList('subject_path', $chunk, new SqlPlaceholderAllocator());
             $result = $this->runner->execute(
-                'DELETE FROM owed_work WHERE reason = :reason AND ' . $in->sql . ' AND written_seq <= :taken_seq',
+                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND ' . $in->sql . ' AND written_seq <= :taken_seq',
                 [...$in->bindings, ':reason' => [OwedWorkLedger::TITLE_READ, SQLITE3_TEXT], ':taken_seq' => [$takenSeq, SQLITE3_INTEGER]],
                 'settle scan title reads',
                 LogCategory::forClass(self::class),

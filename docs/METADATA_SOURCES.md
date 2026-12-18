@@ -204,7 +204,7 @@ their schema. The two lists of a title's canonical columns, `TITLE_COLUMN_TYPES`
 `DETAIL_COLUMN_TYPES`, are what the merge reads and writes.
 
 An upgrade that adds a canonical column owes a merge of the library as a `canonical-merge` row of
-the owed work ledger `owed_work`, under job ID 0. The next scan repays it from the rows the sources already wrote, with no request to
+the owed work ledger `scan_owed_work_items`, under job ID 0. The next scan repays it from the rows the sources already wrote, with no request to
 any of them.
 
 Every media server is joined on every merge. Joining only the servers that had synced would
@@ -407,7 +407,7 @@ from before them reads as it did. `LibraryPathChoices` is their one reader, and 
   that holds its folder, the innermost one.
 - What a path chose is no choice of its titles. `metadata_choices_json` leaves it out, and
   `media_title_details.first_source` shows the first source it gives.
-- A change of the paths' choices owes a merge as a `canonical-merge` row of `owed_work`. `LibraryConfigSyncService` keeps a hash of
+- A change of the paths' choices owes a merge as a `canonical-merge` row of `scan_owed_work_items`. `LibraryConfigSyncService` keeps a hash of
   them in `config_sync.path_choices_hash` and compares it after every save and every sync of config.json, so the
   next scan merges a settings import and a hand edit too. The path dialog's own save also queues Rebuild Canonical
   Metadata.

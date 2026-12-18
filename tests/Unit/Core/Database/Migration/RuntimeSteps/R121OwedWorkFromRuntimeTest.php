@@ -57,9 +57,9 @@ final class R121OwedWorkFromRuntimeTest extends TestCase
             ['scan-title-read', '', 0, '/m/Music/Album', 'audio', 0, null, '2026-12-01 10:00:00'],
             ['scan-title-read', '', 0, '/m/TV/Show', null, 0, null, '2026-12-01 10:00:01'],
             ['subtitle-track-listing', '', 70, '', null, 0, null, '2026-12-02 10:00:00'],
-        ], $this->rows('SELECT reason, source, subject_id, subject_path, detail, attempts, due_at, written_at FROM owed_work ORDER BY reason, source, subject_path'));
-        self::assertSame(1, $this->db->querySingle('SELECT COUNT(DISTINCT written_seq) FROM owed_work'));
-        self::assertSame(1, $this->db->querySingle("SELECT value FROM owed_sequences WHERE name = 'owed_work'"));
+        ], $this->rows('SELECT reason, source, subject_id, subject_path, detail, attempts, due_at, written_at FROM scan_owed_work_items ORDER BY reason, source, subject_path'));
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(DISTINCT written_seq) FROM scan_owed_work_items'));
+        self::assertSame(1, $this->db->querySingle("SELECT value FROM scan_owed_sequences WHERE name = 'scan_owed_work_items'"));
         self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM runtime.sqlite_master WHERE name IN ('scan_owed_title_reads', 'media_file_owed_track_listings', 'metadataprovider_owed_fetches', 'scan_joins', 'scan_watch_intake_reads')"));
     }
 
@@ -87,8 +87,8 @@ final class R121OwedWorkFromRuntimeTest extends TestCase
 
         self::assertTrue((new R121OwedWorkFromRuntime())->apply($this->db, new RuntimeDdlOperations(), self::createStub(LoggerInterface::class))->isSuccess());
 
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM owed_work'));
-        self::assertSame(0, $this->db->querySingle("SELECT value FROM owed_sequences WHERE name = 'owed_work'"));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_owed_work_items'));
+        self::assertSame(0, $this->db->querySingle("SELECT value FROM scan_owed_sequences WHERE name = 'scan_owed_work_items'"));
     }
 
     /** @return list<list<mixed>> */

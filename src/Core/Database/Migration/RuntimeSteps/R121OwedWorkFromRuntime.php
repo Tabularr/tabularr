@@ -13,7 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * Moves the owed work runtime.db kept into the main database's ledger `owed_work`, which
+ * Moves the owed work runtime.db kept into the main database's ledger `scan_owed_work_items`, which
  * main step V348 created, and drops the tables it came from.
  *
  * The titles a library scan owes a read, `scan_owed_title_reads`, become rows of the reason
@@ -50,23 +50,23 @@ final class R121OwedWorkFromRuntime implements RuntimeMigrationStep
         foreach (self::MOVED_TABLES as $table) {
             $present[$table] = $main->querySingle("SELECT 1 FROM \"runtime\".sqlite_master WHERE type = 'table' AND name = '" . $table . "'") !== null;
         }
-        $owedWork = $main->querySingle("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'owed_work'") !== null;
+        $owedWork = $main->querySingle("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'scan_owed_work_items'") !== null;
         $jobs = $main->querySingle("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'jobs'") !== null;
 
         $statements = [];
         if ($owedWork && ($present['scan_owed_title_reads'] || $present['media_file_owed_track_listings'] || $present['metadataprovider_owed_fetches'])) {
-            $statements[] = "UPDATE main.owed_sequences SET value = value + 1 WHERE name = 'owed_work'";
-            $seq = "(SELECT value FROM main.owed_sequences WHERE name = 'owed_work')";
+            $statements[] = "UPDATE main.scan_owed_sequences SET value = value + 1 WHERE name = 'scan_owed_work_items'";
+            $seq = "(SELECT value FROM main.scan_owed_sequences WHERE name = 'scan_owed_work_items')";
             if ($present['scan_owed_title_reads']) {
-                $statements[] = "INSERT OR IGNORE INTO main.owed_work (reason, source, subject_id, subject_path, detail, written_at, written_seq)
+                $statements[] = "INSERT OR IGNORE INTO main.scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
                     SELECT 'scan-title-read', '', 0, title_path, file_category, owed_at, " . $seq . ' FROM "runtime"."scan_owed_title_reads"';
             }
             if ($present['media_file_owed_track_listings']) {
-                $statements[] = "INSERT OR IGNORE INTO main.owed_work (reason, source, subject_id, subject_path, written_at, written_seq)
+                $statements[] = "INSERT OR IGNORE INTO main.scan_owed_work_items (reason, source, subject_id, subject_path, written_at, written_seq)
                     SELECT 'subtitle-track-listing', '', media_file_id, '', owed_at, " . $seq . ' FROM "runtime"."media_file_owed_track_listings"';
             }
             if ($present['metadataprovider_owed_fetches']) {
-                $statements[] = "INSERT OR IGNORE INTO main.owed_work (reason, source, subject_id, subject_path, detail, attempts, due_at, written_at, written_seq)
+                $statements[] = "INSERT OR IGNORE INTO main.scan_owed_work_items (reason, source, subject_id, subject_path, detail, attempts, due_at, written_at, written_seq)
                     SELECT 'provider-fetch', CAST(connection_id AS TEXT), media_title_id, '', CASE WHEN credits = 1 THEN 'credits' END,
                            failures, next_try_at, owed_at, " . $seq . ' FROM "runtime"."metadataprovider_owed_fetches"';
             }

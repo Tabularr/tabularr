@@ -2952,7 +2952,7 @@ final class RecentChangesSyncTest extends TestCase
     private function owedChangeReads(): array
     {
         $rows = [];
-        $result = $this->db->query("SELECT source FROM owed_work WHERE reason = 'recent-changes-read' ORDER BY source");
+        $result = $this->db->query("SELECT source FROM scan_owed_work_items WHERE reason = 'recent-changes-read' ORDER BY source");
         self::assertNotFalse($result);
         while (is_array($row = $result->fetchArray(SQLITE3_NUM))) {
             $rows[] = \App\Core\Utils\RowCast::string($row[0] ?? null);

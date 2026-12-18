@@ -469,7 +469,7 @@ class MediaLocationMoveRepository
         // The folders waiting scans owe and the title folders the owed work names move as the
         // queued jobs' targets do. A row that would name a folder the same waiting scan or reason
         // owes already replaces it, because both ask for the same folder.
-        foreach ([['scan_folders_owed', 'folder'], ['owed_work', 'subject_path']] as [$table, $column]) {
+        foreach ([['scan_owed_folders', 'folder'], ['scan_owed_work_items', 'subject_path']] as [$table, $column]) {
             $owed = $this->rewriteColumn($table, $column, $move, 'OR REPLACE');
             if ($owed->isFailure()) {
                 return $owed;
