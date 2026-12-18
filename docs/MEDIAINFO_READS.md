@@ -269,12 +269,16 @@ reads no file either: version 2 moves the common video and audio fields that a r
   hash of the values too, and a writer read stored over values the duty changed meanwhile is left to
   `StatisticsWriterBackfillDuty` the same way. It
   waits while a library scan runs or waits, as `StatisticsWriterBackfillDuty` does, and it writes no
-  MediaInfo History snapshot, because nothing was read again. Over the 134,040 files of a large
-  library every file took about 40 s, and the longest transaction held the database 322 ms, with a
-  median of 55 ms. A version that changes every video track worked out its 74,780 files in about
-  25 s, and its longest transaction held the database 162 ms. On a Linux machine with 2 cores and
-  4 GB of memory the same passes took about 23 s and 13 s, with a median transaction of 25 and 27 ms
-  and a longest of 430 ms and 1.7 s.
+  MediaInfo History snapshot, because nothing was read again. Over the 670,204 files of a large
+  library every file took about 197 s on a development machine, and a transaction held the database
+  10 ms at the median and 80 ms at the longest. On a Linux machine with 2 cores and 2 GB of memory,
+  the background runner of an installed Tabularr worked out the 688,842 files of a library that size
+  in 4 minutes 12 seconds after an update, and in a pass that changes every video track a transaction
+  held the database 5 ms at the median and 85 ms at the longest. SQLite's automatic checkpoint runs
+  after a commit has released the database, so it lengthens the duty's own write, up to 212 ms on that
+  machine, without keeping another write waiting. A batch holds 100 files because a batch of 500,
+  held as stored and as worked out, raises what the runner holds past its memory cap after every
+  pass on such a machine, and the runner then starts again and waits a minute before each pass.
 - A Media Table filter, a tag rule, and a Folder view count leave a file that waits for a field out
   of a rule on that field and out of its negation, and the filter says how many files it leaves out.
   The Folder view's count and a deep Flat page read the set of the general rows a rule meets as the
