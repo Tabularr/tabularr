@@ -548,13 +548,14 @@ final class StagedFilesPresenter
 
         $tags = [];
         foreach ($row->report === null ? [] : $row->report->details as $detail) {
-            if ($detail->kind === FileReportDetail::TAGS && $detail->label !== '') {
+            if ($detail->kind === FileReportDetail::TAGS && $detail->label === AssSrtReport::TRANSLATED_LABEL) {
+                // A detail whose label is no noun names what its count counts, as the ASS tags a
+                // Remove ASS Tags from SRT Files run translated, whose items each count one kind.
+                $translated = AssSrtReport::tagCount($detail->items);
+                $tags[] = ['text' => CountFormatter::format($translated) . ' ' . CountFormatter::noun($translated, 'ASS tag translated to SRT formatting', 'ASS tags translated to SRT formatting'), 'kind' => ''];
+            } elseif ($detail->kind === FileReportDetail::TAGS && $detail->label !== '') {
                 $count = count($detail->items);
-                // A detail whose label is no noun names what its count counts, as the ASS tags
-                // a Remove ASS Tags from SRT Files run translated, one tag of each kind an item.
-                $label = $detail->label === AssSrtReport::TRANSLATED_LABEL
-                    ? CountFormatter::noun($count, 'ASS tag translated to SRT formatting', 'ASS tags translated to SRT formatting')
-                    : strtolower($detail->label);
+                $label = strtolower($detail->label);
                 if ($count === 1) {
                     $label = match ($label) {
                         'tracks' => 'track',

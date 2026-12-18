@@ -40,7 +40,8 @@ use App\Web\Templating\AssetVersionStamp;
  * Overview and History chart the library's growth from the payload's dated buckets. With the
  * Slim band height, library-stats-panel.css draws the header as one 44 px line, the height of the
  * slim detail band, with the name, the figures, the recent count, and Explore Library, and leaves
- * out the scope and the shelf.
+ * out the scope and the shelf. The band options button left of Explore Library opens the panel's
+ * shared band options menu, which shows only its Band and Sheet sections from here.
  *
  * Variables injected by the controller:
  *
@@ -529,6 +530,14 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                         <?php else: ?>
                             <span class="library-stats-shelf__words">Nothing in the last 30 days</span>
                         <?php endif; ?>
+                    </span>
+                    <?php // The band options a title's band has, which show only Band and Sheet here, so a person can choose Full again without opening a title.?>
+                    <span class="library-stats-shelf__tool">
+                        <button type="button" class="btn btn--overlay btn--sm btn--icon"
+                                data-action="media-panel.toggle-options" data-options-scope="library" aria-haspopup="dialog" aria-expanded="false"
+                                aria-controls="media-panel-options" data-tooltip="What the band shows" aria-label="Band options">
+                            <?= Icon::Options->html() ?>
+                        </button>
                     </span>
                     <span class="library-stats-shelf__explore">
                         <button type="button" class="btn btn--overlay btn--xs"

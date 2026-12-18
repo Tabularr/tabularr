@@ -219,11 +219,18 @@
 
 /* Explore Library sits on a tint of the header, so it reads over the palest picture where
    the shade is lightest. */
+/* The band options button and Explore Library sit at the right end of the line, each on its own
+   chip, as a title's band shows its tools. */
+.library-stats-shelf__tool,
 .library-stats-shelf__explore {
     flex: none;
-    margin-left: auto;
     border-radius: var(--radius-md);
     background: var(--header-chip-bg);
+}
+
+.library-stats-shelf__tool {
+    display: inline-flex;
+    margin-left: auto;
 }
 
 .library-stats-shelf__chevron {
@@ -328,8 +335,8 @@
 }
 
 /* The slim band is one 44px line, as the slim detail band is: the library's name and its three
-   figures on the left, what was added in the last 30 days in the middle, and Explore Library on
-   the right, which opens the drawer under the line. The scope above the name and the shelf of
+   figures on the left, what was added in the last 30 days in the middle, and the band options
+   button and Explore Library on the right, which opens the drawer under the line. The scope above the name and the shelf of
    posters are left out, and the Analyzing Libraries badge follows the figures while a run is
    under way. */
 .media-panel-shell[data-band="slim"] .library-stats-rest {

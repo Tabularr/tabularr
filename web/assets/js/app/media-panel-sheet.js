@@ -835,7 +835,8 @@ function toggleLocation(input) {
 /**
  * Opens one of the shell's menus under the button that asked for it, or closes it when it is
  * the one open. Only one is open at a time. The band options menu keeps its place in the shell,
- * and a Columns menu follows its button in the comparison's row. Focus goes back to the
+ * and shows its whole list from a title's or a selection's band and only Band and Sheet from the
+ * library band's button, and a Columns menu follows its button in the comparison's row. Focus goes back to the
  * button that shows now, since a fetched comparison replaces the one that opened the menu.
  *
  * @param {HTMLElement} button
@@ -854,6 +855,14 @@ function toggleMenu(button, menuId) {
     menu.hidden = false;
     openMenuId = menuId;
     button.setAttribute("aria-expanded", "true");
+    if (menuId === OPTIONS_MENU_ID) {
+        // The library band's button shows only the sections that change the library band, the
+        // band's height and Pin Open, because the rest are about a title's band.
+        const fromLibrary = button.dataset.optionsScope === "library";
+        menu.querySelectorAll("[data-options-detail-only]").forEach((section) => {
+            /** @type {HTMLElement} */ (section).hidden = fromLibrary;
+        });
+    }
     if (isColumnsMenu(menuId)) {
         followOpener(menu, button);
         noteEmptyColumns(menu, button);
