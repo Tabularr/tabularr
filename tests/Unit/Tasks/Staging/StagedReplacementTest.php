@@ -4,20 +4,31 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Staging;
 
+use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Library\Files\MediaFileRepository;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputDecisions;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\Staging\StagedReplacement;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
 
+/**
+ * A rerun of a staged row finds the row it replaces by the original's file ID, and by the
+ * original's path once another program changed the original, so the next scan ended its row and
+ * gave the file at that path a new one. Without the path the rerun staged a second row beside
+ * the old one.
+ */
 #[CoversClass(StagedReplacement::class)]
 final class StagedReplacementTest extends TestCase
 {
+    private const string TASK = 'ee4009d0';
+
     /**
      * The replaced row is rejected without Skip on Later Runs, and as a replacement, so the
      * staging run's row says a later run replaced it rather than that a person rejected it.
@@ -29,7 +40,7 @@ final class StagedReplacementTest extends TestCase
             ->with([7], false, false, true)
             ->willReturn(Result::successWithInt(1));
 
-        $result = $this->replacement($decisions)->retire($this->row());
+        $result = $this->retiring($decisions)->retire($this->splitRow());
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
     }
@@ -40,19 +51,64 @@ final class StagedReplacementTest extends TestCase
         $decisions = self::createStub(StagedOutputDecisions::class);
         $decisions->method('reject')->willReturn(Result::fileSystemFailure('The trash is not available.'));
 
-        $result = $this->replacement($decisions)->retire($this->row());
+        $result = $this->retiring($decisions)->retire($this->splitRow());
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('Show S01E01-E02.mkv', $result->getMessage());
         self::assertStringContainsString('The trash is not available.', $result->getMessage());
     }
 
-    private function replacement(StagedOutputDecisions $decisions): StagedReplacement
+    public function testARowFoundByItsFileIdIsReplaced(): void
     {
-        return new StagedReplacement(self::createStub(Config::class), self::createStub(StagedOutputRepository::class), $decisions, new ResultHandler(new SpyLogger()));
+        self::assertSame(7, $this->replacement(liveFileIds: [10])->replacedFor(self::TASK, 10, '/media/Film (2017)/Film (2017).mkv')?->id);
+        self::assertSame(7, $this->replacement(liveFileIds: [10])->replacedFor(self::TASK, 10)?->id);
     }
 
-    private function row(): StagedOutput
+    public function testARowWhoseOriginalRowEndedIsReplacedByTheFileNowAtItsPath(): void
+    {
+        $replaced = $this->replacement(liveFileIds: [])->replacedFor(self::TASK, 11, '/media/Film (2017)/Film (2017).mkv');
+
+        self::assertSame(7, $replaced?->id);
+    }
+
+    public function testARowWhoseOriginalIsStillLiveIsNotTakenByAnotherFileAtItsOldPath(): void
+    {
+        self::assertNull($this->replacement(liveFileIds: [10])->replacedFor(self::TASK, 11, '/media/Film (2017)/Film (2017).mkv'));
+    }
+
+    public function testAnotherPathOrAnotherTaskIsNoMatch(): void
+    {
+        self::assertNull($this->replacement(liveFileIds: [])->replacedFor(self::TASK, 11, '/media/Other (2018)/Other (2018).mkv'));
+        self::assertNull($this->replacement(liveFileIds: [])->replacedFor('a0c5135a', 11, '/media/Film (2017)/Film (2017).mkv'));
+        self::assertNull($this->replacement(liveFileIds: [])->replacedFor(self::TASK, 11));
+    }
+
+    /** @param list<int> $liveFileIds the files of the staged rows that still have a live row */
+    private function replacement(array $liveFileIds): StagedReplacement
+    {
+        $runOptions = self::createStub(RunOptions::class);
+        $runOptions->method('getReplacedStagedIds')->willReturn([7]);
+        $config = self::createStub(Config::class);
+        $config->method('runOptions')->willReturn($runOptions);
+
+        $row = new StagedOutput(7, 3, self::TASK, 10, '/media/Film (2017)/Film (2017).mkv', 1000, 1, [], 900, '2026-12-17 10:00:00');
+        $stagedOutputs = self::createStub(StagedOutputRepository::class);
+        $stagedOutputs->method('findMany')->willReturn(Result::successWithArray([$row]));
+
+        $mediaFiles = self::createStub(MediaFileRepository::class);
+        $mediaFiles->method('findLiveFilePathsByIds')->willReturnCallback(
+            static fn(array $ids): Result => Result::successWithArray(array_fill_keys(array_values(array_intersect($ids, $liveFileIds)), '/media/Film (2017)/Film (2017).mkv')),
+        );
+
+        return new StagedReplacement($config, $stagedOutputs, self::createStub(StagedOutputDecisions::class), new ResultHandler(FileTransferFactory::silentLogger()), $mediaFiles);
+    }
+
+    private function retiring(StagedOutputDecisions $decisions): StagedReplacement
+    {
+        return new StagedReplacement(self::createStub(Config::class), self::createStub(StagedOutputRepository::class), $decisions, new ResultHandler(new SpyLogger()), self::createStub(MediaFileRepository::class));
+    }
+
+    private function splitRow(): StagedOutput
     {
         return new StagedOutput(7, 3, 'split', 1, '/tv/Show S01E01-E02.mkv', 8, 1, [], 4, '2026-12-01 10:00:00');
     }

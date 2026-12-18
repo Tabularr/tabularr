@@ -1327,7 +1327,7 @@ class BatchItemProcessor
                 $this->taskRunHistory->currentTaskKey(),
             );
         } elseif ($outcome->changed && $this->runOptions->getReplacedStagedIds() !== []) {
-            $outcome = $this->stagedOutputHolder->replacedByInstall($outcome, $originalMediaFileId, $this->taskRunHistory->currentTaskKey());
+            $outcome = $this->stagedOutputHolder->replacedByInstall($outcome, $originalMediaFileId, $this->taskRunHistory->currentTaskKey(), $this->originalPathOf($taskRunFile));
         }
         $status = $outcome->resolution->value;
         $reportJson = $this->withRowSubject($taskRunFile, $outcome->report)?->toJson();
