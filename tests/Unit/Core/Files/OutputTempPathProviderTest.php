@@ -527,7 +527,7 @@ final class OutputTempPathProviderTest extends TestCase
         $result = $this->provider(freeSpace: 1.0)->forSource($source);
 
         self::assertTrue($result->isFailure(), 'An unread source size skips the check and answers success.');
-        self::assertStringContainsString('1024 bytes', $result->getMessage());
+        self::assertStringContainsString('the 1 KB the output of ', $result->getMessage());
     }
 
     #[Group('long-share-path')]
