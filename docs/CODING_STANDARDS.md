@@ -134,6 +134,7 @@ These rules hold for every change.
 - [Settings storage — one owner per key](#settings-storage--one-owner-per-key)
   - ["Automatic" settings — the app sizes it for this machine](#automatic-settings--the-app-sizes-it-for-this-machine)
 - [Task options — three tiers, one owner](#task-options--three-tiers-one-owner)
+  - [Renaming an option, a value, or a default](#renaming-an-option-a-value-or-a-default)
 - [Task identity](#task-identity)
   - [Task names](#task-names)
 - [Script tasks — the public set](#script-tasks--the-public-set)
@@ -2845,7 +2846,7 @@ declaration words `TaskOptionHistory` names:
   panel saves every value it shows, so nobody chose it, and the set takes the new default. `KEEP`
   gives the old default to a set saved before the change that leaves the option out, so a saved
   preset or schedule goes on doing the work it did. A change that alters what a saved preset or
-  schedule does when it runs is the owner's decision, made with the case before it is written.
+  schedule does when it runs is the maintainer's decision, made with the case before it is written.
 
 A run that started or finished is read with `asRan()`, which applies the earlier names and values
 and no changed default, so the Task Monitor and the history show the values it ran with. Every

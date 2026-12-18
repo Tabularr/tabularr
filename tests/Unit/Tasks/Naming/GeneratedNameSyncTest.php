@@ -59,6 +59,7 @@ final class GeneratedNameSyncTest extends LibraryMutationDatabaseTest
         self::assertSame(['Sonarr: New Name', 'Sonarr: New Name 2', 'Radarr: Old Name'], $this->column('SELECT name AS held FROM triggers ORDER BY id'));
 
         $again = $this->sync()->sync();
+        self::assertTrue($again->isSuccess(), $again->getMessage());
         self::assertSame(0, $again->getValue(), 'A second start finds every name drawn already.');
     }
 
@@ -80,7 +81,8 @@ final class GeneratedNameSyncTest extends LibraryMutationDatabaseTest
 
         $this->exec('DELETE FROM task_presets WHERE id = 1');
         $this->exec('DELETE FROM triggers WHERE id = 1');
-        $this->sync()->sync();
+        $freed = $this->sync()->sync();
+        self::assertTrue($freed->isSuccess(), $freed->getMessage());
 
         self::assertSame(['Default - New Name'], $this->column('SELECT preset_name AS held FROM task_presets'));
         self::assertSame(['Sonarr: New Name'], $this->column('SELECT name AS held FROM triggers'));
@@ -92,8 +94,9 @@ final class GeneratedNameSyncTest extends LibraryMutationDatabaseTest
             (1, 'Default - New Name', '" . self::OTHER . "', 'a', NULL, '', ''),
             (2, 'Default - Old Name', '" . self::TASK . "', 'b', 'default', 'Default - ', '')");
 
-        $this->sync()->sync();
+        $written = $this->sync()->sync();
 
+        self::assertTrue($written->isSuccess(), $written->getMessage());
         self::assertSame(['Default - New Name', 'Default - New Name'], $this->column('SELECT preset_name AS held FROM task_presets ORDER BY id'));
     }
 
@@ -104,6 +107,7 @@ final class GeneratedNameSyncTest extends LibraryMutationDatabaseTest
 
         $written = $this->sync()->sync();
 
+        self::assertTrue($written->isSuccess(), $written->getMessage());
         self::assertSame(0, $written->getValue());
         self::assertSame(['Default - Gone'], $this->column('SELECT preset_name AS held FROM task_presets'));
     }

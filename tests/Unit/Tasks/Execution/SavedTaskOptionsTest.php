@@ -112,7 +112,9 @@ final class SavedTaskOptionsTest extends TestCase
             self::assertArrayNotHasKey('earlier_values', $field);
             self::assertArrayNotHasKey('earlier_defaults', $field);
         }
-        self::assertArrayHasKey('earlier_keys', self::definition()->getDeclaredOptionsSchema()[0]);
+        $declared = self::definition()->getDeclaredOptionsSchema()[0] ?? null;
+        self::assertIsArray($declared);
+        self::assertArrayHasKey('earlier_keys', $declared);
     }
 
     /** A task with a renamed option and renamed values. */

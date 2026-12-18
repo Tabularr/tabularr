@@ -75,8 +75,9 @@ final class SchemaStepsLeaveTaskNamesAndOptionsTest extends TestCase
         $root = dirname(__DIR__, 5) . '/src';
         $missing = [];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        /** @var \SplFileInfo $file */
         foreach ($iterator as $file) {
-            $path = str_replace('\\', '/', (string) $file);
+            $path = str_replace('\\', '/', $file->getPathname());
             if (!str_ends_with($path, '.php') || str_contains($path, '/Database/Migration/') || str_contains($path, '/Database/Schema/')) {
                 continue;
             }

@@ -365,6 +365,8 @@ final class WebRuntimeBootstrapperTest extends TestCase
 
             return Result::successWithInt(0);
         });
+        $generatedNames = self::createStub(GeneratedNameSync::class);
+        $generatedNames->method('sync')->willReturn(Result::successWithInt(0));
         $builtIns = self::createStub(TaskPresetBuiltInSync::class);
         $builtIns->method('sync')->willReturnCallback(function (): Result {
             $this->builtInSyncs++;
@@ -413,7 +415,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
             $catalog,
             $taskKeyRoles,
             $builtIns,
-            self::createStub(GeneratedNameSync::class),
+            $generatedNames,
             $keyboardShortcutBindings,
             new HelpPages(sys_get_temp_dir() . '/no-help-pages-' . bin2hex(random_bytes(4))),
             $this->topbarCounts,
