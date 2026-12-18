@@ -98,7 +98,11 @@ page of titles at a time, which keeps each file in the run's working table with 
 and spellings, and these cases come before the mode:
 
 - A task implementing `NarrowsFoundFilesInterface` takes fewer files than were found, such as one
-  for each title, and the run counts those alone. It sees the whole list before its first file. One that
+  for each title, and the run counts those alone. It is asked in three steps, which a run that works a
+  page of titles at a time takes a buffer of found files at a time and a run with the whole list takes
+  at once: `beginNarrowing()` before the first buffer, `narrowBuffer()` for each buffer, and
+  `filesAfterNarrowing()` for the files it takes after every file that was found, so it knows every
+  file of the run before its first file. One that
   also implements `SettlesFoundPathsInterface` may add paths that are no media files, whose outcome
   it gives itself at their turn, with no row made for them.
 - A task implementing `CarriesSidecarsInterface` renames or moves each video with its sidecars,
@@ -111,7 +115,10 @@ and spellings, and these cases come before the mode:
   interface, except [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md),
   which lists them on purpose, as the next case says.
 - A task implementing `OrdersFoundFilesInterface` takes the files that were found in an order of
-  its own, and the batches follow that order. [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md)
+  its own, and the batches follow that order. A run that works a page of titles at a time asks it
+  about one folder at a time, a title folder or the folder that holds files that are titles of their
+  own, such as a library's own folder, and puts a file it moves just before the file it goes ahead
+  of, which gives the order it gives the whole list. [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md)
   uses it to reach each video before the subtitles and other sidecars that are renamed with it, so
   that a sidecar the run lists too reports that rename.
 - A task implementing `RelocatesSourcesInterface` is asked about each named file that is not at

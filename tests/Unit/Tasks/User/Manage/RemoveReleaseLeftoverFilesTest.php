@@ -59,6 +59,22 @@ final class RemoveReleaseLeftoverFilesTest extends TestCase
      * A run over a library counts every file of a kind it takes that is not a video, and of the
      * videos only a sample by its name or its folder, so it does not count every episode.
      */
+    public function testTwoBuffersTakeTheFilesOfOneCall(): void
+    {
+        $found = [
+            $this->movies . '/Heat (1995)/Heat (1995).mkv',
+            $this->movies . '/Heat (1995)/RARBG.txt',
+            $this->movies . '/Heat (1995)/Sample-heat.mkv',
+            $this->movies . '/Heat (1995)/Samples/heat.mp4',
+            $this->movies . '/Sample (2016)/Sample (2016).mkv',
+        ];
+        $task = $this->task();
+        $task->beginNarrowing();
+        $buffers = [...$task->narrowBuffer(array_slice($found, 0, 3)), ...$task->narrowBuffer(array_slice($found, 3)), ...$task->filesAfterNarrowing()];
+
+        self::assertSame($this->task()->narrowFoundFiles($found), $buffers);
+    }
+
     public function testARunCountsOnlyTheVideosNamedOrFiledAsSamples(): void
     {
         $found = [

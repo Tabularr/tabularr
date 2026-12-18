@@ -29,6 +29,7 @@ use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\SettlesFoundPathsInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\NarrowsInBuffers;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -96,6 +97,8 @@ use App\Tasks\Contracts\Triggerable;
 )]
 class RemoveEmptyTitleFolders extends AbstractBatchProcessor implements ProvidesOwnFilesInterface, SettlesFoundPathsInterface, RunCompletionProcessorInterface
 {
+    use NarrowsInBuffers;
+
     /** A folder changed this recently may be about to get a file, the window the in-use check holds a file for. */
     public const int RECENT_SECONDS = SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS;
 
@@ -183,9 +186,18 @@ class RemoveEmptyTitleFolders extends AbstractBatchProcessor implements Provides
 
     /** The run lists its own folders, so the search that finds files never runs. */
     #[\Override]
-    public function narrowFoundFiles(array $files): array
+    public function beginNarrowing(): void {}
+
+    #[\Override]
+    public function narrowBuffer(array $files): array
     {
         return $files;
+    }
+
+    #[\Override]
+    public function filesAfterNarrowing(): array
+    {
+        return [];
     }
 
     /** Removes the folder when it is still empty, or says why it stays. */

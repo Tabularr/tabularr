@@ -483,7 +483,7 @@ later, writes, fills, replaces, or deletes one.
 
 ### Albums
 
-An album's tracks are no rows of a run. `WriteNfoFiles::narrowFoundFiles()` puts the album's `album.nfo` in
+An album's tracks are no rows of a run. `WriteNfoFiles::narrowBuffer()` puts the album's `album.nfo` in
 their place, once, and `NfoComposer::album()` fills it with the title, the artists, the genres, the type, the
 summary, the date, the year, the label, and the MusicBrainz IDs. No `artist.nfo`, no track, and no image is
 written.

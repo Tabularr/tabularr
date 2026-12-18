@@ -35,6 +35,7 @@ use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\NarrowsInBuffers;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\OutputFile;
@@ -101,6 +102,8 @@ use App\Tasks\User\Rename\RenameMoveList;
 )]
 class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements CarriesSidecarsInterface, NarrowsFoundFilesInterface, RecordsMovesForUndoInterface
 {
+    use NarrowsInBuffers;
+
     #[SkipReason(when: 'The episode is no longer loose in its series folder, as when it was moved after the run listed it.')]
     private const string NOT_LOOSE = 'The episode is already in a folder inside its series folder';
 
@@ -159,11 +162,21 @@ class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements Ca
      * inside its series folder, is no file of this run.
      */
     #[\Override]
-    public function narrowFoundFiles(array $files): array
+    public function beginNarrowing(): void
     {
         $this->managerAnswers = [];
+    }
 
+    #[\Override]
+    public function narrowBuffer(array $files): array
+    {
         return array_values(array_filter($files, fn(string $path): bool => $this->isLooseEpisode($path)));
+    }
+
+    #[\Override]
+    public function filesAfterNarrowing(): array
+    {
+        return [];
     }
 
     #[\Override]
