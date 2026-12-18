@@ -27,8 +27,10 @@ use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
+use App\Tasks\Batch\Models\RunTitles;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\StartsRunFromTitles;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
@@ -139,6 +141,7 @@ use DI\NotFoundException;
 )]
 class CleanSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInterface, ComparesPlannedFilesInterface, RunStartProcessorInterface
 {
+    use StartsRunFromTitles;
     use SkipsFilesOffThePlan;
 
     #[SkipReason(when: 'The language its file name carries is outside *Subtitle Languages to Clean*. A name with no language tag reads as Undetermined.')]
@@ -177,7 +180,7 @@ class CleanSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteIn
 
     /** Forgets the files the run before left because they changed. */
     #[\Override]
-    public function beforeRun(array $files, ?\Closure $report = null): void
+    public function beforeRunOfTitles(RunTitles $titles, ?\Closure $report = null): void
     {
         $this->forgetChangedFiles();
     }

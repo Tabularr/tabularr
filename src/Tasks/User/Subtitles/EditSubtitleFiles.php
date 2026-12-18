@@ -31,7 +31,9 @@ use App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface;
 use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
+use App\Tasks\Batch\Models\RunTitles;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\StartsRunFromTitles;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\OutputFile;
@@ -92,6 +94,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
 )]
 class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInterface, ComparesPlannedFilesInterface, RunStartProcessorInterface, ProvidesOwnFilesInterface
 {
+    use StartsRunFromTitles;
     use SkipsFilesOffThePlan;
     use RefusesPlannedLineChoices;
 
@@ -135,7 +138,7 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
 
     /** Forgets the files the run before left because they changed. */
     #[\Override]
-    public function beforeRun(array $files, ?\Closure $report = null): void
+    public function beforeRunOfTitles(RunTitles $titles, ?\Closure $report = null): void
     {
         $this->forgetChangedFiles();
     }
