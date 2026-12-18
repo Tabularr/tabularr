@@ -108,6 +108,7 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
         $serverHeld = $this->reach->heldUnavailable($connection, $notRead);
         $fetched = 0;
         $refreshed = 0;
+        $notHeld = 0;
         $problems = [];
         $providers = [];
         foreach ($titleIds as $index => $titleId) {
@@ -136,7 +137,15 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
                 $notRead->failed($connection, $failure);
                 continue;
             }
+            if (ShowRefresh::isNotHeld($done)) {
+                // Counted and said once below, because the server's own sentence names one series.
+                $notHeld++;
+                continue;
+            }
             $problems[] = $done->isFailure() ? ReaderMessage::of($done) : '';
+        }
+        if ($notHeld > 0) {
+            $problems[] = self::notHeld(OrderServer::labelOf($connection), $notHeld, count($titleIds));
         }
         $stopped = $this->deadline->runLimitFailure();
         if ($stopped !== null) {
@@ -153,6 +162,20 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
 
         return Result::successWithObject($outcome, $outcome->terminalMessage())
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many of the run's shows the server does not hold, as "Plex does not hold 2 of the 3
+     * shows.", which counts them in the word the run's line uses for what the server refreshes,
+     * because the results bar counts the series in "series".
+     */
+    public static function notHeld(string $label, int $notHeld, int $asked): string
+    {
+        return match (true) {
+            $asked <= 1 => $label . ' does not hold the show.',
+            $notHeld >= $asked => $label . ' holds none of the ' . CountFormatter::format($asked) . ' shows.',
+            default => $label . ' does not hold ' . CountFormatter::format($notHeld) . ' of the ' . CountFormatter::format($asked) . ' shows.',
+        };
     }
 
     /** The progress line of the series a run is at, such as "Looking for new orders of 3 of 20 series…". */

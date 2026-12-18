@@ -12,6 +12,7 @@ use App\Core\Events\EventType;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\CountFormatter;
 use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskEventSentence;
 use App\Tasks\Execution\Models\TaskOutcome;
@@ -125,9 +126,15 @@ class TaskRunEventRecorder
             default => EventType::TaskFinished,
         };
 
-        $sentence = $outcome instanceof TaskRunSummary
-            ? TaskEventSentence::forSummary($outcome, $definition)
-            : (trim($message) === '' ? sprintf("'%s' finished.", $taskLabel) : trim($message));
+        $sentence = match (true) {
+            $outcome instanceof TaskRunSummary => TaskEventSentence::forSummary($outcome, $definition),
+            // A system run whose line is empty would read as its count alone, as "7 data folders
+            // measured.", so it names the task first, as a library scan's run does.
+            $outcome instanceof SystemTaskOutcome && $outcome->count !== null && trim($outcome->message) === ''
+                => sprintf("'%s' finished: %s", $taskLabel, lcfirst($outcome->count->sentence())),
+            trim($message) === '' => sprintf("'%s' finished.", $taskLabel),
+            default => trim($message),
+        };
         if ($terminalStatus === JobLifecycle::CompletedWithErrors->value && !$outcome instanceof TaskRunSummary) {
             // The run finished, so the row says so rather than that it failed. A task's own
             // closing sentence is written for a person and follows, while a bare message is the

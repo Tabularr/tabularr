@@ -17,6 +17,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaInfo\VideoBitrate;
 use App\MediaProcessing\Metadata\Analyzers\MediaInfoAnalyzer;
 use App\MediaProcessing\Pipeline\Contracts\RemuxProcessorInterface;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -130,8 +131,10 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
 
     /**
      * The videos whose stored stream sizes {@see MediaInfoAnalyzer::isValidStreamSize()}
-     * refuses against the size the scan recorded, and those whose MediaInfo predates that
-     * size, so the check reads it again. A byte of slack on each side keeps a file float
+     * refuses against the size the scan recorded, those whose MediaInfo predates that size, so
+     * the check reads it again, and the MKV files whose statistics tags the stored writer says
+     * another program wrote, which {@see VideoBitrate::hasStatisticsOfAnotherFile()} takes as
+     * wrong whatever their sizes add up to. A byte of slack on each side keeps a file float
      * rounding could tip, and `json_valid()` keeps a malformed row from failing the query.
      */
     #[\Override]
@@ -139,6 +142,8 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
     {
         $allocator = new SqlPlaceholderAllocator();
         $ratio = $allocator->next();
+        $muxer = VideoBitrate::programSql('sg.encoded_application');
+        $writer = VideoBitrate::programSql('sw.statistics_writer');
         $where = new SqlFragment(<<<SQL
             COALESCE(mf.file_size, 0) <= 0
             OR (SELECT mg.source_size FROM mediainfo_general_tracks mg WHERE mg.media_file_id = mf.id) IS NOT mf.file_size
@@ -164,6 +169,16 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
                 WHERE COALESCE(sizes.video, 0) = 0
                    OR COALESCE(sizes.bytes, 0) > mf.file_size * (1 + CAST({$ratio} AS REAL)) - 1
                    OR COALESCE(sizes.bytes, 0) < mf.file_size * (1 - CAST({$ratio} AS REAL)) + 1
+            )
+            OR EXISTS (
+                SELECT 1 FROM mediainfo_general_tracks sg
+                JOIN mediainfo_video_tracks sw ON sw.media_file_id = sg.media_file_id
+                WHERE sg.media_file_id = mf.id
+                  AND lower(trim(COALESCE(sg.format, ''))) = 'matroska'
+                  AND {$muxer} <> 'mkvmerge'
+                  AND {$writer} NOT IN ('', 'mkvpropedit', {$muxer})
+                  AND (EXISTS (SELECT 1 FROM mediainfo_video_tracks ss WHERE ss.media_file_id = mf.id AND ss.stream_size > 0)
+                    OR EXISTS (SELECT 1 FROM mediainfo_audio_tracks sa WHERE sa.media_file_id = mf.id AND sa.stream_size > 0))
             )
         SQL, [$ratio => [$this->sizeDiffRatio(), SQLITE3_FLOAT]]);
 

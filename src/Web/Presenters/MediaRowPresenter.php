@@ -720,9 +720,10 @@ final class MediaRowPresenter
                 return '<span class="task-result-empty">' . $this->decorateResultValue('–', $columnKey, null, $mediaFileId) . '</span>';
             }
 
-            // A group-scope value is a shared aggregate, so the group label becomes a
-            // tooltip, reading "Show X, S02", and the user can tell which group it belongs
-            // to.
+            // A group-scope value is shared by the files of a group, so the group's label
+            // becomes a tooltip, as "Show X: Season 02", or "Show X in Anime Shows: Season 02"
+            // when two libraries hold a folder of that name, and the user can tell which
+            // group the value belongs to.
             $titleAttr = '';
             if ($scope === 'group') {
                 $groupLabel = Cast::toString($taskResult['group_label'] ?? '');

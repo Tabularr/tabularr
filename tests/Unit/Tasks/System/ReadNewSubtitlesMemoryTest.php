@@ -33,6 +33,7 @@ use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\System\ReadNewSubtitlesSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -74,6 +75,7 @@ final class ReadNewSubtitlesMemoryTest extends TestCase
             memory_reset_peak_usage();
             $before = memory_get_usage();
             $result = $task->execute(new TaskExecutionContext(1, TaskKeys::of(ReadNewSubtitlesSystemTask::class), [], [], null), $this->reporter());
+            SystemTaskLines::assertLeavesTheCountToTheBar($result);
             $growth[$name] = memory_get_peak_usage() - $before;
             self::assertTrue($result->isSuccess(), $result->getMessage());
             self::assertSame($rows, (int) $db->querySingle('SELECT COUNT(*) FROM runtime.cache_new_subtitle_alerts'), 'The ' . $name . ' run read every row.');

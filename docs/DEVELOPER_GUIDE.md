@@ -300,7 +300,8 @@ request, because the main checkout may bring the copy past the worker's code whi
 script exits with code 1. A held start that opens the copy never syncs its own root's `config.json`
 into it, because `LibraryConfigSyncService` asks `SharedCopyHold` first, so another root's
 connections never replace the main root's in the copy. For the same reason a save of the
-connections or the libraries on such a start is refused when its own data root holds no file, which
+connections or the libraries on such a start, and Keep or Remove on a held library removal there,
+are refused when the start's own data root holds no file, which
 `SharedCopyHold::refusesSaves()` decides, while a worktree on the main root, which holds the file,
 saves into its `config.json` and the copy together. A data root and a database folder without
 the file, which are every install's, are never held. The
