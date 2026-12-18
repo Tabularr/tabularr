@@ -206,9 +206,9 @@ final class GeneralSearchDatabaseTest extends SearchDatabaseTest
     public function testAHitNamesTheLibraryThatHoldsIt(): void
     {
         $this->title(40, 'The Office (US)', ['kind' => 'series', 'title_path' => '/tv/FOREIGN/The Office (US) (2005) (Spanish)']);
-        $this->title(41, 'The Office (US)', ['kind' => 'series', 'title_path' => '/tv/TV-SHOW/The Office (US) (2005)']);
+        $this->title(41, 'The Office (US)', ['kind' => 'series', 'title_path' => '/tv/Shows/The Office (US) (2005)']);
         $this->title(42, 'The Office (US) Outside', ['kind' => 'series', 'title_path' => '/elsewhere/The Office (US) Outside']);
-        $found = $this->searchRepository(libraries: ['FOREIGN' => '/tv/FOREIGN', 'TV-SHOW' => '/tv/TV-SHOW'])->search('the office us', ['series'], 10);
+        $found = $this->searchRepository(libraries: ['FOREIGN' => '/tv/FOREIGN', 'Shows' => '/tv/Shows'])->search('the office us', ['series'], 10);
         self::assertTrue($found->isSuccess(), $found->getMessage());
         $libraries = [];
         foreach ($found->getValue()['items'] as $hit) {
@@ -216,7 +216,7 @@ final class GeneralSearchDatabaseTest extends SearchDatabaseTest
         }
         ksort($libraries);
 
-        self::assertSame([40 => 'FOREIGN', 41 => 'TV-SHOW', 42 => ''], $libraries);
+        self::assertSame([40 => 'FOREIGN', 41 => 'Shows', 42 => ''], $libraries);
     }
 
     /** An entry's own name leads to no other, and what it is part of comes beside it. */

@@ -383,8 +383,8 @@ final class MediaTableServiceTest extends TestCase
         $searchRepository->method('search')->willReturn(Result::successWithArray([
             'items' => [
                 $copy(28426, 'The Office (US)', '/tv/FOREIGN/The Office (US) (2005) (Spanish) {tvdb-73244}', 'FOREIGN'),
-                $copy(28427, 'The Office (US)', '/tv/TV-SHOW/The Office (US) (2005) {tvdb-73244}', 'TV-SHOW'),
-                $copy(33305, 'The Office (AU)', '/tv/TV-SHOW/The Office (AU) (2005)', 'TV-SHOW'),
+                $copy(28427, 'The Office (US)', '/tv/Shows/The Office (US) (2005) {tvdb-73244}', 'Shows'),
+                $copy(33305, 'The Office (AU)', '/tv/Shows/The Office (AU) (2005)', 'Shows'),
             ],
             'has_more' => false,
             'stopped' => false,
@@ -404,7 +404,7 @@ final class MediaTableServiceTest extends TestCase
         self::assertSame(
             [
                 ['label' => 'Library', 'value' => 'FOREIGN', 'path' => false],
-                ['label' => 'Library', 'value' => 'TV-SHOW', 'path' => false],
+                ['label' => 'Library', 'value' => 'Shows', 'path' => false],
                 null,
             ],
             array_map(static fn(mixed $item): mixed => is_array($item) && array_key_exists('place', $item) ? $item['place'] : 'absent', $items),

@@ -220,13 +220,13 @@ final class GeneralSearchResultPresenterTest extends TestCase
 
         self::assertSame(
             [
-                0 => ['label' => 'Library', 'value' => 'TV-SHOW', 'path' => false],
+                0 => ['label' => 'Library', 'value' => 'Shows', 'path' => false],
                 1 => ['label' => 'Library', 'value' => 'FOREIGN', 'path' => false],
             ],
             GeneralSearchResultPresenter::places([
-                $copy('/media/TV-SHOW/The Office (US) (2005) {tvdb-73244}', 'TV-SHOW'),
+                $copy('/media/Shows/The Office (US) (2005) {tvdb-73244}', 'Shows'),
                 $copy('/media/FOREIGN/The Office (US) (2005) (Spanish) {tvdb-73244}', 'FOREIGN'),
-                $this->hit(entityType: 'series', title: 'The Office', releaseYear: 2001, libraryName: 'TV-SHOW'),
+                $this->hit(entityType: 'series', title: 'The Office', releaseYear: 2001, libraryName: 'Shows'),
             ]),
             'Copies in two libraries name their library, and a row no other row reads like names nothing.',
         );

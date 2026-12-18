@@ -382,7 +382,7 @@ final class TopSearchSuggestionsViewTest extends TestCase
         ];
         $html = $this->render([
             $row(1, '/tv/FOREIGN/The Office (US) (2005) (Spanish)', ['label' => 'Folder', 'value' => 'The Office (US) (2005) (Spanish)', 'path' => false]),
-            $row(2, '/tv/TV-SHOW/The Office (US) (2005)', ['label' => 'Library', 'value' => 'TV-SHOW', 'path' => false]),
+            $row(2, '/tv/Shows/The Office (US) (2005)', ['label' => 'Library', 'value' => 'Shows', 'path' => false]),
             $row(3, '/tv/a/The Office (US) (2005)', ['label' => 'Folder', 'value' => '/tv/a/The Office (US) (2005)', 'path' => true]),
             $row(4, '/tv/Other', null),
         ]);
@@ -390,7 +390,7 @@ final class TopSearchSuggestionsViewTest extends TestCase
         $rows = explode('role="option"', $html);
 
         self::assertStringContainsString('Series Folder The Office (US) (2005) (Spanish) TVDB 73244', $text($rows[2]));
-        self::assertStringContainsString('Series Library TV-SHOW TVDB 73244', $text($rows[3]));
+        self::assertStringContainsString('Series Library Shows TVDB 73244', $text($rows[3]));
         self::assertStringContainsString('Series Folder /tv/a/The Office (US) (2005) TVDB 73244', $text($rows[4]));
         self::assertStringContainsString('Series TVDB 73244', $text($rows[5]));
         self::assertStringNotContainsString('Library', $text($rows[5]));

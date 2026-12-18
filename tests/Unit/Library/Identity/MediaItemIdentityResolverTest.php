@@ -96,9 +96,9 @@ final class MediaItemIdentityResolverTest extends TestCase
     {
         $base = $this->createTemporaryDirectory('moved-same-name');
         mkdir($base . '/FOREIGN/Other Show', 0777, true);
-        mkdir($base . '/TV-SHOW');
+        mkdir($base . '/Shows');
         $old = $base . '/FOREIGN/Show (2005) {tvdb-1}';
-        $new = $base . '/TV-SHOW/Show (2005) {tvdb-1}';
+        $new = $base . '/Shows/Show (2005) {tvdb-1}';
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->method('findTitleByPath')->willReturn(Result::success());
         $identity->method('findTitlesInFolderOfSameName')->willReturn(Result::successWithArray([7 => $old]));
