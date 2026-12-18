@@ -209,7 +209,9 @@ class RecentChangesSync
      * answer at once, and a run for it every five minutes would read it no better.
      *
      * The run's closing line then says that Tabularr reads them again once they answer, when every
-     * connection it could not read is owed a read, and otherwise that the next run asks them again.
+     * connection it could not read is owed a read, and otherwise that the next run asks them again, or
+     * that the next Library Scan reads them while the schedule of the task is off, which
+     * {@see \App\Tasks\System\RecentChangesSyncSystemTask} tells the outcome.
      *
      * @param list<Connection> $feeds
      */

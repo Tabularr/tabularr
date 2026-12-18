@@ -27,8 +27,18 @@ final class RecentChangesOutcome
     public const string NOT_READ_OWED_ONE = 'Tabularr reads it again once it answers';
     public const string NOT_READ_OWED_MANY = 'Tabularr reads them again once they answer';
 
+    /**
+     * What the run does about connections it could not read while the schedule of the task is off, when no
+     * run comes after it and the next Library Scan reads their changes.
+     */
+    public const string NOT_READ_BY_SCAN_ONE = 'the next Library Scan reads it again';
+    public const string NOT_READ_BY_SCAN_MANY = 'the next Library Scan reads them again';
+
     /** Whether every connection the run could not read is owed a read, see {@see \App\Library\RecentChanges\OwedRecentChangesReads}. */
     public bool $notReadOwed = false;
+
+    /** Whether the schedule of the task is off, so no run follows this one and the next Library Scan reads what it could not. */
+    public bool $scheduleOff = false;
 
     public int $connections = 0;
     public int $changes = 0;
@@ -137,9 +147,11 @@ final class RecentChangesOutcome
     public function sentence(): string
     {
         $parts = [];
-        $notRead = $this->notReadOwed
-            ? $this->notRead->sentences(self::NOT_READ_OWED_ONE, self::NOT_READ_OWED_MANY)
-            : $this->notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY);
+        $notRead = match (true) {
+            $this->notReadOwed => $this->notRead->sentences(self::NOT_READ_OWED_ONE, self::NOT_READ_OWED_MANY),
+            $this->scheduleOff => $this->notRead->sentences(self::NOT_READ_BY_SCAN_ONE, self::NOT_READ_BY_SCAN_MANY),
+            default            => $this->notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY),
+        };
         if ($notRead !== '') {
             $parts[] = $notRead;
         }
