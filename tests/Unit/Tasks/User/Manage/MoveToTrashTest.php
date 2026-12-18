@@ -17,6 +17,7 @@ use App\Core\Models\Result;
 use App\Core\Process\RuntimeProcessContext;
 use App\Core\Utils\DirectoryMaker;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UniquePathBuilder;
 use App\Library\Cleanup\TrashFileMover;
@@ -189,10 +190,10 @@ final class MoveToTrashTest extends TestCase
 
     /** A processor over the library on disk, whose trash is the default one in each library. */
     /** @param array<string, mixed> $options the run's task options */
-    private function nfoProcessor(?RecordedTrashMoves $moves = null, ?TrashUnmonitorCoordinator $unmonitor = null, array $options = [], ?LibraryChangeBroadcaster $broadcaster = null): MoveToTrash
+    private function nfoProcessor(?RecordedTrashMoves $moves = null, ?TrashUnmonitorCoordinator $unmonitor = null, array $options = [], ?LibraryChangeBroadcaster $broadcaster = null, bool $dry = false): MoveToTrash
     {
         $this->trashDir = '';
-        $config = $this->createConfigMock(false);
+        $config = $this->createConfigMock($dry);
         $logger = self::createStub(LoggerInterface::class);
         $resultHandler = self::createStub(ResultHandler::class);
         $libraryRegistry = $this->createLibraryRegistryMock();
@@ -270,11 +271,68 @@ final class MoveToTrashTest extends TestCase
             self::assertSame(73, $hint->mediaFileId, $name . ' names the video.');
             $outcome = $batch->getOutcome($files[$name]);
             self::assertNotNull($outcome);
-            self::assertFalse($outcome->changed, $name . ' is moved by its video, not as an item of its own.');
-            self::assertSame('Goes to the trash with Zodiac (2007).mkv later in this run', $outcome->report?->summary);
+            self::assertTrue($outcome->changed, $name . ' went to the trash, so its row says it changed.');
+            self::assertSame('Moved to the trash with Zodiac (2007).mkv', $outcome->report?->summary);
+            self::assertSame(73, $files[$name]->getItemDataValue(\App\Tasks\Batch\Processors\OutputFileReconciler::TRASHED_WITH_ITEM), $name . ' takes no trash entry of its own.');
+            self::assertSame([PathNormalizer::normalize($trash . $name . '.trashed')], array_map(static fn($output): string => PathNormalizer::normalize($output->path), $outcome->outputs));
         }
         self::assertNotSame(TrashCopyRole::TRASHED_WITH, $moves->owed[$trash . 'extras.nfo.trashed']['hint']?->role, 'An NFO file no video takes goes on its own.');
         self::assertTrue($batch->getOutcome($files['Zodiac (2007).mkv'])?->changed);
+    }
+
+    /**
+     * An NFO item that comes after its video in the run went to the trash with the video already,
+     * and its row says so and counts it changed, rather than that it was gone before its turn.
+     */
+    public function testAnNfoItemAfterItsVideoSaysItWentWithIt(): void
+    {
+        $folder = $this->moviesDir . '/Zodiac (2007)';
+        mkdir($folder, 0777, true);
+        foreach (['Zodiac (2007).mkv', 'movie.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $files = [new TaskRunFile($folder . '/Zodiac (2007).mkv'), new TaskRunFile($folder . '/movie.nfo')];
+        $files[0]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 82]);
+        $files[1]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 81]);
+        $batch = new BatchContext($files);
+        $moves = new RecordedTrashMoves();
+
+        $this->nfoProcessor($moves)->processBatch($batch);
+
+        self::assertFileDoesNotExist($folder . '/movie.nfo');
+        $outcome = $batch->getOutcome($files[1]);
+        self::assertNotNull($outcome);
+        self::assertTrue($outcome->changed);
+        self::assertSame('Moved to the trash with Zodiac (2007).mkv', $outcome->report?->summary);
+        self::assertSame(82, $files[1]->getItemDataValue(\App\Tasks\Batch\Processors\OutputFileReconciler::TRASHED_WITH_ITEM));
+        self::assertSame(TrashCopyRole::TRASHED_WITH, $moves->owed[$folder . '/.trash/MoveToTrash/Zodiac (2007)/movie.nfo.trashed']['hint']?->role);
+    }
+
+    /**
+     * A dry run says of an NFO item what a real run does with it, before its video and after it.
+     *
+     * @param list<string> $order
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([['movie.nfo', 'Zodiac (2007).mkv']], 'before its video')]
+    #[\PHPUnit\Framework\Attributes\TestWith([['Zodiac (2007).mkv', 'movie.nfo']], 'after its video')]
+    public function testADryRunSaysAnNfoItemWouldGoWithItsVideo(array $order): void
+    {
+        $folder = $this->moviesDir . '/Zodiac (2007)';
+        mkdir($folder, 0777, true);
+        $files = [];
+        foreach ($order as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+            $files[$name] = new TaskRunFile($folder . '/' . $name);
+        }
+        $batch = new BatchContext(array_values($files));
+
+        $this->nfoProcessor(dry: true)->processBatch($batch);
+
+        self::assertFileExists($folder . '/movie.nfo');
+        $outcome = $batch->getOutcome($files['movie.nfo']);
+        self::assertNotNull($outcome);
+        self::assertTrue($outcome->wouldChange);
+        self::assertSame('Would move to the trash with Zodiac (2007).mkv', $outcome->report?->summary);
     }
 
     /**
