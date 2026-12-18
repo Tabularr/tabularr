@@ -873,6 +873,28 @@ final class MediaDetailRepositoryTest extends TestCase
     }
 
     /**
+     * An album's crumb follows its artist's crumb, which already tells apart two albums of one name
+     * by two artists, so an album names its folder only when another album of the same artist has
+     * its name and year, the artist's names compared without letter case or accents as the album
+     * names are. On the database copy 109 of 535 album crumbs named their folder for an album of
+     * another artist, such as SAVAGE MODE II by 21 Savage beside 21 Savage & Metro Boomin's.
+     */
+    public function testAnAlbumNamesItsFolderOnlyBesideAnAlbumOfTheSameArtist(): void
+    {
+        $this->seedTitle(1, 'SAVAGE MODE II', '/music/21 Savage/SAVAGE MODE II (2020)', ['kind' => 'album', 'artist' => '21 Savage', 'release_year' => 2020, 'title_normalized' => 'savage mode ii']);
+        $this->seedTitle(2, 'SAVAGE MODE II', '/music/21 Savage & Metro Boomin/SAVAGE MODE II (2020)', ['kind' => 'album', 'artist' => '21 Savage & Metro Boomin', 'release_year' => 2020, 'title_normalized' => 'savage mode ii']);
+        $this->seedTitle(3, 'Greatest Hits', '/music/Beyoncé/Greatest Hits (2010)', ['kind' => 'album', 'artist' => 'Beyoncé', 'release_year' => 2010, 'title_normalized' => 'greatest hits']);
+        $this->seedTitle(4, 'Greatest Hits', '/music/BEYONCE/Greatest Hits (2010) [Deluxe]', ['kind' => 'album', 'artist' => 'BEYONCE', 'release_year' => 2010, 'title_normalized' => 'greatest hits']);
+        $this->seedTitle(5, 'Greatest Hits', '/music/Queen/Greatest Hits (2010)', ['kind' => 'album', 'artist' => 'Queen', 'release_year' => 2010, 'title_normalized' => 'greatest hits']);
+
+        self::assertSame('SAVAGE MODE II', $this->successArray($this->repository->fetchTitlePlace(1))['crumb'] ?? null, 'An album of another artist is told apart by the artist crumb.');
+        self::assertSame('SAVAGE MODE II', $this->successArray($this->repository->fetchTitlePlace(2))['crumb'] ?? null);
+        self::assertSame('Greatest Hits (2010)', $this->successArray($this->repository->fetchTitlePlace(3))['crumb'] ?? null, 'The same artist, spelled with other letter case and accents, has an album of the name and year.');
+        self::assertSame('Greatest Hits (2010) [Deluxe]', $this->successArray($this->repository->fetchTitlePlace(4))['crumb'] ?? null);
+        self::assertSame('Greatest Hits', $this->successArray($this->repository->fetchTitlePlace(5))['crumb'] ?? null, 'Queen has one Greatest Hits of 2010.');
+    }
+
+    /**
      * The year compared is the one a person sees, so two titles with no year of their own whose
      * provider matches give them two years read apart, and one whose match gives it the other's
      * year reads alike.
