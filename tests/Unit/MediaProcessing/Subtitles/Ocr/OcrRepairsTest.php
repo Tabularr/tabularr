@@ -138,18 +138,39 @@ final class OcrRepairsTest extends TestCase
     }
 
     /**
-     * A J that starts a line is a note only when the line also ends with a note sign, because a
-     * line of French, Italian, or Portuguese starts with a J that is a word or part of one.
+     * Outside English, a J that starts a line is a note only when the line also ends with a note
+     * sign, because a line of French, Italian, or Portuguese starts with a J that is a word or part
+     * of one.
      */
-    public function testALeadingJIsANoteOnlyWhenTheLineEndsWithOne(): void
+    public function testALeadingJIsANoteOnlyWhenTheLineEndsWithOneOutsideEnglish(): void
     {
         self::assertSame("J n'aime pas ça.", OcrRepairs::repair("J n'aime pas ça.", 'fra'));
         self::assertSame("J aime le café.", OcrRepairs::repair("J aime le café.", 'fra'));
         self::assertSame("-J sono qui.", OcrRepairs::repair("-J sono qui.", 'ita'));
-        self::assertSame("J show 'em how", OcrRepairs::repair("J show 'em how", 'eng'));
-        self::assertSame("♪ show 'em how we do it ♪", OcrRepairs::repair("J show 'em how we do it J", 'eng'));
-        self::assertSame("-♪ we do it now ♪", OcrRepairs::repair("-J we do it now >", 'eng'));
+        self::assertSame("J Que je t'aime", OcrRepairs::repair("J Que je t'aime", 'fra'));
         self::assertSame("♪ Que je t'aime ♪", OcrRepairs::repair("J Que je t'aime ♪", 'fra'));
+    }
+
+    /**
+     * In English a J that starts a line before a letter is a note whether or not the line ends
+     * with one, because Tesseract misreads or drops the closing note of real lyric lines, and no
+     * line of 400,000 typed English lines starts with a J standing alone before a word.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function englishLeadingJ(): iterable
+    {
+        yield 'no closing note' => ["J Go back\nyou're a hard act to follow", "♪ Go back\nyou're a hard act to follow"];
+        yield 'a closing note read as two signs' => ['J Mind over matter J;', '♪ Mind over matter J;'];
+        yield 'a closing note read as an equals sign' => ['J Messin’ with a tough guy =', '♪ Messin’ with a tough guy ='];
+        yield 'a closing J' => ["J show 'em how we do it J", "♪ show 'em how we do it ♪"];
+        yield 'after a dialogue dash, a closing >' => ['-J we do it now >', '-♪ we do it now ♪'];
+    }
+
+    #[DataProvider('englishLeadingJ')]
+    public function testALeadingJIsANoteInEnglish(string $read, string $repaired): void
+    {
+        self::assertSame($repaired, OcrRepairs::repair($read, 'eng'));
     }
 
     /** The other signs a note is read as at the start of a line stay notes, as 736 measured them. */

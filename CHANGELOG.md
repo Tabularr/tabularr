@@ -993,6 +993,10 @@ All notable changes to this project are documented here. The format follows
 - **Processing — French text read from pictures writes Il where Tesseract read two bars.** No line
   of 400,000 typed French subtitle lines holds a bar, so two bars standing alone as a word are
   written Il.
+- **Processing — English text read from pictures keeps the note that opens a lyric line.** A J that
+  starts an English line before a word is written as the note again whether or not the line ends
+  with one, because Tesseract misreads or drops the closing note of real lyric lines. Other
+  languages still need the closing note, because their lines start with J as a word.
 - **MediaInfo — An Opus track that opusenc encoded with no mode named has the Bit Rate Mode VBR.**
   opusenc encodes with a variable bitrate unless it is told otherwise, so a track whose encoder
   options are opusenc's, such as `--bitrate 192`, shows VBR, and a track whose options name a mode

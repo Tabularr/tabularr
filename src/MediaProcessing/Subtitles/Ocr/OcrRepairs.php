@@ -28,7 +28,8 @@ final class OcrRepairs
      * a line, after its dialogue dash if it has one and before a letter or a quote, becomes ♪, and
      * so does J, >, », or D at the end of a line that starts with one. A J at the start of a line is
      * a note only when the line also ends with a note sign, because a line of French, Italian, or
-     * Portuguese starts with a J that is a word or part of one, such as J'aime. A » that ends a line
+     * Portuguese starts with a J that is a word or part of one, such as J'aime, but English reads it
+     * as a note either way, as {@see ENGLISH_MUSIC_NOTE} says. A » that ends a line
      * which starts with no note stays, because French closes a quote with it. A line that starts
      * with one of the other signs or letters Tesseract reads a note as, such as +, 0, N, X, or JS,
      * before a capital or a quote, and ends with another, such as », O, U, or QD, has both made
@@ -44,6 +45,21 @@ final class OcrRepairs
         '/^(-?)\h?(?:>|»|D>)\h+(?=[\p{L}"\'“])/mu' => '$1♪ ',
         '/^(-?♪ .*?)\h+(?:J|>|»|D)$/mu' => '$1 ♪',
         '/^(-?)\h?(?:JS|QD|>»|[+»>)(,NXDÙJ03])\h+(?=[\p{Lu}"\'“])(.+?)\h+(?:QD|JS|\+»|7!|[+»>)(NXDOUJ035])$/mu' => '$1♪ $2 ♪',
+    ];
+
+    /**
+     * The repair of a note read as J at the start of an English line, before a letter or a quote,
+     * which is made whether or not the line ends with a note, because Tesseract misreads the
+     * closing note of a lyric line as J;, =, or &, or reads none: on 54 English Blu-ray titles read
+     * on 2026-12-18, the 51 lines that open with a J before a word and end with no note sign the
+     * shared rule takes were all lyric lines, whose pictures open with a note. No line of 400,000
+     * typed English lines, whole or wrapped, starts with a J standing alone before a word. It comes before
+     * {@see MUSIC_NOTE}, which then makes a J, >, », or D that ends the line a note too.
+     *
+     * @var array<non-empty-string, string>
+     */
+    public const array ENGLISH_MUSIC_NOTE = [
+        '/^(-?)\h?J\h+(?=[\p{L}"\'“])/mu' => '$1♪ ',
     ];
 
     /**
@@ -102,6 +118,9 @@ final class OcrRepairs
      */
     public static function repair(string $text, string $language, bool $dvb = false): string
     {
+        if ($language === 'eng') {
+            $text = self::apply($text, self::ENGLISH_MUSIC_NOTE);
+        }
         $text = self::apply($text, self::MUSIC_NOTE);
         if ($dvb && in_array($language, self::DVB_HYPHEN_LANGUAGES, true)) {
             $text = self::apply($text, self::DVB);
