@@ -567,10 +567,8 @@ hours of 172,805 frames read 24.001 frames a second, whose product with 7,200 s 
 `V348TemplateCopiesFollowTheirTemplate` gives each saved column, filter, and style preset that is
 still at a form one of its templates had the template's key and the fingerprint of that form, so the
 copy follows its template from then on, as a copy saved afterwards does. It changes nothing a person
-sees, and a preset at no known form stays the person's own. The steps 251, 256, 260, 263, 265, 275,
-and 277 rewrote copies of templates by their names, and are `RetiredTemplateCopyStep` now, which
-changes nothing, because no released database is older than schema 288.
-PRESET_TEMPLATES.md "Copies follow their template" covers both.
+sees, and a preset at no known form stays the person's own. PRESET_TEMPLATES.md "Copies follow
+their template" covers it and the earlier steps that rewrote copies of templates by their names.
 
 ### Change journal
 

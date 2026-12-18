@@ -38,7 +38,6 @@ covers:
   - src/Web/Services/TemplateCopyFollow.php
   - src/MediaTable/Presets/TemplateRecord.php
   - src/Core/Database/Migration/Steps/V348TemplateCopiesFollowTheirTemplate.php
-  - src/Core/Database/Migration/Steps/RetiredTemplateCopyStep.php
   - tests/Unit/Core/Database/Migration/TemplateFixesShipAsFilesTest.php
   - src/MediaTable/Presets/StyleDisplay.php
   - src/MediaTable/Presets/PresetFile.php
@@ -960,10 +959,10 @@ These steps stay, because each rewrites a copy whose config is a form it knows e
 changed its description or its source says it was changed, which the follow leaves as it is, and a
 database of every released version updates to the same presets as before. Their tests compare a copy
 with the template as schema 347 shipped it, which `tests/Fixtures/TemplateCopies/templates-at-v347.json`
-keeps, so a later fix of a template changes none of them. Steps 251, 256, 260, 263, 265, 275, and 277
-rewrote copies of Tabularr Default and of the column templates that only a build before 0.1.0-beta
-saved, and every released version's database is at schema 288 or later, so `RetiredTemplateCopyStep`
-stands in for them and changes nothing.
+keeps, so a later fix of a template changes none of them. Steps 251, 256, 260, 263, 265, 275, and 277,
+which rewrite copies of Tabularr Default and of the column templates, stay too, because 0.1.0-beta
+shipped them and still updates a database from `SchemaMigrator::MIN_SUPPORTED_VERSION`, and
+`ReleasedSchemasTest` keeps every step a public version shipped until that floor passes it.
 
 ## Starter rules
 

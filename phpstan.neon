@@ -346,7 +346,7 @@ services:
                 # docs/DATABASE.md "Schema and migrations".
                 - App\Core\Database\Migration\SchemaMigrator
                 # Migration steps receive their connection at apply time, outside DI.
-                # V148, V151, V159, V161, V193, V196, V200, V207, V238, V302, V304, V305, V306, V324, and V348 build their runner and handler for that connection only.
+                # V148, V151, V159, V161, V193, V196, V200, V207, V238, V251, V256, V260, V263, V265, V275, V277, V302, V304, V305, V306, V324, and V348 build their runner and handler for that connection only.
                 - App\Core\Database\Migration\Steps\V148UniqueTaskPresetNames
                 - App\Core\Database\Migration\Steps\V151RottenTomatoesPercent
                 - App\Core\Database\Migration\Steps\V159ApiTokenScopes
@@ -356,6 +356,13 @@ services:
                 - App\Core\Database\Migration\Steps\V200AskConnectionsToRescan
                 - App\Core\Database\Migration\Steps\V207LockedStylePreset
                 - App\Core\Database\Migration\Steps\V238TaskOptionKeys
+                - App\Core\Database\Migration\Steps\V251TabularrDefaultLeavesFileTypeIcons
+                - App\Core\Database\Migration\Steps\V256TabularrDefaultReadableColors
+                - App\Core\Database\Migration\Steps\V260TabularrDefaultStylesProviderFacts
+                - App\Core\Database\Migration\Steps\V263TabularrDefaultReadableMeters
+                - App\Core\Database\Migration\Steps\V265TabularrDefaultLeavesTvdbRatingTmdb
+                - App\Core\Database\Migration\Steps\V275ColumnTemplatesLeaveTitle
+                - App\Core\Database\Migration\Steps\V277TabularrDefaultBarsUnderNumber
                 - App\Core\Database\Migration\Steps\V302ShortenLongPaths
                 - App\Core\Database\Migration\Steps\V304ShortenTitleFloor
                 - App\Core\Database\Migration\Steps\V305SubtitleLanguagesKeepDefault
