@@ -101,6 +101,31 @@ final class VideoBitrate
     }
 
     /**
+     * Whether the file's statistics tags are known to be another file's: a file whose tags {@see
+     * hasStatisticsTagsOfAnotherProgram()} and whose stored writer names a program other than
+     * mkvpropedit and the program that wrote the file. Its track sizes are then that file's, so
+     * Rebuild Track Size Metadata takes them as wrong whatever they add up to. A file whose writer
+     * was not read, or whose tags name none, is not, because nothing says another program wrote them.
+     */
+    public static function hasStatisticsOfAnotherFile(MediaInfoRecord $record): bool
+    {
+        return self::programOf(self::statisticsWriterOf($record) ?? '') !== '' && self::keepsCopiedStatistics($record);
+    }
+
+    /**
+     * The SQL of {@see programOf()} over the text `$column` holds: its first word in lowercase, or
+     * '' for a column that is NULL or holds only white space, so a query and this class name the
+     * same program.
+     */
+    public static function programSql(string $column): string
+    {
+        $spaced = "replace(replace(replace(replace(replace(COALESCE({$column}, ''), char(9), ' '), char(10), ' '), char(11), ' '), char(12), ' '), char(13), ' ')";
+        $trimmed = "trim({$spaced})";
+
+        return "lower(substr({$trimmed}, 1, instr({$trimmed} || ' ', ' ') - 1))";
+    }
+
+    /**
      * Whether the read of the file needs the name of the program that wrote its statistics tags, which
      * ffprobe gives: a file whose tags another program wrote and whose writer was not read.
      */
@@ -139,12 +164,15 @@ final class VideoBitrate
         return array_any([...$record->videoTracks, ...$record->audioTracks], static fn(MediaInfoVideo|MediaInfoAudio $track): bool => ($track->streamSize ?? 0) > 0);
     }
 
-    /** The program a writing application names, its first word in lowercase, as "mkvpropedit" of "mkvpropedit v82.0 (...) 64-bit". */
+    /**
+     * The program a writing application names, its first word in lowercase, as "mkvpropedit" of
+     * "mkvpropedit v82.0 (...) 64-bit", which {@see programSql()} gives in a query.
+     */
     private static function programOf(string $application): string
     {
-        $words = preg_split('/\s+/', strtolower(trim($application)), 2);
+        $words = preg_split('/\s+/', strtolower($application), 2, PREG_SPLIT_NO_EMPTY);
 
-        return $words === false ? '' : $words[0];
+        return $words === false || $words === [] ? '' : $words[0];
     }
 
     /** An audio track's own bitrate, or null when the file kept another file's statistics tags and the figure is theirs. */

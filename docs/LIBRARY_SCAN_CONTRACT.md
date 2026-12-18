@@ -538,13 +538,19 @@ whose tracks hold a stream size, because MediaInfo 26.10 and earlier name no suc
 Bitrate column and Find Low Bitrate for Resolution trust the tags only when that program is
 mkvpropedit or the program that wrote the file. `StatisticsWriterReader` reads it under the
 mediainfo command timeout and stores it in `mediainfo_video_tracks.statistics_writer`, an empty
-text when the file names none. Such files were 3% of the Matroska files of a lab library, and each
-read took 61 ms, so a scan of new files does it in the same pass rather than owe it.
+text when ffprobe lists the file's streams and none names a writer, and nothing when ffprobe gave
+no list, so the file is read again later. Such files were 3% of the Matroska files of a lab
+library, and each read took 61 ms, so a scan of new files does it in the same scan rather than
+owe it. A scan that reads several files at once collects these files while its MediaInfo reads
+run and reads their writers together once its records are written, as many at once as its
+MediaInfo reads, because one read after another beside the MediaInfo reads made a warm scan of
+the lab library 19% slower.
 
 A file a library held before the column existed is read in the background by the runner's
-`StatisticsWriterBackfillDuty`, newest files first, 2 seconds at a time, and never while a library
-scan runs. It finds them by the column being NULL, so it costs nothing once every file is read,
-and it rewrites only the bitrate figures and the MediaInfo hash, never the stored record.
+`StatisticsWriterBackfillDuty`, newest files first, as many at once as MediaInfo Workers allows,
+for 2 seconds of each pass, and never while a library scan runs. It finds them by the column
+being NULL, so it costs nothing once every file is read, and it rewrites only the bitrate figures
+and the MediaInfo hash, never the stored record.
 
 ## The mechanism: the changed-title ledger
 
@@ -2123,9 +2129,10 @@ cursor, through `ConnectionChangeCursorRepository::confirmWritable()`, because a
 saved leaves the same folders to the next run and to each scan the run queued, which would queue them
 again without end, so a run whose cursor the database refuses queues nothing. A run that is killed between
 the queue and the record has queued the folders, and the next run queues them once more, so no folder is
-lost. Every save of a cursor keeps what other reads recorded since it began, the save of a read that ran
-out of time or failed included, so a run whose request was in flight while a scan queued a folder does not
-drop the scan's record. A media manager's failed read needs no such hold, because
+lost. Every save of a cursor keeps what other reads recorded since it began, and a read that ran out of
+time or failed saves only its count of reads that ran out of time on the stored cursor, so a run whose
+request was in flight while a scan queued a folder and took in its change neither drops the scan's record
+nor moves the cursor back from where the scan saved it. A media manager's failed read needs no such hold, because
 the read it was owed first stays due.
 
 A media server's feed names the server it read in the state, under `ConnectionChangeFeed::SERVER_STATE`:
@@ -4506,6 +4513,7 @@ unplaceable on the previous run, and on the run before that.
 | `RecentChangesSyncTest::testAFolderARunQueuedWhileAScanReadTheSameServerIsNotQueuedAgain` | a scan that saves its cursor keeps the changes a run recorded while the scan read the same server |
 | `RecentChangesSyncTest::testARunAndAScanWhoseReadsOverlapQueueAFolderOnce` | a run and a scan that both list a change before either queued its folder queue the folder once |
 | `RecentChangesSyncTest::testARunWhoseReadFailsKeepsWhatAScanRecordedMeanwhile` | a run whose read ran out of time or failed keeps the change a scan recorded while the run's request was in flight |
+| `RecentChangesSyncTest::testARunWhoseReadFailsKeepsTheCursorAScanSavedMeanwhile` | a run whose read ran out of time or failed leaves the cursor where a scan saved it while the run's request was in flight |
 | `RecentChangesSyncTest::testAFullRecordDropsItsOldestChangeWhoseFolderTheNextReadQueuesOnceMore` | a record of 5,000 changes drops the oldest, whose folder the next read queues once more and then never again |
 | `RecentChangesSyncTest::testASilentServerHoldsNoFolderAnotherServersChangesName` | a server that answers nothing holds no folder that another server's changes name |
 | `ScanEnrichmentRunnerTest::testTheProgressLineSaysTheFeedIsReadWhenTheLanesRan` | a scan in lanes says in the progress line that it reads a server's change feed while the read waits |

@@ -447,6 +447,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel's RT Critics and
+  RT Audience ratings drew their red logos on a dark red square, which the tomato and the popcorn
+  were lost on. Both squares are now a neutral dark gray, as Trakt's is.
 - **UI — The Filters and Libraries boxes of the media toolbar take a faint wash while they narrow
   the table.** Beside their highlight edge, they take a faint wash of the same color, the amount
   the top bar gives the current page, so a box that narrows the table reads as on. Styles and
@@ -789,6 +792,27 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Two rows of the top search that read the same name their library or their folder.** Two
+  copies of one series or movie, such as a dub kept in another library beside the original, showed
+  the same name, year, and IDs in the top search, so a person took them for one folder. Each such
+  row now names its library on its second line, and its folder when one library holds both.
+- **UI — The path bar names a title's folder when another title has the same name.** A title that
+  shares its name with another title, such as a second copy of a series, showed only that name as
+  the last part of the path bar, so both copies read the same. The path bar now shows the folder's
+  name for such a title, such as "The Office (US) (2005) (Spanish) {tvdb-73244}", and keeps the
+  title's name for every other title.
+- **Library — An NFO file that Move to Trash meets before its video goes to the trash with the
+  video.** On a library that lists NFO files, the Delete dialog's Folders mode hands Move to Trash
+  each NFO file as a file of its own, and an NFO file that came before its video, such as
+  `movie.nfo` beside `Zodiac (2007).mkv`, went to the trash on its own, so restoring the video did
+  not bring it back. It now goes with its video, as an NFO file after the video does, and comes back
+  when the video is restored.
+- **Library — The Title History says a library scan found a folder that another app or a person
+  moved.** A folder that Sonarr renamed or a person moved by hand showed "By Tabularr" in the Title
+  History once a library scan found it at its new place, so a person took Tabularr for the app that
+  moved it. Such a row now says "Found by Library Scan" with View Log for that scan, and adds
+  "Sonarr lists the title at this folder." when Sonarr, Radarr, or Lidarr lists the title there,
+  naming that app. A folder Tabularr renamed or moved itself still says "By Tabularr".
 - **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** PHP 8.6.1 and FrankenPHP 1.14.2,
   both released on December 17, 2026, fix 15 vulnerabilities in PHP and 13 in FrankenPHP, and Go
   1.27.5, which builds them, fixes 2 in its web server. Two of PHP's reach Tabularr: a web server
@@ -841,16 +865,31 @@ All notable changes to this project are documented here. The format follows
   Container off refreshes an MKV's statistics tags with mkvpropedit, which keeps the name of the
   program that wrote the file, so an MKV that FFmpeg, HandBrake, Tdarr, or Unmanic wrote was still
   taken as one that kept another file's tags, and its audio counted as video: a 5.57 Mbps stream
-  with a TrueHD track read 9.44 Mbps and was left off the list. Tabularr now reads with ffprobe which
-  program wrote the tags, when it reads a file's MediaInfo, and trusts the tags mkvpropedit or the
-  file's own program wrote. A file already in a library gets the same read in the background after
-  the update, a few files at a time and never while a library scan runs.
+  with a TrueHD track read 9.44 Mbps and was not listed by Find Low Bitrate for Resolution.
+  Tabularr now reads with ffprobe which program wrote the tags when it reads a file's MediaInfo,
+  and trusts the tags that mkvpropedit or the file's own program wrote. A file already in a library
+  gets the same read in the background after the update, never while a library scan runs.
+- **Tasks — Rebuild Track Size Metadata refreshes an MKV whose statistics tags another program
+  wrote.** An MKV that FFmpeg, HandBrake, Tdarr, or Unmanic made from another MKV keeps that file's
+  statistics tags, and the task left such a file alone whenever the copied track sizes happened to
+  add up to the file's size. The task now takes every MKV whose tags another program wrote as one
+  with wrong track sizes, so Find Low Bitrate for Resolution and the Bitrate column read its own
+  bitrate afterwards.
 - **UI — A season's or title's row in the task monitor keeps its library and its season whole.** A
   long series name was cut at the end of the row, so two seasons of one series in two libraries
   both read "… in Anime Shows Dual:…". The row now shortens the series name and always shows the
   library and the season, with the whole name in its tooltip as before. A task that finds mixed
   seasons, such as Find Mixed Release Groups, also dropped the library from those two rows, so they
   read alike, and now names it.
+- **UI — A season's or title's row in the task monitor shows its shortened series name right
+  before the library and the season.** A row too narrow for its name left a gap after the
+  ellipsis, as "Learned t… : Season 01", and now reads "Learned t…: Season 01".
+- **Library — A scan of new MKV files reads which program wrote their statistics tags as many
+  files at once as it reads MediaInfo.** On a computer with two cores, a scan of 400 new MKV files
+  that other programs wrote took 17 seconds while it read them one after another, against 7 seconds
+  without the read, and now takes 13. A file that ffprobe could not
+  read at that moment, such as one on a share that dropped out, is read again later rather than
+  taken as one whose tags name no program.
 - **Tasks — A task leaves an original alone while another task's new file made from it waits in
   Staged Files.** A second task could change the original, which left the waiting file with nothing
   to replace, and a rerun of the first task from Choose New Tracks or another adjustment then put a

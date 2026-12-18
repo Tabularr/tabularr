@@ -684,7 +684,7 @@ changed has no row.
 | `media_title_id` | The title |
 | `at` | When, in Unix seconds |
 | `action` | A `TitleEventAction` value |
-| `actor` | 0 for Tabularr, 1 for a person |
+| `actor` | 0 for Tabularr, 1 for a person, 2 for a folder a scan found renamed or moved, and 3 for such a folder that the title's media manager lists it at |
 | `job_id` | The task run that made the change, or NULL |
 | `part_of` | The merge or split row a change made by a merge or a split belongs to |
 | `other_title_id` | The other title of a merge or a split |
@@ -693,7 +693,17 @@ changed has no row.
 Triggers write every row, inside the writer's own transaction, so the row commits or rolls back
 with the change, every writer is covered, a schema step and a bulk rewrite of folders included,
 and none can forget it. A trigger cannot know who acted, so a folder, merge, or split row says
-Tabularr and a choice row says a person, and a tag row says what its source says.
+Tabularr and a choice row says a person, and a tag row says what its source says. A folder that a
+library scan, the folder watcher's scans included, finds already renamed or moved was changed by
+another app or a person, so `MovedTitleClaims` and `MediaItemIdentityResolver` move its title with
+`TitleChangeCause::found()`, which names the scan's run and, in `actor`, whether the title's media
+manager lists it at the new folder. The dialog says "Found by Library Scan" with View Log for the
+run, and "Sonarr lists the title at this folder." where the media manager does, naming Sonarr,
+Radarr, or Lidarr by the kind its libraries hold, as the title's kind gives it. The fact is kept
+in `actor` because a folder row's `value` holds the old folder, which `foldersNow()` reads, and a
+row whose run was deleted says "Found by Tabularr". "By Tabularr" stays on a folder Tabularr
+renamed or moved itself, a Rename Title Folders run and a request Tabularr sent Sonarr or Radarr
+included.
 `TitleHistory::record()` runs a write and names the cause on the rows it added, as the merge and
 the emptied-title hand-over do, and `TitleHistory::recordOn()` does the same on a repository's
 own runner inside its transaction, which names Tabularr on the choices that Shorten Long Paths
