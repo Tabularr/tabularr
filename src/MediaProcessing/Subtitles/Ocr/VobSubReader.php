@@ -18,11 +18,22 @@ namespace App\MediaProcessing\Subtitles\Ocr;
  *
  * Every pixel is turned into gray with the same luminance weights as a PGS cue, times its opacity,
  * and the cue is cropped to what it shows, so Tesseract reads both kinds of picture the same way.
+ *
+ * Both files come from a person's video, which may be damaged, so the reader never draws more than
+ * the index says: a line of the index whose time or file position has more digits than any video
+ * needs is left out, and a unit drawn over more than the frame the index's `size:` line names is
+ * no cue.
  */
 final class VobSubReader
 {
     /** A cue whose unit sets no stop shows until the next cue, but no longer than this. */
     private const int LONGEST_OPEN_CUE_MS = 5000;
+
+    /** The frame of an index that names none, and the largest one names, which is larger than any disc's. */
+    private const int LARGEST_FRAME = 4096;
+
+    /** A time of the index: hours, minutes, seconds, and milliseconds, each with no more digits than a video needs. */
+    private const string TIME = '(\d{1,4}):(\d{1,2}):(\d{1,2}):(\d{1,3})';
 
     /**
      * Every cue of the track, or why the track could not be read.
@@ -41,6 +52,7 @@ final class VobSubReader
         if ($entries === []) {
             return 'its index file lists no cue';
         }
+        $frame = self::frame($idx);
         /** @var list<array{0: int, 1: ?int, 2: PictureCue}> $drawn start, stop if set, and picture */
         $drawn = [];
         foreach ($entries as [$time, $filePos]) {
@@ -48,7 +60,7 @@ final class VobSubReader
             if ($unit === null) {
                 continue;
             }
-            $cue = self::draw($unit, $time, $palette);
+            $cue = self::draw($unit, $time, $palette, $frame);
             if ($cue !== null) {
                 $drawn[] = $cue;
             }
@@ -60,11 +72,11 @@ final class VobSubReader
                 $stop = min($next, $start + self::LONGEST_OPEN_CUE_MS);
             }
             $previous = $cues === [] ? null : $cues[array_key_last($cues)];
-            if ($previous !== null && abs($previous->endMs - $start) < 50 && $previous->gray === $picture->gray && $previous->width === $picture->width) {
+            if ($previous !== null && abs($previous->endMs - $start) < 50 && $previous->samePicture($picture)) {
                 array_pop($cues);
                 $start = $previous->startMs;
             }
-            $cues[] = new PictureCue($start, max($stop, $start + 1), $picture->width, $picture->height, $picture->gray, $picture->top);
+            $cues[] = $picture->shownBetween($start, max($stop, $start + 1));
         }
 
         return $cues;
@@ -92,6 +104,21 @@ final class VobSubReader
         }
 
         return ['colors' => $colors, 'custom' => $custom];
+    }
+
+    /**
+     * The width and height of the video frame from the index's `size:` line, no larger than
+     * {@see self::LARGEST_FRAME}, or that size when the index names none.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private static function frame(string $idx): array
+    {
+        if (preg_match('/^size:\s*(\d{1,5})\s*x\s*(\d{1,5})\s*$/mi', $idx, $match) !== 1) {
+            return [self::LARGEST_FRAME, self::LARGEST_FRAME];
+        }
+
+        return [min(self::LARGEST_FRAME, (int) $match[1]), min(self::LARGEST_FRAME, (int) $match[2])];
     }
 
     /**
@@ -125,16 +152,16 @@ final class VobSubReader
         $entries = [];
         $delay = 0;
         foreach (preg_split('/\r?\n/', $idx) ?: [] as $line) {
-            if (preg_match('/^delay:\s*(-?)(\d+):(\d+):(\d+):(\d+)\s*$/i', $line, $match) === 1) {
+            if (preg_match('/^delay:\s*(-?)' . self::TIME . '\s*$/i', $line, $match) === 1) {
                 $ms = (((int) $match[2] * 60 + (int) $match[3]) * 60 + (int) $match[4]) * 1000 + (int) $match[5];
                 $delay += $match[1] === '-' ? -$ms : $ms;
                 continue;
             }
-            if (preg_match('/^delay:\s*(-?\d+)\s*$/i', $line, $match) === 1) {
+            if (preg_match('/^delay:\s*(-?\d{1,9})\s*$/i', $line, $match) === 1) {
                 $delay += (int) $match[1];
                 continue;
             }
-            if (preg_match('/^timestamp:\s*(-)?(\d+):(\d+):(\d+):(\d+),\s*filepos:\s*([0-9a-f]+)/i', $line, $match) === 1) {
+            if (preg_match('/^timestamp:\s*(-)?' . self::TIME . ',\s*filepos:\s*([0-9a-f]{1,12})\b/i', $line, $match) === 1) {
                 $ms = (((int) $match[2] * 60 + (int) $match[3]) * 60 + (int) $match[4]) * 1000 + (int) $match[5];
                 $entries[] = [max(0, ($match[1] === '-' ? -$ms : $ms) + $delay), (int) hexdec($match[6])];
             }
@@ -190,9 +217,10 @@ final class VobSubReader
      * nothing.
      *
      * @param array{colors: list<int>, custom: ?list<int>} $palette
+     * @param array{0: int, 1: int} $frame The video frame's width and height, which the unit's area must fit in.
      * @return array{0: int, 1: ?int, 2: PictureCue}|null
      */
-    private static function draw(string $unit, int $time, array $palette): ?array
+    private static function draw(string $unit, int $time, array $palette, array $frame): ?array
     {
         $size = strlen($unit);
         $at = (ord($unit[2]) << 8) | ord($unit[3]);
@@ -249,7 +277,7 @@ final class VobSubReader
         [$x1, $x2, $y1, $y2] = $area;
         $width = $x2 - $x1 + 1;
         $height = $y2 - $y1 + 1;
-        if ($width <= 0 || $height <= 0 || $width > 4096 || $height > 4096) {
+        if ($width <= 0 || $height <= 0 || $x2 >= $frame[0] || $y2 >= $frame[1]) {
             return null;
         }
         $even = self::field($unit, $fields[0], $width, intdiv($height + 1, 2));
