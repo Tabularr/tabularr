@@ -93,6 +93,22 @@ final class StarterRuleCopyFollowTest extends TestCase
     }
 
     /**
+     * A start at which no starter rule changed reads the copies once and opens no write, because every
+     * FrankenPHP worker runs the follow when it starts, before the first page it serves.
+     */
+    public function testAStartAtWhichNoStarterChangedOpensNoWrite(): void
+    {
+        $this->add('4K');
+        $this->add('4K 2');
+
+        [$followed, $statements] = $this->db->recordingStatements(fn(): int => $this->assertSucceeded($this->follow(self::APP_DIR)->follow()));
+
+        self::assertSame(0, $followed);
+        self::assertSame([], array_values(array_filter($statements, static fn(string $sql): bool => preg_match('/^\s*(BEGIN|SAVEPOINT|INSERT|UPDATE|DELETE)\b/i', $sql) === 1)), 'A start at which no template changed opens no write.');
+        self::assertCount(1, $statements, 'It reads the copies once.');
+    }
+
+    /**
      * A rule that step 352 found under a name the starter had before takes the starter's present name when it
      * follows, as a copy of a column template does, while a rule with that name and a number keeps its name,
      * and a rule keeps the earlier name while another rule has the present one.

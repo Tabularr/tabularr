@@ -297,24 +297,30 @@ class TaskPresetRepository
     }
 
     /**
-     * The IDs of the presets of a task that keep a record of the template they are a copy of.
+     * The presets of a task that keep a record of the template they are a copy of, each ID with its record
+     * as stored.
      *
-     * @return Result<list<int>>
+     * @return Result<array<int, string>>
      */
-    public function templateCopyIds(string $taskKey): Result
+    public function templateCopies(string $taskKey): Result
     {
         $read = $this->sqliteStatementRunner->fetchAll(
-            "SELECT id FROM task_presets WHERE task_key = :task_key AND template_json <> '' ORDER BY id",
+            "SELECT id, template_json FROM task_presets WHERE task_key = :task_key AND template_json <> '' ORDER BY id",
             [':task_key' => [$taskKey, SQLITE3_TEXT]],
-            'TaskPresetRepository templateCopyIds',
+            'TaskPresetRepository templateCopies',
             LogCategory::forClass(self::class),
         );
         if ($read->isFailure()) {
             return $read;
         }
 
+        $copies = [];
+        foreach ($read->getValue() as $row) {
+            $copies[RowCast::int($row['id'] ?? null)] = RowCast::string($row['template_json'] ?? null);
+        }
+
         return Result::successWithArray(
-            array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $read->getValue()),
+            $copies,
             'Template copies listed.',
             LogLevel::Debug,
         );

@@ -172,24 +172,29 @@ final class TitleTagRuleRepository
     }
 
     /**
-     * The IDs of the rules that keep a record of the starter they are a copy of.
+     * The rules that keep a record of the starter they are a copy of, each ID with its record as stored.
      *
-     * @return Result<list<int>>
+     * @return Result<array<int, string>>
      */
-    public function templateCopyIds(): Result
+    public function templateCopies(): Result
     {
         $read = $this->runner->fetchAll(
-            "SELECT id FROM tag_definitions WHERE kind = 'rule' AND template_json <> '' ORDER BY id",
+            "SELECT id, template_json FROM tag_definitions WHERE kind = 'rule' AND template_json <> '' ORDER BY id",
             [],
-            'templateCopyIds',
+            'templateCopies',
             LogCategory::forClass(self::class),
         );
         if ($read->isFailure()) {
             return $read;
         }
 
+        $copies = [];
+        foreach ($read->getValue() as $row) {
+            $copies[RowCast::int($row['id'] ?? null)] = RowCast::string($row['template_json'] ?? null);
+        }
+
         return Result::successWithArray(
-            array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $read->getValue()),
+            $copies,
             'Starter copies listed.',
             LogLevel::Debug,
         );

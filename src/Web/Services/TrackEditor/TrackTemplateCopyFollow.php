@@ -87,12 +87,16 @@ final readonly class TrackTemplateCopyFollow
      */
     public function follow(): Result
     {
-        $listed = $this->presets->templateCopyIds($this->taskRegistry->keyFor(EditTracks::class))->log($this->resultHandler, __METHOD__);
+        $listed = $this->presets->templateCopies($this->taskRegistry->keyFor(EditTracks::class))->log($this->resultHandler, __METHOD__);
         if ($listed->isFailure()) {
             return $listed;
         }
         $followed = 0;
-        foreach ($listed->getValue() as $presetId) {
+        foreach ($listed->getValue() as $presetId => $templateJson) {
+            $record = TemplateRecord::fromJson($templateJson);
+            if ($record === null || !$this->templateChanged($record)) {
+                continue;
+            }
             $one = $this->transaction->run(fn(): Result => $this->followOne($presetId));
             if ($one instanceof Result && $one->log($this->resultHandler, __METHOD__)->isSuccess() && $one->getValue() === true) {
                 $followed++;
@@ -101,6 +105,19 @@ final readonly class TrackTemplateCopyFollow
 
         return Result::successWithInt($followed, CountFormatter::withNoun($followed, 'copy', 'copies') . ' of track templates followed their template.', $followed === 0 ? LogLevel::Debug : LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether the template of a copy holds a form other than the one the copy's record names, so that only
+     * such a copy is read again in a write transaction, and a start at which no template changed writes
+     * nothing. A template that is no longer shipped, or that cannot be read, has no other form.
+     */
+    private function templateChanged(TemplateRecord $record): bool
+    {
+        $found = $this->templates->findTemplate(TrackPresetTemplates::TYPE, $record->template)->log($this->resultHandler, __METHOD__);
+        $file = $found->isSuccess() ? $this->fileOf($found->getValue()) : null;
+
+        return $file !== null && $file['fingerprint'] !== $record->templateFingerprint;
     }
 
     /**

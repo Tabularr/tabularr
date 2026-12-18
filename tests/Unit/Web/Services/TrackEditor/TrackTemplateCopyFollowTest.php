@@ -121,6 +121,22 @@ final class TrackTemplateCopyFollowTest extends TestCase
     }
 
     /**
+     * A start at which no track template changed reads the copies once and opens no write, because every
+     * FrankenPHP worker runs the follow when it starts, before the first page it serves.
+     */
+    public function testAStartAtWhichNoTemplateChangedOpensNoWrite(): void
+    {
+        $this->import('en');
+        $this->import('de');
+
+        [$followed, $statements] = $this->db->recordingStatements(fn(): int => $this->assertSucceeded($this->follow(self::APP_DIR)->follow()));
+
+        self::assertSame(0, $followed);
+        self::assertSame([], array_values(array_filter($statements, static fn(string $sql): bool => preg_match('/^\s*(BEGIN|SAVEPOINT|INSERT|UPDATE|DELETE)\b/i', $sql) === 1)), 'A start at which no template changed opens no write.');
+        self::assertCount(1, $statements, 'It reads the copies once.');
+    }
+
+    /**
      * A copy that still has its template's name takes the template's new name in its own language, as a
      * copy of a column template does, while a second copy with a number keeps its name. A copy keeps the
      * earlier name while another preset has the new one, and takes it at a later change of the template once

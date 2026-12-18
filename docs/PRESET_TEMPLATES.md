@@ -956,9 +956,11 @@ template the same way, with the same `TemplateRecord`, kept in the `template_jso
   description. It takes the template's new name, written for its language, or the starter's present
   name, only while it has the name in its record and no other Edit Tracks preset, or no other rule, has
   the new one, as a copy of a column template does. A rule keeps its On switch and its output tags, and one that is on
-  reconciles again. Each copy is read and written in one write transaction, so a person's save in
-  another worker comes wholly before or wholly after it, and a second worker that follows at the same
-  start writes nothing.
+  reconciles again. One read lists the copies with their records, and only a copy whose template's
+  fingerprint differs from its record's is read again and written in one write transaction, so a start
+  at which no template changed writes nothing, a person's save in another worker comes wholly before or
+  wholly after a follow, and a second worker that follows at the same start writes nothing. The column,
+  filter, and style follow does the same.
 - A save of a person's that changes a copy's name, description, or options, or a rule's name or
   settings, clears its record in the same statement, so a copy a person changed in any way, its name
   included, is theirs for good, even when they set it back by hand. Turning a rule on or off is no

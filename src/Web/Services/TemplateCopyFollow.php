@@ -114,13 +114,32 @@ final readonly class TemplateCopyFollow
             return $listed;
         }
         $followed = 0;
-        foreach ($listed->getValue() as ['id' => $id, 'type' => $type]) {
+        foreach ($listed->getValue() as ['id' => $id, 'type' => $type, 'source' => $source]) {
+            $record = $source->templateRecord;
+            if ($record === null || !$this->templateChanged($type, $record)) {
+                continue;
+            }
             $one = $this->presets->inOneWrite(fn(): Result => $this->followOne($id, $type), 'follow a copy of a template')->log($this->resultHandler, __METHOD__);
             $followed += $one->isSuccess() && $one->getValue() ? 1 : 0;
         }
 
         return Result::successWithInt($followed, CountFormatter::withNoun($followed, 'copy', 'copies') . ' of templates followed their template.', $followed === 0 ? LogLevel::Debug : LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether the template of a copy holds a form other than the one the copy's record names, so that only
+     * such a copy is read again in a write transaction, and a start at which no template changed writes
+     * nothing. A template that is no longer shipped, or that cannot be read, has no other form.
+     */
+    private function templateChanged(string $type, TemplateRecord $record): bool
+    {
+        $found = $this->templates->findTemplate($type, $record->template)->log($this->resultHandler, __METHOD__);
+        $template = $found->isSuccess() ? $found->getValue() : null;
+        $config = $template['config'] ?? null;
+
+        return is_array($config)
+            && TemplateRecord::fingerprintOf($config, Cast::toString($template['description'] ?? ''), Cast::toString($template['name'] ?? '')) !== $record->templateFingerprint;
     }
 
     /**

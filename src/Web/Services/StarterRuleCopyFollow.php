@@ -84,12 +84,16 @@ final readonly class StarterRuleCopyFollow
      */
     public function follow(): Result
     {
-        $listed = $this->rules->templateCopyIds()->log($this->resultHandler, __METHOD__);
+        $listed = $this->rules->templateCopies()->log($this->resultHandler, __METHOD__);
         if ($listed->isFailure()) {
             return $listed;
         }
         $followed = 0;
-        foreach ($listed->getValue() as $ruleId) {
+        foreach ($listed->getValue() as $ruleId => $templateJson) {
+            $record = TemplateRecord::fromJson($templateJson);
+            if ($record === null || !$this->starterChanged($record)) {
+                continue;
+            }
             $one = $this->transaction->run(fn(): Result => $this->followOne($ruleId));
             if ($one instanceof Result && $one->log($this->resultHandler, __METHOD__)->isSuccess() && $one->getValue() === true) {
                 $followed++;
@@ -115,6 +119,19 @@ final readonly class StarterRuleCopyFollow
             'file_extensions' => TitleTagFileScope::normalize($starter['file_extensions']),
             'conditions'      => self::withoutIds(TitleTagRuleService::normalizeConditions($starter['conditions'])),
         ], $starter['description'], $starter['name']);
+    }
+
+    /**
+     * Whether the starter of a copy holds a form other than the one the copy's record names, so that only
+     * such a copy is read again in a write transaction, and a start at which no starter changed writes
+     * nothing. A starter that is no longer shipped, or that cannot be read, has no other form.
+     */
+    private function starterChanged(TemplateRecord $record): bool
+    {
+        $found = $this->starters->find($record->template)->log($this->resultHandler, __METHOD__);
+        $starter = $found->isSuccess() ? $found->getValue() : null;
+
+        return $starter !== null && self::fingerprintOf($starter) !== $record->templateFingerprint;
     }
 
     /**

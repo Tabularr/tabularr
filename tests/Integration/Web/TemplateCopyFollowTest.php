@@ -110,6 +110,21 @@ final class TemplateCopyFollowTest extends TestCase
         self::assertSame(0, $this->assertSucceeded($this->follow($newer)->follow()), 'A second start changes nothing.');
     }
 
+    /**
+     * A start at which no column, filter, or style template changed reads the copies once and opens no
+     * write, because every FrankenPHP worker runs the follow when it starts, before the first page it serves.
+     */
+    public function testAStartAtWhichNoTemplateChangedOpensNoWrite(): void
+    {
+        $this->addFromTemplates('Movie Browser', 'movie-browser');
+
+        [$followed, $statements] = $this->db->recordingStatements(fn(): int => $this->assertSucceeded($this->follow(self::APP_DIR)->follow()));
+
+        self::assertSame(0, $followed);
+        self::assertSame([], array_values(array_filter($statements, static fn(string $sql): bool => preg_match('/^\s*(BEGIN|SAVEPOINT|INSERT|UPDATE|DELETE)\b/i', $sql) === 1)), 'A start at which no template changed opens no write.');
+        self::assertCount(1, $statements, 'It reads the copies once.');
+    }
+
     /** A copy saved with a change, such as one from Customize, is the person's own from the start. */
     public function testACopySavedWithAChangeKeepsNoRecord(): void
     {

@@ -307,7 +307,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
         $starterMarker->method('getByKey')->willReturn(Result::successWithArray([]));
         // No Edit Tracks preset is a copy of a track template, so the boot follows none.
         $taskPresets = self::createStub(TaskPresetRepository::class);
-        $taskPresets->method('templateCopyIds')->willReturn(Result::successWithArray([]));
+        $taskPresets->method('templateCopies')->willReturn(Result::successWithArray([]));
         $trackCopies = new TrackTemplateCopyFollow(
             $taskPresets,
             new TaskRegistry(),
