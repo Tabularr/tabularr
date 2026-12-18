@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Splitting\BlackScreenDetector;
+use App\MediaProcessing\Splitting\SplitCutFinder;
+use PHPUnit\Framework\TestCase;
+
+/** Builds the cut finder a split test runs, around the black-screen detector and chapter read it gives. */
+final class SplitCutFinders extends TestCase
+{
+    public static function with(BlackScreenDetector $detector, ?FfprobeClient $chapters = null): SplitCutFinder
+    {
+        return new SplitCutFinder(
+            $detector,
+            $chapters ?? FfprobeChaptersFactory::none(),
+            self::createStub(ResultHandler::class),
+            self::createStub(LoggerInterface::class),
+        );
+    }
+}
