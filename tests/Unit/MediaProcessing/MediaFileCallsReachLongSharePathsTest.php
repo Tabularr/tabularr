@@ -39,6 +39,7 @@ final class MediaFileCallsReachLongSharePathsTest extends TestCase
         'src/MediaProcessing/Subtitles/Analysis/Embedded/EmbeddedSubtitleAnalysisService.php' => 'a track in the store',
         'src/MediaProcessing/Subtitles/Received/ReceivedSubtitleStaging.php' => 'the received-subtitle staging folder',
         'src/MediaProcessing/Subtitles/Cleaning/SubtitleRegexProfile.php' => 'a profile file shipped with the program',
+        'src/MediaProcessing/SpokenLanguage/SpokenLanguageListener.php' => 'the speech models and the stretches it cuts, in the data root',
     ];
 
     /** Single arguments under the data root, in files that otherwise handle media paths. */
