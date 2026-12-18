@@ -977,16 +977,16 @@ All notable changes to this project are documented here. The format follows
 - **Library — Split Apart and Merge Again warn when the title cannot be read again.** When the
   merge or the split is made and the Scan & Update that reads the title again cannot be queued,
   the dialog says both in the warning tone rather than as a success.
-- **Subtitles — A subtitle file named with pob or enm keeps its language.** A file such as
+- **Processing — A subtitle file named with pob or enm keeps its language.** A file such as
   `Movie.pob.srt` reads as Portuguese (Brazil) and one such as `Movie.enm.srt` as Middle English,
   as a track tagged with either code does, so a task that names such a file writes `pt-BR` and
   `enm` rather than `pt` and no language.
-- **Subtitles — Extract Subtitles cleans SRT and ASS files and places a WebVTT file as extracted.**
+- **Processing — Extract Subtitles cleans SRT and ASS files and places a WebVTT file as extracted.**
   With Clean Extracted Subtitles on, a WebVTT track went to the cleaner, which writes SRT and ASS
   only, so it was refused and logged for every such track.
 - **Settings — Release Cached Memory reaches the background runner every time.** A press in the same
   second as the runner's answer to the one before only released the web worker.
-- **Scripts — SubtitleFiles lists every subtitle file beside a video.** SAMI, TTML, DFXP, and SBV
+- **Tasks — A script task's SubtitleFiles lists every subtitle file beside a video.** SAMI, TTML, DFXP, and SBV
   files are listed too, as Tabularr lists them and moves them with their video.
 - **Docs — A task's page names a 0 default as Run Task does.** The options table of a task page
   gives a default of 0 by the option's own name for it, such as No Limit for Read Speed Limit and
