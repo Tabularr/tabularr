@@ -1737,6 +1737,9 @@ hello
     private function workflowWithRoomFor(int $roomyChecks): SubtitlesWorkflow
     {
         $asked = 0;
+        $transfer = FileTransferFactory::sameDeviceWithRoom(static function () use (&$asked, $roomyChecks): float {
+            return ++$asked <= $roomyChecks ? 1e12 : 10.0;
+        });
 
         return new SubtitlesWorkflow(
             $this->runOptions,
@@ -1751,10 +1754,8 @@ hello
             $this->cleaner,
             $this->trimmer,
             $this->fileInstaller,
-            new FlatTrashPathProvider(fn(): string => $this->config->getTrashDir()),
-            FileTransferFactory::sameDeviceWithRoom(static function () use (&$asked, $roomyChecks): float {
-                return ++$asked <= $roomyChecks ? 1e12 : 10.0;
-            }),
+            new FlatTrashPathProvider(fn(): string => $this->config->getTrashDir(), $transfer),
+            $transfer,
             new LanguageMatcher(new LanguageUtils()),
             $this->unlinkedFileGuard(),
         );

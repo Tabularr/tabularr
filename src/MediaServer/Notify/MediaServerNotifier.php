@@ -996,6 +996,13 @@ class MediaServerNotifier
             $titleFolder = in_array($event['type'], [MediaServerUpdateType::Created, MediaServerUpdateType::Modified], true) && !isset($event['left'])
                 ? $this->titleFolderOf($event['directory'])
                 : $event['directory'];
+            // A title that is one file with no title folder around it, as a movie directly in a
+            // library's own folder, is asked for by the folder that holds it, which is then gone
+            // only when that folder is.
+            $titleIsAFile = self::namesAFile($titleFolder);
+            if ($titleIsAFile) {
+                $titleFolder = PathNormalizer::normalize(dirname($titleFolder));
+            }
             foreach ($this->connectionsForPath($event['sourcePath'], $onRequest, $fromScan) as $connection) {
                 if ($onlyConnectionId !== null && $connection->id !== $onlyConnectionId) {
                     continue;
@@ -1003,7 +1010,9 @@ class MediaServerNotifier
                 $mapper = new PathMapper($connection->pathMappings);
                 $readsHeld = $this->notifyClients->forType($connection->type)?->readsHeldTitles() === true;
                 $reached = $readsHeld ? $this->reachedThroughItsTitle($event) : $event;
-                $directory = $this->notifyClients->forType($connection->type)?->asksForTitleFolders() === true ? $titleFolder : $reached['directory'];
+                $asksForTitleFolders = $this->notifyClients->forType($connection->type)?->asksForTitleFolders() === true;
+                $directory = $asksForTitleFolders ? $titleFolder : $reached['directory'];
+                $isGone = $asksForTitleFolders && $titleIsAFile ? $this->isGone($titleFolder) : ($reached['gone'] ?? false);
                 $titleOf = $readsHeld ? $this->heldTitleFolderOf($reached) : false;
                 foreach ($mapper->toRemoteCandidates($directory) as $remoteDirectory) {
                     $key = $event['type']->value . "\0" . PathNormalizer::normalize($remoteDirectory);
@@ -1019,7 +1028,7 @@ class MediaServerNotifier
                     }
                     $heldAt[$connection->id][$key] = isset($heldAt[$connection->id][$key]) && $heldAt[$connection->id][$key] !== $titleOf ? false : $titleOf;
                     $inPlace[$connection->id][$key] = ($event['inPlace'] ?? false) && ($inPlace[$connection->id][$key] ?? true);
-                    $gone[$connection->id][$key] = ($reached['gone'] ?? false) && ($gone[$connection->id][$key] ?? true);
+                    $gone[$connection->id][$key] = $isGone && ($gone[$connection->id][$key] ?? true);
                     foreach ($event['removed'] ?? [] as $folder => $copies) {
                         $names = $copies === null ? null : $this->namesOnServer($copies, $connection, $keys);
                         foreach ($mapper->toRemoteCandidates((string) $folder) as $from) {
@@ -1208,6 +1217,22 @@ class MediaServerNotifier
         $count = $libraryPath->titleFolderLayout()->titleComponentCount($components);
 
         return count($components) > $count ? rtrim($root, '/') . '/' . implode('/', array_slice($components, 0, $count)) : $directory;
+    }
+
+    /**
+     * Whether a title path names a file, as the scan's ledger names a title that is one video or
+     * audio file with no title folder around it, such as a movie directly in a library's own
+     * folder. A server that asks for title folders is sent the folder that holds such a file,
+     * because Plex reads a library scan whose path names a file as a folder it holds no item in:
+     * it neither added a new file so named nor took a gone one away, while a library scan of the
+     * folder that holds it did both (Plex 1.43.x, 782, lab guest 1515, 2026-12-18). The extension
+     * is read first, so a title folder costs no look at the disk, and a folder whose name ends in a
+     * video extension is still a folder while it is there.
+     */
+    private static function namesAFile(string $titlePath): bool
+    {
+        return FileTypeService::isPrimaryMediaExtension(pathinfo($titlePath, PATHINFO_EXTENSION))
+            && !is_dir(WindowsLongPath::forPhp($titlePath));
     }
 
     /** @return list<Connection> */

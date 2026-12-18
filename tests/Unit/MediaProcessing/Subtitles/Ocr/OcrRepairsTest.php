@@ -222,4 +222,32 @@ final class OcrRepairsTest extends TestCase
         self::assertSame('*- Faites vite.', OcrRepairs::repair('*- Faites vite.', 'fra'));
         self::assertSame("x D'accord ?", OcrRepairs::repair("x D'accord ?", 'eng'), 'Only French text is changed.');
     }
+
+    /**
+     * Tesseract reads the capital I and the small L of the French word Il as two bars. No line of
+     * the 400,000 typed French lines holds a bar, so two bars standing alone as a word are Il.
+     *
+     * @return iterable<string, array{0: string, 1: string}>
+     */
+    public static function frenchIlReadAsTwoBars(): iterable
+    {
+        yield 'at the start of a line' => ['|| faut y aller.', 'Il faut y aller.'];
+        yield 'after the speaker sign read as x' => ['x || faut y aller.', '* Il faut y aller.'];
+        yield 'after a dialogue dash' => ["- Oui.\n- || est parti.", "- Oui.\n- Il est parti."];
+        yield 'inside a line' => ['Je sais. || arrive.', 'Je sais. Il arrive.'];
+    }
+
+    #[DataProvider('frenchIlReadAsTwoBars')]
+    public function testFrenchIlReadAsTwoBarsIsRepaired(string $read, string $repaired): void
+    {
+        self::assertSame($repaired, OcrRepairs::repair($read, 'fra', true));
+        self::assertSame($repaired, OcrRepairs::repair($read, 'fra'));
+    }
+
+    public function testTwoBarsThatAreNotAWordStay(): void
+    {
+        self::assertSame('|| geht.', OcrRepairs::repair('|| geht.', 'deu'), 'Only French text is changed.');
+        self::assertSame('||s sont là.', OcrRepairs::repair('||s sont là.', 'fra'));
+        self::assertSame('x |||', OcrRepairs::repair('x |||', 'fra'));
+    }
 }
