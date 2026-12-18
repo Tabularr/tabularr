@@ -22,6 +22,7 @@ use App\Core\Utils\UniquePathBuilder;
 use App\Library\Cleanup\TrashFileMover;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Files\TrashCopyRole;
+use App\Library\Files\TrashRecordHint;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\Models\MonitorTarget;
@@ -259,10 +260,14 @@ final class MoveToTrashTest extends TestCase
 
         foreach (['Zodiac (2007).nfo', 'movie.nfo'] as $name) {
             self::assertFileDoesNotExist($folder . '/' . $name);
-            self::assertSame(TrashCopyRole::TRASHED_WITH, $moves->owed[$trash . $name . '.trashed']['hint']?->role, $name . ' goes as trashed with the video.');
-            self::assertSame(73, $moves->owed[$trash . $name . '.trashed']['hint']?->mediaFileId, $name . ' names the video.');
-            self::assertFalse($batch->getOutcome($files[$name])?->changed, $name . ' is moved by its video, not as an item of its own.');
-            self::assertSame('Goes to the trash with Zodiac (2007).mkv later in this run', $batch->getOutcome($files[$name])?->report?->summary);
+            $hint = $moves->owed[$trash . $name . '.trashed']['hint'] ?? null;
+            self::assertInstanceOf(TrashRecordHint::class, $hint);
+            self::assertSame(TrashCopyRole::TRASHED_WITH, $hint->role, $name . ' goes as trashed with the video.');
+            self::assertSame(73, $hint->mediaFileId, $name . ' names the video.');
+            $outcome = $batch->getOutcome($files[$name]);
+            self::assertNotNull($outcome);
+            self::assertFalse($outcome->changed, $name . ' is moved by its video, not as an item of its own.');
+            self::assertSame('Goes to the trash with Zodiac (2007).mkv later in this run', $outcome->report?->summary);
         }
         self::assertNotSame(TrashCopyRole::TRASHED_WITH, $moves->owed[$trash . 'extras.nfo.trashed']['hint']?->role, 'An NFO file no video takes goes on its own.');
         self::assertTrue($batch->getOutcome($files['Zodiac (2007).mkv'])?->changed);
@@ -281,16 +286,16 @@ final class MoveToTrashTest extends TestCase
         }
         $unmonitor = self::createStub(TrashUnmonitorCoordinator::class);
         // Radarr refuses the video alone, so movie.nfo would be free to go if nothing tied it to the video.
-        $unmonitor->method('plan')->willReturnCallback(static fn(string $titlePath, array $files): TrashUnmonitorPlan => new TrashUnmonitorPlan(
-            titlePath: $titlePath,
-            target: null,
-            unmonitor: [],
-            itemsByKey: [],
-            mediaFileIds: [],
-            refusals: array_map(static fn(): string => 'Radarr could not be reached.', array_filter($files, static fn(array $file): bool => str_ends_with($file['path'], '.mkv'))),
-            notes: [],
-            connectionId: null,
-        ));
+        $unmonitor->method('plan')->willReturnCallback(static function (string $titlePath, array $files): TrashUnmonitorPlan {
+            $refusals = [];
+            foreach ($files as $key => $file) {
+                if (is_int($key) && is_array($file) && is_string($file['path'] ?? null) && str_ends_with($file['path'], '.mkv')) {
+                    $refusals[$key] = 'Radarr could not be reached.';
+                }
+            }
+
+            return new TrashUnmonitorPlan(titlePath: $titlePath, target: null, unmonitor: [], itemsByKey: [], mediaFileIds: [], refusals: $refusals, notes: [], connectionId: null);
+        });
         $unmonitor->method('apply')->willReturn(Result::noOp('Nothing to unmonitor.'));
         $files = [new TaskRunFile($folder . '/movie.nfo'), new TaskRunFile($folder . '/Zodiac (2007).mkv')];
         $batch = new BatchContext($files);
