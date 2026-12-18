@@ -105,7 +105,7 @@ final class TaskJobLifecycle
 
         $definition = $this->taskRegistry->get($taskKey);
         if ($definition !== null) {
-            $this->runEvents->started($jobId, $triggerSource, $definition, count($targetPaths));
+            $this->runEvents->started($jobId, $triggerSource, $definition, array_values($targetPaths));
         }
 
         return Result::successWithInt($jobId, 'Job opened and announced.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
