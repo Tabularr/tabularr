@@ -363,7 +363,10 @@ needs anyway.
   every file one output is made from. `forSource()` given `$outputBytes` checks it against that
   size instead of the source's, for an output whose size is known before it is written, as the SRT
   file of Convert Embedded Picture Subtitles to SRT Files and the ASS cover of Cover Burned-in
-  Subtitles are. An output whose estimate is under a hundredth of the margin needs only its own
+  Subtitles are. An output that holds more than its source is sized by all it holds: a music tag
+  task gives `$outputBytes` as the file plus the most bytes its edit adds, a cover or tags, and
+  an embedder gives `forSources()` the video and every file it adds. An output whose estimate is
+  under a hundredth of the margin needs only its own
   size free, because a subtitle file cannot fill a disk, so it is written on a nearly full one. The
   refusal gives each size as a person reads it, such as 299 KB, and names the margin and the
   output's estimate.
