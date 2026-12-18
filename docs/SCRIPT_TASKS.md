@@ -353,6 +353,7 @@ to Failed with the reason.
 | `Tasks\Facts\MediaInfoConditions` | Whether a file's MediaInfo passes a set of conditions. |
 | `Tasks\Facts\MediaManagerFiles` | What Sonarr or Radarr records about a title's files. |
 | `Tasks\Facts\ReleaseNames` | Release facts parsed from a file name. |
+| `Tasks\Facts\ReleaseSamples` | Whether a video is a release's sample, by the rule Remove Release Leftover Files moves samples to the trash by. |
 | `Tasks\Facts\ScopedLiveFiles` | The live files of the run's scope that meet a condition, as the run's own search reads the library. |
 | `Tasks\Facts\SubtitleFiles` | Subtitle files beside a video, read from their names. |
 | `Tasks\Facts\VideoCopies` | The other live videos of the episodes or the film a file holds, with their editions. |
