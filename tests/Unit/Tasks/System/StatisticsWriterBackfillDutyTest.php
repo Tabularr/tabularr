@@ -242,7 +242,9 @@ final class StatisticsWriterBackfillDutyTest extends TestCase
         }
         $copied = !str_starts_with($muxer, 'mkvmerge');
         $this->exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$id}, '{$path}', '{$id}.mkv', 'mkv', 100, 1700000000, '2026-12-17 00:00:00')");
-        $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, format, encoded_application, overall_bit_rate, created_at, updated_at) VALUES ({$id}, 1700000000, 100, 'Matroska', '{$muxer}', 2117488, '2026-12-17 00:00:00', '2026-12-17 00:00:00')");
+        // A read stamps the file as waiting for its writer when another program than mkvmerge wrote it.
+        $waits = $copied ? 1 : 0;
+        $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, format, encoded_application, overall_bit_rate, derivation_version, waits_for_read, created_at, updated_at) VALUES ({$id}, 1700000000, 100, 'Matroska', '{$muxer}', 2117488, 1, {$waits}, '2026-12-17 00:00:00', '2026-12-17 00:00:00')");
         $figure = $copied ? "2117488, 'file_copied'" : '3071294, NULL';
         $this->exec("INSERT INTO mediainfo_video_tracks (media_file_id, format, bit_rate, stream_size, width, height, bit_rate_figure, bit_rate_figure_source) VALUES ({$id}, 'AVC', " . ($copied ? 1_985_571 : 3_071_294) . ", 14906431, 1920, 1080, {$figure})");
         $this->exec("INSERT INTO mediainfo_audio_tracks (media_file_id, format, bit_rate, stream_size) VALUES ({$id}, 'AAC', 129170, 969975)");

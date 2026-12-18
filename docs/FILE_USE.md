@@ -79,6 +79,12 @@ A file that waits for its Detailed MediaInfo is counted the same way, with the c
 ends with a line that says so, and the sentence on each file's row says what to do. See
 [MEDIAINFO_PARSE_SPEED.md](MEDIAINFO_PARSE_SPEED.md#tasks-that-need-detailed-mediainfo).
 
+A file whose video bitrate waits for Tabularr to read the program that wrote its statistics
+tags is counted the same way, with the cause `StatisticsWriter`, when Find Low Bitrate for
+Resolution meets it, because that read can change the bitrate. A run whose files all wait for
+it ends with a line that names the read. See
+[MEDIAINFO_READS.md](MEDIAINFO_READS.md#values-tabularr-works-out).
+
 Import Files has no next run, because a drop is one launch. `ImportLauncher` asks the
 inspector about every source before it queues the import and holds the job until a busy one
 settles, and the task queues a file its run deferred again. `ProcessState::getDeferredPaths()`

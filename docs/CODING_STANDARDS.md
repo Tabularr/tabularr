@@ -230,6 +230,15 @@ form of a verb and has no closing period, such as "Recording the files a scan co
 and the rest of it follows "Prose — text the user reads". Enforced: `MigrationStepNamesTest`,
 for the steps of both databases and the backup before the first step.
 
+A fix of a rule that works out a value from a MediaInfo read, such as a file's length counted from
+the start of its clock or a video's bitrate figure, is not a schema change. It is a new version of
+`App\MediaInfo\MediaInfoDerivation`: raise `VERSION` and name the columns the new rules change under
+the new number in `CHANGED`. Each general row stamps the version that worked out its file's values and
+each row keeps MediaInfo's own value of every field a rule changed in `given_json`, so
+`MediaInfoDerivationDuty` works out every file of an older stamp again in the background, and until
+it has, the Media Table shows each waiting value faded and its filters leave the file out. A step
+copies no rule. MEDIAINFO_READS.md "Values Tabularr works out" has the rules.
+
 A step that changes the shape of a column, filter, or style preset calls
 `PresetShapeMigration::apply()` with a `PresetShapeChange` class, which every import of a preset file
 calls too. See [PRESET_TEMPLATES.md "A change of shape"](PRESET_TEMPLATES.md#a-change-of-shape).
@@ -559,7 +568,9 @@ A row that crosses the repository boundary becomes a typed model, which is the s
   accumulators.
 - MediaInfo is read as a typed `MediaInfoRecord`, through `MediaInfoService` for a task's
   file or `MediaInfoRepository::findRecordByMediaFileId()` by ID, and never decoded from
-  stored JSON at a call site. The raw row readers on `MediaInfoRepository` serve the file's
+  stored JSON at a call site. Both give a file whose stamp is older than
+  `MediaInfoDerivation::VERSION` with its values worked out again by the present rules, so a task
+  judges a waiting file by the values it will hold. The raw row readers on `MediaInfoRepository` serve the file's
   MediaInfo dialog alone.
 
 

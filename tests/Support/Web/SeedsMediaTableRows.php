@@ -8,6 +8,7 @@ use App\Core\Database\Migration\Steps\V95TitleDetails;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\SharedStrings;
 use App\Core\Models\Result;
+use App\MediaInfo\MediaInfoDerivation;
 
 /**
  * Seeds titles, files and general tracks into a schema-built database held in `$db`, and
@@ -105,6 +106,8 @@ trait SeedsMediaTableRows
             'format' => $format !== '' ? $format : null,
             'duration' => $duration > 0.0 ? $duration : null,
             'misc_json' => $misc !== '' ? $misc : null,
+            // Worked out by the current rules, so no rule leaves the file out as one that waits.
+            'derivation_version' => MediaInfoDerivation::VERSION,
         ]);
     }
 

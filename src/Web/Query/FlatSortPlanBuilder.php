@@ -29,7 +29,7 @@ final class FlatSortPlanBuilder
             || $state->q !== '' || $state->path !== '' || $state->type !== 'all'
             || $state->scopeLibraryIds() !== [] || $state->taskResultJobId !== null
             || $state->filterRules !== [] || $state->materializedFilterSets !== []
-            || $state->filterMembership !== null || $state->titleExtentPath !== null
+            || $state->filterMembership !== null || $state->titleExtentPath !== null || $state->waitingSortSql !== null
             || MediaTableOrdering::usesNaturalOrder($state)
             || in_array(MediaTableOrdering::indexedSortKey($state->sort), [
                 'created_at', 'filename', 'size', 'duration', 'file.file_path', 'file.file_extension',

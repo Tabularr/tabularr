@@ -55,6 +55,9 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
     /** The reason the preview gives for a title whose files the rule looks at are all missing. */
     public const string MISSING_FILES_REASON = 'Every file of the title that the rule looks at is missing';
 
+    /** The reason the preview gives for a title with a file whose value the rule reads Tabularr is working out again. */
+    public const string WAITING_REASON = 'Tabularr is working out again a value the rule reads from a file of the title';
+
     private readonly SqliteStatementRunner $runner;
 
     /**
@@ -532,10 +535,29 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
         ];
 
         $requestedSources = [];
+        $waitingKeys = [];
         foreach ($rules as $rule) {
             $source = is_string($rule['source'] ?? null) ? $rule['source'] : '';
             if (isset($sourceChecks[$source])) {
                 $requestedSources[$source] = true;
+            }
+            $field = is_string($rule['field'] ?? null) ? $rule['field'] : '';
+            $waitingKeys[] = $source . '.' . $field;
+        }
+        // A file whose value the rule reads waits while Tabularr works it out again, and a filter
+        // leaves it out of the rule and of its negation, so its title is undecided until then.
+        // A file that waits has a general row, so the test is asked only while some file waits, and a
+        // file with no row is the unread file the check above names.
+        $waits = WaitingMediaInfo::anyRowWaitsSql('source_row', $waitingKeys);
+        if ($waits !== null) {
+            /* sql-identifier: anyRowWaitsSql() builds its test from the literal columns and version numbers of WaitingMediaInfo */
+            $anyWaits = $this->runner->exists('SELECT 1 FROM mediainfo_general_tracks source_row WHERE ' . $waits, [], 'files that wait', LogCategory::forClass(self::class));
+            if ($anyWaits->isFailure()) {
+                return $anyWaits;
+            }
+            if ($anyWaits->getValue() === true) {
+                $sourceChecks['waiting'] = [self::WAITING_REASON, self::missingFileSatelliteSql('mediainfo_general_tracks', $fileScope->sql, ' AND NOT ' . $waits)];
+                $requestedSources['waiting'] = true;
             }
         }
         if ($requestedSources === []) {

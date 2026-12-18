@@ -47,6 +47,12 @@ class MediaQueryState
     /** Whether this request's rows are titles. {@see \App\Web\Services\MediaTableService} sets it. */
     public bool $showsTitles = false;
     /**
+     * The test that a file waits for the value the table sorts by, which the order puts after every
+     * other file, or null while no file waits for it. {@see \App\Web\Services\MediaTableService} sets
+     * it, see {@see \App\Web\Query\WaitingMediaInfo}.
+     */
+    public ?string $waitingSortSql = null;
+    /**
      * The key of the column the Posters view sorts by, apart from the sort of the other views. Empty
      * in a request that names none, until {@see \App\Web\Services\MediaTableContextResolver} takes
      * the column preset's own.

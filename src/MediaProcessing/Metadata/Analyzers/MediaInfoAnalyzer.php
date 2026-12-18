@@ -79,6 +79,11 @@ class MediaInfoAnalyzer
             // that fits, as one with MediaInfo's general remainder always does, must not pass it.
             return Result::successWithBool(false, 'Another program wrote the statistics tags, so the track sizes are those of another file and the file does not pass this check.');
         }
+        if (VideoBitrate::hasFarStatisticsOfAnotherProgram($record)) {
+            // FFmpeg keeps the tags mkvpropedit wrote into a file it encodes, and a sum that fits with
+            // MediaInfo's general remainder must not pass them, as the Bitrate column does not.
+            return Result::successWithBool(false, "The video's bitrate from its statistics tags lies far from the file's, so the track sizes are those of another file and the file does not pass this check.");
+        }
         if (!$video_streamSize) {
             // Send it to be remuxed.
             return Result::successWithBool(false, 'The video stream size is not recorded, so the file does not pass this check.');

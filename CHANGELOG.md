@@ -465,6 +465,20 @@ All notable changes to this project are documented here. The format follows
   missing from config.json on the Settings → Connections page are gone, because a library or a
   connection now leaves only when you remove it. A restore brings back the libraries and the
   connections of the backup, and each connection keeps the changes you allow it today.
+- **UI — A value Tabularr is working out again shows faded, and a filter leaves its file
+  out.** After an update that changes how Tabularr works out a file's length, frame count, overall
+  bitrate, video bitrate, a track's start, length, or Language Normalized, or an audio track's
+  ReplayGain, Tabularr works the value out again for every file in the background, newest files
+  first and never while a library scan runs, without reading the files again. Until then the table
+  shows the stored value faded with a tooltip and sorts it after every other value, and a filter, an
+  Auto Tagging rule, and a Folder view count leave the file out of the rule and of its opposite, with
+  a line under the path bar that says how many files wait. A task works the value out on the spot.
+  On a library of 134,000 files the update spends about half a second on these values, where it
+  spent about 1.6 seconds.
+- **Tasks — Find Low Bitrate for Resolution puts off a file whose bitrate waits for Tabularr to read
+  which program wrote its statistics tags.** The file is listed under Deferred with what to do, and
+  Retry Deferred checks it once Tabularr has read the writer, where the run used to take the file's
+  overall bitrate less its audio in its place.
 - **UI — A preset you add from Templates takes each later fix of its template while you leave it as
   it is.** A column, filter, or style preset added from the Templates tab, and each starter preset,
   now takes the template's new form when an update ships one, its new name included while the
@@ -850,6 +864,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Rebuild Track Size Metadata takes an MKV whose copied statistics tags name
+  mkvpropedit.** FFmpeg, HandBrake, Tdarr, and Unmanic keep the tags of the file they encode, and
+  when mkvpropedit wrote those tags the file looked as if its sizes were its own. Such an MKV, one
+  that a program other than mkvmerge wrote, now counts as having wrong track sizes when the video
+  bitrate its tags give lies more than a tenth away from the file's overall bitrate less its audio.
 - **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
   server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
   or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the

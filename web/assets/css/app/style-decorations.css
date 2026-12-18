@@ -144,6 +144,13 @@
     flex-shrink: 0;
 }
 
+/* A value Tabularr is working out again reads faded whatever text color a style gives it, so the
+   fade of table.css's media-row-waiting holds. A filled pill keeps the ink of its fill, because the
+   muted color is not readable on every fill, and its tooltip still says the value waits. */
+.media-row-waiting .style-deco:not([data-style-fill="true"]) {
+    --style-deco-text-resolved: var(--text-muted);
+}
+
 /* Pill border */
 .style-deco[data-style-fill="true"] {
     /* A style that names the adaptive white or black reads the fill here rather than the row. */
