@@ -421,6 +421,7 @@ class ScanFoldersOwedRepository
         $committed = $this->transactions->runImmediate(
             function () use ($inside, $line, &$taken, &$ended, &$askedAgain, &$rollbackOutcome): bool {
                 $jobIds = [];
+                $takenOf = [];
                 foreach ($inside as $folder) {
                     $deleted = $this->runner->execute(
                         'DELETE FROM scan_owed_folders WHERE id = :id AND written_seq = :seq',
@@ -435,18 +436,23 @@ class ScanFoldersOwedRepository
                     }
                     if ($deleted->getValue() === 1) {
                         $taken[] = $folder->folder;
+                        $takenOf[$folder->jobId][] = $folder->folder;
                     } else {
                         $askedAgain++;
                     }
                     $jobIds[$folder->jobId] = true;
                 }
                 foreach (array_keys($jobIds) as $jobId) {
+                    // A waiting scan the take ends keeps the folders scanned for it in its record, as a run's record names what it scanned.
+                    $paths = Json::encodeValue($takenOf[$jobId] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?? '[]';
                     $end = $this->runner->execute(
-                        'UPDATE jobs SET status = :completed, percent = 100, latest_log_line = :line, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP'
+                        'UPDATE jobs SET status = :completed, percent = 100, latest_log_line = :line, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP,'
+                        . " target_paths_json = CASE WHEN target_paths_json = '[]' THEN :paths ELSE target_paths_json END"
                         . " WHERE id = :id AND status = 'queued' AND NOT EXISTS (SELECT 1 FROM scan_owed_folders WHERE job_id = :id)",
                         [
                             ':completed' => [JobLifecycle::Completed->value, SQLITE3_TEXT],
                             ':line'      => [$line, SQLITE3_TEXT],
+                            ':paths'     => [$paths, SQLITE3_TEXT],
                             ':id'        => [$jobId, SQLITE3_INTEGER],
                         ],
                         'takeWalked(end)',

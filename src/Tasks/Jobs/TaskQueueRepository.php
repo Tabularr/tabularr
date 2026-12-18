@@ -691,7 +691,7 @@ class TaskQueueRepository
     public function endedTargetStarts(string $taskKey, string $triggerSource, int $withinSeconds, int $failedWithinSeconds): Result
     {
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT status, target_paths_json, COALESCE(started_at, queued_at) AS started_at,'
+            'SELECT status, ' . TaskJobRepository::TARGET_PATHS_COLUMN . ', COALESCE(started_at, queued_at) AS started_at,'
             . " finished_at >= datetime('now', :failed_window) AS failure_stands"
             . ' FROM "jobs" WHERE trigger_source = :trigger_source AND task_key = :task_key'
             . " AND finished_at >= datetime('now', :window) ORDER BY id DESC",

@@ -2655,8 +2655,8 @@ in its own process, through `ScanChangeAbsorber`:
    once per scan.
 5. `ScanFoldersOwedRepository::takeWalked()` then ends the rows the read found that the walk
    covered, in one transaction. A waiting scan left with no folder ends completed in the same
-   transaction, its line naming the running job, and one with a folder the walk did not cover
-   keeps that folder.
+   transaction, its line naming the running job and its record naming the folders taken from it,
+   and one with a folder the walk did not cover keeps that folder.
 
 | A queued scan | Taken in | Because |
 |---|---|---|

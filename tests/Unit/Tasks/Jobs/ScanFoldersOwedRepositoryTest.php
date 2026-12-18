@@ -370,6 +370,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertSame('completed', $this->db->querySingle('SELECT status FROM jobs WHERE id = 80'));
         self::assertSame(100, $this->db->querySingle('SELECT percent FROM jobs WHERE id = 80'));
         self::assertSame('Scanned by the library scan that was already running, #7.', $this->db->querySingle('SELECT latest_log_line FROM jobs WHERE id = 80'));
+        self::assertSame('["/media/Music/Four"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 80'), 'The ended scan\'s record names the folder scanned for it.');
     }
 
     /** A scan of every library reads every folder, and a scan of every library that waits stays. */
