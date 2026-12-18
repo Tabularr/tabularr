@@ -38,7 +38,7 @@ use App\Tasks\TrackEdit\TrackSourceMatcher;
 use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
 use App\Tasks\User\Audio\MarkCommentaryTracks;
 use App\Tasks\User\Audio\SetUndeterminedAudioLanguages;
-use App\Web\Presenters\ReportFormatNames;
+use App\Tasks\Batch\Results\ReportFormatNames;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Logging\SpyLogger;

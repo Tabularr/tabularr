@@ -19,6 +19,7 @@ use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\Tasks\AudioTracks\AbstractAddAudioTrackTask;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Execution\ItemsAdjustment;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\ChosenItemsPlan;
@@ -49,6 +50,9 @@ final class AddAudioTrackTasksTest extends TestCase
 
     /** @var list<string> */
     private array $finishedOutput = ['install'];
+
+    /** Whether the setting that names formats as the media table does is on. */
+    private bool $friendlyLabels = false;
 
     private static function audio(int $order, string $language, string $format, int $channels, ?bool $default = null, string $title = '', string $commercial = '', int $rate = 48000, float $duration = 100.0): MediaInfoAudio
     {
@@ -84,6 +88,7 @@ final class AddAudioTrackTasksTest extends TestCase
         $run->method('getFinishedOutputValue')->willReturn($this->finishedOutput[0]);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($run);
+        $config->method('settingBool')->willReturnCallback(fn(string $key): bool => $key === 'ui.mediainfo_friendly_labels' && $this->friendlyLabels);
         $record = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(streamOrder: 0)], audioTracks: $audio, textTracks: $text);
         $media = self::createStub(MediaInfoService::class);
         $media->method('getMediaInfoWithInMemoryFallback')->willReturn(Result::successWithObject($record));
@@ -263,6 +268,33 @@ final class AddAudioTrackTasksTest extends TestCase
 
         self::assertSame([], $this->writes);
         self::assertSame('The main audio track is AAC, which this task does not add a track for', $outcome->report?->summary);
+    }
+
+    /**
+     * The skip names the main track's format as the media table does while that setting is on, MP3
+     * for MediaInfo's "MPEG Audio" of Layer 3, because one stored sentence serves every file it names.
+     */
+    public function testTheSkipNamesTheMainTracksFormatAsTheMediaTableDoes(): void
+    {
+        $mp3 = new MediaInfoAudio(streamOrder: 1, streamKindOrder: 0, format: 'MPEG Audio', formatProfile: 'Layer 3', duration: 100.0, channels: 2, samplingRate: 48000, language: 'en', default: true);
+
+        $this->friendlyLabels = true;
+        self::assertSame('The main audio track is MP3, which this task does not add a track for', self::outcome($this->process(AddAc3TrackFromDtsOrTrueHd::class, [$mp3]))->report?->summary);
+        $this->friendlyLabels = false;
+        self::assertSame('The main audio track is MPEG Audio, which this task does not add a track for', self::outcome($this->process(AddAc3TrackFromDtsOrTrueHd::class, [$mp3]))->report?->summary);
+    }
+
+    /** Choose New Tracks names each track by MediaInfo's format and lists the formats, so a page names them as the media table does. */
+    public function testChooseNewTracksListsTheFormatsOfItsTracks(): void
+    {
+        $outcome = self::outcome($this->process(AddStereoAacTrack::class, [
+            self::audio(1, 'en', 'MLP FBA', 8, default: true),
+            self::audio(2, 'fr', 'DTS', 6),
+        ], dry: true));
+
+        self::assertNotNull($outcome->report);
+        self::assertSame(['Stereo AAC track from English, Audio 1, MLP FBA', 'Stereo AAC track from French, Audio 2, DTS'], array_column(ItemsAdjustment::itemsOf($outcome->report->adjustment), 'label'));
+        self::assertSame(['Stereo AAC track from English, Audio 1, TrueHD', 'Stereo AAC track from French, Audio 2, DTS'], array_column(ItemsAdjustment::itemsOf(ReportFormatNames::shown($outcome->report, true)->adjustment), 'label'));
     }
 
     public function testAnEac3TrackInTheLanguageDoesNotStandInForAc3(): void

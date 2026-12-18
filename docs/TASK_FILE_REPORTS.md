@@ -14,7 +14,7 @@ covers:
   - src/Tasks/Execution/History/TaskFileHistoryRepository.php
   - src/Tasks/Housekeeping/TaskHistoryPruner.php
   - src/Tasks/Housekeeping/TaskResultRetention.php
-  - src/Web/Presenters/ReportFormatNames.php
+  - src/Tasks/Batch/Results/ReportFormatNames.php
   - src/Web/Views/partials/task-monitor-row.php
   - tests/PHPStan/Rules/TaskResultMustCarryReportRule.php
   - tests/PHPStan/Rules/TaskSkipReasonMustBeDeclaredRule.php
@@ -48,11 +48,17 @@ each, and the wording rule.
   tag can be a whole file name, such as a sidecar that Rename Files renamed.
 - A detail that names a track by its format keeps MediaInfo's own format, such as "MLP FBA", and
   lists it with `withFormats()`, its stream kind and format profile included, as
-  `TrackLabel::format()` gives it. The task monitor shows the media table's name for each listed
-  format when it draws the row, TrueHD for "MLP FBA" and MP3 for "MPEG Audio" of Layer 3, through
-  `ReportFormatNames` and the same `MediaInfoDisplayLabels` and setting the table reads, so a
-  stored report reads right after any change of those names. Two tracks in one detail whose one
-  format the table names apart, such as MP3 and MP2, keep MediaInfo's name there.
+  `TrackLabel::format()` gives it. The task monitor, the Staged Files page, and its Changes panel
+  show the media table's name for each listed format when they draw the report, TrueHD for
+  "MLP FBA" and MP3 for "MPEG Audio" of Layer 3, through `ReportFormatNames` and the same
+  `MediaInfoDisplayLabels` and setting the table reads, so a stored report reads right after any
+  change of those names. Two tracks in one detail whose one format the table names apart, such as
+  MP3 and MP2, keep MediaInfo's name there. A Choose Items adjustment lists the formats its items
+  name under `ItemsAdjustment::FORMATS`, so Choose New Tracks and Keep Tracks name them the same
+  way. Two texts are written once and name the formats as the setting stands when the run writes
+  them: the run's log line, through `ReportFormatNames::logLine()`, and a skip's sentence that
+  names a track's format, such as "The main audio track is MP3", because one stored sentence
+  serves every file it names.
 - `subject` names what a row stands for when that is more than its file, such as the series a
   `tvshow.nfo` speaks for. Write NFO Files implements `NamesRowSubjectInterface` for its rows of a
   series' or an album's file, and `BatchItemProcessor::countAndPersistOutcome()` puts its

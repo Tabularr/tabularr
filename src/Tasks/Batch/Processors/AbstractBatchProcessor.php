@@ -38,6 +38,7 @@ use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Progress\NullBatchProgressListener;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Batch\Results\FileUseCheckReport;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -224,11 +225,11 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 $taskRunFile->setHoldsOutput($this->holdsOutput());
                 $taskRunFile->setTransferProgressCallback($this->transferProgressCallback($taskRunFile->getRealPath()));
 
-                $processResult = $this->processItem($taskRunFile);
+                $processResult = $this->withNamedFormats($this->processItem($taskRunFile));
                 // A file that changed, or would change, logs its report as its one result
                 // line, the text the task monitor shows, and the processor's own success
                 // message drops to verbose.
-                $reportLine = self::reportLine($processResult);
+                $reportLine = $this->reportLine($processResult);
                 if ($reportLine !== null) {
                     $processResult = $processResult->withLogLevel(LogLevel::Verbose);
                 }
@@ -409,7 +410,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      *
      * @param Result<mixed> $result
      */
-    private static function reportLine(Result $result): ?string
+    private function reportLine(Result $result): ?string
     {
         if (!$result->isSuccess()) {
             return null;
@@ -418,9 +419,35 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         if (!$outcome instanceof ProcessOutcome || !($outcome->changed || $outcome->wouldChange) || $outcome->report === null) {
             return null;
         }
-        $line = $outcome->report->toLogLine();
+        $line = ReportFormatNames::logLine($outcome->report, $this->config->settingBool('ui.mediainfo_friendly_labels'));
 
         return $line === '' ? null : $line;
+    }
+
+    /**
+     * The result with its message naming the formats its report lists as the media table names
+     * them, TrueHD for MediaInfo's "MLP FBA", while the setting that turns those names on is on,
+     * because the run's log is written once and reads as the task monitor does. A message that does
+     * not carry the report's own log line, such as one a task wrote itself, is left as it is.
+     *
+     * @param Result<mixed> $result
+     * @return Result<mixed>
+     */
+    private function withNamedFormats(Result $result): Result
+    {
+        $outcome = $result->isSuccess() ? $result->getValue() : null;
+        if (!$outcome instanceof ProcessOutcome || $outcome->report === null || !$this->config->settingBool('ui.mediainfo_friendly_labels')) {
+            return $result;
+        }
+        $raw = $outcome->report->toLogLine();
+        $named = ReportFormatNames::logLine($outcome->report, true);
+        if ($raw === $named || !str_contains($result->getMessage(), $raw)) {
+            return $result;
+        }
+        $renamed = Result::successWithObject($outcome, str_replace($raw, $named, $result->getMessage()), $result->getLogLevel());
+        $category = $result->getCategory();
+
+        return $category === null ? $renamed : $renamed->withCategory($category);
     }
 
     /** The reason a failed file names when a time limit stopped it, or null when none did. */

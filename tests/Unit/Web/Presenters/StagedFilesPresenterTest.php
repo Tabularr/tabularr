@@ -227,6 +227,23 @@ final class StagedFilesPresenterTest extends TestCase
     }
 
     /**
+     * A row's sentences name a track's format as the media table and the task monitor do, TrueHD
+     * for MediaInfo's "MLP FBA", while the setting that turns those names on is on.
+     */
+    public function testARowNamesTheFormatsOfItsReportAsTheMediaTableDoes(): void
+    {
+        $report = FileReport::summary('Added 1 stereo AAC track')
+            ->withDetail(FileReportDetail::text('Tabularr is unsure of the main track, because English, Audio 1, MLP FBA came first.')->withFormats([['kind' => 'audio', 'format' => 'MLP FBA']]));
+        $table = self::tableHolding([new StagedOutput(1, 12, TaskKeys::of(ConvertToMp4::class), 41, '/movies/Film.mkv', 100, 1, [], 99, '2026-09-24 10:00:00', $report)]);
+        $query = new StagedFilesQuery();
+        $summary = self::assertSucceeded($table->waitingSummary([]));
+        $page = self::assertSucceeded($table->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, []));
+
+        self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, TrueHD came first.'], $this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: true)['rows'][0]['notes']);
+        self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, MLP FBA came first.'], $this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: false)['rows'][0]['notes']);
+    }
+
+    /**
      * A split whose own run is putting it in place carries the row the run wrote before its first
      * move, with the reason a stopped install gives. Until the run ends, the row says Installing,
      * its Accept is off, and it is not counted under Needs a look or matched by that filter.

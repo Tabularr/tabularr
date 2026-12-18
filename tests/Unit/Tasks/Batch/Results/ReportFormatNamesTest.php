@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Web\Presenters;
+namespace Tests\Unit\Tasks\Batch\Results;
 
 use App\Core\Utils\LanguageUtils;
 use App\MediaInfo\Models\MediaInfoAudio;
@@ -11,7 +11,8 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\TrackRemoval\TrackRemovalReport;
-use App\Web\Presenters\ReportFormatNames;
+use App\Tasks\Batch\Results\ReportFormatNames;
+use App\Tasks\Execution\ItemsAdjustment;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -83,6 +84,30 @@ final class ReportFormatNamesTest extends TestCase
         self::assertNotNull($stored);
         self::assertSame(['Track 2, MPEG Audio', 'Track 3, UTF-8'], array_column($stored->details[0]->items, 'title'));
         self::assertSame(['Track 2, MP3', 'Track 3, SRT'], array_column(ReportFormatNames::shown($stored, true)->details[0]->items, 'title'));
+    }
+
+    /** The tracks Choose New Tracks and Keep Tracks list are named as the media table names them. */
+    public function testTheItemsOfTheAdjustmentAreShownByTheTablesNames(): void
+    {
+        $report = FileReport::summary('Added 1 stereo AAC track')
+            ->withAdjustment(['kind' => 'choose-items', 'items' => [
+                ['id' => 'stream:1', 'label' => 'Stereo AAC track from English, Audio 1, MLP FBA', 'detail' => 'Added by the run', 'kept' => true],
+            ], ItemsAdjustment::FORMATS => [['kind' => 'audio', 'format' => 'MLP FBA', 'profile' => '']]]);
+
+        $shown = ReportFormatNames::shown($report, true);
+
+        self::assertSame(['Stereo AAC track from English, Audio 1, TrueHD'], array_column(ItemsAdjustment::itemsOf($shown->adjustment), 'label'));
+        self::assertSame(['Stereo AAC track from English, Audio 1, MLP FBA'], array_column(ItemsAdjustment::itemsOf($report->adjustment), 'label'), 'The report keeps MediaInfo\'s format.');
+    }
+
+    /** The run's log names formats as the media table does when the setting is on, because the log is written once. */
+    public function testTheLogLineNamesFormatsAsTheTableDoes(): void
+    {
+        $report = FileReport::summary('Added 1 stereo AAC track')
+            ->withDetail(FileReportDetail::text('Tabularr is unsure of the main track, because English, Audio 1, MLP FBA came first.')->withFormats([['kind' => 'audio', 'format' => 'MLP FBA']]));
+
+        self::assertSame('Added 1 stereo AAC track (Tabularr is unsure of the main track, because English, Audio 1, TrueHD came first.)', ReportFormatNames::logLine($report, true));
+        self::assertSame($report->toLogLine(), ReportFormatNames::logLine($report, false));
     }
 
     private static function report(FileReportDetail $detail): FileReport

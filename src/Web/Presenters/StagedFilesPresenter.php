@@ -11,6 +11,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Rename\SidecarFiles;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -70,9 +71,10 @@ final class StagedFilesPresenter
      * @param array<int, TaskJob> $jobs The staging runs, by job id.
      * @param array<int, true> $beingAccepted The rows an unfinished Accept run covers.
      * @param array<int, true> $beingInstalled The rows whose own run is putting the output in place now.
+     * @param bool $friendlyLabels Whether the setting that names formats as the media table does is on, so a row's report names TrueHD for MediaInfo's "MLP FBA" as the task monitor does.
      * @return StagedPageView
      */
-    public function present(WaitingRowsSummary $summary, array $page, array $jobs, array $beingAccepted = [], StagedFilesQuery $query = new StagedFilesQuery(), array $beingInstalled = []): array
+    public function present(WaitingRowsSummary $summary, array $page, array $jobs, array $beingAccepted = [], StagedFilesQuery $query = new StagedFilesQuery(), array $beingInstalled = [], bool $friendlyLabels = false): array
     {
         $pills = [];
         foreach ($summary->tasks as $task) {
@@ -99,6 +101,9 @@ final class StagedFilesPresenter
         $presented = [];
         $trashAnswers = [];
         foreach ($page['rows'] as $row) {
+            if ($row->report !== null) {
+                $row = $row->withReport(ReportFormatNames::shown($row->report, $friendlyLabels));
+            }
             [$label, $icon] = $this->task($row->taskKey);
             $presented[] = $this->row($row, $label, $icon, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
         }

@@ -73,7 +73,7 @@ use App\Web\Presenters\ActiveNowCards;
 use App\Web\Presenters\FoundFilesChoice;
 use App\Web\Presenters\QueuedRunWaits;
 use App\Web\Presenters\RenumberedNote;
-use App\Web\Presenters\ReportFormatNames;
+use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Web\Presenters\ScanSources;
 use App\Web\Presenters\TaskDashboardRowPresenter;
 use App\Web\Presenters\TaskFileCard;
