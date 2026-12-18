@@ -538,13 +538,19 @@ whose tracks hold a stream size, because MediaInfo 26.10 and earlier name no suc
 Bitrate column and Find Low Bitrate for Resolution trust the tags only when that program is
 mkvpropedit or the program that wrote the file. `StatisticsWriterReader` reads it under the
 mediainfo command timeout and stores it in `mediainfo_video_tracks.statistics_writer`, an empty
-text when the file names none. Such files were 3% of the Matroska files of a lab library, and each
-read took 61 ms, so a scan of new files does it in the same pass rather than owe it.
+text when ffprobe lists the file's streams and none names a writer, and nothing when ffprobe gave
+no list, so the file is read again later. Such files were 3% of the Matroska files of a lab
+library, and each read took 61 ms, so a scan of new files does it in the same scan rather than
+owe it. A scan that reads several files at once collects these files while its MediaInfo reads
+run and reads their writers together once its records are written, as many at once as its
+MediaInfo reads, because one read after another beside the MediaInfo reads made a warm scan of
+the lab library 19% slower.
 
 A file a library held before the column existed is read in the background by the runner's
-`StatisticsWriterBackfillDuty`, newest files first, 2 seconds at a time, and never while a library
-scan runs. It finds them by the column being NULL, so it costs nothing once every file is read,
-and it rewrites only the bitrate figures and the MediaInfo hash, never the stored record.
+`StatisticsWriterBackfillDuty`, newest files first, as many at once as MediaInfo Workers allows,
+for 2 seconds of each pass, and never while a library scan runs. It finds them by the column
+being NULL, so it costs nothing once every file is read, and it rewrites only the bitrate figures
+and the MediaInfo hash, never the stored record.
 
 ## The mechanism: the changed-title ledger
 
