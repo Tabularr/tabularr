@@ -91,7 +91,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      *
      * @var array<string, true>
      */
-    private array $heldAlong = [];
+    private array $claimedAlong = [];
     private ?FileUseVerdict $itemFileUseVerdict = null;
 
     /** The safety policy the current item's claim found protecting the file, which its skip names. */
@@ -140,7 +140,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     {
         $deadline = $batch->getDeadline();
         $this->currentBatch = $batch;
-        $this->heldAlong = [];
+        $this->claimedAlong = [];
 
         $itemCount = count($batch->getTaskRunFiles());
         $this->logger->debug('processBatch: starting batch with ' . $itemCount . ' items', LogCategory::forClass(self::class));
@@ -268,7 +268,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 // build-time fence, and this catches a claim call on the wrong branch.
                 if ($processResult->isSuccess()
                     && $this->itemClaim === null
-                    && !isset($this->heldAlong[PathNormalizer::onDiskKey(PathNormalizer::normalize($taskRunFile->getRealPath()))])
+                    && !isset($this->claimedAlong[PathNormalizer::onDiskKey(PathNormalizer::normalize($taskRunFile->getRealPath()))])
                     && $this->taskMutatesFiles()
                     && !$this->runOptions->isDryRun()
                     && $batch->getFileMutationClaim() !== null) {
@@ -711,7 +711,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         $this->itemClaimPath = $path;
         $this->itemClaimAlong = $alsoChanges;
         foreach ($alsoChanges as $along) {
-            $this->heldAlong[PathNormalizer::onDiskKey(PathNormalizer::normalize($along))] = true;
+            $this->claimedAlong[PathNormalizer::onDiskKey(PathNormalizer::normalize($along))] = true;
         }
 
         // Stale-decision guard: evaluation ran unclaimed, so another worker may

@@ -481,6 +481,37 @@ final class MoveToTrashTest extends TestCase
     }
 
     /**
+     * A video whose NFO file comes after it in the run claims the NFO with itself, because the
+     * video takes it to the trash, so no other run changes it while it moves.
+     */
+    public function testAVideoClaimsTheNfoFileItTakesToTheTrash(): void
+    {
+        $folder = $this->moviesDir . '/Zodiac (2007)';
+        mkdir($folder, 0777, true);
+        foreach (['Zodiac (2007).mkv', 'Zodiac (2007).nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $files = [new TaskRunFile($folder . '/Zodiac (2007).mkv'), new TaskRunFile($folder . '/Zodiac (2007).nfo')];
+        $files[0]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 82]);
+        $files[1]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 81]);
+        $claimed = [];
+        $queue = self::createStub(TaskQueueRepository::class);
+        $queue->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $jobId, int $mediaFileId, ?string $path, array $along) use (&$claimed): Result {
+            $claimed[] = [$path, $along];
+
+            return Result::successWithBool(true);
+        });
+        $queue->method('releaseFileClaim')->willReturn(Result::success());
+        $batch = new BatchContext($files);
+        $batch->setFileMutationClaim(new FileMutationClaim($queue, FileTransferFactory::silentLogger(), 82, new TaskDeadline(new SettableMonotonicClock())));
+
+        $this->nfoProcessor(new RecordedTrashMoves())->processBatch($batch);
+
+        self::assertSame([[$folder . '/Zodiac (2007).mkv', [$folder . '/Zodiac (2007).nfo']]], $claimed);
+        self::assertSame('Moved to the trash with Zodiac (2007).mkv', $batch->getOutcome($files[1])?->report?->summary);
+    }
+
+    /**
      * An NFO item whose video another app deleted before the video's turn, as Radarr deletes the
      * file an upgrade replaces, goes to the trash on its own under the claim the video took for
      * it, rather than stay with the deleted video's result.
