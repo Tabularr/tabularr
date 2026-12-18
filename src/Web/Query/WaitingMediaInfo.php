@@ -113,8 +113,9 @@ final class WaitingMediaInfo
      * The condition a set of the general rows that meet a rule on `general.<field>` is read with, so the
      * set never lists a file whose value of the field waits, or null for a field that never waits. The
      * Folder view's count and a deep page of the Flat view read such a set as the rule's answer, and
-     * the general row of the set is the row that says whether its file waits. A negated rule is read as
-     * the files outside the set, and {@see leaveOutSql()} leaves the waiting files out of those.
+     * the general row of the set is the row that says whether its file waits. Every other reader of the
+     * set goes through {@see FilterConditionBuilder}, which leaves the waiting files out around the set
+     * with {@see leaveOutSql()}, a negated rule's files outside the set included.
      */
     public static function generalRowLeaveOutSql(string $alias, string $field): ?string
     {

@@ -907,6 +907,8 @@ class MediaTableService
             'work_folder_name'          => $this->workFolderName($state),
             ...self::notices($filterRulesResult->getValue(), $state->showsTitles ? '' : self::styleNotice(self::styleEvaluatorFrom($context), Cast::toStringList($context['visible_column_keys'] ?? []))),
             'column_notice'             => Cast::toString($context['column_preset_notice'] ?? ''),
+            // The deferred page draws the line under the path bar from the shell, as the render does.
+            'waiting_notice'            => $withFilter ? $this->waitingNotice($state) : '',
         ], 'Media Table shell payload prepared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

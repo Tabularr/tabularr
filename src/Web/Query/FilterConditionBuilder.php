@@ -283,7 +283,7 @@ class FilterConditionBuilder
             return $condition;
         }
 
-        return new SqlFragment('(' . $condition->sql . ' AND ' . implode(' AND ', $terms) . ')', $condition->bindings);
+        return TrackFilterConditions::alsoOfTheFile($condition, implode(' AND ', $terms));
     }
 
     /**

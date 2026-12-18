@@ -110,7 +110,7 @@ final class WaitingMediaInfoTest extends TestCase
         $this->file(1, 720.0, 1);
         $this->file(2, 120.0, 1);
         $this->file(3, 720.0, 0);
-        $set = FilterSetSourceBuilder::filterSetSourceForRule('set', ['source' => 'general', 'field' => 'duration', 'operator' => 'gt', 'values' => ['600'], 'enabled' => true], false);
+        $set = FilterSetSourceBuilder::filterSetSourceForRule('set', ['source' => 'general', 'field' => 'duration', 'operator' => 'gt', 'values' => ['600'], 'enabled' => true], false, leaveOutWaiting: true);
         self::assertNotNull($set);
 
         self::assertSame([1], $this->ids('mf.id IN (' . self::bound($set->keySelectSql, $set->bindings) . ')'));

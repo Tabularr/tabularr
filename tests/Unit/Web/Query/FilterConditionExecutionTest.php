@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
+use App\MediaInfo\MediaInfoDerivation;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\FilterConditionBuilder;
 use App\Web\Query\MediaTableQueryBuilder;
@@ -173,6 +174,7 @@ final class FilterConditionExecutionTest extends TestCase
                 (2, 1710000000, 4000000000, 'Matroska', 2, 6600.0, '[]'),
                 (4, 1730000000, 30000000, 'FLAC', 1, 240.0, NULL)",
         );
+        $this->exec('UPDATE mediainfo_general_tracks SET derivation_version = ' . MediaInfoDerivation::VERSION);
 
         // Two audio tracks on file 2 so the same-track EXISTS group has a row that
         // satisfies each rule separately but no single row that satisfies both.

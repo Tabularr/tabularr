@@ -1073,7 +1073,7 @@ class MediaTableQueryBuilder
         if (($rule['source'] ?? '') !== 'general') {
             return null;
         }
-        $source = FilterSetSourceBuilder::filterSetSourceForRule('flat-page', $rule, $state->useMaterializedCalcRollups, $alloc);
+        $source = FilterSetSourceBuilder::filterSetSourceForRule('flat-page', $rule, $state->useMaterializedCalcRollups, $alloc, leaveOutWaiting: true);
         if ($source === null || $source->negated || $source->keyColumn !== 'id') {
             return null;
         }

@@ -270,8 +270,8 @@ schema step. Until the files of an older stamp are worked out again:
   430 ms and 1.7 s.
 - A Media Table filter, a tag rule, and a Folder view count leave a file that waits for a field out
   of a rule on that field and out of its negation, and the filter says how many files it leaves out.
-  The set of the general rows a rule meets, which a Folder view's count and a deep Flat page read as
-  the rule's answer, leaves the waiting rows out itself. A cell shows the stored value faded, with a
+  The Folder view's count and a deep Flat page read the set of the general rows a rule meets as the
+  rule's answer, so the set they ask for leaves the waiting rows out itself. A cell shows the stored value faded, with a
   tooltip that says Tabularr is working the value out again, and a sort on the column puts the
   waiting values last. `App\Web\Query\WaitingMediaInfo` names the fields that wait for each version.
   While no file waits, each check is one look at an index for the statement, so a filter or a sort
