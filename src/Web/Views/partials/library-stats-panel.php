@@ -149,7 +149,10 @@ $shelfHasPoster = array_filter($shelf, static fn(array $item): bool => trim(Cast
 // With no artwork anywhere and no connection that could bring any, the shelf says where
 // posters come from instead of showing a row of blank tiles. MediaInfo and NFO files bring no artwork.
 $artworkSources = array_diff($enabledProviderServices, ['mediainfo', 'nfo']);
-$showArtworkHint = !$backdrop->hasArtwork() && !$shelfHasPoster && $artworkSources === [];
+// Until Update Library Statistics counts the library the payload holds no figures, so the shelf
+// says it is not counted yet and shows nothing else, rather than state a count that has not run.
+$notCountedYet = $isStale && !array_key_exists('file_count', $stats);
+$showArtworkHint = !$notCountedYet && !$backdrop->hasArtwork() && !$shelfHasPoster && $artworkSources === [];
 
 $bandSets = new LibraryBandSets($libraryId);
 $videoStats = is_array($trackStats['video'] ?? null) ? $trackStats['video'] : [];
@@ -520,7 +523,9 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                 <div class="library-stats-shelf__head">
                     <span class="library-stats-shelf__eyebrow">Recently added</span>
                     <span class="library-stats-shelf__count">
-                        <?php if ($recentTitleCount > 0): ?>
+                        <?php if ($notCountedYet): ?>
+                            <span class="library-stats-shelf__words">Not counted yet</span>
+                        <?php elseif ($recentTitleCount > 0): ?>
                             <span class="library-stats-shelf__words"><?= ViewEscape::escape(CountFormatter::withNoun($recentTitleCount, ...$titleNoun)); ?><span class="library-stats-shelf__since"> in the last 30 days</span></span>
                             <?php if ($recentHref !== ''): ?>
                                 <a class="library-stats-shelf__link" data-temp-filter href="<?= ViewEscape::escape($recentHref); ?>"
