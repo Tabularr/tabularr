@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Manage;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Config\SettingsRegistry;
 use App\Core\Files\FileTransfer;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -238,7 +239,8 @@ final class CopyFilesTest extends TestCase
 
     /**
      * The copy of a video and of the subtitles that go with it asks the destination's disk for the
-     * room of all of them first, so a disk one byte short copies none of them and says why.
+     * room of all of them first, with the margin a video keeps, so a disk one byte short copies
+     * none of them and says why.
      */
     public function testADestinationDiskWithoutRoomForTheVideoAndItsSidecarsCopiesNone(): void
     {
@@ -248,15 +250,15 @@ final class CopyFilesTest extends TestCase
         $this->makeFile('src/a.en.srt');
         $this->seed($destDir, $src);
 
-        $result = $this->task([], FileTransferFactory::sameDeviceWithFreeSpace(2 * strlen('content') - 1))->processItem($this->taskRunFile($src));
+        $result = $this->task([], FileTransferFactory::sameDeviceWithFreeSpace(2 * strlen('content') + SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES - 1))->processItem($this->taskRunFile($src));
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('less than the 14 B the copy of ', (string) $result->getCause()?->getMessage());
-        self::assertStringContainsString('a.mkv and of the file that goes with it needs, so it was not written.', (string) $result->getCause()?->getMessage());
+        self::assertStringContainsString('and Tabularr keeps 256 MB free beside each output it writes, so the copy of ', (string) $result->getCause()?->getMessage());
+        self::assertStringContainsString('a.mkv and of the file that goes with it, about 14 B, was not written.', (string) $result->getCause()?->getMessage());
         self::assertSame(['.', '..'], scandir($destDir));
     }
 
-    /** A disk with room for the video and its sidecars, and no more, copies them. */
+    /** A disk with room for the video and its sidecars and the margin, and no more, copies them. */
     public function testADestinationDiskWithRoomForTheVideoAndItsSidecarsCopiesThem(): void
     {
         $destDir = $this->tmp . '/dest';
@@ -265,7 +267,7 @@ final class CopyFilesTest extends TestCase
         $this->makeFile('src/a.en.srt');
         $this->seed($destDir, $src);
 
-        $result = $this->task([], FileTransferFactory::sameDeviceWithFreeSpace(2 * strlen('content')))->processItem($this->taskRunFile($src));
+        $result = $this->task([], FileTransferFactory::sameDeviceWithFreeSpace(2 * strlen('content') + SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES))->processItem($this->taskRunFile($src));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertFileExists($destDir . '/a.mkv');

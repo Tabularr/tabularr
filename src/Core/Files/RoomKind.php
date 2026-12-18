@@ -17,7 +17,7 @@ use App\Config\SettingsRegistry;
  * knows keeps the margin when it is a hundredth of the margin or more, and needs its own size when
  * it is smaller.
  */
-enum OutputKind
+enum RoomKind
 {
     case Media;
     case Small;

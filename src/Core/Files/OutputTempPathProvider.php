@@ -68,7 +68,7 @@ class OutputTempPathProvider
      *                              estimate. A task whose output can be larger than its source,
      *                              such as a music file with a cover added, gives it or sizes the
      *                              output by every file it holds, so the room asked for holds the
-     *                              whole output. {@see OutputKind} says how much room each kind of
+     *                              whole output. {@see RoomKind} says how much room each kind of
      *                              output keeps beside it.
      * @return Result<string>
      */

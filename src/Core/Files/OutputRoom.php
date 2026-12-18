@@ -14,7 +14,7 @@ use App\Core\Utils\ByteFormatter;
 
 /**
  * Whether the disk of a folder has room for a file Tabularr is about to write there, by the one
- * rule every file keeps, which {@see OutputKind} holds: a video, an audio file, or a disc image
+ * rule every file keeps, which {@see RoomKind} holds: a video, an audio file, or a disc image
  * leaves {@see SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES} free beside it, and a subtitle, an
  * NFO or other text file, or a picture needs only its own size. The copy of an original that
  * Tabularr keeps in the trash is sized by the kind of the file it copies, as that file's output is,
@@ -71,7 +71,7 @@ class OutputRoom
      */
     public static function outputOf(string $path, ?string $extension = null): WrittenFile
     {
-        return new WrittenFile('the output of ' . LogText::path($path), OutputKind::ofPath($extension === null ? $path : 'output.' . $extension));
+        return new WrittenFile('the output of ' . LogText::path($path), RoomKind::ofPath($extension === null ? $path : 'output.' . $extension));
     }
 
     /**
@@ -85,13 +85,13 @@ class OutputRoom
             $alongside === 1 => ' and of the file that goes with it',
             $alongside > 1   => ' and of the ' . $alongside . ' files that go with it',
             default          => '',
-        }, OutputKind::ofPath($path));
+        }, RoomKind::ofPath($path));
     }
 
     /** The copy of an original that Tabularr keeps in the trash, of the kind of the original. */
     public static function trashCopyOf(string $path): WrittenFile
     {
-        return new WrittenFile('the copy of ' . LogText::path($path) . ' that Tabularr keeps in the trash', OutputKind::ofPath($path));
+        return new WrittenFile('the copy of ' . LogText::path($path) . ' that Tabularr keeps in the trash', RoomKind::ofPath($path));
     }
 
     /**
@@ -105,9 +105,9 @@ class OutputRoom
         return new WrittenFile(
             'the copy of ' . (preg_match('/^[aeiou]/i', $kind) === 1 ? 'an ' : 'a ') . $kind . ' track of ' . LogText::path($video) . ' that Tabularr keeps in the trash',
             match ($kind) {
-                'subtitle' => OutputKind::Small,
-                'audio'    => OutputKind::Media,
-                default    => OutputKind::Unknown,
+                'subtitle' => RoomKind::Small,
+                'audio'    => RoomKind::Media,
+                default    => RoomKind::Unknown,
             },
         );
     }
@@ -115,13 +115,13 @@ class OutputRoom
     /** The copy of a video's picture subtitle tracks that a task reads, which are subtitles. */
     public static function pictureSubtitlesOf(string $video): WrittenFile
     {
-        return new WrittenFile('the copy of the picture subtitles of ' . LogText::path($video), OutputKind::Small);
+        return new WrittenFile('the copy of the picture subtitles of ' . LogText::path($video), RoomKind::Small);
     }
 
     /** The folder of the cue pictures Tesseract reads for a video's subtitles, which are pictures. */
     public static function picturesTesseractReadsFor(string $source): WrittenFile
     {
-        return new WrittenFile('the folder of pictures that Tesseract reads for ' . LogText::path($source), OutputKind::Small);
+        return new WrittenFile('the folder of pictures that Tesseract reads for ' . LogText::path($source), RoomKind::Small);
     }
 
     /**

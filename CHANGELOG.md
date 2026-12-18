@@ -958,6 +958,41 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A copy kept in the trash needs the room its kind of file needs.** The copy of a
+  subtitle, a text file, or an image needs only its own size, as the changed subtitle does, so
+  Remove ASS Tags from SRT Files changes a 2.8 MB subtitle on a disk with 8 MB free. The copy of a
+  video, an audio file, or a disc image keeps the 256 MB margin, as a video output does.
+- **Tasks — A copy refused for room leaves no empty folder in the trash.** Every copy kept in the
+  trash asks for its room before its folder in the trash is made, so Check Actual Subtitle
+  Language no longer leaves an empty `CheckSubtitleLanguages` folder for a title whose copy was
+  refused.
+- **Tasks — Delete Title leaves an NFO file it deferred where it is.** When the run defers an NFO
+  file that may still be open for writing, the title's NFO files that go to the trash leave that
+  file for Retry Deferred, so the title waits for it rather than being offered Retry Deferred with
+  the file already in the trash.
+- **Tasks — Stopping a run names what it removed.** The line reads, for example, "Removed 1 output
+  file and 1 folder of pictures the canceled task run #28 left unfinished." in place of counting a
+  folder of the pictures Tesseract reads as an output file.
+- **Tasks — Staged Files names the ASS tags Remove ASS Tags from SRT Files translated.** The
+  output's row reads "2 ASS tags translated to SRT formatting" in place of "2 translated to srt".
+- **API — Import Files makes a destination folder inside a library that does not exist yet.** A
+  script that imports a new series names a folder that is not made yet, and the import makes it. A
+  destination outside every library is still refused, with "The destination folder is outside
+  every library".
+- **Subtitles — French text read from pictures writes Il where Tesseract read two bars.** No line
+  of 400,000 typed French subtitle lines holds a bar, so two bars standing alone as a word are
+  written Il.
+- **MediaInfo — An Opus track that opusenc encoded with no mode named has the Bit Rate Mode VBR.**
+  opusenc encodes with a variable bitrate unless it is told otherwise, so a track whose encoder
+  options are opusenc's, such as `--bitrate 192`, shows VBR, and a track whose options name a mode
+  keeps it. Tracks already read are worked out again in the background, without reading the files
+  again.
+- **Connections — Plex adds and takes away a file that lies directly in a library's own folder.** A
+  library scan that finds such a file asks Plex for a library scan of the folder that holds it,
+  because Plex reaches nothing through a library scan whose path names the file. A task that
+  changes such a file asks Plex for one library scan of the library's own folder at the end of the
+  run, which walks less than a library scan of the whole library where the library has several
+  folders.
 - **Library — Turning Monitoring on or off in Setup and importing settings keep a library another
   page adds at the same moment.** Each saves every library, and a library added on the Settings →
   Libraries page in another tab while it ran could be left out of that save and deleted. Both now

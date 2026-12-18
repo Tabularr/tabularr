@@ -13,6 +13,6 @@ final readonly class WrittenFile
 {
     public function __construct(
         public string $what,
-        public OutputKind $kind,
+        public RoomKind $kind,
     ) {}
 }

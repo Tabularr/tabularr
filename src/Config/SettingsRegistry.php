@@ -2148,7 +2148,7 @@ final class SettingsRegistry
      * output is about the source's size. A task on a full disk then fails at once and says
      * why, rather than after an hour of encoding. A video, an audio file, or a disc image keeps
      * it free, and a subtitle, an NFO or other text file, or a picture needs only its own size, as
-     * {@see \App\Core\Files\OutputKind} says.
+     * {@see \App\Core\Files\RoomKind} says.
      */
     public const int TEMP_FREE_SPACE_MARGIN_BYTES = 268435456;
 
