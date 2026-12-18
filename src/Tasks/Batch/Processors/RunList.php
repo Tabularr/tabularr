@@ -15,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
@@ -543,20 +544,7 @@ class RunList
      */
     public function addUnits(array $units): Result
     {
-        foreach (array_chunk($units, intdiv(self::ROWS_PER_INSERT, 2)) as $chunk) {
-            $values = self::tuples($chunk);
-            $written = $this->runner->execute(
-                'INSERT INTO temp.run_units (unit_id, unit_key, label, title_path, season, named, seq) VALUES ' . $values->sql,
-                $values->bindings,
-                'RunList units',
-                LogCategory::forClass(self::class),
-            );
-            if ($written->isFailure()) {
-                return $written;
-            }
-        }
-
-        return Result::success();
+        return $this->insertRows('INSERT INTO temp.run_units (unit_id, unit_key, label, title_path, season, named, seq)', 7, $units, 'RunList units');
     }
 
     /**
@@ -763,15 +751,38 @@ class RunList
         foreach ($pairs as $seq => $value) {
             $rows[] = [$seq, $value];
         }
+
+        /* sql-identifier: $table is one of the literal table names this class passes */
+        return $this->insertRows('INSERT OR REPLACE INTO temp.' . $table, 2, $rows, 'RunList pairs');
+    }
+
+    /**
+     * Writes rows of whole numbers, text, and nulls with `$insert`, a few hundred at a time, each
+     * few hundred as one JSON text that SQLite takes apart, because binding every value of a large
+     * table one by one costs far more than the write itself. A few hundred rows of which a path is
+     * not valid UTF-8, which JSON cannot hold, are bound value by value instead, so every path is
+     * written as it is on the disk.
+     *
+     * @param list<list<int|string|null>> $rows
+     * @return Result<null>
+     */
+    private function insertRows(string $insert, int $columns, array $rows, string $context): Result
+    {
+        $select = [];
+        for ($column = 0; $column < $columns; $column++) {
+            $select[] = 'json_extract(value, \'$[' . $column . ']\')';
+        }
+        $fromJson = ' SELECT ' . implode(', ', $select) . ' FROM json_each(:rows)';
         foreach (array_chunk($rows, self::ROWS_PER_INSERT) as $chunk) {
-            $values = self::tuples($chunk);
-            $written = $this->runner->execute(
-                /* sql-identifier: $table is one of the literal table names this class passes */
-                'INSERT OR REPLACE INTO temp.' . $table . ' VALUES ' . $values->sql,
-                $values->bindings,
-                'RunList pairs',
-                LogCategory::forClass(self::class),
-            );
+            $json = Json::encodeValue($chunk);
+            if ($json !== null) {
+                /* sql-identifier: $insert is a literal of this class, and $fromJson reads each column by its number */
+                $written = $this->runner->execute($insert . $fromJson, [':rows' => [$json, SQLITE3_TEXT]], $context, LogCategory::forClass(self::class));
+            } else {
+                $values = self::tuples($chunk);
+                /* sql-identifier: $insert is a literal of this class */
+                $written = $this->runner->execute($insert . ' VALUES ' . $values->sql, $values->bindings, $context, LogCategory::forClass(self::class));
+            }
             if ($written->isFailure()) {
                 return $written;
             }
@@ -788,20 +799,8 @@ class RunList
         }
         $rows = $this->found;
         $this->found = [];
-        foreach (array_chunk($rows, self::ROWS_PER_INSERT) as $chunk) {
-            $values = self::tuples($chunk);
-            $written = $this->runner->execute(
-                'INSERT INTO temp.run_found (path, accepted) VALUES ' . $values->sql,
-                $values->bindings,
-                'RunList found write',
-                LogCategory::forClass(self::class),
-            );
-            if ($written->isFailure()) {
-                return $written;
-            }
-        }
 
-        return Result::success();
+        return $this->insertRows('INSERT INTO temp.run_found (path, accepted)', 2, $rows, 'RunList found write');
     }
 
     /** @return Result<null> */
@@ -812,20 +811,8 @@ class RunList
         }
         $rows = $this->listed;
         $this->listed = [];
-        foreach (array_chunk($rows, self::ROWS_PER_INSERT) as $chunk) {
-            $values = self::tuples($chunk);
-            $written = $this->runner->execute(
-                'INSERT INTO temp.run_list (path, title, grp) VALUES ' . $values->sql,
-                $values->bindings,
-                'RunList list write',
-                LogCategory::forClass(self::class),
-            );
-            if ($written->isFailure()) {
-                return $written;
-            }
-        }
 
-        return Result::success();
+        return $this->insertRows('INSERT INTO temp.run_list (path, title, grp)', 3, $rows, 'RunList list write');
     }
 
     /**
