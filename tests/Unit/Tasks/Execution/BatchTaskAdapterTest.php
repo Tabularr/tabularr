@@ -853,8 +853,8 @@ final class BatchTaskAdapterTest extends TestCase
 
     /**
      * A runAll run with a title-tag scope asks the tags across every library, and the
-     * tagged files are then the whole run, so a run whose tags match nothing fails with
-     * "No directories or files to process" rather than running over every library.
+     * tagged files, read a page at a time, are then the whole run, so a run whose tags match
+     * nothing fails with "No directories or files to process" rather than running over every library.
      *
      * @param list<string>|null $expectedFiles the files the run covers, or null when it never starts
      */
@@ -901,6 +901,10 @@ final class BatchTaskAdapterTest extends TestCase
 
         self::assertTrue($adapter->validate($context)->isSuccess());
         $result = $adapter->execute($context, self::createStub(TaskProgressReporter::class));
+        $named = [];
+        foreach ($master->getNamedFilePages()?->each() ?? [] as $page) {
+            $named = [...$named, ...$page];
+        }
         $db->close();
 
         self::assertSame($expectedFiles !== null, $ran, $result->getMessage());
@@ -908,7 +912,8 @@ final class BatchTaskAdapterTest extends TestCase
         if ($expectedFiles === null) {
             self::assertStringContainsString('name no folder and no file', $result->getMessage());
         }
-        self::assertSame($expectedFiles ?? [], $master->getFiles());
+        self::assertSame([], $master->getFiles(), 'The run holds no list of the tagged files.');
+        self::assertSame($expectedFiles ?? [], $named, 'The run reads the tagged files a page at a time.');
         self::assertFalse($master->isRunAll(), 'The tagged files replace the whole scope.');
     }
 

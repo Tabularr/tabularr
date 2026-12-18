@@ -91,6 +91,31 @@ class DryRunFoundFiles
     }
 
     /**
+     * How many files, and seasons or titles, the real run takes, without reading their paths, or a
+     * refusal that says why none can be taken, as {@see filesFor()} refuses.
+     *
+     * @return Result<array{files: int, units: int}>
+     */
+    public function countsFor(TaskJob $job, int $now): Result
+    {
+        $clearedDays = $this->clearedDays($job, $now);
+        if ($clearedDays > 0) {
+            return Result::invalidArgumentFailure(FoundFilesOffer::cleared($clearedDays)->refusal(new TaskResultWording()), LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $counts = $this->history->foundCountsOfDryRun($job->id)->log($this->resultHandler, __METHOD__);
+        if ($counts->isFailure()) {
+            return $counts;
+        }
+        if ($counts->getValue()['files'] < 1) {
+            return Result::noOp('Dry run #' . $job->id . ' found no file to run for real, or every file it found is unchecked.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $counts;
+    }
+
+    /**
      * The rows a person left out, as each file row's place in the run and each season or title row's id.
      *
      * @return array{files: list<int>, units: list<int>}

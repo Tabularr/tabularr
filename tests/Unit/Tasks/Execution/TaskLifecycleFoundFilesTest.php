@@ -42,7 +42,11 @@ final class TaskLifecycleFoundFilesTest extends TestCase
     private array $realRunIds = [];
     private bool $canceled = false;
 
-    /** The real run takes the files found, not the scope, with dry run off, and names its dry run. */
+    /**
+     * The real run takes the files found by naming the dry run, which it reads them from a page at
+     * a time, rather than by their paths, keeps the dry run's scope for its path locks, with dry
+     * run off, and names its dry run.
+     */
     public function testAFinishedDryRunRunsForRealOnTheFilesItFound(): void
     {
         $job = self::dryRun('completed', ['/tv']);
@@ -54,8 +58,10 @@ final class TaskLifecycleFoundFilesTest extends TestCase
         $answer = self::assertSucceeded($this->service($job, $found)->runForReal(7, foundFiles: true));
 
         self::assertIsArray($this->launched);
-        self::assertSame(['/tv/A/1.mkv', '/tv/B/1.mkv'], $this->launched['target_paths']);
-        self::assertArrayNotHasKey('run_all', $this->launched);
+        self::assertSame(['/tv'], $this->launched['target_paths']);
+        self::assertStringNotContainsString('1.mkv', (string) json_encode($this->launched), 'The launch holds no path of a found file.');
+        self::assertSame(7, $this->launched[TaskJob::FOUND_BY_DRY_RUN_OPTION]);
+        self::assertSame('2 files that dry run #7 found', $this->launched['target_summary']);
         self::assertSame(7, $this->launched['real_run_of_job_id']);
         $options = $this->launched['options'];
         self::assertIsArray($options);
@@ -174,6 +180,9 @@ final class TaskLifecycleFoundFilesTest extends TestCase
         });
         $foundFiles = self::createStub(DryRunFoundFiles::class);
         $foundFiles->method('filesFor')->willReturn($found === [] ? Result::noOp('No file was found.') : Result::successWithArray($found));
+        $foundFiles->method('countsFor')->willReturn($found === []
+            ? Result::noOp('No file was found.')
+            : Result::successWithArray(['files' => count($found), 'units' => count(array_unique(array_filter(array_column($found, 'unit_id'))))]));
         $registry = new TaskRegistry();
         if ($planned) {
             $registry = self::createStub(TaskRegistry::class);

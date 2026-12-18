@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Tasks\Batch\Processors;
 
 use App\Config\AppDataRoot;
+use App\Config\Cli\NamedFilePages;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
@@ -34,6 +35,7 @@ use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanStart;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
@@ -417,6 +419,67 @@ final class BatchRunResultsTest extends TestCase
         self::assertSame($single['counts'], $all['counts']);
     }
 
+    /** @return iterable<string, array{class-string<RunResultsTask>, string}> */
+    public static function foundRuns(): iterable
+    {
+        foreach ([RunResultsFileTask::class, RunResultsTitleTask::class, RunResultsSeasonTask::class] as $task) {
+            foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON, BatchMode::ALL] as $mode) {
+                yield substr(strrchr($task, '\\') ?: $task, 1) . ', ' . $mode => [$task, $mode];
+            }
+        }
+    }
+
+    /**
+     * A real run that reads the files its dry run found from the dry run's rows a page at a time
+     * gives the results of a real run that names them as paths, with a found file that is gone
+     * since and more found files than a page holds.
+     *
+     * @param class-string<RunResultsTask> $class
+     */
+    #[DataProvider('foundRuns')]
+    public function testARealRunThatReadsItsDryRunsFoundFilesByPagesGivesTheResultsOfTheirPaths(string $class, string $mode): void
+    {
+        $options = ['run_all' => true, 'batch_mode' => $mode, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+        RunResultsTask::$wouldChange = static fn(string $path): bool => !str_contains($path, 'E02');
+        try {
+            $this->runOnce($class, SearchMode::FILESYSTEM, ['dry_run' => true] + $options, false);
+        } finally {
+            RunResultsTask::$wouldChange = null;
+        }
+        // The dry run's rows become another run's, which the real run, this test's job, names.
+        foreach (['job_listed_files', 'job_files', 'job_data_groups', 'job_file_reasons'] as $table) {
+            self::assertTrue($this->db()->exec('UPDATE runtime.' . $table . ' SET job_id = 8 WHERE job_id = ' . self::JOB));
+        }
+        $history = $this->service(TaskFileHistoryRepository::class);
+        $found = $history->foundFilesOfDryRun(8);
+        self::assertTrue($found->isSuccess(), $found->getMessage());
+        $paths = array_values(array_unique(array_column($found->getValue(), 'path')));
+        self::assertGreaterThan(3, count($paths), 'The dry run found more files than a page of three holds.');
+        unlink($this->shows . '/Alpha (2020)/Season 01/Alpha - S01E01.mkv');
+
+        $named = $this->runOnce($class, SearchMode::FILESYSTEM, ['run_all' => false, 'files' => $paths] + $options, true);
+        $pages = new NamedFilePages(static function (NamedFilePages $pages) use ($history): \Generator {
+            $after = 0;
+            do {
+                $read = $history->foundFilePageOfDryRun(8, $after, 3);
+                if ($read->isFailure()) {
+                    $pages->fail($read);
+
+                    return;
+                }
+                $rows = $read->getValue();
+                if ($rows !== []) {
+                    $after = $rows[count($rows) - 1]['seq'];
+                    yield array_column($rows, 'path');
+                }
+            } while (count($rows) === 3);
+        });
+        $byPages = $this->runOnce($class, SearchMode::FILESYSTEM, ['run_all' => false] + $options, true, $pages);
+
+        self::assertNotSame([], $named['rows']);
+        self::assertSame($named, $byPages);
+    }
+
     /** @return iterable<string, array{string}> How the run ends: Stop, or a worker that was killed, which the sweep of a dead worker ends as failed. */
     public static function ends(): iterable
     {
@@ -587,7 +650,7 @@ final class BatchRunResultsTest extends TestCase
 
     private function clearJob(): void
     {
-        $this->db()->exec('DELETE FROM runtime.job_listed_files; DELETE FROM runtime.job_files; DELETE FROM runtime.job_data_groups; DELETE FROM runtime.job_file_reasons; DELETE FROM task_processed_files; DELETE FROM jobs');
+        $this->db()->exec('DELETE FROM runtime.job_listed_files WHERE job_id = ' . self::JOB . '; DELETE FROM runtime.job_files WHERE job_id = ' . self::JOB . '; DELETE FROM runtime.job_data_groups WHERE job_id = ' . self::JOB . '; DELETE FROM runtime.job_file_reasons WHERE job_id = ' . self::JOB . '; DELETE FROM task_processed_files; DELETE FROM jobs');
         $this->db()->exec("INSERT INTO jobs (id, task_key, status, worker_pid, started_at) VALUES (" . self::JOB . ", 'run-results-test', 'running', " . getmypid() . ', CURRENT_TIMESTAMP)');
     }
 
@@ -617,12 +680,13 @@ final class BatchRunResultsTest extends TestCase
      * @param array<string, mixed> $options
      * @return array<string, mixed>
      */
-    private function runOnce(string $class, string $searchMode, array $options, bool $byPage): array
+    private function runOnce(string $class, string $searchMode, array $options, bool $byPage, ?NamedFilePages $pages = null): array
     {
         $this->clearJob();
         RunResultsTask::$begun = 0;
         RunResultsStartTask::$seen = [];
         $this->service(RunOptions::class)->beginRun($options);
+        $this->service(RunOptions::class)->setNamedFilePages($pages);
         $task = new $class($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), $searchMode);
         $tracker = new CountingTrackerFactory(
             $this->service(TitlePathResolver::class),
@@ -878,6 +942,9 @@ abstract class RunResultsTask extends AbstractBatchProcessor
     /** @var (\Closure(BatchContext): void)|null What happens as each file is worked on, with its batch. */
     public static ?\Closure $onItem = null;
 
+    /** @var (\Closure(string): bool)|null Which files the task would change, or null for none. */
+    public static ?\Closure $wouldChange = null;
+
     private ?BatchContext $batch = null;
 
     public function __construct(Config $config, LoggerInterface $logger, ResultHandler $resultHandler, private readonly string $searchMode)
@@ -910,6 +977,9 @@ abstract class RunResultsTask extends AbstractBatchProcessor
     {
         if (self::$onItem !== null && $this->batch !== null) {
             (self::$onItem)($this->batch);
+        }
+        if (self::$wouldChange !== null && (self::$wouldChange)($taskRunFile->getRealPath())) {
+            return Result::dryRunNoOp('Would change ' . basename($taskRunFile->getRealPath()));
         }
         return Result::successWithObject(ProcessOutcome::unchanged(FileReport::summary('Read ' . basename($taskRunFile->getRealPath()))));
     }

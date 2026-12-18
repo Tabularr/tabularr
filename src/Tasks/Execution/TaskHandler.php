@@ -743,6 +743,12 @@ class TaskHandler
         if ($replacedStaged !== [] && $definition->stagesOutput()) {
             $jobOptions[TaskJob::REPLACES_STAGED_OPTION] = $replacedStaged;
         }
+        // The dry run whose found files a real run takes, engine plumbing as well, which the run
+        // reads from that run's rows a page at a time.
+        $foundByDryRun = TaskJob::foundByDryRunOf($input);
+        if ($foundByDryRun > 0) {
+            $jobOptions[TaskJob::FOUND_BY_DRY_RUN_OPTION] = $foundByDryRun;
+        }
         // The files a watcher's events named, engine plumbing as `scan_gates` is. A launch that
         // names them never folds into an exact repeat, so the join below adds them to its job.
         $watchedFiles = is_array($input[self::WATCHED_FILES_INPUT] ?? null) ? TaskJob::watchedFilesOf($input) : [];

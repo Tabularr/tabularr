@@ -58,13 +58,13 @@ final class SearchMode
     }
 
     /**
-     * Whether the run walks its targets on disk. Named files are always walked. Named folders
+     * Whether the run walks its targets on disk. Named files, in a list or by pages, are always walked. Named folders
      * and run_all are walked in `filesystem` mode, and the other modes read the live files a
      * scan has listed under them.
      */
     public static function walksTargets(RunOptions $runOptions, string $mode): bool
     {
-        if ($runOptions->getFiles() !== []) {
+        if ($runOptions->namesFiles()) {
             return true;
         }
         if ($runOptions->getDirectories() === [] && !$runOptions->isRunAll()) {
@@ -86,7 +86,7 @@ final class SearchMode
         }
         $mode = self::resolve($runOptions, $processor->getDefaultSearchMode());
 
-        return self::hasOwnQuery($mode, $processor) && $runOptions->getFiles() === [];
+        return self::hasOwnQuery($mode, $processor) && !$runOptions->namesFiles();
     }
 
     /** Whether the task's own query selects the run's files in `$mode`. */

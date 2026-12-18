@@ -44,6 +44,11 @@ final class TaskRunScope
      */
     public static function labels(TaskJob $job, array $libraries): array
     {
+        // A real run on the files a dry run found keeps the dry run's scope as its targets, and
+        // its summary names the files it takes.
+        if ($job->foundByDryRun() > 0 && $job->targetSummary !== null && $job->targetSummary !== '') {
+            return [$job->targetSummary];
+        }
         $labels = [];
         foreach ($job->targetPaths as $path) {
             $label = self::pathLabel($path, $libraries);

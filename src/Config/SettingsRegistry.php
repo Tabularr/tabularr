@@ -5469,6 +5469,13 @@ final class SettingsRegistry
     public const int TASK_HAND_OFF_EVERY_FILES = 500;
 
     /**
+     * Paths per page of the files a run names by pages, such as the files a dry run found, which a
+     * real run of it reads from the dry run's rows ({@see \App\Config\Cli\NamedFilePages}). A page
+     * goes to the title tags as two bound values a path, well inside SQLite's limit.
+     */
+    public const int TASK_NAMED_FILE_PAGE_PATHS = 1_000;
+
+    /**
      * The batches one read of a run's order gives back in {@see \App\Tasks\Batch\Processors\RunList},
      * a batch being a title folder, a season or title row, or a named folder, so a page of a run
      * that works a page of batches at a time is read in few reads.

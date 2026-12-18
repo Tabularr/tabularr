@@ -195,6 +195,12 @@ class BatchProcessor
                 $this->listsGoneFiles,
             );
             PerfTrace::add('discover', $perfMark);
+            $pagesFailure = $this->runOptions->getNamedFilePages()?->failure();
+            if ($pagesFailure !== null) {
+                $this->listNotWritten(ReaderMessage::of($pagesFailure));
+
+                return;
+            }
 
             // A task that reports by season or title gets one row for each unit, written before
             // the files are listed, so the list can name each file's unit.

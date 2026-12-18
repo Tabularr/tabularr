@@ -124,6 +124,13 @@ class BatchFileDiscoverer
         $missing = [];
         if ($this->source($processor, $effectiveSearchMode, $prefilter) === SearchMode::FILESYSTEM) {
             $this->fileSearch->search();
+            $pagesFailure = $this->runOptions->getNamedFilePages()?->failure();
+            // The run stops with the failure, which it reads from the pages.
+            if ($pagesFailure !== null) {
+                $this->fileSearch->clear();
+
+                return [];
+            }
             $unseen = $this->fileSearch->getUnseenFiles();
             $relocated = self::relocatedOf($processor, $unseen);
             // A named file that is gone is an item of the run, so the item check lists it as a row
@@ -214,6 +221,12 @@ class BatchFileDiscoverer
         $missing = [];
         if ($this->source($processor, $effectiveSearchMode, $prefilter) === SearchMode::FILESYSTEM) {
             $this->fileSearch->searchInto($keep);
+            $pagesFailure = $this->runOptions->getNamedFilePages()?->failure();
+            if ($pagesFailure !== null) {
+                $this->fileSearch->clear();
+
+                return self::notKept($pagesFailure);
+            }
             $forgot = $failure ?? $list->forget($this->fileSearch->takeUnopenedFolders());
             if ($forgot->isFailure()) {
                 $this->fileSearch->clear();
@@ -225,6 +238,17 @@ class BatchFileDiscoverer
             $missing = $listsGoneFiles ? array_values(array_diff($this->fileSearch->getMissingFiles(), $relocated)) : [];
             $this->processState->setUnseenFiles(array_values(array_diff($unseen, $relocated, $missing)));
             $scope = $this->fileSearch->getScopeFileCount() + count($relocated);
+            // A run that names its files by pages kept no map of them, so the working table, which
+            // holds each once, counts them.
+            if ($this->runOptions->getNamedFilePages() !== null) {
+                $counted = $list->scopeCount();
+                if ($counted->isFailure()) {
+                    $this->fileSearch->clear();
+
+                    return self::notKept($counted);
+                }
+                $scope = $counted->getValue() + count($relocated);
+            }
         } else {
             $this->spellFoldersAsStored();
             $directories = $this->runOptions->getDirectories();
@@ -328,7 +352,7 @@ class BatchFileDiscoverer
                 ? SearchMode::DATABASE
                 : $effectiveSearchMode;
         }
-        if ($runOptions->getFiles() !== [] || FileSource::effective($runOptions) !== FileSource::AUTOMATIC) {
+        if ($runOptions->namesFiles() || FileSource::effective($runOptions) !== FileSource::AUTOMATIC) {
             return SearchMode::FILESYSTEM;
         }
         $prefilter ??= $this->filterSqlCompiler->compile($runOptions->getFilters(), new SqlPlaceholderAllocator(self::FILTER_PLACEHOLDERS));

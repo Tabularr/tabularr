@@ -145,7 +145,10 @@ class TaskLifecycleService
             'options'         => $this->sameFileSource($job, $origin, $this->wholeRunRetryOptions($job)),
             'plan'            => $plan->getValue(),
             'retry_of_job_id' => $jobId,
-        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+        ] + ($job->foundByDryRun() > 0 ? [
+            TaskJob::FOUND_BY_DRY_RUN_OPTION => $job->foundByDryRun(),
+            'target_summary' => $job->targetSummary,
+        ] : []))->asAnswer()->log($this->resultHandler, __METHOD__);
         $this->reviewRetriedRun($jobId, $launch);
 
         return $launch;
@@ -228,20 +231,25 @@ class TaskLifecycleService
             'options' => $options,
             'plan' => $scope['plan'] ?? [],
             'real_run_of_job_id' => $jobId,
-        ], static fn(mixed $value, string $key): bool => $key !== 'run_all' || $value !== null, ARRAY_FILTER_USE_BOTH))->asAnswer()->log($this->resultHandler, __METHOD__);
+            TaskJob::FOUND_BY_DRY_RUN_OPTION => $scope[TaskJob::FOUND_BY_DRY_RUN_OPTION] ?? null,
+            'target_summary' => $scope['target_summary'] ?? null,
+        ], static fn(mixed $value, string $key): bool => !in_array($key, ['run_all', TaskJob::FOUND_BY_DRY_RUN_OPTION, 'target_summary'], true) || $value !== null, ARRAY_FILTER_USE_BOTH))->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
             return $launch;
         }
         $payload = $launch->getValue();
         $payload = is_array($payload) ? $payload : [];
         if ($foundFiles) {
-            $payload['found_files'] = count(Cast::toList($scope['target_paths'] ?? []));
+            $payload['found_files'] = Cast::toInt($scope['files'] ?? 0);
             // The count the button showed, in the task's own unit, as "2 title folders".
             $payload['found_label'] = ($this->taskRegistry->get($job->taskKey)?->getResultWording() ?? new TaskResultWording())
                 ->forUnit($job->reportUnit)
                 ->items($job->reportUnit->groupsFiles() ? Cast::toInt($scope['units'] ?? 0) : $payload['found_files']);
             $payload['task_key'] = $job->taskKey;
-            $payload['target_paths'] = $scope['target_paths'] ?? [];
+            // A run that reads the found files by reference names none, so an open table's rows
+            // take their state from the run's events as it reaches them, as a run over a library does.
+            $byReference = Cast::toInt($scope[TaskJob::FOUND_BY_DRY_RUN_OPTION] ?? 0) > 0;
+            $payload['target_paths'] = $byReference ? [] : ($scope['target_paths'] ?? []);
         }
         $realJobId = Cast::toInt($payload['job_id'] ?? 0);
         if ($realJobId > 0 && Cast::toBool($payload['deduplicated'] ?? false)) {
@@ -276,6 +284,26 @@ class TaskLifecycleService
         if ($this->foundFiles === null) {
             return Result::commandFailure('Run for Real on the files a dry run found is not available.')->withCategory(LogCategory::forClass(self::class));
         }
+        $planClass = $this->taskRegistry->get($job->taskKey)?->getPlanClass();
+        if ($planClass === null || !is_a($planClass, PlanInterface::class, true) || $job->plan === []) {
+            // The real run names the dry run, whose found files it reads a page at a time, and keeps
+            // its scope as its targets, which its path locks hold.
+            $counted = $this->foundFiles->countsFor($job, time());
+            if ($counted->isFailureOrNoOp()) {
+                return $counted;
+            }
+            $counts = $counted->getValue();
+
+            return Result::successWithArray([
+                'target_paths' => $job->targetPaths,
+                'run_all' => $job->runsWholeScope(),
+                'plan' => [],
+                'files' => $counts['files'],
+                'units' => $counts['units'],
+                TaskJob::FOUND_BY_DRY_RUN_OPTION => $job->id,
+                'target_summary' => self::foundSummary($job, $counts['files']),
+            ]);
+        }
         $found = $this->foundFiles->filesFor($job, time());
         if ($found->isFailureOrNoOp()) {
             return $found;
@@ -283,11 +311,6 @@ class TaskLifecycleService
         $files = $found->getValue();
         $paths = array_values(array_unique(array_column($files, 'path')));
         $units = count(array_unique(array_filter(array_column($files, 'unit_id'))));
-
-        $planClass = $this->taskRegistry->get($job->taskKey)?->getPlanClass();
-        if ($planClass === null || !is_a($planClass, PlanInterface::class, true) || $job->plan === []) {
-            return Result::successWithArray(['target_paths' => $paths, 'plan' => [], 'units' => $units]);
-        }
         $plan = $job->plan;
         $validated = $planClass::fromArray($plan)->log($this->resultHandler, __METHOD__);
         if ($validated->isFailure()) {
@@ -326,7 +349,13 @@ class TaskLifecycleService
             return $replanned;
         }
 
-        return Result::successWithArray(['target_paths' => array_values(array_unique($planPaths)), 'plan' => $replanned->getValue(), 'units' => $units]);
+        return Result::successWithArray(['target_paths' => array_values(array_unique($planPaths)), 'plan' => $replanned->getValue(), 'files' => count($paths), 'units' => $units]);
+    }
+
+    /** How the scope of a real run on the files a dry run found reads where a run's scope is named. */
+    private static function foundSummary(TaskJob $dryRun, int $files): string
+    {
+        return CountFormatter::withNoun($files, 'file', 'files') . ' that dry run #' . $dryRun->id . ' found';
     }
 
     /**

@@ -234,6 +234,36 @@ final class TitleTagTaskScopeTest extends TestCase
         self::assertSame(2, $perFile->getValue()['excluded'], 'Two of the four targets fell outside the scope.');
     }
 
+    /** The scope read a page at a time, each page after the last path of the one before, holds every file the whole read holds. */
+    public function testTheScopeReadAPageAtATimeHoldsTheFilesOfTheWholeRead(): void
+    {
+        $this->seedTag(91, 'paged');
+        foreach ([91 => '/media/P/one.mkv', 92 => '/media/P/two.mkv', 93 => '/media/Q/three.mkv', 94 => '/media/R/four.mkv'] as $id => $path) {
+            $this->seedTitle($id, $id, $id, $path);
+            if ($id !== 93) {
+                $this->assign($id, 91);
+            }
+        }
+        $whole = $this->scope->resolve([], ['paged'], [], 'any', wholeLibrary: true);
+        self::assertTrue($whole->isSuccess(), $whole->getMessage());
+
+        $paged = [];
+        $after = '';
+        do {
+            $page = $this->scope->resolve([], ['paged'], [], 'any', true, [$after, 2]);
+            self::assertTrue($page->isSuccess(), $page->getMessage());
+            $paths = $page->getValue()['paths'];
+            self::assertLessThanOrEqual(2, count($paths));
+            $paged = [...$paged, ...$paths];
+            $after = $paths === [] ? $after : $paths[count($paths) - 1];
+        } while (count($paths) === 2);
+
+        $expected = $whole->getValue()['paths'];
+        sort($expected);
+        self::assertSame(['/media/P/one.mkv', '/media/P/two.mkv', '/media/R/four.mkv'], $expected);
+        self::assertSame($expected, $paged);
+    }
+
     private function seedTag(int $id, string $key): void
     {
         $now = '2026-08-30 00:00:00';
