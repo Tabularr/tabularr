@@ -6,6 +6,7 @@ namespace App\Config\Writing;
 
 use App\Config\Config;
 use App\Connections\Registry\StoredLibrariesAndConnections;
+use App\Core\Files\FolderListing;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -175,7 +176,7 @@ final class LibrariesAndConnectionsCopy
     private function removeStoppedWrites(string $path): void
     {
         $folder = dirname($path);
-        foreach (@scandir($folder) ?: [] as $name) {
+        foreach (@FolderListing::scan($folder) ?: [] as $name) {
             if (preg_match('/^' . preg_quote(self::FILE_NAME, '/') . '\.\d+\.tmp$/D', $name) === 1) {
                 @unlink($folder . '/' . $name);
             }
