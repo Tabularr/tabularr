@@ -203,9 +203,10 @@ class EpisodeMapRepository
         // CROSS JOIN keeps the read inside the title. Without it the planner may start at the live files.
         /* sql-identifier: listsFile() is literal SQL over a column of this statement */
         $items = $this->runner->fetchAll(
-            'SELECT mei.media_entry_id, mei.media_item_id, mei.position, mf.id AS media_file_id, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
+            'SELECT mei.media_entry_id, mei.media_item_id, mei.position, mi.kind, mi.part_number, mf.id AS media_file_id, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
                FROM media_entries me
               CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
+              CROSS JOIN media_items mi ON mi.id = mei.media_item_id
                LEFT JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                LEFT JOIN mediainfo_general_tracks g ON g.media_file_id = mf.id
               WHERE me.media_title_id = :media_title_id
@@ -218,6 +219,7 @@ class EpisodeMapRepository
             return $items;
         }
         $primary = array_fill_keys(FileTypeService::primaryMediaExtensions(), true);
+        $setOf = self::setOfEachItem($items->getValue());
         $held = [];
         /** @var array<int, array<int, array{id: int, name: string, seconds: float|null, listed: bool}>> $videos The video files of each item, by file. */
         $videos = [];
@@ -225,7 +227,7 @@ class EpisodeMapRepository
         $itemEntries = [];
         foreach ($items->getValue() as $row) {
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
-            $itemId = RowCast::int($row['media_item_id'] ?? null);
+            $itemId = $setOf[RowCast::int($row['media_item_id'] ?? null)];
             $held[$entryId]['items'][$itemId] = true;
             $held[$entryId]['listed'] = ($held[$entryId]['listed'] ?? false) || RowCast::int($row['listed'] ?? null) === 1;
             $itemEntries[$itemId][$entryId] = RowCast::int($row['position'] ?? null);
@@ -310,6 +312,37 @@ class EpisodeMapRepository
         $waits = $untold !== [] && ($tmdb !== '' || $tvdb !== '') && $titles->getValue() === [];
 
         return Result::successWithObject(new EpisodeFiles($files, $judged, $waits), 'Entries read.', LogLevel::Debug);
+    }
+
+    /**
+     * The item that stands for each item's set of episodes, the lowest ID of the items of the same kind
+     * and part that hold the same episodes in the same order, so the lines of versions of two copies of
+     * an episode read as one item, as every file of an episode set did before each file had a line of
+     * its own. See docs/MEDIA_IDENTITY.md "History by identity".
+     *
+     * @param list<array<string, mixed>> $rows The episode map's rows, one per link and file.
+     * @return array<int, int> By item.
+     */
+    private static function setOfEachItem(array $rows): array
+    {
+        $links = [];
+        $kinds = [];
+        foreach ($rows as $row) {
+            $itemId = RowCast::int($row['media_item_id'] ?? null);
+            $links[$itemId][RowCast::int($row['position'] ?? null)] = RowCast::int($row['media_entry_id'] ?? null);
+            $kinds[$itemId] = RowCast::string($row['kind'] ?? null) . ':' . RowCast::int($row['part_number'] ?? null);
+        }
+        $first = [];
+        $setOf = [];
+        ksort($links);
+        foreach ($links as $itemId => $entries) {
+            ksort($entries);
+            $key = $kinds[$itemId] . ':' . implode(',', $entries);
+            $first[$key] ??= $itemId;
+            $setOf[$itemId] = $first[$key];
+        }
+
+        return $setOf;
     }
 
     /**

@@ -790,6 +790,70 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame(0, RowCast::int($this->rows('SELECT episodes_to_review FROM metadataprovider_titles')[0]['episodes_to_review']));
     }
 
+    /**
+     * Each copy of an episode has a line of versions of its own, an item linked to the same episodes,
+     * and the map reads the lines of one episode set as it read their one item: the episode's file is
+     * the one Sonarr lists, a copy named for another episode is a doubt, and a copy of a file of two
+     * episodes is no copy.
+     */
+    public function testACopyOnALineOfItsOwnReadsAsACopyOnTheEpisodesItem(): void
+    {
+        $this->listInSonarr([101, 102, 103, 201, 202, 203]);
+        $this->exec('UPDATE metadataprovider_titles SET tvdb_id = 10');
+        $this->copy(99, 103, 'Some Show - S01E03 - Paper Lanterns.mkv');
+        $this->copy(1101, 101, 'Some Show - S01E01 - The Amber Gate.mp4', 'mp4');
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (203, 202, 1, 2, '" . self::NOW . "')");
+        $this->exec('DELETE FROM media_files WHERE id = 203');
+        $this->copy(1202, 202, 'Some Show - S02E02-E03.mkv');
+        $onOneItem = $this->filesRead();
+
+        $this->onALineOfItsOwn(99, 103);
+        $this->onALineOfItsOwn(1101, 101);
+        $this->onALineOfItsOwn(1202, 202);
+
+        self::assertSame($onOneItem, $this->filesRead());
+    }
+
+    /**
+     * What the map reads of each episode, with the items named by the episodes they hold.
+     *
+     * @return array{files: list<list<int|string|float|null>>, copies: array<int, list<array{int, string, bool}>>}
+     */
+    private function filesRead(): array
+    {
+        $read = (new EpisodeMapRepository($this->main, $this->logger, $this->factory))->filesAndCopies(1)->getValue();
+        $byItem = [];
+        foreach ($read->files as $file) {
+            foreach ($file->itemIds as $itemId) {
+                $byItem[$itemId][] = $file->entryId;
+            }
+        }
+        $files = [];
+        foreach ($read->files as $file) {
+            $shares = [];
+            foreach ($file->itemIds as $itemId) {
+                $shares[] = implode('+', $byItem[$itemId]);
+            }
+            sort($shares);
+            $files[] = [$file->entryId, $file->fileName, $file->seconds, implode(',', $shares)];
+        }
+        $copies = [];
+        foreach ($read->copies as $entryId => $entryCopies) {
+            $copies[$entryId] = array_map(static fn($copy): array => [$copy->fileId, $copy->fileName, $copy->namesOther], $entryCopies);
+        }
+
+        return ['files' => $files, 'copies' => $copies];
+    }
+
+    /** Moves a copy to an item of its own linked to the episodes of the item it was on, as the schema step does. */
+    private function onALineOfItsOwn(int $fileId, int $itemId): void
+    {
+        $line = 5000 + $fileId;
+        $this->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) SELECT {$line}, media_title_id, part_number, kind, created_at, updated_at FROM media_items WHERE id = {$itemId}");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) SELECT media_entry_id, {$line}, media_title_id, position, created_at FROM media_entry_items WHERE media_item_id = {$itemId}");
+        $this->exec("UPDATE media_files SET media_item_id = {$line} WHERE id = {$fileId}");
+    }
+
     /** A further video file on the item of an entry, as a second copy of its episode. */
     private function copy(int $id, int $itemId, string $fileName, string $extension = 'mkv'): void
     {
