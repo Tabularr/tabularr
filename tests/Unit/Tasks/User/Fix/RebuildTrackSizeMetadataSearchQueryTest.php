@@ -122,7 +122,7 @@ final class RebuildTrackSizeMetadataSearchQueryTest extends TestCase
     }
 
     /**
-     * 749, OPEN_PICKS 742 1 option A: an MKV whose statistics tags the stored writer says another
+     * An MKV whose statistics tags the stored writer says another
      * program wrote is found and taken as one with wrong track sizes, though its sizes add up, and
      * one whose tags mkvpropedit or the program that wrote the file wrote, whose tags name no writer,
      * or whose writer was not read yet, is not.

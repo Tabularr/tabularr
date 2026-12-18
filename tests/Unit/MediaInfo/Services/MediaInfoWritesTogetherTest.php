@@ -231,7 +231,7 @@ final class MediaInfoWritesTogetherTest extends TestCase
 
     /** A service with two reads at once and a stand-in mediainfo that answers at once. */
     /**
-     * 749, OPEN_PICKS 742 3 option A: a parallel run reads the writers of the statistics tags of
+     * A parallel run reads the writers of the statistics tags of
      * its files together, as many at once as its MediaInfo reads, once their records are written,
      * rather than one after another beside the reads, and stores each with its bitrate.
      */

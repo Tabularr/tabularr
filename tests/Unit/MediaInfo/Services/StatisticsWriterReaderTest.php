@@ -80,7 +80,7 @@ final class StatisticsWriterReaderTest extends TestCase
     }
 
     /**
-     * 749 R1: only a read ffprobe finished with a list of streams is an answer. A file on a share
+     * Only a read ffprobe finished with a list of streams is an answer. A file on a share
      * that went away or locked for a moment makes ffprobe fail, and storing '' then would take the
      * file as read with no writer named until its MediaInfo is read again.
      */
@@ -115,7 +115,7 @@ final class StatisticsWriterReaderTest extends TestCase
     }
 
     /**
-     * 749, OPEN_PICKS 742 3 option A: the writers of many files are read by as many ffprobe
+     * The writers of many files are read by as many ffprobe
      * processes at once as the caller allows, each answer by its file's key, and a read that fails
      * or passes its time is no answer while the others still are.
      */

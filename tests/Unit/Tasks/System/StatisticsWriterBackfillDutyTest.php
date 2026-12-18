@@ -162,7 +162,7 @@ final class StatisticsWriterBackfillDutyTest extends TestCase
     }
 
     /**
-     * 749, OPEN_PICKS 742 3 option A: the duty reads as many files at once as MediaInfo Workers
+     * The duty reads as many files at once as MediaInfo Workers
      * allows a library scan's MediaInfo reads, newest first, and stores each answer.
      */
     public function testTheDutyReadsAsManyFilesAtOnceAsMediaInfoWorkersAllows(): void

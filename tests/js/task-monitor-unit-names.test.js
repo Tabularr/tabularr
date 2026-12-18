@@ -1,7 +1,7 @@
 /**
  * Mirrors: web/assets/js/app/task-monitor-unit-names.js
  *
- * 749 R4: the head of a season's or title's row name takes the width of the characters that fit
+ * The head of a season's or title's row name takes the width of the characters that fit
  * with the ellipsis, so the ellipsis ends where " in Anime Shows: Season 01" or ": Season 01" begins.
  */
 import {afterEach, describe, expect, it, vi} from "vitest";
