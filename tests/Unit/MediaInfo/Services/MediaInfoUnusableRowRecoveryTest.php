@@ -339,4 +339,76 @@ final class MediaInfoUnusableRowRecoveryTest extends TestCase
 
         self::assertFalse($service->getMediaInfo($this->taskRunFile($path))->isFailure());
     }
+
+    /**
+     * An OptimFROG file, which MediaInfo answers only with its size and ffprobe refuses, is stored
+     * from its own header and its APEv2 tag, with no ffprobe read and no unreadable verdict, so it
+     * shows its length, sound, and tags as every other song does.
+     */
+    public function testAnOptimFrogFileIsStoredFromItsHeaderAndNeverReachesFfprobe(): void
+    {
+        $path = $this->createTemporaryDirectory('optimfrog') . '/01 Song.ofr';
+        $audio = (string) hex2bin('4f46522011000000fc170a000000030144ac000082250a6400') . 'HEAD' . str_repeat("\x5a", 167_705);
+        file_put_contents($path, $audio . self::apeTag([
+            'Title' => 'A Song', 'Artist' => 'A Band', 'Album' => 'An Album', 'Track' => '1/9',
+            'Year' => '2016', 'REPLAYGAIN_TRACK_GAIN' => '-6.10 dB',
+        ]));
+
+        [$service, $repository] = $this->service(null, $this->fallbackNeverCalled(), parsed: new MediaInfoRecord(general: new MediaInfoGeneral(
+            mediaFileId: self::MEDIA_FILE_ID,
+            fileExtension: 'ofr',
+            fileSize: (int) filesize($path),
+        )));
+        $repository->method('findLiveMediaFileByPath')->willReturn([
+            'id' => self::MEDIA_FILE_ID, 'file_path' => $path,
+            'file_size' => (int) filesize($path), 'file_mtime' => (int) filemtime($path),
+        ]);
+        $stored = null;
+        $repository->expects($this->once())
+            ->method('replaceRecord')
+            ->with(self::callback(static function (MediaInfoRecord $record) use (&$stored): bool {
+                $stored = $record;
+
+                return true;
+            }))
+            ->willReturn(Result::success());
+        $repository->method('findRecordByMediaFileId')->willReturnCallback(static function () use (&$stored): Result {
+            return $stored instanceof MediaInfoRecord ? Result::successWithObject($stored) : Result::success();
+        });
+
+        self::assertTrue($service->getMediaInfo($this->taskRunFile($path))->isSuccess());
+        self::assertInstanceOf(MediaInfoRecord::class, $stored);
+        $general = $stored->general;
+        self::assertNotNull($general);
+        self::assertFalse($general->hasUnreadableMarker());
+        self::assertSame('OptimFROG', $general->format);
+        self::assertSame(1, $general->audioCount);
+        self::assertEqualsWithDelta(7.5, (float) $general->duration, 0.000_001);
+        self::assertSame('OptimFROG 5.100', $general->encodedLibrary);
+        $track = $stored->audioTracks[0] ?? null;
+        self::assertNotNull($track);
+        self::assertSame(['OptimFROG', 2, 44_100, 16, 'Lossless', 167_734], [$track->format, $track->channels, $track->samplingRate, $track->bitDepth, $track->compressionMode, $track->streamSize]);
+        self::assertSame(178_916, $track->bitRate);
+        self::assertTrue($track->hasReplayGain);
+        self::assertSame(['A Song', 'An Album', 1, 9, '2016'], [$stored->music?->trackTitle, $stored->music?->album, $stored->music?->trackPosition, $stored->music?->trackPositionTotal, $stored->music?->recordedDate]);
+        self::assertSame('A Band', $stored->music?->performer);
+    }
+
+    /**
+     * An APEv2 tag with a header and a footer, as the OptimFROG tools and Tabularr write it.
+     *
+     * @param array<string, string> $items
+     */
+    private static function apeTag(array $items): string
+    {
+        $body = '';
+        foreach ($items as $key => $value) {
+            $body .= pack('VV', strlen($value), 0) . $key . "\0" . $value;
+        }
+        $size = strlen($body) + 32;
+
+        return 'APETAGEX' . pack('VVVV', 2000, $size, count($items), 0xA0000000) . str_repeat("\0", 8)
+            . $body
+            . 'APETAGEX' . pack('VVVV', 2000, $size, count($items), 0x80000000) . str_repeat("\0", 8);
+    }
 }

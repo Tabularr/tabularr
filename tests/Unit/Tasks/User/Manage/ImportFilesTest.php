@@ -99,6 +99,41 @@ final class ImportFilesTest extends TestCase
     }
 
     /**
+     * A moving import writes down each move and the folders it made, so its Undo takes each file back
+     * to the folder it was dropped from and removes only those folders. A copying import moves
+     * nothing, so it writes nothing down and offers no Undo.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([ImportPlan::MODE_MOVE])]
+    #[\PHPUnit\Framework\Attributes\TestWith([ImportPlan::MODE_COPY])]
+    public function testAMovingImportWritesDownItsMovesAndTheFoldersItMadeForUndo(string $mode): void
+    {
+        $src = \App\Core\Utils\PathNormalizer::normalize($this->makeFile('drop/Show/a.mkv'));
+        $library = \App\Core\Utils\PathNormalizer::normalize($this->libRoot);
+        $newPath = $library . '/Show/Season 01/a.mkv';
+        $this->seed($mode, $src, $newPath, $library);
+        $file = new TaskRunFile($src);
+        $batch = new \App\Tasks\Batch\Models\BatchContext([$file]);
+        $appended = [];
+        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(static function (int $jobId, string $group, string $list, array $item) use (&$appended): Result {
+            $appended[] = [$list, $item];
+
+            return Result::success();
+        });
+        $batch->setResultRecorder(new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
+
+        $this->task()->processBatch($batch);
+
+        self::assertFileExists($newPath);
+        self::assertSame($mode === ImportPlan::MODE_MOVE ? [
+            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $library . '/Show']],
+            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $library . '/Show/Season 01']],
+            [\App\Tasks\User\Rename\RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
+            [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $src, 'new_path' => $newPath]],
+        ] : [], $appended);
+    }
+
+    /**
  * A nested destination is the normal case for a dropped folder, and its subtree does
  * not exist yet. This is the test that would have caught `LibraryPathGuard::isWithin()`
  * being used on the entry's own path: it realpath()s and requires an existing directory,
@@ -679,6 +714,25 @@ final class ImportFilesTest extends TestCase
         self::assertTrue($result->isRuntimeFailure());
         self::assertSame('content', file_get_contents($src));
         self::assertFileDoesNotExist($newPath);
+    }
+
+    /**
+     * A file whose claim is refused leaves no folder made for it, as a refused move leaves none, so
+     * the next file of the import that goes there makes the folder and writes it down for Undo.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('claimedImportModes')]
+    public function testAFileRefusedAtItsClaimLeavesNoFolderMadeForIt(string $mode): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $made = $this->libRoot . DIRECTORY_SEPARATOR . 'Show';
+        $this->seed($mode, $src, $made . DIRECTORY_SEPARATOR . 'Season 01' . DIRECTORY_SEPARATOR . 'a.mkv', $this->libRoot);
+        $task = $this->task();
+        $file = $this->taskRunFile($src);
+        $this->denyMutation($task, $file);
+
+        $result = $task->processItem($file);
+
+        self::assertSame([true, true, false], [$result->isRuntimeFailure(), is_file($src), is_dir($made)]);
     }
 
     /** @return array<string, array{string}> */

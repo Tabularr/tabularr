@@ -36,6 +36,7 @@ use App\MediaInfo\MediaInfoParseSpeed;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Parsing\MediaInfoJsonParser;
+use App\MediaInfo\Parsing\OptimFrogReader;
 use App\MediaInfo\VideoBitrate;
 use App\MediaInfo\Worker\MediaInfoReadCommand;
 use App\MediaInfo\Worker\MediaInfoReadPace;
@@ -166,6 +167,7 @@ class MediaInfoService
         private readonly HeldFileProbe $heldFiles,
         private readonly MercurePublisher $publisher,
         private readonly StatisticsWriterReader $statisticsWriters,
+        private readonly OptimFrogReader $optimFrog = new OptimFrogReader(),
     ) {}
 
     /**
@@ -1829,6 +1831,10 @@ class MediaInfoService
         if ($filePath === '') {
             return null;
         }
+        $header = $this->fromHeader($filePath, $mediaFileId, $sourceMtime, $sourceSize);
+        if ($header !== null) {
+            return $header;
+        }
 
         $probeResult = $this->ffprobeFallback->probe($filePath, $mediaFileId, $sourceMtime, $sourceSize)
             ->log($this->resultHandler, __METHOD__);
@@ -3166,6 +3172,10 @@ class MediaInfoService
         if (!$record->describesNoContent()) {
             return $record;
         }
+        $header = $this->fromHeader($filePath, $mediaFileId, $sourceMtime, $sourceSize);
+        if ($header !== null) {
+            return $header;
+        }
 
         $probeResult = $this->ffprobeFallback->probe($filePath, $mediaFileId, $sourceMtime, $sourceSize)
             ->log($this->resultHandler, __METHOD__);
@@ -3182,6 +3192,29 @@ class MediaInfoService
             LogText::path($filePath),
             $probeResult->getMessage(),
         ), LogCategory::forClass(self::class));
+
+        return $record;
+    }
+
+    /**
+     * The record a file's own header gives where MediaInfo described nothing, which is the record
+     * of an OptimFROG file, whose header holds its length and its sound and which MediaInfo and
+     * ffprobe do not read, or null for any other file. It is read before ffprobe, because ffprobe
+     * refuses an OptimFROG file and a scan would otherwise log the file as one MediaInfo could not read.
+     */
+    private function fromHeader(string $filePath, int $mediaFileId, int $sourceMtime, int $sourceSize): ?MediaInfoRecord
+    {
+        if ($filePath === '') {
+            return null;
+        }
+        $record = $this->optimFrog->read($filePath, $mediaFileId, $sourceMtime, $sourceSize);
+        if ($record !== null) {
+            $this->logger->verbose(sprintf(
+                'Read media_file_id=%d from its OptimFROG header: %s',
+                $mediaFileId,
+                LogText::path($filePath),
+            ), LogCategory::forClass(self::class));
+        }
 
         return $record;
     }

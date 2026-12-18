@@ -439,6 +439,28 @@ class OutputFileReconciler
     }
 
     /**
+     * Records a file that moved out of every library, as the Undo of an import takes a file back to
+     * the folder it was dropped from: its record goes as moved, and no record is made at a path no
+     * library holds, as none is for any other output there. Its title and items stay, because a
+     * file that leaves never deletes them.
+     *
+     * @param array<int, array{inputId: int|null, outputId: int|null}> $runHistoryIds
+     */
+    private function recordMovedOutOfEveryLibrary(TaskRunFile $taskRunFile, BatchContext $batchContext, int $oldId, string $originalPath, string $newPath, array &$runHistoryIds): bool
+    {
+        $deleted = $this->mediaFileLifecycleRepository->softDeleteFile($oldId, DbClock::now(), DeleteReason::MOVED)->log($this->resultHandler, __METHOD__);
+        if ($deleted->isFailure()) {
+            $this->markDatabaseSilent($taskRunFile, $batchContext, $newPath, $originalPath);
+
+            return false;
+        }
+        $runHistoryIds[spl_object_id($taskRunFile)] = ['inputId' => $oldId, 'outputId' => null];
+        $this->logger->verbose('File moved out of every library, so it has no record there: ' . LogText::path($newPath), LogCategory::forClass(self::class));
+
+        return true;
+    }
+
+    /**
      * Register an OutputKind::AddIndependent file, a new file that resolves its own durable
      * identity rather than the source's. It is used when a task produces distinct media,
      * such as the per-episode files split out of a multi-episode file, where each episode is
@@ -570,6 +592,9 @@ class OutputFileReconciler
                     $originalPath,
                 );
                 return false;
+            }
+            if ($this->titlePathResolver->getTitlePath($fateOutput->path) === '') {
+                return $this->recordMovedOutOfEveryLibrary($taskRunFile, $batchContext, $oldId, $originalPath, $fateOutput->path, $runHistoryIds);
             }
             $moveResult = $this->processedFileLineageService->recordFileMoved($oldId, $fateOutput->path, false);
             if ($moveResult->isFailure()) {

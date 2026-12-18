@@ -14,11 +14,14 @@ use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Logging\TaskLogRepository;
+use App\Tasks\Plans\ImportPlan;
 use App\Tasks\Results\TaskResultRepository;
+use App\Tasks\User\Manage\ImportFiles;
 use App\Tasks\User\Metadata\LockMetadataInPlex;
 use App\Tasks\User\Rename\RenameFromTemplate;
 use App\Tasks\User\Rename\RenameMoveList;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
+use App\Tasks\User\Rename\ShortenFilenames;
 use App\Web\Models\TaskJobActions;
 
 /**
@@ -93,8 +96,10 @@ final class TaskJobActionResolver
                         $undoMoves[$job->id] = true;
                         $renameDetails[$job->id] = self::MADE_FOLDERS_DETAIL;
                     }
-                    if ($this->taskRegistry->get($job->taskKey)?->getClassName() === RenameFromTemplate::class
-                        && Cast::toBool($job->options[RenameFromTemplate::OPTION_RENAME_TITLE_FOLDERS] ?? false)) {
+                    if (($this->taskRegistry->get($job->taskKey)?->getClassName() === RenameFromTemplate::class
+                        && Cast::toBool($job->options[RenameFromTemplate::OPTION_RENAME_TITLE_FOLDERS] ?? false))
+                        || ($this->taskRegistry->get($job->taskKey)?->getClassName() === ShortenFilenames::class
+                        && Cast::toBool($job->options[ShortenFilenames::OPTION_SHORTEN_TITLE_FOLDER] ?? false))) {
                         $titleFolderRuns[$job->id] = true;
                     }
                 }
@@ -139,8 +144,9 @@ final class TaskJobActionResolver
             }
         }
 
-        // A Rename from Template run that also renamed title folders keeps those folders' new
-        // names through its Undo, which gives the files their names back inside them, so the
+        // A Rename from Template run that also renamed title folders, and a Shorten Long Paths for
+        // Windows run that had Sonarr or Radarr shorten them, keep those folders' new names through
+        // their Undo, which gives the files their names back inside them, so the
         // confirmation says so, counted from the folders the run moved.
         $folderRuns = array_values(array_filter($finishedRenames, fn(int $jobId): bool => isset($titleFolderRuns[$jobId])));
         if ($folderRuns !== []) {
@@ -209,11 +215,15 @@ final class TaskJobActionResolver
 
     /**
      * Whether the job is a finished rename that changed at least one name for real. A run that was
-     * stopped may have renamed files it did not count, so its move list answers.
+     * stopped may have renamed files it did not count, so its move list answers. An import that
+     * copied its files moved none, so it is no rename.
      */
     private function renamedFiles(TaskJob $job): bool
     {
-        return in_array($this->taskRegistry->get($job->taskKey)?->getClassName(), RenameMoveList::TASK_CLASSES, true)
+        $class = $this->taskRegistry->get($job->taskKey)?->getClassName();
+
+        return in_array($class, RenameMoveList::TASK_CLASSES, true)
+            && ($class !== ImportFiles::class || Cast::toString($job->plan['mode'] ?? '') === ImportPlan::MODE_MOVE)
             && !JobLifecycle::isUnfinishedStatus($job->status)
             && !$job->isDryRun()
             && ($job->resultChanged > 0 || in_array($job->status, [JobLifecycle::Failed->value, JobLifecycle::Canceled->value], true));

@@ -136,4 +136,88 @@ final class OcrRepairsTest extends TestCase
         self::assertSame('Lo conosco da sempre.', OcrRepairs::repair('Lo conosco da sempre.', 'ita'));
         self::assertSame('lo ho visto.', OcrRepairs::repair('lo ho visto.', 'spa'));
     }
+
+    /**
+     * A J that starts a line is a note only when the line also ends with a note sign, because a
+     * line of French, Italian, or Portuguese starts with a J that is a word or part of one.
+     */
+    public function testALeadingJIsANoteOnlyWhenTheLineEndsWithOne(): void
+    {
+        self::assertSame("J n'aime pas ça.", OcrRepairs::repair("J n'aime pas ça.", 'fra'));
+        self::assertSame("J aime le café.", OcrRepairs::repair("J aime le café.", 'fra'));
+        self::assertSame("-J sono qui.", OcrRepairs::repair("-J sono qui.", 'ita'));
+        self::assertSame("J show 'em how", OcrRepairs::repair("J show 'em how", 'eng'));
+        self::assertSame("♪ show 'em how we do it ♪", OcrRepairs::repair("J show 'em how we do it J", 'eng'));
+        self::assertSame("-♪ we do it now ♪", OcrRepairs::repair("-J we do it now >", 'eng'));
+        self::assertSame("♪ Que je t'aime ♪", OcrRepairs::repair("J Que je t'aime ♪", 'fra'));
+    }
+
+    /** The other signs a note is read as at the start of a line stay notes, as 736 measured them. */
+    public function testALeadingSignOtherThanJStaysANote(): void
+    {
+        self::assertSame('♪ But if you had to choose', OcrRepairs::repair('> But if you had to choose', 'eng'));
+        self::assertSame("♪ If they don't reach a peace", OcrRepairs::repair("D> If they don't reach a peace", 'eng'));
+    }
+
+    /**
+     * A hyphen a DVB picture draws wide is read as an em dash, which is repaired in the languages
+     * whose subtitles write a hyphen for dialogue, and kept in Russian and Greek, whose subtitles
+     * write a real dash between words.
+     */
+    public function testTheDvbDashIsRepairedOnlyWhereSubtitlesWriteAHyphen(): void
+    {
+        self::assertSame('It was re-voiced.', OcrRepairs::repair('It was re—voiced.', 'eng', true));
+        self::assertSame('Un arc-en-ciel.', OcrRepairs::repair('Un arc—en—ciel.', 'fra', true));
+        self::assertSame('Ein Fernseh-Krimi.', OcrRepairs::repair('Ein Fernseh—Krimi.', 'deu', true));
+        self::assertSame('Он сказал—нет.', OcrRepairs::repair('Он сказал—нет.', 'rus', true));
+        self::assertSame('Όχι—ποτέ.', OcrRepairs::repair('Όχι—ποτέ.', 'ell', true));
+        self::assertSame('It was re—voiced.', OcrRepairs::repair('It was re—voiced.', 'eng'), 'Only text read from a DVB track is changed.');
+    }
+
+    /** Ian, whose capital I Tesseract reads as a small L in a broadcast's font, is repaired in English. */
+    public function testIanReadAsLanIsRepaired(): void
+    {
+        self::assertSame("Ian, it's me.", OcrRepairs::repair("lan, it's me.", 'eng', true));
+        self::assertSame("Thanks, Ian.\nIan's car.", OcrRepairs::repair("Thanks, lan.\nlan's car.", 'eng', true));
+        self::assertSame("Thanks, Ian.", OcrRepairs::repair("Thanks, lan.", 'eng'));
+    }
+
+    public function testLanThatIsAnotherWordStays(): void
+    {
+        self::assertSame('The LAN is down.', OcrRepairs::repair('The LAN is down.', 'eng', true));
+        self::assertSame('Alan and Lana planned it.', OcrRepairs::repair('Alan and Lana planned it.', 'eng', true));
+        self::assertSame('Il lan', OcrRepairs::repair('Il lan', 'fra', true), 'Only English text is changed.');
+    }
+
+    /**
+     * A French broadcaster marks a speaker with a star at the start of a line, which Tesseract
+     * reads as x or *x before the capital or the dialogue dash that follows, and the sign is
+     * written as the star.
+     *
+     * @return iterable<string, array{0: string, 1: string}>
+     */
+    public static function frenchSpeakerSigns(): iterable
+    {
+        yield 'x before a capital' => ["x D'accord ?", "* D'accord ?"];
+        yield 'x before a dash' => ["x- C'est bon, c'est parti.", "*- C'est bon, c'est parti."];
+        yield 'a star and x before a dash' => ["*x- Pardon, j'ai compris.\n*x- J'y suis presque.", "*- Pardon, j'ai compris.\n*- J'y suis presque."];
+        yield 'a second line' => ["*- Merde !\nx- Vous cramez de l'oxygène.", "*- Merde !\n*- Vous cramez de l'oxygène."];
+        yield 'a star and x before a capital' => ['*x Houston ?', '* Houston ?'];
+    }
+
+    #[DataProvider('frenchSpeakerSigns')]
+    public function testAFrenchSpeakerSignReadAsXIsTheStar(string $read, string $repaired): void
+    {
+        self::assertSame($repaired, OcrRepairs::repair($read, 'fra', true));
+        self::assertSame($repaired, OcrRepairs::repair($read, 'fra'));
+    }
+
+    public function testAFrenchLineThatStartsWithXOtherwiseStays(): void
+    {
+        self::assertSame('x fois plus vite.', OcrRepairs::repair('x fois plus vite.', 'fra'));
+        self::assertSame('X Men, le retour.', OcrRepairs::repair('X Men, le retour.', 'fra'));
+        self::assertSame('x-Men, le film.', OcrRepairs::repair('x-Men, le film.', 'fra'));
+        self::assertSame('*- Faites vite.', OcrRepairs::repair('*- Faites vite.', 'fra'));
+        self::assertSame("x D'accord ?", OcrRepairs::repair("x D'accord ?", 'eng'), 'Only French text is changed.');
+    }
 }

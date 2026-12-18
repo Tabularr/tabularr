@@ -371,6 +371,14 @@ needs anyway.
   size free, because a subtitle file cannot fill a disk, so it is written on a nearly full one. The
   refusal gives each size as a person reads it, such as 299 KB, and names the margin and the
   output's estimate.
+- `OutputRoom` holds that rule and its refusal, so an output written without a temp asks the same
+  question. `FileTransfer` asks it with the bytes a text write or a rewrite in place adds, as
+  `SubtitleFileInstall` writes a changed subtitle over its original, and `roomToCopy()` asks it for
+  the copy of an original a task keeps in the trash before it writes over the original, which
+  Fix Subtitle Files, Edit Subtitle Files, the subtitle workflow, and `FileInstaller` keep. Convert
+  Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks ask it
+  for the temp folder's room by the track's stream size before they copy a VobSub or DVB track
+  there, and record the copy, so Stop removes it at once.
 - A tool that names its own files beside an issued temp, as ffmpeg's segment muxer writes a split's
   segments and their list, writes names no `forSource()` handed out. `recordWritten()` records each
   of them against the source before the tool starts, so a stop or the next run on the file removes

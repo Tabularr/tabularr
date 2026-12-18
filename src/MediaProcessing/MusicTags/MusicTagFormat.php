@@ -93,7 +93,7 @@ enum MusicTagFormat: string
             str_starts_with($head, 'MAC ') => self::MonkeysAudio,
             str_starts_with($head, 'MPCK'), str_starts_with($head, 'MP+') => self::Musepack,
             str_starts_with($head, 'tBaK') => self::Tak,
-            str_starts_with($head, 'OFR ') => self::OptimFrog,
+            str_starts_with($head, 'OFR '), str_starts_with($head, 'OFRX') => self::OptimFrog,
             str_starts_with($head, 'RIFF') && substr($head, 8, 4) === 'WAVE' => self::Wave,
             str_starts_with($head, 'FORM') && in_array(substr($head, 8, 4), ['AIFF', 'AIFC'], true) => self::Aiff,
             str_starts_with($head, "\x30\x26\xB2\x75\x8E\x66\xCF\x11") => self::Asf,

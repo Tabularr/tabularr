@@ -34,7 +34,6 @@ final class CurlToolDownloaderTest extends TestCase
         yield 'HTTP rejection' => [CURLE_HTTP_RETURNED_ERROR, 403, 'the download server returns an error'];
         yield 'HTTP outage' => [CURLE_HTTP_RETURNED_ERROR, 503, 'the download server returns an error'];
         yield 'HTTP without curl text' => [CURLE_OK, 404, 'the download server returns an error'];
-        yield 'certificate' => [CURLE_SSL_CACERT, 0, 'the download fails'];
         yield 'write' => [CURLE_WRITE_ERROR, 200, 'the download fails'];
     }
 
@@ -46,6 +45,30 @@ final class CurlToolDownloaderTest extends TestCase
         self::assertSame(
             'MKVToolNix cannot be installed because ' . $reason . '.',
             $method->invoke(null, ToolPackage::MkvToolNix, $errorNumber, $status),
+        );
+    }
+
+    /**
+     * A certificate that did not pass its check says what to update, because pressing Install
+     * again fails the same way until the list of certificate authorities is updated.
+     *
+     * @return iterable<string, array{int}>
+     */
+    public static function certificateFailures(): iterable
+    {
+        yield 'no issuer in the list' => [CURLE_SSL_CACERT];
+        yield 'a list that cannot be read' => [CURLE_SSL_CACERT_BADFILE];
+    }
+
+    #[DataProvider('certificateFailures')]
+    public function testACertificateThatCouldNotBeCheckedSaysWhatToUpdate(int $errorNumber): void
+    {
+        $method = new ReflectionMethod(CurlToolDownloader::class, 'failureMessage');
+
+        self::assertSame(
+            'MKVToolNix cannot be installed because the certificate of the download server could not be checked. '
+            . 'Update the list of certificate authorities on this computer, then press Install again.',
+            $method->invoke(null, ToolPackage::MkvToolNix, $errorNumber, 0),
         );
     }
 

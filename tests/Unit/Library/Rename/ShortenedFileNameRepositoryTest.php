@@ -70,4 +70,26 @@ final class ShortenedFileNameRepositoryTest extends TestCase
         self::assertSame([$second => 'Film The Room in the Tower (2025).mkv'], self::assertSucceeded($this->repository->shortenedAmong([$first, $second])));
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_file_shortened_names'));
     }
+
+    /**
+     * An undo that gives a file shortened twice its first shorter name back moves the record there,
+     * because that name is a shortened one too, and the undo of the first shortening, which gives the
+     * long name back, takes the record away, so no later run treats the file as shortened.
+     */
+    public function testAnUndoHandsTheRecordOnAndTakesItAwayWithTheLongName(): void
+    {
+        $long = '/media/Film (2025)/Film The Room in the Tower (2025).mkv';
+        $first = '/media/Film (2025)/Film The... (2025).mkv';
+        $second = '/media/Film (2025)/Film... (2025).mkv';
+        self::assertSucceeded($this->repository->record($first, $long, '2026-12-05 10:00:00'));
+        self::assertSucceeded($this->repository->record($second, $first, '2026-12-05 11:00:00'));
+
+        self::assertSucceeded($this->repository->putBack($second, $first));
+        self::assertSame([$first => 'Film The Room in the Tower (2025).mkv'], self::assertSucceeded($this->repository->shortenedAmong([$first, $second])));
+
+        self::assertSucceeded($this->repository->putBack($first, $long));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_file_shortened_names'));
+        self::assertSucceeded($this->repository->putBack('/media/Film (2025)/Never Shortened.mkv', '/media/Film (2025)/Anything.mkv'));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_file_shortened_names'));
+    }
 }

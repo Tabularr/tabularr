@@ -15,6 +15,7 @@ use App\Core\Files\MountTable;
 use App\Core\Files\NativeFilePermissions;
 use App\Core\Files\NetworkShareLookup;
 use App\Core\Files\NfoWriteGate;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\TempFileRegistry;
 use App\Core\Files\TransferOptions;
 use App\Core\Files\WritePolicy;
@@ -56,6 +57,15 @@ final class FileTransferFactory
     public static function sameDevice(): FileTransfer
     {
         return new FileTransfer(self::device(true), new FrozenClock(), self::silentLogger(), self::config(), self::tempFiles(), FixedWritePolicy::readAndWrite(), self::inheritedPermissions(), new DirectoryMaker());
+    }
+
+    /**
+     * The plain engine on one device, whose disks have `$free` bytes free, or a free space that
+     * cannot be read when false, so a test reaches the refusal of a nearly full disk.
+     */
+    public static function sameDeviceWithFreeSpace(float|false $free): FileTransfer
+    {
+        return new FileTransfer(self::device(true), new FrozenClock(), self::silentLogger(), self::config(), self::tempFiles(), FixedWritePolicy::readAndWrite(), self::inheritedPermissions(), new DirectoryMaker(), outputRoom: new OutputRoom(static fn(string $folder): float|false => $free));
     }
 
     /** The plain engine on one device, which reads whether a folder is on a network share from `$shares`. */
