@@ -239,7 +239,7 @@ final class DeletedConnectionPurgeTest extends TestCase
      * Deletes every connection that is not listed, as someone's choice, and runs the owed clears.
      *
      * @param list<Connection> $connections
-     * @return \App\Core\Models\Result<array{synced_count: int, missing: list<string>, retyped_keys: list<string>}>
+     * @return \App\Core\Models\Result<array{synced_count: int, kept: list<array{from: string, as: string}>, retyped_keys: list<string>}>
      */
     private function syncAndClear(array $connections): \App\Core\Models\Result
     {

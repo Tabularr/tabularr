@@ -237,7 +237,7 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
      * Deletes every connection that is not listed, as someone's choice, and runs the owed clears.
      *
      * @param list<Connection> $connections
-     * @return Result<array{synced_count: int, missing: list<string>, retyped_keys: list<string>}>
+     * @return Result<array{synced_count: int, kept: list<array{from: string, as: string}>, retyped_keys: list<string>}>
      */
     private function syncAndClear(array $connections): Result
     {
