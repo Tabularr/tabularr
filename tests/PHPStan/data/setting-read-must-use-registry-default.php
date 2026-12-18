@@ -28,7 +28,7 @@ class SettingReaderOperational
     public function read(): void
     {
         $last = $this->config->getStringSetting('media_table.last_path', '');
-        $sync = $this->config->getStringSetting('config_sync.last_synced_at', '');
+        $sync = $this->config->getStringSetting('config_sync.path_choices_hash', '');
     }
 }
 

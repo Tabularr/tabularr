@@ -244,4 +244,34 @@ final class DatabaseFileInspectorTest extends TestCase
 
         self::assertSame([DatabaseFileState::NotADatabase, DatabaseFileState::Damaged], $unreadable);
     }
+
+    /**
+     * The folders a start checks are the paths in use in the database, without a removed path, a
+     * path of a removed library, or a blank one, and with each folder once.
+     */
+    public function testTheLibraryPathsAreThoseInUseInTheDatabase(): void
+    {
+        $path = $this->dir . '/tabularr.db';
+        $db = new SqliteConnection($path);
+        $db->exec('CREATE TABLE libraries (id INTEGER PRIMARY KEY, deleted_at TEXT)');
+        $db->exec('CREATE TABLE library_paths (id INTEGER PRIMARY KEY, library_id INTEGER, path TEXT, deleted_at TEXT)');
+        $db->exec("INSERT INTO libraries (id, deleted_at) VALUES (1, NULL), (2, '2026-12-18 00:00:00')");
+        $db->exec("INSERT INTO library_paths (library_id, path, deleted_at) VALUES
+            (1, '/media/Shows', NULL), (1, '/media/Movies', NULL), (1, '/media/Movies', NULL),
+            (1, '/media/Gone', '2026-12-18 00:00:00'), (2, '/media/Removed Library', NULL), (1, '', NULL)");
+        $db->close();
+
+        self::assertSame(['/media/Movies', '/media/Shows'], DatabaseFileInspector::libraryPathsOf($path));
+    }
+
+    /** No database, an empty file, and a file that is not a database give no answer, so the start checks no folder. */
+    public function testNoReadableDatabaseGivesNoLibraryPaths(): void
+    {
+        $path = $this->dir . '/tabularr.db';
+        self::assertNull(DatabaseFileInspector::libraryPathsOf($path));
+        file_put_contents($path, '');
+        self::assertNull(DatabaseFileInspector::libraryPathsOf($path));
+        DatabaseFileFixtures::usable($path);
+        self::assertNull(DatabaseFileInspector::libraryPathsOf($path), 'A database without the library tables gives no answer.');
+    }
 }

@@ -11,12 +11,12 @@ use App\Core\Utils\Cast;
 /**
  * A resolved Servarr or Tdarr connection's settings.
  *
- * {@see \App\Config\Loading\ConfigNormalizer::normalizeConnections()} builds it from
- * config.json, validating the type, defaulting the port per service and coercing the flags,
+ * {@see \App\Config\Loading\ConfigNormalizer::normalizeConnections()} builds it from the
+ * stored connections, validating the type, defaulting the port per service and coercing the flags,
  * and {@see \App\Connections\Registry\ConnectionRegistry} hands it out, so a consumer reads
  * typed properties rather than re-casting loose array data at every call site.
  *
- * {@see toArray()} produces the snake_case shape config.json, the settings view partials
+ * {@see toArray()} produces the snake_case shape the store, the settings view partials
  * and the JSON API expect. That is the one boundary where the flat array form is still
  * required.
  */
@@ -224,7 +224,8 @@ final readonly class Connection
 
     /**
      * The flat snake_case representation for persistence, the HTML partials and the JSON
-     * responses. The key order and the names match the config.json `connections` shape.
+     * responses. The key order and the names match the `connections` shape of the copy of
+     * the libraries and the connections.
      *
      * @return array{
      *     id: string, name: string, type: string, enabled: bool,
@@ -290,7 +291,7 @@ final readonly class Connection
 
     /**
      * A stored connection array with its key replaced by `has_api_key`, for a list the
-     * controllers hold in the config.json shape and then render. `key_from_sign_in` says whether
+     * controllers hold in the stored shape and then render. `key_from_sign_in` says whether
      * a sign-in created the stored key, so the sign-in dialog can say before a new sign-in that
      * the new one deletes that key, and neither the key nor its record reaches the browser.
      *
@@ -311,8 +312,9 @@ final readonly class Connection
 
     /**
      * Like {@see toArray()} but without the `id`. It is the shape used as the value in the
-     * config.json `connections` object, which is keyed by id. The key order matches the
-     * on-disk format, so a write produces a clean diff.
+     * `connections` object of the copy of the libraries and the connections, which is keyed by
+     * id, and the settings a connection's row keeps beside its columns are taken from it. The key
+     * order matches the copy's, so a write produces a clean diff.
      *
      * `path_mappings` is written only when the connection has some. The common case is a
      * machine that sees the same paths the service does, and an empty array on every
@@ -347,7 +349,7 @@ final readonly class Connection
         if ($this->allowedChanges !== []) {
             $config['allowed_changes'] = $this->allowedChangeValues();
         }
-        // Standard is what a connection holds when config.json names nothing, so only Detailed is written.
+        // Standard is what a connection holds when its settings name nothing, so only Detailed is written.
         if ($this->keepsDetails()) {
             $config['details_kept'] = $this->detailsKept->value;
         }
@@ -355,7 +357,7 @@ final readonly class Connection
         if ($this->follows !== []) {
             $config['follows'] = $this->follows;
         }
-        // On is what a connection holds when config.json names nothing, so only off is written.
+        // On is what a connection holds when its settings name nothing, so only off is written.
         if (!$this->folderTimes && ConnectionTypeCatalog::setsFolderTimes($this->type)) {
             $config[ConnectionFolderTimes::FIELD] = false;
         }

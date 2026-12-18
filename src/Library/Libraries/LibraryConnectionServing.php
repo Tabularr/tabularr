@@ -16,7 +16,7 @@ use App\MediaServer\Sync\MediaServerLibraryFills;
  * back on or checks one for a new path makes it serve a library it did not. Its fill record of that
  * library is forgotten, so the next plain scan gives it a first fill whatever an earlier record
  * said, because it may have missed what changed while it did not serve the library. A scan also
- * forgets the record of every pair no longer served, which covers a config.json edited by hand.
+ * forgets the record of every pair no longer served, which covers an import and a restore.
  *
  * A path that newly names a media server which already serves its library, as a path added to
  * that library does, forgets the server's record of the library too. The server holds the titles

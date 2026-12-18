@@ -144,10 +144,6 @@ final class ContainerDefinitionsResolveTest extends TestCase
         $globalConfig['temp_dir'] = $this->tempDir . '/temp';
         $globalConfig['transcode_dir'] = $this->tempDir . '/temp';
         $realConfig['global_config'] = $globalConfig;
-        // Strip library paths and connections so Config validation doesn't
-        // complain about missing directories.
-        $realConfig['libraries'] = [];
-        $realConfig['connections'] = [];
 
         $this->configPath = $this->tempDir . '/config.json';
         file_put_contents($this->configPath, json_encode($realConfig, JSON_PRETTY_PRINT));
@@ -328,23 +324,15 @@ final class ContainerDefinitionsResolveTest extends TestCase
      */
     private function withATheTvdbConnection(): void
     {
-        $document = json_decode((string) file_get_contents($this->configPath), true, 512, JSON_THROW_ON_ERROR);
-        self::assertIsArray($document);
-        $document['connections'] = [[
-            'id' => 'thetvdb_test', 'name' => 'TheTVDB', 'type' => 'thetvdb', 'enabled' => true,
-            'address' => '', 'port' => 0, 'ssl' => true, 'base_url' => '', 'api_key' => 'test-key-not-real',
-            'web_url' => '', 'path_mappings' => [],
-        ]];
-        file_put_contents($this->configPath, json_encode($document, JSON_PRETTY_PRINT));
+        // The database is the connections' one store, so the connection goes into its row and the
+        // container opens again to read it.
+        self::assertTrue($this->scanDatabase()->exec(
+            "INSERT INTO connections (config_key, name, type, enabled, ssl, api_key) VALUES ('thetvdb_test', 'TheTVDB', 'thetvdb', 1, 1, 'test-key-not-real')",
+        ));
         unset($this->bootstrap);
         gc_collect_cycles();
         $this->bootstrap = new Bootstrap();
         $this->bootstrap->initialize([], $this->configPath);
-
-        $db = $this->scanDatabase();
-        if ($db->querySingle("SELECT COUNT(*) FROM connections WHERE config_key = 'thetvdb_test'") === 0) {
-            self::assertTrue($db->exec("INSERT INTO connections (config_key, name, type) VALUES ('thetvdb_test', 'TheTVDB', 'thetvdb')"));
-        }
     }
 
     /**

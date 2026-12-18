@@ -5,44 +5,45 @@ declare(strict_types=1);
 namespace Tests\Unit\Connections\Registry;
 
 use App\Config\Config;
-use App\Config\Loading\ConfigDocumentLoader;
-use App\Config\Loading\ConfigNormalizer;
-use App\Config\Writing\ConfigJsonStore;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionPathMappingStore;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Cache\VersionedCache;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\Repositories\MediaServerSweepRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\UnusedTempPath;
+use Tests\Support\Library\StoresLibrariesAndConnections;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * The config-backed store for a connection's path mappings.
+ * The store for a connection's path mappings, which keeps them in the connection's row.
  *
- * Two things it must get right, both of which the retired table version got wrong:
- * connections are addressed by their config KEY (the mirror's integer id is assigned by
- * insert order and can be reassigned), and a write to one connection leaves every other
- * connection's rules exactly as they were.
+ * Two things it must get right: connections are addressed by their KEY (the row's integer id is
+ * assigned by insert order and can be reassigned), and a write to one connection leaves every
+ * other connection's rules, and every other field of its own row, exactly as they were.
  *
- * The write goes through a REAL {@see ConfigJsonStore} over a temporary file rather than
- * a mocked one. The bug this class had was not in what it decided to save but in *when it
- * read what it saved over*, and a mock that records the payload it is handed cannot see
- * that: it has no document, so it cannot have a stale one.
+ * The write goes through a REAL {@see ConnectionRepository} over a temporary database rather than
+ * a mocked one, because the bug this class once had was not in what it decided to save but in
+ * when it read what it saved over, which a mock that records the payload it is handed cannot see.
  */
 final class ConnectionPathMappingStoreTest extends TestCase
 {
-    private string $configPath;
+    use CreatesTemporaryDirectories;
+    use StoresLibrariesAndConnections;
+
+    private string $tempDir;
 
     protected function setUp(): void
     {
-        $this->configPath = UnusedTempPath::with('cfg-', '.json');
-    }
-
-    protected function tearDown(): void
-    {
-        UnusedTempPath::sweep($this->configPath);
+        $this->tempDir = $this->createTemporaryDirectory('path-mapping-store');
     }
 
     /** @param list<array{remote: string, local: string}> $mappings */
@@ -52,63 +53,34 @@ final class ConnectionPathMappingStoreTest extends TestCase
     }
 
     /**
-     * config.json as the store's connections describe it, so the file and the registry
-     * start out agreeing the way they do in a running app.
-     *
-     * @param list<Connection> $connections
-     */
-    private function writeConfigFor(array $connections): void
-    {
-        $document = ['connections' => []];
-        foreach ($connections as $connection) {
-            $document['connections'][$connection->id] = $connection->toArray();
-        }
-        file_put_contents($this->configPath, (string) json_encode($document, JSON_PRETTY_PRINT));
-    }
-
-    /**
-     * The document as it currently sits on disk.
-     *
-     * @return array<string, mixed>
-     */
-    private function readDocument(): array
-    {
-        $decoded = json_decode((string) file_get_contents($this->configPath), true);
-        $out = [];
-        foreach (is_array($decoded) ? $decoded : [] as $key => $value) {
-            $out[(string) $key] = $value;
-        }
-
-        return $out;
-    }
-
-    /**
-     * One stored connection, as a plain array.
+     * One stored connection, as the store reads it.
      *
      * @return array<string, mixed>
      */
     private function storedConnection(string $configKey): array
     {
-        $document = $this->readDocument();
-        $connections = is_array($document['connections'] ?? null) ? $document['connections'] : [];
-        $connection = $connections[$configKey] ?? null;
+        $entries = $this->stored->connectionEntries();
+        self::assertTrue($entries->isSuccess(), $entries->getMessage());
+        $connection = $entries->getValue()[$configKey] ?? null;
 
-        $out = [];
-        foreach (is_array($connection) ? $connection : [] as $key => $value) {
-            $out[(string) $key] = $value;
-        }
-
-        return $out;
+        return is_array($connection) ? $connection : [];
     }
 
-    /** Replace the whole document, standing in for another writer committing to the file. */
-    private function writeDocument(mixed $document): void
+    /** The connections' rows, to show that a refused write changed none of them. */
+    private function rows(): string
     {
-        file_put_contents($this->configPath, (string) json_encode($document, JSON_PRETTY_PRINT));
+        $rows = [];
+        $result = $this->storedDatabase()->query('SELECT * FROM connections ORDER BY id');
+        self::assertNotFalse($result);
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = $row;
+        }
+
+        return (string) json_encode($rows);
     }
 
     /**
-     * One connection's rules as the FILE now holds them.
+     * One connection's rules as its row now holds them.
      *
      * @return list<array{remote: string, local: string}>
      */
@@ -149,26 +121,31 @@ final class ConnectionPathMappingStoreTest extends TestCase
         return $registry;
     }
 
+    private StoredLibrariesAndConnections $stored;
+
     /** @param list<Connection> $connections */
-    private function store(array $connections, bool $writeConfig = true): ConnectionPathMappingStore
+    private function store(array $connections): ConnectionPathMappingStore
     {
-        if ($writeConfig) {
-            $this->writeConfigFor($connections);
+        $entries = [];
+        foreach ($connections as $connection) {
+            $entries[$connection->id] = $connection->toConfigArray();
         }
+        $this->stored = $this->storeLibrariesAndConnections($this->tempDir, $entries, []);
+        $main = $this->storedMainDatabase();
+        $factory = new SqliteRunnerFactory();
+        $logger = self::createStub(LoggerInterface::class);
 
         $config = self::createStub(Config::class);
-        $config->method('getConfigJsonPath')->willReturn($this->configPath);
-
+        $config->method('getConfigJsonPath')->willReturn($this->tempDir . '/config.json');
         $cache = self::createStub(VersionedCache::class);
         $cache->method('bump')->willReturn(Result::successWithInt(1));
-        $resultHandler = self::createStub(ResultHandler::class);
 
         return new ConnectionPathMappingStore(
             $this->registry($connections),
-            new ConfigJsonStore(new ConfigDocumentLoader(), new ConfigNormalizer(), $cache, $resultHandler),
-            $config,
+            new ConnectionRepository($main, $factory, $logger, new MediaServerSweepRepository($main, $factory, $logger), new ConnectionDataClearRepository($main, $logger, $factory)),
+            new LibrariesAndConnectionsCopy($config, $this->stored, $logger),
             $cache,
-            $resultHandler,
+            self::createStub(ResultHandler::class),
         );
     }
 
@@ -219,14 +196,7 @@ final class ConnectionPathMappingStoreTest extends TestCase
         ]);
 
         // Committed by someone else after this store read the world, before it writes.
-        $document = $this->readDocument();
-        $sonarr = $this->storedConnection('sonarr');
-        $sonarr['path_mappings'] = [['remote' => '/tv', 'local' => 'T:']];
-        $sonarr['name'] = 'Renamed In Another Tab';
-        $connections = is_array($document['connections'] ?? null) ? $document['connections'] : [];
-        $connections['sonarr'] = $sonarr;
-        $document['connections'] = $connections;
-        $this->writeDocument($document);
+        $this->storedDatabase()->exec("UPDATE connections SET name = 'Renamed In Another Tab', settings_json = json_set(settings_json, '$.path_mappings', json('[{\"remote\":\"/tv\",\"local\":\"T:\"}]')) WHERE config_key = 'sonarr'");
 
         self::assertTrue($store->replaceFor('radarr', [['remote' => '/movies', 'local' => 'M:']])->isSuccess());
 
@@ -259,26 +229,22 @@ final class ConnectionPathMappingStoreTest extends TestCase
     public function testAnUnknownConnectionIsRefusedWithoutWriting(): void
     {
         $store = $this->store([$this->connection('radarr')]);
-        $before = (string) file_get_contents($this->configPath);
+        $before = $this->rows();
 
         self::assertTrue($store->replaceFor('nope', [])->isFailure());
-        self::assertSame($before, (string) file_get_contents($this->configPath));
+        self::assertSame($before, $this->rows());
     }
 
     /**
      * Deleted in another tab while this dialog sat open: the registry still remembers it,
-     * config.json does not. Reporting success over a write that changed nothing would tell
+     * the database does not. Reporting success over a write that changed nothing would tell
      * the user their rules were saved somewhere.
      */
     public function testAConnectionDeletedSinceTheDialogOpenedIsReportedNotSilentlyDropped(): void
     {
         $store = $this->store([$this->connection('radarr'), $this->connection('sonarr')]);
 
-        $document = $this->readDocument();
-        $connections = is_array($document['connections'] ?? null) ? $document['connections'] : [];
-        unset($connections['radarr']);
-        $document['connections'] = $connections;
-        $this->writeDocument($document);
+        $this->storedDatabase()->exec("UPDATE connections SET deleted_at = CURRENT_TIMESTAMP WHERE config_key = 'radarr'");
 
         self::assertTrue($store->replaceFor('radarr', [['remote' => '/movies', 'local' => 'M:']])->isFailure());
     }

@@ -152,9 +152,6 @@ final class LibraryDefinitions
             // FileTransfer and the task engine depend on the rule in App\Core\Files rather
             // than on App\Library. See docs/LIBRARY_ACCESS.md "The three layers".
             WritePolicy::class => get(LibraryWriteAccess::class),
-            // The config.json migrations name the projection port in App\Config, and the
-            // library sync service is what writes the tables.
-            \App\Config\Migration\LibraryProjection::class => get(LibraryConfigSyncService::class),
             \App\Library\Restore\RestoreCompletionQueue::class => get(\App\Tasks\System\FinishRestoresLauncher::class),
             // Staged Files belong to the task engine, which answers for a file a restore would set aside.
             \App\Library\Restore\WaitingOutputs::class => get(\App\Tasks\Staging\WaitingOutputCheck::class),
@@ -250,7 +247,7 @@ final class LibraryDefinitions
                 return MigrationRunnerStartClaim::atDefaultPath();
             },
             // Bound from the data root like the migration records, because every process that
-            // moves the media location or syncs config.json opens the one record of a move.
+            // moves the media location or starts opens the one record of a move.
             MediaLocationMoveJournal::class  => function (): MediaLocationMoveJournal {
                 return MediaLocationMoveJournal::atDefaultPath();
             },
@@ -273,7 +270,6 @@ final class LibraryDefinitions
                     self::resolve($container, ResultHandler::class),
                     self::resolve($container, Logger::class),
                     new \App\Config\Loading\ConfigNormalizer(),
-                    self::resolve($container, \App\Config\Writing\ConfigJsonStore::class),
                     self::resolve($container, \App\Connections\Registry\ConnectionRegistry::class),
                     self::resolve($container, \App\Config\Registry\LibraryRegistry::class),
                     self::resolve($container, VersionedCache::class),
@@ -281,20 +277,29 @@ final class LibraryDefinitions
                     self::resolve($container, \App\Core\Background\BackgroundSupervisor::class),
                     self::resolve($container, \App\MediaServer\MediaServerIdentityRefresh::class),
                     self::resolve($container, \App\Core\Events\EventRecorder::class),
-                    self::resolve($container, \App\Library\Files\MediaFileScopeRepository::class),
-                    self::resolve($container, \App\Library\Cleanup\BulkDeletionGuard::class),
                     self::resolve($container, \App\Core\Files\DirectoryWriteProbe::class),
                     self::resolve($container, \App\Core\Files\UnreachableRootGuard::class),
-                    self::resolve($container, MediaLocationMoveJournal::class),
                     self::resolve($container, WritePolicy::class),
-                    self::resolve($container, \App\Connections\Registry\MissingConnections::class),
-                    self::resolve($container, \App\Library\Cleanup\HeldLibraries::class),
                     self::resolve($container, \App\Library\Merge\ScanOwedMergeRepository::class),
                     self::resolve($container, \App\Library\Exclusions\AppFolderPlaces::class),
                     self::resolve($container, \App\Realtime\Mercure\MercurePublisher::class),
-                    self::resolve($container, \App\Core\Database\Migration\SharedCopyHold::class),
+                    self::resolve($container, \App\Config\Writing\LibrariesAndConnectionsCopy::class),
                 );
             }),
+            \App\Library\Services\LibrariesAndConnectionsImport::class => factory(fn(Container $container) => new \App\Library\Services\LibrariesAndConnectionsImport(
+                new \App\Config\Loading\ConfigNormalizer(),
+                self::resolve($container, ConnectionRepository::class),
+                self::resolve($container, \App\Connections\Registry\ConnectionRegistry::class),
+                self::resolve($container, \App\Config\Registry\LibraryRegistry::class),
+                self::resolve($container, LibraryRepository::class),
+                self::resolve($container, LibraryConfigSyncService::class),
+                self::resolve($container, \App\Library\Files\MediaFileScopeRepository::class),
+                self::resolve($container, \App\Library\Cleanup\BulkDeletionGuard::class),
+                self::resolve($container, VersionedCache::class),
+                self::resolve($container, ResultHandler::class),
+            )),
+            \App\Library\Services\LibrariesAndConnectionsStart::class => autowire(),
+            \App\Library\Services\LibrariesKeptAside::class => autowire(),
             LibraryPathGuard::class => autowire(),
             \App\Library\Access\TaskTargetRefusalList::class => autowire(),
             \App\Library\Services\WorkFolderService::class   => autowire(),

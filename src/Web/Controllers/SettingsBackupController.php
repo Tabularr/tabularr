@@ -38,7 +38,6 @@ use App\Tasks\System\LibraryListExportSystemTask;
 use App\Tasks\System\SupportLogsExportSystemTask;
 use App\Web\Http\ApiResponder;
 use App\Web\Http\JsonResponseHeader;
-use App\Web\Http\QueuedReadEvent;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\TaskLaunchNotice;
@@ -49,7 +48,6 @@ use App\Web\Security\KnownBrowser;
 use App\Web\Security\NetworkAccessGuard;
 use App\Web\Security\PlainHttpVisitor;
 use App\Web\Services\DatabaseStorageService;
-use App\Web\Services\HeldLibrariesAnswers;
 use App\Web\Services\SupportExportListing;
 use App\Web\Templating\ViewRenderer;
 
@@ -113,7 +111,6 @@ class SettingsBackupController
         private readonly KnownBrowser $knownBrowser,
         private readonly UserRepository $userRepository,
         private readonly AuthPolicyFactory $authPolicyFactory,
-        private readonly HeldLibrariesAnswers $heldLibraries,
         private readonly DownloadTicket $downloadTicket,
         private readonly SupportExportFiles $supportExportFiles,
         private readonly SupportExportListing $supportExportListing,
@@ -925,26 +922,6 @@ class SettingsBackupController
             $percent < 100.0 && $text === '100.0' => 'more than 99.9%',
             default => $text . '%',
         };
-    }
-
-    /**
-     * POST /partials/settings/restore-report/held-libraries settles the hold Restore Complete
-     * shows, and answers with its section as it stands after that.
-     */
-    public function restoreReportHeldPartial(Request $request): Response
-    {
-        $answer = $this->heldLibraries->answer($request)->log($this->resultHandler, __METHOD__);
-        $queued = $answer->isSuccess() ? $answer->getValue() : [];
-
-        return JsonResponseHeader::apply(
-            Response::html($this->viewRenderer->render('partials/restore-report-held.php', [
-                'heldPanel'  => $this->heldLibraries->panel(),
-                'heldNote'   => ReaderMessage::of($answer),
-                'heldFailed' => $answer->isFailure(),
-            ])),
-            ['health-may-have-changed' => true, ...QueuedReadEvent::of('The libraries are settled', $queued, QueuedReadEvent::READ_LIBRARIES)],
-            $this->logger,
-        );
     }
 
     /**

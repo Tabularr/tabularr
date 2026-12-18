@@ -5,7 +5,6 @@
  * one a view renders: the tone's icon, then the message in `.inline-status__text`.
  */
 import {escapeHtml} from "app/core";
-import {heldLibrariesRefusalHtml, isHeldLibrariesRefusal} from "app/held-libraries";
 import {iconHtml} from "app/icons";
 import {spinnerHtml} from "app/spinner";
 
@@ -41,9 +40,7 @@ const TONE_ICONS = {
 export function inlineStatusContent(message, {tone = "", icon = "", busy = false, markup = false} = {}) {
     const key = icon !== "" ? icon : (TONE_ICONS[tone] || "");
     const lead = busy ? spinnerHtml({extra: "inline-status__icon"}) : (key === "" ? "" : iconHtml(key, "inline-status__icon"));
-    // A refusal while libraries are on hold links the page that settles it, wherever it is shown.
-    const text = isHeldLibrariesRefusal(message) ? heldLibrariesRefusalHtml(message) : escapeHtml(message);
-    return lead + `<span class="inline-status__text">${markup ? message : text}</span>`;
+    return lead + `<span class="inline-status__text">${markup ? message : escapeHtml(message)}</span>`;
 }
 
 /**

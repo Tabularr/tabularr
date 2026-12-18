@@ -390,59 +390,48 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         $stmt->bindValue(':result_columns_json', $columnsJson, $columnsJson === null ? SQLITE3_NULL : SQLITE3_TEXT);
         $stmt->bindValue(':result_snapshot_json', $snapshotJson, SQLITE3_TEXT);
 
-        $rollbackOutcome = null;
         $existingRealRunId = 0;
-        /** @var Result<int>|false $result */
-        $result = $this->transactionRunner->runImmediate(
-            function () use ($stmt, $payload, $realRunOfJobId, &$rollbackOutcome, &$existingRealRunId): Result|false {
-                // A dry run is run for real once. The read sits inside the write transaction, so
-                // two presses that both found no real run before their launch still make one.
-                if ($realRunOfJobId > 0) {
-                    $existing = $this->sqliteStatementRunner->fetchOne(
-                        'SELECT id FROM jobs WHERE real_run_of_job_id = :dry_run ORDER BY id DESC',
-                        [':dry_run' => [$realRunOfJobId, SQLITE3_INTEGER]],
-                        'createJob real run of',
-                        LogCategory::forClass(self::class),
-                    );
-                    if ($existing->isFailure()) {
-                        $rollbackOutcome = $existing;
-                        return false;
-                    }
-                    $existingRow = $existing->getValue();
-                    if (is_array($existingRow)) {
-                        $existingRealRunId = RowCast::int($existingRow['id'] ?? null);
-                        return false;
-                    }
-                }
-                $writeResult = $this->sqliteStatementRunner->executeWrite($stmt, 'TaskJobLifecycleRepository createJob');
-                if ($writeResult === false) {
-                    return false;
-                }
-                $writeResult->finalize();
-
-                $jobId = (int) $this->db->lastInsertRowID();
-                $snapshotResult = $this->insertPresetSnapshots(
-                    $jobId,
-                    $this->normalizePresetSnapshots($payload['preset_snapshots'] ?? null),
+        $create = function () use ($stmt, $payload, $realRunOfJobId, &$existingRealRunId): Result {
+            // A dry run is run for real once. The read sits inside the write transaction, so
+            // two presses that both found no real run before their launch still make one.
+            if ($realRunOfJobId > 0) {
+                $existing = $this->sqliteStatementRunner->fetchOne(
+                    'SELECT id FROM jobs WHERE real_run_of_job_id = :dry_run ORDER BY id DESC',
+                    [':dry_run' => [$realRunOfJobId, SQLITE3_INTEGER]],
+                    'createJob real run of',
+                    LogCategory::forClass(self::class),
                 );
-                if ($snapshotResult->isFailure()) {
-                    $rollbackOutcome = $snapshotResult;
-                    return false;
+                if ($existing->isFailure()) {
+                    return $existing;
                 }
-                return Result::successWithInt($jobId, 'Job and preset snapshots created.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-            },
-            'createJob',
-        );
-        if ($result === false && $existingRealRunId > 0) {
-            return Result::noOp(self::alreadyRunForReal($existingRealRunId, $realRunOfJobId), LogLevel::Notice)
-                ->withCategory(LogCategory::forClass(self::class));
-        }
-        if ($result === false) {
-            return $rollbackOutcome ?? Result::databaseFailure(
-                $this->formatDatabaseError($this->db->lastErrorCode(), $this->db->lastErrorMsg(), 'create job'),
+                $existingRow = $existing->getValue();
+                if (is_array($existingRow)) {
+                    $existingRealRunId = RowCast::int($existingRow['id'] ?? null);
+
+                    return Result::noOp(self::alreadyRunForReal($existingRealRunId, $realRunOfJobId), LogLevel::Notice)
+                        ->withCategory(LogCategory::forClass(self::class));
+                }
+            }
+            $writeResult = $this->sqliteStatementRunner->executeWrite($stmt, 'TaskJobLifecycleRepository createJob');
+            if ($writeResult === false) {
+                return Result::databaseFailure(
+                    $this->formatDatabaseError($this->db->lastErrorCode(), $this->db->lastErrorMsg(), 'create job'),
+                )->withCategory(LogCategory::forClass(self::class));
+            }
+            $writeResult->finalize();
+
+            $jobId = (int) $this->db->lastInsertRowID();
+            $snapshotResult = $this->insertPresetSnapshots(
+                $jobId,
+                $this->normalizePresetSnapshots($payload['preset_snapshots'] ?? null),
             );
-        }
-        if ($result->isFailure()) {
+            if ($snapshotResult->isFailure()) {
+                return $snapshotResult;
+            }
+            return Result::successWithInt($jobId, 'Job and preset snapshots created.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        };
+        $result = $this->inOwnOrOpenTransaction($create);
+        if ($result->isFailureOrNoOp()) {
             return $result;
         }
 
@@ -455,6 +444,37 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         ), LogCategory::forClass(self::class));
 
         return $result;
+    }
+
+    /**
+     * Runs `$create` in a write transaction of its own, or in a savepoint of the transaction the caller holds
+     * open, as a launch that finds or queues its waiting scan inside one write transaction does. A failure or
+     * a no-op writes nothing.
+     *
+     * @param \Closure(): Result<int> $create
+     * @return Result<int>
+     */
+    private function inOwnOrOpenTransaction(\Closure $create): Result
+    {
+        if ($this->db->inTransaction()) {
+            return $this->transactionRunner->runSavepoint($create, 'createJob');
+        }
+        $outcome = null;
+        $committed = $this->transactionRunner->runImmediate(
+            static function () use ($create, &$outcome): Result|false {
+                $outcome = $create();
+
+                return $outcome->isFailureOrNoOp() ? false : $outcome;
+            },
+            'createJob',
+        );
+        if ($committed instanceof Result) {
+            return $committed;
+        }
+
+        return $outcome !== null && $outcome->isFailureOrNoOp() ? $outcome : Result::databaseFailure(
+            $this->formatDatabaseError($this->db->lastErrorCode(), $this->db->lastErrorMsg(), 'create job'),
+        )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

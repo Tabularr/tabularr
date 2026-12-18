@@ -10,7 +10,7 @@ use App\Config\Model\MetadataSource;
 use App\Config\Registry\LibraryRegistry;
 
 /**
- * The metadata choices of the library paths, as config.json holds them. The episode order is none of
+ * The metadata choices of the library paths, as the store holds them. The episode order is none of
  * them, because {@see \App\MetadataProvider\EpisodeOrderChain} resolves it.
  */
 class LibraryPathChoices

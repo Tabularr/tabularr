@@ -565,6 +565,14 @@ statistics tags, and watches the stamp and the mark in the journal of changed fi
 view's count leaves out a file that waits. On a large library it took about a quarter of the time
 steps 341, 342, 344, and 346 took.
 
+`V352TrackAndStarterCopiesFollowTheirTemplate` adds `template_json` to `task_presets` and
+`tag_definitions` and gives each Edit Tracks preset and Auto Tagging rule that is still at a form one
+of the track templates or starter rules had the same record the copies of step 349 hold, so the copy
+follows its template from then on. A copy a person changed in any way, its name, Skip Processed Files,
+or a time limit included, stays the person's own. The step drops the two settings through which
+earlier versions upgraded their copies, and PRESET_TEMPLATES.md "Copies of track templates and starter
+rules" covers the rest.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

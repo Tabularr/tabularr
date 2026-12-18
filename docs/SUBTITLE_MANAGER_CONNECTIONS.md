@@ -47,7 +47,7 @@ only the keys of Tabularr's own connections.
 
 Bazarr keys an episode by the Sonarr episode ID and a movie by the Radarr movie ID, so a subtitle
 is found in its history by the IDs Tabularr holds for the video. The connection names the media
-manager connection it follows for each kind, in `follows` in config.json, keyed by the kind's
+manager connection it follows for each kind, in its stored `follows`, keyed by the kind's
 value, `series` and `movie`.
 
 - A kind the map leaves out follows what Bazarr's own settings name. The dialog shows it as As Set

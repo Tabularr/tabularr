@@ -49,7 +49,6 @@ final class MainDatabasePendingSwapFailureTest extends TestCase
             $statement->close();
             $db->close();
         }
-        self::assertTrue(ParkedCompanions::config($this->path, '{"libraries":[]}'));
         self::assertTrue(ParkedCompanions::report($this->path, '{"rows":7}'));
     }
 
@@ -148,12 +147,10 @@ final class MainDatabasePendingSwapFailureTest extends TestCase
         }
     }
 
-    /** A refused restore keeps its configuration and report in their pending names. */
+    /** A refused restore keeps its report in its pending name. */
     private function assertSnapshotsRemainPending(): void
     {
-        self::assertSame('{"libraries":[]}', file_get_contents(SqliteFileSwap::pendingConfigPath($this->path)));
         self::assertSame('{"rows":7}', file_get_contents(SqliteFileSwap::pendingReportPath($this->path)));
-        self::assertFileDoesNotExist(SqliteFileSwap::applicableConfigPath($this->path));
         self::assertFileDoesNotExist(SqliteFileSwap::applicableReportPath($this->path));
     }
 }

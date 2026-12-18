@@ -19,8 +19,7 @@ use Override;
  * metadata that stopped arriving, which reads as a defect in the sync rather than as a
  * missing key.
  *
- * The state is reachable by ordinary use rather than by hand-editing config.json alone,
- * because the connection dialog saves an enabled connection with no key. A settings import
+ * The state is reachable by ordinary use, because the connection dialog saves an enabled connection with no key. A settings import
  * and a restore do not cause it, because both switch such a connection off. Older
  * `.config.json.template` revisions shipped the `replace-me` placeholder, which is why the
  * test is {@see Connection::hasUsableApiKey()} rather than a bare emptiness check. A
@@ -41,7 +40,7 @@ use Override;
  * keyless connection.
  *
  * It is cheap and non-throwing, as {@see HealthCheck} requires. {@see ConnectionRegistry}
- * reads config.json through {@see \App\Core\Cache\VersionedCache}, so this is an array
+ * reads the stored connections through {@see \App\Core\Cache\VersionedCache}, so this is an array
  * filter over an already-resident set. It issues no query and opens no socket. In
  * particular it does not verify that a key still works, which would be a network call per
  * connection on the request path behind the topbar badge.

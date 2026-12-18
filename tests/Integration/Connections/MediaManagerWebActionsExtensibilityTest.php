@@ -316,7 +316,6 @@ final class MediaManagerWebActionsExtensibilityTest extends TestCase
             new \App\Connections\Registry\SignIn\ConnectionPasswordSignInRegistry([]),
             self::createStub(\App\Web\Services\ConnectionDataStates::class),
             self::createStub(\App\Tasks\System\ConnectionDataClearLauncher::class),
-            self::createStub(\App\Connections\Registry\MissingConnections::class),
             self::createStub(\App\Web\Services\ProviderDetailsChange::class),
             new \App\MediaProcessing\Subtitles\Downloads\SubtitleManagerFollowsRegistry([]),
             self::createStub(\App\Library\Statistics\LibraryStatisticsCache::class),

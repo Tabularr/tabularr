@@ -99,7 +99,7 @@ final class CliRunOpensRunningTest extends TestCase
             $resultHandler,
             $this->logger,
             new TaskRegistry(),
-            new TaskRunEventRecorder(self::createStub(EventRecorder::class), self::createStub(TaskEndNotifier::class)),
+            new TaskRunEventRecorder(self::createStub(EventRecorder::class), self::createStub(TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class)),
             new LiveLogSink(new SystemMonotonicClock(), $this->directory . '/live'),
         );
 

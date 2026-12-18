@@ -31,7 +31,6 @@
  * }} ToastOptions
  */
 
-import {heldLibrariesToastAction, isHeldLibrariesRefusal} from "app/held-libraries";
 import {iconGlyph, iconHtml} from "app/icons";
 import {isGlobalReadOnlyRefusal, libraryAccessToastAction} from "app/library-access";
 
@@ -453,11 +452,9 @@ function show(message, variant = "info", opts) {
     const dismiss = () => dismissToast(el);
     const closeEl = el.querySelector(".toast__close");
     if (closeEl) {closeEl.addEventListener("click", dismiss);}
-    // A refusal by Library Access offers the way to its switch wherever it is reported, and one
-    // by a held removal of libraries the way to where it is settled.
+    // A refusal by Library Access offers the way to its switch wherever it is reported.
     const action = options.action
-        || (variant !== "success" && isGlobalReadOnlyRefusal(message) ? libraryAccessToastAction() : null)
-        || (variant !== "success" && isHeldLibrariesRefusal(message) ? heldLibrariesToastAction() : null);
+        || (variant !== "success" && isGlobalReadOnlyRefusal(message) ? libraryAccessToastAction() : null);
     if (action && typeof action.onClick === "function") {
         const button = document.createElement("button");
         button.type = "button";

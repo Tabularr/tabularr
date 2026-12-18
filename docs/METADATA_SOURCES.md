@@ -408,13 +408,13 @@ from before them reads as it did. `LibraryPathChoices` is their one reader, and 
 - What a path chose is no choice of its titles. `metadata_choices_json` leaves it out, and
   `media_title_details.first_source` shows the first source it gives.
 - A change of the paths' choices owes a merge as a `canonical-merge` row of `scan_owed_work_items`. `LibraryConfigSyncService` keeps a hash of
-  them in `config_sync.path_choices_hash` and compares it after every save and every sync of config.json, so the
-  next scan merges a settings import and a hand edit too. The path dialog's own save also queues Rebuild Canonical
+  them in `config_sync.path_choices_hash` and compares it after every save of the libraries, an import of
+  them included, so the next scan merges a settings import and a restore too. The path dialog's own save also queues Rebuild Canonical
   Metadata.
 - `LibraryPathMetadataPlans` finds what a save of the dialog changes. A title that chose a part itself keeps
   it. A provider is due only for a title whose language, country, or episode order the save moves, and the
   save owes it those titles and queues its `Owed` pass.
-- An import and a hand edit owe no fetch. The daily Get Recent Changes from Metadata Providers fetches what was asked in another
+- An import and a restore owe no fetch. The daily Get Recent Changes from Metadata Providers fetches what was asked in another
   language or country, and Scan & Update a series whose order moved.
 
 The dialog's Metadata row says what the path has, and Edit Metadata opens the fields in place of its rows.

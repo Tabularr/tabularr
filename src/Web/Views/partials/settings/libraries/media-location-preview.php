@@ -8,7 +8,6 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
-use App\Web\Presenters\HeldLibrariesLink;
 use App\Web\Presenters\LineParts;
 use App\Web\Presenters\MediaLocationReviewPresenter;
 use App\Web\Presenters\NoBreakText;
@@ -43,7 +42,7 @@ if (!$preview->canRun()) {
             <p class="media-location-heading">The paths cannot be updated</p>
             <ul class="media-location-list">
                 <?php foreach ($preview->refusals as $refusal): ?>
-                    <li><?= HeldLibrariesLink::html($refusal) ?></li>
+                    <li><?= ViewEscape::escape($refusal) ?></li>
                 <?php endforeach; ?>
             </ul>
         </div>

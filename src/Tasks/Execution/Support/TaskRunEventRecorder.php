@@ -11,6 +11,8 @@ use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
+use App\Library\Paths\TitlePathResolver;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -56,9 +58,18 @@ class TaskRunEventRecorder
         'script'           => 'A script trigger started this run.',
     ];
 
+    /** The words for each kind of target a run starts on, in the order a sentence names them. */
+    private const array TARGET_NOUNS = [
+        'library'      => ['library', 'libraries'],
+        'title_folder' => ['title folder', 'title folders'],
+        'folder'       => ['folder', 'folders'],
+        'file'         => ['file', 'files'],
+    ];
+
     public function __construct(
         private readonly EventRecorder $eventRecorder,
         private readonly TaskEndNotifier $taskEnds,
+        private readonly TitlePathResolver $titlePaths,
     ) {}
 
     /** Whether a person started a run from this origin, which a notification's Started By reads. */
@@ -68,31 +79,63 @@ class TaskRunEventRecorder
     }
 
     /**
-     * Record the start of a run the user asked for, as in "Started 'Convert VTT subtitles'
-     * on 3 files."
+     * Record the start of a run the user asked for, as in "Started 'Convert VTT subtitles' on 3
+     * files." or "Started 'Find Low Bitrate for Resolution' on 1 library."
      *
-     * A system task's targets are folders, such as the library folders a scan walks, and a
-     * user task's are the files picked in the library. A background run gets no start event,
-     * because it is worth a line only once it has done something.
+     * Each target is named as it is: a library's own folder, a title folder, another folder, or a
+     * file, with a count of each, in that order. A target that is no longer on disk keeps the word
+     * the task's kind gives it, a folder for a system task, such as the library folders a scan
+     * walks, and a file for a user task. A background run gets no start event, because it is worth
+     * a line only once it has done something.
+     *
+     * @param list<string> $targetPaths
      */
-    public function started(int $jobId, string $origin, TaskDefinition $definition, int $targetCount): void
+    public function started(int $jobId, string $origin, TaskDefinition $definition, array $targetPaths): void
     {
         if (!in_array($origin, self::USER_TRIGGERS, true)) {
             return;
         }
 
-        $noun = $definition->isSystemTask() ? ['folder', 'folders'] : ['file', 'files'];
         $this->eventRecorder->record(
             EventType::TaskStarted,
-            $targetCount === 0
+            $targetPaths === []
                 ? sprintf("Started '%s'.", $definition->getLabel())
-                : sprintf(
-                    "Started '%s' on %s.",
-                    $definition->getLabel(),
-                    CountFormatter::withNoun($targetCount, $noun[0], $noun[1]),
-                ),
+                : sprintf("Started '%s' on %s.", $definition->getLabel(), $this->targetWords($targetPaths, $definition->isSystemTask())),
             $jobId,
         );
+    }
+
+    /**
+     * The targets as a count of each kind, as "1 library and 2 files".
+     *
+     * @param list<string> $targetPaths
+     */
+    private function targetWords(array $targetPaths, bool $systemTask): string
+    {
+        $counts = array_fill_keys(array_keys(self::TARGET_NOUNS), 0);
+        foreach ($targetPaths as $path) {
+            $counts[$this->targetKind($path, $systemTask)]++;
+        }
+        $words = [];
+        foreach (self::TARGET_NOUNS as $kind => [$one, $many]) {
+            if ($counts[$kind] > 0) {
+                $words[] = CountFormatter::withNoun($counts[$kind], $one, $many);
+            }
+        }
+
+        return ListWords::joined($words);
+    }
+
+    /** What the target is, one of the keys of {@see TARGET_NOUNS}. */
+    private function targetKind(string $path, bool $systemTask): string
+    {
+        return match (true) {
+            is_file($path)                        => 'file',
+            !is_dir($path)                        => $systemTask ? 'folder' : 'file',
+            $this->titlePaths->isLibraryRoot($path) => 'library',
+            $this->titlePaths->isTitlePath($path)   => 'title_folder',
+            default                               => 'folder',
+        };
     }
 
     /**

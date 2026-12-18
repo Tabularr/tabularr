@@ -447,6 +447,8 @@ class SchemaMigrator
             new Steps\V349TemplateCopiesFollowTheirTemplate(),
             new Steps\V350OwedWork(),
             new Steps\V351MediaInfoDerivationVersions(),
+            new Steps\V352TrackAndStarterCopiesFollowTheirTemplate(),
+            new Steps\V353LibrariesAndConnectionsKeepTheirSettings(),
             new Steps\V354FileLineages(),
         ];
     }

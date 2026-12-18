@@ -17,7 +17,6 @@ use App\Core\Process\ToolAvailability;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\Libraries\LibraryRepository;
-use App\Library\Services\LibraryConfigSyncService;
 use App\Library\Services\WorkFolderService;
 use App\Library\TitleTags\TitleTagPolicyService;
 use App\Library\TitleTags\TitleTagRunEffect;
@@ -594,38 +593,6 @@ final class CliTaskRunnerTest extends TestCase
         self::assertStringContainsString('past the gate', $this->textAfterRunning(TaskKeys::of(CleanSubtitleFiles::class), '--outside-library'));
     }
 
-    /**
-     * The containment check reads `library_paths`, so config.json is synced into it first.
-     * A data root the web never booted would otherwise read every library as outside.
-     */
-    public function testLibrariesAreSyncedBeforeATargetedRunIsChecked(): void
-    {
-        $this->userTaskKeys = [TaskKeys::of(CleanSubtitleFiles::class)];
-        $this->registry = $this->registryWith(TaskKeys::of(CleanSubtitleFiles::class), label: 'Clean Subtitle Files', writesFiles: true);
-        $this->libraryRoots = ['/media/Series'];
-        $this->runOptions = RunOptionsFactory::with(['directories' => ['/media/Series/Show']]);
-        $sync = $this->createMock(LibraryConfigSyncService::class);
-        $sync->expects(self::once())->method('syncFromConfigIfNeeded')->willReturn(Result::noOp('in sync'));
-        $this->librarySync = $sync;
-
-        self::assertStringContainsString('past the gate', $this->textAfterRunning(TaskKeys::of(CleanSubtitleFiles::class)));
-    }
-
-    /**
-     * A run naming no folder syncs too, because a scan of every library on a data root the web
-     * never booted reads its libraries from the rows the sync writes.
-     */
-    public function testARunWithoutTargetsSyncsTheLibrariesToo(): void
-    {
-        $this->userTaskKeys = [TaskKeys::of(CleanSubtitleFiles::class)];
-        $this->registry = $this->registryWith(TaskKeys::of(CleanSubtitleFiles::class), label: 'Clean Subtitle Files', writesFiles: true);
-        $sync = $this->createMock(LibraryConfigSyncService::class);
-        $sync->expects(self::once())->method('syncFromConfigIfNeeded')->willReturn(Result::noOp('in sync'));
-        $this->librarySync = $sync;
-
-        self::assertStringContainsString('past the gate', $this->textAfterRunning(TaskKeys::of(CleanSubtitleFiles::class)));
-    }
-
     public function testTheHelpNamesTheFlag(): void
     {
         self::assertSame(0, $this->runCli());
@@ -747,9 +714,6 @@ final class CliTaskRunnerTest extends TestCase
     /** The connection check, when a test cares about it. Every scan provider is connected otherwise. */
     private ?TaskConnectionPreflight $connectionPreflight = null;
 
-    /** The config sync the containment check runs first, when a test cares about it. */
-    private ?LibraryConfigSyncService $librarySync = null;
-
     /** The libraries whose first scan has not finished. Every one has finished otherwise. */
     private ?InMemoryLibraryFirstScans $firstScans = null;
 
@@ -777,7 +741,6 @@ final class CliTaskRunnerTest extends TestCase
             new LaunchOptionSanitizer($this->logger),
             $this->libraryPathGuard(),
             $this->workFolderService ?? $this->inertWorkFolderService(),
-            $this->librarySync ?? $this->inertLibrarySync(),
             DetachedLoggerFactory::create($config, $this->runOptions ?? RunOptionsFactory::with([])),
             $this->toolPreflight ?? new TaskToolPreflight(ToolAvailabilityFactory::configured()),
             $this->connectionPreflight ?? new TaskConnectionPreflight(StubConnectionRegistry::allScanProviders()->providers()),
@@ -796,15 +759,6 @@ final class CliTaskRunnerTest extends TestCase
         $service->method('create')->willReturn(Result::successWithArray([]));
 
         return $service;
-    }
-
-    /** A config sync that finds nothing to do. */
-    private function inertLibrarySync(): LibraryConfigSyncService
-    {
-        $sync = self::createStub(LibraryConfigSyncService::class);
-        $sync->method('syncFromConfigIfNeeded')->willReturn(Result::noOp('in sync'));
-
-        return $sync;
     }
 
     /** A real guard over the configured roots this test names. */

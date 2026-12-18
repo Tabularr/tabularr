@@ -129,8 +129,8 @@ readonly class ServarrContext
      *
      * Carried on the context rather than fetched where it is used, because the context is
      * the one object that already knows which connection a title path belongs to. The
-     * rules live under the connection in config.json, so this is a config read and not a
-     * query. An empty list is the ordinary case, where the app and the service see the
+     * rules live in the connection's settings, which the registry holds, so this is a registry
+     * read and not a query. An empty list is the ordinary case, where the app and the service see the
      * same paths, and it yields the identity mapper.
      *
      * @return list<array{remote: string, local: string}>

@@ -150,7 +150,7 @@ class BatchFileDiscoverer
 
         $files = [...$this->fileSearch->getFiles(), ...$relocated];
         if ($processor instanceof CarriesSidecarsInterface) {
-            $files = self::without(SidecarFiles::withoutSidecars(array_values($files)), $leftOut);
+            $files = FoundFileSteps::without(SidecarFiles::withoutSidecars(array_values($files)), $leftOut);
             $this->processState->setTotalItems(count($files));
         }
         if ($processor instanceof NarrowsFoundFilesInterface) {
@@ -184,8 +184,8 @@ class BatchFileDiscoverer
      * each once, as discover() sorts them. It records the run's scope count on ProcessState and
      * leaves the total to the caller, which counts the list.
      *
-     * It is for a run whose processor takes its files as the search finds them: one that provides
-     * none of its own, narrows, orders, carries sidecars, or relocates none.
+     * It is for a run whose processor takes the files the search finds: one that provides none of
+     * its own and relocates none. The run takes the processor's steps over them as it lists them.
      *
      * @return Result<list<string>> The named files that are gone, which a run the worker starts
      *         lists after its files as discover() does with `$listsGoneFiles`, or none.
@@ -270,25 +270,6 @@ class BatchFileDiscoverer
     private static function notKept(Result $failed): Result
     {
         return Result::databaseFailure('Could not keep the run\'s files: ' . $failed->getMessage())->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * The paths of `$paths` that are not one of `$leftOut` nor below one of them, in their order.
-     *
-     * @param list<string> $paths
-     * @param list<string> $leftOut
-     * @return list<string>
-     */
-    private static function without(array $paths, array $leftOut): array
-    {
-        if ($leftOut === []) {
-            return $paths;
-        }
-
-        return array_values(array_filter($paths, static fn(string $path): bool => !array_any(
-            $leftOut,
-            static fn(string $left): bool => PathNormalizer::isAncestorOrEqualOnDisk($left, $path),
-        )));
     }
 
     /**

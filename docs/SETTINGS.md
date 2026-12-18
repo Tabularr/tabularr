@@ -222,10 +222,11 @@ A failed config.json load returns an empty document, and the hydrator then keeps
 
 `refreshFromDocument()` leaves the boot-only values alone. Every other `global_config` value,
 the security policy included, reaches a long-lived worker on its next request after the app
-writes config.json. A hand edit moves no cache version by itself, so it waits for the app's next
-write, a restart, or the next sync of config.json into the database, which `bin/run.php` runs before
-a task and a web worker runs when it starts. That sync bumps `CONFIG_GLOBAL`, `CONFIG_CONNECTIONS`,
-and `CONFIG_LIBRARIES`, as a save of the connections does. With none of these,
+writes config.json. A hand edit moves no cache version by itself, so a long-lived worker reads it
+at the app's next write of config.json or at a restart, and a new process, such as the one
+`bin/run.php` starts for a task, reads it when it starts. A hand edit of the libraries or the
+connections changes nothing at all, because the database is their one store, see
+[DATA_DIRECTORY.md](DATA_DIRECTORY.md#the-copy-of-the-libraries-and-the-connections). With none of these,
 `security_authentication_method` still read its old value 300 s after a hand edit on a `.deb`
 install, and `script_tasks_enabled` 125 s after one, on 2026-11-06.
 
@@ -359,18 +360,18 @@ Episode only".
 
 ## A library path that names no folder
 
-A path of config.json that is blank, or that is `/` in any spelling, such as ` /` or `/media/..`,
+A library path that is blank, or that is `/` in any spelling, such as ` /` or `/media/..`,
 names no folder. `PathNormalizer::namesNoFolder()` decides it.
 
 - A load refuses that path alone, with the sentence a save has. The app starts, and the library's
   other paths and the other libraries work. The entry stands in `Library::$refusedPaths`, and no
   reader takes it for a path. Status names the library.
-- Nothing is deleted or marked gone because of it. The sync removes no stored path of that library,
+- Nothing is deleted or marked gone because of it. No import removes a stored path of that library,
   because the refused one may stand for any of them. A scan skips a folder no configured path holds
   and says so, as it does for storage that is away. A library-wide scan marks no row missing that
   no configured path holds, and Prune History and Logs keeps the rows of NFO files.
 - A save in the app, and a settings file, that brings one is refused whole. A save that leaves out
-  one config.json already holds keeps it, until every path the database holds of that library is
+  one the database already holds keeps it, until every path the database holds of that library is
   submitted.
 - A backup that holds one is restored with it, and the report says so, because the restored database
   holds that library's files.
@@ -582,8 +583,8 @@ names neither, here or where the file was written, and the report says which.
 
 The libraries the `config` group brings follow the same order in
 `ConfigBundleSection::importLibraries()`. The ID decides, and a library whose ID this installation
-does not have goes onto the library of the same name, because the sync of config.json to the
-`libraries` table finds a row by its name when no row has the ID, so a second library of one name
+does not have goes onto the library of the same name, because a save of the libraries finds a row
+by its name when no row has the ID, so a second library of one name
 would take over the first one's row and its files. A connection is matched by its ID alone, and one
 with a new ID arrives switched off and without a key, whatever it is named.
 
@@ -724,7 +725,7 @@ set of sealed groups.
 | Notification addresses | `secrets` | `NotificationTargetBundleSection::export()` reads no target's secrets. A new target arrives switched off until an address is entered, and an existing one keeps its own. A Script target carries its file's name and never the fingerprint switching it on approved, so it arrives switched off, and an existing one given another file is switched off. |
 | Folders, tool paths, server keys, and security policy | `machine` | `ConfigBundleSection::PORTABLE_GLOBAL_KEYS` is an allowlist, and the `settings` group filters every key in `fileBackedKeyLookup()`. Both are checked again on import. |
 | Hub keys, the database and data folders, the Tabularr Metadata Provider, the claim code switch, hand-edited keys | Nothing | `MachineBundleSection::NEVER_TRAVELS`. |
-| Run state | Nothing | `isNonPortableSettingKey()` filters `migration.*`, `repair.*`, `*.migration.*`, `config_sync.*`, the update-check state, `app.last_seen_version`, `app.install_id`, what the bulk-deletion guard remembers, the starter presets marker, whether the run of Fetch Other Orders that an update owes is still to come, how far the install upgraded its copies of the track templates and the starter rules, the Setup steps saved here, the library selection, and two retired blobs, on export and on import. |
+| Run state | Nothing | `isNonPortableSettingKey()` filters `migration.*`, `repair.*`, `*.migration.*`, `config_sync.*`, the update-check state, `app.last_seen_version`, `app.install_id`, what the bulk-deletion guard remembers, the starter presets marker, whether the run of Fetch Other Orders that an update owes is still to come, the Setup steps saved here, the library selection, and two retired blobs, on export and on import. |
 | The library | Nothing | No group exports the media tables. A database backup does that. |
 
 The allowlist is the safety property. A `global_config` key added later stays out of bundles

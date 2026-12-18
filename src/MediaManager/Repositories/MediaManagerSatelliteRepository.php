@@ -115,7 +115,7 @@ class MediaManagerSatelliteRepository
      * active library_path with a linked, enabled media manager covers it. A work folder's path
      * never answers, because Servarr does not manage a work folder. A read of the rows that fails
      * is logged, which makes it an Events row, and also answers null, so the caller falls back to
-     * the connection config.json names for the path.
+     * the connection the library registry names for the path.
      */
     public function resolveMediaManagerConnectionForPath(string $path): ?MediaManagerPathConnection
     {

@@ -11,16 +11,6 @@ final class ParkedCompanions
 {
     private function __construct() {}
 
-    public static function config(string $dbPath, string $contents): bool
-    {
-        return self::write(SqliteFileSwap::pendingConfigPath($dbPath), $contents);
-    }
-
-    public static function serving(string $dbPath, string $contents): bool
-    {
-        return self::write(SqliteFileSwap::pendingServingPath($dbPath), $contents);
-    }
-
     public static function report(string $dbPath, string $contents): bool
     {
         return self::write(SqliteFileSwap::pendingReportPath($dbPath), $contents);

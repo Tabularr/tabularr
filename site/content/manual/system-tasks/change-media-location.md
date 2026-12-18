@@ -75,7 +75,6 @@ Records of what already happened stay as they are: finished runs, their logs, an
 | Files are already indexed under *New Location* | One file would have two rows |
 | *New Location* does not open | The folder is not there or not mounted |
 | Fewer than 90 percent of the sampled files match | The files have not moved there |
-| [Libraries are on hold](../settings/backups.md#libraries-on-hold) | The libraries to keep have to be chosen first |
 
 ## What overrides it
 

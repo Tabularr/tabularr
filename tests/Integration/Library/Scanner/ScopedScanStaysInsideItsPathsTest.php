@@ -20,7 +20,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
 use App\Kernel\Bootstrap;
 use App\Library\Scanner\LibraryScanner;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsImport;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanStart;
 use App\MediaInfo\Services\MediaInfoService;
@@ -28,6 +28,7 @@ use DI\Container;
 use DI\ContainerBuilder;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Http\StandInServicesHttpClient;
+use Tests\Support\Library\ConfigJsonLibraries;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Scanner\StandInMediaWorld;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -672,7 +673,7 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
             MediaInfoService::class => $mediaInfo,
         ]);
         $this->container = $builder->build();
-        $sync = $this->service(LibraryConfigSyncService::class)->syncFromConfigIfNeeded(true);
+        $sync = $this->service(LibrariesAndConnectionsImport::class)->replace(ConfigJsonLibraries::of($this->service(Config::class)));
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         // The passes run in this process, where every request reaches the stand-ins. A lane runs
         // in a child process with its own transport, which the outbound switch keeps from sending.

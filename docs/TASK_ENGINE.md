@@ -108,15 +108,12 @@ Both front doors converge on the same runner and the same option applier.
 | Work | `BatchProcessor::run()`, then `processItem()` per file | The same |
 | End | `TaskJobLifecycle::finalize()` | `TaskJobLifecycle::recordTerminal()` in `TaskWorkerService` |
 
-The command line syncs `config.json`'s connections and libraries into the database before
-it checks or runs a task, as the web boot does. `CliTaskRunner` and `LibraryScanCliRunner`
-call `LibraryConfigSyncService::syncFromConfigIfNeeded()`, which does nothing when config.json
-has not changed since the last sync, so a data root the web app never opened still scans the
-libraries config.json names. A sync that runs bumps the caches built from config.json and the map
-from library path to connection, as a save of the connections does, and publishes
-`connections.changed`, so the running web workers and the background runner use a connection
-added to config.json by hand from their next request or pass, with no restart, and an open
-schedules list draws itself again.
+The command line reads the connections and the libraries from the database, their one store, as
+the web app does, so a task run from the command line checks and runs against the same libraries.
+The start of every process, the command line's included, imports config.json's libraries and
+connections once, on the update from a version that kept them there, and imports the copy of the
+libraries and the connections into a new database, see
+[DATA_DIRECTORY.md](DATA_DIRECTORY.md#the-copy-of-the-libraries-and-the-connections).
 
 `TaskJobLifecycle::openCliJob()` creates a command-line run as running, with its own process as the
 worker and its start time, in the write that creates the row. A drain claims only queued runs, so it
@@ -209,12 +206,12 @@ closing sentence under its name.
 
 ### A run that works a page of titles at a time
 
-A batch run whose task takes the files as the search finds them works a page of whole titles at a
-time and holds no list of the whole run, so its memory does not grow with its scope.
-`BatchProcessor::runsByPage()` decides it: the processor provides none of its own files, narrows,
-orders, or settles none of the found files, carries no sidecars, finds no sources that moved, and
-has no `beforeRun()`, and the run's batches hold one file, a title, or a season. Every other run,
-and every run in batches of a folder or of every file, holds its whole list as before.
+A batch run whose task takes the files the search finds works a page of whole titles at a time and
+holds no list of the whole run, so its memory does not grow with its scope.
+`BatchProcessor::runsByPage()` decides it: the processor provides none of its own files, finds no
+sources that moved, and has no `beforeRun()`, and the run's batches hold one file, a title, or a
+season. Every other run, and every run in batches of a folder or of every file, holds its whole list
+as before.
 
 Such a run keeps its files in `RunList`, temporary tables on the worker's own connection, which
 SQLite writes to a file of its own under the system's temporary folder and frees with the
@@ -227,7 +224,15 @@ order, rows, counts, and requests to other apps as a run with the whole list, wh
   reads the library on a read-only connection of its own (`LibraryListingReader`) one row at a
   time. A named folder inside another named folder is walked once, as its own root. The table
   gives the files back sorted byte by byte and each once, the order `sort()` gives the whole list,
-  with the named files that are gone after them.
+  with the named files that are gone after them. `FoundFileSteps` takes the processor's steps over
+  them a buffer of found files at a time, as `discover()` takes them over the whole list: a
+  processor that carries sidecars gets no sidecar of a video, with each folder's video names read
+  once while the listing is inside the folder, and a processor that narrows is asked in the three
+  steps of `NarrowsFoundFilesInterface`, so it sets up its run, and asks another app what it asks,
+  once. A processor that orders the found files is asked about one folder at a time once every
+  file is listed, through `RunList::reorder()`, a title folder or the folder that holds files that
+  are titles of their own, such as a library's own folder, so the run holds that folder's files at
+  most.
 - The listing. The run numbers its files in that order with each one's title folder, names the
   season or title row of each a page of whole titles at a time, and writes the Task Monitor's list
   a few thousand files at a time. A row's place is the place of its first file, and rows that
@@ -720,8 +725,8 @@ A system task reads no File List Source and passes none.
 
 A scan that has to wait adds its folders to a scan of the same kind already waiting, so a burst
 of imports, folder changes, and presses behind a running scan leaves one waiting scan.
-`TaskHandler::launch()` asks `ScanFoldersOwedRepository::addToWaitingScan()` after the two checks
-above, for every scan-family launch that names folders, whoever queued it. A first scan of 138,000
+`TaskHandler::launch()` asks `ScanFoldersOwedRepository::findOrQueueWaitingScan()` after the two
+checks above, for every scan-family launch that names folders, whoever queued it. A first scan of 138,000
 files runs for hours, and on 2026-11-25 production queued 125 Library Scans behind one, nearly
 all from Sonarr and Radarr import hooks.
 
@@ -738,9 +743,10 @@ value of the sequence `scan_owed_sequences.scan_owed_folders` in the same transa
 back, so a running scan tells a folder written after its read from one it read without comparing
 clocks. The table is in the main database and not in runtime.db because a lost row is a change no
 scan reads until a whole scan, and because the take ends a waiting job in the same transaction as
-its last rows, which SQLite makes atomic only inside one database file. Two launches that find no
-waiting scan at the same moment can still queue two waiting scans of one kind, and the next
-launch joins the older one.
+its last rows, which SQLite makes atomic only inside one database file. A launch that waits finds
+the waiting scan of its kind, or queues it and moves its folders into the table, inside one write
+transaction, `findOrQueueWaitingScan()`, so two launches that find no waiting scan at the same
+moment leave one, because the second waits for the first's transaction and then joins its scan.
 
 | A waiting scan joins a launch when | Because |
 |---|---|

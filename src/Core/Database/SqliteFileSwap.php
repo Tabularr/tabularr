@@ -91,48 +91,13 @@ final class SqliteFileSwap
     public const string PENDING_SUFFIX = '.pending-restore';
 
     /**
-     * The suffix of the config snapshot traveling with a pending database.
-     *
-     * A restore restores the installation, and half of it, the libraries and connections,
-     * lives in config.json rather than in the database. On the deferred path the two move
-     * together or not at all, because a config.json naming libraries the live database has
-     * never heard of is the mismatch a database-only restore produces in mirror image. The
-     * snapshot is parked beside the pending database and becomes applicable once
-     * {@see applyPending()} has swapped that database in.
-     */
-    public const string PENDING_CONFIG_SUFFIX = '.pending-restore-config';
-
-    /**
-     * The suffix of a config snapshot whose database has landed and which is waiting for a
-     * process that can apply it.
-     *
-     * It is a separate name from {@see PENDING_CONFIG_SUFFIX}, and the rename between them
-     * carries the fact that the restored database is live. The applier cannot establish that
-     * for itself, because it runs at boot, long after the swap.
-     */
-    public const string APPLICABLE_CONFIG_SUFFIX = '.restored-config';
-
-    /**
-     * The suffix of what each connection served before a pending restore, and of the same
-     * file once that database has landed.
-     *
-     * The restored tables already agree with the restored settings, so the boot that applies
-     * them cannot read what the connections served before. The restore reads it before the
-     * database is parked and leaves it here, and the boot hands it to the settings it applies.
-     */
-    public const string PENDING_SERVING_SUFFIX = '.pending-restore-serving';
-
-    /** @see PENDING_SERVING_SUFFIX */
-    public const string APPLICABLE_SERVING_SUFFIX = '.restored-serving';
-
-    /**
      * The suffix of the post-restore report traveling with a pending database, and of the
      * same report once that database has landed.
      *
-     * It is the two-name handshake the config snapshot above uses, for the same reason and
-     * with one difference in what it protects. A config applied too early misconfigures the
-     * app, and a report shown too early tells the user their restore is done while the swap
-     * is still waiting for a boot that may be refused again.
+     * It has two names because the rename between them carries the fact that the restored
+     * database is live, which a boot cannot establish for itself long after the swap. A report
+     * shown too early tells the user their restore is done while the swap is still waiting for
+     * a boot that may be refused again.
      */
     public const string PENDING_REPORT_SUFFIX = '.pending-restore-report';
 
@@ -158,10 +123,10 @@ final class SqliteFileSwap
     /**
      * The suffix of the record a swap leaves while it runs.
      *
-     * It names the recovery files, the incoming file, the settings that belong with it, and the
+     * It names the recovery files, the incoming file, the report that belongs with it, and the
      * size and time of both databases, so the next boot finishes or takes back a swap its process
      * died in. Without it a stop between the renames leaves the live database without its
-     * committed pages, and a stop after them leaves the restored database without its settings.
+     * committed pages, and a stop after them leaves the restored database without its report.
      * A swap that cannot write it does not begin.
      */
     public const string JOURNAL_SUFFIX = '.swap-journal';
@@ -193,8 +158,6 @@ final class SqliteFileSwap
 
     /** The parked companions, each as its pending suffix and the suffix it lands under. */
     private const array COMPANIONS = [
-        self::PENDING_CONFIG_SUFFIX  => self::APPLICABLE_CONFIG_SUFFIX,
-        self::PENDING_SERVING_SUFFIX => self::APPLICABLE_SERVING_SUFFIX,
         self::PENDING_REPORT_SUFFIX  => self::APPLICABLE_REPORT_SUFFIX,
     ];
 
@@ -321,7 +284,7 @@ final class SqliteFileSwap
      * name from {@see setAsidePathFor()}.
      *
      * @param array<string, string> $landing What belongs with the incoming database, keyed by
-     *                                       {@see APPLICABLE_CONFIG_SUFFIX} and its siblings.
+     *                                       {@see APPLICABLE_REPORT_SUFFIX}.
      * @param array<string, string> $setAside Where each database that is kept goes, by its path:
      *                                        `$dbPath` for the outgoing database, and any other
      *                                        file in the same folder, which moves with its sidecars
@@ -504,7 +467,7 @@ final class SqliteFileSwap
         if (!array_key_exists($dbPath, self::$inPlace)) {
             return;
         }
-        // An emptied record is dropped by the next start, where the settings would go on again.
+        // An emptied record is dropped by the next start, where the report would be shown again.
         $journal = self::journalPath($dbPath);
         if (!@unlink($journal)) {
             self::writeJournal($journal, []);
@@ -554,30 +517,6 @@ final class SqliteFileSwap
         return $dbPath . self::PENDING_SUFFIX;
     }
 
-    /** Where the config snapshot of a *pending* database waits, unapplied. */
-    public static function pendingConfigPath(string $dbPath): string
-    {
-        return $dbPath . self::PENDING_CONFIG_SUFFIX;
-    }
-
-    /** Where a config snapshot waits once its database is live. */
-    public static function applicableConfigPath(string $dbPath): string
-    {
-        return $dbPath . self::APPLICABLE_CONFIG_SUFFIX;
-    }
-
-    /** Where what each connection served before a *pending* restore waits. */
-    public static function pendingServingPath(string $dbPath): string
-    {
-        return $dbPath . self::PENDING_SERVING_SUFFIX;
-    }
-
-    /** Where that file waits once its database is live. */
-    public static function applicableServingPath(string $dbPath): string
-    {
-        return $dbPath . self::APPLICABLE_SERVING_SUFFIX;
-    }
-
     /** The lock file {@see applyPending()} holds while it swaps a parked database in. */
     public static function applyLockPath(string $dbPath): string
     {
@@ -622,8 +561,8 @@ final class SqliteFileSwap
     /**
      * Writes a companion of a pending database, or clears an older one when there is none.
      *
-     * An older companion is gone in every outcome, because a previous backup's settings on this
-     * one's database, or a previous restore's numbers over it, is worse than none.
+     * An older companion is gone in every outcome, because a previous restore's numbers over this
+     * one's database are worse than none.
      */
     private static function write(string $path, string $contents): bool
     {
@@ -736,8 +675,8 @@ final class SqliteFileSwap
      * is parked last, because a boot that lands it takes the companions it finds. An older parked
      * restore is moved aside first, and put back whole when this one cannot be parked.
      *
-     * @param array<string, string> $companions Contents by {@see PENDING_CONFIG_SUFFIX} and its
-     *                                          siblings, with '' for one that has none.
+     * @param array<string, string> $companions Contents by {@see PENDING_REPORT_SUFFIX}, with ''
+     *                                          for one that has none.
      * @return Result<list<string>> The pending suffixes of the companions that could not be written.
      */
     public static function park(string $stagingPath, string $dbPath, array $companions): Result
@@ -993,7 +932,7 @@ final class SqliteFileSwap
      */
     private static function applyPendingHoldingTheLock(string $dbPath, ?\Closure $secureOutgoing): ?Result
     {
-        // A record that was being written, which can hold the settings.
+        // A record that was being written, which can name the report.
         if (is_file(self::journalPath($dbPath) . '.tmp')) {
             @unlink(self::journalPath($dbPath) . '.tmp');
         }
@@ -1342,9 +1281,9 @@ final class SqliteFileSwap
      * Renames each parked companion to the name that says its database is live.
      *
      * It runs only after the swap landed, because nothing that reads a companion at boot can
-     * tell that for itself. The settings are applied, and the report is shown, from that name
-     * alone. A companion an older restore landed goes even when this one parked none, so its
-     * settings never reach this database. One already renamed is left, which is what lets an
+     * tell that for itself. The report is shown from that name alone. A companion an older
+     * restore landed goes even when this one parked none, so its numbers never reach this
+     * database. One already renamed is left, which is what lets an
      * interrupted call run again.
      *
      * @param list<string> $parked The pending suffixes that were parked when the swap began.

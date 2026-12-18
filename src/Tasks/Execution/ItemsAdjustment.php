@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution;
 
 use App\Config\Cli\FinishedOutput;
+use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -13,6 +14,7 @@ use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -49,11 +51,20 @@ class ItemsAdjustment
      */
     public const string KEEPING_NONE_IS_ORIGINAL = 'keeping_none_is_original';
 
+    /**
+     * The key of a report's adjustment that lists MediaInfo's formats of the tracks its items name,
+     * each as {@see \App\Tasks\TrackEdit\TrackLabel::format()} gives it, so the dialog and the
+     * Staged Files page name each as the media table does, TrueHD for "MLP FBA", through
+     * {@see ReportFormatNames}, while the labels keep MediaInfo's own.
+     */
+    public const string FORMATS = 'formats';
+
     public function __construct(
         private readonly StagedOutputRepository $stagedOutputs,
         private readonly TaskRegistry           $taskRegistry,
         private readonly StagedRerun            $rerun,
         private readonly ResultHandler          $resultHandler,
+        private readonly Config                 $config,
     ) {}
 
     /**
@@ -166,7 +177,8 @@ class ItemsAdjustment
         if ($definition === null || $declared === null) {
             return self::refusal(($definition?->getLabel() ?? 'This task') . ' offers no items to choose.');
         }
-        $items = self::itemsOf($row->report->adjustment ?? []);
+        // The tracks are named as the media table names their formats, so the dialog and its refusals read as the page does.
+        $items = self::itemsOf($row->report === null ? [] : ReportFormatNames::shown($row->report, $this->config->settingBool('ui.mediainfo_friendly_labels'))->adjustment);
         if ($items === []) {
             return self::refusal('This output was staged before ' . $definition->getLabel() . ' kept its ' . $declared->text('items') . ', so they cannot be chosen here. Run Again with Other Options runs it again.');
         }

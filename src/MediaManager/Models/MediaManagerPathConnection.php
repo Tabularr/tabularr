@@ -13,7 +13,7 @@ use App\Core\Utils\RowCast;
  *
  * Hydrated from a row joining `library_paths` to `connections` (see
  * {@see \App\MediaManager\Repositories\MediaManagerSatelliteRepository::resolveMediaManagerConnectionForPath()}),
- * this is the database-sourced counterpart to the config.json-sourced
+ * this is the row-sourced counterpart to the registry-sourced
  * {@see \App\Connections\Registry\Connection} value object. It carries the two things the plain
  * {@see Connection} value object cannot: the normalized library-path prefix used for
  * longest-match resolution ({@see $candidatePath}) and the `connections.id` surrogate key
@@ -66,7 +66,7 @@ final readonly class MediaManagerPathConnection
     /**
      * Bridges to the shared {@see Connection} value object so consumers that only need
      * connection settings (address, port, ssl, base URL, API key) can treat a
-     * database-sourced connection identically to a config.json-sourced one. The
+     * row-sourced connection identically to a registry-sourced one. The
      * `config_key` becomes the value object's `id`. The connection is always `enabled`,
      * because the query already filters to enabled rows, and it carries no `web_url`.
      */

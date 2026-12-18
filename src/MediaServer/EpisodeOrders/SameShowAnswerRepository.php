@@ -68,7 +68,7 @@ class SameShowAnswerRepository
      * Whether the last check of an item found that this GUID names another show, whatever else the
      * answer rests on, for a page or a run that says what was found and asks the server nothing more.
      *
-     * @param string $connection The connection's key in config.json, such as `plex-1`.
+     * @param string $connection The connection's key, such as `plex-1`.
      * @return Result<bool>
      */
     public function namesAnother(string $connection, string $remoteId, string $guid): Result

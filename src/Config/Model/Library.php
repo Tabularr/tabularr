@@ -8,14 +8,14 @@ namespace App\Config\Model;
  * A configured library: a stable id/name plus its set of {@see LibraryPath}
  * entries.
  *
- * Built from config.json by {@see \App\Config\Loading\ConfigNormalizer::normalizeLibraries()};
+ * Built from the stored libraries by {@see \App\Config\Loading\ConfigNormalizer::normalizeLibraries()};
  * {@see \App\Config\Registry\LibraryRegistry::getLibraries()} hands these out so every
  * consumer (path matching, DB sync, the settings UI, the file scanner) reads the same
  * typed model rather than re-deriving fields from nested arrays.
  */
 final readonly class Library
 {
-    /** The keys of {@see toConfigArray()} that only config.json holds, because the library tables have no column for them. */
+    /** The keys of {@see toConfigArray()} that a library's row keeps in its `settings_json`, because the library tables have no column for them. */
     public const array CONFIG_ONLY_KEYS = ['default_view'];
 
     /**
@@ -25,7 +25,7 @@ final readonly class Library
      * @param list<LibraryPath> $paths Normalized path entries belonging to this library.
      * @param LibraryKind $kind A library or a work folder. An entry with no `kind` key is a
      *        library, so every config written before the key existed keeps its meaning.
-     * @param list<array<array-key, mixed>> $refusedPaths The entries of config.json that name no
+     * @param list<array<array-key, mixed>> $refusedPaths The stored entries that name no
      *        folder, as they stand there. Nothing reads them as a path, and while there is one,
      *        what is stored of this library stays. See docs/SETTINGS.md "A library path that names
      *        no folder".
@@ -73,7 +73,7 @@ final readonly class Library
     }
 
     /**
-     * The flat snake_case representation matching the config.json `libraries` entry shape.
+     * The flat snake_case representation matching a `libraries` entry of the copy of the libraries and the connections.
      * It is the boundary where a normalized model is written back to disk.
      *
      * @return array{

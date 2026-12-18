@@ -269,7 +269,6 @@ beforeEach(async () => {
                   data-message-id="connection-modal-message">
                 <input id="connection-edit-index">
                 <input id="connection-id">
-                <input type="hidden" id="connection-missing-key" name="_missing_key" value="">
                 <input type="hidden" id="connection-type" name="type" value="">
                 <input id="connection-name">
                 <div id="connection-name-error"></div>
@@ -598,53 +597,6 @@ describe('a password manager and the API key field', () => {
 
         document.getElementById('add-connection-btn').click();
         expect(key().readOnly).toBe(true);
-    });
-});
-
-describe('Add Again on a connection config.json lost', () => {
-    /** @param {string} rowKey */
-    function addAgain(rowKey) {
-        const row = document.querySelector('.connection-row');
-        row.dataset.connectionId = rowKey;
-        const name = row.querySelector('.connection-row-name');
-        name.outerHTML = '<span data-missing-name data-conn-id="sonarr_main" data-conn-name="Series" data-conn-type="sonarr" data-conn-enabled="0" '
-            + 'data-conn-address="10.0.0.7" data-conn-port="8990" data-conn-ssl="1" data-conn-base-url="/sonarr" data-conn-web-url="https://sonarr.test">Series</span>';
-        actionMenuOnChange()('add-again');
-    }
-    const value = (id) => document.getElementById(id).value;
-
-    it('opens the form of its service with what the app knows, and no key', () => {
-        addAgain('sonarr_main');
-
-        expect(document.getElementById('connection-modal-title').textContent).toBe('Add Sonarr');
-        expect(value('connection-edit-index')).toBe('');
-        expect(value('connection-missing-key')).toBe('sonarr_main');
-        expect(['connection-id', 'connection-type', 'connection-name', 'connection-address', 'connection-port', 'connection-base-url', 'connection-web-url', 'connection-api-key'].map(value))
-            .toEqual(['sonarr_main', 'sonarr', 'Series', '10.0.0.7', '8990', '/sonarr', 'https://sonarr.test', '']);
-        expect(document.getElementById('connection-ssl').checked).toBe(true);
-        expect(document.getElementById('connection-enabled').checked).toBe(false);
-    });
-
-    it('posts an id of its own when another service took its key', () => {
-        addAgain('sonarr_main@sonarr');
-
-        expect(value('connection-missing-key')).toBe('sonarr_main@sonarr');
-        expect(value('connection-id')).toBe('series');
-    });
-
-    it('is forgotten by the next dialog', () => {
-        addAgain('sonarr_main');
-        document.getElementById('add-connection-btn').click();
-
-        expect(value('connection-missing-key')).toBe('');
-    });
-
-    it('is what its name opens nothing for', () => {
-        addAgain('sonarr_main');
-        document.getElementById('connection-modal-title').textContent = 'untouched';
-        document.querySelector('[data-missing-name]').click();
-
-        expect(document.getElementById('connection-modal-title').textContent).toBe('untouched');
     });
 });
 
@@ -1137,22 +1089,6 @@ describe('Clear Data action', () => {
         expect(opts.list).toEqual(['The details Sonarr supplied for 1,234 series']);
         const [, init] = fetch.mock.calls.find(([url]) => url === '/settings/connections/clear-data');
         expect(init.body.get('id')).toBe('sonarr_main');
-    });
-
-    it('clears a missing connection that holds nothing any more, so its row goes', async () => {
-        answerPosts({});
-        const answer = fetch.getMockImplementation();
-        fetch.mockImplementation((url, init) => String(url).startsWith('/settings/connections/data?')
-            ? Promise.resolve({ok: true, json: () => Promise.resolve({ok: true, service: 'Sonarr', missing: true, cleared: [], stays_after_clear: 'Sonarr itself is not changed.', details: ''})})
-            : answer(url, init));
-
-        actionMenuOnChange()('clear-data');
-        await vi.waitFor(() => {
-            expect(fetch.mock.calls.some(([url]) => url === '/settings/connections/clear-data')).toBe(true);
-        });
-        const opts = confirmMock.confirmAsk.mock.calls.find(([o]) => o.title === 'Clear Data')[0];
-        expect(opts.detail).toBe('It holds no data anymore.');
-        expect(opts.list).toEqual([]);
     });
 
     it('says in the dialog why a clear is refused', async () => {

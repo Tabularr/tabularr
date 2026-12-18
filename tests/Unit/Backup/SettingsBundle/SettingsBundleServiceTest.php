@@ -9,14 +9,9 @@ use App\Backup\SettingsBundle\SettingsBundleService;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Config\Loading\ConfigDocumentLoader;
-use App\Config\Loading\ConfigNormalizer;
-use App\Config\Migration\LibraryMediaServersMigration;
-use App\Config\Migration\LibraryProjection;
 use App\Config\Model\MountMap;
 use App\Config\SettingsStoreReader;
-use App\Config\Writing\ConfigJsonStore;
 use App\Connections\Registry\Connection;
-use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\Steps\V161VersionTagPrefix;
@@ -99,9 +94,6 @@ final class SettingsBundleServiceTest extends TestCase
 
     /** The shortest interval a schedule may be saved with, in minutes. */
     private int $minimumInterval = 0;
-
-    /** @var list<Connection> the connections the media-server migration reads */
-    private array $mediaServerConnections = [];
 
     protected function setUp(): void
     {
@@ -189,7 +181,6 @@ final class SettingsBundleServiceTest extends TestCase
             $resultHandler,
             $logger,
             $this->automaticInterval(),
-            $this->libraryMediaServersMigration($mainDatabase, $config, $resultHandler),
             $this->triggerRepository,
             new \App\Tasks\Execution\TaskRegistry(),
             $this->notificationTargetsStub(),
@@ -365,7 +356,7 @@ final class SettingsBundleServiceTest extends TestCase
     {
         $this->ok($this->appSettingsRepository->upsertRaw('repair.people_credit_router_v1', '1'));
         $this->ok($this->appSettingsRepository->upsertRaw('migration.media_files.drop_junk_columns.v1', '1'));
-        $this->ok($this->appSettingsRepository->upsertRaw('connections.migration.media_manager_scan_requests_v1', '1'));
+        $this->ok($this->appSettingsRepository->upsertRaw('connections.migration.example_marker_v1', '1'));
         $this->ok($this->appSettingsRepository->upsertRaw('config_sync.config_json_hash', 'abc123'));
         $this->ok($this->appSettingsRepository->upsertRaw('ui.bulk_rename_confirm_threshold', '50'));
 
@@ -410,24 +401,24 @@ final class SettingsBundleServiceTest extends TestCase
     }
 
     /**
-     * How far an installation upgraded its copies of the starter Auto Tagging rules stays with
-     * it. Imported from an installation that upgraded less, the next start would upgrade again
-     * and put a copy that a person set back to an earlier form by hand on the present form.
+     * Whether an installation still owes its starter presets stays with it. Imported from another
+     * installation, a new one would never save its starter presets, or one that saved them would
+     * save them again beside the person's own.
      */
-    public function testTheStarterRuleCopiesVersionNeitherLeavesNorLands(): void
+    public function testTheStarterPresetsMarkerNeitherLeavesNorLands(): void
     {
-        $this->ok($this->appSettingsRepository->upsertRaw('title_tags.starter_copies_version', '3'));
+        $this->ok($this->appSettingsRepository->upsertRaw('media_table.starter_presets_pending', '1'));
         $this->ok($this->appSettingsRepository->upsertRaw('ui.bulk_rename_confirm_threshold', '50'));
 
         $keys = array_column($this->rows($this->export([SettingsBundleService::GROUP_SETTINGS]), 'settings'), 'key');
         self::assertSame(['ui.bulk_rename_confirm_threshold'], $keys);
 
         $summary = $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'settings' => [
-            ['key' => 'title_tags.starter_copies_version', 'value' => '1', 'value_type' => 'int', 'category' => 'ui'],
+            ['key' => 'media_table.starter_presets_pending', 'value' => '0', 'value_type' => 'bool', 'category' => 'ui'],
             ['key' => 'ui.bulk_rename_confirm_threshold', 'value' => '25', 'value_type' => 'int', 'category' => 'media'],
         ]]);
 
-        self::assertSame('3', $this->settingValue('title_tags.starter_copies_version'));
+        self::assertSame('1', $this->settingValue('media_table.starter_presets_pending'));
         self::assertSame(1, $summary['settings']);
         self::assertContains('1 run state marker was skipped, because each installation keeps its own.', $summary['skipped']);
     }
@@ -907,41 +898,10 @@ final class SettingsBundleServiceTest extends TestCase
     }
 
     /**
-     * A bundle written before `media_servers` reaches the library save with the key on every
-     * path, because the save writes it on every path and an import restarts nothing.
+     * A bundle from before `media_servers` reaches the section as it was written, because the save
+     * of its libraries reads the older keys, see {@see \App\Config\Loading\ConfigNormalizer::normalizeLibraries()}.
      */
-    public function testABundleFromBeforeMediaServersIsMigratedBeforeItsLibrariesAreSaved(): void
-    {
-        $this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex_main', 'Plex', 'plex')");
-        $this->db->exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at)
-            VALUES (1, '/media/tv/Show/e1.mkv', 'e1.mkv', 'mkv', 1, 1, '2026-10-01 00:00:00')");
-        $this->db->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at)
-            VALUES (1, 1, 'plex', '1', '2026-10-01', '2026-10-01')");
-        $this->mediaServerConnections = [new Connection('plex_main', 'Plex', 'plex', true, 'localhost', 1, false, '', 'key', '')];
-
-        $forwarded = null;
-        $this->configBundleSection->expects(self::once())->method('import')
-            ->willReturnCallback(static function (array $section) use (&$forwarded): Result {
-                $forwarded = $section['libraries'] ?? null;
-
-                return Result::successWithArray(['libraries' => 1, 'connections' => 0, 'global' => 0]);
-            });
-
-        $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'config' => ['libraries' => [
-            ['id' => 'tv', 'name' => 'TV', 'paths' => [
-                ['path' => '/media/tv', 'media_type' => 'series'],
-                ['path' => '/media/anime', 'media_type' => 'series', 'media_servers_disabled' => true],
-            ]],
-        ]]], [SettingsBundleService::GROUP_CONFIG]);
-
-        self::assertSame([['id' => 'tv', 'name' => 'TV', 'paths' => [
-            ['path' => '/media/tv', 'media_type' => 'series', 'media_servers' => ['plex_main']],
-            ['path' => '/media/anime', 'media_type' => 'series', 'media_servers' => []],
-        ]]], $forwarded);
-    }
-
-    /** The import adds the bundle's connections before its libraries, so a path naming one keeps it. */
-    public function testABundlePathKeepsAServerTheBundleBringsWithIt(): void
+    public function testABundleFromBeforeMediaServersReachesTheSectionAsItWasWritten(): void
     {
         $forwarded = null;
         $this->configBundleSection->expects(self::once())->method('import')
@@ -959,7 +919,7 @@ final class SettingsBundleServiceTest extends TestCase
         ]], [SettingsBundleService::GROUP_CONFIG]);
 
         self::assertSame([['id' => 'tv', 'name' => 'TV', 'paths' => [
-            ['path' => '/media/tv', 'media_type' => 'series', 'media_servers' => ['jellyfin_new']],
+            ['path' => '/media/tv', 'media_type' => 'series', 'media_server_connection_ids' => ['jellyfin_new']],
         ]]], $forwarded);
     }
 
@@ -2500,7 +2460,7 @@ final class SettingsBundleServiceTest extends TestCase
     #[DataProvider('runStateMarkerCounts')]
     public function testRunStateMarkersAreCountedAndNamedSeparately(int $rowCount, string $expected): void
     {
-        $keys = ['connections.migration.media_manager_scan_requests_v1', 'repair.people_credit_router_v1'];
+        $keys = ['connections.migration.example_marker_v1', 'repair.people_credit_router_v1'];
         $rows = [];
         for ($i = 0; $i < $rowCount; $i++) {
             $rows[] = ['key' => $keys[$i], 'value' => '1', 'value_type' => 'string', 'category' => 'general'];
@@ -2538,7 +2498,7 @@ final class SettingsBundleServiceTest extends TestCase
     {
         $summary = $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'settings' => [
             ['key' => 'log_dir', 'value' => '/x', 'value_type' => 'string', 'category' => 'general'],
-            ['key' => 'connections.migration.media_manager_scan_requests_v1', 'value' => '1', 'value_type' => 'string', 'category' => 'general'],
+            ['key' => 'connections.migration.example_marker_v1', 'value' => '1', 'value_type' => 'string', 'category' => 'general'],
             ['key' => 'repair.people_credit_router_v1', 'value' => '1', 'value_type' => 'string', 'category' => 'general'],
             ['key' => 'general.theme', 'value' => 'dark', 'value_type' => 'string', 'category' => 'general'],
         ]]);
@@ -3629,27 +3589,6 @@ final class SettingsBundleServiceTest extends TestCase
         $summary = $result->getValue();
 
         return $summary;
-    }
-
-    private function libraryMediaServersMigration(MainDatabase $mainDatabase, Config $config, ResultHandler $resultHandler): LibraryMediaServersMigration
-    {
-        $versionedCache = self::createStub(VersionedCache::class);
-        $versionedCache->method('bump')->willReturn(Result::success());
-        $registry = self::createStub(ConnectionRegistry::class);
-        $registry->method('getConnections')->willReturnCallback(fn(): array => $this->mediaServerConnections);
-
-        return new LibraryMediaServersMigration(
-            new ConfigJsonStore(new ConfigDocumentLoader(), new ConfigNormalizer(), $versionedCache, $resultHandler),
-            new ConfigDocumentLoader(),
-            $config,
-            $registry,
-            $mainDatabase,
-            new SqliteRunnerFactory(),
-            $versionedCache,
-            self::createStub(LibraryProjection::class),
-            self::createStub(LoggerInterface::class),
-            $resultHandler,
-        );
     }
 
     /**

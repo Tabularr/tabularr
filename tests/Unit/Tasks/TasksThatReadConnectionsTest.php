@@ -40,7 +40,6 @@ final class TasksThatReadConnectionsTest extends TestCase
         \App\Tasks\User\Manage\SplitMultiEpisodeFile::class => self::FOLLOWS_A_FOLDER,
         \App\Tasks\User\Metadata\WritePlexmatchFiles::class => self::FOLLOWS_A_FOLDER,
         \App\Tasks\System\BackUpDatabaseSystemTask::class => 'a backup restores nothing, and the walk passes through the settings restore, which a restore task runs',
-        \App\Tasks\System\ChangeMediaLocationSystemTask::class => 'it rewrites stored paths and library settings, and a media server is read by the sync it starts',
         \App\Tasks\System\PurgeScannedDataSystemTask::class => 'it deletes stored rows, and a media server is read by the sync it starts',
     ];
 

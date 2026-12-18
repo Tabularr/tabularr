@@ -292,7 +292,6 @@ final class SqliteFileSwapSafetyTest extends TestCase
         }
         $source = SqliteFileSwap::pendingPath($this->live);
         self::assertTrue(\rename($this->incoming, $source));
-        self::assertTrue(ParkedCompanions::config($this->live, '{}'));
         self::assertTrue(ParkedCompanions::report($this->live, '{}'));
 
         return $source;
@@ -323,13 +322,11 @@ final class SqliteFileSwapSafetyTest extends TestCase
         $this->assertSnapshotsInert();
     }
 
-    /** Verifies that refused swaps do not promote config or report files. */
+    /** Verifies that refused swaps do not promote the report. */
     private function assertSnapshotsInert(): void
     {
-        self::assertFileDoesNotExist(SqliteFileSwap::applicableConfigPath($this->live));
         self::assertFileDoesNotExist(SqliteFileSwap::applicableReportPath($this->live));
         if (is_file(SqliteFileSwap::pendingPath($this->live))) {
-            self::assertFileExists(SqliteFileSwap::pendingConfigPath($this->live));
             self::assertFileExists(SqliteFileSwap::pendingReportPath($this->live));
         }
     }

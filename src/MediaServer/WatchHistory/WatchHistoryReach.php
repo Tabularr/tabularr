@@ -24,7 +24,7 @@ final class WatchHistoryReach
         private readonly ConnectionRegistry $connections,
     ) {}
 
-    /** @return list<Connection> every enabled media server that can be asked, in the order of config.json */
+    /** @return list<Connection> every enabled media server that can be asked, in their stored order */
     public function usable(): array
     {
         return array_values(array_filter(

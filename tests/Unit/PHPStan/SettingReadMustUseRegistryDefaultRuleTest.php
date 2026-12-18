@@ -72,9 +72,9 @@ final class SettingReadMustUseRegistryDefaultRuleTest extends RuleTestCase
                     19,
                 ],
                 [
-                    "Config::getStringSetting('config_sync.last_synced_at', …) restates the default for a registered setting. "
+                    "Config::getStringSetting('config_sync.path_choices_hash', …) restates the default for a registered setting. "
                     . 'Read it through Config::settingString() (no inline default), or — for a fresher-than-hydration '
-                    . "read — a direct repo read with SettingsRegistry::default*('config_sync.last_synced_at') as the fallback.",
+                    . "read — a direct repo read with SettingsRegistry::default*('config_sync.path_choices_hash') as the fallback.",
                     31,
                 ],
                 [

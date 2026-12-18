@@ -154,6 +154,8 @@ final class TrackRemovalTasksTest extends TestCase
         // Every track kept is the original, which the dialog and Apply refuse for a removal.
         self::assertTrue($outcome->report->adjustment[\App\Tasks\Execution\ItemsAdjustment::KEEPING_ALL_IS_ORIGINAL] ?? null);
         self::assertContains('Kept as you chose', array_map(static fn($detail): string => $detail->label, $outcome->report->details));
+        // Keep Tracks names each track by MediaInfo's format, and lists the formats so a page names them as the media table does.
+        self::assertNotSame([], $outcome->report->adjustment[\App\Tasks\Execution\ItemsAdjustment::FORMATS] ?? []);
     }
 
     /**

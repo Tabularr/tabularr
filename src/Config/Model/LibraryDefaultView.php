@@ -6,7 +6,7 @@ namespace App\Config\Model;
 
 /**
  * The view the Media page switches to when a person picks a library, the Default View of the
- * Add Library and Edit Library dialogs. config.json stores it as the library's `default_view`.
+ * Add Library and Edit Library dialogs. The store keeps it as the library's `default_view`.
  *
  * Last Used names no view, so the page shows the person's own view. Each other case is a view
  * of the Media page, the keys of `App\MediaTable\Presets\MediaControlRegistry::VIEWS`, which a
@@ -52,7 +52,7 @@ enum LibraryDefaultView: string
         };
     }
 
-    /** The value config.json holds, where a missing or unknown one reads as Last Used. */
+    /** The value the store holds, where a missing or unknown one reads as Last Used. */
     public static function fromConfig(mixed $value): self
     {
         return is_string($value) ? self::tryFrom(strtolower(trim($value))) ?? self::LastUsed : self::LastUsed;

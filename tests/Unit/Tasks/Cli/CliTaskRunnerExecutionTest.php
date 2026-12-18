@@ -13,7 +13,6 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\Extensions\ExtensionGroupService;
 use App\Library\Libraries\LibraryRepository;
-use App\Library\Services\LibraryConfigSyncService;
 use App\Library\Services\WorkFolderService;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureSettings;
@@ -287,7 +286,6 @@ final class CliTaskRunnerExecutionTest extends TestCase
             $sanitizer,
             new LibraryPathGuard(self::createStub(LibraryRepository::class), $logger, $handler),
             $folders,
-            self::createConfiguredStub(LibraryConfigSyncService::class, ['syncFromConfigIfNeeded' => \App\Core\Models\Result::noOp('in sync')]),
             DetachedLoggerFactory::create(self::createStub(Config::class), $options),
             new TaskToolPreflight(ToolAvailabilityFactory::configured()),
             new TaskConnectionPreflight(StubConnectionRegistry::allScanProviders()->providers()),

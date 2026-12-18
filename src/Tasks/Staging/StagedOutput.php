@@ -77,6 +77,12 @@ final readonly class StagedOutput
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
 
+    /** The same row with `$report` in place of its report, such as the report a page names the formats of. */
+    public function withReport(?FileReport $report): self
+    {
+        return clone($this, ['report' => $report]);
+    }
+
     /** Whether Accept installs a new version over the original rather than new files beside it. */
     public function replaces(): bool
     {

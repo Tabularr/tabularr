@@ -57,12 +57,30 @@ All notable changes to this project are documented here. The format follows
   connection reaches Tabularr only through a sync, so if you changed tags in a connection since it
   last synced, run Get Latest from Plex, Jellyfin, or Emby for a media server, and then Sync Title
   Tags, before you update.
+- **Settings — config.json no longer holds your libraries and connections.** Tabularr keeps them in
+  its database, and the first start after the update moves them out of config.json by itself, so
+  config.json keeps only the settings of this machine, such as the database folder. After every
+  change of a library or a connection, Tabularr writes a copy of them to
+  `libraries-and-connections.json` in the data folder, which a new database reads when you start a
+  new one or lose the old one. A change you make by hand to either file changes nothing, so make
+  every change on the Settings → Libraries and Settings → Connections pages. If moving them would
+  have taken more files out of the Media table than the bulk deletion guard allows, Tabularr keeps
+  the libraries it had, saves config.json as it was in `config.before-one-store.json`, and says so on
+  the Settings → Status page.
 - **Connections — Unlinking a connection tag and deleting a rule leave the titles their tags.**
   Before the update, unlinking took off the tags the link had brought in, and deleting an Auto
   Tagging rule took off the tags it had given. Now the titles keep them, so remove the tag from
   the titles when you want it gone.
 
 ### Added
+
+- **Tasks — Undo takes back Move Episodes into Season Folders, Set Languages of Undetermined Subtitle
+  Files, Rename Subtitle Files, Rename from MediaInfo, and Replace Special Characters in Filenames.**
+  A run of each offers Undo on its row of the Tasks page and in its task monitor. Undo Move puts each
+  episode and its subtitles back in its series folder and removes a season folder it leaves empty
+  only when the run made that folder, and Undo Rename gives each file its previous name back. Each
+  asks Plex, Jellyfin, and Emby for a library scan of the title, never a metadata refresh, when the
+  run asked them.
 
 - **Processing — Split Multi-Episode Files can put a cut nothing confirms at a nearly black screen
   or a scene change during a silence.** With the new advanced option Search for Weaker Signs on, a
@@ -466,6 +484,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Settings — Your libraries and connections are kept in one place, the database.** A change on
+  the Settings → Libraries or Settings → Connections page is saved at once and stays saved, and a
+  start no longer reads config.json to bring them up to date, which took several seconds whenever
+  config.json had changed. Held Libraries on the Settings → Status page and the list of connections
+  missing from config.json on the Settings → Connections page are gone, because a library or a
+  connection now leaves only when you remove it. A restore brings back the libraries and the
+  connections of the backup, and each connection keeps the changes you allow it today.
+- **UI — A preset or rule you add from Templates takes each later fix of its template while you leave
+  it as it is.** A column, filter, or style preset added from the Templates tab, each starter preset,
+  an Edit Tracks preset added from its Templates, and an Auto Tagging rule added from Starter Rules or
+  saved unchanged from Start From now take the template's new form when an update ships one. Each one
+  takes the template's new name too while it still has the template's name and no other preset of its
+  kind, or no other rule, has the new one, and a rule keeps its On switch and its tags. A preset or
+  rule you change in any way, its name or its description included, keeps what you saved from then
+  on, even when you set it back by hand, and so does a duplicate of a preset, so an Edit Tracks preset
+  you renamed no longer takes the fixes of its template. The update finds the copies you saved before
+  it that still match a form their template had, and those follow too.
 - **Tasks — A task writes a small file on a nearly full disk, and the message about free space
   gives sizes you can read.** Tabularr keeps 256 MB free beside each output a task writes, but an
   output whose estimate is under a hundredth of that, about 2.6 MB, such as the SRT file of
@@ -886,6 +921,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A track's format reads the same on every page.** Staged Files, its Choose New Tracks and
+  Keep Tracks dialogs, the Changes panel, a skip that names the main track's format, and the run's
+  log name a format as the media table and the task monitor do, such as TrueHD where MediaInfo says
+  MLP FBA, while the setting that turns those names on is on.
+- **Tasks — A run's Started line on the Events page says what it was started on.** It names a library, a title
+  folder, a folder, or a file with its count, as "Started 'Find Low Bitrate for Resolution' on 1
+  library.", where it called every target of a task a file. A command-line run on files names the
+  files.
+
 - **Tasks — A run records the NFO files it moves to the trash with a video as it ends.** When Move
   to Trash or Delete Title moved a video together with its NFO files, the run left the NFO files for
   Record Trash Moves, and the Tasks page then said the run "ended before it recorded" them, although
@@ -905,6 +949,13 @@ All notable changes to this project are documented here. The format follows
   seconds started the part up to ten seconds into the next episode. It now reads the keyframes near
   each cut and starts the part on the one nearest the cut, before or after it. A cut you set with
   Adjust Cuts is sent as you set it.
+- **Tasks — Two scans started at the same moment queue one Library Scan.** When two launches of a
+  scan, such as a schedule and a folder change, found no waiting Library Scan at the same moment, each
+  queued one, and both ran. The second launch now joins the scan the first one queued.
+- **Library — While the schedule of Get Recent Changes from Managers and Servers is off, its closing
+  line says that the next Library Scan reads a connection it could not use.** When a connection answers
+  with something Tabularr cannot use, the closing line said that the next run asks it again, though no
+  run comes while the schedule is off. It now says that the next Library Scan reads it again.
 - **Tasks — Rebuild Track Size Metadata takes an MKV whose copied statistics tags name
   mkvpropedit.** FFmpeg, HandBrake, Tdarr, and Unmanic keep the tags of the file they encode, and
   when mkvpropedit wrote those tags the file looked as if its sizes were its own. Such an MKV, one
@@ -1057,6 +1108,11 @@ All notable changes to this project are documented here. The format follows
   at a time now keeps the run's list in a temporary file and holds a few thousand files at a time,
   with the same results, rows, and counts. A run stopped while it is still finding files now keeps
   no file rows, and its Task Monitor says it was canceled while it was finding files.
+- **Tasks — Renames, Write NFO Files, and the .plexmatch tasks keep a few thousand files at a time.**
+  Rename from Template, Rename from MediaInfo, Rename Files in Media Manager, Move Episodes into
+  Season Folders, Remove Release Leftover Files, Write NFO Files, Write .plexmatch Files, and Remove
+  .plexmatch Files now keep the run's list in a temporary file, as the Find tasks do, with the same
+  files in the same order, and Write NFO Files still asks each connection once a run.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could

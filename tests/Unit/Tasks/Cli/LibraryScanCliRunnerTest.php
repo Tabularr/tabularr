@@ -412,7 +412,7 @@ final class LibraryScanCliRunnerTest extends TestCase
         });
         $logger = self::createStub(LoggerInterface::class);
         $handler = new ResultHandler($logger);
-        $lifecycle = new TaskJobLifecycle($repository, $publisher, $handler, $logger, $registry, new TaskRunEventRecorder($recorder, self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class)), $this->live);
+        $lifecycle = new TaskJobLifecycle($repository, $publisher, $handler, $logger, $registry, new TaskRunEventRecorder($recorder, self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class)), $this->live);
 
         $scan = $this->createMock(LibraryScanRunner::class);
         $scanCall = $scan->expects($this->once())->method('run')->with(self::equalTo(ScanGates::scanAndUpdate()));
@@ -461,12 +461,6 @@ final class LibraryScanCliRunnerTest extends TestCase
 
         $scanProgress = self::buildScanProgressReporterFactory(\Tests\Support\StubConnectionRegistry::allScanProviders()->providers(), $logger);
 
-        // Every run syncs config.json first, as the web boot does, so a data root the web
-        // never booted has its libraries before the scan reads them.
-        $sync = $this->createMock(\App\Library\Services\LibraryConfigSyncService::class);
-        $sync->expects(self::once())->method('syncFromConfigIfNeeded')
-            ->willReturn(\App\Core\Models\Result::success('synced'));
-
         return new LibraryScanCliRunner(
             $options,
             $scan,
@@ -480,7 +474,6 @@ final class LibraryScanCliRunnerTest extends TestCase
             $logs,
             new TaskRegistry(),
             $notifier,
-            $sync,
             new \App\Tasks\Execution\WorkerMemoryLimit($logger, $this->machineWith16Gigabytes()),
             new \App\Core\Database\Changes\SharedCountRefresher(new \Tests\Support\Database\KeptSharedCounts(), [new class (function (): void {
                 $this->recounted['shared'] = count($this->finished);

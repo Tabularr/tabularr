@@ -7,8 +7,6 @@ namespace Tests\Unit\Web\Services;
 use App\Backup\RestoreOutcome;
 use App\Backup\RestoreReportService;
 use App\Core\Utils\ByteFormatter;
-use App\Web\Presenters\HeldLibrariesPanel;
-use App\Web\Services\HeldLibrariesAnswers;
 use App\Web\Services\RestoreReportDialog;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
@@ -24,12 +22,12 @@ final class RestoreReportDialogTest extends TestCase
         $renderer = $this->createMock(ViewRenderer::class);
         $renderer->expects($this->never())->method('render');
 
-        $dialog = new RestoreReportDialog($reports, new ByteFormatter(), self::createStub(HeldLibrariesAnswers::class), $renderer);
+        $dialog = new RestoreReportDialog($reports, new ByteFormatter(), $renderer);
 
         self::assertSame('', $dialog->html());
     }
 
-    /** A waiting report is drawn with the database size in words and the held removal as it is now. */
+    /** A waiting report is drawn with the database size in words. */
     public function testAWaitingReportIsDrawnWithItsDetails(): void
     {
         $outcome = RestoreOutcome::fromArray(['backup_id' => 7]);
@@ -38,8 +36,6 @@ final class RestoreReportDialogTest extends TestCase
             'outcome' => $outcome, 'counts' => ['Media files' => 23], 'databasePath' => 'temporary/live.db',
             'databaseBytes' => 2048, 'schemaVersion' => 89,
         ]);
-        $held = self::createStub(HeldLibrariesAnswers::class);
-        $held->method('panel')->willReturn($panel = new HeldLibrariesPanel(null, 'It could not be read.'));
         $seen = [];
         $renderer = self::createStub(ViewRenderer::class);
         $renderer->method('render')->willReturnCallback(static function (string $template, array $data) use (&$seen): string {
@@ -48,11 +44,11 @@ final class RestoreReportDialogTest extends TestCase
             return '<dialog>restored</dialog>';
         });
 
-        $html = (new RestoreReportDialog($reports, new ByteFormatter(), $held, $renderer))->html();
+        $html = (new RestoreReportDialog($reports, new ByteFormatter(), $renderer))->html();
 
         self::assertSame([['partials/restore-report-modal.php', [
             'outcome' => $outcome, 'counts' => ['Media files' => 23], 'databasePath' => 'temporary/live.db',
-            'databaseSize' => '2.00 KB', 'schemaVersion' => 89, 'heldPanel' => $panel,
+            'databaseSize' => '2.00 KB', 'schemaVersion' => 89,
         ]], '<dialog>restored</dialog>'], [$seen, $html]);
     }
 }

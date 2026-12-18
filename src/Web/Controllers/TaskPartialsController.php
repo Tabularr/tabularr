@@ -25,6 +25,7 @@ use App\Library\References\ReferenceDirectory;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Execution\DryRunFoundFiles;
 use App\Tasks\Execution\FoundFilesOffer;
 use App\Tasks\Execution\History\BlockedFileCounts;
@@ -73,7 +74,6 @@ use App\Web\Presenters\ActiveNowCards;
 use App\Web\Presenters\FoundFilesChoice;
 use App\Web\Presenters\QueuedRunWaits;
 use App\Web\Presenters\RenumberedNote;
-use App\Web\Presenters\ReportFormatNames;
 use App\Web\Presenters\ScanSources;
 use App\Web\Presenters\TaskDashboardRowPresenter;
 use App\Web\Presenters\TaskFileCard;
@@ -1082,6 +1082,7 @@ class TaskPartialsController
             'undoCount'        => $jobActions->undoRenameCount($id),
             'undoPruned'       => $jobActions->undoRenamePruned($id),
             'undoDetail'       => $jobActions->undoRenameDetail($id),
+            'undoMoves'        => $jobActions->undoMoves($id),
             'renumbered'       => self::renumberedNote($this->seriesRenames($id, $job->taskKey ?? '')),
             'undoLocks'        => $jobActions->undoLocks($id),
             'staysOpen'        => $definition?->getClassName() === LockMetadataInPlex::class ? LockMetadataInPlex::STAYS_OPEN : '',
@@ -1238,6 +1239,7 @@ class TaskPartialsController
             'undoCount'     => $jobActions->undoRenameCount($id),
             'undoPruned'    => $jobActions->undoRenamePruned($id),
             'undoDetail'    => $jobActions->undoRenameDetail($id),
+            'undoMoves'     => $jobActions->undoMoves($id),
             'seriesGroups'  => self::seriesGroups($renames),
             'renumbered'    => self::renumberedNote($renames),
             'undoLocks'     => $jobActions->undoLocks($id),

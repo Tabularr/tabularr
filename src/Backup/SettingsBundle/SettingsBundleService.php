@@ -6,7 +6,6 @@ namespace App\Backup\SettingsBundle;
 
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
-use App\Config\Migration\LibraryMediaServersMigration;
 use App\Config\SettingsRegistry;
 use App\Config\SettingsStoreReader;
 use App\Core\Database\Migration\PresetShapes;
@@ -410,10 +409,8 @@ class SettingsBundleService
      *    one onto an installation that has not run that work skips the work permanently, on
      *    data that still needs it. This is the one entry here that can corrupt the
      *    receiving installation rather than clutter it.
-     *  - The config and database sync ledger, `config_sync.*`. `config_json_hash` and
-     *    `config_json_mtime` describe the source machine's config.json, and on the target
-     *    they are compared against a different file to decide whether a sync is due. See
-     *    {@see \App\Library\Services\LibraryConfigSyncService::syncFromConfigIfNeeded()}.
+     *  - The ledger of the library saves, `config_sync.*`, which describes the source
+     *    installation's library paths, so on the target it would skip work its own paths owe.
      *  - Run history, `system.history_pruner_last_run`, and the two dead pre-`ui_presets`
      *    table blobs `ui.column_presets` and `ui.filter_presets`, which no code reads and
      *    which carry a second, stale copy of every preset with the source installation's
@@ -427,12 +424,6 @@ class SettingsBundleService
      *    skips the run it does.
      *  - `episode_orders.fetch_owed_retry_at`, when that run asks again the series that had no
      *    answer. Carried to another installation, that one waits for a run it does not owe.
-     *  - `track_presets.template_copies_version`, how far this installation upgraded its
-     *    unchanged copies of the track templates. Carried to another, that one skips the
-     *    upgrade of copies it has not upgraded.
-     *  - `title_tags.starter_copies_version`, how far this installation upgraded its
-     *    unchanged copies of the starter Auto Tagging rules. Carried to another, that one skips
-     *    the upgrade of copies it has not upgraded.
      *  - `app.install_id`, the name the NFO files of this installation carry. Carried to
      *    another, both take the other's files for their own.
      *  - `setup.saved_steps`, the Setup steps saved on this installation. Carried to another,
@@ -452,15 +443,13 @@ class SettingsBundleService
         'media_table.starter_presets_pending',
         'setup.saved_steps',
         'system.history_pruner_last_run',
-        'title_tags.starter_copies_version',
-        'track_presets.template_copies_version',
         'ui.column_presets',
         'ui.filter_presets',
     ];
 
     /**
-     * The library-selection keys, which hold `libraries` row ids. That table is rebuilt
-     * from config.json on the receiving machine and renumbers, so a carried id selects
+     * The library-selection keys, which hold `libraries` row ids. The receiving machine numbers
+     * its own rows, so a carried id selects
      * some other library; the control's own default (`__all__`) is the safe landing.
      *
      * Derived from {@see MediaControlRegistry} rather than written out, because it owns
@@ -549,7 +538,6 @@ class SettingsBundleService
         private readonly ResultHandler              $resultHandler,
         private readonly LoggerInterface            $logger,
         private readonly AutomaticScheduleInterval $automaticInterval,
-        private readonly LibraryMediaServersMigration $libraryMediaServersMigration,
         private readonly TriggerRepository          $triggerRepository,
         private readonly TaskRegistry               $taskRegistry,
         private readonly NotificationTargetBundleSection $notificationTargets,
@@ -902,26 +890,13 @@ class SettingsBundleService
      */
     private function applyGroups(array $payload, int $version, array $wanted, bool $isSealed, array &$summary, string &$group, ImportSwitchedOff $switchedOff, ?\Closure $importerRefusal, bool $overPlainHttp): Result
     {
-        // config.json comes first, because libraries and connections are what the
+        // The settings group comes first, because libraries and connections are what the
         // database-backed groups below are configured against, and a library row has to
         // exist before a setting that names one means anything.
         if (isset($wanted[self::GROUP_CONFIG]) && is_array($payload[self::GROUP_CONFIG] ?? null)) {
             $group = self::GROUP_CONFIG;
             /** @var array<string, mixed> $configSection */
             $configSection = $payload[self::GROUP_CONFIG];
-            // An import restarts nothing, so the boot migration never sees a bundle from
-            // before `media_servers`. Its paths are migrated here, before the library save
-            // writes the key on every path. The bundle's connections are named too, because
-            // the import adds them before the libraries.
-            if (is_array($configSection['libraries'] ?? null)) {
-                $bundleConnections = is_array($configSection['connections'] ?? null) ? $configSection['connections'] : [];
-                $migrated = $this->libraryMediaServersMigration->migrateBundleLibraries($configSection['libraries'], $bundleConnections)
-                    ->log($this->resultHandler, __METHOD__);
-                if ($migrated->isFailure()) {
-                    return $migrated;
-                }
-                $configSection['libraries'] = $migrated->getValue();
-            }
             $config = $this->configBundleSection->import($configSection, $summary['skipped'], $summary['config'])
                 ->log($this->resultHandler, __METHOD__);
             if ($config->isFailure()) {

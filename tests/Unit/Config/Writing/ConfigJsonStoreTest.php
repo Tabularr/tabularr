@@ -138,8 +138,30 @@ final class ConfigJsonStoreTest extends TestCase
         $this->assertSame(7878, $value['connections']['radarr_main']->port);
 
         $written = $this->readWritten();
-        $this->assertSame(ConfigJsonStore::SCHEMA_VERSION, $written['schema_version']);
+        $this->assertSame(1, $written['schema_version'], 'A document that still holds the libraries and the connections keeps its version until a start moves them into the database.');
         $this->assertArrayHasKey('radarr_main', (array) $written['connections']);
+    }
+
+    /**
+     * A config.json at schema 5 keeps only the machine's wiring, so a write drops libraries or
+     * connections added to it by hand, which the database holds instead.
+     */
+    public function testAWriteAtSchemaFiveKeepsNoLibrariesAndNoConnections(): void
+    {
+        $this->writeConfig([
+            'schema_version' => ConfigJsonStore::SCHEMA_VERSION,
+            'global_config'  => ['trash_dir' => '/trash'],
+            'connections'    => ['radarr_main' => ['type' => 'radarr', 'address' => 'localhost']],
+            'libraries'      => [['id' => 'movies', 'name' => 'Movies', 'paths' => []]],
+        ]);
+
+        $result = $this->store->mutate($this->configPath, static fn(array $doc): array => $doc);
+
+        $this->assertTrue($result->isSuccess(), $result->getMessage());
+        $written = $this->readWritten();
+        $this->assertSame(5, $written['schema_version']);
+        $this->assertArrayNotHasKey('connections', $written);
+        $this->assertArrayNotHasKey('libraries', $written);
     }
 
     public function testMutateStripsLegacyKeysAndServarrs(): void

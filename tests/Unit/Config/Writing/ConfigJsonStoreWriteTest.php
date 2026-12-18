@@ -33,13 +33,11 @@ final class ConfigJsonStoreWriteTest extends TestCase
     {
         require dirname(__DIR__, 3) . '/Support/Config/ConfigWriteFaults.php';
         $this->configPath = $this->createTemporaryDirectory('config-write') . '/config.json';
-        $this->original = '{"global_config":{"trash_dir":"/old"},"connections":[],"libraries":[]}';
+        $this->original = '{"global_config":{"trash_dir":"/old"},"schema_version":' . ConfigJsonStore::SCHEMA_VERSION . '}';
         file_put_contents($this->configPath, $this->original);
         ConfigWriteFaults::$configPath = $this->configPath;
         $this->replacement = (string) json_encode([
             'global_config'  => ['trash_dir' => '/café'],
-            'connections'    => [],
-            'libraries'      => [],
             'schema_version' => ConfigJsonStore::SCHEMA_VERSION,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
     }

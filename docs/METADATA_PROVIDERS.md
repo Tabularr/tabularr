@@ -883,7 +883,7 @@ fills it after the page is read, so it sorts and filters nothing.
 | 3 | The media manager's order, because Sonarr names the files on disk in it | `media_manager` |
 | 4 | The order a media server sets for the show itself, `mediaserver_titles.episode_order`, from the item that wins the title among those that did not match another work | `media_server` |
 | 5 | The active group of the `episode_groups` of the series' [NFO file](NFO_FILES.md#as-a-metadata-source), while its folder reads them: `AIRED`, `DVD`, `ABSOLUTE`, or a named `ALTERNATE` | `nfo_file` |
-| 6 | The library path's `episode_order` in config.json, `aired`, `dvd`, or `absolute`, which the path dialog's Metadata sets | `library` |
+| 6 | The library path's stored `episode_order`, `aired`, `dvd`, or `absolute`, which the path dialog's Metadata sets | `library` |
 | 7 | Aired | `default` |
 
 A step from step 2 on does not answer when the provider's stored order it names has the series'

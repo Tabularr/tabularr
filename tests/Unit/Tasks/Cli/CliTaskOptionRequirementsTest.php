@@ -9,7 +9,6 @@ use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\ResultHandler;
-use App\Library\Services\LibraryConfigSyncService;
 use App\Library\Services\WorkFolderService;
 use App\Realtime\Mercure\MercureSettings;
 use App\Tasks\Cli\BatchTaskCliExecutor;
@@ -75,7 +74,6 @@ final class CliTaskOptionRequirementsTest extends TestCase
             new LaunchOptionSanitizer($logger),
             LibraryPathGuardFactory::withRoots(['/media/Movies']),
             $folders,
-            self::createConfiguredStub(LibraryConfigSyncService::class, ['syncFromConfigIfNeeded' => \App\Core\Models\Result::noOp('in sync')]),
             DetachedLoggerFactory::create($config, $options),
             new TaskToolPreflight(ToolAvailabilityFactory::configured()),
             new TaskConnectionPreflight(StubConnectionRegistry::allScanProviders()->providers()),

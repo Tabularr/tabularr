@@ -42,8 +42,30 @@ final class RenameMoveList
     /** The key of what the app's `.plexmatch` said of files the move gave other numbers, as `season:number` by path. */
     public const string LINES_KEY = 'plexmatch';
 
-    /** The classes of the tasks that record their moves here, which a Rename Files plan undoes. */
-    public const array TASK_CLASSES = [\App\Tasks\User\Manage\RenameFiles::class, RenameFromTemplate::class, RenameToEpisodeOrder::class];
+    /**
+     * The list of the folders a run made for its moves, kept apart from the moves, so an undo that
+     * leaves a folder empty removes it only when the run made it.
+     */
+    public const string MADE_FOLDERS_KEY = 'made_folders';
+
+    /**
+     * The classes of the tasks whose moves are recorded here, which a Rename Files plan undoes. The
+     * rename tasks write their own moves, and the batch writes the moves of every task that takes
+     * {@see \App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface}.
+     */
+    public const array TASK_CLASSES = [
+        \App\Tasks\User\Manage\RenameFiles::class,
+        RenameFromTemplate::class,
+        RenameToEpisodeOrder::class,
+        RenameFromMediaInfo::class,
+        StripSpecialCharacters::class,
+        \App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders::class,
+        \App\Tasks\User\Subtitles\RenameSubtitles::class,
+        \App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleFiles::class,
+    ];
+
+    /** The tasks of {@see TASK_CLASSES} whose moves change a file's folder and keep its name, whose Undo moves files back rather than renaming them. */
+    public const array MOVING_TASK_CLASSES = [\App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders::class];
 
     /**
      * Records one move in the current job before it is made, when the run has a job, and says
@@ -136,6 +158,38 @@ final class RenameMoveList
         }
 
         return $folders;
+    }
+
+    /**
+     * Records the folders a run made for a move, when the run has a job, so its undo removes each
+     * one it leaves empty, and leaves every other folder.
+     *
+     * @param list<string> $folders the folders {@see \App\Core\Files\FileTransfer::createDirectory()} made, parents first
+     */
+    public static function recordMadeFolders(?TaskResultRecorder $recorder, array $folders): void
+    {
+        foreach ($folders as $folder) {
+            $recorder?->appendToGroupList(self::GROUP_KEY, self::MADE_FOLDERS_KEY, ['path' => $folder]);
+        }
+    }
+
+    /**
+     * The folders a run made in a group's decoded values, or null when the run wrote none down, as a
+     * run that made none or a run of a task that keeps no such list.
+     *
+     * @param array<string, mixed> $groupValues
+     * @return list<string>|null
+     */
+    public static function madeFoldersFromGroupValues(array $groupValues): ?array
+    {
+        if (!is_array($groupValues[self::MADE_FOLDERS_KEY] ?? null)) {
+            return null;
+        }
+
+        return array_values(array_filter(
+            array_map(static fn(mixed $item): string => is_array($item) ? Cast::toString($item['path'] ?? '') : '', $groupValues[self::MADE_FOLDERS_KEY]),
+            static fn(string $folder): bool => $folder !== '',
+        ));
     }
 
     /** Records a sidecar move that followed the video now at `$videoPath`, when the run has a job. */

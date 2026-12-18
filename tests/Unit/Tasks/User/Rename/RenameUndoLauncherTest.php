@@ -17,6 +17,7 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Plans\RenamePlan;
 use App\Tasks\Results\TaskResultRepository;
+use App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\RenameFiles;
 use App\Tasks\User\Rename\RenameMoveList;
@@ -269,6 +270,71 @@ final class RenameUndoLauncherTest extends TestCase
             ['media_file_id' => 4, 'path' => '/tv/Show/Season 01/S01E13.mkv', 'new_name' => 'S02E01.mkv', 'sidecars' => [['path' => '/tv/Show/Season 01/S01E13.srt', 'new_name' => 'S02E01.srt']], 'new_folder' => '/tv/Show/Season 02'],
         ], $plan['entries'] ?? null);
         self::assertTrue(RenamePlan::fromArray($plan)->isSuccess());
+    }
+
+    /**
+     * The undo of Move Episodes into Season Folders moves each episode back to its series folder with
+     * its sidecars, takes the run's choice to ask the connections to rescan from its options, and
+     * names the folders the run made, which alone it removes when it leaves them empty.
+     */
+    public function testTheUndoOfAMoveIntoSeasonFoldersMovesEpisodesBackAndNamesTheFoldersTheRunMade(): void
+    {
+        $moves = [
+            RenameMoveList::LIST_KEY => [
+                ['old_path' => '/tv/Show/Show S01E06.mkv', 'new_path' => '/tv/Show/Season 01/Show S01E06.mkv'],
+                ['old_path' => '/tv/Show/Show S01E06.en.srt', 'new_path' => '/tv/Show/Season 01/Show S01E06.en.srt', 'sidecar_of' => '/tv/Show/Season 01/Show S01E06.mkv'],
+                ['old_path' => '/tv/Show/Show S02E01.mkv', 'new_path' => '/tv/Show/Season 02/Show S02E01.mkv'],
+            ],
+            RenameMoveList::MADE_FOLDERS_KEY => [['path' => '/tv/Show/Season 02']],
+        ];
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 4]));
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray([]);
+        });
+        $job = $this->job(['task_key' => TaskKeys::of(MoveEpisodesIntoSeasonFolders::class), 'options_json' => json_encode(['ask_connections_to_rescan' => true])]);
+
+        self::assertTrue($this->launcher($job, $moves, $files, $handler)->launch(9)->isSuccess());
+
+        $plan = Cast::toStringKeyedArray($launched['plan'] ?? null);
+        self::assertTrue($plan['ask_connections_to_rescan'] ?? null);
+        self::assertSame(['/tv/Show/Season 02'], $plan[RenameMoveList::MADE_FOLDERS_KEY] ?? null);
+        self::assertSame([
+            ['media_file_id' => 4, 'path' => '/tv/Show/Season 02/Show S02E01.mkv', 'new_name' => 'Show S02E01.mkv', 'new_folder' => '/tv/Show'],
+            ['media_file_id' => 4, 'path' => '/tv/Show/Season 01/Show S01E06.mkv', 'new_name' => 'Show S01E06.mkv', 'sidecars' => [['path' => '/tv/Show/Season 01/Show S01E06.en.srt', 'new_name' => 'Show S01E06.en.srt']], 'new_folder' => '/tv/Show'],
+        ], $plan['entries'] ?? null);
+        $parsed = RenamePlan::fromArray($plan);
+        self::assertTrue($parsed->isSuccess(), $parsed->getMessage());
+        $parsedPlan = $parsed->getValue();
+        self::assertInstanceOf(RenamePlan::class, $parsedPlan);
+        self::assertSame(['/tv/Show/Season 02'], $parsedPlan->madeFolders);
+    }
+
+    /** A run that made no folder names none, so its undo leaves every folder, which a run of a rename task does not say. */
+    public function testAnUndoOfARunThatMadeNoFolderLeavesEveryFolder(): void
+    {
+        $moves = [RenameMoveList::LIST_KEY => [['old_path' => '/tv/Show/Show S01E06.mkv', 'new_path' => '/tv/Show/Season 01/Show S01E06.mkv']]];
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 4]));
+        $plans = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$plans): Result {
+            $plans[] = Cast::toStringKeyedArray($launch['plan'] ?? null);
+
+            return Result::successWithArray([]);
+        });
+
+        $moved = $this->launcher($this->job(['task_key' => TaskKeys::of(MoveEpisodesIntoSeasonFolders::class)]), $moves, $files, $handler)->launch(9);
+        $renamed = $this->launcher($this->job(), [RenameMoveList::LIST_KEY => [['old_path' => '/tv/a.mkv', 'new_path' => '/tv/b.mkv']]], $files, $handler)->launch(9);
+
+        self::assertSame([true, true], [$moved->isSuccess(), $renamed->isSuccess()]);
+
+        self::assertSame([], $plans[0][RenameMoveList::MADE_FOLDERS_KEY] ?? null);
+        self::assertArrayNotHasKey(RenameMoveList::MADE_FOLDERS_KEY, $plans[1]);
     }
 
     /** A run that was killed wrote the rename down and did not make it. */

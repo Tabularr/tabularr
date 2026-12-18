@@ -848,7 +848,7 @@ class MediaFileRemovalRepository
      * Being orphaned is defined by subtraction, because a row is orphaned when no configured
      * library path claims it. An empty `library_paths` therefore does not mean every file is
      * orphaned, it means the question has no answer, and the config mishaps that empty the table,
-     * such as a config.json that does not know this database or a first boot against an existing
+     * such as an import that does not know this database or a first boot against an existing
      * library, are the ones that must not be handed the whole library as a confirmable delete. A
      * read that fails is not permission either, so the failure travels to the caller rather than
      * a false.
