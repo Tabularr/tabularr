@@ -107,7 +107,7 @@ When a firewall turns other computers away from Tabularr's port, the report says
 
 ## Add the media tools
 
-FFmpeg, MediaInfo, and MKVToolNix do the work on your files, and `inotify-tools` lets Tabularr watch folders. MediaInfo, MKVToolNix, and `inotify-tools` come from openSUSE's own repositories, and usually arrive with the package. FFmpeg comes from Packman, a repository you add once. The install report gives the commands for whatever is missing, in order, above the lines that say where to open Tabularr:
+FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, `bzip2` unpacks the speech language model, and Tesseract reads picture subtitles as text. MediaInfo, MKVToolNix, `inotify-tools`, `bzip2`, and Tesseract come from openSUSE's own repositories, and usually arrive with the package. FFmpeg comes from Packman, a repository you add once. The install report gives the commands for whatever is missing, in order, above the lines that say where to open Tabularr:
 
 <!-- tabs -->
 <!-- tab Leap -->
@@ -115,7 +115,7 @@ FFmpeg, MediaInfo, and MKVToolNix do the work on your files, and `inotify-tools`
 ```console title="Leap"
 $ sudo zypper addrepo --refresh --priority 90 'https://ftp.gwdg.de/pub/linux/misc/packman/suse/openSUSE_Leap_$releasever/' packman
 $ sudo zypper install --from packman --allow-vendor-change ffmpeg
-$ sudo zypper install mediainfo mkvtoolnix inotify-tools
+$ sudo zypper install mediainfo mkvtoolnix inotify-tools bzip2 tesseract-ocr
 ```
 
 Keep the single quotes around the address. `zypper` puts your Leap version in place of `$releasever` itself.
@@ -125,7 +125,7 @@ Keep the single quotes around the address. `zypper` puts your Leap version in pl
 ```console title="Tumbleweed"
 $ sudo zypper addrepo --refresh --priority 90 'https://ftp.gwdg.de/pub/linux/misc/packman/suse/openSUSE_Tumbleweed/' packman
 $ sudo zypper install --from packman --allow-vendor-change ffmpeg
-$ sudo zypper install mediainfo mkvtoolnix inotify-tools
+$ sudo zypper install mediainfo mkvtoolnix inotify-tools bzip2 tesseract-ocr
 ```
 
 <!-- /tabs -->
@@ -141,7 +141,7 @@ The first command that reads Packman shows its signing key and asks whether to t
 > [!CAUTION]
 > **Use FFmpeg from Packman.** openSUSE's own `ffmpeg` is built without codecs Tabularr needs.
 
-Check that each tool answers with `ffmpeg -version`, `mediainfo --version`, and `mkvmerge --version`. Tabularr starts, scans, and shows your library without them, and a feature that needs a missing tool says which one. Later, {page:Settings.Status} warns about each missing tool, and {page:Settings.Tools} shows the commands for this system.
+Check that each tool answers with `ffmpeg -version`, `mediainfo --version`, `mkvmerge --version`, and `tesseract --version`. Tabularr starts, scans, and shows your library without them, and a feature that needs a missing tool says which one. Later, {page:Settings.Status} warns about each missing tool, and {page:Settings.Tools} shows the commands for this system.
 
 ## Let it read your library folders
 

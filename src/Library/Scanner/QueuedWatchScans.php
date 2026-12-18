@@ -7,19 +7,19 @@ namespace App\Library\Scanner;
 use App\Core\Models\Result;
 
 /**
- * The folders that queued watch scans hold, which a running library scan walks and then takes.
+ * The folders that waiting plain scans owe, which a running library scan walks and then takes.
  *
- * The read changes no job, and the take runs once the walk has returned, so a folder the scan
- * could not open, a cancel and a crash all leave the watch scan queued with its folders. The
+ * The read changes no folder, and the take runs once the walk has returned, so a folder the scan
+ * could not open, a cancel, and a crash all leave the folder owed to its waiting scan. The
  * interface lives beside the scanner and the task engine implements it, so `App\Library` does
  * not depend on `App\Tasks`. See {@see ScanChangeAbsorber}.
  */
 interface QueuedWatchScans
 {
     /**
-     * The folders inside `$roots` that queued watch scans hold, or every folder when `$roots`
-     * is empty. No job changes. The time of the read is kept for the running scan `$byJobId`,
-     * so the task list shows as taken in only the jobs its take will end.
+     * The folders inside `$roots` that waiting plain scans owe, or every folder when `$roots` is
+     * empty. No folder changes. The number of the last write the read saw is kept on the running
+     * scan `$byJobId`, so the task list shows as taken in only the scans its take will end.
      *
      * @param list<string> $roots
      * @return Result<QueuedWatchFolders>
@@ -27,9 +27,9 @@ interface QueuedWatchScans
     public function foldersWithin(array $roots, int $byJobId): Result;
 
     /**
-     * Takes every folder inside one of `$walked` out of each queued watch scan unchanged since
-     * `$read`. A job left with none ends, its line naming `$byJobId`. A job the watcher changed
-     * meanwhile keeps every folder, because its change may postdate the walk.
+     * Ends every folder of `$read` inside one of `$walked` that no write touched since the read. A
+     * waiting scan left with none ends, its line naming `$byJobId`. A folder asked for again
+     * meanwhile stays owed, because the change may have come after the walk passed it.
      *
      * @param list<string> $walked
      * @return Result<int> The number of jobs that ended.

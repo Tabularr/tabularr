@@ -108,8 +108,10 @@ path is empty, into `OVERFLOW|`.
    its only `target_paths` entry, `scan_gates` set to `scan`, and `trigger_source` set to
    `watch`. A folder a running task is writing waits until the task ends. A folder whose
    watched root does not answer `PathAnswerPoller` waits until it answers, and the poller is
-   never asked about the folder itself. A folder joins a watch scan that is still queued
-   rather than queueing a second one. A folder of a library whose first scan has not started
+   never asked about the folder itself. A folder is added to a waiting scan of the same kind
+   rather than queueing a second one, as a row of the main database's table `scan_owed_folders`,
+   which [TASK_ENGINE.md "One waiting scan of each kind"](TASK_ENGINE.md#one-waiting-scan-of-each-kind)
+   describes. A folder of a library whose first scan has not started
    is dropped before either, so it queues nothing and joins nothing, as
    [LIBRARY_SCAN_CONTRACT.md "First scan"](LIBRARY_SCAN_CONTRACT.md#first-scan) describes.
 6. The scan also names the files the folder's lines named, the latest
@@ -124,9 +126,9 @@ file its lines named that kept them, through `FileChangeClassifier::classify()`'
 `$eventNamed`, and a hash that differs from the row's makes the file a new version, as a file
 of another size is. A row with no edge hash is filled as before, because nothing tells it apart.
 
-The job holds the files in its `watched_files` option. A launch that joins a waiting watch scan
-adds its files to the job's, and a running scan that takes a watch scan in takes its files with
-its folders. An overflow or a storm names no file, so its root scan reads no edge hash. A plain
+The job holds the files in its `watched_files` option. A launch that adds its folder to a waiting
+scan adds its files to the job's, and a running scan that takes a waiting scan's folders takes its
+files with them. An overflow or a storm names no file, so its root scan reads no edge hash. A plain
 or a targeted scan reads none either, as rsync and most scanners do, and
 `ScanConvergencePropertyTest` replaces files this way in its watch mode alone.
 
@@ -143,16 +145,16 @@ twice.
 
 ### A running scan takes the queued folders
 
-A watch scan queued behind a running Library Scan waits for it, and a first scan of a large
-library runs for most of a day. So a running scan that does what a plain scan does takes the
-queued watch scans' folders inside its own scope at the end of its media info pass, and walks
-them in its own process. A watch scan left with no folder ends completed, its line naming the
-running job, and one with a folder outside that scope keeps only that folder and runs after.
-A scan [Get Recent Changes from Managers and Servers](../site/content/manual/system-tasks/get-recent-changes-from-managers-and-servers.md) queued,
-under `trigger_source` `recent-changes`, is taken in the same way, and a watch scan joins it
-while it is queued. One that carries the IDs a media server's change gave its folders is not taken
-in, because the running scan has read its feeds already, and it runs after, fetching the titles by
-those IDs. A manual scan and a watch scan of every library are left as they are. The look after a watch
+A scan waiting behind a running Library Scan waits for it, and a first scan of a large library
+runs for most of a day. So a running scan that does what a plain scan does reads the folders the
+waiting plain scan owes inside its own scope at the end of its media info pass, walks them in its
+own process, and then ends the rows of `scan_owed_folders` it walked. A waiting scan left with no
+folder ends completed, its line naming the running job, and one with a folder outside that scope
+keeps only that folder and runs after. The folders the watcher, [Get Recent Changes from Managers and Servers](../site/content/manual/system-tasks/get-recent-changes-from-managers-and-servers.md),
+and the triggers ask for wait in that one scan, so the running scan takes them all the same way.
+A scan that carries the IDs a media server's change gave its folders is not taken in, because the
+running scan has read its feeds already, and it runs after, fetching the titles by those IDs. A
+person's scan and a scan of every library are left as they are. The look after a watch
 scan still comes for a folder the running scan took, because the duty arms it when it
 enqueues. [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) "A full scan takes in the
 folders that changed while it ran" covers the walk.
@@ -223,7 +225,7 @@ because a call on a share that stops answering would hold the runner, and schedu
   under 0.1 s, and a presence check that lands then called it a permissions problem.
 - A path that comes back, because it exists again, the app can read it again, it answers
   again, or another filesystem is mounted on it, queues one watch scan of itself through
-  `WatchDuty::scanWhatCameBack()`, folded into a queued watch scan like any other. A change made
+  `WatchDuty::scanWhatCameBack()`, added to the waiting scan like any other folder. A change made
   while it was away raised no line, so nothing else would scan it before the schedule.
 - A path the app cannot read is left out with one warning, and added back when it can. On a
   Mac, a share or a protected folder that macOS has not allowed Tabularr to read gets the

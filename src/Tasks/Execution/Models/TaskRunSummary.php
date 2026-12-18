@@ -117,6 +117,8 @@ final readonly class TaskRunSummary implements TaskOutcome
          * was. Such a run stops before its first file and fails with this reason as its sentence.
          */
         public string $listNotWritten = '',
+        /** The checked files whose output waits in Staged Files for a person, which the task monitor lists under Staged. */
+        public int $staged = 0,
     ) {}
 
     /**
@@ -140,6 +142,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             'skipped'        => $units->of(TaskMonitorTab::Skipped) + $units->of(TaskMonitorTab::Deferred) + $units->pending(),
             'deferred'       => $units->of(TaskMonitorTab::Deferred),
             'changed'        => $this->changed > 0 ? $changed : 0,
+            'staged'         => $units->of(TaskMonitorTab::Staged),
             'wouldChange'    => $this->changed === 0 && $this->wouldChange > 0 ? $changed : 0,
             'matched'        => $this->changed === 0 && $this->wouldChange === 0 && $this->matched > 0 ? $changed : 0,
             'blockedSkipped' => 0,
@@ -249,6 +252,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             units: $state->getUnitTally(),
             reportUnit: $state->getReportUnit(),
             listNotWritten: $state->getListNotWritten(),
+            staged: $state->getTotalStaged(),
         );
     }
 
@@ -612,11 +616,14 @@ final readonly class TaskRunSummary implements TaskOutcome
         if ($this->changed > 0) {
             $parts[] = CountFormatter::format($this->changed) . ' changed';
         }
+        if ($this->staged > 0) {
+            $parts[] = CountFormatter::format($this->staged) . ' staged';
+        }
         if ($this->wouldChange > 0) {
             $parts[] = CountFormatter::format($this->wouldChange) . ' would change';
         }
         if ($this->matched > 0) {
-            $parts[] = CountFormatter::format($this->matched) . ' matches';
+            $parts[] = CountFormatter::withNoun($this->matched, 'match', 'matches');
         }
         if ($this->plainlySkipped() > 0) {
             $reasons = $this->skipReasons();
@@ -645,6 +652,9 @@ final readonly class TaskRunSummary implements TaskOutcome
         }
         if ($this->changed > 0) {
             $clauses[] = [$this->changed, 'changed'];
+        }
+        if ($this->staged > 0) {
+            $clauses[] = [$this->staged, 'staged'];
         }
         if ($this->wouldChange > 0) {
             $clauses[] = [$this->wouldChange, 'would change'];
@@ -724,6 +734,9 @@ final readonly class TaskRunSummary implements TaskOutcome
         $clauses = [];
         if ($this->changed > 0) {
             $clauses[] = CountFormatter::format($this->changed) . ' changed';
+        }
+        if ($this->staged > 0) {
+            $clauses[] = CountFormatter::format($this->staged) . ' staged';
         }
         if ($this->wouldChange > 0) {
             $clauses[] = CountFormatter::format($this->wouldChange) . ' would change';

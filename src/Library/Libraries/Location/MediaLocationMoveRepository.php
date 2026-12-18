@@ -17,6 +17,8 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Files\LibraryOfPathSql;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
 
 /**
  * The database half of a {@see MediaLocationMove}: what it would touch, what stands in its
@@ -417,9 +419,26 @@ class MediaLocationMoveRepository
      * of `$runningJobId`'s own task keep theirs, because a second move queued behind this one
      * names the location it was asked to move.
      *
+     * Every caller is a run of Tabularr: a task that renamed a title folder, a task that follows a
+     * folder Sonarr or Radarr moved, or a move of a media location. So each title folder it moves
+     * names that run on its Title History row, `$runningJobId` when it is given and the run of this
+     * process otherwise, and the row says Tabularr with no run outside one.
+     *
      * @return Result<array<string, int>>
      */
     public function rewrite(MediaLocationMove $move, ?int $runningJobId = null): Result
+    {
+        $cause = $runningJobId !== null && $runningJobId > 0 ? TitleChangeCause::task($runningJobId) : TitleChangeCause::tabularr();
+
+        return TitleHistory::recordOn($this->runner, $cause, fn(): Result => $this->rewriteAll($move, $runningJobId));
+    }
+
+    /**
+     * The rewrite {@see rewrite()} names its run on.
+     *
+     * @return Result<array<string, int>>
+     */
+    private function rewriteAll(MediaLocationMove $move, ?int $runningJobId): Result
     {
         foreach (self::RUNTIME_UNIQUE_CACHES as [$table, $column]) {
             $cleared = $this->deleteUnder($table, $column, $move->newPrefix);
@@ -465,6 +484,17 @@ class MediaLocationMoveRepository
             return $queued;
         }
         $counts['jobs.queued'] = $queued->getValue();
+
+        // The folders waiting scans owe and the title folders the owed work names move as the
+        // queued jobs' targets do. A row that would name a folder the same waiting scan or reason
+        // owes already replaces it, because both ask for the same folder.
+        foreach ([['scan_owed_folders', 'folder'], ['scan_owed_work_items', 'subject_path']] as [$table, $column]) {
+            $owed = $this->rewriteColumn($table, $column, $move, 'OR REPLACE');
+            if ($owed->isFailure()) {
+                return $owed;
+            }
+            $counts[$table . '.' . $column] = $owed->getValue();
+        }
 
         $probes = $this->deleteUnder('runtime.directory_write_probes', 'path', $move->oldPrefix);
         if ($probes->isFailure()) {
@@ -583,15 +613,19 @@ class MediaLocationMoveRepository
 
     /**
      * Rewrites one path column, the prefix itself and then the range under it, as two
-     * statements so each one seeks the column's index.
+     * statements so each one seeks the column's index. `$onConflict` is `OR REPLACE` for a column
+     * a unique key holds, where a moved row takes the place of the row it would duplicate.
      *
+     * @param ''|'OR REPLACE' $onConflict
      * @return Result<int>
      */
-    private function rewriteColumn(string $table, string $column, MediaLocationMove $move): Result
+    private function rewriteColumn(string $table, string $column, MediaLocationMove $move, string $onConflict = ''): Result
     {
         $name = SqlIdentifier::quote($column);
+        $update = $onConflict === 'OR REPLACE' ? 'UPDATE OR REPLACE ' : 'UPDATE ';
         $exact = $this->runner->execute(
-            'UPDATE ' . SqlIdentifier::quote($table) . ' SET ' . $name . ' = :new WHERE ' . $name . ' = :old',
+            /* sql-identifier: the table and column are quoted names, the conflict clause one literal */
+            $update . SqlIdentifier::quote($table) . ' SET ' . $name . ' = :new WHERE ' . $name . ' = :old',
             [':new' => [$move->newPrefix, SQLITE3_TEXT], ':old' => [$move->oldPrefix, SQLITE3_TEXT]],
             'rewriteColumn exact ' . $table,
             LogCategory::forClass(self::class),
@@ -602,7 +636,8 @@ class MediaLocationMoveRepository
 
         [$lo, $hi] = PathNormalizer::prefixRange($move->oldPrefix);
         $range = $this->runner->execute(
-            'UPDATE ' . SqlIdentifier::quote($table) . ' SET ' . $name . ' = :new || substr(' . $name . ', :tail)'
+            /* sql-identifier: the table and column are quoted names, the conflict clause one literal */
+            $update . SqlIdentifier::quote($table) . ' SET ' . $name . ' = :new || substr(' . $name . ', :tail)'
             . ' WHERE ' . $name . ' >= :lo AND ' . $name . ' < :hi',
             [
                 ':new'  => [$move->newPrefix, SQLITE3_TEXT],

@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Scanner;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Schema\RuntimeSchema;
+use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Extensions\FileTypeService;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Scanner\ScanOwedTitleReadRepository;
 use App\Library\Scanner\ScanOwedTitleReads;
-use App\Library\Scanner\ScanOwedTitleTake;
 use App\Library\Scanner\ScanState;
 use App\Library\ValueObjects\ScanScope;
 use PHPUnit\Framework\TestCase;
@@ -33,8 +33,7 @@ final class ScanOwedTitleReadsTest extends TestCase
     protected function setUp(): void
     {
         $this->db = new SqliteConnection(':memory:');
-        $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
-        foreach (RuntimeSchema::scanOwedTitleReadStatements() as $statement) {
+        foreach (CurrentSchema::owedWorkStatements() as $statement) {
             $this->db->exec($statement);
         }
         $this->db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title_path TEXT NOT NULL)');
@@ -43,7 +42,7 @@ final class ScanOwedTitleReadsTest extends TestCase
         $database->method('getDb')->willReturn($this->db);
         $logger = self::createStub(LoggerInterface::class);
         $this->owed = new ScanOwedTitleReads(
-            new ScanOwedTitleReadRepository($database, $logger, new SqliteRunnerFactory()),
+            new ScanOwedTitleReadRepository($database, $logger, new SqliteRunnerFactory(), new OwedWorkLedger($database, $logger, new SqliteRunnerFactory())),
             new ResultHandler($logger),
             $logger,
         );
@@ -81,14 +80,14 @@ final class ScanOwedTitleReadsTest extends TestCase
 
     public function testATitleOwedAgainWhileAScanRanIsKeptForTheNext(): void
     {
-        $this->db->exec("INSERT INTO runtime.scan_owed_title_reads VALUES ('/m/Music/3OH!3/NEED', 'audio', '2026-12-01 10:00:00'), ('/m/Music/Flume/Palaces', 'audio', '2026-12-01 10:00:00')");
-        $take = new ScanOwedTitleTake(['/m/Music/3OH!3/NEED', '/m/Music/Flume/Palaces'], '2026-12-01 11:00:00');
-        $this->db->exec("UPDATE runtime.scan_owed_title_reads SET owed_at = '2026-12-01 11:00:01' WHERE title_path = '/m/Music/Flume/Palaces'");
+        $this->owed->owe([1, 2], FileTypeService::CATEGORY_AUDIO);
+        $take = $this->owed->takeInto(new ScanState(), new ScanScope(coversEveryLibrary: true));
+        $this->owed->owe([2], FileTypeService::CATEGORY_AUDIO);
 
         $this->owed->settle($take);
 
         self::assertSame(1, $this->rows());
-        self::assertSame('/m/Music/Flume/Palaces', $this->db->querySingle('SELECT title_path FROM runtime.scan_owed_title_reads'));
+        self::assertSame('/m/Music/Flume/Palaces', $this->db->querySingle('SELECT subject_path FROM scan_owed_work_items'));
     }
 
     public function testATitleOwedForFilesOfTwoCategoriesIsReadByEverySource(): void
@@ -112,6 +111,6 @@ final class ScanOwedTitleReadsTest extends TestCase
 
     private function rows(): int
     {
-        return RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM runtime.scan_owed_title_reads'));
+        return RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM scan_owed_work_items'));
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Services;
 
 use App\Config\Model\MediaKind;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -324,18 +325,23 @@ class LiveFileRegistrar
      * Returns the database identity row for $filePath, registering it when it is not tracked
      * yet. $titlePath is the authoritative title directory, which the caller derives through
      * TitlePathResolver. An empty $titlePath means the file is outside every library, and it is
-     * refused before anything is read or written. A title that moved to $titlePath with its folder
+     * refused before anything is read or written, as a file in the output temp folder is, because
+     * such a file is a task's output that waits in Staged Files, which no scan reads. A title that moved to $titlePath with its folder
      * follows first, through {@see MovedTitleClaims::follow()}.
      *
      * $onInserted receives the new id after the commit and is not called for a tracked file.
      *
      * @param (\Closure(int): void)|null $onInserted
-     * @return array<string, mixed>|null null on a fatal DB error or an empty title path
+     * @return array<string, mixed>|null null on a fatal DB error, an empty title path, or a file in the output temp folder
      */
     public function register(string $filePath, string $titlePath, ?\Closure $onInserted = null): ?array
     {
         if ($titlePath === '') {
             $this->logger->notice('Not registered, outside every library: ' . LogText::path($filePath), LogCategory::forClass(self::class));
+            return null;
+        }
+        if (TempDirectoryNames::isInsideOutputTemp($filePath)) {
+            $this->logger->verbose('Not registered, an output that waits in Staged Files: ' . LogText::path($filePath), LogCategory::forClass(self::class));
             return null;
         }
 

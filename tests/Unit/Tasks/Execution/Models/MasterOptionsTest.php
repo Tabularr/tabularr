@@ -8,6 +8,7 @@ use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Tasks\Execution\Models\MasterOptions;
+use App\Tasks\Execution\TaskOptionHistory;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -162,7 +163,7 @@ final class MasterOptionsTest extends TestCase
         foreach ($expected as $key => $value) {
             self::assertSame($value, $resolved[$key], $key);
         }
-        self::assertSame(MasterOptions::SCHEMA, MasterOptions::schemaFor([]));
+        self::assertSame(TaskOptionHistory::shown(MasterOptions::SCHEMA), MasterOptions::schemaFor([]), 'The panel reads the schema without what each option was before.');
         $visible = MasterOptions::schemaFor(['dry_run']);
         self::assertTrue(array_is_list($visible));
         self::assertNotContains('dry_run', array_column($visible, 'key'));

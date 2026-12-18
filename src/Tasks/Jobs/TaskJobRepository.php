@@ -36,6 +36,7 @@ use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\SavedTaskOptions;
 use App\Tasks\Execution\TaskRegistry;
 
 /**
@@ -56,8 +57,18 @@ class TaskJobRepository
      */
     public const string OPTIONS_COLUMN = "CASE WHEN json_valid(options_json) THEN json_remove(options_json, '$." . TaskJob::WATCHED_FILES_OPTION . "') ELSE options_json END AS options_json";
 
-    /** Every stored column used to build a TaskJob, with the options as {@see OPTIONS_COLUMN} reads them. */
-    public const string JOB_COLUMNS = 'id, task_key, status, percent, target_paths_json, trigger_source, origin, writer_handover, not_before, target_summary, latest_log_line, error_message, scope_file_count, result_total, result_evaluated, result_failed, result_skipped, result_deferred, result_changed, result_matched, result_would_change, ' . self::OPTIONS_COLUMN . ', plan_json, result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, cancel_requested_at, canceled_at, queued_at, started_at, finished_at, created_at, updated_at, deadline_clock, deadline_reason, reviewed_at, review_source, retry_of_job_id, current_media_file_id, real_run_of_job_id, report_unit, unit_counts_json';
+    /**
+     * The job's target paths, which for a queued scan whose folders wait in `scan_owed_folders` are
+     * those folders, in the order they were asked for. Such a job holds none of its own until its
+     * worker takes them, see {@see ScanFoldersOwedRepository::takeForRun()}, and every reader of a
+     * job sees what it will scan.
+     */
+    public const string TARGET_PATHS_COLUMN = "CASE WHEN target_paths_json = '[]' AND EXISTS (SELECT 1 FROM scan_owed_folders o WHERE o.job_id = jobs.id)"
+        . ' THEN (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_owed_folders o WHERE o.job_id = jobs.id ORDER BY o.id))'
+        . ' ELSE target_paths_json END AS target_paths_json';
+
+    /** Every stored column used to build a TaskJob, with the target paths as {@see TARGET_PATHS_COLUMN} and the options as {@see OPTIONS_COLUMN} read them. */
+    public const string JOB_COLUMNS = 'id, task_key, status, percent, ' . self::TARGET_PATHS_COLUMN . ', trigger_source, origin, writer_handover, not_before, target_summary, latest_log_line, error_message, scope_file_count, result_total, result_evaluated, result_failed, result_skipped, result_deferred, result_changed, result_matched, result_would_change, ' . self::OPTIONS_COLUMN . ', plan_json, result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, cancel_requested_at, canceled_at, queued_at, started_at, finished_at, created_at, updated_at, deadline_clock, deadline_reason, reviewed_at, review_source, retry_of_job_id, current_media_file_id, real_run_of_job_id, report_unit, unit_counts_json, options_version';
 
     /**
      * @param float $cutoff A reading of the steady clock the deadlines are stored on.
@@ -77,7 +88,7 @@ class TaskJobRepository
         }
         $decodedRows = [];
         foreach ($rows->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -104,7 +115,7 @@ class TaskJobRepository
         }
         $decodedRows = [];
         foreach ($rows->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -664,7 +675,7 @@ class TaskJobRepository
         if ($row['preset_names_json'] === null) {
             return Result::invalidJsonFailure('Could not encode task preset names.');
         }
-        $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+        $decoded = $this->readJob($row, __METHOD__);
 
         return $decoded->isFailure() ? $decoded : Result::successWithObject($decoded->getValue()->withPresetUids($uids));
     }
@@ -679,7 +690,7 @@ class TaskJobRepository
     public function presetSnapshotOptions(int $jobId): Result
     {
         $result = $this->sqliteStatementRunner->fetchOne(
-            'SELECT options_json FROM job_preset_snapshots WHERE job_id = :job_id AND position = 0',
+            'SELECT options_json, task_key FROM job_preset_snapshots WHERE job_id = :job_id AND position = 0',
             [':job_id' => [$jobId, SQLITE3_INTEGER]],
             'presetSnapshotOptions',
             LogCategory::forClass(self::class),
@@ -694,7 +705,7 @@ class TaskJobRepository
             $this->logger->warning(StoredJsonProblem::row('job_preset_snapshots', 'options_json', $jobId . ':position=0', $jsonError ?? 'Expected an array or object.', 'no options'), LogCategory::forClass(self::class));
             $options = [];
         }
-        $options = Cast::toStringKeyedArray($options);
+        $options = SavedTaskOptions::asRan($this->taskRegistry->get(RowCast::string($row['task_key'] ?? null)), Cast::toStringKeyedArray($options));
 
         /** @var Result<array<string, mixed>> $success */
         $success = Result::successWithArray($options, 'Preset snapshot options loaded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -1469,7 +1480,7 @@ class TaskJobRepository
         }
         $jobs = [];
         foreach ($fetched->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -1506,7 +1517,7 @@ class TaskJobRepository
         }
         $runs = [];
         foreach ($fetched->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -2150,7 +2161,7 @@ class TaskJobRepository
 
         $jobs = [];
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -2190,7 +2201,7 @@ class TaskJobRepository
             }
             $rows = $fetched->getValue();
             foreach ($rows as $row) {
-                $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+                $decoded = $this->readJob($row, __METHOD__);
                 if ($decoded->isFailure()) {
                     return $decoded;
                 }
@@ -2377,5 +2388,23 @@ class TaskJobRepository
         /** @var Result<list<int>> $result */
         $result = Result::successWithArray($ids, 'Alerted failure IDs loaded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         return $result;
+    }
+
+    /**
+     * The run a row holds, with its options read as this version names them. See
+     * {@see SavedTaskOptions::job()}.
+     *
+     * @param array<string, mixed> $row
+     * @return Result<TaskJob>
+     */
+    private function readJob(array $row, string $context): Result
+    {
+        $decoded = TaskJob::fromRow($row)->log($this->resultHandler, $context);
+        if ($decoded->isFailure()) {
+            return $decoded;
+        }
+
+        /** @var Result<TaskJob> */
+        return Result::successWithObject(SavedTaskOptions::job($decoded->getValue(), $this->taskRegistry), 'Run read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

@@ -75,5 +75,5 @@ It only ranks what is already stored. A value no source has needs {task:df67aee3
 With Tabularr's default order of sources, a run that changes no title ends with this line.
 
 ```text title="Closing line"
-Every title took its details again in the order of Metadata Priority. No changes needed.
+The details were taken again in the order of Metadata Priority. No changes needed.
 ```

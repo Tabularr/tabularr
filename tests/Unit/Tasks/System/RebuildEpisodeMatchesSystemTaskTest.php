@@ -22,6 +22,7 @@ use App\Tasks\System\ChangedRowsAnnouncer;
 use App\Tasks\System\RebuildEpisodeMatchesSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -151,6 +152,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
         $this->cancel = true;
 
         $stopped = $this->execute(new EpisodeMapBuilder($this->repository()), 1);
+        SystemTaskLines::assertLeavesTheCountToTheBar($stopped);
 
         self::assertTrue($stopped->isNoOp());
         self::assertSame('Rebuild Episode Matches was stopped after 0 of 3 series: 0 series were matched again, and no match changed.', end($this->lines));
@@ -209,6 +211,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
     private function runTask(EpisodeMapBuilder $builder, int $perStep = 10): SystemTaskOutcome
     {
         $ran = $this->execute($builder, $perStep);
+        SystemTaskLines::assertLeavesTheCountToTheBar($ran);
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         $outcome = $ran->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
@@ -245,7 +248,10 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
             $perStep,
         );
 
-        return $task->execute(new TaskExecutionContext(7, TaskKeys::of(RebuildEpisodeMatchesSystemTask::class), [], [], null), $reporter);
+        $checked = $task->execute(new TaskExecutionContext(7, TaskKeys::of(RebuildEpisodeMatchesSystemTask::class), [], [], null), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($checked);
+
+        return $checked;
     }
 
     /** @return array<int, list<array{entry: int, state: string, provider: string}>> Each series' matches. */

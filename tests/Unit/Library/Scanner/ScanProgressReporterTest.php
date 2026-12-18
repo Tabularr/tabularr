@@ -199,6 +199,34 @@ final class ScanProgressReporterTest extends TestCase
         self::assertStringContainsString('(still working, 1 minute)', $second);
     }
 
+    /**
+     * The walk's count of the files it checked goes to the run's results bar, which reads it as
+     * "2,550 of 3,181 checked", so the line beside the bar leaves the count out, as every system
+     * task's line does.
+     */
+    public function testTheWalkHandsItsCountToTheBarAndLeavesItOutOfTheLine(): void
+    {
+        $reporter = $this->reporter(ScanGates::scan());
+        $reporter->beginPhase(ScanPhase::reconcile(), 3181);
+        $reporter->advance(2550, 3181);
+
+        self::assertSame('Scanning files, step 1 of 11', $this->listener->lastMessage());
+        self::assertEquals(new ProgressCount('', 2550, 3181, 'files'), $this->listener->lastCount());
+
+        $reporter->advance(2600, 3181, 'comparing against the database');
+        self::assertSame('Scanning files, comparing against the database, step 1 of 11', $this->listener->lastMessage());
+
+        $reporter->advance(3181, 3181);
+        $reporter->endPhase();
+        self::assertSame('Scanning files done, step 1 of 11', $this->listener->lastMessage());
+        self::assertEquals(new ProgressCount('', 3181, 3181, 'files'), $this->listener->lastCount());
+
+        $reporter->beginPhase(ScanPhase::mediaInfo());
+        $reporter->advance(5, 10);
+        self::assertSame('Reading MediaInfo 5 of 10 files, step 3 of 11', $this->listener->lastMessage());
+        self::assertNull($this->listener->lastCount(), 'Only the walk counts under the bar.');
+    }
+
     public function testEndPhaseMovesTheBarToThePhaseBoundary(): void
     {
         $plan = ScanPlan::fromGates(ScanGates::scan(), self::ALL_PROVIDERS);
@@ -210,7 +238,7 @@ final class ScanProgressReporterTest extends TestCase
 
         [, $percent, $message] = $this->listener->last();
         self::assertSame($plan->endPercentOf(ScanPhase::reconcile()), $percent);
-        self::assertSame('Scanning files done (100 files), step 1 of 11', $message);
+        self::assertSame('Scanning files done, step 1 of 11', $message);
     }
 
     /**

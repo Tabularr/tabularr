@@ -125,6 +125,12 @@ final class ConnectionsNotRead
         return count($this->failed) + count($this->leftOut);
     }
 
+    /** How many accounts of servers that answered the run could not read. */
+    public function accountsNotRead(): int
+    {
+        return count($this->accounts);
+    }
+
     /**
      * The names of the connections the run could not read, failed first.
      *
@@ -139,6 +145,21 @@ final class ConnectionsNotRead
     public function has(string $name): bool
     {
         return isset($this->failed[$name]) || isset($this->leftOut[$name]);
+    }
+
+    /**
+     * Whether the connection by this name gave the run no answer: left out because the monitor
+     * holds it unavailable, or asked and reached nothing, rather than an answer Tabularr could not
+     * use or a failure of no known kind.
+     */
+    public function didNotAnswer(string $name): bool
+    {
+        if (isset($this->leftOut[$name])) {
+            return true;
+        }
+        $failure = $this->failed[$name]['failure'] ?? null;
+
+        return $failure !== null && !$failure->answered();
     }
 
     /** Whether the run left the connection by this name out, unasked, because the monitor holds it unavailable. */

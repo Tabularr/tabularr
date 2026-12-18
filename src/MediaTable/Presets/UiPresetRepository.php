@@ -335,39 +335,39 @@ class UiPresetRepository implements TitleTagReferenceStore
     }
 
     // -------------------------------------------------------------------------
-    // Starter presets
+    // Copies of templates
     // -------------------------------------------------------------------------
 
     /**
-     * The column, filter, and style presets that hold what they were saved with as a starter preset,
+     * The column, filter, and style presets that hold what they were saved with as a copy of a template,
      * each with its stored source.
      *
-     * @return Result<list<array{id: string, type: string, source: PresetSource}>>
+     * @return Result<list<array{id: string, type: string, name: string, source: PresetSource}>>
      */
-    public function listStarterPresets(): Result
+    public function listTemplateCopies(): Result
     {
         $rows = $this->runner->fetchAll(
-            "SELECT id, kind, source_json FROM ui_presets WHERE kind IN ('column', 'filter', 'style') AND is_system = 0 AND source_json LIKE :starter ORDER BY id",
-            [':starter' => ['%"' . StarterRecord::KEY . '"%', SQLITE3_TEXT]],
-            'listStarterPresets',
+            "SELECT id, kind, name, source_json FROM ui_presets WHERE kind IN ('column', 'filter', 'style') AND is_system = 0 AND source_json LIKE :record ORDER BY id",
+            [':record' => ['%"' . TemplateRecord::KEY . '"%', SQLITE3_TEXT]],
+            'listTemplateCopies',
             LogCategory::forClass(self::class),
         );
         if ($rows->isFailure()) {
             return $rows;
         }
-        $starters = [];
+        $copies = [];
         foreach ($rows->getValue() as $row) {
             $source = PresetSource::stored(RowCast::string($row['source_json'] ?? null));
-            if ($source?->starter !== null) {
-                $starters[] = ['id' => RowCast::string($row['id'] ?? null), 'type' => RowCast::string($row['kind'] ?? null), 'source' => $source];
+            if ($source?->templateRecord !== null) {
+                $copies[] = ['id' => RowCast::string($row['id'] ?? null), 'type' => RowCast::string($row['kind'] ?? null), 'name' => RowCast::string($row['name'] ?? null), 'source' => $source];
             }
         }
 
-        return Result::successWithArray($starters, 'Listed the starter presets.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($copies, 'Listed the copies of templates.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * {@see StarterRecord::fingerprintOf()} of a preset as it is stored.
+     * {@see TemplateRecord::fingerprintOf()} of a preset as it is stored.
      *
      * @return Result<string>
      */
@@ -377,14 +377,14 @@ class UiPresetRepository implements TitleTagReferenceStore
         if ($state->isFailure()) {
             return $state;
         }
-        ['config' => $config, 'description' => $description] = $state->getValue();
+        ['config' => $config, 'description' => $description, 'name' => $name] = $state->getValue();
 
-        return Result::successWithString(StarterRecord::fingerprintOf(Json::decodeArrayOrEmpty($config), $description), 'Read the stored preset.', LogLevel::Debug)
+        return Result::successWithString(TemplateRecord::fingerprintOf(Json::decodeArrayOrEmpty($config), $description, $name), 'Read the stored preset.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * Notes where a preset of this install came from, such as the template a starter preset was saved from.
+     * Notes where a preset of this install came from, such as the template a copy was saved from.
      *
      * @return Result<null>
      */
@@ -394,36 +394,41 @@ class UiPresetRepository implements TitleTagReferenceStore
     }
 
     /**
-     * Gives a starter preset its template's new config and description through the save an import takes,
-     * so the new config is checked as an imported one is. Its name, and whether it is hidden, stay.
+     * Gives a copy of a template its template's new config, description, and name through the save an
+     * import takes, so the new config is checked as an imported one is. Whether it is hidden stays.
      *
      * @param array<int|string, mixed> $config
      * @return Result<array<mixed>>
      */
-    public function replaceStarterPreset(string $type, string $presetId, array $config, string $description): Result
+    public function replaceTemplateCopy(string $type, string $presetId, array $config, string $description, string $name): Result
     {
-        $found = $this->runner->fetchOne(
-            'SELECT name FROM ui_presets WHERE id = :id AND kind = :type',
-            [':id' => [$this->parseNumericId($presetId) ?? 0, SQLITE3_INTEGER], ':type' => [$type, SQLITE3_TEXT]],
-            'replaceStarterPreset',
-            LogCategory::forClass(self::class),
-        );
-        if ($found->isFailure()) {
-            return $found;
-        }
-        $row = $found->getValue();
-        if ($row === null) {
-            return Result::invalidArgumentFailure('Unknown preset id: ' . $presetId, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
-        }
-        $name = RowCast::string($row['name'] ?? null);
         $notes = [];
 
         return match ($type) {
             self::TYPE_COLUMN => $this->importColumnPreset($name, $config, $presetId, $notes, $description),
             self::TYPE_FILTER => $this->importFilterPreset($name, $config, $presetId, $notes, $description),
             self::TYPE_STYLE  => $this->importStylePreset($name, $config, $presetId, $notes, $description),
-            default           => Result::invalidArgumentFailure('A ' . $type . ' preset is no starter preset.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class)),
+            default           => Result::invalidArgumentFailure('A ' . $type . ' preset is no copy of a template.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class)),
         };
+    }
+
+    /**
+     * Whether another preset of the kind has the name, so that a copy cannot take it.
+     *
+     * @return Result<bool>
+     */
+    public function isNameTakenByAnother(string $type, string $name, string $presetId): Result
+    {
+        $found = $this->runner->fetchOne(
+            'SELECT id FROM ui_presets WHERE kind = :type AND name = :name AND id != :id',
+            [':type' => [$type, SQLITE3_TEXT], ':name' => [$name, SQLITE3_TEXT], ':id' => [$this->parseNumericId($presetId) ?? 0, SQLITE3_INTEGER]],
+            'isNameTakenByAnother',
+            LogCategory::forClass(self::class),
+        );
+
+        return $found->isFailure()
+            ? $found
+            : Result::successWithBool($found->getValue() !== null, 'Looked for the name.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     // -------------------------------------------------------------------------
@@ -1140,7 +1145,7 @@ class UiPresetRepository implements TitleTagReferenceStore
             }
             $existingId = $existingIdResult->getValue();
             $presetId = $existingId > 0 ? (string) $existingId : null;
-            $before = $existingId > 0 ? $this->storedState($existingId) : Result::successWithArray(['config' => '[]', 'description' => ''], '', LogLevel::Debug);
+            $before = $existingId > 0 ? $this->storedState($existingId) : Result::successWithArray(['config' => '[]', 'description' => '', 'name' => ''], '', LogLevel::Debug);
             if ($before->isFailure()) {
                 return $before;
             }
@@ -1321,15 +1326,15 @@ class UiPresetRepository implements TitleTagReferenceStore
     }
 
     /**
-     * A stored preset's config as JSON and its description, which an import compares before and
-     * after it writes the preset, to tell whether it changed anything a person sees.
+     * A stored preset's config as JSON, its description, and its name, which an import compares before
+     * and after it writes the preset, to tell whether it changed anything a person sees.
      *
-     * @return Result<array{config: string, description: string}>
+     * @return Result<array{config: string, description: string, name: string}>
      */
     private function storedState(int $id): Result
     {
         $row = $this->runner->fetchOne(
-            'SELECT config_json, description FROM ui_presets WHERE id = :id',
+            'SELECT config_json, description, name FROM ui_presets WHERE id = :id',
             [':id' => [$id, SQLITE3_INTEGER]],
             'storedState',
             LogCategory::forClass(self::class),
@@ -1343,6 +1348,7 @@ class UiPresetRepository implements TitleTagReferenceStore
             [
                 'config' => is_array($found) ? RowCast::string($found['config_json'] ?? null) : '[]',
                 'description' => is_array($found) ? RowCast::string($found['description'] ?? null) : '',
+                'name' => is_array($found) ? RowCast::string($found['name'] ?? null) : '',
             ],
             'Read the stored preset.',
             LogLevel::Debug,
@@ -1742,8 +1748,8 @@ class UiPresetRepository implements TitleTagReferenceStore
         $insert->bindValue(':type', $type, SQLITE3_TEXT);
         $insert->bindValue(':name', $newName, SQLITE3_TEXT);
         $insert->bindValue(':config_json', $configJson, SQLITE3_TEXT);
-        // A copy is the person's own to change, so it does not follow a template as a starter preset does.
-        $insert->bindValue(':source_json', $source->source?->withStarter(null)->json() ?? '', SQLITE3_TEXT);
+        // A duplicate is the person's own to change, so it does not follow a template as the copy it was made of does.
+        $insert->bindValue(':source_json', $source->source?->withTemplateRecord(null)->json() ?? '', SQLITE3_TEXT);
         $insert->bindValue(':description', $source->description, SQLITE3_TEXT);
         $exec = $this->runner->executeWrite($insert, 'UiPresetRepository duplicatePreset');
         if ($exec === false) {

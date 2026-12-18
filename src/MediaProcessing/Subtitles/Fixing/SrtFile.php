@@ -543,24 +543,10 @@ class SrtFile
             // An English OCR slip elsewhere is a word in another language: French and
             // Italian write l' and a lone i, so these run only for English or no language.
             if ($this->englishRepairs) {
-                // I misread as a pipe, as in |'m or | think. A pipe between words of another
-                // kind, such as a name in capitals, stays.
-                $this->applyInitReplacements($line, $text, [
-                    '/(?<![\p{L}\p{N}<\/\-])\|(?=[\'’](?:ll|m|d|ve)\b|\h+\p{Ll})/u' => 'I'], FixRule::PipeForI);
-
-                // I misread as a small or capital L before a contraction, as in l'm or L'll.
-                $this->applyInitReplacements($line, $text, [
-                    '/(?<![\p{L}\p{N}<\/\-\'’])[lL](?=[\'’](?:ll|m|d|ve)\b)/u' => 'I'], FixRule::LetterLBeforeContraction);
-
-                // I misread as a small L standing alone before a word, as in l have. A capital
-                // L, as in L.A. or a name, and a unit after a number, as in 2 l, stay.
-                $this->applyInitReplacements($line, $text, [
-                    '/(?<![\p{L}\p{N}<\/\-\'’.])(?<!\d\h)l(?=\h+\p{L})/u' => 'I'], FixRule::LetterLForI);
-
-                // A lone small i, as in i think or i'm. The i of Hawai'i and of i.e. stays, and
-                // so does an i cut off by a dash, as in Nicole, i--, which may start any word.
-                $this->applyInitReplacements($line, $text, [
-                    '/(?<![\p{L}\p{N}<\/\-\'’.])i(?=[\'’](?:ll|m|d|ve)\b|(?![\p{L}\p{N}\'’\-]|\.\p{L}))/u' => 'I'], FixRule::LowercaseI);
+                $this->applyInitReplacements($line, $text, EnglishOcrPatterns::PIPE_FOR_I, FixRule::PipeForI);
+                $this->applyInitReplacements($line, $text, EnglishOcrPatterns::LETTER_L_BEFORE_CONTRACTION, FixRule::LetterLBeforeContraction);
+                $this->applyInitReplacements($line, $text, EnglishOcrPatterns::LETTER_L_FOR_I, FixRule::LetterLForI);
+                $this->applyInitReplacements($line, $text, EnglishOcrPatterns::LOWERCASE_I, FixRule::LowercaseI);
             }
 
             // fix I"m duck"s can"t I��m I''m

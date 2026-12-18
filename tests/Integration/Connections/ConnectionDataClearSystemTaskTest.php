@@ -19,6 +19,7 @@ use App\Tasks\System\ConnectionDataClearSystemTask;
 use Closure;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\ClearsConnectionData;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -241,7 +242,10 @@ final class ConnectionDataClearSystemTaskTest extends TestCase
         $context = new TaskExecutionContext(1, TaskKeys::of(ConnectionDataClearSystemTask::class), [], [], null);
         self::assertTrue($task->validate($context)->isSuccess());
 
-        return $task->execute($context, $reporter);
+        $checked = $task->execute($context, $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($checked);
+
+        return $checked;
     }
 
     /** @return list<int> the connections that still hold titles */

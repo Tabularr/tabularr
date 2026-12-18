@@ -18,6 +18,7 @@ use App\Tasks\System\FindTrashFoldersLauncher;
 use App\Tasks\System\FindTrashFoldersSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\SystemTaskLines;
 
 /**
  * Record Trash Drives records the volume of each trash copy that has none, and the first start
@@ -31,6 +32,7 @@ final class FindTrashFoldersSystemTaskTest extends TestCase
         $recorder->method('run')->willReturn(Result::successWithArray(['recorded' => 3, 'waiting' => 1]));
 
         $outcome = (new FindTrashFoldersSystemTask($recorder))->execute(self::createStub(TaskExecutionContext::class), self::createStub(TaskProgressReporter::class))->getValue();
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(FindTrashFoldersSystemTask::sentence(3, 1), $outcome->message);

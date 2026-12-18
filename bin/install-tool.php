@@ -147,7 +147,11 @@ $systemProbe = SystemToolProbe::default();
 
 if ($listOnly) {
     foreach (ToolPackage::cases() as $package) {
-        $download = $catalog->for($package);
+        // Tesseract comes from the system's own packages, so it has no pinned download to list.
+        $download = $catalog->find($package);
+        if ($download === null) {
+            continue;
+        }
         $installed = $installer->installedVersion($package);
         $emit(sprintf(
             "%-12s pinned %-8s installed %-10s %s\n",
@@ -176,7 +180,11 @@ foreach ($requested as $package) {
 $failed = 0;
 
 foreach ($unique as $package) {
-    $download = $catalog->for($package);
+    $download = $catalog->find($package);
+    if ($download === null) {
+        $emit("install-tool: Tabularr downloads no {$package->label()}; install it with this system's own packages\n", true);
+        continue;
+    }
 
     // Asked BEFORE isCurrent(), because the two answers are about different copies:
     // isCurrent() is about a managed install this app performed, this is about the

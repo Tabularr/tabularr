@@ -24392,12 +24392,13 @@ DEALINGS IN THE SOFTWARE.
 11. Media tools in the container image
 ================================================================================
 
-The container image. It installs FFmpeg, MKVToolNix and MediaInfo from Debian 13
-when it is built, so it carries them, at the version Debian has then, with the
-Debian libraries they link. Each of those packages has its copyright file at
-/usr/share/doc/<package>/copyright in the image, and the common license texts
-are in /usr/share/common-licenses. Debian publishes the source of every package
-it builds at https://sources.debian.org and https://snapshot.debian.org.
+The container image. It installs FFmpeg, MKVToolNix, MediaInfo and Tesseract
+from Debian 13 when it is built, so it carries them, at the version Debian has
+then, with the Debian libraries they link. Each of those packages has its
+copyright file at /usr/share/doc/<package>/copyright in the image, and the
+common license texts are in /usr/share/common-licenses. Debian publishes the
+source of every package it builds at https://sources.debian.org and
+https://snapshot.debian.org.
 
 --------------------------------------------------------------------------------
 FFmpeg the Debian 13 package
@@ -24442,6 +24443,21 @@ Copyright 2002-2015, MediaArea.net SARL
 License text: BSD-2-Clause, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
+Tesseract the Debian 13 package
+--------------------------------------------------------------------------------
+In Tabularr: Reads picture subtitles, such as those of a Blu-ray, as text.
+Files: /usr/bin/tesseract, with libtesseract and the Leptonica library it links
+License: Apache-2.0, with Leptonica under BSD-2-Clause
+Home page: https://github.com/tesseract-ocr/tesseract
+Source: https://sources.debian.org/src/tesseract/
+Copyright 2006-2026, Google Inc. and the Tesseract contributors
+Leptonica: Copyright 2001-2026, Leptonica, Dan Bloomberg
+
+License text: Apache-2.0, in the appendix at the end of this file.
+
+License text: BSD-2-Clause, in the appendix at the end of this file.
+
+--------------------------------------------------------------------------------
 dovi_tool 2.3.4
 --------------------------------------------------------------------------------
 In Tabularr: Converts Dolby Vision profile 7 to profile 8.1.
@@ -24465,7 +24481,9 @@ installs them, with the distribution's copyright files, and on macOS Homebrew
 does. dovi_tool and the speech language model are the exceptions: no package
 manager carries them, so Settings → Media Tools downloads them from their
 publishers on every system, the speech language model only when a person
-installs it.
+installs it. Tesseract comes from the system's packages on Linux and macOS and
+from its own installer on Windows, and Settings → Media Tools downloads its
+language models into Tabularr's data folder on every system.
 
 --------------------------------------------------------------------------------
 FFmpeg 9.1, the gyan.dev essentials build on Windows
@@ -24501,6 +24519,16 @@ License: MIT
 Home page: https://github.com/quietvoid/dovi_tool
 Source: https://github.com/quietvoid/dovi_tool/releases/tag/2.3.4
 Copyright (c) 2026 quietvoid
+
+--------------------------------------------------------------------------------
+Tesseract language models, tessdata_best 4.1.0, on every system
+--------------------------------------------------------------------------------
+In Tabularr: The models Tesseract reads picture subtitles with, English and the
+other subtitle languages, each downloaded unchanged.
+License: Apache-2.0
+Home page: https://github.com/tesseract-ocr/tessdata_best
+Source: https://github.com/tesseract-ocr/tessdata_best/tree/4.1.0
+Copyright 2016-2019, Google Inc.
 
 --------------------------------------------------------------------------------
 sherpa-onnx 2.0.4 on Windows, Linux, and macOS

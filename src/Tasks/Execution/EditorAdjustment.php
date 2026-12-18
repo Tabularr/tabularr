@@ -15,6 +15,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
@@ -111,6 +112,18 @@ class EditorAdjustment
         // A subtitle file opens in its folder, checked by its own ID, as the file menu opens it.
         if (!FileTypeService::isPrimaryMediaExtension(pathinfo($row->sourcePath, PATHINFO_EXTENSION))) {
             return Result::successWithArray(['folder' => PathNormalizer::normalize(dirname($row->sourcePath)), 'opened_ids' => [$row->mediaFileId]] + $opening, 'Read what the editor opens on.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        // New subtitle files beside the video, as Convert Embedded Picture Subtitles to SRT Files
+        // writes them, open themselves in the Edit step, where Edit Subtitles lists them as waiting.
+        $waiting = [];
+        foreach ($row->files as $file) {
+            if ($file->role === StagedFileRole::Beside) {
+                $waiting[] = 'external:' . $row->mediaFileId . ':' . $file->tempPath;
+            }
+        }
+        if ($waiting !== []) {
+            return Result::successWithArray(['video_ids' => [$row->mediaFileId], 'opened_keys' => $waiting] + $opening, 'Read what the editor opens on.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $tracks = $this->subtitleInventory->tracksOf([$row->mediaFileId])->log($this->resultHandler, __METHOD__);

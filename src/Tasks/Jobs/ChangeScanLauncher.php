@@ -29,7 +29,7 @@ use Override;
 final readonly class ChangeScanLauncher implements ChangeScanQueue
 {
     public function __construct(
-        private TaskQueueRepository $queue,
+        private ScanFoldersOwedRepository $owedFolders,
         private FirstScanHold $firstScanHold,
         private TaskHandler $taskHandler,
         private TaskRegistry $taskRegistry,
@@ -46,10 +46,10 @@ final readonly class ChangeScanLauncher implements ChangeScanQueue
     #[Override]
     public function queue(array $folders, array $feedItemIds = []): Result
     {
-        $absorbed = $this->queue->absorbPathsIntoQueuedWatchScan($folders, TaskQueueRepository::RECENT_CHANGES_TRIGGER, [], $feedItemIds)->log($this->resultHandler, __METHOD__);
+        $absorbed = $this->owedFolders->addAutomaticFolders($folders, TaskQueueRepository::RECENT_CHANGES_TRIGGER, [], $feedItemIds)->log($this->resultHandler, __METHOD__);
         if ($absorbed->isSuccess() && $absorbed->getValue() > 0) {
             $this->logger->verbose(sprintf(
-                'Added %s a connection changed to queued scan #%d.',
+                'Added %s a connection changed to waiting library scan #%d.',
                 CountFormatter::withNoun(count($folders), 'folder', 'folders'),
                 $absorbed->getValue(),
             ), LogCategory::forClass(self::class));
