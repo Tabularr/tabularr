@@ -83,6 +83,10 @@ A forced track of a few lines often holds too little text to tell its language, 
 
 The text tells a language, not a region, so a track in Brazilian Portuguese is tagged `pt`, not `pt-BR`. Set the region in *Edit Tracks* when it matters to you.
 
+### A media server reads the language at its next scan
+
+Turn on *Ask Connections to Rescan* for the run, so Plex, Jellyfin, and Emby read the new languages without waiting for their own scan.
+
 ## Examples
 
 ### A video with three undetermined tracks

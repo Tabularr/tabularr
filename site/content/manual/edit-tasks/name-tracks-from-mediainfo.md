@@ -23,7 +23,7 @@ A player shows a track's title in its menus, and falls back to the language alon
 <!-- task:summary 3294319a -->
 
 1. It reads each video's tracks from the library's media information, or from the file when the scan has none. With an audio template that names the format, a file whose *Detailed MediaInfo* is not read yet waits for it, because a fast read can give DTS for a DTS-HD Master Audio track.
-2. For each track whose kind has a template, it fills in the template. A template that leaves nothing keeps the track's title. The words of `{properties}` come from the track's flags, which the task reads from an MKV itself when MediaInfo cannot read them, as MediaInfo before version 26.05 cannot. A commentary, an audio description, or an SDH subtitle that only its old title names keeps its word in the new title, although the task sets no flag.
+2. For each track whose kind has a template, it fills in the template. A template that leaves nothing keeps the track's title. The words of `{properties}` come from the track's flags, which the task reads from an MKV itself when MediaInfo cannot read them, as MediaInfo before version 26.05 cannot. A commentary, an audio description, an SDH subtitle, or a forced track that only its old title names, such as one titled "(forced)" or "Signs", keeps its word in the new title, although the task sets no flag.
 3. With *Tracks to Title* set to *Tracks with No Title*, a track that has a title keeps it.
 4. A video whose tracks already have the titles their templates give is left with "Every track already has its title".
 5. For an MKV, it writes the new titles into the file's header with mkvpropedit, where the file stands.
@@ -82,6 +82,10 @@ A video left with a reason keeps every title as it was.
 ### A track with no language
 
 A track tagged `und` has no language name, so its title starts with the next token, such as "5.1 AAC". Set its language first with [Set Languages of Undetermined Subtitle Tracks](/manual/subtitle-tasks/set-languages-of-undetermined-subtitle-tracks) or in *Edit Tracks*.
+
+### A media server reads the titles at its next scan
+
+Turn on *Ask Connections to Rescan* for the run, so Plex, Jellyfin, and Emby read the new track titles without waiting for their own scan.
 
 ## Examples
 

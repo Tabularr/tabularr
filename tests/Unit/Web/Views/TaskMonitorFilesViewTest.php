@@ -201,6 +201,35 @@ final class TaskMonitorFilesViewTest extends TestCase
         self::assertStringNotContainsString('No files matched this task', $html);
     }
 
+    /**
+     * A task whose rows are folders names them in its empty tabs and its pager as its progress line
+     * and Run for Real buttons do, and a title task names its own unit, so no page of one run says
+     * files or titles where its count says folders or title folders.
+     */
+    public function testTheTabsAndThePagerNameTheTasksOwnRows(): void
+    {
+        $folders = $this->render(
+            $this->createJob(scopeFileCount: 5, total: 5, evaluated: 5),
+            ['result_profile' => 'mutation', 'result_words' => ['row' => 'folder', 'rows' => 'folders']],
+            paging: ['page' => 1, 'page_size' => 25, 'total' => 5, 'total_pages' => 1],
+            tabCounts: ['all' => 5, 'changed' => 0, 'unchanged' => 5, 'skipped' => 0, 'failed' => 0],
+            tab: TaskMonitorTab::Failed,
+        );
+        self::assertStringContainsString('No folders in this tab', $folders);
+        self::assertStringContainsString('This run has 5 folders in All.', strip_tags($folders));
+        self::assertStringContainsString('Folders Per Page', $folders);
+        self::assertStringNotContainsString('Files Per Page', $folders);
+
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 42, 'task_key' => 'x', 'status' => 'completed', 'report_unit' => 'title']));
+        $titleFolders = $this->render(
+            $job,
+            ['result_profile' => 'mutation', 'result_words' => ['noun' => 'title folder', 'nouns' => 'title folders']],
+            paging: ['page' => 1, 'page_size' => 25, 'total' => 2, 'total_pages' => 1],
+            extra: ['units' => [['id' => 5, 'group_label' => 'Show A', 'state' => 3, 'counts_json' => '{"unchanged":1}', 'seq' => 1]]],
+        );
+        self::assertStringContainsString('Title Folders Per Page', $titleFolders);
+    }
+
     /** A run whose no-ops were cleared says so where they would be listed, and nowhere else. */
     public function testAClearedRunNamesTheClearedFilesOnTheirTabs(): void
     {

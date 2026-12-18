@@ -29,10 +29,11 @@ An edition is another cut of the film, such as a director's cut or an extended e
 
 1. It asks the library for the video files of a film that another live video file of the same film holds too, at the same part. A film's extras, such as trailers and featurettes, are never compared. A run that names files checks those files instead.
 2. A file in a library that is not a movie library is left alone, and a film's extra is skipped.
-3. While *Compare Across Editions* is off, another file of another edition is set apart under *Other editions*. The edition comes from the file name, such as `{edition-Director's Cut}` or `Extended Edition`, from Radarr, or from a media server.
-4. It reads the picture of the file and of each other file from the library's media information, or with MediaInfo when the library has none: the resolution, such as 1080p, and the dynamic range, such as SDR or HDR10.
-5. Another file at another resolution is a version while *Compare Across Resolutions* is off, and another file in another dynamic range is a version while *Compare Across Dynamic Ranges* is off. Any other file is a duplicate.
-6. A file with a duplicate is listed as *Duplicate*, with the duplicates under *Duplicates*. A file whose other files are all other editions or versions is listed as *No duplicate*.
+3. A release's sample is never a copy of the film. A video counts as a sample by the rule {task:c68ca265} uses: its name starts or ends with the word sample, or it is in a `Sample` folder, it runs no longer than five minutes, and no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby lists it. A sample is listed under *Samples*, and a run of the sample itself says it is a release's sample.
+4. While *Compare Across Editions* is off, another file of another edition is set apart under *Other editions*. The edition comes from the file name, such as `{edition-Director's Cut}` or `Extended Edition`, from Radarr, or from a media server.
+5. It reads the picture of the file and of each other file from the library's media information, or with MediaInfo when the library has none: the resolution, such as 1080p, and the dynamic range, such as SDR or HDR10.
+6. Another file at another resolution is a version while *Compare Across Resolutions* is off, and another file in another dynamic range is a version while *Compare Across Dynamic Ranges* is off. Any other file is a duplicate.
+7. A file with a duplicate is listed as *Duplicate*, with the duplicates under *Duplicates*. A file whose other files are all other editions or versions is listed as *No duplicate*.
 
 Each file of a pair is listed, so you can choose which of the two to keep. The results add the columns *Duplicate Files* and *Picture*.
 

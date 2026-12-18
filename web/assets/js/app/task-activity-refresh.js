@@ -300,7 +300,7 @@ function showLiveBar(card, counts, whole) {
     const positive = Math.min(whole, positiveCount);
     const failed = Math.min(whole - positive, count("failed"));
     const skipped = Math.min(whole - positive - failed, count("skipped"));
-    const neutral = Math.min(whole - positive - failed - skipped, Math.max(0, count("evaluated") - positive - failed));
+    const neutral = Math.min(whole - positive - failed - skipped, Math.max(0, count("evaluated") - positive));
     const parts = {ok: positive, neutral, fail: failed, skip: skipped};
     for (const [part, n] of Object.entries(parts)) {
         const segment = /** @type {HTMLElement | null} */ (bar.querySelector(`.td-breakdown-${part}`));
