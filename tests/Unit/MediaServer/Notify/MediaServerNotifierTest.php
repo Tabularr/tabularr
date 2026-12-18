@@ -2392,6 +2392,48 @@ final class MediaServerNotifierTest extends TestCase
     }
 
     /**
+     * A file an undo moved out of a season folder that its run made, which the undo then removed,
+     * left a folder that is gone inside a title folder that stays. Jellyfin and Emby reach that
+     * folder through the title folder, the nearest folder they hold, so each is sent one library scan
+     * request of the title folder and never one of the whole library. A title folder that is gone itself is
+     * still reached through the whole library.
+     */
+    public function testJellyfinAndEmbyReachAGoneFolderInsideATitleTheyHoldThroughTheTitleFolder(): void
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('gone-season'));
+        mkdir($root . '/Show');
+        $connection = static fn(string $id): Connection => new Connection(id: $id, name: ucfirst($id), type: $id, enabled: true, address: $id, port: 1, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '', pathMappings: [['remote' => '/srv/media', 'local' => $root]], scanRequests: \App\Connections\Registry\ScanRequests::All);
+        [$notifier, , $jellyfin] = $this->notifier(
+            [$connection('jellyfin'), $connection('emby')],
+            libraryPath: new LibraryPath($root, 'series', 1, null, false, ['jellyfin', 'emby']),
+            jellyfinFolders: ['/srv/media'],
+            held: [$root . '/Show' => 'series'],
+        );
+        $told = new \ArrayObject();
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use ($told): Result {
+            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
+            $told->append([$baseUrl, array_column($updates, 'path')]);
+
+            return Result::success();
+        });
+
+        $notifier->beginRun();
+        $notifier->afterMoveOrRename([['kind' => 'file', 'oldPath' => $root . '/Show/Season 01/Show S01E17.mkv', 'newPath' => $root . '/Show/Show S01E17.mkv']], true);
+        $notifier->endRun();
+
+        self::assertSame([
+            ['http://jellyfin', ['/srv/media/Show', '/srv/media/Show']],
+            ['http://emby', ['/srv/media/Show', '/srv/media/Show']],
+        ], $told->getArrayCopy(), 'One request for each server, naming the title folder as the folder the file left and the one it reached, and no library scan of the library.');
+
+        $told->exchangeArray([]);
+        $notifier->beginRun();
+        $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => $root . '/Gone Show', 'newPath' => $root . '/Show']], true);
+        $notifier->endRun();
+        self::assertContains(['http://jellyfin', ['/srv/media']], $told->getArrayCopy(), 'A title folder that is gone is reached through the whole library.');
+    }
+
+    /**
      * A follow-up read that finds more titles than the cap waiting is a run of its own, so past 25
      * title folders Plex is sent one library scan of the section in place of the rest.
      */

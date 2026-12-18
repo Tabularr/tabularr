@@ -934,8 +934,10 @@ class MediaServerNotifier
                     continue;
                 }
                 $mapper = new PathMapper($connection->pathMappings);
-                $directory = $this->notifyClients->forType($connection->type)?->asksForTitleFolders() === true ? $titleFolder : $event['directory'];
-                $titleOf = $this->notifyClients->forType($connection->type)?->readsHeldTitles() === true ? $this->heldTitleFolderOf($event) : false;
+                $readsHeld = $this->notifyClients->forType($connection->type)?->readsHeldTitles() === true;
+                $reached = $readsHeld ? $this->reachedThroughItsTitle($event) : $event;
+                $directory = $this->notifyClients->forType($connection->type)?->asksForTitleFolders() === true ? $titleFolder : $reached['directory'];
+                $titleOf = $readsHeld ? $this->heldTitleFolderOf($reached) : false;
                 foreach ($mapper->toRemoteCandidates($directory) as $remoteDirectory) {
                     $key = $event['type']->value . "\0" . PathNormalizer::normalize($remoteDirectory);
                     $batches[$connection->id]['connection'] = $connection;
@@ -949,7 +951,7 @@ class MediaServerNotifier
                         }
                     }
                     $heldAt[$connection->id][$key] = isset($heldAt[$connection->id][$key]) && $heldAt[$connection->id][$key] !== $titleOf ? false : $titleOf;
-                    $gone[$connection->id][$key] = ($event['gone'] ?? false) && ($gone[$connection->id][$key] ?? true);
+                    $gone[$connection->id][$key] = ($reached['gone'] ?? false) && ($gone[$connection->id][$key] ?? true);
                     foreach ($event['removed'] ?? [] as $folder => $copies) {
                         $names = $copies === null ? null : $this->namesOnServer($copies, $connection, $keys);
                         foreach ($mapper->toRemoteCandidates((string) $folder) as $from) {
@@ -993,6 +995,34 @@ class MediaServerNotifier
         }
 
         return $built;
+    }
+
+    /**
+     * The event as a server that reads the titles it holds reaches it. A folder that is gone inside
+     * a title folder that stays, such as a season folder an undo emptied and removed, is reached
+     * through the nearest folder of that title that is still there, which the server holds, so the
+     * event names that folder. Any other event is reached as it is, a title folder that is gone or
+     * new included, which such a server reaches only through its whole library.
+     *
+     * @param MediaServerEvent $event
+     * @return MediaServerEvent
+     */
+    private function reachedThroughItsTitle(array $event): array
+    {
+        $directory = $event['directory'];
+        if (($event['arrived'] ?? false) === true || (($event['gone'] ?? false) !== true && !$this->isGone($directory))) {
+            return $event;
+        }
+        $title = $this->titleFolderOf($directory);
+        if (PathNormalizer::equalsOnDisk($title, $directory) || !PathNormalizer::isAncestorOrEqualOnDisk($title, $directory) || !is_dir(WindowsLongPath::forPhp($title))) {
+            return $event;
+        }
+        $folder = dirname($directory);
+        while (!PathNormalizer::equalsOnDisk($folder, $title) && !is_dir(WindowsLongPath::forPhp($folder))) {
+            $folder = dirname($folder);
+        }
+
+        return ['directory' => $folder, 'gone' => false] + $event;
     }
 
     /**
