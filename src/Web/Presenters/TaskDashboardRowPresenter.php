@@ -62,6 +62,35 @@ final class TaskDashboardRowPresenter
     }
 
     /**
+     * The word a running system task's count under its results bar ends in, as "checked" in "2,550
+     * of 3,181 checked", which the page writes again from each push of the run, or null for every
+     * other run, whose results only the server writes. A user task's results can say more than one
+     * count, and a finished run's say what it did, so neither is written by the page.
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
+     */
+    public function liveTallyWord(TaskJob $job, array $resultSnapshots): ?string
+    {
+        $snapshot = $this->snapshotForJob($job, $resultSnapshots);
+        if ($snapshot->profile !== TaskResultProfile::System || !JobLifecycle::isUnfinishedStatus($job->status) || $snapshot->wording->processed === '') {
+            return null;
+        }
+
+        return $snapshot->wording->processed;
+    }
+
+    /**
+     * The attribute that names {@see liveTallyWord()} on a card's results, with a leading space, or
+     * nothing for a run whose results only the server writes.
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
+     */
+    public function liveTallyAttribute(TaskJob $job, array $resultSnapshots): string
+    {
+        $word = $this->liveTallyWord($job, $resultSnapshots);
+
+        return $word === null ? '' : ' data-live-tally="' . ViewEscape::escape($word) . '"';
+    }
+
+    /**
      * Splits the result summary into clauses for the narrow results column.
      * @param array<string, TaskResultSnapshot> $resultSnapshots
      * @return list<string>

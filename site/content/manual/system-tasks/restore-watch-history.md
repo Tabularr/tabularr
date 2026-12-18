@@ -120,5 +120,5 @@ A movie watched 40 times takes 40 requests, so restoring a large library can tak
 ## Examples
 
 ```text title="Closing line"
-2 accounts got their watch history back. 8,226 are already so. 4 were played since the save and left alone. Morgan was not restored. The server no longer has this account. 12 of 8,242 marks restored.
+2 accounts got their watch history back. 8,226 are already so. 4 were played since the save and left alone. Morgan was left out. The server no longer has this account. 12 of 8,242 marks restored.
 ```

@@ -442,10 +442,14 @@ All notable changes to this project are documented here. The format follows
   page a system task, such as Library Scan, Save Posters, or Get Recent Changes from Managers and
   Servers, now writes what it did under its results bar in the same words as a user task, as "1 of
   12 titles changed", "32 posters saved", or "No changes needed", and while it runs toward a number
-  it knows, as "3 of 12 checked". The line under the task's name keeps only what the results do not
-  say, such as which connection did not answer, and no longer starts with "Completed". Notifications
-  and the Events page still read the whole sentence. Runs that finished before this update show as
-  they did.
+  it knows, as "3 of 12 checked", a count that moves with the run on a page left open. A Library
+  Scan counts the files its walk has checked there while the walk runs, and counts new files apart
+  once it ends, so a first scan reads "3,181 files added"
+  and a scan that finds both reads "3 of 3,181 files added; 5 changed". The line under the task's
+  name keeps only what the results do not say, such as which connection did not answer, and no
+  longer starts with "Completed". Notifications and the Events page still read the whole sentence,
+  and a run that has nothing more to say names its task there, as "'Measure Folder Sizes' finished:
+  7 data folders measured.". Runs that finished before this update show as they did.
 
 - **Library — Tabularr asks Plex only about the Plex libraries it reads.** A scan and Get Recent
   Changes from Managers and Servers asked Plex what changed in every Plex library, also in the
@@ -760,6 +764,10 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Tasks — Look for New Orders counts the shows a media server does not hold.** When the server held
+  none or only some of the series a run asked about, the run's line said once "Plex does not hold this
+  series." however many it missed. It now says how many, as "Plex does not hold 2 of the 3 shows.".
 
 - **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** PHP 8.6.1 and FrankenPHP 1.14.2,
   both released on December 17, 2026, fix 15 vulnerabilities in PHP and 13 in FrankenPHP, and Go

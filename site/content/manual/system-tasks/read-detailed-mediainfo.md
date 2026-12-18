@@ -87,7 +87,7 @@ The background read never runs while a library scan runs, so it never slows a sc
 ```
 
 ```text title="Closing line of a run during which a network share stopped answering"
-345 were left as they were. /media/share stopped answering for 2 minutes, so the 345 files under it were left for the next run. 33 of 378 files read.
+The others were left as they were. /media/share stopped answering for 2 minutes, so what is under it waits for the next run. 33 of 378 files read.
 ```
 
 ```text title="Closing line of a run a library scan interrupted"
