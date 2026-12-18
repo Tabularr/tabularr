@@ -20,6 +20,7 @@ use App\Core\Models\ResultStatus;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\WindowsLongPath;
 use App\Core\ScriptTaskApi;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\Library\FileUse\FileUseInspector;
@@ -82,6 +83,15 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     private ?string $itemClaimPath = null;
     /** @var list<string> */
     private array $itemClaimAlong = [];
+
+    /**
+     * The files that an item's claim in this batch held besides its own file, by their on-disk
+     * key, such as the NFO that Move to Trash takes to the trash with its video. A file's change
+     * made under that claim is no unserialized change when its own row reports it.
+     *
+     * @var array<string, true>
+     */
+    private array $heldAlong = [];
     private ?FileUseVerdict $itemFileUseVerdict = null;
 
     /** The safety policy the current item's claim found protecting the file, which its skip names. */
@@ -130,6 +140,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     {
         $deadline = $batch->getDeadline();
         $this->currentBatch = $batch;
+        $this->heldAlong = [];
 
         $itemCount = count($batch->getTaskRunFiles());
         $this->logger->debug('processBatch: starting batch with ' . $itemCount . ' items', LogCategory::forClass(self::class));
@@ -257,6 +268,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 // build-time fence, and this catches a claim call on the wrong branch.
                 if ($processResult->isSuccess()
                     && $this->itemClaim === null
+                    && !isset($this->heldAlong[PathNormalizer::onDiskKey(PathNormalizer::normalize($taskRunFile->getRealPath()))])
                     && $this->taskMutatesFiles()
                     && !$this->runOptions->isDryRun()
                     && $batch->getFileMutationClaim() !== null) {
@@ -698,6 +710,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         $this->itemClaimMediaFileId = $mediaFileId;
         $this->itemClaimPath = $path;
         $this->itemClaimAlong = $alsoChanges;
+        foreach ($alsoChanges as $along) {
+            $this->heldAlong[PathNormalizer::onDiskKey(PathNormalizer::normalize($along))] = true;
+        }
 
         // Stale-decision guard: evaluation ran unclaimed, so another worker may
         // have renamed/replaced the file since the task decided to mutate it. A link whose
