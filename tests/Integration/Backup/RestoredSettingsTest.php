@@ -175,6 +175,7 @@ final class RestoredSettingsTest extends TestCase
 
         self::assertTrue($first->isSuccess(), $first->getMessage());
         self::assertSame(['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0], $first->getValue()['summary'] ?? null);
+        self::assertTrue($second->isSuccess(), $second->getMessage());
         self::assertSame([], $second->getValue());
     }
 
