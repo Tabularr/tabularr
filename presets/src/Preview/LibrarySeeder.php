@@ -9,6 +9,7 @@ use App\Core\Database\SqlIdentifier;
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -308,6 +309,9 @@ final class LibrarySeeder
             'image_count'   => 0, 'menu_count' => 0, 'other_count' => 0,
             'format'        => self::CONTAINERS[$ext] ?? strtoupper($ext), 'file_extension' => $ext, 'duration' => $seconds === 0 ? null : (float) $seconds, 'overall_bit_rate' => $seconds === 0 ? null : intdiv($size * 8, $seconds),
             'stream_size'   => intdiv($size, 100), 'extra_json' => isset($general['extra']) ? json_encode($general['extra']) : null, 'misc_json' => isset($general['misc']) ? json_encode($general['misc']) : null,
+            // The seeder writes the values the present rules work out, the language codes and the
+            // bitrate figures below, so no value waits for the background runner.
+            'derivation_version' => MediaInfoDerivation::VERSION, 'given_json' => '{}',
         ]);
         $order = 0;
         foreach ($streams as $grain => $tracks) {

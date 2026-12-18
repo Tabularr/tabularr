@@ -108,6 +108,15 @@ rule nor its positive form, and an Auto Tagging rule leaves its title undecided.
 `ShippedPresetTemplatesTest` requires shipped filter templates whose rules share a track to say
 `same`.
 
+A file whose value of a rule's field waits, because Tabularr is working it out again by newer rules
+or waits for a read it makes in the background, is left out the same way: it matches neither the
+rule nor its negation, an Auto Tagging rule leaves its title undecided and names the reason, and a
+Folder view count leaves it out. `FilterConditionBuilder` adds `WaitingMediaInfo::leaveOutSql()` to
+each such rule, which asks once per statement whether any file waits, so a filter costs a look at
+an index once none does. The view says how many files wait with a line under the path bar.
+A task's prefilter, `FilterSqlCompiler`, keeps such a file instead, because the task works the
+value out on the spot. MEDIAINFO_READS.md "Values Tabularr works out" lists the fields.
+
 ### Negative operators
 
 A negative operator, `neq`, `not_contains`, or a tag set's `has_none`, is the complement of its

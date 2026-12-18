@@ -536,17 +536,11 @@ those series alone again after the update and a copy of an episode's file named 
 is judged then. It changes no match, and every other series keeps its key. METADATA_PROVIDERS.md
 "Copies of an episode's file" has the rules of a copy.
 
-`V341LengthsOnThePlayersClock` takes the start of a clock that starts half a second or more from 0
-off the stored length of each file, and off its subtitle tracks' lengths, where that length holds
-the start and the longest video or audio track, as `LateClockLength` does for a MediaInfo read, so an
-MKV that ffmpeg cut out of a longer recording keeps the length it plays for, and gives such a file the
-bit rate of that length, which MediaInfo gives as the file's size over its length.
-
-`V342StartsOfLateEditLists` gives each stored video and audio track that MediaInfo gave no delay the
-`Source_Delay` and `Source_Duration` its read stored, which is how MediaInfo gives the start of an MP4
-whose edit list starts late, and then takes that start off the file's length, and gives the file the
-bit rate of that length, by V341's rule. It reads every stored video and audio track once, which takes
-well under a second on a large library.
+Steps 341, 342, 344, and 346 worked out the stored lengths, starts, frame counts, and bitrate figures
+of every file again, each with its own copy of a rule of a MediaInfo read. They are retired, and
+`RetiredDerivationStep` keeps their numbers and changes nothing, because `V351MediaInfoDerivationVersions`
+lets the background runner work the values out by the rules a read uses, as MEDIAINFO_READS.md
+"Values Tabularr works out" says.
 
 `V343FinishedOutputValues` turns the Auto-accept Output switch into Finished Output, which takes three
 values. The setting `tasks.default_auto_accept` becomes `tasks.default_finished_output`, and each
@@ -555,20 +549,21 @@ on and `always-wait` for off, so every stored value keeps what it did. Finished 
 because Retry and Run for Real start a new run with their options. A settings file or a preset file
 written before the step is read the same way. TASK_ENGINE.md "Staged output" has the option's rules.
 
-`V344FramesOfLateEditLists` gives each stored video track whose delay is its stored `Source_Delay`,
-and that holds a `Source_Duration` and a frame rate, the frames of that length at that rate, because
-MediaInfo counts the frames of an MP4 whose edit list starts late from 0 of its clock, 17,263 for the
-2,877 frames of 2 minutes at 23.976 that start at 10:00. The file takes the same count where it held
-the track's old one, and a track whose count is already right keeps it. A variable frame rate track
-keeps its count whatever the product gives, because MediaInfo counts the frames such a track holds,
-while its frame rate is that count over the track's own length rounded to three decimals, so two
-hours of 172,805 frames read 24.001 frames a second, whose product with 7,200 s is 172,807.
-
 `V349TemplateCopiesFollowTheirTemplate` gives each saved column, filter, and style preset that is
 still at a form one of its templates had the template's key and the fingerprint of that form, so the
 copy follows its template from then on, as a copy saved afterwards does. It changes nothing a person
 sees, and a preset at no known form stays the person's own. PRESET_TEMPLATES.md "Copies follow
 their template" covers it and the earlier steps that rewrote copies of templates by their names.
+
+`V351MediaInfoDerivationVersions` gives `mediainfo_general_tracks` the stamp `derivation_version` and
+the mark `waits_for_read`, and each MediaInfo table `given_json`, which holds MediaInfo's own value of
+each field a rule changed. A database that came through step 346 holds the values of version 1 and is
+stamped 1. One of Tabularr 0.2.0-beta or earlier holds the values MediaInfo gave and is stamped 0, and
+`MediaInfoDerivationDuty` works its files out in the background. The step also adds the two bitrate
+columns step 346 added, marks each Matroska file whose bitrate waits for the program that wrote its
+statistics tags, and watches the stamp and the mark in the journal of changed files, because a Folder
+view's count leaves out a file that waits. On a large library it took about a quarter of the time
+steps 341, 342, 344, and 346 took.
 
 ### Change journal
 

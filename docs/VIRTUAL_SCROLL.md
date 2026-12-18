@@ -413,6 +413,12 @@ history entry, so a reload and Back restore them, and a new visit starts from th
 | Folders | By path, `group_label` | By path | Last both ways |
 | Titles | The preset's last sorted column, else the name ascending, as `resolvePostersSort()` decides | By name ascending in both directions, then `mt.id` | Last both ways |
 
+- A file whose value of the sorted column waits, because Tabularr is working it out again, sorts
+  after every other file in both directions. `MediaTableService` sets
+  `MediaQueryState::$waitingSortSql` only while some file waits for that column, and
+  `MediaTableOrdering` then puts the test first in the order and leaves the sort indexes, so the
+  order costs what it did before once no file waits. MEDIAINFO_READS.md "Values Tabularr works out"
+  lists the columns.
 - Text compares under `NOCASE`, or under `NaturalCollation` when `ui.table_natural_sort` is on, for
   files, folder paths, title names, and text values alike. Only the natural collation reads a run of
   digits as a number.

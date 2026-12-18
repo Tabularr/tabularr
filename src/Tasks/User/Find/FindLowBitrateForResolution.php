@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Library\FileUse\FileUseCause;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\VideoBitrate;
 use App\MediaInfo\VideoBitrateFigure;
@@ -259,6 +260,12 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
     #[SkipReason(when: "The video's bitrate is at or over the lowest bitrate the run sets for its resolution and codec.")]
     private const string ENOUGH = '{bitrate}, at or over the lowest bitrate of {lowest} for {kind}';
 
+    /**
+     * Why a file whose bitrate waits for the read of the program that wrote its statistics tags is
+     * left out of this run, because that read can change the bitrate, see {@see VideoBitrate}.
+     */
+    public const string WAITS_FOR_WRITER = 'This task cannot check the bitrate of this file yet, because Tabularr has not read which program wrote its statistics tags. Try again later.';
+
     #[SkipReason(when: 'MediaInfo gave neither the video track nor the file a bitrate or a size and length to work one out from, so nothing could be compared.', blocked: true)]
     private const string NO_BITRATE = 'MediaInfo gives no bitrate for the video or the file';
 
@@ -309,9 +316,12 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         // The figure each video track stores, which VideoBitrate worked out when the read was stored
         // and processItem() works out again, so the search lists the files the run lists.
         $bitrate = 'mv.' . self::FIGURE_COLUMN;
+        // A file whose figure waits is kept, so processItem() works it out or names it as waiting.
+        $waits = VideoBitrate::waitsSql('mv.media_file_id');
         $condition = new SqlFragment(
             '(mv.width > 0 OR mv.height > 0) AND (' . VideoPictures::streamSql('mv') . ')'
-            . " AND ({$bitrate}) < (CASE {$label} " . implode(' ', $lowest) . ' END) * (CASE ' . $format . ' ' . implode(' ', $shares) . ' ELSE 1.0 END)',
+            . " AND (({$bitrate}) < (CASE {$label} " . implode(' ', $lowest) . ' END) * (CASE ' . $format . ' ' . implode(' ', $shares) . ' ELSE 1.0 END)'
+            . ' OR ' . $waits . ')',
             $bindings,
         );
 
@@ -333,6 +343,15 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         $tier = $video === null ? null : VideoPictures::resolution($video);
         if ($video === null || $tier === null) {
             return ItemResult::skipped(TaskSkip::of(self::NO_VIDEO));
+        }
+        if (VideoBitrate::needsStatisticsWriter($record)) {
+            $this->logger->info(self::WAITS_FOR_WRITER . ' File: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
+
+            return Result::successWithObject(
+                ProcessOutcome::deferred(FileUseCause::StatisticsWriter, reason: self::WAITS_FOR_WRITER)->withReport(FileReport::summary(self::WAITS_FOR_WRITER)),
+                'The bitrate waits for the read of the program that wrote the statistics tags.',
+                LogLevel::Debug,
+            )->withCategory(LogCategory::forClass(self::class));
         }
         $figure = VideoBitrate::of($video, $record);
         $bitrate = $figure->bitsPerSecond;

@@ -220,8 +220,14 @@ final class SharedCopyGuardTest extends TestCase
     public function testEveryStepIsNamedWithItsFile(): void
     {
         $files = SharedCopyGuard::stepFiles();
+        // One class can serve several retired steps, such as RetiredTemplateCopyStep, and its one
+        // file is compared once, so the list holds each class of a step once.
+        $classes = array_unique(array_map(
+            static fn(object $step): string => $step::class,
+            [...SchemaMigrator::migrationSteps(), ...RuntimeSchemaMigrator::migrationSteps()],
+        ));
 
-        self::assertCount(count(SchemaMigrator::migrationSteps()) + count(RuntimeSchemaMigrator::migrationSteps()), $files);
+        self::assertCount(count($classes), $files);
         foreach ($files as $class => $file) {
             self::assertFileExists($file, $class);
         }

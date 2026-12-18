@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Core\Background\BackgroundDuty;
+use App\Core\Background\DutyWithBacklog;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\ResultHandler;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\MediaInfoDerivation;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\Tasks\Jobs\ActiveLibraryScans;
+use Override;
+
+/**
+ * Works out again, in the background, the MediaInfo values of every file whose general row stamps an
+ * older version of {@see MediaInfoDerivation} than the present one, which every file has after an
+ * update that raised the version, so a fix of a rule reaches every stored file without a schema step
+ * and without a person's action.
+ *
+ * It takes the newest files first, {@see BATCH} at a time, and stores each batch in one transaction
+ * through {@see MediaInfoRepository::storeDerived()}, which writes only the values a rule works out and
+ * leaves a file that was read again meanwhile to that read. It works out from the stored rows alone,
+ * so it reads no media file, and as many batches as {@see BUDGET_SECONDS} of work allows a pass. It
+ * waits while a library scan runs or waits, so the scan has the database to itself. Once no file
+ * waits, it looks only every {@see SETTLED_SECONDS}, because only an update or an older backup copy
+ * restored brings back files of an older version, and an update restarts the background runner,
+ * which looks at once.
+ */
+final class MediaInfoDerivationDuty implements BackgroundDuty, DutyWithBacklog
+{
+    /** How long after the runner starts the duty first looks, so the start is not slowed. */
+    public const int FIRST_LOOK_SECONDS = 60;
+
+    /** How long a pass works before it gives the runner back. */
+    public const float BUDGET_SECONDS = 2.0;
+
+    /** How long a pass waits while a library scan runs or waits. */
+    public const int SCAN_WAIT_SECONDS = 60;
+
+    /** How long the duty waits between two looks once no file waits. */
+    public const int SETTLED_SECONDS = 3600;
+
+    /** How many files one transaction stores. */
+    public const int BATCH = 500;
+
+    private float $nextLook;
+
+    /** The file the next batch starts under, the last of the batch before, so a file left waits for the next look. */
+    private int $below = PHP_INT_MAX;
+
+    /** Whether the last look found files that wait. */
+    private bool $backlog = false;
+
+    /** How many files were worked out since the list last emptied, and how many of them changed. */
+    private int $stored = 0;
+
+    private int $changed = 0;
+
+    public function __construct(
+        private readonly MediaInfoRepository $repository,
+        private readonly ActiveLibraryScans $scans,
+        private readonly MonotonicClock $clock,
+        private readonly ResultHandler $handler,
+        private readonly LoggerInterface $logger,
+    ) {
+        $this->nextLook = $this->clock->now() + self::FIRST_LOOK_SECONDS;
+    }
+
+    #[Override]
+    public function name(): string
+    {
+        return 'mediainfo-derivation';
+    }
+
+    #[Override]
+    public function hasBacklog(): bool
+    {
+        return $this->backlog;
+    }
+
+    #[Override]
+    public function secondsUntilNextTick(): int
+    {
+        return max(0, (int) ceil($this->nextLook - $this->clock->now()));
+    }
+
+    /** @return Result<null> */
+    #[Override]
+    public function tick(): Result
+    {
+        if ($this->secondsUntilNextTick() > 0) {
+            return Result::noOp();
+        }
+        $scanning = $this->scans->any()->log($this->handler, __METHOD__);
+        if ($scanning->isFailure() || $scanning->getValue() === true) {
+            $this->nextLook = $this->clock->now() + self::SCAN_WAIT_SECONDS;
+
+            return Result::noOp();
+        }
+        $endsAt = $this->clock->now() + self::BUDGET_SECONDS;
+        $worked = false;
+        while ($this->clock->now() < $endsAt) {
+            $found = $this->repository->filesWaitingForDerivation(self::BATCH, $this->below)->log($this->handler, __METHOD__);
+            if ($found->isFailure()) {
+                $this->nextLook = $this->clock->now() + self::SCAN_WAIT_SECONDS;
+
+                return $found;
+            }
+            $ids = $found->getValue();
+            if ($ids === []) {
+                $this->settle();
+
+                return $worked ? Result::success() : Result::noOp();
+            }
+            $this->backlog = true;
+            $this->below = $ids[count($ids) - 1];
+            $stored = $this->workOut($ids);
+            if ($stored->isFailure()) {
+                $this->nextLook = $this->clock->now() + self::SCAN_WAIT_SECONDS;
+
+                return $stored;
+            }
+            $worked = true;
+        }
+        $this->nextLook = $this->clock->now();
+
+        return Result::success();
+    }
+
+    /** Nothing is held between passes. */
+    #[Override]
+    public function shutdown(): void {}
+
+    /**
+     * Works out the files `$ids` names and stores them in one transaction.
+     *
+     * @param list<int> $ids
+     * @return Result<null>
+     */
+    private function workOut(array $ids): Result
+    {
+        $files = [];
+        foreach ($ids as $id) {
+            $read = $this->repository->findStoredRecordByMediaFileId($id)->log($this->handler, __METHOD__);
+            $stored = $read->isSuccess() ? $read->getValue() : null;
+            if ($stored instanceof MediaInfoRecord && $stored->general !== null) {
+                $files[] = ['stored' => $stored, 'derived' => MediaInfoDerivation::again($stored)];
+            }
+        }
+        if ($files === []) {
+            return Result::success();
+        }
+        $written = $this->repository->storeDerived($files)->log($this->handler, __METHOD__);
+        if ($written->isFailure()) {
+            return $written;
+        }
+        $counts = $written->getValue();
+        $this->stored += $counts['stored'];
+        $this->changed += $counts['changed'];
+
+        return Result::success();
+    }
+
+    /** Waits {@see SETTLED_SECONDS} for the next look, and says how many files were worked out since the list last emptied. */
+    private function settle(): void
+    {
+        $this->nextLook = $this->clock->now() + self::SETTLED_SECONDS;
+        $this->below = PHP_INT_MAX;
+        $this->backlog = false;
+        if ($this->stored > 0) {
+            $this->logger->info(sprintf(
+                'Worked out the MediaInfo values of %s again by the present rules, of which %s changed.',
+                CountFormatter::withNoun($this->stored, 'file', 'files'),
+                CountFormatter::format($this->changed),
+            ), LogCategory::forClass(self::class));
+            $this->stored = 0;
+            $this->changed = 0;
+        }
+    }
+}

@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Library\FileUse\FileUseCause;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -166,7 +167,8 @@ final class FindLowBitrateForResolutionTest extends TestCase
     {
         $copied = static fn(string $application, MediaInfoAudio $audio, int $overall): MediaInfoRecord => new MediaInfoRecord(
             general: new MediaInfoGeneral(format: 'Matroska', overallBitRate: $overall, encodedApplication: $application),
-            videoTracks: [new MediaInfoVideo(streamOrder: 0, format: 'AVC', bitRate: 3_071_294, width: 1920, height: 1080, frameRate: 23.976, streamSize: 23_057_744, duration: 60.0)],
+            // ffprobe read the writer of the tags and found none named.
+            videoTracks: [new MediaInfoVideo(streamOrder: 0, format: 'AVC', bitRate: 3_071_294, width: 1920, height: 1080, frameRate: 23.976, streamSize: 23_057_744, duration: 60.0, statisticsWriter: '')],
             audioTracks: [$audio],
         );
         $aac = new MediaInfoAudio(format: 'AAC', bitRate: 448_000, streamSize: 3_363_584);
@@ -180,6 +182,32 @@ final class FindLowBitrateForResolutionTest extends TestCase
         $own = $this->decide($copied("mkvmerge v82.0 ('I'm The President') 64-bit", $aac, 3_507_899));
         self::assertSame('3.1 Mbps, under the lowest bitrate of 6.0 Mbps for 1080p H.264', $own->report?->summary);
         self::assertNotContains('Bitrate', array_column(self::tags($own), 0));
+    }
+
+    /**
+     * 762 3 BITRATE-WAITING-FOR-ITS-WRITER: a file whose tags another program wrote and whose writer
+     * Tabularr has not read yet waits, as a file that waits for its Detailed MediaInfo does, because
+     * its bitrate is the tags' own when mkvpropedit wrote them and the file's otherwise. The run names
+     * it as waiting and leaves its verdict for a later run. A file mkvmerge wrote never waits.
+     */
+    public function testAFileWhoseWriterIsNotReadYetWaits(): void
+    {
+        $unread = new MediaInfoRecord(
+            general: new MediaInfoGeneral(format: 'Matroska', overallBitRate: 2_117_488, encodedApplication: 'Lavf60.16.100'),
+            videoTracks: [new MediaInfoVideo(streamOrder: 0, format: 'AVC', bitRate: 1_985_571, width: 1920, height: 1080, frameRate: 23.976, streamSize: 14_906_431, duration: 60.0)],
+            audioTracks: [new MediaInfoAudio(format: 'AAC', bitRate: 129_170, streamSize: 969_975)],
+        );
+
+        $outcome = $this->decide($unread);
+
+        self::assertTrue($outcome->isDeferred());
+        self::assertSame(FileUseCause::StatisticsWriter, $outcome->deferredCause);
+        self::assertSame(FindLowBitrateForResolution::WAITS_FOR_WRITER, $outcome->report?->summary);
+        self::assertFalse($this->decide(new MediaInfoRecord(
+            general: new MediaInfoGeneral(format: 'Matroska', overallBitRate: 3_507_899, encodedApplication: "mkvmerge v82.0 ('I'm The President') 64-bit"),
+            videoTracks: $unread->videoTracks,
+            audioTracks: $unread->audioTracks,
+        ))->isDeferred());
     }
 
     /**
