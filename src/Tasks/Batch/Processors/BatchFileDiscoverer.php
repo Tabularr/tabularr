@@ -184,11 +184,14 @@ class BatchFileDiscoverer
      * each once, as discover() sorts them. It records the run's scope count on ProcessState and
      * leaves the total to the caller, which counts the list.
      *
-     * It is for a run whose processor takes the files the search finds: one that provides none of
-     * its own and relocates none. The run takes the processor's steps over them as it lists them.
+     * It is for a run whose processor takes the files the search finds, one that provides none of
+     * its own. The run takes the processor's steps over them as it lists them.
      *
-     * @return Result<list<string>> The named files that are gone, which a run the worker starts
-     *         lists after its files as discover() does with `$listsGoneFiles`, or none.
+     * @return Result<array{moved: list<string>, gone: list<string>}> The named files that are not
+     *         at their path but that a processor which relocates sources says are elsewhere now,
+     *         which the run lists after the files it found, as discover() does, and the named files
+     *         that are gone, which a run the worker starts lists after every other file as
+     *         discover() does with `$listsGoneFiles`, or none.
      */
     public function listInto(ProcessorInterface $processor, string $effectiveSearchMode, RunList $list, bool $listsGoneFiles = false): Result
     {
@@ -208,6 +211,7 @@ class BatchFileDiscoverer
         };
 
         $missing = [];
+        $relocated = [];
         if ($this->source($processor, $effectiveSearchMode, $prefilter) === SearchMode::FILESYSTEM) {
             $this->fileSearch->searchInto($keep);
             $forgot = $failure ?? $list->forget($this->fileSearch->takeUnopenedFolders());
@@ -217,9 +221,10 @@ class BatchFileDiscoverer
                 return self::notKept($forgot);
             }
             $unseen = $this->fileSearch->getUnseenFiles();
-            $missing = $listsGoneFiles ? array_values($this->fileSearch->getMissingFiles()) : [];
-            $this->processState->setUnseenFiles(array_values(array_diff($unseen, $missing)));
-            $scope = $this->fileSearch->getScopeFileCount();
+            $relocated = self::relocatedOf($processor, $unseen);
+            $missing = $listsGoneFiles ? array_values(array_diff($this->fileSearch->getMissingFiles(), $relocated)) : [];
+            $this->processState->setUnseenFiles(array_values(array_diff($unseen, $relocated, $missing)));
+            $scope = $this->fileSearch->getScopeFileCount() + count($relocated);
         } else {
             $this->spellFoldersAsStored();
             $directories = $this->runOptions->getDirectories();
@@ -258,14 +263,14 @@ class BatchFileDiscoverer
         $this->processState->setScopeFileCount($scope + count($missing));
         $this->fileSearch->clear();
 
-        return Result::successWithArray($missing, 'Files found.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(['moved' => $relocated, 'gone' => $missing], 'Files found.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
      * The failure of a working table that could not keep the run's files.
      *
      * @param Result<mixed> $failed
-     * @return Result<list<string>>
+     * @return Result<array{moved: list<string>, gone: list<string>}>
      */
     private static function notKept(Result $failed): Result
     {
@@ -590,39 +595,56 @@ class BatchFileDiscoverer
      */
     private function groupPathsByDirectory(array $paths): array
     {
-        // Spelled once rather than once per file: this loop is O(files x directories) and
-        // the walk hands over tens of thousands of paths.
-        $configuredDirectories = [];
-        foreach ($this->runOptions->getDirectories() as $directory) {
-            $normalized = PathNormalizer::normalize($directory);
-            if ($normalized !== '') {
-                $configuredDirectories[] = $normalized;
-            }
-        }
-
+        $folders = $this->namedFolders();
         $grouped = [];
         foreach ($paths as $path) {
-            $matchedDirectory = null;
-            foreach ($configuredDirectories as $directory) {
-                // Whether a directory owns a file is a filesystem-identity question rather
-                // than a byte-wise one, and this is the test
-                // {@see \App\Config\LibraryPathMatcher} uses to decide library ownership.
-                // It covers the file being the directory itself.
-                if (!PathNormalizer::isAncestorOrEqualOnDisk($directory, $path)) {
-                    continue;
-                }
-                // Nested configured directories: the deepest one owns the file, so a run
-                // scoped to both a library and a folder inside it batches by the folder.
-                if ($matchedDirectory === null || strlen($directory) > strlen($matchedDirectory)) {
-                    $matchedDirectory = $directory;
-                }
-            }
-
-            $key = $matchedDirectory ?? dirname($path);
-            $grouped[$key][] = $path;
+            $grouped[self::folderBatchOf($folders, $path)][] = $path;
         }
 
         return $grouped;
+    }
+
+    /**
+     * The run's named folders, each spelled once, for {@see folderBatchOf()}. They are spelled once
+     * rather than once per file, because finding a file's folder compares it with each of them and
+     * the walk hands over tens of thousands of paths.
+     *
+     * @return list<string>
+     */
+    public function namedFolders(): array
+    {
+        $folders = [];
+        foreach ($this->runOptions->getDirectories() as $directory) {
+            $normalized = PathNormalizer::normalize($directory);
+            if ($normalized !== '') {
+                $folders[] = $normalized;
+            }
+        }
+
+        return $folders;
+    }
+
+    /**
+     * The folder whose batch a file goes in, in a run in batches of a named folder: the deepest of
+     * `$folders` that holds it, or the folder the file is in when none does.
+     *
+     * Whether a folder holds a file is a filesystem-identity question rather than a byte-wise one,
+     * which {@see \App\Config\LibraryPathMatcher} answers the same way to decide library ownership,
+     * and it covers the file being the folder itself. A run scoped to both a library and a folder
+     * inside it batches the inner folder's files by the inner folder.
+     *
+     * @param list<string> $folders
+     */
+    public static function folderBatchOf(array $folders, string $path): string
+    {
+        $matched = null;
+        foreach ($folders as $folder) {
+            if (PathNormalizer::isAncestorOrEqualOnDisk($folder, $path) && ($matched === null || strlen($folder) > strlen($matched))) {
+                $matched = $folder;
+            }
+        }
+
+        return $matched ?? dirname($path);
     }
 
     /**

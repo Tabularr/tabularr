@@ -38,6 +38,7 @@ use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
+use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
@@ -160,6 +161,11 @@ final class BatchRunResultsTest extends TestCase
                     yield substr(strrchr($task, '\\') ?: $task, 1) . ', ' . $mode . ', ' . $scope => [$task, $mode, $scope, SearchMode::FILESYSTEM];
                 }
             }
+            // A run in batches of a folder names its folders, and a folder named inside another
+            // takes its own files out of the batch of the folder around it.
+            foreach (['folders around the library', 'a named folder with a named file and a gone file', 'a folder named inside another'] as $scope) {
+                yield substr(strrchr($task, '\\') ?: $task, 1) . ', ' . BatchMode::DIRECTORY . ', ' . $scope => [$task, BatchMode::DIRECTORY, $scope, SearchMode::FILESYSTEM];
+            }
         }
     }
 
@@ -171,6 +177,7 @@ final class BatchRunResultsTest extends TestCase
             'every library on disk' => ['run_all' => true],
             'every library from the database' => ['run_all' => true, 'file_source' => 'database'],
             'folders around the library' => ['directories' => [$this->root . '/A-work', $this->shows, $this->root . '/Z-work']],
+            'a folder named inside another' => ['directories' => [$this->shows, $this->shows . '/Alpha (2020)/Season 01']],
             default => [
                 'directories' => [$this->shows . '/Big (2001)'],
                 'files' => [$this->shows . '/Big (2001)/Season 01/Big - S01E02.mkv', $this->shows . '/Gone (2000)/Gone.mkv', $this->shows . '/Beta (2019)/Season 01/Beta - S01E02.mkv'],
@@ -229,6 +236,39 @@ final class BatchRunResultsTest extends TestCase
         self::assertSame($whole, $byPage);
         $subtitles = array_filter($this->rows(), static fn(string $row): bool => str_contains($row, '.en.srt'));
         self::assertCount(in_array($class, [RunResultsSidecarTask::class, RunResultsProvidingTask::class], true) ? 0 : 2, $subtitles, 'A run that carries sidecars lists no subtitle of a video, a task that provides its files lists its own, and another run lists both.');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function relocatedRuns(): iterable
+    {
+        foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON, BatchMode::DIRECTORY] as $mode) {
+            yield $mode => [$mode];
+        }
+    }
+
+    /**
+     * A named file that is gone but that a task which relocates sources says is elsewhere now,
+     * as Accept finds the original of a split its stopped install sent to the trash, stays an item
+     * of the run by pages as with the whole list, listed after the files the run found, and a gone
+     * file the task does not know of is listed as not found after it.
+     */
+    #[DataProvider('relocatedRuns')]
+    public function testASourceTheTaskFindsElsewhereIsWorkedWhereItIsNowByPage(string $mode): void
+    {
+        RunResultsRelocatingTask::$movedTo = [$this->shows . '/Gone (2000)/Moved.mkv' => $this->shows . '/Beta (2019)/Season 01/Beta - S01E01.mkv'];
+        $options = [
+            'directories' => [$this->shows . '/Big (2001)'],
+            'files' => [$this->shows . '/Gone (2000)/Gone.mkv', $this->shows . '/Big (2001)/Season 01/Big - S01E02.mkv', $this->shows . '/Gone (2000)/Moved.mkv'],
+            'batch_mode' => $mode,
+            'check_file_use' => false,
+            'ask_connections_to_rescan' => false,
+        ];
+
+        $whole = $this->runOnce(RunResultsRelocatingTask::class, SearchMode::FILESYSTEM, $options, false);
+        $byPage = $this->runOnce(RunResultsRelocatingTask::class, SearchMode::FILESYSTEM, $options, true);
+
+        self::assertSame($whole, $byPage);
+        self::assertSame('Shows/Gone (2000)/Moved.mkv', strstr($byPage['rows'][7] ?? '', ' | ', true), 'The moved file is listed after the files the run found and before the gone file.');
     }
 
     /** @return iterable<string, array{string}> How the run ends: Stop, or a worker that was killed, which the sweep of a dead worker ends as failed. */
@@ -673,6 +713,19 @@ final class RunResultsSeasonTask extends RunResultsTask {}
 
 #[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: true)]
 final class RunResultsWritingTask extends RunResultsTask {}
+
+/** Says where a named file it moved is now, as Accept finds the original of a stopped split's install in the trash. */
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]
+final class RunResultsRelocatingTask extends RunResultsTask implements RelocatesSourcesInterface
+{
+    /** @var array<string, string> Where each moved file is now, by its path. */
+    public static array $movedTo = [];
+
+    public function relocatedSource(string $path): ?string
+    {
+        return self::$movedTo[$path] ?? null;
+    }
+}
 
 /** Leaves the sidecars of each video out, as a task that renames a video with its sidecars does. */
 #[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]

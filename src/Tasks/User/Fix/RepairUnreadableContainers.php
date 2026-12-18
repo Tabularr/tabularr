@@ -123,7 +123,7 @@ class RepairUnreadableContainers extends AbstractBatchProcessor implements HasRe
     #[\Override]
     public function getDefaultBatchMode(): string
     {
-        return BatchMode::DIRECTORY;
+        return BatchMode::TITLE;
     }
 
     #[\Override]
