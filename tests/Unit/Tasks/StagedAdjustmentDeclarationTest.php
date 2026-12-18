@@ -28,6 +28,7 @@ final class StagedAdjustmentDeclarationTest extends TestCase
         'Clean Embedded Subtitles'                  => StagedAdjustmentKind::OpenEditor,
         'Clean Subtitle Files'                      => StagedAdjustmentKind::OpenEditor,
         'Convert Embedded ASS to SRT'               => StagedAdjustmentKind::None,
+        'Convert Embedded Picture Subtitles to SRT Files' => StagedAdjustmentKind::OpenEditor,
         'Convert Embedded VTT to SRT'               => StagedAdjustmentKind::None,
         'Convert Subtitle Files'                    => StagedAdjustmentKind::None,
         'Convert to MKV'                            => StagedAdjustmentKind::None,
