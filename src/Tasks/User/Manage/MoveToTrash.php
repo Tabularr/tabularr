@@ -92,6 +92,9 @@ class MoveToTrash extends AbstractBatchProcessor
     #[SkipReason(when: 'In a dry run, an NFO file waited to go to the trash with its video, and the run stopped before it reached the video.')]
     private const string WOULD_STAY = 'Would stay in its folder, because the run stopped before it reached {video}';
 
+    #[SkipReason(when: 'An NFO file waited to go to the trash with its video, and the video moved to another folder before the run reached it.')]
+    private const string VIDEO_MOVED = 'Stayed in its folder, because {video} moved away before the run reached it';
+
     /** @var array<string, string> */
     private array $deletedDirectories = [];
 
@@ -137,6 +140,14 @@ class MoveToTrash extends AbstractBatchProcessor
      */
     private array $waiting = [];
 
+    /**
+     * The videos whose claim holds the NFO files that waited for them, by `spl_object_id()`, so
+     * those may go to the trash on their own should the video stay. Per-run state.
+     *
+     * @var array<int, true>
+     */
+    private array $heldAlong = [];
+
     public function __construct(
         Config                          $config,
         LoggerInterface                 $logger,
@@ -174,6 +185,7 @@ class MoveToTrash extends AbstractBatchProcessor
         $this->nfoOwners = [];
         $this->begun = [];
         $this->waiting = [];
+        $this->heldAlong = [];
 
         if ((bool) $this->taskRunOptions->get('unmonitor_in_media_manager', self::DEFAULT_UNMONITOR_IN_MEDIA_MANAGER)) {
             $this->unmonitorBatch($batch);
@@ -211,11 +223,12 @@ class MoveToTrash extends AbstractBatchProcessor
     #[\Override]
     protected function afterBatch(BatchContext $batch): void
     {
-        // A video the run never reached, because it stopped or ran out of time first, leaves the
-        // NFO files that waited for it in their folder.
+        // A video the run never reached, because it stopped or ran out of time first, or because it
+        // moved away before its turn, leaves the NFO files that waited for it in their folder.
+        $stopped = ($batch->getDeadline()?->stopAsked() ?? false) || ($batch->getDeadline()?->runLimitApplied() ?? false);
         foreach ($this->waiting as $nfos) {
             foreach ($nfos as $nfo) {
-                $this->leftBehind($nfo, $batch);
+                $this->leftBehind($nfo, $batch, $stopped);
             }
         }
         $this->waiting = [];
@@ -238,10 +251,12 @@ class MoveToTrash extends AbstractBatchProcessor
     }
 
     /**
-     * Settles the NFO files that waited for this video when it did not go to the trash, because
-     * it failed, was left alone, or moved away. They go to the trash on their own, as an NFO file
-     * whose video the trash refuses does, unless a stop was asked, which starts no other file, so
-     * they stay and their rows say so.
+     * Settles the NFO files that waited for this video when it did not go to the trash. When the
+     * video's claim held them, the video failed after a safety policy, another run, and the file's
+     * use let it go ahead, so they go to the trash on their own, as an NFO file whose video the
+     * trash refuses does, unless a stop was asked, which starts no other file. When the claim held
+     * them back, the same reason holds them, so they take the video's result, and a video that
+     * moved away before its claim leaves them in their folder.
      */
     #[\Override]
     protected function afterItem(TaskRunFile $taskRunFile, BatchContext $batch): void
@@ -254,29 +269,38 @@ class MoveToTrash extends AbstractBatchProcessor
         }
         foreach ($nfos as $nfo) {
             if ($batch->getDeadline()?->stopAsked() ?? false) {
-                $this->leftBehind($nfo, $batch);
-                continue;
-            }
-            $batch->setOutcome($nfo, $this->trashAlone($nfo));
-            if ($batch->getOutcome($nfo)?->changed === true) {
-                $batch->reconcileItem($nfo);
+                $this->leftBehind($nfo, $batch, true);
+            } elseif (isset($this->heldAlong[spl_object_id($taskRunFile)])) {
+                $batch->setOutcome($nfo, $this->trashAlone($nfo));
+                if ($batch->getOutcome($nfo)?->changed === true) {
+                    $batch->reconcileItem($nfo);
+                }
+            } elseif ($outcome !== null) {
+                $batch->setOutcome($nfo, $outcome);
+            } else {
+                $this->leftBehind($nfo, $batch, false);
             }
         }
     }
 
-    /** The row of an NFO file that stays, because the run stopped before it reached the video it waited for. */
-    private function leftBehind(TaskRunFile $nfo, BatchContext $batch): void
+    /**
+     * The row of an NFO file that stays, because the run stopped before it reached the video it
+     * waited for, or because the video moved away before its turn.
+     */
+    private function leftBehind(TaskRunFile $nfo, BatchContext $batch, bool $stopped): void
     {
         $video = $this->nfoOwners[spl_object_id($nfo)] ?? null;
         $name = $video?->getBaseName() ?? 'its video';
-        $batch->setOutcome($nfo, ProcessOutcome::skipped()->withReport(
-            $this->runOptions->isDryRun() ? TaskSkip::of(self::WOULD_STAY, video: $name) : TaskSkip::of(self::STAYED, video: $name),
-        ));
+        $batch->setOutcome($nfo, ProcessOutcome::skipped()->withReport(match (true) {
+            !$stopped                     => TaskSkip::of(self::VIDEO_MOVED, video: $name),
+            $this->runOptions->isDryRun() => TaskSkip::of(self::WOULD_STAY, video: $name),
+            default                       => TaskSkip::of(self::STAYED, video: $name),
+        }));
     }
 
     /**
      * Moves an NFO file whose video stayed to the trash on its own, as a file of its own, so
-     * restoring it puts it back. It takes no claim, as an NFO file the video takes along takes none.
+     * restoring it puts it back. The video's claim holds it, see {@see processItem()}.
      */
     private function trashAlone(TaskRunFile $nfo): ProcessOutcome
     {
@@ -343,6 +367,18 @@ class MoveToTrash extends AbstractBatchProcessor
                 . $owner->getBaseName() . ' later in this run';
 
             return Result::successWithObject((new ProcessOutcomeBuilder())->markEvaluated()->report(FileReport::summary($summary))->build());
+        }
+
+        // A video that NFO files wait for claims them with itself, before anything that can fail,
+        // so a safety policy, another run, or a use that holds one holds the video too, and they
+        // may go to the trash on their own should the video then fail.
+        $waiting = $this->waiting[spl_object_id($taskRunFile)] ?? [];
+        if ($waiting !== []) {
+            $claim = $this->claimFileForMutation($taskRunFile, array_map(static fn(TaskRunFile $nfo): string => $nfo->getRealPath(), $waiting));
+            if ($claim->isFailureOrNoOp()) {
+                return $claim;
+            }
+            $this->heldAlong[spl_object_id($taskRunFile)] = true;
         }
 
         $targetResult = $this->trashFileMover->resolveTarget($realPath, TrashFolder::of(self::class));

@@ -349,6 +349,34 @@ final class MoveToTrashTest extends TestCase
     }
 
     /**
+     * The video claims the NFO files that wait for it, so a Block Move to Trash policy on the NFO
+     * file holds the video, and the NFO file takes the video's result and stays rather than going
+     * to the trash on its own.
+     */
+    public function testAProtectedNfoItemHoldsItsVideoAndStays(): void
+    {
+        $folder = $this->moviesDir . '/Zodiac (2007)';
+        mkdir($folder, 0777, true);
+        foreach (['Zodiac (2007).mkv', 'movie.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $files = [new TaskRunFile($folder . '/movie.nfo'), new TaskRunFile($folder . '/Zodiac (2007).mkv')];
+        $batch = new BatchContext($files);
+        $policies = new \Tests\Support\TitleTagPolicyFixture();
+        $policies->protect(\App\Core\Utils\PathNormalizer::normalize($folder . '/movie.nfo'), 'protect_destructive');
+        $batch->setTitleTagPolicies($policies->service);
+        $moves = new RecordedTrashMoves();
+
+        $this->nfoProcessor($moves)->processBatch($batch);
+
+        self::assertFileExists($folder . '/Zodiac (2007).mkv');
+        self::assertFileExists($folder . '/movie.nfo');
+        self::assertSame('Keep it', $batch->getOutcome($files[1])?->protectedBy);
+        self::assertSame('Keep it', $batch->getOutcome($files[0])?->protectedBy);
+        self::assertSame([], $moves->owed);
+    }
+
+    /**
      * An NFO item that waited for its video stays in its folder when the run stops before it
      * reaches the video, and its row says so rather than that it goes to the trash.
      */
