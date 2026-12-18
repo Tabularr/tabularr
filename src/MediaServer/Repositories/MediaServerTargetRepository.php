@@ -186,11 +186,11 @@ class MediaServerTargetRepository
     {
         $count = $this->sqliteStatementRunner->fetchScalarInt(
             'SELECT COUNT(*) FROM media_entry_items l JOIN media_items i ON i.id = l.media_item_id
-              WHERE l.media_entry_id = :entry_id'
-            . ($copiesCountOnce ? '
-                AND NOT EXISTS (SELECT 1 FROM media_entry_items lo JOIN media_items o ON o.id = lo.media_item_id
-                                 WHERE lo.media_entry_id = :entry_id AND o.id < i.id AND ' . SameIdentitySql::condition('o', 'i')->sql . ')' : ''),
-            [':entry_id' => [$entryId, SQLITE3_INTEGER]],
+              WHERE l.media_entry_id = :entry_id
+                AND (:each_item = 1
+                     OR NOT EXISTS (SELECT 1 FROM media_entry_items lo JOIN media_items o ON o.id = lo.media_item_id
+                                     WHERE lo.media_entry_id = :entry_id AND o.id < i.id AND ' . SameIdentitySql::condition('o', 'i')->sql . '))',
+            [':entry_id' => [$entryId, SQLITE3_INTEGER], ':each_item' => [$copiesCountOnce ? 0 : 1, SQLITE3_INTEGER]],
             'countItemsOnEntry',
             LogCategory::forClass(self::class),
         );
