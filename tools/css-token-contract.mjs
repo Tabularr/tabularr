@@ -233,6 +233,8 @@ const THEME_OVERRIDE_TOKENS = [
     "--shape-behind-ground",
     "--topbar-bg",
     "--topbar-border",
+    // The current page's wash in the top bar, which a dark theme mixes in oklab so it reads teal.
+    "--topbar-btn-bg-active",
     "--topbar-btn-border-hover",
     "--topbar-btn-text-hover",
     "--topbar-logo",
