@@ -99,8 +99,11 @@ After every save of the libraries or the connections commits, `LibrariesAndConne
 `libraries-and-connections.json` beside config.json, with the permissions config.json has, or
 readable by its owner alone when they do not read, because it holds the API keys. It is `{"format": 1, "connections": {...}, "libraries": [...]}`, spelled as config.json
 spelled the two blocks. A lock beside it orders two saves that end at once, and the file is written
-to a temporary name and renamed over the old one. A copy that fails to write is logged as a
-warning, the save stands, and the next save writes it whole.
+to a temporary name, readable by its owner alone from its first byte, and renamed over the old one.
+A temporary file that a write which stopped before its rename left is deleted by the next write,
+because it holds the API keys too. A copy that fails to write is logged as a warning, the save
+stands, and the next save writes it whole. A restore writes the copy again once the restored
+settings are applied, because the restored database holds other libraries and connections.
 
 Three readers take the copy, and nothing else reads it, so a hand edit of it, or of config.json,
 changes nothing:
