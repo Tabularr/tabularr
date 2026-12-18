@@ -99,6 +99,12 @@ final class ShortenTitleFolderTest extends TestCase
     /** The limit that the episode at its floor fits in the shorter folder and nothing shorter does. */
     private SpyLogger $logger;
 
+    /** @var array<string, array<string, list<array<string, mixed>>>> What the run wrote down for Undo, by group and list. */
+    private array $undoGroups = [];
+
+    /** Whether the run writes down its moves for Undo, as a run with a job does. */
+    private bool $records = false;
+
     private function limit(): int
     {
         return strlen($this->root . '/' . self::SHORTER . '/Season 01/Show - S01E01 - Alpha Beta Gamma Delta... [WEBDL-1080p]-ZR.mkv') + strlen('.en.forced');
@@ -211,6 +217,15 @@ final class ShortenTitleFolderTest extends TestCase
         foreach ($batch->getTaskRunFiles() as $file) {
             $single = new BatchContext($batch->getTaskRunFiles());
             $single->setTaskRunFiles([$file]);
+            if ($this->records) {
+                $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+                $results->method('appendToGroupList')->willReturnCallback(function (int $jobId, string $group, string $list, array $item): Result {
+                    $this->undoGroups[$group][$list][] = $item;
+
+                    return Result::success();
+                });
+                $single->setResultRecorder(new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), self::createStub(\App\Core\Logging\LoggerInterface::class), 7));
+            }
             $this->task->processBatch($this->claims ? $this->claimsFiles($single) : $single);
             $batch->setOutcome($file, $single->getOutcome($file) ?? self::fail('no outcome for ' . basename($file->getRealPath())));
         }
@@ -440,6 +455,30 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertSame('The title folder "' . self::FOLDER . '" was renamed to "' . self::SHORTER . '" through Main, which let 2 files of this run fit.', $this->task?->closingNote());
         self::assertSame($this->root . '/' . self::SHORTER . '/Season 01/' . self::episode(2), $this->task->relocatedSource($two->getRealPath()), 'a later file is found in the moved folder');
         self::assertSame($this->root . '/' . self::SHORTER, $this->task->relocatedSource($this->root . '/' . self::FOLDER), 'the run asks for its rescan at the folder the title has now');
+    }
+
+    /**
+     * A run writes down each file's rename and the title folder Sonarr moved for it, so its Undo
+     * gives each file its long name back in the shorter folder, which keeps its name, because Sonarr
+     * holds the title there.
+     */
+    public function testARunWritesDownItsRenamesAndTheTitleFolderItHadMovedForUndo(): void
+    {
+        [, , $batch] = $this->twoEpisodes();
+        $this->records = true;
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true]);
+
+        $groups = $this->undoGroups[\App\Tasks\User\Rename\RenameMoveList::GROUP_KEY] ?? [];
+        self::assertSame([['old_path' => $this->root . '/' . self::FOLDER, 'new_path' => $this->root . '/' . self::SHORTER]], $groups[\App\Tasks\User\Rename\RenameMoveList::FOLDERS_KEY] ?? null);
+        $season = $this->root . '/' . self::SHORTER . '/Season 01/';
+        self::assertSame([
+            ['old_path' => $season . self::episode(1), 'new_path' => $season . 'Show - S01E01 - Alpha Beta Gamma Delta... [WEBDL-1080p]-ZR.mkv'],
+            ['old_path' => $season . self::episode(2), 'new_path' => $season . 'Show - S01E02 - Alpha Beta Gamma Delta... [WEBDL-1080p]-ZR.mkv'],
+        ], \App\Tasks\User\Rename\RenameMoveList::followingFolders(
+            \App\Tasks\User\Rename\RenameMoveList::fromGroupValues($groups),
+            \App\Tasks\User\Rename\RenameMoveList::foldersFromGroupValues($groups),
+        ));
     }
 
     /**

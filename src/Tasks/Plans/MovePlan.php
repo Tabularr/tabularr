@@ -24,6 +24,11 @@ use App\Core\Utils\PathNormalizer;
  * pre-computed structure-preserving destination. `prune_roots` lists the source folders
  * whose emptied subtree is removed after the batch. `take_sidecars`, on unless a plan turns it
  * off, moves each video's subtitles and other sidecars with it.
+ *
+ * A plan with `undo_of` set moves the files of an earlier run back to the folders they came from,
+ * which is the Undo of Move Files and of Import Files. Its `made_folders` names the folders that run
+ * made, and the undo removes those alone once they are empty, in place of the emptied subtree of
+ * each of its `prune_roots`.
  */
 final readonly class MovePlan implements PlanInterface, WritesIntoFolder
 {
@@ -37,6 +42,10 @@ final readonly class MovePlan implements PlanInterface, WritesIntoFolder
         public bool   $takeSidecars,
         public array  $pruneRoots,
         private array $entries,
+        /** The run this plan undoes, or 0. */
+        public int    $undoOf = 0,
+        /** @var list<string>|null The folders the undone run made, which alone the undo removes once they are empty, or null for a plan that undoes no run. */
+        public ?array $madeFolders = null,
     ) {}
 
     #[\Override]
@@ -62,6 +71,8 @@ final readonly class MovePlan implements PlanInterface, WritesIntoFolder
             }
         }
 
+        $undoOf = max(0, Cast::toInt($raw['undo_of'] ?? 0));
+
         return Result::successWithObject(
             new self(
                 $destinationDir,
@@ -69,6 +80,10 @@ final readonly class MovePlan implements PlanInterface, WritesIntoFolder
                 Cast::toBool($raw['take_sidecars'] ?? true),
                 $pruneRoots,
                 $entriesResult->getValue(),
+                $undoOf,
+                $undoOf > 0
+                    ? array_values(array_filter(array_map(static fn(mixed $folder): string => Cast::toString($folder), is_array($raw['made_folders'] ?? null) ? $raw['made_folders'] : []), static fn(string $folder): bool => !PathNormalizer::isBlank($folder)))
+                    : null,
             ),
             'Plan validated.',
             LogLevel::Debug,

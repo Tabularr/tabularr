@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\EpisodeTitles;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\LongNamePolicy;
 use App\Core\Files\FolderListing;
 use App\Core\Files\LongNameMode;
 use App\Core\Logging\LogCategory;
@@ -27,6 +28,7 @@ use App\Library\Rename\FilenameTemplateEngine;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\RenameEditEngine;
 use App\Library\Rename\RenameTargetName;
+use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarFolderListing;
 use App\Library\Rename\SidecarMove;
@@ -152,6 +154,9 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
 
     #[SkipReason(when: 'An undo finds no file at the name the rename gave it, because the file was moved, renamed, or deleted since.', blocked: true)]
     public const string UNDO_MOVED_REASON = 'The file is no longer at the name the rename gave it';
+
+    #[SkipReason(when: 'The undo of Shorten Long Paths for Windows finds the earlier name of the file, or of a subtitle or another file beside it, past the length a file name can have in its folder, so the file keeps its shorter name. The reason names the earlier name and its length.', blocked: true)]
+    public const string UNDO_NAME_TOO_LONG = 'The earlier name is too long to put back';
 
     #[SkipReason(when: 'An undo of a rename to an episode order would give the file back a number that another file of the series has by now, so two files would be one episode.', blocked: true)]
     private const string NUMBER_TAKEN = 'Another file has the number {number}';
@@ -333,6 +338,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         private readonly TitlePathResolver $titlePathResolver,
         private readonly FollowingSidecars $followingSidecars,
         private readonly SearchMatchHolds $searchMatchHolds,
+        private readonly ShortenedFileNameRepository $shortenedNames,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -636,6 +642,16 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             return Result::fileSystemFailure('Could not plan the sidecar names')->withCause($sidecarsResult)->withCategory($logCategory);
         }
         $sidecars = $sidecarsResult->getValue();
+        // An undo puts back the exact earlier names, and a name past the limit of its folder stays
+        // shorter, with the video and every file beside it, so they keep their pair of names.
+        if ($plan->undoOf > 0) {
+            foreach ([$newPath, ...array_map(static fn(SidecarMove $move): string => $move->newPath, $sidecars)] as $earlier) {
+                $refusal = LongNamePolicy::exactNameRefusal($earlier);
+                if ($refusal !== '') {
+                    return ItemResult::skipped(TaskSkip::of(self::UNDO_NAME_TOO_LONG)->withDetail(FileReportDetail::text($refusal)), 'Skipped: ' . $refusal, LogLevel::Info)->withCategory($logCategory);
+                }
+            }
+        }
         $videoName = basename($realPath);
         $override = LongNamesTaskOption::override($this->taskRunOptions);
         $requestedName = $newName;
@@ -788,6 +804,9 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             }
 
             $this->logger->info('Renamed ' . LogText::path($realPath) . ' to ' . LogText::name($newName), $logCategory);
+            if ($plan->undoOf > 0) {
+                $this->shortenedNames->putBack($realPath, $newPath)->log($this->resultHandler, __METHOD__);
+            }
             // An undo puts every version back, so they go together as the run it undoes took them.
             $renumberRun?->moved($realPath, $newPath, $fileId, versionsFollow: $plan->undoOf > 0);
             $this->folderListing?->moved($realPath, $newPath);

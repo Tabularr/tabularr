@@ -777,6 +777,108 @@ final class MoveFilesTest extends TestCase
         $task->afterRun();
     }
 
+    /**
+     * A run writes down each file's move, each subtitle that followed it, each folder it made, and
+     * each folder it moved whole, so its Undo puts every file back and removes only the folders the
+     * run made. A folder that was there already is not written down as made.
+     */
+    public function testTheRunWritesDownItsMovesTheFoldersItMadeAndTheFoldersItMovedWhole(): void
+    {
+        $first = PathNormalizer::normalize($this->makeFile('KIDS/show/Season 01/ep1.mkv'));
+        $subtitle = PathNormalizer::normalize($this->makeFile('KIDS/show/Season 01/ep1.en.srt'));
+        $second = PathNormalizer::normalize($this->makeFile('KIDS/show/Season 01/ep2.mkv'));
+        mkdir($this->tmp . '/Adults');
+        $root = PathNormalizer::normalize($this->tmp);
+        $plan = MovePlan::fromArray([
+            'version'         => 1,
+            'destination_dir' => $root . '/Adults',
+            'entries'         => [
+                ['media_file_id' => 1, 'path' => $first, 'new_path' => $root . '/Adults/show/Season 01/ep1.mkv'],
+                ['media_file_id' => 2, 'path' => $second, 'new_path' => $root . '/Adults/show/Season 01/ep2.mkv'],
+            ],
+            'prune_roots'     => [$root . '/KIDS/show'],
+        ])->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, [$first => $plan->entries()[0], $second => $plan->entries()[1]]);
+        $appended = [];
+        $task = $this->task();
+
+        $this->runBatch($task, [$first, $second], $appended);
+        $task->afterRun();
+
+        self::assertSame([
+            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $root . '/Adults/show']],
+            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $root . '/Adults/show/Season 01']],
+            [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $first, 'new_path' => $root . '/Adults/show/Season 01/ep1.mkv']],
+            [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $subtitle, 'new_path' => $root . '/Adults/show/Season 01/ep1.en.srt', \App\Tasks\User\Rename\RenameMoveList::SIDECAR_OF_KEY => $root . '/Adults/show/Season 01/ep1.mkv']],
+            [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $second, 'new_path' => $root . '/Adults/show/Season 01/ep2.mkv']],
+            [\App\Tasks\User\Rename\RenameMoveList::MOVED_FOLDERS_KEY, ['old_path' => $root . '/KIDS/show', 'new_path' => $root . '/Adults/show']],
+        ], array_map(static fn(array $append): array => [$append[1], $append[2]], $appended));
+    }
+
+    /**
+     * The Undo of a run moves each file back, says so in its report, moves the folder the run moved
+     * whole back whole, so Sonarr follows it back, and removes only the folders the run made once
+     * they are empty. A folder the run found there stays, though the Undo leaves it empty.
+     */
+    public function testAnUndoMovesTheFilesBackAndRemovesOnlyTheFoldersTheRunMade(): void
+    {
+        $root = PathNormalizer::normalize($this->tmp);
+        $moved = PathNormalizer::normalize($this->makeFile('Adults/show/Season 01/ep1.mkv'));
+        mkdir($this->tmp . '/Adults/show/Extras');
+        mkdir($this->tmp . '/KIDS');
+        $plan = MovePlan::fromArray([
+            'version'                   => 1,
+            'destination_dir'           => $root . '/KIDS/show/Season 01',
+            'ask_connections_to_rescan' => true,
+            'take_sidecars'             => true,
+            'entries'                   => [['media_file_id' => 1, 'path' => $moved, 'new_path' => $root . '/KIDS/show/Season 01/ep1.mkv']],
+            'prune_roots'               => [$root . '/Adults/show'],
+            'undo_of'                   => 8,
+            'made_folders'              => [$root . '/Adults/show/Season 01'],
+        ])->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, [$moved => $plan->entries()[0]]);
+        $servarrProcessor = $this->createMock(ServarrProcessor::class);
+        $servarrProcessor->expects(self::once())->method('syncTitleFolderPath')->with($root . '/Adults/show', $root . '/KIDS/show', true)->willReturn(true);
+        $task = $this->task(servarrProcessor: $servarrProcessor, configuredLibraries: []);
+
+        $result = $task->processItem($this->taskRunFile($moved));
+        $task->afterRun();
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame('Moved back to KIDS/show/Season 01', $outcome->report?->summary);
+        self::assertFileExists($root . '/KIDS/show/Season 01/ep1.mkv');
+        self::assertDirectoryDoesNotExist($root . '/Adults/show/Season 01', 'The run made it.');
+        self::assertDirectoryExists($root . '/Adults/show/Extras', 'The run did not make it.');
+        self::assertDirectoryExists($root . '/Adults/show', 'The run did not make it.');
+    }
+
+    /**
+     * @param list<string> $paths
+     * @param list<array{0: string, 1: string, 2: array<string, mixed>}> $appended What the run wrote down, by group, list, and item.
+     */
+    private function runBatch(MoveFiles $task, array $paths, array &$appended): void
+    {
+        $files = array_map(static function (string $path): TaskRunFile {
+            $file = new TaskRunFile($path);
+            $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 7, 'media_entry_ids' => [], 'library_id' => null, 'title_path' => null]);
+
+            return $file;
+        }, $paths);
+        $batch = new \App\Tasks\Batch\Models\BatchContext($files);
+        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(static function (int $jobId, string $group, string $list, array $item) use (&$appended): Result {
+            $appended[] = [$group, $list, $item];
+
+            return Result::success();
+        });
+        $batch->setResultRecorder(new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
+        $task->processBatch($batch);
+    }
+
     public function testThePlexmatchOfAWholeSeriesIsInItsNewFolderBeforeTheFirstVideoAndGoneBeforePlexIsTold(): void
     {
         $first = $this->makeFile('show/Season 01/ep1.mkv');

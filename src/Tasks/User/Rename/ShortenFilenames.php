@@ -33,6 +33,7 @@ use App\Library\Rename\SidecarMove;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -129,8 +130,9 @@ use App\Tasks\User\Manage\MovedAlong;
     mutatesFiles : true,
     hiddenSharedOptions: ['update_version_tag'],
     leavesDiscTreesWhole: true,
+    offersUndo   : true,
 )]
-class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecarsInterface, ClosingNoteInterface, RelocatesSourcesInterface, RunStartProcessorInterface
+class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecarsInterface, ClosingNoteInterface, RelocatesSourcesInterface, RunStartProcessorInterface, RecordsMovesForUndoInterface
 {
     #[SkipReason(when: 'The full path, counted as the media server sees it, is no longer than *Maximum Path Length*.')]
     private const string WITHIN_TARGET = 'The path is {length}, within the limit of {target}';
@@ -687,6 +689,11 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
                 return $this->waitsForAFile($plan, $inUse['path'], TitleFolderFileUse::deferral($inUse['path'], $inUse['verdict']));
             }
             $this->titleFolders->move($plan, false, $this->runOptions->isAskConnectionsToRescan());
+            if ($plan->state === TitleFolderPlan::MOVED && $plan->newTitlePath !== '') {
+                // Written down so the Undo gives each file its long name back in the shorter
+                // folder, which keeps its name, because Sonarr or Radarr holds the title there.
+                RenameMoveList::recordFolder($this->getResultRecorder(), $plan->titlePath, $plan->newTitlePath);
+            }
         } finally {
             $this->releaseFolder($claim);
         }

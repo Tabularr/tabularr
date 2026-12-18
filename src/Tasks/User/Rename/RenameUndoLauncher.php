@@ -22,6 +22,7 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Plans\RenamePlan;
 use App\Tasks\Results\TaskResultRepository;
+use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\RenameFiles;
 
 /**
@@ -38,7 +39,9 @@ use App\Tasks\User\Manage\RenameFiles;
  * folder the run renamed afterwards gets its name back in the renamed folder, which keeps its name. The
  * undo of a rename to an episode order also has watch history follow the files back. The undo of a task
  * whose moves the batch writes down, such as Move Episodes into Season Folders, names the folders the run
- * made, so it removes only those when it leaves them empty.
+ * made, so it removes only those when it leaves them empty. The undo of Move Files and of Import Files,
+ * which move files into another title folder or library, is a Move Files run instead, see
+ * {@see launchMoveBack()}.
  */
 final readonly class RenameUndoLauncher
 {
@@ -56,7 +59,7 @@ final readonly class RenameUndoLauncher
      * The moves job `$jobId` recorded, oldest first, and the folders it made for them, or null when it
      * wrote none down.
      *
-     * @return Result<array{moves: list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}>, madeFolders: list<string>|null}>
+     * @return Result<array{moves: list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}>, madeFolders: list<string>|null, movedFolders: list<array{old_path: string, new_path: string}>}>
      */
     private function moves(int $jobId): Result
     {
@@ -70,6 +73,7 @@ final readonly class RenameUndoLauncher
             [
                 'moves' => RenameMoveList::followingFolders(RenameMoveList::fromGroupValues($values->getValue()), RenameMoveList::foldersFromGroupValues($values->getValue())),
                 'madeFolders' => RenameMoveList::madeFoldersFromGroupValues($values->getValue()),
+                'movedFolders' => RenameMoveList::movedFoldersFromGroupValues($values->getValue()),
             ],
             'Rename moves loaded.',
             LogLevel::Debug,
@@ -99,7 +103,7 @@ final readonly class RenameUndoLauncher
         if ($movesResult->isFailure()) {
             return $movesResult;
         }
-        ['moves' => $moves, 'madeFolders' => $madeFolders] = $movesResult->getValue();
+        ['moves' => $moves, 'madeFolders' => $madeFolders, 'movedFolders' => $movedFolders] = $movesResult->getValue();
         // A task whose moves the batch writes down says which folders it made, none when it made
         // none, so its undo removes only those. A rename task's run says nothing of folders.
         if ($madeFolders === null && is_a(Cast::toString($this->taskRegistry->get($job->taskKey)->getClassName()), RecordsMovesForUndoInterface::class, true)) {
@@ -110,6 +114,10 @@ final readonly class RenameUndoLauncher
                 'Task #' . $jobId . ' has no renames to undo. Undo lasts as long as the task history.',
                 LogLevel::Notice,
             )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        if (in_array($this->taskRegistry->get($job->taskKey)?->getClassName(), RenameMoveList::UNDONE_BY_A_MOVE, true)) {
+            return $this->launchMoveBack($job, $moves, $madeFolders ?? [], $movedFolders);
         }
 
         // The sidecars later runs carried onto a video this job moved go back with it too, because
@@ -133,8 +141,11 @@ final readonly class RenameUndoLauncher
             $sidecarsByVideo[$move['sidecar_of']][$move['new_path']] = RenameMoveList::undoSidecar($move['old_path'], $move['new_path'], dirname(Cast::toString($videosBefore[$move['sidecar_of']] ?? '')));
         }
 
-        // An undo puts back the exact earlier names, so the name limit is its only check.
-        foreach ($moves as $move) {
+        // An undo puts back the exact earlier names, so the name limit is its only check. The undo
+        // of a shortening puts back every name the limit allows and skips each other file on its
+        // own row, because its earlier names are the long ones.
+        $shortening = $this->taskRegistry->get($job->taskKey)?->getClassName() === ShortenFilenames::class;
+        foreach ($shortening ? [] : $moves as $move) {
             $overlong = LongNamePolicy::exactNameRefusal($move['old_path']);
             if ($overlong !== '') {
                 return Result::invalidArgumentFailure('Task #' . $jobId . ' cannot be undone. ' . $overlong, LogLevel::Notice)
@@ -144,7 +155,9 @@ final readonly class RenameUndoLauncher
 
         $entries = [];
         foreach (array_reverse($moves) as $move) {
-            if (isset($move['sidecar_of'])) {
+            // A file that only moved with a title folder the run had moved keeps the place the
+            // folder gave it, so its move, read in the folder's new name, changes nothing.
+            if (isset($move['sidecar_of']) || $move['old_path'] === $move['new_path']) {
                 continue;
             }
             if (self::neverHappened($move['old_path'], $move['new_path'])) {
@@ -210,6 +223,80 @@ final readonly class RenameUndoLauncher
         $payload['undone_files'] = count($entries);
 
         return Result::successWithArray($payload, 'Undoing ' . count($entries) . ' renames of task #' . $jobId . '.')
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Launches the undo of a Move Files or Import Files run as a Move Files run that moves each file
+     * back to the folder it came from, newest move first, in another title folder or library, or
+     * outside the library for a file an import brought in. It takes every check a move takes, each
+     * video's subtitles follow it back by their names as they followed it there, a folder the run
+     * moved whole goes back whole, so Sonarr, Radarr, and Lidarr follow it, and only the folders the
+     * run made are removed once they are empty.
+     *
+     * @param list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}> $moves
+     * @param list<string> $madeFolders
+     * @param list<array{old_path: string, new_path: string}> $movedFolders
+     * @return Result<array<mixed>>
+     */
+    private function launchMoveBack(TaskJob $job, array $moves, array $madeFolders, array $movedFolders): Result
+    {
+        // An undo puts back the exact earlier names, so the name limit is its only check here, and
+        // the run itself asks every other question a move asks.
+        foreach ($moves as $move) {
+            $overlong = LongNamePolicy::exactNameRefusal($move['old_path']);
+            if ($overlong !== '') {
+                return Result::invalidArgumentFailure('Task #' . $job->id . ' cannot be undone. ' . $overlong, LogLevel::Notice)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+        $entries = [];
+        foreach (array_reverse($moves) as $move) {
+            if (isset($move['sidecar_of'])) {
+                continue;
+            }
+            if (self::neverHappened($move['old_path'], $move['new_path'])) {
+                $this->logger->info('Undo of task #' . $job->id . ' finds ' . LogText::path($move['old_path']) . ' where it was, because the run ended before its move.', LogCategory::forClass(self::class));
+                continue;
+            }
+            $identity = $this->mediaFileRepository->findMediaFileIdentityByPath($move['new_path']);
+            if ($identity->isFailure()) {
+                return Result::databaseFailure('Task #' . $job->id . ' cannot be undone, because the database did not answer about ' . LogText::path($move['new_path']) . '.')
+                    ->withCause($identity)->withCategory(LogCategory::forClass(self::class));
+            }
+            $identity = $identity->getValue();
+            if ($identity === null) {
+                $this->logger->warning('Undo of task #' . $job->id . ' finds no library record for ' . LogText::path($move['new_path']) . '.', LogCategory::forClass(self::class));
+                continue;
+            }
+            $entries[] = ['media_file_id' => $identity['id'], 'path' => $move['new_path'], 'new_path' => $move['old_path']];
+        }
+        if ($entries === []) {
+            return Result::invalidArgumentFailure('No file task #' . $job->id . ' moved is in the library.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $launch = $this->taskHandler->launch([
+            'task_key'       => $this->taskRegistry->keyFor(MoveFiles::class),
+            'plan'           => [
+                'version'                   => 1,
+                'destination_dir'           => dirname($entries[0]['new_path']),
+                'ask_connections_to_rescan' => $this->choices($job)['ask_connections_to_rescan'],
+                'take_sidecars'             => true,
+                'entries'                   => $entries,
+                'prune_roots'               => array_column($movedFolders, 'new_path'),
+                'undo_of'                   => $job->id,
+                'made_folders'              => $madeFolders,
+            ],
+            'trigger_source' => 'manual',
+        ])->log($this->resultHandler, __METHOD__);
+        if ($launch->isFailureOrNoOp()) {
+            return $launch;
+        }
+        $payload = $launch->getValue();
+        $payload = is_array($payload) ? $payload : [];
+        $payload['undone_files'] = count($entries);
+
+        return Result::successWithArray($payload, 'Moving ' . count($entries) . ' files of task #' . $job->id . ' back.')
             ->withCategory(LogCategory::forClass(self::class));
     }
 

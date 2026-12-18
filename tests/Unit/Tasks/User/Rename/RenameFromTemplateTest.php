@@ -701,6 +701,7 @@ final class RenameFromTemplateTest extends TestCase
             self::createStub(\App\Library\Paths\TitlePathResolver::class),
             new \App\Tasks\User\Manage\FollowingSidecars(FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), new ResultHandler(FileTransferFactory::silentLogger()), \Tests\Support\Config\FixedLongNameConfig::policy()),
             \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
+            self::createStub(\App\Library\Rename\ShortenedFileNameRepository::class),
         );
 
         if ($presets === null) {

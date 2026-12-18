@@ -235,7 +235,7 @@ final class RenameUndoLauncherTest extends TestCase
         $files = self::createStub(MediaFileRepository::class);
 
         $running = $this->launcher($this->job(['status' => 'running']), self::MOVES, $files, $handler)->launch(9);
-        $other = $this->launcher($this->job(['task_key' => TaskKeys::of(MoveFiles::class)]), self::MOVES, $files, $handler)->launch(9);
+        $other = $this->launcher($this->job(['task_key' => TaskKeys::of(\App\Tasks\User\Manage\CopyFiles::class)]), self::MOVES, $files, $handler)->launch(9);
 
         self::assertTrue($running->isInvalidArgumentFailure());
         self::assertTrue($other->isInvalidArgumentFailure());
@@ -312,6 +312,133 @@ final class RenameUndoLauncherTest extends TestCase
         $parsedPlan = $parsed->getValue();
         self::assertInstanceOf(RenamePlan::class, $parsedPlan);
         self::assertSame(['/tv/Show/Season 02'], $parsedPlan->madeFolders);
+    }
+
+    /**
+     * The undo of Move Files moves each file back to the folder it came from, in another title folder
+     * or library, as a Move Files run of its own, so it takes every check a move takes. A title
+     * folder the run moved whole goes back whole, and the folders the run made are named, so only
+     * they are removed once they are empty. Each subtitle follows its video back by its name.
+     */
+    public function testTheUndoOfMoveFilesIsAMoveFilesRunThatPutsEachFileBack(): void
+    {
+        $moves = [
+            RenameMoveList::LIST_KEY => [
+                ['old_path' => '/tv/KIDS/Show/Season 01/Show S01E01.mkv', 'new_path' => '/tv/Adults/Show/Season 01/Show S01E01.mkv'],
+                ['old_path' => '/tv/KIDS/Show/Season 01/Show S01E01.en.srt', 'new_path' => '/tv/Adults/Show/Season 01/Show S01E01.en.srt', 'sidecar_of' => '/tv/Adults/Show/Season 01/Show S01E01.mkv'],
+                ['old_path' => '/tv/KIDS/Show/Season 01/Show S01E02.mkv', 'new_path' => '/tv/Adults/Show/Season 01/Show S01E02.mkv'],
+            ],
+            RenameMoveList::MADE_FOLDERS_KEY => [['path' => '/tv/Adults/Show'], ['path' => '/tv/Adults/Show/Season 01']],
+            RenameMoveList::MOVED_FOLDERS_KEY => [['old_path' => '/tv/KIDS/Show', 'new_path' => '/tv/Adults/Show']],
+        ];
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnMap(FileRowLookup::map([
+            ['/tv/Adults/Show/Season 01/Show S01E01.mkv', ['id' => 41, 'media_item_id' => 7]],
+            ['/tv/Adults/Show/Season 01/Show S01E02.mkv', ['id' => 42, 'media_item_id' => 8]],
+        ]));
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray(['job_id' => 10]);
+        });
+        $job = $this->job(['task_key' => TaskKeys::of(MoveFiles::class), 'plan_json' => json_encode(['ask_connections_to_rescan' => true])]);
+
+        $result = $this->launcher($job, $moves, $files, $handler)->launch(9);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(2, Cast::toStringKeyedArray($result->getValue())['undone_files'] ?? null);
+        self::assertSame(TaskKeys::of(MoveFiles::class), $launched['task_key'] ?? null);
+        $plan = Cast::toStringKeyedArray($launched['plan'] ?? null);
+        self::assertSame([
+            'version'                   => 1,
+            'destination_dir'           => '/tv/KIDS/Show/Season 01',
+            'ask_connections_to_rescan' => true,
+            'take_sidecars'             => true,
+            'entries'                   => [
+                ['media_file_id' => 42, 'path' => '/tv/Adults/Show/Season 01/Show S01E02.mkv', 'new_path' => '/tv/KIDS/Show/Season 01/Show S01E02.mkv'],
+                ['media_file_id' => 41, 'path' => '/tv/Adults/Show/Season 01/Show S01E01.mkv', 'new_path' => '/tv/KIDS/Show/Season 01/Show S01E01.mkv'],
+            ],
+            'prune_roots'               => ['/tv/Adults/Show'],
+            'undo_of'                   => 9,
+            'made_folders'              => ['/tv/Adults/Show', '/tv/Adults/Show/Season 01'],
+        ], $plan);
+        $parsed = \App\Tasks\Plans\MovePlan::fromArray($plan);
+        self::assertTrue($parsed->isSuccess(), $parsed->getMessage());
+        $movePlan = $parsed->getValue();
+        self::assertInstanceOf(\App\Tasks\Plans\MovePlan::class, $movePlan);
+        self::assertSame(9, $movePlan->undoOf);
+        self::assertSame(['/tv/Adults/Show', '/tv/Adults/Show/Season 01'], $movePlan->madeFolders);
+    }
+
+    /**
+     * The undo of an import that moved files takes each one back to the folder it was dropped from,
+     * outside the library, as Move Files, with its choice of rescans from the run's options.
+     */
+    public function testTheUndoOfAMovingImportMovesEachFileBackToWhereItWasDroppedFrom(): void
+    {
+        $moves = [
+            RenameMoveList::LIST_KEY => [['old_path' => 'C:/Users/me/Downloads/Film (2001).mkv', 'new_path' => 'D:/Movies/Film (2001)/Film (2001).mkv']],
+            RenameMoveList::MADE_FOLDERS_KEY => [['path' => 'D:/Movies/Film (2001)']],
+        ];
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 5, 'media_item_id' => 3]));
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray([]);
+        });
+        $job = $this->job(['task_key' => TaskKeys::of(\App\Tasks\User\Manage\ImportFiles::class), 'options_json' => json_encode(['ask_connections_to_rescan' => false])]);
+
+        self::assertTrue($this->launcher($job, $moves, $files, $handler)->launch(9)->isSuccess());
+
+        $plan = Cast::toStringKeyedArray($launched['plan'] ?? null);
+        self::assertSame(TaskKeys::of(MoveFiles::class), $launched['task_key'] ?? null);
+        self::assertSame([['media_file_id' => 5, 'path' => 'D:/Movies/Film (2001)/Film (2001).mkv', 'new_path' => 'C:/Users/me/Downloads/Film (2001).mkv']], $plan['entries'] ?? null);
+        self::assertSame('C:/Users/me/Downloads', $plan['destination_dir'] ?? null);
+        self::assertFalse($plan['ask_connections_to_rescan'] ?? null);
+        self::assertSame([], $plan['prune_roots'] ?? null);
+        self::assertSame(['D:/Movies/Film (2001)'], $plan['made_folders'] ?? null);
+    }
+
+    /**
+     * The undo of Shorten Long Paths for Windows gives each file its long name back in the title
+     * folder Sonarr shortened, which keeps its name. An earlier name past the name limit does not
+     * refuse the whole undo: the run skips that file alone and says which name and why. A file that
+     * only moved with the folder has nothing to put back.
+     */
+    public function testTheUndoOfAShorteningGivesBackEveryNameInTheShorterFolderAndLeavesEachTooLongNameToTheRun(): void
+    {
+        $long = str_repeat('a', 252) . '.mkv';
+        $moves = [
+            RenameMoveList::LIST_KEY => [
+                ['old_path' => '/tv/Long Folder/Season 01/Show - S01E01 - Long Title.mkv', 'new_path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....mkv'],
+                ['old_path' => '/tv/Long Folder/Season 01/Show - S01E01 - Long Title.en.srt', 'new_path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....en.srt', 'sidecar_of' => '/tv/Short.../Season 01/Show - S01E01 - Lo....mkv'],
+                ['old_path' => '/tv/Long Folder/Season 01/Show - S01E02.mkv', 'new_path' => '/tv/Short.../Season 01/Show - S01E02.mkv'],
+                ['old_path' => '/tv/Other/' . $long, 'new_path' => '/tv/Other/Short.mkv'],
+            ],
+            RenameMoveList::FOLDERS_KEY => [['old_path' => '/tv/Long Folder', 'new_path' => '/tv/Short...']],
+        ];
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 4]));
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray([]);
+        });
+
+        $result = $this->launcher($this->job(['task_key' => TaskKeys::of(\App\Tasks\User\Rename\ShortenFilenames::class)]), $moves, $files, $handler)->launch(9);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([
+            ['media_file_id' => 4, 'path' => '/tv/Other/Short.mkv', 'new_name' => $long],
+            ['media_file_id' => 4, 'path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....mkv', 'new_name' => 'Show - S01E01 - Long Title.mkv', 'sidecars' => [['path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....en.srt', 'new_name' => 'Show - S01E01 - Long Title.en.srt']]],
+        ], Cast::toStringKeyedArray($launched['plan'] ?? null)['entries'] ?? null);
     }
 
     /** A run that made no folder names none, so its undo leaves every folder, which a run of a rename task does not say. */

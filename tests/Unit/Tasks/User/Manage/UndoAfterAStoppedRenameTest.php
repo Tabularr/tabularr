@@ -165,6 +165,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             $titlePaths,
             new FollowingSidecars($this->sidecarFiles(), FileTransferFactory::sameDevice(), new ResultHandler($this->logger), FixedLongNameConfig::policy()),
             \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
+            self::createStub(\App\Library\Rename\ShortenedFileNameRepository::class),
         );
     }
 

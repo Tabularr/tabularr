@@ -698,6 +698,32 @@ final class OutputFileReconcilerTest extends TestCase
         self::assertSame([], $this->releaseCarryOvers);
     }
 
+    /**
+     * A file moved out of every library, as the Undo of an import takes a file back to the folder it
+     * was dropped from, leaves the library: its record goes as moved, and no record is made at a path
+     * no library holds.
+     */
+    public function testAFileMovedOutOfEveryLibraryLeavesTheLibrary(): void
+    {
+        $this->titlePath = '';
+        $moved = $this->createTemporaryDirectory('reconciler-out') . '/Film.mkv';
+        file_put_contents($moved, 'x');
+        $item = $this->item('/library/Film/Film.mkv');
+        $item->setDbIdentityResolver(static fn(): array => ['media_file_id' => 5, 'media_item_id' => 1]);
+        $ctx = new BatchContext([$item]);
+        $ctx->setOutcome($item, (new ProcessOutcomeBuilder())->markChanged()->withOutput(new OutputFile($moved, OutputKind::Move))->build());
+        $this->lineage->expects(self::never())->method('recordFileMoved');
+        $this->mediaFileLifecycleRepository->expects(self::once())->method('softDeleteFile')
+            ->with(5, self::anything(), \App\Library\Files\DeleteReason::MOVED)
+            ->willReturn(Result::successWithInt(1));
+        $history = [];
+
+        $repopulate = $this->reconciler()->reconcile([$item], $ctx, $history);
+
+        self::assertFalse($this->outcomeOf($ctx, $item)->isFailed());
+        self::assertSame([], $repopulate);
+    }
+
     public function testDeclaredMoveToLivePathRecordsLineage(): void
     {
         $this->mediaFileLifecycleRepository->method('softDeleteFile')->willReturn(\App\Core\Models\Result::successWithInt(0));
