@@ -366,10 +366,9 @@
     height: auto;
 }
 
-/* The name gives way first, down to its first letters and its ellipsis, so it never leaves the line. */
 .media-panel-shell[data-band="slim"] .library-stats-name {
     flex: 0 1 auto;
-    min-width: 4em;
+    min-width: 0;
     font-size: var(--text-md);
 }
 

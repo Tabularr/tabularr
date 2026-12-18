@@ -53,8 +53,4 @@ describe("the library band's slim line", () => {
     it("is not held to the full band's narrow name column, whose 270px cap would squeeze the name to nothing", () => {
         expect(declarationsFor(".library-stats-head", "")["max-width"]).toBe("none");
     });
-
-    it("keeps the first letters of the library's name", () => {
-        expect(declarationsFor(".library-stats-name", "")["min-width"]).toBe("4em");
-    });
 });
