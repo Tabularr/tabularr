@@ -311,11 +311,14 @@ final class FilterSetSourceBuilder
                 ? FilterValueConditions::buildJsonTextArrayCondition(FilterColumns::qualifiedColumn('_fs', $source, $field), $operator, $values, $alloc)
                 : FilterValueConditions::buildColumnCondition(FilterColumns::qualifiedColumn('_fs', $source, $field), $operator, $values, $fieldMeta, $alloc);
 
+            // A general row whose value of the field waits meets no rule, see WaitingMediaInfo.
+            $leaveOut = $source === 'general' ? WaitingMediaInfo::generalRowLeaveOutSql('_fs', $field) : null;
+
             return $condition === null ? null : new FilterSetSource(
                 $fingerprint,
                 'id',
                 'SELECT _fs.media_file_id AS id FROM ' . $fileGrain[$source] . ' _fs'
-                . ' WHERE _fs.media_file_id IS NOT NULL AND (' . $condition->sql . ')',
+                . ' WHERE _fs.media_file_id IS NOT NULL AND (' . $condition->sql . ')' . ($leaveOut === null ? '' : ' AND ' . $leaveOut),
                 $condition->bindings,
             );
         }

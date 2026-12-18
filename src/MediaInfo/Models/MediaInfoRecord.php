@@ -6,6 +6,7 @@ namespace App\MediaInfo\Models;
 
 use App\Core\ScriptTaskApi;
 use App\Core\Utils\Json;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\MediaInfoParseSpeed;
 
 /**
@@ -94,17 +95,19 @@ final readonly class MediaInfoRecord
 
     /**
      * A copy whose video tracks carry `$writer` as the program that wrote the file's statistics tags,
-     * as ffprobe names it, or '' when no stream names one.
+     * as ffprobe names it, or '' when no stream names one. The bitrate figure and the mark of a file
+     * that waits for its writer read the writer, so the copy works its values out again by
+     * {@see MediaInfoDerivation}, because a read works a record out before ffprobe names the writer.
      */
     public function withStatisticsWriter(string $writer): self
     {
-        return new self(
+        return MediaInfoDerivation::again(new self(
             general    : $this->general,
             videoTracks: array_map(static fn(MediaInfoVideo $video): MediaInfoVideo => $video->withStatisticsWriter($writer), $this->videoTracks),
             audioTracks: $this->audioTracks,
             textTracks : $this->textTracks,
             music      : $this->music,
-        );
+        ));
     }
 
     /**

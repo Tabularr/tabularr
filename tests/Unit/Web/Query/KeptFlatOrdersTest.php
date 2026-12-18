@@ -13,6 +13,7 @@ use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
+use App\MediaInfo\MediaInfoDerivation;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\AdditionalFilesMaterializer;
 use App\Web\Query\CalculatedRollupMaterializer;
@@ -22,6 +23,7 @@ use App\Web\Query\KeptFlatOrders;
 use App\Web\Query\KeptFolderViews;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\TransientCountMemo;
+use App\Web\Query\WaitingMediaInfo;
 use App\Web\Repositories\FolderInterleavedPaginator;
 use App\Web\Repositories\MediaTableRepository;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -119,6 +121,40 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
 
         self::assertSame($own, $this->fullOrder($state));
         self::assertSame($own, $this->blocks($this->keptOrders(), $state));
+    }
+
+    /**
+     * 762 2 WAITING-VALUES: a sort by a value Tabularr works out puts a file whose value waits after
+     * every other file, by a test that reads only that file's own general row, so the journal keeps
+     * the order across the background runner's writes, and each block holds the view's own files
+     * while files wait and after. The order was refused once, because the test reads the general
+     * rows a second time, and every block sorted the whole library, 27 s for a block deep in it.
+     */
+    public function testASortByAValueSomeFileWaitsForKeepsItsOrderWhileFilesWaitAndAfter(): void
+    {
+        foreach ([100 => 900, 101 => 300, 102 => 700, 103 => 500, 104 => 100, 105 => 800, 200 => 600, 201 => 200] as $id => $rate) {
+            $this->exec('INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, overall_bit_rate, derivation_version) VALUES ('
+                . $id . ', 1, 1024, ' . $rate . ', ' . MediaInfoDerivation::VERSION . ')');
+        }
+        $this->exec('UPDATE mediainfo_general_tracks SET derivation_version = 0 WHERE media_file_id IN (100, 103)');
+        $this->exec('DELETE FROM media_changes');
+        $state = $this->state([], 'general.overall_bit_rate', 'desc');
+        $state->waitingSortSql = WaitingMediaInfo::waitsSql('general', 'overall_bit_rate');
+        $orders = $this->keptOrders();
+        self::assertSame([105, 102, 200, 101, 201, 104, 100, 103], $this->fullOrder($state), 'the files that wait come last');
+        self::assertSame($this->fullOrder($state), $this->blocks($orders, $state), 'The first block builds the order.');
+
+        $writes = [
+            'a waiting file worked out' => 'UPDATE mediainfo_general_tracks SET derivation_version = ' . MediaInfoDerivation::VERSION . ', overall_bit_rate = 650 WHERE media_file_id = 100',
+            'a file that waits again' => 'UPDATE mediainfo_general_tracks SET derivation_version = 0 WHERE media_file_id = 105',
+            'a file that waits for the read of its writer' => 'UPDATE mediainfo_general_tracks SET waits_for_read = 1 WHERE media_file_id = 102',
+            'every file worked out' => 'UPDATE mediainfo_general_tracks SET derivation_version = ' . MediaInfoDerivation::VERSION . ', waits_for_read = 0',
+        ];
+        foreach ($writes as $write => $sql) {
+            $this->exec($sql);
+            self::assertSame($this->fullOrder($state), $this->blocks($orders, $state), 'After ' . $write);
+        }
+        self::assertCount(1, $this->rowsOf(new BuiltQuery('SELECT id FROM runtime.cache_flat_orders', [])), 'The order is kept.');
     }
 
     /** @return iterable<string, array{string, string}> */

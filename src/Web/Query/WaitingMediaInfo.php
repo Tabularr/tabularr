@@ -40,6 +40,18 @@ final class WaitingMediaInfo
     /** The tooltip of a value that waits. */
     public const string TOOLTIP = 'Tabularr is working this value out again, and it may change.';
 
+    /**
+     * The two tests a filter and a sort here write that read the general rows a second time, as the
+     * journal of changed files reads them, see {@see KeptFolderViews::fixedTables()}. The first asks
+     * whether any file waits, which only shortens the second and changes no file's answer when it turns,
+     * and the second reads only the general row of the file it tests, whose every write the journal
+     * names, so a Folder view and a Flat view order that hold them stay kept across the writes.
+     */
+    public const array JOURNAL_COVERED_TESTS = [
+        '/NOT EXISTS \(SELECT 1 FROM mediainfo_general_tracks WHERE (?:derivation_version < \d+|waits_for_read = 1)\)/',
+        '/FROM mediainfo_general_tracks _wait WHERE _wait\.media_file_id = mf\.id AND/',
+    ];
+
     /** The Bitrate column, whose figure waits for the read of the program that wrote the file's statistics tags. */
     private const string WRITER_FIELD = 'video.bit_rate';
 
@@ -95,6 +107,20 @@ final class WaitingMediaInfo
         }
 
         return '(' . self::noneWaitSql($wait) . ' OR NOT ' . self::waitsSql($group, $field, $file) . ')';
+    }
+
+    /**
+     * The condition a set of the general rows that meet a rule on `general.<field>` is read with, so the
+     * set never lists a file whose value of the field waits, or null for a field that never waits. The
+     * Folder view's count and a deep page of the Flat view read such a set as the rule's answer, and
+     * the general row of the set is the row that says whether its file waits. A negated rule is read as
+     * the files outside the set, and {@see leaveOutSql()} leaves the waiting files out of those.
+     */
+    public static function generalRowLeaveOutSql(string $alias, string $field): ?string
+    {
+        $wait = self::of('general', $field);
+
+        return $wait === null ? null : '(' . self::noneWaitSql($wait) . ' OR NOT ' . self::rowWaits($alias, $wait) . ')';
     }
 
     /**

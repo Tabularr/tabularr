@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaInfo;
 
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -84,6 +85,26 @@ final class VideoBitrateTest extends TestCase
         self::assertSame(self::MKVPROPEDIT, VideoBitrate::statisticsWriterOf($record));
         self::assertFalse(VideoBitrate::keepsCopiedStatistics($record));
         self::assertNotSame(self::encode('Lavf60.16.100', null)->computeHash(), $record->computeHash(), 'a read that learns the writer stores it');
+    }
+
+    /**
+     * A task's read works the record out when MediaInfo gives it, before ffprobe names the writer of
+     * its statistics tags, and the writer then works the bitrate figure and the mark of a file that
+     * waits for its writer out again, because both read it. Before, a file that Rebuild Track Size
+     * Metadata rewrote stored the figure of tags kept from another file, and waited for a writer it had.
+     */
+    public function testAReadThatLearnsTheWriterWorksTheFigureAndTheMarkOutAgain(): void
+    {
+        $parsed = MediaInfoDerivation::derive(self::encode('Lavf60.16.100', null, videoBitRate: 3_000_000));
+        self::assertTrue($parsed->general?->waitsForRead);
+        self::assertSame(VideoBitrateSource::FileWithCopiedStatistics->value, $parsed->videoTracks[0]->bitRateFigureSource);
+
+        $read = $parsed->withStatisticsWriter(self::MKVPROPEDIT);
+
+        self::assertFalse($read->general?->waitsForRead, 'the writer is read');
+        self::assertSame(VideoBitrateSource::FileFarFromTrack->value, $read->videoTracks[0]->bitRateFigureSource);
+        self::assertSame(2_117_488 - 129_170, $read->videoTracks[0]->bitRateFigure);
+        self::assertSame(MediaInfoDerivation::VERSION, $read->general?->derivationVersion);
     }
 
     /** `pe-of-ff` of 735's item 5, with `$writer` as the writer of its statistics tags. */
