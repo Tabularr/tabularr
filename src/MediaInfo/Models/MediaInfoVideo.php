@@ -105,6 +105,14 @@ final readonly class MediaInfoVideo
          * gives no field for. {@see \App\MediaInfo\VideoBitrate} reads it.
          */
         public ?string $statisticsWriter = null,
+        /**
+         * MediaInfo's own value of each field of this track a derivation changed, by column, which
+         * {@see \App\MediaInfo\MediaInfoDerivation} works the track out from again. It is empty when no
+         * derivation changed a value, and on a row stored before Tabularr kept them.
+         *
+         * @var array<string, mixed>
+         */
+        public array   $given = [],
     ) {}
 
     /**
@@ -121,6 +129,10 @@ final readonly class MediaInfoVideo
         $misc = RowCast::jsonToMap($row['misc_json'] ?? null, $problem);
         if ($problem !== null) {
             $problems[] = StoredJsonProblem::row('mediainfo_video_tracks', 'misc_json', RowCast::int($row['id'] ?? null), $problem, 'no miscellaneous fields');
+        }
+        $given = RowCast::jsonToMap($row['given_json'] ?? null, $problem);
+        if ($problem !== null) {
+            $problems[] = StoredJsonProblem::row('mediainfo_video_tracks', 'given_json', RowCast::int($row['id'] ?? null), $problem, "no values of MediaInfo's own");
         }
 
         $model = new self(
@@ -203,6 +215,7 @@ final readonly class MediaInfoVideo
             bitRateFigureSource           : RowCast::nullableString($row['bit_rate_figure_source'] ?? null),
             // '' is an answer, a file read with no writer named, so it stays '' rather than null.
             statisticsWriter              : isset($row['statistics_writer']) ? RowCast::string($row['statistics_writer']) : null,
+            given                         : $given,
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
@@ -297,6 +310,18 @@ final readonly class MediaInfoVideo
             extra                         : $extra,
             misc                          : $misc,
         );
+    }
+
+    /**
+     * A copy holding the values `$values` names by property, which only
+     * {@see \App\MediaInfo\MediaInfoDerivation} gives: the values it works out and MediaInfo's own
+     * values of the fields it changed.
+     *
+     * @param array<string, mixed> $values
+     */
+    public function withDerived(array $values): self
+    {
+        return clone($this, $values);
     }
 
     /**

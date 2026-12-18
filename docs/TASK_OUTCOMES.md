@@ -61,8 +61,10 @@ states the binding rules, and `ProcessOutcomeEffectInvariantsRule` enforces them
   not hold, so a scan of a library whose files were all deleted reports a total of 0.
 - A staged outcome is evaluated with its outputs held for the user. It carries no other
   effect and no outputs, so nothing after an install runs for it.
-- A deferred outcome is a skip for a file another program holds, counted apart as
-  `result_deferred`.
+- A deferred outcome is a skip for a file another program holds, or for a file whose value
+  waits for a read Tabularr makes in the background, its Detailed MediaInfo or the program
+  that wrote its statistics tags, counted apart as `result_deferred`. FILE_USE.md names the
+  causes.
 
 The absence of an effect on an evaluated file is worded by the task's result profile, and
 its report says why. A file rejected before candidacy, by the include and exclude rules, has
@@ -83,7 +85,7 @@ reads.
 | `scope_file_count` | Files discovered before the input rules |
 | `result_total` | Candidate files |
 | `result_evaluated`, `result_skipped`, `result_failed` | The three resolutions |
-| `result_deferred` | The skipped files another program held |
+| `result_deferred` | The skipped files another program held, or whose value waited for a read Tabularr makes in the background |
 | `result_changed`, `result_matched`, `result_would_change` | The effects |
 
 A running batch writes its tally so far with each coalesced progress write, so a dashboard
@@ -470,7 +472,7 @@ icon, no icon color, no result color, or no line in the table below.
 | `waiting-in-staged` | `fa-box-open` | The run left the file because an earlier output still waits in Staged Files. | The same box, because the file waits on that page too. |
 | `unchanged` | `fa-check` | The task looked at the file, which needed nothing. | A gray bare check says the file is fine without a change, and stays quieter than a change made. |
 | `skipped` | `fa-forward` | The run passed over the file, for a reason such as an earlier run having done it already. | The forward arrow says the run moved past the file. |
-| `deferred` | `fa-hourglass-half` | The run put the file off, because another program was using it, and a retry can take it. | The hourglass says the file waits for a later try. |
+| `deferred` | `fa-hourglass-half` | The run put the file off, because another program was using it or a value of it waited for a read Tabularr makes in the background, and a retry can take it. | The hourglass says the file waits for a later try. |
 | `blocked` | `fa-road-barrier` | The task could not do its work on the file, for a reason the file or the setup holds. | The barrier says something stands in the way. |
 | `rejected` | `fa-xmark` | The run's output for the file was rejected in Staged Files, so the original stays. | The mark is Reject's own icon on the Staged Files page. |
 | `restored` | `fa-rotate-left` | The original that the run replaced was put back afterward. | The turning arrow is Restore's icon, and the row also says "Original restored". |

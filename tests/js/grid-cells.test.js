@@ -71,6 +71,15 @@ describe("parseCell", () => {
         expect(texts("text.dash")).toEqual(["-"]);
     });
 
+    it("reads a value Tabularr is working out again as a faded element with its tooltip", () => {
+        expect(texts("text.waiting")).toEqual(["1:58:04"]);
+        expect(runs("text.waiting")[0]).toMatchObject({
+            k: "open",
+            path: "span.media-row-waiting",
+            tip: {tooltip: "Tabularr is working this value out again, and it may change."},
+        });
+    });
+
     it("reads a track separator as its own element", () => {
         const multi = runs("text.multi");
         expect(texts("text.multi")).toEqual(["AAC ", "|", " AC3 ", "|", " DTS"]);

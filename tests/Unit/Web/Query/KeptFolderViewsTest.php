@@ -17,6 +17,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
 use App\Library\Libraries\LibraryRepository;
+use App\MediaInfo\MediaInfoDerivation;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\FilterConditionBuilder;
 use App\Web\Query\FolderCountLock;
@@ -256,6 +257,37 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         ];
         foreach ($writes as $write => $apply) {
             $apply();
+            self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules), 'After ' . $write);
+            self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 0'), 'Still kept after ' . $write);
+        }
+    }
+
+    /**
+     * 762 2 WAITING-VALUES: a Folder view of a rule on a value Tabularr works out leaves out a file
+     * whose value waits, and stays kept and exact across the background runner's writes. Its count
+     * reads the rule's set of general rows, which once listed a waiting file as a match.
+     */
+    public function testAViewOfAValueTabularrWorksOutStaysKeptWhileItsFilesWaitAndAfter(): void
+    {
+        $this->seedGeneral(100, 'Matroska', 100.0);
+        $this->seedGeneral(102, 'Matroska', 10.0);
+        $this->seedGeneral(200, 'Matroska', 100.0);
+        $this->exec('UPDATE mediainfo_general_tracks SET derivation_version = ' . MediaInfoDerivation::VERSION);
+        $this->exec('DELETE FROM media_changes');
+        $rules = [['source' => 'general', 'field' => 'duration', 'operator' => 'gt', 'values' => ['50'], 'enabled' => true]];
+        $paginator = $this->paginator();
+        self::assertSame(2, $this->pageCount($paginator, $rules)['files']);
+
+        // The files the rule takes after each write: a file whose duration waits is left out.
+        $writes = [
+            'an update that leaves a file waiting' => [fn() => $this->exec('UPDATE mediainfo_general_tracks SET derivation_version = 0 WHERE media_file_id = 100'), 1],
+            'a second file waiting' => [fn() => $this->exec('UPDATE mediainfo_general_tracks SET derivation_version = 0 WHERE media_file_id = 200'), 0],
+            'a file worked out to a value the rule no longer takes' => [fn() => $this->exec('UPDATE mediainfo_general_tracks SET derivation_version = ' . MediaInfoDerivation::VERSION . ', duration = 20.0 WHERE media_file_id = 100'), 0],
+            'the last file worked out' => [fn() => $this->exec('UPDATE mediainfo_general_tracks SET derivation_version = ' . MediaInfoDerivation::VERSION . ' WHERE media_file_id = 200'), 1],
+        ];
+        foreach ($writes as $write => [$apply, $files]) {
+            $apply();
+            self::assertSame($files, $this->fullCount($rules)['files'], 'Counted in full after ' . $write);
             self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules), 'After ' . $write);
             self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 0'), 'Still kept after ' . $write);
         }

@@ -22,6 +22,7 @@ use App\Web\Presenters\MediaRowPresenter;
 use App\Web\Presenters\MediaRowPresenterFactory;
 use App\Web\Presenters\PathDisplay;
 use App\Web\Presenters\SearchMatchHighlighter;
+use App\Web\Query\WaitingMediaInfo;
 use App\Web\Services\IconAvailability;
 use App\Web\Services\MediaServerGroupVisibility;
 use App\Web\Services\StyleEvaluator;
@@ -72,6 +73,13 @@ final class MediaGridCellContractTest extends TestCase
         $cells['text.escaped'] = $this->cell($plain, 'Tom & Jerry <Uncut> "Pilot"');
         $cells['text.dash'] = $this->cell($plain, '');
         $cells['text.multi'] = $this->cell($plain, 'AAC | AC3 | DTS');
+        // A value Tabularr is working out again, faded, with the tooltip that says so.
+        $cells['text.waiting'] = $plain->renderCellFromMetadata(
+            'general.cell',
+            ['id' => 7, 'value' => '1:58:04', WaitingMediaInfo::ROW_KEY => ['general.cell']],
+            ['general.cell' => ['row_key' => 'value', 'display' => ['type' => 'text'], 'default_format' => 'auto']],
+            [],
+        );
 
         $file = ['id' => 7, 'filename' => 'Winter Camp (2024).mkv', 'file_extension' => 'mkv'];
         $filenameMeta = ['file.filename' => ['row_key' => 'filename', 'display' => ['type' => 'text'], 'default_format' => 'auto']];

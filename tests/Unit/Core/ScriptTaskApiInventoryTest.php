@@ -59,6 +59,7 @@ final class ScriptTaskApiInventoryTest extends TestCase
         \App\Core\Utils\ResultHandler::class,
         \App\Core\Utils\SettingsPath::class,
         \App\Core\ValueCatalog::class,
+        \App\Library\FileUse\FileUseCause::class,
         \App\MediaInfo\Models\MediaInfoAudio::class,
         \App\MediaInfo\Models\MediaInfoRecord::class,
         \App\MediaInfo\Models\MediaInfoVideo::class,

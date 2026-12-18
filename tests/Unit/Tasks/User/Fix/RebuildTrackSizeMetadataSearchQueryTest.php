@@ -165,6 +165,45 @@ final class RebuildTrackSizeMetadataSearchQueryTest extends TestCase
         self::assertSame($expected, $acted, 'and the check acts on exactly them');
     }
 
+    /**
+     * 762 4: an MKV that FFmpeg wrote from an MKV whose statistics tags
+     * mkvpropedit refreshed keeps those tags, writer and all, and its sizes add up with MediaInfo's
+     * general remainder, as "PE FF High" of 749 on lab guest 1458 did. Its video's bitrate from the
+     * tags lies far from the file's, the Bitrate column's file_far, so it is found and taken as one
+     * with wrong track sizes. The same file whose bitrate lies near the file's is not, and neither is
+     * an MKV mkvmerge wrote, whose tags are its own whatever its bitrate lies from, as an MKV whose
+     * fonts are attached does.
+     */
+    public function testAnFfmpegMkvWhoseTagBitrateLiesFarFromTheFileIsFound(): void
+    {
+        $mkvpropedit = "mkvpropedit v92.0 ('Everglow') 64-bit";
+        $files = [
+            'ffmpeg far' => $this->seedTaggedVideoAt('Lavf61.7.103', $mkvpropedit, 999_901),
+            'ffmpeg near' => $this->seedTaggedVideoAt('Lavf61.7.103', $mkvpropedit, 7_800_000),
+            'mkvmerge far' => $this->seedTaggedVideoAt("mkvmerge v92.0 ('Everglow') 64-bit", $mkvpropedit, 999_901),
+        ];
+        foreach ($files as $id) {
+            self::writeFileOfSize($this->prefilterFilePath($id), self::FILE_SIZE);
+        }
+        $task = $this->task([]);
+        $selected = $this->prefilterSelection($task->getSearchQuery());
+        $found = [];
+        $acted = [];
+        foreach ($files as $name => $id) {
+            $path = $this->prefilterFilePath($id);
+            if (in_array($path, $selected, true)) {
+                $found[] = $name;
+            }
+            $outcome = $task->processItem(new TaskRunFile($path));
+            if ($outcome->isSuccess() && !str_contains((string) json_encode($outcome->getValue()), 'already right')) {
+                $acted[] = $name;
+            }
+        }
+
+        self::assertSame(['ffmpeg far'], $found, 'the query finds the FFmpeg MKV whose tag bitrate lies far from the file');
+        self::assertSame(['ffmpeg far'], $acted, 'and the check acts on it alone');
+    }
+
     public function testTheTaskFindsItsFilesWithItsQuery(): void
     {
         self::assertSame(SearchMode::QUERY, $this->task([])->getDefaultSearchMode());
@@ -197,6 +236,19 @@ final class RebuildTrackSizeMetadataSearchQueryTest extends TestCase
         return $this->seedPrefilterFile('Tagged ' . count($this->files) . '.mkv', static fn(int $id): MediaInfoRecord => new MediaInfoRecord(
             general: new MediaInfoGeneral(mediaFileId: $id, format: 'Matroska', sourceSize: self::FILE_SIZE, streamSize: 500, overallBitRate: 2_000_000, encodedApplication: $muxer),
             videoTracks: [new MediaInfoVideo(mediaFileId: $id, format: 'AVC', bitRate: 1_800_000, streamSize: 95500, statisticsWriter: $writer)],
+            audioTracks: [new MediaInfoAudio(mediaFileId: $id, format: 'AAC', bitRate: 128_000, streamSize: 2000)],
+        ), self::FILE_SIZE);
+    }
+
+    /**
+     * An MKV muxed by `$muxer` at 8 Mbps whose video's statistics tags, written by `$writer`, give it
+     * `$bitRate`, and whose stream sizes add up to the file with MediaInfo's general remainder.
+     */
+    private function seedTaggedVideoAt(string $muxer, string $writer, int $bitRate): int
+    {
+        return $this->seedPrefilterFile('Tagged by ' . strtok($muxer, ' ') . ' at ' . $bitRate . '.mkv', static fn(int $id): MediaInfoRecord => new MediaInfoRecord(
+            general: new MediaInfoGeneral(mediaFileId: $id, format: 'Matroska', sourceSize: self::FILE_SIZE, streamSize: 2500, overallBitRate: 8_000_000, encodedApplication: $muxer),
+            videoTracks: [new MediaInfoVideo(mediaFileId: $id, format: 'AVC', bitRate: $bitRate, width: 1920, height: 1080, streamSize: 95500, statisticsWriter: $writer)],
             audioTracks: [new MediaInfoAudio(mediaFileId: $id, format: 'AAC', bitRate: 128_000, streamSize: 2000)],
         ), self::FILE_SIZE);
     }

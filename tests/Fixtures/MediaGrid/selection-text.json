@@ -17,6 +17,10 @@
             "text": "AAC | AC3 | DTS"
         },
         {
+            "html": "<span class=\"media-row-waiting\" data-tooltip=\"Tabularr is working this value out again, and it may change.\">1:58:04</span>",
+            "text": "1:58:04"
+        },
+        {
             "html": "<i class=\"fa-solid fa-file-video\" style=\"color:#00ae9e\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\">Winter Camp (2024).mkv</span>",
             "text": "Winter Camp (2024).mkv"
         },

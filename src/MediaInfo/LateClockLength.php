@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaInfo;
 
 use App\MediaInfo\Models\MediaInfoAudio;
+use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoRecordBuilder;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Models\MediaInfoVideo;
@@ -83,6 +84,15 @@ final class LateClockLength
                 : $track,
             $record->textTracks,
         ));
+    }
+
+    /**
+     * Whether the file's clock starts {@see SourceFacts::FAR_SECONDS} or later, as the earliest delay of
+     * its video and audio tracks gives it, which is the file whose lengths {@see apply()} may change.
+     */
+    public static function startsLate(MediaInfoRecord $record): bool
+    {
+        return self::start($record->videoTracks, $record->audioTracks) !== null;
     }
 
     /**

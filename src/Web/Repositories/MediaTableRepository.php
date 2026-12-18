@@ -645,8 +645,9 @@ class MediaTableRepository
      * null when the view keeps no order or a read failed, and then the page is read as before.
      *
      * A view keeps its order when each block of it sorts every file it shows: it has a filter, a
-     * library scope, a natural sort, or a sort no index of `media_files` holds. A view sorted by such
-     * an index with nothing to filter reads its block from the index, which is as fast. A search, a
+     * library scope, a natural sort, a sort no index of `media_files` holds, or a sort by a value
+     * some file waits for, which puts that file last. A view sorted by an index of `media_files` with
+     * nothing to filter reads its block from the index, which is as fast. A search, a
      * folder, task results, Also Show, a list of removed files, or a filter whose dates name a time
      * from now makes a view of its own, which keeps no order. The rows are read for the block's ids
      * with the request's filter, so a file that stopped matching since the order was read is left
@@ -749,8 +750,10 @@ class MediaTableRepository
             return false;
         }
 
+        // A sort whose value some file waits for puts that file last, which no index and no sort plan
+        // holds, so its order is kept as a filter's is, rather than every file sorted for each block.
         return $state->filterRules !== [] || $state->scopeLibraryIds() !== [] || $state->naturalSort || $state->type !== 'all'
-            || MediaTableIndexHints::buildIndexHint($state) === '';
+            || $state->waitingSortSql !== null || MediaTableIndexHints::buildIndexHint($state) === '';
     }
 
     /** @return list<int>|null */
