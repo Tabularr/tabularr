@@ -63,6 +63,11 @@ class ScanFoldersOwedRepository
     /** How often a step that compares spellings asks the disk again about rows written while it asked. */
     private const int SPELLING_ATTEMPTS = 3;
 
+    /** What {@see holdInside()} did: moved the folders, found none, or found the job claimed by a worker. */
+    private const int HELD = 1;
+    private const int NOTHING_TO_HOLD = 0;
+    private const int LEFT_THE_QUEUE = -1;
+
     /** The name of the table's sequence in `scan_owed_sequences`. */
     private const string SEQUENCE = 'scan_owed_folders';
 
@@ -136,9 +141,38 @@ class ScanFoldersOwedRepository
      */
     public function addToWaitingScan(QueuedScanJoin $join): Result
     {
+        return $this->joinOrQueue($join, null);
+    }
+
+    /**
+     * {@see addToWaitingScan()}, and when no waiting scan takes the launch in, queues its scan with
+     * `$queue` and moves the scan's folders into this table, all inside one write transaction, so two
+     * launches of one kind that find no waiting scan at the same moment leave one: the second waits for
+     * the first's transaction and then joins the scan it queued. The answer's `queued` says that
+     * `$queue` made the job.
+     *
+     * @param \Closure(): Result<int> $queue creates the launch's job and answers its ID
+     * @return Result<JoinedScan>
+     */
+    public function findOrQueueWaitingScan(QueuedScanJoin $join, \Closure $queue): Result
+    {
+        return $this->joinOrQueue($join, $queue);
+    }
+
+    /**
+     * @param (\Closure(): Result<int>)|null $queue
+     * @return Result<JoinedScan>
+     */
+    private function joinOrQueue(QueuedScanJoin $join, ?\Closure $queue): Result
+    {
         $incoming = self::normalized($join->paths);
         if ($incoming === [] || trim($join->taskKey) === '') {
-            return Result::successWithObject(new JoinedScan(), 'Scan join skipped (no paths).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            if ($queue === null) {
+                return Result::successWithObject(new JoinedScan(), 'Scan join skipped (no paths).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            }
+            $made = $queue();
+
+            return $made->isFailureOrNoOp() ? $made : Result::successWithObject(new JoinedScan($made->getValue(), queued: true), 'Queued a scan of its own.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         return $this->withSpellings(
@@ -150,7 +184,7 @@ class ScanFoldersOwedRepository
 
                 return $queued;
             },
-            fn(SpellingAnswers $sameFile): Result => $this->joinInto($join, $incoming, $sameFile),
+            fn(SpellingAnswers $sameFile): Result => $this->joinInto($join, $incoming, $sameFile, $queue),
             Result::successWithObject(new JoinedScan(), 'Scan join skipped (paths kept changing).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class)),
         );
     }
@@ -168,41 +202,13 @@ class ScanFoldersOwedRepository
         $rollbackOutcome = null;
         $committed = $this->transactions->runImmediate(
             function () use ($jobId, $source, &$moved, &$rollbackOutcome): bool {
-                $row = $this->runner->fetchOne(
-                    "SELECT target_paths_json FROM jobs WHERE id = :id AND status = 'queued'",
-                    [':id' => [$jobId, SQLITE3_INTEGER]],
-                    'holdFoldersOf(read)',
-                    LogCategory::forClass(self::class),
-                );
-                if ($row->isFailure()) {
-                    $rollbackOutcome = $row;
+                $held = $this->holdInside($jobId, $source);
+                if ($held->isFailure() || $held->getValue() === self::LEFT_THE_QUEUE) {
+                    $rollbackOutcome = $held->isFailure() ? $held : Result::successWithBool(false, 'The scan left the queue before its folders moved.', LogLevel::Debug);
 
                     return false;
                 }
-                $value = $row->getValue();
-                $paths = is_array($value) ? self::normalized(Cast::toStringList(Json::decodeArrayOrEmpty(RowCast::string($value['target_paths_json'] ?? '')))) : [];
-                if ($paths === []) {
-                    return true;
-                }
-                $written = $this->writeRows($jobId, $paths, $source, []);
-                if ($written->isFailure()) {
-                    $rollbackOutcome = $written;
-
-                    return false;
-                }
-                $marked = $this->runner->execute(
-                    "UPDATE jobs SET target_paths_json = '[]', options_json = json_set(options_json, '$." . TaskJob::OWED_FOLDERS_OPTION . "', json('true'))"
-                    . " WHERE id = :id AND status = 'queued' AND json_valid(options_json)",
-                    [':id' => [$jobId, SQLITE3_INTEGER]],
-                    'holdFoldersOf(mark)',
-                    LogCategory::forClass(self::class),
-                );
-                if ($marked->isFailure() || $marked->getValue() !== 1) {
-                    $rollbackOutcome = $marked->isFailure() ? $marked : Result::successWithBool(false, 'The scan left the queue before its folders moved.', LogLevel::Debug);
-
-                    return false;
-                }
-                $moved = true;
+                $moved = $held->getValue() === self::HELD;
 
                 return true;
             },
@@ -217,6 +223,46 @@ class ScanFoldersOwedRepository
 
         return Result::successWithBool($moved, $moved ? 'The folders of queued scan #' . $jobId . ' wait in the folders scans owe.' : 'Queued scan #' . $jobId . ' named no folder.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Moves the folders of queued job `$jobId` into this table inside the caller's write transaction.
+     *
+     * @return Result<int> {@see self::HELD} when the folders moved, {@see self::NOTHING_TO_HOLD} when the job named
+     *                     none, and {@see self::LEFT_THE_QUEUE} when a worker claimed it first
+     */
+    private function holdInside(int $jobId, string $source): Result
+    {
+        $row = $this->runner->fetchOne(
+            "SELECT target_paths_json FROM jobs WHERE id = :id AND status = 'queued'",
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'holdFoldersOf(read)',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $value = $row->getValue();
+        $paths = is_array($value) ? self::normalized(Cast::toStringList(Json::decodeArrayOrEmpty(RowCast::string($value['target_paths_json'] ?? '')))) : [];
+        if ($paths === []) {
+            return Result::successWithInt(self::NOTHING_TO_HOLD, 'The scan named no folder.', LogLevel::Debug);
+        }
+        $written = $this->writeRows($jobId, $paths, $source, []);
+        if ($written->isFailure()) {
+            return $written;
+        }
+        $marked = $this->runner->execute(
+            "UPDATE jobs SET target_paths_json = '[]', options_json = json_set(options_json, '$." . TaskJob::OWED_FOLDERS_OPTION . "', json('true'))"
+            . " WHERE id = :id AND status = 'queued' AND json_valid(options_json)",
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'holdFoldersOf(mark)',
+            LogCategory::forClass(self::class),
+        );
+        if ($marked->isFailure()) {
+            return $marked;
+        }
+
+        return Result::successWithInt($marked->getValue() === 1 ? self::HELD : self::LEFT_THE_QUEUE, 'Held the folders of the scan.', LogLevel::Debug);
     }
 
     /**
@@ -548,18 +594,19 @@ class ScanFoldersOwedRepository
 
     /**
      * One attempt of {@see addToWaitingScan()}, with what the disk answered about the folders'
-     * spellings.
+     * spellings, which queues the launch's own scan with `$queue` when none takes it in.
      *
      * @param list<string> $incoming
+     * @param (\Closure(): Result<int>)|null $queue
      * @return Result<JoinedScan>
      */
-    private function joinInto(QueuedScanJoin $join, array $incoming, SpellingAnswers $sameFile): Result
+    private function joinInto(QueuedScanJoin $join, array $incoming, SpellingAnswers $sameFile, ?\Closure $queue = null): Result
     {
         $joined = new JoinedScan();
         $rollbackOutcome = null;
 
         $committed = $this->transactions->runImmediate(
-            function () use ($join, $incoming, $sameFile, &$joined, &$rollbackOutcome): bool {
+            function () use ($join, $incoming, $sameFile, $queue, &$joined, &$rollbackOutcome): bool {
                 // A waiting scan that was canceled or failed keeps the folders it waited for in
                 // its own record, and its rows go.
                 $kept = $this->runner->execute(
@@ -626,6 +673,24 @@ class ScanFoldersOwedRepository
 
                     return true;
                 }
+                if ($queue === null) {
+                    return true;
+                }
+                // No waiting scan took the launch in, so it queues its own here, where a second launch
+                // of its kind waits for this transaction and then joins it.
+                $made = $queue();
+                if ($made->isFailureOrNoOp()) {
+                    $rollbackOutcome = $made;
+
+                    return false;
+                }
+                $held = $this->holdInside($made->getValue(), $join->source);
+                if ($held->isFailure()) {
+                    $rollbackOutcome = $held;
+
+                    return false;
+                }
+                $joined = new JoinedScan($made->getValue(), queued: true);
 
                 return true;
             },
