@@ -250,7 +250,9 @@ A change to a title's folder, to the title it is merged into, or to a choice a p
 it is recorded in its Title History by triggers, inside the writer's own transaction, so no
 writer can change a title without its record. A trigger cannot know who acted, so a folder row
 says Tabularr and a choice row says a person, and a writer whose change is another's, such as a
-merge that copies a person's choices, runs inside `TitleHistory::record()` with the cause.
+merge that copies a person's choices, runs inside `TitleHistory::record()` with the cause. A
+writer that follows a folder a scan found renamed or moved records `TitleChangeCause::found()`,
+because another app or a person moved it.
 Enforced: `TitleChangeWritersRule`, which lists the classes that may write each recorded table
 or column, so a new writer decides its cause where it is added. See MEDIA_IDENTITY.md
 "Title History".

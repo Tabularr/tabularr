@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
+use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -39,7 +41,7 @@ final class TitleHistoryPresenter
     /**
      * The dialog's model of one title, or a failure when the title is not there.
      *
-     * @return Result<array{titleId: int, name: string, path: string, found: string, firstFolder: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string}>}>
+     * @return Result<array{titleId: int, name: string, path: string, found: string, firstFolder: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string, log: int}>}>
      */
     public function model(int $titleId): Result
     {
@@ -73,12 +75,13 @@ final class TitleHistoryPresenter
         $firstFolder = $title['path'];
         $seenPairs = [];
         foreach ($top as $event) {
-            $details = array_values(array_filter(array_map(fn(TitleEvent $child): string => $this->sentence($child, $titles->getValue(), $labels, ''), array_reverse($byParent[$event->id] ?? []))));
+            $details = array_values(array_filter(array_map(fn(TitleEvent $child): string => $this->sentence($child, $titles->getValue(), $labels, '', $title['kind']), array_reverse($byParent[$event->id] ?? []))));
             $line = [
                 'id'         => $event->id,
                 'when'       => $this->dates->event($event->at),
-                'sentence'   => $this->sentence($event, $titles->getValue(), $labels, $newerFolder),
+                'sentence'   => $this->sentence($event, $titles->getValue(), $labels, $newerFolder, $title['kind']),
                 'who'        => $this->who($event, $labels['jobs']),
+                'log'        => $event->jobId !== null && isset($labels['jobs'][$event->jobId]) ? $event->jobId : 0,
                 'details'    => $details,
                 'detailsLabel' => $event->action === TitleEventAction::Merged ? 'What came along' : 'What it changed',
                 'split'      => 0,
@@ -167,30 +170,39 @@ final class TitleHistoryPresenter
         return $logged->isSuccess() ? $logged->getValue() : [];
     }
 
-    /** @param array<int, string> $jobs */
+    /**
+     * Who made the change. A folder a scan found renamed or moved says the run found it, and says
+     * Tabularr found it once the run is deleted, because another app or a person moved it.
+     *
+     * @param array<int, string> $jobs
+     */
     private function who(TitleEvent $event, array $jobs): string
     {
+        $run = $event->jobId !== null && isset($jobs[$event->jobId]) ? $jobs[$event->jobId] : null;
+
         return match (true) {
-            $event->jobId !== null && isset($jobs[$event->jobId]) => 'By ' . $jobs[$event->jobId],
+            TitleChangeCause::isFound($event->actor)             => 'Found by ' . ($run ?? 'Tabularr'),
+            $run !== null                                        => 'By ' . $run,
             $event->actor === TitleChangeCause::PERSON           => 'By you',
             default                                              => 'By Tabularr',
         };
     }
 
     /**
-     * The row's sentence. `$newerFolder` is the folder the title moved to next, for a folder row.
+     * The row's sentence. `$newerFolder` is the folder the title moved to next, for a folder row,
+     * and `$titleKind` the dialog title's kind, which names its media manager.
      *
-     * @param array<int, array{title: string, year: ?int, path: string, found_at: string, merged_into: ?int, live: bool}> $titles
+     * @param array<int, array{title: string, year: ?int, path: string, kind: string, found_at: string, merged_into: ?int, live: bool}> $titles
      * @param array{tags: array<int, string>, links: array<int, string>, episodes: array<int, string>, jobs: array<int, string>} $labels
      */
-    private function sentence(TitleEvent $event, array $titles, array $labels, string $newerFolder): string
+    private function sentence(TitleEvent $event, array $titles, array $labels, string $newerFolder, string $titleKind): string
     {
         $value = Json::decodeArrayOrEmpty($event->value);
         $other = $event->otherTitleId === null ? null : ($titles[$event->otherTitleId] ?? null);
         $otherFolder = $other === null ? 'a title that was removed' : '“' . $other['path'] . '”';
 
         return match ($event->action) {
-            TitleEventAction::Folder => self::folderSentence($event->value, $newerFolder),
+            TitleEventAction::Folder => self::folderSentence($event->value, $newerFolder) . ($event->actor === TitleChangeCause::FOUND_LISTED ? self::listedSentence($titleKind) : ''),
             TitleEventAction::Merged => 'Merged with the title that was at ' . $otherFolder . ', because ' . match (RowCast::string($value['evidence'] ?? null)) {
                 'away'    => 'its files were found here while their drive was away.',
                 'manager' => 'Sonarr, Radarr, or Lidarr lists it here.',
@@ -226,6 +238,24 @@ final class TitleHistoryPresenter
         return dirname($old) === dirname($new)
             ? 'Folder renamed from “' . basename($old) . '” to “' . basename($new) . '”.'
             : 'Folder moved from “' . $old . '” to “' . $new . '”.';
+    }
+
+    /**
+     * The sentence a found folder's row adds when the title's media manager lists it at the new
+     * folder, with its leading space, which names the media manager by the kind its libraries hold.
+     */
+    private static function listedSentence(string $titleKind): string
+    {
+        $kind = MediaKind::fromTitleKind($titleKind);
+        $labels = [];
+        foreach (ConnectionTypes::typesOf(ConnectionRole::MediaManager) as $type) {
+            $descriptor = ConnectionTypes::find($type);
+            if ($kind !== null && $descriptor !== null && $descriptor->libraryKind === $kind) {
+                $labels[] = $descriptor->label;
+            }
+        }
+
+        return ' ' . ($labels === [] ? 'Its media manager' : implode(' or ', $labels)) . ' lists the title at this folder.';
     }
 
     /** @param array<array-key, mixed> $value */

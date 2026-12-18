@@ -12,9 +12,10 @@ use App\Core\Process\CommandLine;
  * Extraction with the system's own `tar`, on Linux and macOS.
  *
  * Every Linux and macOS system Tabularr runs on has a `tar`, and the downloads this catalog
- * offers there are a `.tar.gz` for Linux and a `.zip` for macOS. GNU tar reads the compression of a
- * `.tar.gz` from the file itself, and macOS's tar, which is bsdtar, also reads a `.zip`, so one
- * command line extracts both. Neither the development PHP nor the shipped runtime loads `ext-zip`,
+ * offers there are a `.tar.gz` or a `.tar.bz2` for Linux and a `.zip` or a `.tar.bz2` for macOS.
+ * GNU tar reads the compression of an archive from the file itself and runs the `bzip2` program
+ * for a `.tar.bz2`, which a minimal Linux may lack, and macOS's tar, which is bsdtar, reads all of
+ * them on its own, so one command line extracts each. Neither the development PHP nor the shipped runtime loads `ext-zip`,
  * and `PharData` would hold the archive in memory, so the system's program does it, as
  * {@see SevenZipExtractor} does on Windows.
  *
@@ -54,10 +55,15 @@ final class TarExtractor implements ArchiveExtractor
 
         if ($exitCode !== 0) {
             $detail = trim($output);
+            // GNU tar names the program it could not start, and a system without bzip2 is fixed by
+            // installing it, which the person reads here rather than in tar's own words alone.
+            $bzip2 = str_contains($detail, 'bzip2') && str_ends_with(strtolower($archivePath), '.bz2')
+                ? ' This system has no bzip2 program, which unpacks this download, so install bzip2 with the system\'s package manager and install the tool again.'
+                : '';
 
             return Result::commandFailure(
                 'Extracting ' . LogText::path($archivePath) . ' failed (tar exit ' . $exitCode . ')'
-                . ($detail === '' ? '.' : ": {$detail}"),
+                . ($detail === '' ? '.' : ": {$detail}") . $bzip2,
             );
         }
 

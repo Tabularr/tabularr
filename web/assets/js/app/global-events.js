@@ -396,7 +396,8 @@ function applyPendingFileHighlight(final = false) {
  * Follows the title place the server resolved for a table fetch, which it names in
  * `X-Media-Table-Title-Place`. A title that moved while the tab was open takes its new
  * folder. A title that no longer exists leaves its folder as a plain path, and the address
- * names the path.
+ * names the path. The title takes the label the server gives its crumb, which names the
+ * title's folder when another title has its name, and the crumbs drawn after the swap show it.
  *
  * @param {XMLHttpRequest|undefined} xhr
  */
@@ -408,7 +409,7 @@ function followTitlePlaceHeader(xhr) {
     if (raw === "" || place === null) {
         return;
     }
-    /** @type {{id?: unknown, name?: unknown, path?: unknown}} */
+    /** @type {{id?: unknown, name?: unknown, path?: unknown, crumb?: unknown}} */
     let resolved;
     try {
         resolved = JSON.parse(raw) || {};
@@ -423,14 +424,18 @@ function followTitlePlaceHeader(xhr) {
         return;
     }
     const path = String(resolved.path || "");
-    if (id !== place.id || path === "" || normalizeServerPath(path) === normalizeServerPath(place.path)) {
+    const label = String(resolved.crumb || "");
+    const moved = path !== "" && normalizeServerPath(path) !== normalizeServerPath(place.path);
+    if (id !== place.id || (!moved && label === place.label)) {
         return;
     }
-    setTitlePlace(id, String(resolved.name || place.name), path);
-    for (const inputId of ["filter-path", "path-nav-input"]) {
-        const input = document.getElementById(inputId);
-        if (input instanceof HTMLInputElement) {
-            input.value = path;
+    setTitlePlace(id, String(resolved.name || place.name), moved ? path : place.path, label);
+    if (moved) {
+        for (const inputId of ["filter-path", "path-nav-input"]) {
+            const input = document.getElementById(inputId);
+            if (input instanceof HTMLInputElement) {
+                input.value = path;
+            }
         }
     }
     const entry = history.state && typeof history.state === "object" ? history.state : {};
