@@ -206,7 +206,7 @@ final class OnlinePresetBrowserTest extends TestCase
     public function testATagSetsDetailsHoldTheWebsitesOwnFile(): void
     {
         $included = Cast::toStringKeyedArray(json_decode((string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/templates/tag_set/starter-rules.json'), true, 64, JSON_THROW_ON_ERROR));
-        $file = json_encode(['version' => 1, 'made_with' => '0.1.0', 'preset_type' => 'tag_set', 'name' => 'Shared Rules', 'config' => $included['config']], JSON_THROW_ON_ERROR);
+        $file = json_encode(['version' => 1, 'made_with' => '0.1.0', 'preset_type' => 'tag_set', 'name' => 'Shared Rules', 'config' => IncludedTagSets::fileOf($included)['config']], JSON_THROW_ON_ERROR);
         $entry = ['kind' => 'tag_set', 'name' => 'Shared Rules', 'file' => $file] + self::filter('00000001', 'format');
         $browser = new PresetBrowser(new PresetTemplateRepository(self::createStub(Config::class), new SpyLogger()), new PresetCards(new StyleSampler(new PresetPreviewFactory()), FixedLibraryRegistry::withMusic()), $this->browser([$entry]), self::tagSets());
 
