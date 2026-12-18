@@ -24,7 +24,9 @@
        brand's color, for a dot or an accent that stands for it, as `var(--plex)`, and the
        dark ground its mark is drawn on, as `var(--plex-bg)`. Each is taken from its logo, with
        a color too dark for a dot on the dark surface lifted to about 60% lightness at the
-       same hue. Bazarr's mark is black and white, so its color is a neutral gray. */
+       same hue. Bazarr's mark is black and white, so its color is a neutral gray. The two Rotten
+       Tomatoes grounds are a neutral dark gray instead of their logos' dark red, because a red
+       tomato is lost on a ground of its own hue. */
     --sonarr: oklch(78.5561% 0.1479 224.2696deg);
     --sonarr-bg: oklch(37.05% 0.0317 272.67deg);
     --radarr: oklch(84.73% 0.1623 83.62deg);
@@ -66,9 +68,9 @@
     --ntfy: oklch(73.13% 0.1012 177.96deg);
     --ntfy-bg: oklch(24% 0.035 177.96deg);
     --rottentomatoes: oklch(63.53% 0.236 32.21deg);
-    --rottentomatoes-bg: oklch(22.4% 0.0596 32.21deg);
+    --rottentomatoes-bg: oklch(22.4% 0 0deg);
     --rottentomatoes-audience: oklch(63.63% 0.2375 32.17deg);
-    --rottentomatoes-audience-bg: oklch(22.4% 0.0596 32.21deg);
+    --rottentomatoes-audience-bg: oklch(22.4% 0 0deg);
     --servarr: oklch(64.32% 0.1577 50.49deg);
     --servarr-bg: oklch(27.81% 0.0117 248.25deg);
     --tmdb: oklch(71.68% 0.1365 225.67deg);

@@ -203,6 +203,87 @@ final class GeneralSearchResultPresenterTest extends TestCase
         self::assertSame(['File'], GeneralSearchResultPresenter::meta($file(null, '', '', 1999)), 'A file with no title names its type.');
     }
 
+    /**
+     * Two copies of one series, such as a Spanish dub beside the original, read the same in the
+     * list, with one name, one year, and one set of IDs, so a person takes them for one folder.
+     */
+    public function testRowsThatReadTheSameNameTheirLibraryOrElseTheirFolder(): void
+    {
+        $copy = fn(string $path, string $library, string $type = 'series'): GeneralSearchResult => $this->hit(
+            entityType: $type,
+            title: 'The Office (US)',
+            releaseYear: 2005,
+            titlePath: $path,
+            libraryName: $library,
+            tvdbId: '73244',
+        );
+
+        self::assertSame(
+            [
+                0 => ['label' => 'Library', 'value' => 'TV-SHOW', 'path' => false],
+                1 => ['label' => 'Library', 'value' => 'FOREIGN', 'path' => false],
+            ],
+            GeneralSearchResultPresenter::places([
+                $copy('/media/TV-SHOW/The Office (US) (2005) {tvdb-73244}', 'TV-SHOW'),
+                $copy('/media/FOREIGN/The Office (US) (2005) (Spanish) {tvdb-73244}', 'FOREIGN'),
+                $this->hit(entityType: 'series', title: 'The Office', releaseYear: 2001, libraryName: 'TV-SHOW'),
+            ]),
+            'Copies in two libraries name their library, and a row no other row reads like names nothing.',
+        );
+        self::assertSame(
+            [
+                1 => ['label' => 'Folder', 'value' => 'The Office (US) (2005) (Spanish) {tvdb-73244}', 'path' => false],
+                2 => ['label' => 'Folder', 'value' => 'The Office (US) (2005) {tvdb-73244}', 'path' => false],
+            ],
+            GeneralSearchResultPresenter::places([
+                $copy('/media/FOREIGN/The Office (US) (2005) {tvdb-73244}', 'FOREIGN', 'movie'),
+                $copy('/media/FOREIGN/The Office (US) (2005) (Spanish) {tvdb-73244}', 'FOREIGN'),
+                $copy('/media/FOREIGN/The Office (US) (2005) {tvdb-73244}', 'FOREIGN'),
+            ]),
+            'Copies in one library name their folder, and a movie does not read the same as a series of its name.',
+        );
+        self::assertSame(
+            [
+                0 => ['label' => 'Folder', 'value' => '/tv/a/The Office (US)', 'path' => true],
+                1 => ['label' => 'Folder', 'value' => '/tv/b/The Office (US)', 'path' => true],
+            ],
+            GeneralSearchResultPresenter::places([
+                $copy('/tv/a/The Office (US)', 'TV'),
+                $copy('/tv/b/The Office (US)', 'TV'),
+            ]),
+            'Copies whose folders share a name in one library name the folder\'s path.',
+        );
+    }
+
+    public function testFilesThatReadTheSameNameWhereEachLies(): void
+    {
+        $file = fn(string $path, string $titlePath, string $library): GeneralSearchResult => $this->hit(
+            entityType: 'file',
+            title: 'Pilot.mkv',
+            parentTitle: 'The Office (US)',
+            releaseYear: 2005,
+            titleKind: MediaKind::Series,
+            titlePath: $titlePath,
+            libraryName: $library,
+            libraryFilePath: $path,
+        );
+
+        self::assertSame(
+            [
+                0 => ['label' => 'Folder', 'value' => '/tv/Show/Season 01', 'path' => true],
+                1 => ['label' => 'Folder', 'value' => '/tv/Show/Extras', 'path' => true],
+            ],
+            GeneralSearchResultPresenter::places([
+                $file('/tv/Show/Season 01/Pilot.mkv', '/tv/Show', 'TV'),
+                $file('/tv/Show/Extras/Pilot.mkv', '/tv/Show', 'TV'),
+            ]),
+        );
+        self::assertSame([], GeneralSearchResultPresenter::places([
+            $this->hit(entityType: 'person', title: 'Steve Carell'),
+            $this->hit(entityType: 'person', title: 'Steve Carell'),
+        ]), 'A person or an artist spans many folders, so it has no place to name.');
+    }
+
     private function hit(
         string $entityType,
         string $title,
@@ -212,6 +293,10 @@ final class GeneralSearchResultPresenterTest extends TestCase
         ?int $volumeNumber = null,
         ?int $entryNumber = null,
         ?MediaKind $titleKind = null,
+        string $titlePath = '/library/example',
+        string $libraryName = '',
+        ?string $tvdbId = null,
+        string $libraryFilePath = '',
     ): GeneralSearchResult {
         return new GeneralSearchResult(
             entityType: $entityType,
@@ -220,14 +305,16 @@ final class GeneralSearchResultPresenterTest extends TestCase
             title: $title,
             parentTitle: $parentTitle,
             artist: $artist,
-            titlePath: '/library/example',
+            titlePath: $titlePath,
             releaseYear: $releaseYear,
-            tvdbId: null,
+            tvdbId: $tvdbId,
             tmdbId: null,
             imdbId: null,
             volumeNumber: $volumeNumber,
             entryNumber: $entryNumber,
+            libraryFilePath: $libraryFilePath,
             titleKind: $titleKind,
+            libraryName: $libraryName,
         );
     }
 }

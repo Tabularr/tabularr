@@ -372,6 +372,31 @@ final class TopSearchSuggestionsViewTest extends TestCase
         self::assertStringNotContainsString('data-title="S03E02: Pilot"', $html);
     }
 
+    /** A row that reads the same as another names its library or its folder on its second line, and other rows name neither. */
+    public function testARowThatReadsTheSameAsAnotherNamesWhereItIs(): void
+    {
+        $row = static fn(int $id, string $path, ?array $place): array => [
+            'entity_type' => 'series', 'id' => $id, 'media_title_id' => $id, 'title' => 'The Office (US)',
+            'display_title' => 'The Office (US) (2005)', 'display_meta' => ['Series'], 'title_path' => $path,
+            'tvdb_id' => '73244', 'poster' => '', 'filter_rules' => [], 'place' => $place,
+        ];
+        $html = $this->render([
+            $row(1, '/tv/FOREIGN/The Office (US) (2005) (Spanish)', ['label' => 'Folder', 'value' => 'The Office (US) (2005) (Spanish)', 'path' => false]),
+            $row(2, '/tv/TV-SHOW/The Office (US) (2005)', ['label' => 'Library', 'value' => 'TV-SHOW', 'path' => false]),
+            $row(3, '/tv/a/The Office (US) (2005)', ['label' => 'Folder', 'value' => '/tv/a/The Office (US) (2005)', 'path' => true]),
+            $row(4, '/tv/Other', null),
+        ]);
+        $text = static fn(string $html): string => trim((string) preg_replace('/\s+/', ' ', strip_tags($html)));
+        $rows = explode('role="option"', $html);
+
+        self::assertStringContainsString('Series Folder The Office (US) (2005) (Spanish) TVDB 73244', $text($rows[2]));
+        self::assertStringContainsString('Series Library TV-SHOW TVDB 73244', $text($rows[3]));
+        self::assertStringContainsString('Series Folder /tv/a/The Office (US) (2005) TVDB 73244', $text($rows[4]));
+        self::assertStringContainsString('Series TVDB 73244', $text($rows[5]));
+        self::assertStringNotContainsString('Library', $text($rows[5]));
+        self::assertStringNotContainsString('Folder', $text($rows[5]));
+    }
+
     /** The tab the request describes: a folder, a library, a preset and a tag. */
     private const array TAB = [
         'path' => '/shows',

@@ -64,8 +64,9 @@ abstract class SearchDatabaseTest extends TestCase
      * The search over the test's database.
      *
      * @param list<string> $workFolders
+     * @param array<string, string> $libraries each library's folder by its name
      */
-    protected function searchRepository(?MonotonicClock $clock = null, array $workFolders = []): GeneralSearchRepository
+    protected function searchRepository(?MonotonicClock $clock = null, array $workFolders = [], array $libraries = []): GeneralSearchRepository
     {
         $clock ??= new SystemMonotonicClock();
         $main = self::createStub(MainDatabase::class);
@@ -79,10 +80,17 @@ abstract class SearchDatabaseTest extends TestCase
             $main,
             $logger,
             $runners,
-            FixedLibraryRegistry::of(array_map(
-                static fn(string $path): Library => new Library(basename($path), $path, '', [new LibraryPath($path, 'unknown', 1, null, false)], LibraryKind::WorkFolder),
-                $workFolders,
-            )),
+            FixedLibraryRegistry::of([
+                ...array_map(
+                    static fn(string $path): Library => new Library(basename($path), $path, '', [new LibraryPath($path, 'unknown', 1, null, false)], LibraryKind::WorkFolder),
+                    $workFolders,
+                ),
+                ...array_map(
+                    static fn(string $name, string $path): Library => new Library('library-' . $name, $name, '', [new LibraryPath($path, 'tv', 1, null, false)]),
+                    array_keys($libraries),
+                    array_values($libraries),
+                ),
+            ]),
             new GeneralSearchFileScan($clock, $main, $logger, $runners),
             $families,
             new GeneralSearchCloseMatches($main, $logger, $runners, $families),

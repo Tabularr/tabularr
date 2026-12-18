@@ -295,7 +295,7 @@ class MediaTableController
      * path is set to. A title that no longer exists, or has no folder, names nothing, and
      * `title_id` is dropped so the rest of the request reads as a plain path.
      *
-     * @return array{id: int, name: string, path: string}|null
+     * @return array{id: int, name: string, path: string, crumb: string}|null
      */
     private function resolveTitlePlace(Request $request): ?array
     {
@@ -304,7 +304,7 @@ class MediaTableController
             ? $this->mediaTableService->fetchTitlePlace($titleId)->log($this->resultHandler, __METHOD__)
             : null;
         $value = $place !== null && $place->isSuccess() ? $place->getValue() : [];
-        if (!is_array($value) || !isset($value['id'], $value['name'], $value['path'])) {
+        if (!is_array($value) || !isset($value['id'], $value['name'], $value['path'], $value['crumb'])) {
             $request->withQueryParam('title_id', null);
 
             return null;
@@ -312,7 +312,7 @@ class MediaTableController
 
         $request->withQueryParam('path', $value['path']);
 
-        return ['id' => $value['id'], 'name' => $value['name'], 'path' => $value['path']];
+        return ['id' => $value['id'], 'name' => $value['name'], 'path' => $value['path'], 'crumb' => $value['crumb']];
     }
 
     /**
@@ -320,7 +320,7 @@ class MediaTableController
      * track picked in the top search names. A file that is gone or lies outside the title's
      * folder selects nothing.
      *
-     * @param array{id: int, name: string, path: string} $titlePlace
+     * @param array{id: int, name: string, path: string, crumb: string} $titlePlace
      * @return array{filename: string, fullPath: string, dirPath: string, fileId: int}|null
      */
     private function resolveSelectedTitleFile(Request $request, array $titlePlace): ?array
@@ -1007,7 +1007,7 @@ class MediaTableController
      * the page it runs on keeps its rows.
      *
      * @param array{filename: string, fullPath: string, dirPath: string, fileId?: int}|null $pendingFileHighlight
-     * @param array{id: int, name: string, path: string}|null $titlePlace
+     * @param array{id: int, name: string, path: string, crumb: string}|null $titlePlace
      */
     private function refusedFilterResponse(
         Request         $request,
@@ -1533,7 +1533,7 @@ class MediaTableController
      * @param array<string, mixed> $payload
      * @param array<string, mixed> $extraTableVars
      * @param array{filename: string, fullPath: string, dirPath: string, fileId?: int}|null $pendingFileHighlight
-     * @param array{id: int, name: string, path: string}|null $titlePlace the title the page opens on
+     * @param array{id: int, name: string, path: string, crumb: string}|null $titlePlace the title the page opens on
      * @param bool $titleGone true when the URL named a title that no longer exists
      */
     private function renderFullPage(

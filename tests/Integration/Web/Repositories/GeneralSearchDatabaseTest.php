@@ -202,6 +202,23 @@ final class GeneralSearchDatabaseTest extends SearchDatabaseTest
         );
     }
 
+    /** A hit names the library that holds its folder, which tells two copies of one series apart. */
+    public function testAHitNamesTheLibraryThatHoldsIt(): void
+    {
+        $this->title(40, 'The Office (US)', ['kind' => 'series', 'title_path' => '/tv/FOREIGN/The Office (US) (2005) (Spanish)']);
+        $this->title(41, 'The Office (US)', ['kind' => 'series', 'title_path' => '/tv/TV-SHOW/The Office (US) (2005)']);
+        $this->title(42, 'The Office (US) Outside', ['kind' => 'series', 'title_path' => '/elsewhere/The Office (US) Outside']);
+        $found = $this->searchRepository(libraries: ['FOREIGN' => '/tv/FOREIGN', 'TV-SHOW' => '/tv/TV-SHOW'])->search('the office us', ['series'], 10);
+        self::assertTrue($found->isSuccess(), $found->getMessage());
+        $libraries = [];
+        foreach ($found->getValue()['items'] as $hit) {
+            $libraries[$hit->entityId] = $hit->libraryName;
+        }
+        ksort($libraries);
+
+        self::assertSame([40 => 'FOREIGN', 41 => 'TV-SHOW', 42 => ''], $libraries);
+    }
+
     /** An entry's own name leads to no other, and what it is part of comes beside it. */
     public function testAnEntryHitCarriesWhatItIsPartOf(): void
     {

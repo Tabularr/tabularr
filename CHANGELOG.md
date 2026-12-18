@@ -419,6 +419,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel's RT Critics and
+  RT Audience ratings drew their red logos on a dark red square, which the tomato and the popcorn
+  were lost on. Both squares are now a neutral dark gray, as Trakt's is.
 - **UI — The Bitrate column of the Video group shows the bitrate Find Low Bitrate for
   Resolution compares.** Where MediaInfo's own figure for a video is not the stream's, such as the
   encoder's target of a short clip or the statistics tags a file kept from the file it was made
@@ -757,6 +760,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Two rows of the top search that read the same name their library or their folder.** Two
+  copies of one series or movie, such as a dub kept in another library beside the original, showed
+  the same name, year, and IDs in the top search, so a person took them for one folder. Each such
+  row now names its library on its second line, and its folder when one library holds both.
+- **UI — The path bar names a title's folder when another title has the same name.** A title that
+  shares its name with another title, such as a second copy of a series, showed only that name as
+  the last part of the path bar, so both copies read the same. The path bar now shows the folder's
+  name for such a title, such as "The Office (US) (2005) (Spanish) {tvdb-73244}", and keeps the
+  title's name for every other title.
+- **Library — An NFO file that Move to Trash meets before its video goes to the trash with the
+  video.** On a library that lists NFO files, the Delete dialog's Folders mode hands Move to Trash
+  each NFO file as a file of its own, and an NFO file that came before its video, such as
+  `movie.nfo` beside `Zodiac (2007).mkv`, went to the trash on its own, so restoring the video did
+  not bring it back. It now goes with its video, as an NFO file after the video does, and comes back
+  when the video is restored.
 - **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** PHP 8.6.1 and FrankenPHP 1.14.2,
   both released on December 17, 2026, fix 15 vulnerabilities in PHP and 13 in FrankenPHP, and Go
   1.27.5, which builds them, fixes 2 in its web server. Two of PHP's reach Tabularr: a web server

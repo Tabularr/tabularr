@@ -183,7 +183,8 @@ final class MoveToTrashTest extends TestCase
     }
 
     /** A processor over the library on disk, whose trash is the default one in each library. */
-    private function nfoProcessor(?RecordedTrashMoves $moves = null): MoveToTrash
+    /** @param array<string, mixed> $options the run's task options */
+    private function nfoProcessor(?RecordedTrashMoves $moves = null, ?TrashUnmonitorCoordinator $unmonitor = null, array $options = []): MoveToTrash
     {
         $this->trashDir = '';
         $config = $this->createConfigMock(false);
@@ -194,7 +195,10 @@ final class MoveToTrashTest extends TestCase
         $trashPathProvider = \Tests\Support\TrashPathProviderFactory::create($config, $this->createRuntimeContext(), $titlePathResolver, new UniquePathBuilder(), new DirectoryMaker(), FixedDirectoryWriteAccess::allWritable(), moves: $moves);
         $trashFileMover = new TrashFileMover($config->runOptions(), $logger, $resultHandler, $trashPathProvider, $titlePathResolver, new MediaTypeClassifier($libraryRegistry), $libraryRegistry, $this->guardedTransfer($this->tempRoot, FileTransferFactory::sameDevice()));
 
-        return new MoveToTrash($config, $logger, $resultHandler, $trashFileMover, self::createStub(LibraryChangeBroadcaster::class), $titlePathResolver, self::createStub(TrashUnmonitorCoordinator::class), new TaskRunOptions());
+        $taskRunOptions = new TaskRunOptions();
+        $taskRunOptions->initialize($options);
+
+        return new MoveToTrash($config, $logger, $resultHandler, $trashFileMover, self::createStub(LibraryChangeBroadcaster::class), $titlePathResolver, $unmonitor ?? self::createStub(TrashUnmonitorCoordinator::class), $taskRunOptions);
     }
 
     /**
@@ -226,6 +230,78 @@ final class MoveToTrashTest extends TestCase
 
         self::assertFileDoesNotExist($folder . '/movie.nfo');
         self::assertSame('movie.nfo', file_get_contents($trash . 'movie.nfo.trashed'));
+    }
+
+    /**
+     * The Delete dialog's Folders mode hands the run a film folder's NFO files as items of their
+     * own, and movie.nfo and the NFO named for the video come before it. Each goes to the trash
+     * with the video, recorded as trashed with it, so restoring the video puts them back, and an
+     * NFO file about something else goes on its own.
+     */
+    public function testAnNfoItemBeforeItsVideoGoesToTheTrashWithIt(): void
+    {
+        $folder = $this->moviesDir . '/Zodiac (2007)';
+        mkdir($folder, 0777, true);
+        foreach (['Zodiac (2007).mkv', 'Zodiac (2007).nfo', 'movie.nfo', 'extras.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $trash = $folder . '/.trash/MoveToTrash/Zodiac (2007)/';
+        $moves = new RecordedTrashMoves();
+        $files = [];
+        foreach (['Zodiac (2007).nfo', 'extras.nfo', 'movie.nfo', 'Zodiac (2007).mkv'] as $index => $name) {
+            $file = new TaskRunFile($folder . '/' . $name);
+            $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 70 + $index]);
+            $files[$name] = $file;
+        }
+        $batch = new BatchContext(array_values($files));
+
+        $this->nfoProcessor($moves)->processBatch($batch);
+
+        foreach (['Zodiac (2007).nfo', 'movie.nfo'] as $name) {
+            self::assertFileDoesNotExist($folder . '/' . $name);
+            self::assertSame(TrashCopyRole::TRASHED_WITH, $moves->owed[$trash . $name . '.trashed']['hint']?->role, $name . ' goes as trashed with the video.');
+            self::assertSame(73, $moves->owed[$trash . $name . '.trashed']['hint']?->mediaFileId, $name . ' names the video.');
+            self::assertFalse($batch->getOutcome($files[$name])?->changed, $name . ' is moved by its video, not as an item of its own.');
+            self::assertSame('Goes to the trash with Zodiac (2007).mkv later in this run', $batch->getOutcome($files[$name])?->report?->summary);
+        }
+        self::assertNotSame(TrashCopyRole::TRASHED_WITH, $moves->owed[$trash . 'extras.nfo.trashed']['hint']?->role, 'An NFO file no video takes goes on its own.');
+        self::assertTrue($batch->getOutcome($files['Zodiac (2007).mkv'])?->changed);
+    }
+
+    /**
+     * An NFO item whose video the run refuses goes to the trash as an item of its own, as it did
+     * before NFO items went with their video, because no video of the run takes it.
+     */
+    public function testAnNfoItemWhoseVideoIsRefusedGoesOnItsOwn(): void
+    {
+        $folder = $this->moviesDir . '/Zodiac (2007)';
+        mkdir($folder, 0777, true);
+        foreach (['Zodiac (2007).mkv', 'movie.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $unmonitor = self::createStub(TrashUnmonitorCoordinator::class);
+        // Radarr refuses the video alone, so movie.nfo would be free to go if nothing tied it to the video.
+        $unmonitor->method('plan')->willReturnCallback(static fn(string $titlePath, array $files): TrashUnmonitorPlan => new TrashUnmonitorPlan(
+            titlePath: $titlePath,
+            target: null,
+            unmonitor: [],
+            itemsByKey: [],
+            mediaFileIds: [],
+            refusals: array_map(static fn(): string => 'Radarr could not be reached.', array_filter($files, static fn(array $file): bool => str_ends_with($file['path'], '.mkv'))),
+            notes: [],
+            connectionId: null,
+        ));
+        $unmonitor->method('apply')->willReturn(Result::noOp('Nothing to unmonitor.'));
+        $files = [new TaskRunFile($folder . '/movie.nfo'), new TaskRunFile($folder . '/Zodiac (2007).mkv')];
+        $batch = new BatchContext($files);
+        $moves = new RecordedTrashMoves();
+
+        $this->nfoProcessor($moves, $unmonitor, ['unmonitor_in_media_manager' => true])->processBatch($batch);
+
+        self::assertFileExists($folder . '/Zodiac (2007).mkv');
+        self::assertTrue($batch->getOutcome($files[1])?->isFailed());
+        self::assertTrue($batch->getOutcome($files[0])?->changed);
+        self::assertNotSame(TrashCopyRole::TRASHED_WITH, $moves->owed[$folder . '/.trash/MoveToTrash/Zodiac (2007)/movie.nfo.trashed']['hint']?->role);
     }
 
     public function testDoFileLevelProcessDoesNotMoveFileDuringDryRun(): void
