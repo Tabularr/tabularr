@@ -20,6 +20,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\References\ReferenceDirectory;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskPresetImport;
+use App\Tasks\Naming\GeneratedName;
 use App\Tasks\TrackEdit\Recipe\TrackRecipeCodec;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
 use App\Tasks\User\Convert\EditTracks;
@@ -184,6 +185,10 @@ final class TaskPresetTransfer
         }
         [$kept, $optionProblems] = $checked->getValue();
 
+        // A name Tabularr made from the task's name, under the name the task has here or had before,
+        // is asked for with the task's name here, as a settings file's is, so the preview tells of
+        // a new name only when another preset holds this one.
+        $name = GeneratedName::ofPreset($name, GeneratedName::labelsOf($taskKey, $definition->getLabel()))?->draw($definition->getLabel()) ?? $name;
         $finalName = $this->taskPresetRepository->freeName($name, $taskKey)->log($this->resultHandler, __METHOD__);
         if ($finalName->isFailure()) {
             return $finalName;
@@ -208,7 +213,10 @@ final class TaskPresetTransfer
             return $read;
         }
         $preset = $read->getValue();
-        $created = $this->taskPresetRepository->createPreset($preset->finalName, $preset->taskKey, $preset->description, $preset->options)
+        // The saved name stays one Tabularr made only while no other preset held it, because a free
+        // name such as "Name (2)" is no longer that shape.
+        $generated = GeneratedName::ofPreset($preset->finalName, [$preset->taskLabel]);
+        $created = $this->taskPresetRepository->createPreset($preset->finalName, $preset->taskKey, $preset->description, $preset->options, $generated)
             ->log($this->resultHandler, __METHOD__);
         if ($created->isFailure()) {
             return $created;

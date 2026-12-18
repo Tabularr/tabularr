@@ -291,6 +291,31 @@ final class TaskPresetTransferTest extends TestCase
         self::assertNotSame($source->uid, $copy->uid);
     }
 
+    /**
+     * A preset saved with no name is named after its task, so an import gives it the task's name
+     * here and keeps it one Tabularr made, while a name taken here and given a free suffix is
+     * the person's to keep.
+     */
+    public function testANameTabularrMadeTakesTheTaskNameHere(): void
+    {
+        $first = $this->transfer->import(self::json(['name' => 'Preset - A Former Name - 20261201-080000']));
+        $made = $this->transfer->import(self::json(['name' => 'Preset - Fixture Built-In Task - 20261201-080000']));
+        $taken = $this->transfer->import(self::json(['name' => 'Preset - Fixture Built-In Task - 20261201-080000']));
+
+        self::assertTrue($first->isSuccess(), $first->getMessage());
+        self::assertTrue($made->isSuccess(), $made->getMessage());
+        self::assertTrue($taken->isSuccess(), $taken->getMessage());
+        self::assertSame('Preset - A Former Name - 20261201-080000', $first->getValue()->finalName, 'A label the task never had is a name a person gave.');
+        self::assertNull($this->repository->getById($first->getValue()->presetId)->getValue()->generatedName);
+        $saved = $this->repository->getById($made->getValue()->presetId)->getValue();
+        self::assertSame('Preset - Fixture Built-In Task - 20261201-080000', $saved->presetName);
+        self::assertSame(' - 20261201-080000', $saved->generatedName?->suffix);
+        self::assertFalse($made->getValue()->isRenamed());
+        self::assertSame('Preset - Fixture Built-In Task - 20261201-080000 (2)', $taken->getValue()->finalName);
+        self::assertTrue($taken->getValue()->isRenamed());
+        self::assertNull($this->repository->getById($taken->getValue()->presetId)->getValue()->generatedName);
+    }
+
     public function testAFreeNameIsKept(): void
     {
         $preset = $this->read(self::json());

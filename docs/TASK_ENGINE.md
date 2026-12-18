@@ -1483,7 +1483,9 @@ before seven tasks turned their extra work off by default, so each such option i
 on, through `V326TaskDefaultsMatchTheirNames::options()`, as schema step V326 holds it in a stored preset. A string older than version 4 comes from before
 Write to Log File decided for a run, so a preset of one of the 15 tasks whose default was off arrives
 with the option on, through `V337SavedRunsWriteTheirLogFile::options()`. A string older than version
-5 holds the Auto-accept Output switch, which Finished Output reads as its earlier name. It lists and
+5 holds the Auto-accept Output switch, which Finished Output reads as its earlier name. A name
+Tabularr made from the task's name, under the name the task has now or had before, is saved with the
+task's name here, and stays one Tabularr made unless another preset holds it. It lists and
 drops the options `TaskPresetOptionsValidator` refuses, and passes the rest through
 `LaunchOptionSanitizer`. A library, a connection, or a rename preset travels by name under
 `references`, through `TaskOptionReferences`. An import that finds none of what an option names is
