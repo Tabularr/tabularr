@@ -396,7 +396,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         if ($queuedCount > 0) {
             $details[] = sprintf(
                 '%s still queued because a connected application refused %s.',
-                CountFormatter::withNoun($queuedCount, 'title tag push is', 'title tag pushes are'),
+                CountFormatter::withNoun($queuedCount, 'push of title tags is', 'pushes of title tags are'),
                 $queuedCount === 1 ? 'it' : 'them',
             );
         }
@@ -406,7 +406,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
                 : 'A link of these title tags stopped sending and pulling, and the tag editor says why.';
             $details[] = $reason . ' ' . sprintf(
                 '%s of this link %s until you do.',
-                CountFormatter::withNoun($link['count'], 'title tag push', 'title tag pushes'),
+                CountFormatter::withNoun($link['count'], 'push of title tags', 'pushes of title tags'),
                 $link['count'] === 1 ? 'waits' : 'wait',
             );
         }

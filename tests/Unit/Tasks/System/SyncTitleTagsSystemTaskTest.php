@@ -48,6 +48,7 @@ use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\TagSyncFixture;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\TitleTagStackFactory;
@@ -117,6 +118,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             }
         });
         $result = $this->task->execute(new TaskExecutionContext(1, TaskKeys::of(SyncTitleTagsSystemTask::class), [], [], null), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isFailure());
         self::assertSame('Stopped after 5 seconds, the time limit per run.', $result->getMessage());
         if ($boundary < 60) {
@@ -252,6 +254,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->queue(11, 'add');
 
         $executed = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         // The first drain sends title 11's old add, and Sonarr's answer is a read that finds the
@@ -289,6 +292,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->queue(11, 'add');
 
         $executed = $this->task->execute($this->context(dryRun: true), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         // The refresh still runs: the satellite column is the app's cache of the remote,
@@ -305,6 +309,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     public function testARunThatSentTagChangesRefreshesTheCatalog(): void
     {
         $executed = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertSame(
@@ -319,6 +324,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->remoteMatchesTheLocalTags();
 
         $executed = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertSame(1, substr_count($executed->getMessage(), 'waiting after a failure'), $executed->getMessage());
@@ -333,6 +339,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->gateway->failApplyOnConnectionIds = [1];
 
         $executed = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         $failed = (int) $this->db->querySingle("SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IN ('waiting', 'sent') AND COALESCE(last_error, '') <> ''");
@@ -345,6 +352,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->remoteMatchesTheLocalTags();
 
         $executed = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertSame([[], []], [$this->gateway->applied, $this->published]);
@@ -373,6 +381,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     public function testADryRunSaysWhatItCovers(): void
     {
         $executed = $this->task->execute($this->context(dryRun: true), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertStringStartsWith('Dry run.', $executed->getMessage());
@@ -382,6 +391,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     public function testRefreshRemoteOffSkipsTheRemoteReadEntirely(): void
     {
         $executed = $this->task->execute($this->context(refreshRemote: false), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertNotContains('readSnapshot', $this->calls);
@@ -413,6 +423,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->gateway->holdsByItem = ['101' => ['209'], '102' => ['208']];
 
         $executed = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertStringContainsString('Sonarr: 1 created, 1 assignment(s) pulled.', $executed->getMessage());
@@ -447,6 +458,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->gateway->holdsByItem = ['101' => ['209'], '102' => ['208']];
 
         $executed = $this->task->execute($this->context(dryRun: true), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertStringContainsString('Sonarr: 1 created.', $executed->getMessage());
@@ -459,6 +471,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->gateway->failSnapshot = true;
 
         $executed = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertStringContainsString('Sonarr stopped: The remote could not be read.', $executed->getMessage());
@@ -485,6 +498,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->gateway->snapshotFailure = ConnectionFailure::Refused;
 
         $result = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
@@ -509,6 +523,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->setUp();
 
         $result = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
@@ -538,6 +553,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->gateway->snapshotsByConnection[2] = new RemoteTagSnapshot([new RemoteTagIdentity('208', 'uhd')], ['208' => []], true);
 
         $executed = $this->task->execute($this->context(connectionIds: ['2']), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertSame([2], $this->gateway->reads);
@@ -558,6 +574,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->usableTypes = ['tmdb', 'tvdb'];
 
         $executed = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertSame([], $this->gateway->reads);
@@ -573,6 +590,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertTrue($this->db->exec('UPDATE connections SET enabled = 0 WHERE id = 1'));
 
         $executed = $this->task->execute($this->context(connectionIds: ['1']), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertSame([], $this->gateway->reads);
@@ -584,6 +602,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     public function testARunThatSyncedAConnectionNamesItInTheClosingSentence(): void
     {
         $executed = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         $summary = $executed->getValue();
@@ -604,6 +623,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         );
 
         $executed = $this->task->execute($this->context(), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertNotNull($provider);
@@ -629,6 +649,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         );
 
         $executed = $this->task->execute($this->context(dryRun: true), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertNotNull($provider);
@@ -647,6 +668,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     public function testSuccessfulRunSuppliesTheMonitorOutcome(): void
     {
         $result = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
@@ -664,6 +686,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             VALUES ('inbound', 2, '208', 'anime', 1, '2026-01-01', '2026-01-01')");
         $this->gateway->failSnapshotOnConnectionIds = [2];
         $result = $this->task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
@@ -680,6 +703,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->queue(11, 'add');
         $this->gateway->refuseTitleIds = [10, 11];
         $result = $this->task->execute($this->context(refreshRemote: false), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertNotEmpty($this->owedPushRows());
         $outcome = $result->getValue();
@@ -687,7 +711,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
         self::assertTrue($outcome->notable());
         // Title 11's old add is let go of once the comparison finds its tag off here, so only title 10's waits.
-        self::assertStringContainsString('1 title tag push is still queued because a connected application refused it.', $outcome->terminalMessage());
+        self::assertStringContainsString('1 push of title tags is still queued because a connected application refused it.', $outcome->terminalMessage());
     }
 
     /**
@@ -700,6 +724,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->queue(11, 'add');
 
         $result = $this->task->execute($this->context(refreshRemote: false), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([[11, 'add']], $this->owedPushRows());
@@ -709,7 +734,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertTrue($outcome->notable());
         self::assertSame(
             'The Anime link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 208 “anime”. '
-            . 'Link another connection tag in the tag editor, or unlink it there. 1 title tag push of this link waits until you do.',
+            . 'Link another connection tag in the tag editor, or unlink it there. 1 push of title tags of this link waits until you do.',
             $outcome->terminalMessage(),
         );
     }
@@ -729,6 +754,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         ));
 
         $result = $this->task->execute($this->context(refreshRemote: false), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
@@ -736,7 +762,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertSame(
             'The Anime link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 208 “anime”. '
-            . 'Link another connection tag in the tag editor, or unlink it there. 1 title tag push of this link waits until you do.',
+            . 'Link another connection tag in the tag editor, or unlink it there. 1 push of title tags of this link waits until you do.',
             $outcome->terminalMessage(),
         );
     }
@@ -748,6 +774,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->gateway->refuseTitleIds = [10];
 
         $result = $this->task->execute($this->context(refreshRemote: false), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([[10, 'add']], $this->owedPushRows());
@@ -757,7 +784,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
         self::assertTrue($outcome->notable());
         self::assertSame(
-            '1 title tag push is still queued because a connected application refused it.',
+            '1 push of title tags is still queued because a connected application refused it.',
             $outcome->terminalMessage(),
         );
     }
@@ -774,13 +801,14 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertTrue($this->db->exec("UPDATE tag_mapping_titles SET available_at = datetime('now', '+10 minutes') WHERE media_title_id = 100"));
 
         $result = $this->task->execute($this->context(refreshRemote: false, connectionIds: ['1']), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([[10, 'add'], [100, 'add']], $this->owedPushRows());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
-        self::assertStringContainsString('1 title tag push is still queued because a connected application refused it.', $outcome->terminalMessage());
+        self::assertStringContainsString('1 push of title tags is still queued because a connected application refused it.', $outcome->terminalMessage());
     }
 
     /** A missing owed push status refuses the run instead of reporting an empty error count. */
@@ -794,6 +822,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         });
 
         $result = $this->task->execute($this->context(refreshRemote: false), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isDatabaseFailure());
         self::assertStringContainsString('no such table: tag_mapping_titles', $result->getMessage());
@@ -810,6 +839,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->queue(100, 'add');
         $this->gateway->refuseTitleIds = $refusedIds;
         $result = $this->task->execute($this->context(refreshRemote: $refreshRemote), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
@@ -817,7 +847,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertTrue($outcome->notable());
         self::assertCount($count, $this->owedPushRows());
         self::assertStringContainsString(
-            $count . ' title tag ' . ($count === 1 ? 'push is' : 'pushes are')
+            $count . ' ' . ($count === 1 ? 'push of title tags is' : 'pushes of title tags are')
             . ' still queued because a connected application refused ' . ($count === 1 ? 'it' : 'them') . '.',
             $outcome->terminalMessage(),
         );
@@ -843,6 +873,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             }
         });
         $result = $this->task->execute($this->context(connectionIds: ['999']), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
@@ -862,6 +893,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertTrue($this->db->exec("UPDATE tag_mapping_titles SET attempts = 1, last_error = 'previous refusal', available_at = '2999-01-01'"));
         $this->gateway->refuseTitleIds = [10, 11];
         $result = $this->task->execute($this->context(dryRun: true), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
@@ -884,6 +916,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             },
         );
         $result = $this->task->execute($this->context(), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertSame($this->inboundFailure, $result);
         self::assertNotNull($provider);
         $snapshot = $provider();
@@ -910,6 +943,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     {
         if ($this->calls === []) {
             $executed = $this->task->execute($this->context(), $this->reporter());
+            SystemTaskLines::assertLeavesTheCountToTheBar($executed);
             self::assertTrue($executed->isSuccess(), $executed->getMessage());
         }
 

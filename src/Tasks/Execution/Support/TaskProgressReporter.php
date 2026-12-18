@@ -153,6 +153,14 @@ class TaskProgressReporter
         }
 
         $isTerminal = JobLifecycle::tryFrom($normalizedStatus)?->isTerminal() ?? false;
+        // The count rides the push the row's write goes with, so a running card's count under its
+        // results bar moves with the run rather than stay at what the page was drawn with.
+        if ($this->resultCounts !== null && $this->resultCounts->total > 0) {
+            $extra[TaskProgressEvent::RESULT_COUNTS] = [
+                'done'  => max(0, $this->resultCounts->evaluated) + max(0, $this->resultCounts->failed),
+                'whole' => $this->resultCounts->total,
+            ];
+        }
         if ($this->currentMediaFileId !== null && !$isTerminal) {
             $extra['current_media_file_id'] = $this->currentMediaFileId;
         }

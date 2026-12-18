@@ -60,7 +60,7 @@ use Override;
 final class SavePostersSystemTask implements ExecutableTask
 {
     /** What the run does about the posters of one connection that did not answer, and of several. */
-    public const string NOT_READ_ONE = 'the posters it gives load when a page first shows them';
+    public const string NOT_READ_ONE = 'its pictures load when a page first shows them';
     public const string NOT_READ_MANY = 'the posters they give load when a page first shows them';
 
     /** How many posters pass between two progress lines. */
@@ -224,7 +224,7 @@ final class SavePostersSystemTask implements ExecutableTask
             };
         }
         $left = $total - array_sum($counts);
-        $rest = $left === 1 ? 'The poster left loads when a page first shows it.' : 'The posters left load when a page first shows them.';
+        $rest = $left === 1 ? 'The one left loads when a page first shows it.' : 'The rest load when a page first shows them.';
 
         return implode(' ', array_filter([
             $lead,
@@ -236,8 +236,8 @@ final class SavePostersSystemTask implements ExecutableTask
             match ($stopped) {
                 'canceled' => 'Save Posters was stopped. ' . $rest,
                 'scan'     => 'Paused for a library scan. The next run goes on after the scan.',
-                'room'     => 'Save Posters stopped because the space Tabularr keeps for artwork is full, and only the '
-                    . CountFormatter::format(SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES) . ' newest titles still get their posters saved then. ' . $rest,
+                'room'     => 'Save Posters stopped because the space Tabularr keeps for artwork is full, which then keeps pictures only for the '
+                    . CountFormatter::format(SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES) . ' newest titles. ' . $rest,
                 'disk'     => 'Save Posters stopped because the disk that holds the data of Tabularr is nearly full. ' . $rest,
                 'kept'     => 'Save Posters stopped because Tabularr could not write to its artwork folder. ' . $rest,
                 default    => '',

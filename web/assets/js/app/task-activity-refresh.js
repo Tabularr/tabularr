@@ -1,4 +1,4 @@
-import {countText, elapsed} from "app/count-formatter";
+import {countText, elapsed, formatCount} from "app/count-formatter";
 import {onMercureOpen} from "app/mercure-stream";
 import {appState} from "app/state";
 import {setValueTitle} from "app/value-title";
@@ -195,6 +195,9 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
             logLine.textContent = payload.message;
             setValueTitle(logLine, payload.message);
         }
+        if (WORKER_STATUSES.has(status)) {
+            showLiveTally(activeCard, payload.result_counts);
+        }
         // The note says how long ago the line changed, so an event that changes nothing on the
         // card leaves it as it is. Whether the run still works comes from the worker's pulse.
         if (cardLine(activeCard) !== before) {
@@ -248,7 +251,32 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
 }
 
 /**
- * What a card shows a person as its line: the status, the percent, and the log line.
+ * Writes a running system task's count under its results bar from the count the push carries, as
+ * "2,550 of 3,181 checked", in the word the server drew the card with. A card the server drew with
+ * no word keeps the results it was drawn with, because only the server writes those.
+ *
+ * @param {HTMLElement} card
+ * @param {*} counts the push's `result_counts`, as `{done: 2550, whole: 3181}`
+ */
+function showLiveTally(card, counts) {
+    const tally = /** @type {HTMLElement | null} */ (card.querySelector(".td-tally-summary[data-live-tally]"));
+    const line = tally?.querySelector(".td-summary-line");
+    if (!tally || !line || !counts || typeof counts !== "object") {
+        return;
+    }
+    const done = Number(counts.done);
+    const whole = Number(counts.whole);
+    if (!Number.isInteger(done) || !Number.isInteger(whole) || whole < 1 || done < 0) {
+        return;
+    }
+    const text = `${formatCount(Math.min(done, whole))} of ${formatCount(whole)} ${tally.dataset.liveTally}`;
+    line.textContent = text;
+    setValueTitle(tally, text);
+}
+
+/**
+ * What a card shows a person as its line: the status, the percent, the count under its results
+ * bar, and the log line.
  *
  * @param {HTMLElement} card
  * @returns {string}
@@ -257,6 +285,7 @@ function cardLine(card) {
     return [
         card.dataset.taskStatus || "",
         card.querySelector(".td-progress-pct")?.textContent || "",
+        card.querySelector(".td-tally-summary[data-live-tally]")?.textContent || "",
         card.querySelector(".td-detail-value.is-log")?.textContent || "",
     ].join("\n");
 }

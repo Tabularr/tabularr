@@ -105,8 +105,20 @@ class DeleteProviderDetailsSystemTask implements ExecutableTask
         }
         $this->cache->bump(CacheNamespace::FIELD_POPULATION)->log($this->resultHandler, __METHOD__);
 
-        // The rows deleted are the run's count, which the results bar shows.
-        return $this->ended(sprintf('Cleared the details of %s.', ListWords::joined($names)), true, LogLevel::Info, SystemTaskCount::all($deleted, 'row', 'rows', 'deleted'));
+        $outcome = self::cleared($names, $deleted);
+
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The outcome of a run that cleared the details of the connections `$names`: their names, and
+     * the rows deleted as its count, which the results bar shows.
+     *
+     * @param list<string> $names
+     */
+    public static function cleared(array $names, int $deleted): SystemTaskOutcome
+    {
+        return new SystemTaskOutcome(sprintf('Cleared the details of %s.', ListWords::joined($names)), true, count: SystemTaskCount::all($deleted, 'row', 'rows', 'deleted'));
     }
 
     /** @return list<Connection> the connections of a type that offers Details to Keep and keep Standard */
@@ -119,9 +131,9 @@ class DeleteProviderDetailsSystemTask implements ExecutableTask
     }
 
     /** @return Result<TaskOutcome|null> */
-    private function ended(string $message, bool $notable, LogLevel $level, ?SystemTaskCount $count = null): Result
+    private function ended(string $message, bool $notable, LogLevel $level): Result
     {
-        $outcome = new SystemTaskOutcome($message, $notable, count: $count);
+        $outcome = new SystemTaskOutcome($message, $notable);
 
         return Result::successWithObject($outcome, $outcome->terminalMessage(), $level)
             ->withCategory(LogCategory::forClass(self::class));

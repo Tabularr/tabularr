@@ -238,9 +238,9 @@ On a library of four files. *Results* is what the {page:Tasks} shows under the r
 
 | What the run found | Results | Closing line |
 |---|---|---|
-| A first scan | 4 files changed | None |
+| A first scan | 4 files added | None |
 | Nothing new | "4 files checked" over "No changes needed" | None |
-| One new file and one renamed file | 2 of 5 files changed | None |
+| One new file and one renamed file | 1 of 5 files added; 1 changed | None |
 | A folder named in the run that is gone, with indexed files under it | The files it marked missing, as changed | 1 scanned folder is no longer on disk: `/lib/Series/Gone`. The files indexed under it were marked missing rather than left behind. Identity and history are kept, so putting it back restores them on the next scan. |
 | A folder named in the run that is gone, with its library path also gone | Completed | Nothing to scan. None of these paths could be opened: `/lib/Series/Gone`: The folder does not exist. The deepest part of that path that does exist is `/lib`, so everything below that is missing. That is usually a drive or network share that is not mounted here. No files were indexed and nothing was removed from the library. |
 | *Include All Libraries* with no library set up | Failed | Nothing to scan. No library folder is set up for this scan, so no file was indexed and nothing was removed. Add a library in *Settings → Libraries*, then scan again. |

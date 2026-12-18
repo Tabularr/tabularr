@@ -512,6 +512,35 @@ final class TaskProgressReporterTest extends TestCase
     }
 
     /** A task with no stages is untouched: no payload key, and the column left alone. */
+    /**
+     * The push carries the run's count, so a running card's count under its results bar moves with
+     * the run, as "2,550 of 3,181 checked" during a library scan's walk, where a page drawn earlier
+     * would otherwise keep the count it was drawn with until it is read again.
+     */
+    public function testAFlushCarriesTheRunsCountForTheResultsBar(): void
+    {
+        /** @var list<array<string, mixed>> $published */
+        $published = [];
+        $mercurePublisher = self::createStub(MercurePublisher::class);
+        $mercurePublisher->method('publishTaskEvent')->willReturnCallback(
+            static function (int $jobId, TaskProgressEvent $event, bool $alsoGlobal = false) use (&$published): Result {
+                $published[] = $event->toArray();
+                return Result::success();
+            },
+        );
+        $jobRepository = self::createStub(TaskJobLifecycleRepository::class);
+        $jobRepository->method('updateProgress')->willReturn(Result::success());
+        $jobRepository->method('updateResultTotal')->willReturn(Result::success());
+
+        $reporter = new TaskProgressReporter(new \App\Core\Utils\SystemMonotonicClock(), $jobRepository, $mercurePublisher, self::createStub(ResultHandler::class), 42, 'library-scan');
+        $reporter->emit('running', 5, 'Starting');
+        $reporter->systemCount(2550, 3181);
+        $reporter->emit('completed', 100, 'Scanning files done, step 1 of 11');
+
+        self::assertArrayNotHasKey(TaskProgressEvent::RESULT_COUNTS, $published[0], 'a run that has counted nothing sends no count');
+        self::assertSame(['done' => 2550, 'whole' => 3181], $published[1][TaskProgressEvent::RESULT_COUNTS]);
+    }
+
     public function testATaskWithoutStagesPublishesNoChecklistAndClearsNothing(): void
     {
         $sawStagesArg = 'unset';

@@ -27,6 +27,7 @@ use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -78,8 +79,16 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         self::assertTrue($ran->isSuccess());
 
         self::assertSame(['refresh 900'], $this->orders->asked);
-        self::assertSame(1, substr_count($ran->getMessage(), 'does not hold this series.'), 'A problem is named once, however many series it stopped.');
+        self::assertStringContainsString('Plex does not hold 2 of the 3 shows.', $ran->getMessage(), 'The shows the server does not hold are counted once, never named as "this series".');
+        self::assertStringNotContainsString('this series', $ran->getMessage());
         self::assertSame(['Looking for new orders of 1 of 3 series…', 'Looking for new orders of 2 of 3 series…', 'Looking for new orders of 3 of 3 series…'], $this->lines);
+    }
+
+    public function testTheShowsTheServerDoesNotHoldAreCounted(): void
+    {
+        self::assertSame('Plex does not hold the show.', LookForNewOrdersSystemTask::notHeld('Plex', 1, 1));
+        self::assertSame('Plex holds none of the 4 shows.', LookForNewOrdersSystemTask::notHeld('Plex', 4, 4));
+        self::assertSame('Jellyfin does not hold 1 of the 3 shows.', LookForNewOrdersSystemTask::notHeld('Jellyfin', 1, 3));
     }
 
     public function testTheClosingSentenceSaysWhatBecameOfTheRefresh(): void
@@ -229,6 +238,9 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
             $reach ?? ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
         );
 
-        return $task->execute(new TaskExecutionContext(9, TaskKeys::of(LookForNewOrdersSystemTask::class), ['connection_ids' => [2], 'series' => $titleIds], [], null), $reporter);
+        $checked = $task->execute(new TaskExecutionContext(9, TaskKeys::of(LookForNewOrdersSystemTask::class), ['connection_ids' => [2], 'series' => $titleIds], [], null), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($checked);
+
+        return $checked;
     }
 }
