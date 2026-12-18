@@ -843,8 +843,9 @@ All notable changes to this project are documented here. The format follows
   before the library and the season.** A row too narrow for its name left a gap after the
   ellipsis, as "Learned t… : Season 01", and now reads "Learned t…: Season 01".
 - **Library — A scan of new MKV files reads which program wrote their statistics tags as many
-  files at once as it reads MediaInfo.** A scan read one file after another, which made a warm scan
-  of a library with 101 such files among 3,181 about a fifth slower. A file that ffprobe could not
+  files at once as it reads MediaInfo.** On a computer with two cores, a scan of 400 new MKV files
+  that other programs wrote took 17 seconds while it read them one after another, against 7 seconds
+  without the read, and now takes 13. A file that ffprobe could not
   read at that moment, such as one on a share that dropped out, is read again later rather than
   taken as one whose tags name no program.
 - **Tasks — A task leaves an original alone while another task's new file made from it waits in
