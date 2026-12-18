@@ -75,6 +75,9 @@ final class V357SideFileLines implements MigrationStep
         '3gp', '3g2', 'ogv', 'dv', 'mp3', 'flac', 'aac', 'ogg', 'opus', 'wav', 'aiff', 'aif', 'alac', 'm4a', 'wma', 'mka', 'oga', 'ra', 'dts', 'ac3', 'eac3', 'truehd',
         'wv', 'ape', 'mp2', 'mpc', 'spx', 'tak', 'ofr', 'm4b', 'aifc', 'dsf'";
 
+    /** The name of a video file `vf` without its extension, as {@see self::giveLoneSideFilesTheirVideos()} compares it. */
+    private const string VIDEO_STEM = "CASE vf.file_extension WHEN '' THEN vf.filename ELSE substr(vf.filename, 1, length(vf.filename) - length(vf.file_extension) - 1) END";
+
     public function targetVersion(): int
     {
         return 357;
@@ -245,12 +248,13 @@ final class V357SideFileLines implements MigrationStep
     {
         $category = LogCategory::forClass(self::class);
         $pairs = $runner->fetchAll(
-            "SELECT /* bulk-read-allow: the side files no video or episode holds, each with the videos of its folder */
+            "SELECT /* bulk-read-allow: the side files no video or episode holds, each with the videos of its folder whose name starts its own */
                     s.id AS side_line, sf.filename AS side_name, v.id AS video_line, vf.filename AS video_name
                FROM media_items s
                JOIN media_files sf ON sf.media_item_id = s.id AND sf.deleted_at IS NULL
                JOIN media_files vf ON vf.directory = sf.directory AND vf.deleted_at IS NULL AND vf.id <> sf.id
                 AND (vf.file_extension = '' OR lower(vf.file_extension) IN (" . self::MEDIA_EXTENSIONS . "))
+                AND substr(sf.filename, 1, length(" . self::VIDEO_STEM . ") + 1) = " . self::VIDEO_STEM . " || '.'
                JOIN media_items v ON v.id = vf.media_item_id AND v.media_title_id = s.media_title_id AND v.kind <> 'companion'
               WHERE s.kind = 'companion' AND s.video_item_id IS NULL
                 AND NOT EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = s.id)",
