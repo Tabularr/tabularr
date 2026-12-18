@@ -24,7 +24,10 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Logging\ProvidesBatchLogPresenter;
 
-/** A run fails at its limit only when the limit stopped or skipped a file. */
+/**
+ * A run fails at its limit only when the limit stopped or skipped a file, and before its first
+ * file when the list of its files could not be saved.
+ */
 final class BatchProcessorRunLimitTest extends TestCase
 {
     use ProvidesBatchLogPresenter;
@@ -81,10 +84,36 @@ final class BatchProcessorRunLimitTest extends TestCase
     }
 
     /**
+     * A run whose list of files could not be saved works on no file, because it would change files
+     * with no record of what it changed, and it fails with the reason as its sentence.
+     */
+    public function testARunWhoseListCannotBeSavedWorksOnNoFileAndFails(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $state = new ProcessState();
+        $batches = 0;
+        $listener = self::createStub(BatchProgressListener::class);
+        $listener->method('listNotWritten')->willReturn(\App\Core\Models\ReaderMessage::DATABASE_DISK_FULL);
+        $processor = $this->makeProcessor($clock, $state, static function () use (&$batches): void {
+            $batches++;
+        }, paths: ['/a', '/b'], listener: $listener);
+
+        $processor->run(7);
+
+        $summary = TaskRunSummary::fromProcessState($state);
+        self::assertSame(0, $batches);
+        self::assertSame(JobLifecycle::Failed, $summary->terminalLifecycle());
+        self::assertSame(
+            "Stopped before working on any file, because the list of the run's files could not be saved. The disk that holds the database is full. Free some space there and try again.",
+            $summary->terminalMessage(),
+        );
+    }
+
+    /**
      * @param \Closure(): void $work
      * @param list<string> $paths One batch is made of each.
      */
-    private function makeProcessor(SettableMonotonicClock $clock, ProcessState $state, \Closure $work, ?TaskDeadline $deadline = null, array $paths = ['/a']): BatchProcessor
+    private function makeProcessor(SettableMonotonicClock $clock, ProcessState $state, \Closure $work, ?TaskDeadline $deadline = null, array $paths = ['/a'], ?BatchProgressListener $listener = null): BatchProcessor
     {
         $runOptions = self::createStub(RunOptions::class);
         $runOptions->method('getFileSource')->willReturn('automatic');
@@ -123,7 +152,7 @@ final class BatchProcessorRunLimitTest extends TestCase
             self::createStub(BatchRunReporter::class),
             $trackerFactory,
             $itemProcessorFactory,
-            self::createStub(BatchProgressListener::class),
+            $listener ?? self::createStub(BatchProgressListener::class),
             new RuntimeProcessContext(),
             $this->silentBatchLogPresenter($state),
             $deadline ?? new TaskDeadline($clock),

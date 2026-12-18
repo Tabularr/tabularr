@@ -153,6 +153,19 @@ Data lands in two places, with different lifetimes:
 [Settings storage](CODING_STANDARDS.md#settings-storage--one-owner-per-key) says which of
 those is pruned and which is durable by design.
 
+A batch run lists its files in runtime.db before it works on the first, and that list is the record
+of what it changed, so a run whose list cannot be saved, such as one whose runtime.db is on a full
+disk, stops there and fails with "Stopped before working on any file, because the list of the run's
+files could not be saved." and the reason. `DiscoveredFilesRecorder::record()` gives the failure
+back, the progress listener keeps it as `listNotWritten()`, and `BatchProcessor::run()` stops on it.
+
+Skip Processed Files reads the task's processed memory for a chunk of 2,000 of the run's own listed
+files at a time, in the order the run works them, through `ProcessedFilesWindow` and
+`TaskRunHistory::fetchProcessedAmong()`, never the whole memory, which holds every file the task
+ever processed in every library. A file the run reaches out of the list's order, such as one that
+moved while the run ran, is read on its own, and the id-keyed check for a file renamed since it was
+processed asks about that one file.
+
 A running card on the dashboard counts its elapsed time on in the browser every second, from
 the seconds since the run started that the server renders as `data-task-elapsed-seconds`, so
 the count asks the server for nothing and does not depend on the browser's clock matching the

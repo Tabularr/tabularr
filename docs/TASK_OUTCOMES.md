@@ -285,7 +285,8 @@ its one closing sentence.
 
 `failed` is never derived from counts. It belongs to a run that could not reach normal
 finalization: a failure `Result` from `execute()`, a failed validation, a worker that never
-started, or a run time limit that stopped or skipped a file. A run that finalized normally
+started, a run time limit that stopped or skipped a file, or a list of the run's files that could
+not be saved, which stops the run before its first file. A run that finalized normally
 is never wholly `failed` for a few failed files.
 
 `TaskTerminalVerdict::fromOutcome()` turns the outcome into the status, the sentence, and

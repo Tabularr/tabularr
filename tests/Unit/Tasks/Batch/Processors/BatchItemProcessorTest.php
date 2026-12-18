@@ -228,22 +228,19 @@ final class BatchItemProcessorTest extends TestCase
 
 
     /**
-     * --skip-processed resolves against one prefetched task_processed_files snapshot
-     * per run, not a per-file wasProcessedBefore() probe. Three checks trigger a
-     * single fetchProcessedFileIdSet() call, member ids skip, non-members pass.
-     * Reloading the set per file, or any regression back to the per-file query,
-     * is the failure this guards against.
+     * The id-keyed backstop asks the processed memory about one library file at a time, once
+     * each in a run, and never reads the task's whole memory, which holds every file the task
+     * ever processed in every library. A member skips and a non-member passes.
      */
-    public function testSkipProcessedUsesOnePrefetchedSetForTheWholeRun(): void
+    public function testTheBackstopAsksAboutEachFileOnceAndNeverReadsTheWholeMemory(): void
     {
         $tempFile = $this->createTemporaryFile('bip', 'bip.tmp');
         try {
             $history = $this->createMock(TaskRunHistory::class);
             $history->method('currentTaskKey')->willReturn('the-task');
-            $history->expects($this->once())->method('fetchProcessedFileIdSet')
-                ->with('the-task')
-                ->willReturn(Result::successWithArray([42 => true]));
-            $history->expects($this->never())->method('wasProcessedBefore');
+            $history->expects($this->exactly(2))->method('wasProcessedBefore')
+                ->willReturnCallback(static fn(int $id, string $taskKey): Result => Result::successWithBool($taskKey === 'the-task' && $id === 42));
+            $history->expects($this->never())->method('fetchProcessedAmong');
 
             $filter = self::createStub(FilterEvaluator::class);
             $filter->method('passesFilters')->willReturn(true);
@@ -277,7 +274,7 @@ final class BatchItemProcessorTest extends TestCase
             self::assertInstanceOf(ProcessOutcome::class, $processed, 'member of the set skips');
             self::assertTrue($processed->isSkipped());
             self::assertNull($passing, 'non-member passes every check');
-            self::assertInstanceOf(ProcessOutcome::class, $processedAgain, 'set is reused, not reloaded');
+            self::assertInstanceOf(ProcessOutcome::class, $processedAgain, 'the answer is kept, not asked again');
         } finally {
             @unlink($tempFile);
         }
@@ -396,7 +393,8 @@ final class BatchItemProcessorTest extends TestCase
         try {
             $history = $this->createMock(TaskRunHistory::class);
             $history->method('currentTaskKey')->willReturn(TaskKeys::of(ConvertToMp4::class));
-            $history->expects($this->never())->method('fetchProcessedFileIdSet');
+            $history->expects($this->never())->method('wasProcessedBefore');
+            $history->expects($this->never())->method('fetchProcessedAmong');
             $staged = self::createStub(StagedOutputRepository::class);
             $staged->method('stagedTaskKeysByFile')->willReturn(Result::successWithArray([]));
             $staged->method('rejectionsForTask')->willReturn(Result::successWithArray([42 => '2026-09-24 21:30:00']));
@@ -866,10 +864,10 @@ final class BatchItemProcessorTest extends TestCase
 
         $history = $this->createMock(TaskRunHistory::class);
         $history->method('currentTaskKey')->willReturn('the-task');
-        $history->expects($this->once())->method('fetchProcessedFilePathMap')
-            ->with('the-task')
-            ->willReturn(Result::successWithArray([$p1 => 41, $p2 => 42]));
-        $history->expects($this->never())->method('fetchProcessedFileIdSet');
+        $history->expects($this->once())->method('fetchProcessedAmong')
+            ->with('the-task', [$p1, $p2])
+            ->willReturn(Result::successWithArray([$p1 => [41, true], $p2 => [42, true]]));
+        $history->expects($this->never())->method('wasProcessedBefore');
         $seen = null;
         $history->expects($this->once())->method('addResolvedBatch')
             ->willReturnCallback(static function (array $entries) use (&$seen): Result {
@@ -893,9 +891,11 @@ final class BatchItemProcessorTest extends TestCase
 
         $state = new ProcessState();
         $instance = $this->fastLaneInstance($runOptions, $history, $factory, $groupTracker, $state);
+        $instance->followRunOrder([$p1, $p2]);
 
         $method = new ReflectionMethod(BatchItemProcessor::class, 'processBatchPaths');
-        $method->invoke($instance, [$p1, $p2], BatchMode::SINGLE, 'fast-lane');
+        $method->invoke($instance, [$p1], BatchMode::SINGLE, 'fast-lane');
+        $method->invoke($instance, [$p2], BatchMode::SINGLE, 'fast-lane');
         $instance->flushDeferredResolutions();
 
         // Each carries the skip's reason, so the task monitor says why beside the file.
@@ -921,7 +921,7 @@ final class BatchItemProcessorTest extends TestCase
     {
         $history = self::createStub(TaskRunHistory::class);
         $history->method('currentTaskKey')->willReturn('the-task');
-        $history->method('fetchProcessedFilePathMap')->willReturn(Result::successWithArray(['/lib/A.mkv' => 41, '/lib/B.mkv' => 42]));
+        $history->method('fetchProcessedAmong')->willReturn(Result::successWithArray(['/lib/A.mkv' => [41, true], '/lib/B.mkv' => [42, true]]));
         $history->method('addResolvedBatch')->willReturn(Result::successWithArray([]));
         $runOptions = self::createStub(RunOptions::class);
         $runOptions->method('isSkipProcessed')->willReturn(true);
@@ -953,8 +953,8 @@ final class BatchItemProcessorTest extends TestCase
 
         $history = self::createStub(TaskRunHistory::class);
         $history->method('currentTaskKey')->willReturn('the-task');
-        $history->method('fetchProcessedFilePathMap')
-            ->willReturn(Result::successWithArray(['/lib/Show/S01E01.mkv' => 41]));
+        $history->method('fetchProcessedAmong')
+            ->willReturn(Result::successWithArray(['/lib/Show/S01E01.mkv' => [41, true], $miss => [43, false]]));
 
         $factory = $this->createMock(TaskRunFileFactory::class);
         // Halting item construction right here keeps the test scoped to the gate:
@@ -1011,7 +1011,7 @@ final class BatchItemProcessorTest extends TestCase
 
         $history = $this->createMock(TaskRunHistory::class);
         $history->method('currentTaskKey')->willReturn('the-task');
-        $history->method('fetchProcessedFilePathMap')->willReturn(Result::successWithArray([$outside => 41]));
+        $history->method('fetchProcessedAmong')->willReturn(Result::successWithArray([$outside => [41, true]]));
         $history->expects($this->never())->method('addResolvedBatch');
 
         $factory = $this->createMock(TaskRunFileFactory::class);

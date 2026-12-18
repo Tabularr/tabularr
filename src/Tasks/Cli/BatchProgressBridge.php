@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\ReaderMessage;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
@@ -39,6 +40,9 @@ final class BatchProgressBridge implements BatchProgressListener
 
     /** @var array<string, int> The paths the run listed, each with its library ID or 0. */
     private array $cliDiscoveredSeenPaths = [];
+
+    /** Why the run's list of files could not be written, or '' while it could. See {@see listNotWritten()}. */
+    private string $listNotWritten = '';
 
     /**
      * The run's step list, which every write carries, as a run of the task worker writes it, or
@@ -156,6 +160,7 @@ final class BatchProgressBridge implements BatchProgressListener
         $this->taskKey = $taskKey;
         $this->taskPrimaryPath = !empty($targetPaths) ? (string) $targetPaths[0] : null;
         $this->cliDiscoveredSeenPaths = [];
+        $this->listNotWritten = '';
         $this->lastProgressEmitAt = null;
         $this->currentMediaFileId = null;
         $this->currentMediaFilePath = '';
@@ -194,6 +199,7 @@ final class BatchProgressBridge implements BatchProgressListener
         }
 
         $this->cliDiscoveredSeenPaths = [];
+        $this->listNotWritten = '';
         $this->taskJobId = 0;
         $this->stages = null;
 
@@ -214,13 +220,18 @@ final class BatchProgressBridge implements BatchProgressListener
         // $cliDiscoveredSeenPaths.
         $eligibleFileCount = max($total, count($files));
         $scopeFileCount = max($eligibleFileCount, $scopeFileCount);
-        $freshCount = $this->discoveredFilesRecorder->record(
+        $listed = $this->discoveredFilesRecorder->record(
             $this->taskJobId,
             $files,
             $this->cliDiscoveredSeenPaths,
             $scopeFileCount,
             $eligibleFileCount,
-        );
+        )->log($this->resultHandler, __METHOD__);
+        if ($listed->isFailure()) {
+            $this->listNotWritten = ReaderMessage::of($listed);
+            return;
+        }
+        $freshCount = $listed->getValue();
         if ($freshCount < 1 && $scopeFileCount < 1) {
             return;
         }
@@ -246,6 +257,11 @@ final class BatchProgressBridge implements BatchProgressListener
             ],
         );
         $this->mercurePublisher->publishTaskEvent($this->taskJobId, $event)->log($this->resultHandler, __METHOD__);
+    }
+
+    public function listNotWritten(): string
+    {
+        return $this->listNotWritten;
     }
 
     public function listedFileId(string $path): int
