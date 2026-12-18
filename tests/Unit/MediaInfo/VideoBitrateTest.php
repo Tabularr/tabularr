@@ -96,11 +96,13 @@ final class VideoBitrateTest extends TestCase
     public function testAReadThatLearnsTheWriterWorksTheFigureAndTheMarkOutAgain(): void
     {
         $parsed = MediaInfoDerivation::derive(self::encode('Lavf60.16.100', null, videoBitRate: 3_000_000));
+        self::assertNotNull($parsed->general);
         self::assertTrue($parsed->general->waitsForRead);
         self::assertSame(VideoBitrateSource::FileWithCopiedStatistics->value, $parsed->videoTracks[0]->bitRateFigureSource);
 
         $read = $parsed->withStatisticsWriter(self::MKVPROPEDIT);
 
+        self::assertNotNull($read->general);
         self::assertFalse($read->general->waitsForRead, 'the writer is read');
         self::assertSame(VideoBitrateSource::FileFarFromTrack->value, $read->videoTracks[0]->bitRateFigureSource);
         self::assertSame(2_117_488 - 129_170, $read->videoTracks[0]->bitRateFigure);
