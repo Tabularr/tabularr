@@ -26,7 +26,7 @@ This task puts each new file you accepted in place of its original, as the stagi
 1. One run covers the accepted rows of one staging run, and uses that run's *Ask Connections to Rescan* choice.
 2. For each row it checks that the output is still waiting. A row that was accepted or rejected elsewhere first is skipped.
 3. It checks that the original is still the file the staging run read, with the same size and modified time. If the original changed, the row fails with "The original changed after its output was staged. Reject the output and run the task again.", and the original stays as it is.
-4. It installs the new file in place of the original, and the original goes to [the trash](../tasks/trash.md), into the folder of the task that made the new file, such as `ConvertToMkv`.
+4. It installs the new file in place of the original, and the original goes to [the trash](../tasks/trash.md), into the folder of the task that made the new file, such as `ConvertToMkv`. When the trash cannot take the original, such as a trash folder on a drive that became read-only, nothing is installed, the original stays, and the row fails with "The trash could not take a file that Accept moves there." The {page:Settings.Events} says why and what to do.
 
    A split and a join, which have several files, install this way:
 
