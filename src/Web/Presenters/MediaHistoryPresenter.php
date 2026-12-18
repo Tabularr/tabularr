@@ -10,6 +10,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Files\DeleteReason;
 use App\Library\Models\MediaFile;
@@ -22,6 +23,7 @@ use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\TrackEdit\TrackPropertyReverter;
 use App\Web\Config\Icon;
+use App\Web\Repositories\FileHistoryIdentities;
 use App\Web\Repositories\FolderGrowthBasis;
 use App\Web\Services\Files\MediaInfoVersionReader;
 use App\Web\Templating\ViewRenderer;
@@ -57,7 +59,7 @@ final class MediaHistoryPresenter
     ) {}
 
     /**
-     * @param array{files: array<int, array{id: int, deleted_at: string|null, filename: string, file_path?: string, file_extension: string, file_size: int, file_mtime: string, created_at: string, deleted_reason: string|null, trashed_path?: string|null}>, task_rows: array<int, array{media_file_id: int, new_media_file_id?: int, task_key: string, task_job_id: int, result_status: string, created_at: string, task_file_history_id: int, task_job_status: string}>, selected_media_file_id: int, scope_path: string, media_item_id: int} $payload
+     * @param array{files: array<int, array{id: int, deleted_at: string|null, filename: string, file_path?: string, file_extension: string, file_size: int, file_mtime: string, created_at: string, deleted_reason: string|null, trashed_path?: string|null, line?: string}>, identities?: list<array{key: string, kind: string, volume: int|null, number: int|null, held_before: bool, file_ids: list<int>}>, task_rows: array<int, array{media_file_id: int, new_media_file_id?: int, task_key: string, task_job_id: int, result_status: string, created_at: string, task_file_history_id: int, task_job_status: string}>, selected_media_file_id: int, scope_path: string, media_item_id: int} $payload
      * @return array<string, mixed>
      */
     public function buildFileHistoryViewModel(array $payload): array
@@ -120,13 +122,31 @@ final class MediaHistoryPresenter
 
         // Each version's controls, resolved once before the timeline is built, because a
         // task's Compare needs to know whether the version it replaced can still be read.
+        // Only the file's own line of versions is numbered, because the files of another line
+        // are other files of the same episode, film, or extra and not versions of this one.
         $actionsById = [];
-        $versionById = [];
-        $totalFiles = count($files);
-        foreach ($files as $index => $file) {
+        $lineById = [];
+        $ownIds = [];
+        foreach ($files as $file) {
             $fileId = (int) ($file['id'] ?? 0);
             $actionsById[$fileId] = $this->resolveVersionActions($file, ($file['deleted_at'] ?? null) === null);
-            $versionById[$fileId] = $totalFiles - $index;
+            $lineById[$fileId] = Cast::toString($file['line'] ?? FileHistoryIdentities::OWN_LINE);
+            if ($lineById[$fileId] === FileHistoryIdentities::OWN_LINE) {
+                $ownIds[] = $fileId;
+            }
+        }
+        $versionById = [];
+        foreach ($ownIds as $ownIndex => $fileId) {
+            $versionById[$fileId] = count($ownIds) - $ownIndex;
+        }
+        $nameById = array_column($files, 'filename', 'id');
+        $versionName = static fn(int $id): string => isset($versionById[$id]) ? 'v' . $versionById[$id] : Cast::toString($nameById[$id] ?? '');
+        $newerInLine = [];
+        $lastInLine = [];
+        foreach ($files as $file) {
+            $fileId = (int) ($file['id'] ?? 0);
+            $newerInLine[$fileId] = $lastInLine[$lineById[$fileId]] ?? 0;
+            $lastInLine[$lineById[$fileId]] = $fileId;
         }
 
         $historyRows = [];
@@ -139,14 +159,14 @@ final class MediaHistoryPresenter
                 if ($input !== $fileId && Cast::toInt($task['new_media_file_id'] ?? 0) === $fileId
                     && self::opensCompare($actionsById[$input] ?? null, $actionsById[$fileId])) {
                     $tasks[$taskIndex]['compare_before'] = $input;
-                    $tasks[$taskIndex]['compare_title'] = 'Compare v' . $versionById[$input] . ' with v' . $versionById[$fileId];
+                    $tasks[$taskIndex]['compare_title'] = 'Compare ' . $versionName($input) . ' with ' . $versionName($fileId);
                 } elseif ($input === $fileId && Cast::toInt($task['new_media_file_id'] ?? 0) === 0 && $firstPart > 0
                     && self::opensSplitCompare($actionsById[$fileId])) {
                     // A split's parts are files of their own, so its Compare sits on the
                     // task under the original and opens the parts the run made.
                     $tasks[$taskIndex]['compare_before'] = $input;
                     $tasks[$taskIndex]['compare_after'] = $firstPart;
-                    $tasks[$taskIndex]['compare_title'] = 'Compare v' . $versionById[$input] . ' with its parts';
+                    $tasks[$taskIndex]['compare_title'] = 'Compare ' . $versionName($input) . ' with its parts';
                 }
             }
             $isLive = ($file['deleted_at'] ?? null) === null;
@@ -183,7 +203,7 @@ final class MediaHistoryPresenter
             }
             // A version replaced from outside the app has no task row, so Compare sits on the
             // version itself, against the next one.
-            $newer = $index > 0 ? (int) ($files[$index - 1]['id'] ?? 0) : 0;
+            $newer = $newerInLine[$fileId];
             $compareAfter = $newer > 0 && $status['key'] === 'replaced' && !isset($supersededBy[$fileId])
                 && self::opensCompare($actions, $actionsById[$newer]) ? $newer : 0;
             if ($actions['fate_note'] !== '') {
@@ -196,8 +216,9 @@ final class MediaHistoryPresenter
                 // The repository puts the live version first, then superseded
                 // versions by file_mtime. The highest version number therefore
                 // stays on the current file even after restoring older bytes.
-                'version_number'   => $totalFiles - $index,
+                'version_number'   => $versionById[$fileId] ?? 0,
                 'is_newest'        => $index === 0,
+                'line'             => $lineById[$fileId],
                 'filename'         => $filename,
                 'clean_title'      => $parsed['title'],
                 'episode_code'     => $parsed['episode_code'],
@@ -236,7 +257,7 @@ final class MediaHistoryPresenter
                 'no_copy_kept'     => $actions['no_copy_kept'],
                 // The newer version a Compare on this row opens against, or 0.
                 'compare_after'    => $compareAfter,
-                'compare_title'    => $compareAfter > 0 ? 'Compare v' . ($totalFiles - $index) . ' with v' . $versionById[$compareAfter] : '',
+                'compare_title'    => $compareAfter > 0 ? 'Compare ' . $versionName($fileId) . ' with ' . $versionName($compareAfter) : '',
             ];
         }
 
@@ -257,14 +278,58 @@ final class MediaHistoryPresenter
             'media_file_id'        => (int) ($payload['selected_media_file_id'] ?? 0),
             'scope_path'           => (string) ($payload['scope_path'] ?? ''),
             'media_item_id'        => (int) ($payload['media_item_id'] ?? 0),
-            'file_count'           => count($historyRows),
+            'file_count'           => count($ownIds),
+            'other_file_count'     => count($historyRows) - count($ownIds),
             'history_rows'         => $historyRows,
+            'history_sections'     => self::historySections($historyRows, (array) ($payload['identities'] ?? [])),
             'has_history'          => $historyRows !== [],
             'has_no_impact_tasks'  => $hasNoImpactTasks,
             'empty_message'        => $historyRows === [] ? 'No linked versions were found for this file.' : '',
         ];
     }
 
+
+    /**
+     * The rows in the sections the dialog draws: the file's own versions first, then the other
+     * files of each episode, track, film, or extra it holds or held, in the order the repository
+     * gives the identities.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param array<mixed> $identities
+     * @return list<array{key: string, heading: string, note: string, rows: list<array<string, mixed>>}>
+     */
+    private static function historySections(array $rows, array $identities): array
+    {
+        $rowsByLine = [];
+        foreach ($rows as $row) {
+            $rowsByLine[Cast::toString($row['line'] ?? FileHistoryIdentities::OWN_LINE)][] = $row;
+        }
+        $sections = [['key' => FileHistoryIdentities::OWN_LINE, 'heading' => '', 'note' => '', 'rows' => $rowsByLine[FileHistoryIdentities::OWN_LINE] ?? []]];
+        foreach ($identities as $identity) {
+            if (!is_array($identity)) {
+                continue;
+            }
+            $key = Cast::toString($identity['key'] ?? '');
+            if (!isset($rowsByLine[$key])) {
+                continue;
+            }
+            $kind = Cast::toString($identity['kind'] ?? '');
+            $volume = isset($identity['volume']) ? Cast::toInt($identity['volume']) : null;
+            $number = isset($identity['number']) ? Cast::toInt($identity['number']) : null;
+            $what = match ($kind) {
+                FileHistoryIdentities::EPISODE => 'Episode ' . ($volume !== null ? EpisodeCode::episode($volume, (int) $number) : (string) (int) $number),
+                FileHistoryIdentities::TRACK => ($volume !== null && $volume > 1 ? 'Disc ' . $volume . ' Track ' : 'Track ') . (int) $number,
+                FileHistoryIdentities::FILM => 'This Movie',
+                default => 'This Extra',
+            };
+            $note = (bool) ($identity['held_before'] ?? false)
+                ? 'An earlier version of this file was on this ' . ($kind === FileHistoryIdentities::TRACK ? 'track' : 'episode') . '.'
+                : '';
+            $sections[] = ['key' => $key, 'heading' => 'Other Files of ' . $what, 'note' => $note, 'rows' => $rowsByLine[$key]];
+        }
+
+        return $sections;
+    }
     /**
      * Whether Compare can open between a version and the one that replaced it. A sidecar
      * subtitle needs the copy the trash keeps of the older one, and the newer one live or kept

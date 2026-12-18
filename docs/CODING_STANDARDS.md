@@ -707,6 +707,12 @@ makes history and self-healing (a returning file reconnects to the *same* item I
   `TitleMergeRepository::deleteMadeIdentity()`.
 - Resolve identity rather than recreating it. A new file goes through `resolveMediaItemId()`,
   which finds or creates by `title_path` plus season and episode.
+- An episode, a track, a film, or an extra is the identity, and a `media_items` row is the line of
+  versions of one physical file that holds it, so two copies of an episode are two items with the
+  same links. A read that asks about the identity rather than one file's line, such as a count of
+  the files on an episode or a title's running time, finds the other items through
+  `SameIdentitySql`, and the link history of a line is kept in `media_entry_item_spans`, which
+  `replaceItemEntryLinks()` writes for every link it drops.
 - The mkvmerge metadata cache in `runtime.db` is disposable and touches no identity.
 
 Enforced: `IdentityDeleteMustUsePurgerRule` (the `deleteOrphaned*()` methods are callable only

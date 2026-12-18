@@ -531,6 +531,18 @@ All notable changes to this project are documented here. The format follows
   which program wrote its statistics tags.** The file is listed under Deferred with what to do, and
   Retry Deferred checks it once Tabularr has read the writer, where the run used to take the file's
   overall bitrate less its audio in its place.
+- **Library — A file's History lists its own versions, then the other files of each episode it
+  holds.** Two copies of one episode shared one History, which numbered each copy as a version of
+  the other. Each file now has its own line of versions, and below them each other file of the
+  same episode, film, or extra has a section of its own, such as Other Files of Episode S01E02,
+  without a version number. A file renamed to another episode still lists the other files of the
+  episode it left, with a note that an earlier version of it was there. The update gives each file
+  its own line once, and the running time of a title, its file counts, Library History, and the
+  Episode Matching card still count each episode once.
+- **Performance — A filter on an episode field that most files match loads faster in Folder
+  view.** A rule such as Episode Number is not empty read every episode link again for each folder
+  of the page, in an order that made each read slower as later files of old episodes arrived. It
+  now reads them in an order that stays quick, about a tenth faster on a large library.
 - **UI — A preset you add from Templates takes each later fix of its template while you leave it as
   it is.** A column, filter, or style preset added from the Templates tab, and each starter preset,
   now takes the template's new form when an update ships one, its new name included while the

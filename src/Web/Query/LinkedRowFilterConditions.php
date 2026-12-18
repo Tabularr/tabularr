@@ -254,6 +254,8 @@ final class LinkedRowFilterConditions
             '',
             $condition->sql,
             $condition->bindings,
+            // The UNIQUE (media_item_id, position) index, which reads the links in the order of their items.
+            'INDEXED BY sqlite_autoindex_media_entry_items_2',
         );
     }
 

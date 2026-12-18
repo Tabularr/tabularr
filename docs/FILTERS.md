@@ -157,11 +157,16 @@ search, or a rule that reads no table of its own, the probe stands in a `CASE` b
 as `FilterReach` says. SQLite would otherwise probe every file before it reads the search.
 
 `is_not_null` on those rows is one pass too, for a page as for a count, because a probe per file
-walks the library when the matches lie far apart in its order. The pass reads the episode links
-front to back and joins each episode to its link. An index on the value would otherwise lead, and
-its order jumps across the links: on a large library an episode's name took four times as long that way. The
-statement reads the files in its own order and looks each up in the set, so a page stops at its
-last row rather than sorting every match.
+walks the library when the matches lie far apart in its order. The pass reads the episode links in
+the order of their items, by the `(media_item_id, position)` index that
+`ChildScopedPredicate::$keyOrder` names, and joins each episode to its link. An index on the value
+would otherwise lead, and its order jumps across the links: on a large library an episode's name
+took four times as long that way. The items come in order because SQLite builds the set in the
+order the keys arrive and appends cheaply only while each is above the last, and every later file
+of an old episode has an item ID above the episodes after it, so links read in the order of their
+episodes made each Folder view page 25% slower on a large library. The statement reads
+the files in its own order and looks each up in the set, so a page stops at its last row rather
+than sorting every match.
 
 ### A style reads a value as the filter does
 

@@ -145,7 +145,7 @@ final class NfoGroupQueryTest extends LibraryMutationDatabaseTest
         self::assertSame([21, 22, 31], $matching('title', 'is_null'));
         self::assertSame([1, 2, 3, 4, 5], $matching('title', 'is_not_null'));
         $notEmpty = LinkedRowFilterConditions::buildAnyLinkedEntryCondition(NfoColumnGroups::VOLUME, 'title', 'is_not_null', [], new SqlPlaceholderAllocator());
-        self::assertStringContainsString('media_entry_items mei_filter CROSS JOIN media_entries', preg_replace('/\s+/', ' ', $notEmpty->sql ?? '') ?? '', 'Most rows have a value, so the junction is read front to back.');
+        self::assertStringContainsString('media_entry_items mei_filter INDEXED BY sqlite_autoindex_media_entry_items_2 CROSS JOIN media_entries', preg_replace('/\s+/', ' ', $notEmpty->sql ?? '') ?? '', 'Most rows have a value, so the junction is read front to back.');
         self::assertNotNull(FilterSetSourceBuilder::filterSetSourceForRule('f', ['source' => NfoColumnGroups::VOLUME, 'field' => 'title', 'operator' => 'eq', 'values' => ['Book One']], false));
     }
 

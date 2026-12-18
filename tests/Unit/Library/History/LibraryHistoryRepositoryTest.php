@@ -301,6 +301,23 @@ final class LibraryHistoryRepositoryTest extends TestCase
         );
     }
 
+    /**
+     * Each copy of an episode has a line of versions of its own. A copy that left while another
+     * stays is no removal of the episode, and when every copy is gone the episode is removed once,
+     * by the copy that left last.
+     */
+    public function testAnEpisodeIsRemovedOnlyWhenEveryCopyIsGoneAndThenOnce(): void
+    {
+        $show = $this->title('K', 'series', 1300, null, null);
+        $this->file($this->item($show, [1]), $this->shows, '/shows/K/S01E01 720p.mkv', 10, self::EARLY, '2026-10-01 00:00:00', 'missing');
+        $this->file($this->item($show, [1]), $this->shows, '/shows/K/S01E01 1080p.mkv', 10, self::EARLY, null, null);
+        $this->file($this->item($show, [2]), $this->shows, '/shows/K/S01E02 720p.mkv', 10, self::EARLY, '2026-10-01 00:00:00', 'missing');
+        $this->file($this->item($show, [2]), $this->shows, '/shows/K/S01E02 1080p.mkv', 10, self::EARLY, '2026-10-02 00:00:00', 'missing');
+        $this->file($this->item($show, [2, 3]), $this->shows, '/shows/K/S01E02-E03.mkv', 10, self::EARLY, '2026-10-01 00:00:00', 'missing');
+
+        self::assertSame(['/shows/K/S01E02 1080p.mkv', '/shows/K/S01E02-E03.mkv'], $this->removedAfter(null));
+    }
+
     public function testTitlesAtADateRollUpTheirFilesThenAndNow(): void
     {
         $this->seedLibrary();
@@ -407,7 +424,8 @@ final class LibraryHistoryRepositoryTest extends TestCase
 
         $at = $this->title('At', 'movie', null, 500, null);
         $this->file($this->item($at, []), $this->shows, '/shows/At/boundary.mkv', 10, self::DATE, null, null);
-        $this->file($this->item($at, []), $this->shows, '/shows/At/gone-at-date.mkv', 10, self::EARLY, self::DATE, 'missing');
+        // Its second part, because another file of the same part would be a copy of the one that stays.
+        $this->file($this->item($at, [], 2), $this->shows, '/shows/At/gone-at-date.mkv', 10, self::EARLY, self::DATE, 'missing');
 
         $this->file($this->item($this->title('B', 'movie', null, 300, null), []), $this->shows, '/shows/B/B.mkv', 3000, self::EARLY, '2026-10-05 08:00:00', 'missing');
         $this->file($this->item($this->title('C', 'movie', null, 300, null), []), $this->shows, '/shows/C/C.mkv', 3000, '2026-10-06 08:00:00', null, null);
@@ -545,10 +563,10 @@ final class LibraryHistoryRepositoryTest extends TestCase
      *
      * @param list<int> $episodes
      */
-    private function item(int $titleId, array $episodes): int
+    private function item(int $titleId, array $episodes, int $part = 1): int
     {
         $kind = $episodes === [] ? 'title' : 'entry';
-        $this->db->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($titleId, '$kind', '2026-08-13', '2026-08-13')");
+        $this->db->exec("INSERT INTO media_items (media_title_id, kind, part_number, created_at, updated_at) VALUES ($titleId, '$kind', $part, '2026-08-13', '2026-08-13')");
         $itemId = $this->db->lastInsertRowID();
         if ($episodes === []) {
             return $itemId;
@@ -560,8 +578,11 @@ final class LibraryHistoryRepositoryTest extends TestCase
             $volumeId = $this->db->lastInsertRowID();
         }
         foreach ($episodes as $index => $episode) {
-            $this->db->exec("INSERT INTO media_entries (media_volume_id, media_title_id, number, created_at, updated_at) VALUES ($volumeId, $titleId, $episode, '2026-08-13', '2026-08-13')");
-            $entryId = $this->db->lastInsertRowID();
+            $entryId = $this->db->querySingle("SELECT id FROM media_entries WHERE media_volume_id = $volumeId AND number = $episode");
+            if (!is_int($entryId)) {
+                $this->db->exec("INSERT INTO media_entries (media_volume_id, media_title_id, number, created_at, updated_at) VALUES ($volumeId, $titleId, $episode, '2026-08-13', '2026-08-13')");
+                $entryId = $this->db->lastInsertRowID();
+            }
             $position = $index + 1;
             $this->db->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ($entryId, $itemId, $titleId, $position, '2026-08-13')");
         }

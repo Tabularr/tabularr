@@ -2173,6 +2173,7 @@ paths:
                           createdAt: '2026-11-01T02:14:31Z'
                           deletedAt: null
                           deletedReason: null
+                          ownVersion: true
                         - id: 88400
                           path: /media/series/Pioneer One/Season 01/Pioneer One - S01E01.mkv
                           name: Pioneer One - S01E01.mkv
@@ -2182,6 +2183,7 @@ paths:
                           createdAt: '2026-09-14T08:13:05Z'
                           deletedAt: '2026-11-01T02:14:31Z'
                           deletedReason: processed
+                          ownVersion: true
                       taskRuns:
                         - jobId: 799
                           taskKey: 3bb18fdb
@@ -6194,10 +6196,10 @@ components:
           description: Whether the user edited the release.
           type: boolean
     FileVersion:
-      description: One version of a file in its history.
+      description: One version of a file in its history, or another file of an episode, film, or extra the file holds or held.
       type: object
       additionalProperties: false
-      required: [id, path, name, extension, sizeBytes, modifiedAt, createdAt, deletedAt, deletedReason]
+      required: [id, path, name, extension, sizeBytes, modifiedAt, createdAt, deletedAt, deletedReason, ownVersion]
       properties:
         id:
           type: integer
@@ -6221,6 +6223,9 @@ components:
           format: date-time
         deletedReason:
           type: [string, 'null']
+        ownVersion:
+          description: True for a version of the file itself, and false for another file of an episode, film, or extra it holds or held, such as a copy of the episode or the file it was cut from.
+          type: boolean
     FileHistory:
       type: object
       additionalProperties: false
@@ -6231,7 +6236,7 @@ components:
         itemId:
           type: [integer, 'null']
         versions:
-          description: Every version of the file, the live one first.
+          description: Every version of the file, the live one first, then the other files of the episodes, film, or extra it holds or held.
           type: array
           items:
             $ref: '#/components/schemas/FileVersion'
