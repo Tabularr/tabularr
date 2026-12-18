@@ -36,7 +36,7 @@ $oobAttribute = $oob ? ' hx-swap-oob="true"' : '';
                     hx-post="/ui/tasks/<?= $jobId ?>/undo-rename"
                     hx-swap="none" hx-disabled-elt="this"
                     hx-confirm="<?= ViewEscape::escape(RenameUndoButton::question($undoCount, (bool) ($undoMoves ?? false))) ?>"
-                    data-confirm-title="<?= ViewEscape::escape($undoLabel) ?>" data-confirm-ok="<?= ViewEscape::escape($undoLabel) ?>" data-confirm-cancel="Cancel"<?php if ($undoDetail !== ''): ?> data-confirm-detail="<?= ViewEscape::escape($undoDetail) ?>"<?php endif; ?>
+                    data-confirm-title="<?= ViewEscape::escape($undoLabel) ?>" data-confirm-ok="<?= ViewEscape::escape((bool) ($undoMoves ?? false) ? 'Undo Move' : 'Undo Rename') ?>" data-confirm-cancel="Cancel"<?php if ($undoDetail !== ''): ?> data-confirm-detail="<?= ViewEscape::escape($undoDetail) ?>"<?php endif; ?>
                     data-hx-after-request="task-monitor.undo-renamed">
                 <?= Icon::UndoRename->html() ?> <?= ViewEscape::escape($undoLabel) ?>
             </button>

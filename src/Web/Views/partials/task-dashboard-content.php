@@ -902,7 +902,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                         hx-post="/ui/tasks/<?= (int) $job->id ?>/undo-rename"
                                         hx-swap="none" hx-disabled-elt="this"
                                         hx-confirm="<?= ViewEscape::escape(RenameUndoButton::question($undoCount, $jobActions->undoMoves($job->id))) ?>"
-                                        data-confirm-title="<?= ViewEscape::escape($undoLabel) ?>" data-confirm-ok="<?= ViewEscape::escape($undoLabel) ?>" data-confirm-cancel="Cancel"
+                                        data-confirm-title="<?= ViewEscape::escape($undoLabel) ?>" data-confirm-ok="<?= ViewEscape::escape($jobActions->undoMoves($job->id) ? 'Undo Move' : 'Undo Rename') ?>" data-confirm-cancel="Cancel"
                                         <?php if ($jobActions->undoRenameDetail($job->id) !== ''): ?>data-confirm-detail="<?= ViewEscape::escape($jobActions->undoRenameDetail($job->id)) ?>"<?php endif; ?>
                                         data-hx-after-request="task-monitor.undo-renamed"
                                         <?php endif; ?>>
