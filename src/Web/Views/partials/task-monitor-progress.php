@@ -22,8 +22,8 @@ use App\Web\Presenters\ViewEscape;
  * status, and a bar segmented in the outcome colors the tabs below it use.
  *
  * The modal shell renders it once, and every pull of `/files` sends it again out of band,
- * so the counts and segments are the server's. Between pulls the Mercure progress event
- * updates the percent, the status and the log line in place.
+ * so the segments are the server's. Between pulls the Mercure progress event updates the
+ * percent, the count of a run that counts files, the status and the log line in place.
  *
  * @param int $jobId
  * @param \App\Tasks\Jobs\TaskJob|array{} $job
@@ -104,6 +104,11 @@ if ($isActive && $job !== null && $job->startedAt !== null && $job->startedAt !=
 
 $logLine = $job !== null ? ($job->latestLogLine ?? '') : '';
 
+// A run still working that counts files has its count written again from each push of the run by
+// app/task-monitor, hidden until it has counted something. A run that counts seasons or titles
+// keeps the count each pull draws, because a push counts files.
+$liveCounts = $isActive && $job !== null && !$byUnit;
+
 // One segment per settled outcome, in the tabs' order and colors, each as a share of the
 // eligible files. The unfilled track is what is still to come.
 $segments = [];
@@ -133,7 +138,11 @@ $dryRunLabel = match ($status) {
      data-started-at="<?= ViewEscape::escape($startedAtIso) ?>">
     <div class="tm-progress-line">
         <span class="tm-progress-pct" id="task-monitor-progress-pct"><?= $percent ?>%</span>
-        <?php if ($total > 0): ?>
+        <?php if ($liveCounts): ?>
+            <span class="tm-progress-counts" data-live-counts data-noun-one="<?= ViewEscape::escape($wording->itemNoun(1)) ?>" data-noun-many="<?= ViewEscape::escape($wording->itemNoun(2)) ?>"<?= $total > 0 ? '' : ' hidden' ?>>
+                <strong data-live-done><?= ViewEscape::escape(CountFormatter::format($done)) ?></strong> of <strong data-live-whole><?= ViewEscape::escape(CountFormatter::format($total)) ?></strong> <span data-live-noun><?= ViewEscape::escape($wording->itemNoun($total)) ?></span>
+            </span>
+        <?php elseif ($total > 0): ?>
             <span class="tm-progress-counts">
                 <strong><?= ViewEscape::escape(CountFormatter::format($done)) ?></strong> of <strong><?= ViewEscape::escape(CountFormatter::format($total)) ?></strong> <?= ViewEscape::escape($wording->itemNoun($total)) ?>
             </span>
