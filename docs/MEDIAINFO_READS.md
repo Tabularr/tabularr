@@ -269,11 +269,11 @@ reads no file either: version 2 moves the common video and audio fields that a r
   hash of the values too, and a writer read stored over values the duty changed meanwhile is left to
   `StatisticsWriterBackfillDuty` the same way. It
   waits while a library scan runs or waits, as `StatisticsWriterBackfillDuty` does, and it writes no
-  MediaInfo History snapshot, because nothing was read again. Over the 670,204 files of a large
-  library every file took about 199 s on a development machine, and a transaction held the database
+  MediaInfo History snapshot, because nothing was read again. Over a large library of about 134,000
+  files, every file took about 40 s on a development machine, and a transaction held the database
   4 ms at the median and 56 ms at the longest. On a Linux machine with 2 cores and 2 GB of memory,
-  the background runner of an installed Tabularr worked out the 688,842 files of a library that size
-  in 4 minutes 19 seconds after an update, and in a pass that changes every video track a transaction
+  the background runner of an installed Tabularr worked out a library of about
+  138,000 files in about 52 seconds after an update, and in a pass that changes every video track a transaction
   held the database 3 ms at the median and 42 ms at the longest. SQLite's automatic checkpoint runs
   after a commit has released the database, so it keeps no other write waiting. A batch holds 50
   files because the runner holds each batch twice, as stored and as worked out, and starts again
