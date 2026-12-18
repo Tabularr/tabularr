@@ -44,7 +44,6 @@ final class FileFormatListMustUseCatalogRule implements Rule
         'App\Library\Extensions\ExtensionGroupDefaults' => 'The extensions a new library scans, which is a setting\'s default.',
         'App\Library\FileUse\MediaCompletenessInspector' => 'The extensions whose files a person may be writing, which a scan waits for.',
         'App\Core\Process\ToolInputFormats' => 'The extensions a managed tool is handed as input, which the process layer checks below the domain.',
-        'App\Tasks\Facts\SubtitleFiles' => 'The sidecars that move with their video, VobSub\'s .sub and PGS included.',
         'App\MediaProcessing\Joining\PartJoiner' => 'The Matroska family, which mkvmerge joins.',
         'App\MediaProcessing\Pipeline\Services\FileInstaller' => 'The Matroska family, whose files mkvmerge writes.',
         'App\MediaProcessing\Pipeline\Services\UnreadSource' => 'The Matroska family, whose outputs mkvmerge writes.',
