@@ -833,6 +833,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run records the NFO files it moves to the trash with a video as it ends.** When Move
+  to Trash or Delete Title moved a video together with its NFO files, the run left the NFO files for
+  Record Trash Moves, and the Tasks page then said the run "ended before it recorded" them, although
+  it ended normally. The run now records them itself, so no
+  such notice follows, and Trash and Restore File Version list them and put them back with the video.
+- **Tasks — A task started from the command line moves its counts on the Tasks page as it runs.** Its
+  Active Now card and its task monitor stayed at the counts the page was drawn with until the page
+  was drawn again, because the run's progress did not carry its counts. They now move with each file,
+  as a task started from the Tasks page does.
+- **Library — The Title History row of a title that a purge splits apart names the purge's run.** When
+  a confirmed purge deleted a title that another title was merged into, the row that tells of the
+  split on the title that stays named no run. It now names the run, with View Log, as the purge's
+  other rows do.
 - **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
   server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
   or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the
