@@ -1426,6 +1426,13 @@ final class SettingsRegistry
     public const int SQLITE_STATEMENT_CACHE_MAX = 128;
 
     /**
+     * The most values a statement binds for a {@see \App\Core\Database\SqliteStatementRunner}
+     * to keep it, because a kept statement holds its last values, and a statement of more values,
+     * such as a write of a few hundred rows, comes in a text of its own for each length of list.
+     */
+    public const int SQLITE_STATEMENT_CACHE_MAX_BINDINGS = 64;
+
+    /**
      * How long a statement takes, in milliseconds, before
      * {@see \App\Core\Database\SqliteStatementRunner} logs a debug line for it by itself, so
      * a slow statement shows in the log even when its caller logs nothing. The container's
