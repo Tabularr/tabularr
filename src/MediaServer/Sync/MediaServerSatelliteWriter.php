@@ -401,7 +401,7 @@ final class MediaServerSatelliteWriter
             $run->stats->recordRenumberedAlbum($target['media_title_id']);
         }
         $ownEntryIds = $entryNumber === null && !$isTrack ? array_slice($target['media_entry_ids'], 0, 1) : $target['media_entry_ids'];
-        if (count($ownEntryIds) === 1 && $this->targetRepository->countItemsOnEntry($ownEntryIds[0]) === 1) {
+        if (count($ownEntryIds) === 1 && $this->targetRepository->countItemsOnEntry($ownEntryIds[0], !$isTrack) === 1) {
             // A read that failed answers null, which takes nothing, because the entry may belong
             // to another leaf of the same file.
             if ($isTrack || $this->targetRepository->entryHoldsARowNamingIt($run->connectionId, $ownEntryIds[0], $remoteId) === false) {

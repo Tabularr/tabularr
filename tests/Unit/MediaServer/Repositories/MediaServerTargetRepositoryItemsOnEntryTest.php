@@ -34,6 +34,14 @@ final class MediaServerTargetRepositoryItemsOnEntryTest extends TestCase
         self::assertSame(1, $this->targets()->countItemsOnEntry(1));
     }
 
+    /** Two files on one track number can be two songs, so a track's entry counts each item. */
+    public function testTwoItemsOnATrackCountTwice(): void
+    {
+        $this->link($this->item(), 1, 1);
+
+        self::assertSame(2, $this->targets()->countItemsOnEntry(1, false));
+    }
+
     public function testAFileOfTwoEpisodesIsAnotherSetOnTheFirst(): void
     {
         $pair = $this->item();
