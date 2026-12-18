@@ -22,10 +22,11 @@ final readonly class PartSubtitleFinder
     {
         $byPart = [];
         $names = [];
+        $ignoreCase = SidecarFiles::ignoresCase(dirname($partPaths[0]), $folderNames);
         foreach ($partPaths as $index => $path) {
             $video = basename($path);
             $byPart[$index] = [];
-            foreach (SidecarFiles::sidecarNames($video, $folderNames) as $name) {
+            foreach (SidecarFiles::sidecarNames($video, $folderNames, $ignoreCase) as $name) {
                 $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
                 $category = FileTypeService::getCategory($extension);
                 if ($category === FileTypeService::CATEGORY_AUDIO) {

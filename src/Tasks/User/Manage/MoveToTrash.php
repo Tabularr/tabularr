@@ -20,6 +20,7 @@ use App\Library\Cleanup\VideoNfoFiles;
 use App\Library\Files\TrashCopyRole;
 use App\Library\Files\TrashRecordHint;
 use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\SidecarFiles;
 use App\MediaManager\TrashUnmonitorCoordinator;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -550,8 +551,9 @@ class MoveToTrash extends AbstractBatchProcessor
                     $videos[$file->getBaseName()] ??= $file;
                 }
             }
+            $ignoreCase = SidecarFiles::ignoresCase($folder, $names);
             foreach ($nfos as $nfo) {
-                $owner = VideoNfoFiles::ownerIn($nfo->getBaseName(), array_map('strval', array_keys($videos)), $names);
+                $owner = VideoNfoFiles::ownerIn($nfo->getBaseName(), array_map('strval', array_keys($videos)), $names, $ignoreCase);
                 if ($owner !== null) {
                     $owners[spl_object_id($nfo)] = $videos[$owner];
                 }

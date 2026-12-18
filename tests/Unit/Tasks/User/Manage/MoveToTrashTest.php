@@ -336,6 +336,45 @@ final class MoveToTrashTest extends TestCase
     }
 
     /**
+     * On a disk that ignores letter case, as NTFS does, an NFO file named like the video in other
+     * letters goes to the trash with it, recorded as trashed with it so restoring the video puts it
+     * back, both when the video goes alone and when the run is given the NFO file too. On lab guest
+     * 1488, 767 saw "zodiac alone (2007).nfo" stay beside "ZODIAC ALONE (2007).MKV". Read on the
+     * disk the tests run on, so it runs only where that disk ignores case.
+     */
+    public function testAnNfoFileInOtherLettersGoesWithItsVideoOnADiskThatIgnoresCase(): void
+    {
+        $folder = $this->moviesDir . '/ZODIAC ALONE (2007)';
+        mkdir($folder, 0777, true);
+        foreach (['ZODIAC ALONE (2007).MKV', 'zodiac alone (2007).nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        if (!\App\Core\Files\FolderCase::ignoresCase($folder, ['ZODIAC ALONE (2007).MKV'])) {
+            self::markTestSkipped('The disk the tests run on tells letter case apart.');
+        }
+        $trash = $folder . '/.trash/MoveToTrash/ZODIAC ALONE (2007)/';
+        $moves = new RecordedTrashMoves();
+
+        $this->nfoProcessor($moves)->processBatch(new BatchContext([new TaskRunFile($folder . '/ZODIAC ALONE (2007).MKV')]));
+
+        self::assertFileDoesNotExist($folder . '/zodiac alone (2007).nfo');
+        self::assertSame(TrashCopyRole::TRASHED_WITH, $moves->owed[$trash . 'zodiac alone (2007).nfo.trashed']['hint']?->role ?? null);
+
+        foreach (['ZODIAC ALONE (2007).MKV', 'zodiac alone (2007).nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $files = [new TaskRunFile($folder . '/zodiac alone (2007).nfo'), new TaskRunFile($folder . '/ZODIAC ALONE (2007).MKV')];
+        $files[0]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 81]);
+        $files[1]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 82]);
+        $batch = new BatchContext($files);
+
+        $this->nfoProcessor($moves)->processBatch($batch);
+
+        self::assertSame('Moved to the trash with ZODIAC ALONE (2007).MKV', $batch->getOutcome($files[0])?->report?->summary);
+        self::assertSame(82, $files[0]->getItemDataValue(\App\Tasks\Batch\Processors\OutputFileReconciler::TRASHED_WITH_ITEM));
+    }
+
+    /**
      * An NFO item whose video the run refuses goes to the trash as an item of its own, as it did
      * before NFO items went with their video, because no video of the run takes it.
      */

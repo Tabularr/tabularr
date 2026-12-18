@@ -85,7 +85,7 @@ final class TitleNfoFiles
                 continue;
             }
             $here = array_values(array_filter($below, static fn(string $file): bool => PathNormalizer::equalsOnDisk(dirname($file), $folder)));
-            $owners = self::namedOwners($here, $names);
+            $owners = self::namedOwners($here, $names, SidecarFiles::ignoresCase($folder, $names));
             $whole = $titleFolder && !self::holdsMedia($folder);
             foreach ($names as $name) {
                 if (!NfoWriteGate::names($name)) {
@@ -125,7 +125,9 @@ final class TitleNfoFiles
         }
         $here = array_values(array_filter($below, static fn(string $file): bool => PathNormalizer::equalsOnDisk(dirname($file), $folder)));
 
-        return self::namedOwners($here, [PathNormalizer::baseName($nfoPath)])[PathNormalizer::baseName($nfoPath)] ?? $below[0];
+        $nfoName = PathNormalizer::baseName($nfoPath);
+
+        return self::namedOwners($here, [$nfoName], SidecarFiles::ignoresCase($folder, [$nfoName]))[$nfoName] ?? $below[0];
     }
 
     /**
@@ -146,19 +148,19 @@ final class TitleNfoFiles
     /**
      * The video each NFO file of the folder is named for, among the videos the run moved from it,
      * read as {@see SidecarFiles::sidecarNames()} reads a sidecar, with the moved videos listed
-     * again so a longer name of one of them keeps its own NFO file. No NFO file is named for a
-     * track of an album, so an audio file owns none here.
+     * again so a longer name of one of them keeps its own NFO file, in the letter case the folder
+     * compares in. No NFO file is named for a track of an album, so an audio file owns none here.
      *
      * @param list<string> $here
      * @param list<string> $names
      * @return array<string, string>
      */
-    private static function namedOwners(array $here, array $names): array
+    private static function namedOwners(array $here, array $names, bool $ignoreCase): array
     {
         $listing = [...$names, ...array_map(static fn(string $file): string => PathNormalizer::baseName($file), $here)];
         $owners = [];
         foreach ($here as $file) {
-            foreach (SidecarFiles::sidecarNames(PathNormalizer::baseName($file), $listing) as $name) {
+            foreach (SidecarFiles::sidecarNames(PathNormalizer::baseName($file), $listing, $ignoreCase) as $name) {
                 if (NfoWriteGate::names($name)) {
                     $owners[$name] ??= $file;
                 }

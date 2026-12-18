@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Rename;
 
 use App\Core\Files\FileTransfer;
+use App\Core\Files\FolderCase;
 use App\Core\Files\FolderListing;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\LongNamePolicy;
@@ -27,7 +28,10 @@ use App\Library\Extensions\FileTypeService;
  * separator from {@see SEPARATORS}, then more text. It is never a video itself. A disc image,
  * an ISO or IMG file, counts as a video here, because it is an episode or movie file too. A name that
  * also starts with a longer or equal stem of another video in the folder belongs to that
- * video or to neither, so `Movie.mkv` never takes `Movie 2.mkv` or `Movie 2.en.srt` along.
+ * video or to neither, so `Movie.mkv` never takes `Movie 2.mkv` or `Movie 2.en.srt` along. The
+ * names are compared as the folder compares them, which {@see FolderCase} reads from the folder, so
+ * on NTFS, a default APFS volume, or an ext4 folder with casefold `zodiac alone (2007).nfo` is a
+ * sidecar of `ZODIAC ALONE (2007).MKV`, while a folder that tells case apart compares bytes.
  * A file moves through {@see FileTransfer::rename()} and a folder through
  * {@see FileTransfer::renameFolder()}.
  *
@@ -99,31 +103,36 @@ class SidecarFiles
      * The names among `$folderNames` that are sidecars of `$videoName`, in folder order.
      *
      * `$videoName` counts as a video of the folder whether or not the list holds it, because
-     * a video already renamed on disk still owns the sidecars under its old stem.
+     * a video already renamed on disk still owns the sidecars under its old stem. In a folder that
+     * ignores letter case, which {@see ignoresCase()} reads, `$ignoreCase` compares the names as
+     * the folder does, so `zodiac alone (2007).nfo` is a sidecar of `ZODIAC ALONE (2007).MKV`.
      *
      * @param list<string> $folderNames
      * @return list<string>
      */
-    public static function sidecarNames(string $videoName, array $folderNames): array
+    public static function sidecarNames(string $videoName, array $folderNames, bool $ignoreCase = false): array
     {
         if (!self::isMainFile($videoName)) {
             return [];
         }
-        $stem = self::stem($videoName);
+        $videoKey = FolderCase::key($videoName, $ignoreCase);
+        $stem = self::stem($videoKey);
         $rivals = [];
         foreach ($folderNames as $name) {
-            if ($name !== $videoName && self::isMainFile($name) && strlen(self::stem($name)) >= strlen($stem)) {
-                $rivals[] = self::stem($name);
+            $key = FolderCase::key($name, $ignoreCase);
+            if ($key !== $videoKey && self::isMainFile($name) && strlen(self::stem($key)) >= strlen($stem)) {
+                $rivals[] = self::stem($key);
             }
         }
 
         $sidecars = [];
         foreach ($folderNames as $name) {
-            if ($name === $videoName || self::isMainFile($name) || !self::startsWithStem($name, $stem)) {
+            $key = FolderCase::key($name, $ignoreCase);
+            if ($key === $videoKey || self::isMainFile($name) || !self::startsWithStem($key, $stem)) {
                 continue;
             }
             foreach ($rivals as $rival) {
-                if (self::startsWithStem($name, $rival)) {
+                if (self::startsWithStem($key, $rival)) {
                     continue 2;
                 }
             }
@@ -131,6 +140,17 @@ class SidecarFiles
         }
 
         return $sidecars;
+    }
+
+    /**
+     * Whether the folder that holds `$names` ignores letter case, as {@see FolderCase} reads it from
+     * the folder, which every caller of {@see sidecarNames()} that lists a folder passes on.
+     *
+     * @param list<string> $names
+     */
+    public static function ignoresCase(string $directory, array $names): bool
+    {
+        return FolderCase::ignoresCase($directory, $names);
     }
 
     /**
@@ -151,7 +171,7 @@ class SidecarFiles
      */
     public static function withoutSidecars(array $paths): array
     {
-        /** @var array<string, array<string, int>|null> $stemsByFolder */
+        /** @var array<string, array{stems: array<string, int>, ignoreCase: bool}|null> $stemsByFolder */
         $stemsByFolder = [];
         $kept = [];
         foreach ($paths as $path) {
@@ -166,7 +186,7 @@ class SidecarFiles
                 $stemsByFolder[$directory] = self::videoStems($directory);
             }
             $stems = $stemsByFolder[$directory];
-            if (($stems === null || !self::hasOwner($name, $stems)) && !self::inOwnFolder($normalized, $stemsByFolder)) {
+            if (($stems === null || !self::hasOwner(FolderCase::key($name, $stems['ignoreCase']), $stems['stems'])) && !self::inOwnFolder($normalized, $stemsByFolder)) {
                 $kept[] = $path;
             }
         }
@@ -179,7 +199,7 @@ class SidecarFiles
      * the video whole, as {@see folderMoves()} names them. A folder that two videos of its name
      * share follows neither, as there, so its files stay a run's own.
      *
-     * @param array<string, array<string, int>|null> $stemsByFolder the folders listed so far, which this adds to
+     * @param array<string, array{stems: array<string, int>, ignoreCase: bool}|null> $stemsByFolder the folders listed so far, which this adds to
      */
     private static function inOwnFolder(string $path, array &$stemsByFolder): bool
     {
@@ -196,7 +216,8 @@ class SidecarFiles
                 $stemsByFolder[$videoFolder] = self::videoStems($videoFolder);
             }
             $stem = $isTrickplay ? substr($name, 0, -strlen(self::TRICKPLAY)) : $name;
-            if (($stemsByFolder[$videoFolder][$stem] ?? 0) === 1) {
+            $stems = $stemsByFolder[$videoFolder];
+            if ($stems !== null && ($stems['stems'][FolderCase::key($stem, $stems['ignoreCase'])] ?? 0) === 1) {
                 return true;
             }
         }
@@ -205,9 +226,10 @@ class SidecarFiles
     }
 
     /**
-     * How many videos of the folder have each stem, or null when the folder cannot be listed.
+     * How many videos of the folder have each stem, by the stem's {@see FolderCase::key()}, and
+     * whether the folder ignores letter case, or null when the folder cannot be listed.
      *
-     * @return array<string, int>|null
+     * @return array{stems: array<string, int>, ignoreCase: bool}|null
      */
     private static function videoStems(string $directory): ?array
     {
@@ -215,19 +237,24 @@ class SidecarFiles
         if ($entries === false) {
             return null;
         }
-        $stems = [];
+        $videos = [];
         foreach ($entries as $entry) {
             if (self::isMainFile($entry) && is_file(WindowsLongPath::forPhp(PathNormalizer::join($directory, $entry)))) {
-                $stem = self::stem($entry);
-                $stems[$stem] = ($stems[$stem] ?? 0) + 1;
+                $videos[] = $entry;
             }
         }
+        $ignoreCase = self::ignoresCase($directory, $videos);
+        $stems = [];
+        foreach ($videos as $video) {
+            $stem = self::stem(FolderCase::key($video, $ignoreCase));
+            $stems[$stem] = ($stems[$stem] ?? 0) + 1;
+        }
 
-        return $stems;
+        return ['stems' => $stems, 'ignoreCase' => $ignoreCase];
     }
 
     /**
-     * Whether one video of `$stems` owns `$name` as {@see sidecarNames()} decides it: the longest
+     * Whether one video of `$stems` owns `$name`, a name's key, as {@see sidecarNames()} decides it: the longest
      * stem that the name starts with, followed by a separator and more text, owns it when only
      * one video has that stem. Two videos of one stem rival each other, so neither owns it, and a
      * longer stem rivals every shorter one.
@@ -288,7 +315,7 @@ class SidecarFiles
         }
         $stemLength = strlen(self::stem($videoName));
 
-        return array_map(static fn(string $name): string => substr($name, $stemLength), self::sidecarNames($videoName, $names));
+        return array_map(static fn(string $name): string => substr($name, $stemLength), self::sidecarNames($videoName, $names, self::ignoresCase($directory, [$videoName, ...$names])));
     }
 
     /**
@@ -362,7 +389,7 @@ class SidecarFiles
 
         $videoName = basename($videoPath);
         $moves = [];
-        foreach (self::sidecarNames($videoName, $folderNames) as $name) {
+        foreach (self::sidecarNames($videoName, $folderNames, self::ignoresCase($directory, $folderNames)) as $name) {
             $oldPath = PathNormalizer::join($directory, $name);
             $newName = self::targetName($name, $videoName, $newVideoName, $ownEnding);
             if ($newName === $name || isset($heldKeys[PathNormalizer::onDiskKey($oldPath)])) {
@@ -399,7 +426,7 @@ class SidecarFiles
         $videoName = basename($videoPath);
         $newDirectory = dirname(PathNormalizer::normalize($newVideoPath));
         $moves = [];
-        foreach (self::sidecarNames($videoName, $listed->getValue()) as $name) {
+        foreach (self::sidecarNames($videoName, $listed->getValue(), self::ignoresCase($directory, $listed->getValue())) as $name) {
             $oldPath = PathNormalizer::join($directory, $name);
             if (isset($heldKeys[PathNormalizer::onDiskKey($oldPath)])) {
                 continue;
@@ -440,9 +467,11 @@ class SidecarFiles
             }
         }
         $listed = $moves === [] ? null : $this->folderNames(dirname($videoPath))->log($this->resultHandler, __METHOD__);
+        $ignoreCase = $listed !== null && !$listed->isFailure() && self::ignoresCase(dirname($videoPath), $listed->getValue());
+        $videoKey = FolderCase::key(basename($videoPath), $ignoreCase);
         $shared = $listed !== null && ($listed->isFailure() || array_any(
             $listed->getValue(),
-            static fn(string $name): bool => $name !== basename($videoPath) && self::isMainFile($name) && self::stem($name) === self::stem(basename($videoPath)),
+            static fn(string $name): bool => FolderCase::key($name, $ignoreCase) !== $videoKey && self::isMainFile($name) && self::stem(FolderCase::key($name, $ignoreCase)) === self::stem($videoKey),
         ));
 
         return $shared ? [] : $moves;
