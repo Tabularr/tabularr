@@ -17,8 +17,10 @@ namespace App\Core\Files;
  * {@see FileSystemErrorKind}; a reason it does not know keeps the system's message, without the
  * name of the call, after a plain sentence that says what could not be done.
  *
- * Only a failure in one of the engine's forms is read. Any other text is left as it is, because
- * it was written for a person already.
+ * A folder check that found a folder Tabularr cannot write passes on the system's reason the same
+ * way, so its sentence reads the same way, as "The trash folder /srv/trash2 is read-only.". Only
+ * a failure in one of the engine's forms or the folder checks' form is read. Any other text is
+ * left as it is, because it was written for a person already.
  */
 final class FileSystemFailureWords
 {
@@ -50,6 +52,10 @@ final class FileSystemFailureWords
     public static function plain(string $text): ?string
     {
         $text = trim($text);
+        $folder = self::folderCheck($text);
+        if ($folder !== null) {
+            return $folder;
+        }
         if (preg_match(self::TAIL, $text, $tailMatch) !== 1) {
             return null;
         }
@@ -130,6 +136,41 @@ final class FileSystemFailureWords
         }
 
         return self::ownWords($body);
+    }
+
+    /**
+     * The text of a folder check that found a folder Tabularr cannot write, as {@see
+     * \App\Library\Cleanup\TrashLocations} and the backup, working, and transcode folder checks
+     * write it, "The trash folder cannot be written: /srv/trash2: Failed to open stream: Read-only
+     * file system." and what follows, with the reason said in plain words, or null for text in
+     * another form. A reason that is no kind {@see FileSystemErrorKind} knows, such as one the
+     * check wrote in its own words, keeps the check's sentence without PHP's "Failed to open
+     * stream: ".
+     */
+    private static function folderCheck(string $text): ?string
+    {
+        $abs = self::ABSOLUTE;
+        $form = '/^The (?<what>[a-z]+) folder (?:in (?<root>' . $abs . '.+?) cannot be written|cannot be written: (?<d>' . $abs . '.+?)): '
+            . '(?<stream>Failed to open stream: )?(?<why>[^.:]+)\.(?<rest>(?: .*)?)$/su';
+        if (preg_match($form, $text, $match) !== 1) {
+            return null;
+        }
+        $root = $match['root'];
+        $named = $match['what'] . ' folder ' . ($root !== '' ? 'in ' . $root : $match['d']);
+        $kind = FileSystemErrorKind::of($match['why']);
+        $sentence = match ($kind) {
+            null                            => null,
+            FileSystemErrorKind::ReadOnly   => 'The ' . $named . ' is read-only.',
+            FileSystemErrorKind::NotAllowed => 'Tabularr is not allowed to write in the ' . $named . '.',
+            FileSystemErrorKind::Missing    => 'The ' . $named . ' is no longer there.',
+            FileSystemErrorKind::InUse      => 'Another program is using the ' . $named . '.',
+            default                         => $kind->about('the ' . $named, $root !== '' ? $root : $match['d']),
+        };
+        if ($sentence === null) {
+            return $match['stream'] === '' ? null : str_replace(': ' . $match['stream'], ': ', $text);
+        }
+
+        return $sentence . $match['rest'];
     }
 
     /**

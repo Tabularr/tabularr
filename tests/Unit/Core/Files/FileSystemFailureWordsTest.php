@@ -129,6 +129,51 @@ final class FileSystemFailureWordsTest extends TestCase
         ];
     }
 
+    /**
+     * A folder Tabularr found it cannot write, in the sentence a trash, backup, working, or
+     * transcode folder check writes with the system's reason, and the sentence its Events row
+     * shows, which keeps what follows the reason.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function folderChecks(): iterable
+    {
+        yield 'a trash folder on a read-only drive' => [
+            'The trash folder cannot be written: /srv/trash2: Failed to open stream: Read-only file system. Nothing can be moved to the trash until that is fixed.',
+            'The trash folder /srv/trash2 is read-only. Nothing can be moved to the trash until that is fixed.',
+        ];
+        yield 'a trash folder Tabularr is not allowed to write in' => [
+            'The trash folder cannot be written: /srv/trash: Permission denied. Nothing can be moved to the trash until that is fixed.',
+            'Tabularr is not allowed to write in the trash folder /srv/trash. Nothing can be moved to the trash until that is fixed.',
+        ];
+        yield 'a library\'s trash folder on a full drive' => [
+            'The trash folder in /media/Movies cannot be written: No space left on device. Fix the ownership and permissions, or set a trash folder under Settings → Trash.',
+            'The drive that holds the trash folder in /media/Movies is full. Fix the ownership and permissions, or set a trash folder under Settings → Trash.',
+        ];
+        yield 'a backup folder on Windows that is denied' => [
+            'The backup folder cannot be written: D:\\Backups: Access is denied. No backup can be created until that is fixed.',
+            'Tabularr is not allowed to write in the backup folder D:\\Backups. No backup can be created until that is fixed.',
+        ];
+        yield 'a working folder the system gives an unknown reason for' => [
+            'The working folder cannot be written: /srv/work: Failed to open stream: Something odd happened. A task that produces a file has nowhere to put it.',
+            'The working folder cannot be written: /srv/work: Something odd happened. A task that produces a file has nowhere to put it.',
+        ];
+        yield 'a folder whose reason Tabularr wrote itself' => [
+            'The trash folder cannot be written: D:\\Trash: Windows does not let Tabularr open this folder or a folder above it. Nothing can be moved to the trash until that is fixed.',
+            'The trash folder cannot be written: D:\\Trash: Windows does not let Tabularr open this folder or a folder above it. Nothing can be moved to the trash until that is fixed.',
+        ];
+        yield 'a folder whose path holds a colon and a space' => [
+            'The trash folder cannot be written: /srv/a: b: Permission denied. Nothing can be moved to the trash until that is fixed.',
+            'Tabularr is not allowed to write in the trash folder /srv/a: b. Nothing can be moved to the trash until that is fixed.',
+        ];
+    }
+
+    #[DataProvider('folderChecks')]
+    public function testAFolderTabularrCannotWriteNamesTheReasonInPlainWords(string $check, string $plain): void
+    {
+        self::assertSame($plain, FileSystemFailureWords::inText($check));
+    }
+
     #[DataProvider('engineWarnings')]
     public function testEachEngineWarningReadsInPlainWords(string $engine, string $plain): void
     {

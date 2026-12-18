@@ -233,7 +233,9 @@ There are two feeders and no others.
   such as "The drive that holds the folder /srv/trash2/Movies is read-only.", from the kinds
   `FileSystemErrorKind` reads in the messages of Linux, macOS, and Windows. A reason of no known
   kind follows "The system said:" without the name of the call, and the log file keeps the engine's
-  words whole.
+  words whole. A folder check that found the trash, backup, working, or transcode folder cannot be
+  written reads the same way, as "The trash folder /srv/trash2 is read-only.", and a reason of no
+  known kind keeps the check's sentence without PHP's "Failed to open stream:".
 - One cause chain is one row. `ResultHandler` gives each Result it logs at warning or error a key,
   and a Result that carries such a Result as its cause, through `withCause()`, names that key in the
   `EventChain` of its own line. `EventBuffer` then puts the new row in the place of the cause's: a
