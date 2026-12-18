@@ -454,6 +454,13 @@ All notable changes to this project are documented here. The format follows
 - **UI — In the dark theme, the current page's wash in the top bar is teal.** It read as a blue
   beside the teal wash of the Filters box, and now has the same teal. The light theme is unchanged.
 
+- **Tasks — A name Tabularr gave a preset, a system schedule, or a trigger follows its task's name.**
+  A preset saved without a name, such as "Preset - Sync Subtitle Files - 20261217-120000", a system
+  schedule, and a trigger that still has the name the trigger wizard offered, such as "Sonarr: Sync
+  Subtitle Files 2", now take the task's new name whenever an update renames the task, when
+  Tabularr starts. A preset without a name was left with the old name before. A name you typed is
+  never changed. A preset or a trigger in a settings file carries the same, so an import of the
+  file matches the one here that took the new name.
 - **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel's RT Critics and
   RT Audience ratings drew their red logos on a dark red square, which the tomato and the popcorn
   were lost on. Both squares are now a neutral dark gray, as Trakt's is.
