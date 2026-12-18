@@ -417,11 +417,12 @@ class RecentChangesSync
     }
 
     /**
-     * Saves a read's cursor, and answers whether the database took it. Every save of a cursor goes
-     * through here, a read's that failed included. The record of queued changes it saves is the
-     * stored one as it is now, which another read may have added to since this read began, less the
-     * changes this read takes in and those stamped before the overlap the next read asks from,
-     * because no later read lists them again.
+     * Saves a read's cursor, and answers whether the database took it. Every read that moves the
+     * cursor saves it here, and a read that failed saves only its count through
+     * {@see saveTimedOutReads()}. The record of queued changes it saves is the stored one as it is
+     * now, which another read may have added to since this read began, less the changes this read
+     * takes in and those stamped before the overlap the next read asks from, because no later read
+     * lists them again.
      *
      * @param list<string> $takenKeys the keys of the changes the cursor takes in
      */
@@ -755,7 +756,7 @@ class RecentChangesSync
             }
             if ($timedOut > 0) {
                 // A failure of another kind ends the row of reads that ran out of time.
-                $this->saveTaking($connection, $cursor, []);
+                $this->saveTimedOutReads($connection, $cursor, 0);
             }
 
             return ConnectionFailure::of($page);
@@ -879,7 +880,7 @@ class RecentChangesSync
     {
         $limit = DurationFormatter::words(SettingsRegistry::RECENT_CHANGES_CONNECTION_READ_LIMIT_SECONDS);
         if ($count < SettingsRegistry::RECENT_CHANGES_TIMED_OUT_READS_BEFORE_MOVE) {
-            $this->saveTaking($connection, $cursor->withTimedOutReads($count), []);
+            $this->saveTimedOutReads($connection, $cursor, $count);
 
             return sprintf(
                 'The recent changes of %s took longer than %s to arrive, so the next run asks for them again, and if they take as long again, Tabularr reads its changes from an hour before that run on and leaves the earlier ones to the next library scan.',
@@ -902,6 +903,20 @@ class RecentChangesSync
             $limit,
             CountFormatter::format($count),
         );
+    }
+
+    /**
+     * Saves the count of a connection's reads in a row that ran out of time on its stored cursor as
+     * it is now, and changes nothing else in it, because a read that failed moves the cursor no
+     * further, and a scan that read the same server while this read's request was in flight may
+     * have moved the cursor and recorded queued changes, which the cursor this read began with
+     * would take back. A stored cursor that cannot be read leaves the one this read began with.
+     */
+    private function saveTimedOutReads(Connection $connection, ConnectionChangeCursor $began, int $count): void
+    {
+        $found = $this->cursors->find($connection->id)->log($this->resultHandler, __METHOD__);
+        $stored = $found->isSuccess() ? $found->getValue() : null;
+        $this->cursors->save($connection->id, ($stored ?? $began)->withTimedOutReads($count))->log($this->resultHandler, __METHOD__);
     }
 
     /**

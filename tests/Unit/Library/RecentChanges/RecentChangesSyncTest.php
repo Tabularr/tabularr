@@ -2541,6 +2541,57 @@ final class RecentChangesSyncTest extends TestCase
         self::assertSame([['/lib/New Film']], $queued);
     }
 
+    /**
+     * A run whose read runs out of time, or fails after reads that ran out of time, while a scan
+     * of the same server takes the changes in and saves the cursor, keeps the cursor where the
+     * scan saved it, so the next read does not list the change again and queue its folder a
+     * second time. A run that moves the cursor an hour back after reads that ran out of time in a
+     * row is left out, because that move reads the hour again by design.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('runsThatKeepTheCursorAfterAFailedRead')]
+    public function testARunWhoseReadFailsKeepsTheCursorAScanSavedMeanwhile(int $timedOutBefore, bool $timesOut): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        if ($timedOutBefore > 0) {
+            $this->db->exec("UPDATE runtime.connection_change_cursors SET state_json = '" . json_encode([ConnectionChangeCursor::TIMED_OUT_READS => (string) $timedOutBefore]) . "'");
+        }
+        $newFilm = new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv']);
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+        $page = static fn(): Result => Result::successWithObject(new ConnectionChangePage([$newFilm], self::NOW - 40, ['user' => 'u']));
+        // The scan's read, which takes the change and saves the cursor, happens while the run's
+        // request is in flight.
+        $this->answers = [$page(), $timesOut
+            ? Result::commandFailure('The answer took too long.')->withFailureReason(TransferFailure::TimeLimit)
+            : Result::runtimeFailure('Failed to connect')->withFailureReason(ConnectionFailure::Refused)];
+        $this->onQuery = function () use ($sync): void {
+            $this->onQuery = null;
+            $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW), true);
+        };
+        $sync->run(self::NOW + 5);
+        self::assertSame([['plex_main', self::NOW - 40, '["b:e"]']], $this->cursorRows(), 'the cursor stays where the scan saved it');
+
+        $this->answers = [$page()];
+        $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW + 10), true);
+
+        self::assertSame([['/lib/New Film']], $queued);
+    }
+
+    /** @return array<string, array{int, bool}> */
+    public static function runsThatKeepTheCursorAfterAFailedRead(): array
+    {
+        return [
+            'the first read that runs out of time' => [0, true],
+            'a read that fails after one that ran out of time' => [1, false],
+        ];
+    }
+
     /** @return array<string, array{int, bool}> */
     public static function runsThatSaveAfterAFailedRead(): array
     {

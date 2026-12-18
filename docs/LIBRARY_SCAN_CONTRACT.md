@@ -2123,9 +2123,10 @@ cursor, through `ConnectionChangeCursorRepository::confirmWritable()`, because a
 saved leaves the same folders to the next run and to each scan the run queued, which would queue them
 again without end, so a run whose cursor the database refuses queues nothing. A run that is killed between
 the queue and the record has queued the folders, and the next run queues them once more, so no folder is
-lost. Every save of a cursor keeps what other reads recorded since it began, the save of a read that ran
-out of time or failed included, so a run whose request was in flight while a scan queued a folder does not
-drop the scan's record. A media manager's failed read needs no such hold, because
+lost. Every save of a cursor keeps what other reads recorded since it began, and a read that ran out of
+time or failed saves only its count of reads that ran out of time on the stored cursor, so a run whose
+request was in flight while a scan queued a folder and took in its change neither drops the scan's record
+nor moves the cursor back from where the scan saved it. A media manager's failed read needs no such hold, because
 the read it was owed first stays due.
 
 A media server's feed names the server it read in the state, under `ConnectionChangeFeed::SERVER_STATE`:
@@ -4506,6 +4507,7 @@ unplaceable on the previous run, and on the run before that.
 | `RecentChangesSyncTest::testAFolderARunQueuedWhileAScanReadTheSameServerIsNotQueuedAgain` | a scan that saves its cursor keeps the changes a run recorded while the scan read the same server |
 | `RecentChangesSyncTest::testARunAndAScanWhoseReadsOverlapQueueAFolderOnce` | a run and a scan that both list a change before either queued its folder queue the folder once |
 | `RecentChangesSyncTest::testARunWhoseReadFailsKeepsWhatAScanRecordedMeanwhile` | a run whose read ran out of time or failed keeps the change a scan recorded while the run's request was in flight |
+| `RecentChangesSyncTest::testARunWhoseReadFailsKeepsTheCursorAScanSavedMeanwhile` | a run whose read ran out of time or failed leaves the cursor where a scan saved it while the run's request was in flight |
 | `RecentChangesSyncTest::testAFullRecordDropsItsOldestChangeWhoseFolderTheNextReadQueuesOnceMore` | a record of 5,000 changes drops the oldest, whose folder the next read queues once more and then never again |
 | `RecentChangesSyncTest::testASilentServerHoldsNoFolderAnotherServersChangesName` | a server that answers nothing holds no folder that another server's changes name |
 | `ScanEnrichmentRunnerTest::testTheProgressLineSaysTheFeedIsReadWhenTheLanesRan` | a scan in lanes says in the progress line that it reads a server's change feed while the read waits |
