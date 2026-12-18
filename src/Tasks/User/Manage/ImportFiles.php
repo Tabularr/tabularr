@@ -303,7 +303,7 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
         // and a move that stopped after its copy has its copy there already.
         if (!file_exists(WindowsLongPath::forPhp($newPath))) {
             $room = ($plan->isMove()
-                ? $this->fileTransfer->roomToMove($realPath, $newPath, OutputRoom::copyOf($realPath))
+                ? $this->fileTransfer->roomToMove([$realPath], $newPath, OutputRoom::copyOf($realPath))
                 : $this->fileTransfer->roomToCopy($realPath, $newPath, OutputRoom::copyOf($realPath)))->log($this->resultHandler, __METHOD__);
             if ($room->isFailure()) {
                 return Result::fileSystemFailure('Could not import the file')->withCause($room)->withCategory(LogCategory::forClass(self::class));

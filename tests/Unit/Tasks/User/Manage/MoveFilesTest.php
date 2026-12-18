@@ -1030,6 +1030,24 @@ final class MoveFilesTest extends TestCase
         self::assertSame(['content', false], [file_get_contents($src), file_exists($dest . '/a.mkv')]);
     }
 
+    /**
+     * The subtitle that follows the video to another drive asks for its room with the video, so a
+     * disk with room for the video alone moves neither, and the refusal counts both.
+     */
+    public function testAMoveToAnotherDriveCountsTheSubtitleThatFollowsTheVideo(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $subtitle = $this->makeFile('src/a.en.srt');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+
+        $result = $this->task(transfer: FileTransferFactory::crossDeviceWithFreeSpace((float) filesize($src)))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('a.mkv and of the file that goes with it needs, so it was not written.', (string) $result->getCause()?->getMessage());
+        self::assertSame([true, true, false, false], [file_exists($src), file_exists($subtitle), file_exists($dest . '/a.mkv'), file_exists($dest . '/a.en.srt')]);
+    }
+
     /** A cross-device move preserves bytes and modification time before removing the source. */
     public function testCrossDeviceMovePreservesTheFile(): void
     {

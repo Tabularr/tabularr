@@ -1128,20 +1128,24 @@ class FileTransfer
     }
 
     /**
-     * Whether the disk of `$destination` has room for `$source` when {@see move()} puts it there.
-     * A move on one drive is a rename, which needs no room, and a move to another drive is a copy,
-     * which asks as {@see roomToCopy()} does. A drive that cannot be told is asked, because a
-     * refusal that names its folder is better than a disk filled part way.
+     * Whether the disk of `$destination` has room for the files of `$sources` when {@see move()}
+     * puts them there, the first being the file that moves to `$destination` and the others the
+     * files that go with it, such as its subtitles. A move on one drive is a rename, which needs no
+     * room, and a move to another drive is a copy, which asks as {@see roomToCopyAll()} does. A
+     * drive that cannot be told is asked, because a refusal that names its folder is better than a
+     * disk filled part way.
      *
+     * @param list<string> $sources
      * @return Result<null>
      */
-    public function roomToMove(string $source, string $destination, string $what): Result
+    public function roomToMove(array $sources, string $destination, string $what): Result
     {
-        if (is_link(WindowsLongPath::forPhp($source)) || $this->deviceIdentity->sameDevice($source, dirname($destination)) === true) {
+        $source = $sources[0] ?? '';
+        if ($source === '' || is_link(WindowsLongPath::forPhp($source)) || $this->deviceIdentity->sameDevice($source, dirname($destination)) === true) {
             return Result::success('The move is a rename.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $this->roomToCopy($source, $destination, $what);
+        return $this->roomToCopyAll($sources, $destination, $what);
     }
 
     /**
