@@ -26,7 +26,7 @@ Measured on real English Blu-ray subtitles, one to three cues in a hundred still
 
 1. It looks in the library database for videos with a PGS, VobSub, or DVB track.
 2. It reads the video's subtitle tracks, a Matroska file with mkvmerge and any other video, such as an MP4 file or a transport stream, from FFprobe's subtitle streams, and keeps each PGS, VobSub, and DVB track in a language of *Track Languages to Convert*.
-3. It leaves a track it cannot read with a line that says why: a track tagged undetermined, a language Tabularr has no model of, a language whose model is not installed, or a track whose SRT file would take the name of a subtitle file already beside the video.
+3. It leaves a track it cannot read with a line that says why: a VobSub track of a VOB or an MPG file, a track tagged undetermined, a language Tabularr has no model of, a language whose model is not installed, or a track whose SRT file would take the name of a subtitle file already beside the video.
 4. It extracts each track it reads and draws every cue of it on black, which is how Tesseract reads subtitles best. A VobSub track of a file other than Matroska is first copied alone into a Matroska file in the temp folder, from which mkvextract writes it, and that temp file is deleted at once. A DVB track is copied out as a transport stream with FFmpeg, in any container.
 5. It reads every cue with Tesseract and the model of the track's language, repairs the text, and leaves out a cue in which Tesseract read no text, which the task monitor counts.
 6. It writes the cues as an SRT file named after the video, the language, and the track's kind, such as `Movie (2020).en.srt` or `Movie (2020).en.forced.srt`, and holds it in *Staged Files*, whatever *Finished Output* says.
@@ -55,7 +55,7 @@ Only picture subtitle tracks in these languages are read. Left blank, which is t
 
 <!-- task:skips 38fe7369 -->
 
-A track tagged undetermined is left, because Tabularr does not know which model to read it with. {task:de89cee9} reads the language of a PGS, VobSub, or DVB track of an MKV, MP4, or M4V file first, and a later run of this task then reads it. A track of any other video is read once {task:4c0462e8} has made it an MKV file, which its line says, and that is the only way for a track of a VOB or an MPG file, which cannot hold a track's language.
+A track tagged undetermined is left, because Tabularr does not know which model to read it with. {task:de89cee9} reads the language of a PGS, VobSub, or DVB track of an MKV, MP4, or M4V file first, and a later run of this task then reads it. A track of any other video is read once {task:4c0462e8} has made it an MKV file, which its line says.
 
 ## What overrides it
 
@@ -73,9 +73,9 @@ Tesseract reports no italics, so a line the picture shows in italics is written 
 
 Tabularr has no model of these languages, so a track in one of them is left with its reason.
 
-### A VobSub track of a DVD's VOB file has no colors
+### A VobSub track of a VOB or an MPG file is not read
 
-A DVD keeps the colors of its VobSub pictures in its `.IFO` file rather than in the VOB file, so a VobSub track copied out of a VOB file, or out of an MKV file made from one, has none. Tabularr cannot draw such a track and leaves it with "Could not read the picture subtitle, because its index file names no palette." A VobSub track whose index names its colors, as one of an MKV file made from the disc itself usually does, is read.
+A DVD keeps the language and the colors of its VobSub tracks in its `.IFO` files, so a VOB or an MPG file holds neither, and its VobSub track is left with a line that says so. {task:4c0462e8} leaves such a track out too. A VobSub track that another program copied from a VOB file into an MKV file has no colors either, and is left with "Could not read the picture subtitle, because its index file names no palette."
 
 ### A cue at the top and one at the bottom become one cue
 

@@ -188,18 +188,32 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
     }
 
     /**
-     * Set Languages of Undetermined Subtitle Tracks reads only an MKV, an MP4, or an M4V, and a VOB
-     * cannot hold a track's language, so the line of an undetermined track in a VOB names Convert
-     * to MKV as the step before it.
+     * Set Languages of Undetermined Subtitle Tracks reads only an MKV, an MP4, or an M4V, so the line
+     * of an undetermined track of a transport stream names Convert to MKV as the step before it.
      */
-    public function testAnUndeterminedTrackOfAVobNamesConvertToMkvFirst(): void
+    public function testAnUndeterminedTrackOfATransportStreamNamesConvertToMkvFirst(): void
     {
-        $outcome = $this->runOn('Movie.vob', [$this->track(1, 'und', 'idx')]);
+        $dvb = $this->track(1, 'und', 'ts');
+        $dvb->setCodecId('S_DVBSUB');
+
+        $outcome = $this->runOn('Movie.ts', [$dvb]);
 
         self::assertTrue($outcome->isSkipped());
         self::assertSame([
             'Subtitle 1 is tagged undetermined, so Tabularr does not know which language to read it in. Set Languages of Undetermined Subtitle Tracks reads its language once Convert to MKV has made the video an MKV file.',
         ], self::lines($outcome));
+    }
+
+    /** A VobSub track of a VOB or an MPG file holds no language and no colors, so its line says it cannot be read. */
+    public function testAVobSubTrackOfAVobOrAnMpgFileIsNamedAsUnreadable(): void
+    {
+        foreach (['vob' => 'a VOB', 'mpg' => 'an MPG'] as $extension => $words) {
+            $outcome = $this->runOn('Movie.' . $extension, [$this->track(1, 'eng', 'idx')]);
+
+            self::assertTrue($outcome->isSkipped());
+            self::assertSame(['Subtitle 1 is a VobSub track of ' . $words . ' file, which holds neither the language of the track nor its colors, so Tabularr cannot read it.'], self::lines($outcome));
+        }
+        self::assertSame([], $this->reads);
     }
 
     public function testAnSrtFileOfTheSameNameIsLeftAndTheTrackIsNamed(): void

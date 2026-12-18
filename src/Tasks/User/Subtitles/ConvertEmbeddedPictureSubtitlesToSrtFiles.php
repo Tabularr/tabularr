@@ -134,6 +134,14 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
     public const array DEFAULT_INCLUDE_EXTS = ['mkv', 'm2ts', 'mts', 'ts', 'mp4', 'm4v', 'mov', 'vob', 'mpg', 'mpeg'];
 
     /** The files whose VobSub tracks need FFmpeg and mkvextract, which completes "... needs FFmpeg". */
+    /**
+     * The MPEG program streams, a DVD's VOB files and their kin, which hold neither a track's
+     * language nor a VobSub track's colors, because a DVD keeps both in its IFO files.
+     *
+     * @var list<string>
+     */
+    private const array PROGRAM_STREAMS = ['vob', 'mpg', 'mpeg'];
+
     public const string VOBSUB_OUTSIDE_MKV = 'A VobSub track of a file other than an MKV';
 
     /** The tracks FFmpeg copies for the DVB reader, which completes "... needs FFmpeg". */
@@ -152,7 +160,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
     #[SkipReason(when: 'The video has no picture subtitle track.')]
     private const string NO_PICTURES = 'The video has no picture subtitle track';
 
-    #[SkipReason(when: 'No picture subtitle track of the video can be read: its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, or an SRT file of its name is already beside the video. A line for each track says which.', blocked: true)]
+    #[SkipReason(when: 'No picture subtitle track of the video can be read: it is a VobSub track of a VOB or an MPG file, its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, or an SRT file of its name is already beside the video. A line for each track says which.', blocked: true)]
     private const string NONE_READABLE = 'No picture subtitle track of the video can be converted';
 
     public function __construct(
@@ -289,13 +297,18 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
         $planned = [];
         $notes = [];
         $taken = [];
+        $extension = strtolower(pathinfo($video, PATHINFO_EXTENSION));
         foreach ($pictures as $track) {
             $name = self::trackName($track);
+            if (in_array($extension, self::PROGRAM_STREAMS, true) && SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub) {
+                $notes[] = $name . ' is a VobSub track of ' . (str_starts_with($extension, 'm') ? 'an ' : 'a ') . strtoupper($extension) . ' file, which holds neither the language of the track nor its colors, so Tabularr cannot read it.';
+                continue;
+            }
             if (LanguageTagChecker::isUntagged($track->getLanguageTag())) {
-                // Set Languages reads only the containers Edit Tracks edits, so any other video
-                // takes Convert to MKV first, a VOB or an MPG also because it cannot hold a language.
+                // Set Languages reads only the containers Edit Tracks edits, and Convert to MKV
+                // makes any other video one of them, keeping its PGS and DVB tracks.
                 $notes[] = $name . ' is tagged undetermined, so Tabularr does not know which language to read it in. Set Languages of Undetermined Subtitle Tracks reads its language'
-                    . (in_array(strtolower(pathinfo($video, PATHINFO_EXTENSION)), VideoContainers::EDIT_TRACKS, true) ? '.' : ' once Convert to MKV has made the video an MKV file.');
+                    . (in_array($extension, VideoContainers::EDIT_TRACKS, true) ? '.' : ' once Convert to MKV has made the video an MKV file.');
                 continue;
             }
             $code = strtolower($this->languageUtils->normalizeToIso2($track->getLanguageTag()) ?? '');

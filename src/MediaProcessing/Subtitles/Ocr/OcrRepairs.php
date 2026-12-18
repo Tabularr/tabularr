@@ -86,17 +86,34 @@ final class OcrRepairs
         foreach (EnglishOcrPatterns::ALL as $patterns) {
             $text = self::apply($text, $patterns);
         }
+        $text = self::apply($text, self::ENGLISH);
 
-        return self::apply($text, self::ENGLISH);
+        return $dvb ? self::apply($text, self::DVB_ENGLISH) : $text;
     }
 
     /**
-     * The repairs of text read from a DVB track, whose small standard definition letters Tesseract
-     * misreads in ways it does not on a Blu-ray or DVD. Measured on real DVB tracks: none yet.
+     * The repair of text read from a DVB track, whose standard definition letters Tesseract reads
+     * otherwise than those of a Blu-ray or a DVD: a hyphen between two letters, which a broadcast
+     * draws wide and Tesseract reads as an em dash, as in re—voiced. Measured on 2,041 cues of three
+     * British recordings on 2026-12-18, two of whose text tracks are themselves readings of the
+     * pictures, so each cue a repair changed against its text track was looked at in its picture.
      *
      * @var array<non-empty-string, string>
      */
-    public const array DVB = [];
+    public const array DVB = [
+        '/(?<=\p{L})—(?=\p{L})/u' => '-',
+    ];
+
+    /**
+     * The repairs of English text read from a DVB track, measured on the same recordings: 'll read
+     * as 'L or 'l at the end of a word, as in I'L, and a pipe standing alone for I, as in You and |.
+     *
+     * @var array<non-empty-string, string>
+     */
+    public const array DVB_ENGLISH = [
+        '/(?<=\p{L})[\'’][Ll](?=[\s.,!?]|$)/mu' => '\'ll',
+        '/(?<=\h)\|(?=\h|$)/mu' => 'I',
+    ];
 
     /** @param array<non-empty-string, string> $patterns */
     private static function apply(string $text, array $patterns): string
