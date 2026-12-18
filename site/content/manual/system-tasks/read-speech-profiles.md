@@ -92,7 +92,7 @@ FFmpeg has to read the whole video file to read its audio, so a film on a share 
 ```
 
 ```text title="Closing line of a run a library scan interrupted"
-Paused for a library scan after reading the audio of 1 video. The next run goes on after the scan.
+Paused for a library scan. The next run goes on after the scan. 1 video read.
 ```
 
 ```text title="Closing line of a run that found only a dubbed video"

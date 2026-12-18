@@ -3165,7 +3165,7 @@ Read Detailed MediaInfo gives each share the same budget for its whole run, in o
 counts toward its share's budget, and the share's folder is then waited for within what is
 left. A share whose budget runs out is given up: every other file under it is left as it is
 and counted as left, and the run ends with one warning per given-up share, "X stopped
-answering for 2 minutes, so the N files under it were left for the next run."
+answering for 2 minutes, so what is under it waits for the next run."
 
 ## A linked folder is walked under one path
 

@@ -30,6 +30,7 @@ use App\Tasks\System\ChangedRowsAnnouncer;
 use App\Tasks\System\FinishMediaServerReadsSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\ConnectionReaches;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /** Pins the task's scoped pass and empty-pass behavior through its real runner. */
@@ -80,6 +81,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $context = new TaskExecutionContext(7, TaskKeys::of(FinishMediaServerReadsSystemTask::class), [], [], null);
         self::assertTrue($task->validate($context)->isSuccess());
         $result = $task->execute($context, self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isSuccess());
         self::assertNotNull($result->getValue());
         self::assertSame('Finished the reads the media servers had left. 1 title read.', $result->getValue()->terminalMessage());
@@ -131,6 +133,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         );
 
         $result = $task->execute(self::createStub(TaskExecutionContext::class), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertNotNull($result->getValue());
         self::assertSame(
@@ -156,6 +159,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $runWait->beginRun(false);
 
         $result = $this->task($followUps, $runWait)->execute(self::createStub(TaskExecutionContext::class), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertSame($next, $runWait->until(), 'The run looks again when the next read falls due.');
@@ -172,6 +176,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $runWait->beginRun(true);
 
         $result = $this->task($followUps, $runWait, new MediaServerFollowUpPlan(['/library/Show'], 'Jellyfin: 1 file in 1 title (Show). Read 1 of 3.', $files))->execute(self::createStub(TaskExecutionContext::class), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertSame($files, $runWait->until());
@@ -184,6 +189,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $runWait->beginRun(true);
 
         $result = $this->task(self::createStub(OrderFollowUps::class), $runWait, new MediaServerFollowUpPlan(['/library/Show'], 'Show', time() + 60))->execute(self::createStub(TaskExecutionContext::class), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertNull($runWait->until());
@@ -217,6 +223,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $sync->expects(self::never())->method('syncAll');
         $task = new FinishMediaServerReadsSystemTask(new MediaServerOwedReadRunner($pending, $sync, self::createStub(ConnectionRegistry::class)), $this->announcer, self::createStub(OrderFollowUps::class), ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)), new RunWait(), new DateFormatterFactory(self::createStub(Config::class), new AutomaticSettings()));
         $result = $task->execute(self::createStub(TaskExecutionContext::class), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isSuccess());
         self::assertNotNull($result->getValue());
         self::assertSame('No media server had a title left to read. No changes needed.', $result->getValue()->terminalMessage());

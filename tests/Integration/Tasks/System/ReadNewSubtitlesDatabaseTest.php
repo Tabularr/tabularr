@@ -20,6 +20,7 @@ use App\Web\Controllers\NewSubtitlesController;
 use App\Web\Http\Request;
 use Tests\Support\Subtitles\DialogueInLanguages;
 use Tests\Support\Subtitles\FixedSubtitleComparisons;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\ControllerDatabaseTest;
 
@@ -159,6 +160,7 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
         $reporter = self::createStub(TaskProgressReporter::class);
         $reporter->method('isCancelRequested')->willReturn(false);
         $result = $this->service(ReadNewSubtitlesSystemTask::class)->execute(new TaskExecutionContext(1, TaskKeys::of(ReadNewSubtitlesSystemTask::class), [], [], null), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
