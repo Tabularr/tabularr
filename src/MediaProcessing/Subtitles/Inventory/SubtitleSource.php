@@ -21,6 +21,8 @@ use App\Core\Utils\LanguageUtils;
  * flags, and an external file has neither. `language` and `languageCode` are those of a file's
  * name, and `fileLanguages` are the codes a VobSub file with several languages names itself, as
  * {@see VobSubLanguages} reads them, or none. {@see SubtitleInventoryFactory} builds both kinds.
+ * A file that waits in Staged Files is an external source whose path is where its bytes are now and
+ * whose `stagedId` names its row, and its name is the one Accept gives it.
  * See docs/SUBTITLE_MANAGER.md "Sources and identity".
  */
 final readonly class SubtitleSource
@@ -51,7 +53,14 @@ final readonly class SubtitleSource
         public bool $visualImpaired = false,
         public bool $original = false,
         public array $fileLanguages = [],
+        public ?int $stagedId = null,
     ) {}
+
+    /** Whether the source is a subtitle file that waits in Staged Files, which only the Edit step changes. */
+    public function isWaiting(): bool
+    {
+        return $this->stagedId !== null;
+    }
 
     /**
      * The code of each language the subtitle is shown and filtered by: those of a VobSub file that

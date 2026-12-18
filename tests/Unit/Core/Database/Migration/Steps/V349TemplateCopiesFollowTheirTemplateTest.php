@@ -16,7 +16,7 @@ use App\Core\Database\Migration\Steps\V321RatingColumnsSayTheyAreRatings;
 use App\Core\Database\Migration\Steps\V332ShortHeadersOverShortValues;
 use App\Core\Database\Migration\Steps\V333ColumnWidthsLeftToAuto;
 use App\Core\Database\Migration\Steps\V334TwoWideColumnsGetALimit;
-use App\Core\Database\Migration\Steps\V348TemplateCopiesFollowTheirTemplate;
+use App\Core\Database\Migration\Steps\V349TemplateCopiesFollowTheirTemplate;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -38,7 +38,7 @@ use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * V348 gives every saved copy of a template that nobody changed a record of its template and of itself,
+ * V349 gives every saved copy of a template that nobody changed a record of its template and of itself,
  * so it follows its template, and leaves every preset a person made or changed as it is.
  *
  * A copy goes into the database through the repository's own import, the path Templates takes, at a form
@@ -48,7 +48,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * in the new form while the starter holds what it was saved with and a name its template had, and is
  * dropped otherwise. A fresh install has nothing to note, and a second run changes nothing more.
  */
-final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
+final class V349TemplateCopiesFollowTheirTemplateTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -62,7 +62,7 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
     protected function setUp(): void
     {
         $config = self::createStub(Config::class);
-        $config->method('getDbDir')->willReturn($this->createTemporaryDirectory('v348-presets'));
+        $config->method('getDbDir')->willReturn($this->createTemporaryDirectory('v349-presets'));
         $main = new MainDatabase(new \App\Core\Utils\SystemMonotonicClock(), $config, self::createStub(LoggerInterface::class));
         $this->db = $main->getDb();
         $runtime = self::createStub(RuntimeDatabase::class);
@@ -86,9 +86,9 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
         $this->db->close();
     }
 
-    public function testItTargetsThreeHundredFortyEight(): void
+    public function testItTargetsThreeHundredFortyNine(): void
     {
-        self::assertSame(348, (new V348TemplateCopiesFollowTheirTemplate())->targetVersion());
+        self::assertSame(349, (new V349TemplateCopiesFollowTheirTemplate())->targetVersion());
     }
 
     /**
@@ -102,7 +102,7 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
         $included = PresetSource::included(IncludedPresets::id('column', 'audio-review'))->json();
         $this->setSource('column', $now['name'], $included);
 
-        $this->apply(new V348TemplateCopiesFollowTheirTemplate());
+        $this->apply(new V349TemplateCopiesFollowTheirTemplate());
 
         $row = $this->row('column', $now['name']);
         $source = PresetSource::stored($row['source_json']);
@@ -125,7 +125,7 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
             $this->import(explode('/', $id)[0], $form['name'], $form['config'], $form['description']);
         }
 
-        $this->apply(new V348TemplateCopiesFollowTheirTemplate());
+        $this->apply(new V349TemplateCopiesFollowTheirTemplate());
 
         $wrong = [];
         foreach ($this->rows() as $row) {
@@ -146,7 +146,7 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
         $this->import('filter', $now['name'], $now['config'], $now['description']);
         $this->setSource('filter', $now['name'], '');
 
-        $this->apply(new V348TemplateCopiesFollowTheirTemplate());
+        $this->apply(new V349TemplateCopiesFollowTheirTemplate());
 
         $source = PresetSource::stored($this->row('filter', $now['name'])['source_json']);
         self::assertSame(IncludedPresets::id('filter', 'recent-movies'), $source?->id);
@@ -171,7 +171,7 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
         foreach ($later as $id => $form) {
             $this->import(explode('/', $id)[0], $form['name'], $form['config'], $form['description']);
         }
-        foreach ([new V332ShortHeadersOverShortValues(), new V333ColumnWidthsLeftToAuto(), new V334TwoWideColumnsGetALimit(), new V348TemplateCopiesFollowTheirTemplate()] as $step) {
+        foreach ([new V332ShortHeadersOverShortValues(), new V333ColumnWidthsLeftToAuto(), new V334TwoWideColumnsGetALimit(), new V349TemplateCopiesFollowTheirTemplate()] as $step) {
             $this->apply($step);
         }
 
@@ -211,7 +211,7 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
         $this->import('style', 'Yes and No Marks', ['styles' => []], '');
         $before = MigrationDatabaseSnapshot::read($this->db);
 
-        $this->apply(new V348TemplateCopiesFollowTheirTemplate());
+        $this->apply(new V349TemplateCopiesFollowTheirTemplate());
 
         self::assertSame($before, MigrationDatabaseSnapshot::read($this->db));
     }
@@ -232,7 +232,7 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
         $this->setStarterSource('movie-browser', 'My Movies', true);
         $this->setStarterSource('tv-episode-browser', $episodes['name'], false);
 
-        $this->apply(new V348TemplateCopiesFollowTheirTemplate());
+        $this->apply(new V349TemplateCopiesFollowTheirTemplate());
 
         $kept = $this->decodedSource('column', $tracks['name']);
         self::assertArrayNotHasKey('starter', $kept);
@@ -249,16 +249,16 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
     public function testAFreshInstallAndASecondRunChangeNothing(): void
     {
         $fresh = MigrationDatabaseSnapshot::read($this->db);
-        $this->apply(new V348TemplateCopiesFollowTheirTemplate());
+        $this->apply(new V349TemplateCopiesFollowTheirTemplate());
         self::assertSame($fresh, MigrationDatabaseSnapshot::read($this->db));
 
         foreach (self::fixture(self::AT_V347) as $id => $form) {
             $this->import(explode('/', $id)[0], $form['name'], $form['config'], $form['description']);
         }
-        $this->apply(new V348TemplateCopiesFollowTheirTemplate());
+        $this->apply(new V349TemplateCopiesFollowTheirTemplate());
         $before = MigrationDatabaseSnapshot::read($this->db);
 
-        $this->apply(new V348TemplateCopiesFollowTheirTemplate());
+        $this->apply(new V349TemplateCopiesFollowTheirTemplate());
 
         self::assertSame($before, MigrationDatabaseSnapshot::read($this->db));
     }
@@ -280,7 +280,7 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
         $db->failNext('prepare', 'UPDATE ui_presets');
         $before = MigrationDatabaseSnapshot::read($db);
 
-        $result = $this->runStep($db, new V348TemplateCopiesFollowTheirTemplate());
+        $result = $this->runStep($db, new V349TemplateCopiesFollowTheirTemplate());
 
         self::assertTrue($result->isFailure(), $result->getMessage());
         self::assertSame($before, MigrationDatabaseSnapshot::read($db));
@@ -326,7 +326,7 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
     {
         $row = $this->row('column', $name);
         $saved = $unchanged
-            ? V348TemplateCopiesFollowTheirTemplate::fingerprint(['config' => Cast::toList(json_decode($row['config_json'], true)), 'description' => $row['description']])
+            ? V349TemplateCopiesFollowTheirTemplate::fingerprint(['config' => Cast::toList(json_decode($row['config_json'], true)), 'description' => $row['description']])
             : str_repeat('c', 64);
         $source = PresetSource::included(IncludedPresets::id('column', $template))->toArray()
             + ['starter' => ['template' => $template, 'template_fingerprint' => str_repeat('a', 64), 'saved_fingerprint' => $saved]];

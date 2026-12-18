@@ -27,7 +27,7 @@ final class RecordingOutputTemps extends OutputTempPathProvider
     public function __construct(private readonly string $directory) {}
 
     #[\Override]
-    public function forSource(string $sourcePath, ?string $extension = null): Result
+    public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null): Result
     {
         $this->issued++;
         $path = $this->directory . '/' . pathinfo($sourcePath, PATHINFO_FILENAME) . '.' . $this->issued . '.' . ltrim($extension ?? pathinfo($sourcePath, PATHINFO_EXTENSION), '.');

@@ -75,11 +75,14 @@ use App\Scheduling\TitleTagSyncSchedules;
 use App\Tasks\Execution\LaunchOptionSanitizer;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskPreset;
+use App\Tasks\Execution\SavedTaskOptions;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskOptionReferences;
 use App\Tasks\Execution\TaskOptionReferencesRead;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskScheduleRefusal;
+use App\Tasks\Naming\GeneratedName;
 use App\Tasks\Triggers\Trigger;
 use App\Tasks\Triggers\TriggerHookPath;
 use App\Tasks\Triggers\TriggerRepository;
@@ -242,8 +245,9 @@ class SettingsBundleService
 
     /**
      * The first format written after Auto-accept Output became Finished Output. An older file
-     * holds the switch, so its setting, presets, and schedules arrive with Finished Output in its
-     * place, on as Install and off as Always Wait, as schema step V343 moved the stored ones.
+     * holds the switch, so its setting arrives with Finished Output in its place, on as Install and
+     * off as Always Wait, as schema step V343 moved the stored one. Its presets and schedules are
+     * read through the earlier name Finished Output declares, as every saved set of options is.
      */
     private const int FINISHED_OUTPUT_VERSION = 21;
 
@@ -632,7 +636,10 @@ class SettingsBundleService
                     'preset_name' => $preset->presetName,
                     'task_key'     => $preset->taskKey,
                     'description' => $preset->description,
-                ] + $this->optionReferences->export($preset->taskKey, $preset->options, $index->getValue());
+                    ...self::generatedNameFields($preset->generatedName),
+                ] + $this->optionReferences->export($preset->taskKey, $preset->options, $index->getValue())
+                    // The repository read the options as this version names them.
+                    + ['options_version' => TaskOptionHistory::VERSION];
             }
             $bundle[self::GROUP_TASK_PRESETS] = $rows;
             $bundle[self::WRITTEN_DESCRIPTIONS] = true;
@@ -989,9 +996,6 @@ class SettingsBundleService
         if (is_array($taskPresetRows) && $version < self::LOG_FILE_VERSION) {
             $taskPresetRows = self::withLogFiles($taskPresetRows);
         }
-        if (is_array($taskPresetRows) && $version < self::FINISHED_OUTPUT_VERSION) {
-            $taskPresetRows = self::withFinishedOutput($taskPresetRows);
-        }
         if (is_array($taskPresetRows)) {
             $taskPresetRows = self::withoutWordCounts($taskPresetRows);
         }
@@ -1047,9 +1051,6 @@ class SettingsBundleService
             }
             if ($version < self::LOG_FILE_VERSION) {
                 $scheduleRows = self::withLogFiles($scheduleRows);
-            }
-            if ($version < self::FINISHED_OUTPUT_VERSION) {
-                $scheduleRows = self::withFinishedOutput($scheduleRows);
             }
             $scheduleRows = self::withoutWordCounts($scheduleRows);
             $scheduleSplit = V254TaskCatalogNames::splitFileRows(array_values($scheduleRows), 'schedule_name', $version >= self::PRESET_UIDS_VERSION, $tagSplit['index'], false);
@@ -1798,6 +1799,17 @@ class SettingsBundleService
     }
 
     /**
+     * The fields a file carries for a name Tabularr made from a task's name, so the app that reads
+     * the file draws the name with the task's name it has, and none for a name a person gave.
+     *
+     * @return array<string, string>
+     */
+    private static function generatedNameFields(?GeneratedName $name): array
+    {
+        return $name === null ? [] : ['name_kind' => $name->kind->value, 'name_prefix' => $name->prefix, 'name_suffix' => $name->suffix];
+    }
+
+    /**
      * The task preset or schedule rows of a bundle written before the option keys were renamed,
      * as schema step 238 rewrote the stored ones.
      *
@@ -1844,29 +1856,6 @@ class SettingsBundleService
             $options = $row[$field] ?? [];
             if (is_array($options) && ($options === [] || !array_is_list($options))) {
                 $row[$field] = V326TaskDefaultsMatchTheirNames::options($task, Cast::toStringKeyedArray($options));
-            }
-
-            return $row;
-        }, array_values($rows));
-    }
-
-    /**
-     * The task preset or schedule rows of a file older than {@see FINISHED_OUTPUT_VERSION}, with
-     * Finished Output in place of the Auto-accept Output switch, as schema step V343 moved it.
-     *
-     * @param array<mixed> $rows
-     * @return list<mixed>
-     */
-    private static function withFinishedOutput(array $rows): array
-    {
-        return array_map(static function (mixed $row): mixed {
-            if (!is_array($row)) {
-                return $row;
-            }
-            foreach (['options', 'config'] as $field) {
-                if (is_array($row[$field] ?? null) && !array_is_list($row[$field])) {
-                    $row[$field] = V343FinishedOutputValues::options(Cast::toStringKeyedArray($row[$field]));
-                }
             }
 
             return $row;
@@ -2662,6 +2651,7 @@ class SettingsBundleService
                 'system_key'     => $schedule->systemKey ?? '',
                 'task_key'        => $schedule->taskKey,
                 ...$this->optionReferences->export($schedule->taskKey, $schedule->options, $index->getValue()),
+                'options_version' => $schedule->optionsVersion ?? TaskOptionHistory::VERSION,
                 'target_paths'   => $schedule->targetPaths,
                 'interval_value' => $schedule->intervalValue,
                 'interval_mode'  => $schedule->intervalMode,
@@ -2853,7 +2843,9 @@ class SettingsBundleService
                 $skipped[] = 'Schedule "' . $name . '" was skipped. ' . $read->refusal;
                 continue;
             }
-            $options = $read->options;
+            // A file holds the options in the version it saved them in, and one older than the
+            // version holds no version, which is the first.
+            $options = SavedTaskOptions::forRun($this->taskRegistry->get($taskKey), $read->options, Cast::toInt($row['options_version'] ?? 0), $presetIds === []);
             $targetPaths = self::targetPaths($row['target_paths'] ?? []);
             if ($targetPaths === null) {
                 $skipped[] = 'Schedule "' . $name . '" was skipped. Its paths cannot be read.';
@@ -2891,7 +2883,7 @@ class SettingsBundleService
 
             $does = fn(Schedule $schedule): bool => $schedule->taskKey === $taskKey
                 && $schedule->presetIds === Cast::toUniquePositiveIntList($presetIds)
-                && JsonEquality::same($this->optionReferences->canonical($taskKey, $schedule->options), $options)
+                && JsonEquality::same($this->optionReferences->canonical($taskKey, SavedTaskOptions::forRun($definition, $schedule->options, $schedule->optionsVersion ?? TaskOptionHistory::VERSION, $schedule->presetIds === [])), $options)
                 && $schedule->targetPaths === $targetPaths
                 && $schedule->runsAt($cadence, Schedule::MODE_FIXED);
             $here = self::claim($unclaimed, $name, $does);
@@ -2924,6 +2916,7 @@ class SettingsBundleService
                     $cadence,
                     $isSealed && $enabled,
                     $nextDue,
+                    TaskOptionHistory::VERSION,
                 )
                 : $this->scheduleRepository->insertUserSchedule(
                     $name,
@@ -3280,6 +3273,8 @@ class SettingsBundleService
                 'task_key'     => $trigger->taskKey,
                 'presets'      => $references->getValue()->export($trigger->presetIds),
                 'connection'   => $trigger->connectionKey,
+                'options_version' => $trigger->optionsVersion ?? TaskOptionHistory::VERSION,
+                ...self::generatedNameFields($trigger->generatedName),
             ];
         }
 
@@ -3323,6 +3318,15 @@ class SettingsBundleService
             $source = trim(Cast::toString($row['source'] ?? ''));
             $taskKey = trim(Cast::toString($row['task_key'] ?? ''));
             $connectionKey = trim(Cast::toString($row['connection'] ?? ''));
+            // A name Tabularr made for the trigger in the file, under the task's name then, reads
+            // with the task's name here.
+            $label = $this->taskRegistry->get($taskKey)?->getLabel() ?? '';
+            $generated = array_key_exists('name_kind', $row)
+                ? GeneratedName::fromStored($row['name_kind'], $row['name_prefix'] ?? '', $row['name_suffix'] ?? '')
+                : ($label === '' ? null : GeneratedName::ofTrigger($name, Trigger::offeredSourceLabels($source), GeneratedName::labelsOf($taskKey, $label)));
+            if ($generated !== null && $label !== '') {
+                $name = $generated->draw($label);
+            }
             if ($name === '') {
                 continue;
             }

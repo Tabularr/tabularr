@@ -16,7 +16,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
- * v347 to v348: every saved copy of a column, filter, or style template that nobody changed keeps the
+ * v348 to v349: every saved copy of a column, filter, or style template that nobody changed keeps the
  * template's ID and the fingerprint of what it holds, so it follows its template from now on.
  *
  * Until this version only a starter preset saved by a new install since 2026-12-02 kept a record of its
@@ -42,7 +42,7 @@ use App\Core\Utils\RowCast;
  * The fingerprint and the forms are written here as this version computes them, so a later change of the
  * live code leaves this step as it is.
  */
-final class V348TemplateCopiesFollowTheirTemplate implements MigrationStep
+final class V349TemplateCopiesFollowTheirTemplate implements MigrationStep
 {
     /** The key in a stored source of the record every copy of a template keeps from this version. */
     private const string RECORD_KEY = 'template';
@@ -57,7 +57,7 @@ final class V348TemplateCopiesFollowTheirTemplate implements MigrationStep
 
     /**
      * By template, as its kind and its ID: each name it had, the SHA-256 of each description it shipped
-     * with, and the fingerprint of each config an unchanged copy of it can hold at schema 347, as
+     * with, and the fingerprint of each config an unchanged copy of it can hold at schema 348, as
      * {@see fingerprint()} computes it.
      *
      * They were computed from the git history of `web/assets/templates`: every form of each template
@@ -1663,7 +1663,7 @@ final class V348TemplateCopiesFollowTheirTemplate implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 348;
+        return 349;
     }
 
     public function describe(): string

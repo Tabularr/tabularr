@@ -37,7 +37,7 @@ covers:
   - src/Web/Services/StarterPresetSeeder.php
   - src/Web/Services/TemplateCopyFollow.php
   - src/MediaTable/Presets/TemplateRecord.php
-  - src/Core/Database/Migration/Steps/V348TemplateCopiesFollowTheirTemplate.php
+  - src/Core/Database/Migration/Steps/V349TemplateCopiesFollowTheirTemplate.php
   - tests/Unit/Core/Database/Migration/TemplateFixesShipAsFilesTest.php
   - src/MediaTable/Presets/StyleDisplay.php
   - src/MediaTable/Presets/PresetFile.php
@@ -906,7 +906,7 @@ nothing else, as CODING_STANDARDS "Template fixes are file changes" holds.
   fingerprint of the copy's config, description, and name as it was saved, and the template's name
   then. A starter preset gets it from `StarterPresetSeeder`, a copy that Import Template, Import
   Selected, or a save of Customize makes gets it from `TemplateCopyFollow::noteCopy()` after the
-  save, and a copy an earlier version saved gets it from schema step 348.
+  save, and a copy an earlier version saved gets it from schema step 349.
 - A copy saved with a change, such as a Customize draft a person edited before the first save, keeps
   no record, because it is the person's own from the start, and a copy made with *Duplicate* holds
   none either.
@@ -926,14 +926,14 @@ nothing else, as CODING_STANDARDS "Template fixes are file changes" holds.
 - A template's file name is its ID. A template under a new file name is a new template, and the copies
   of the old one follow nothing.
 
-### Copies saved before schema 348
+### Copies saved before schema 349
 
-Schema step 348 gives a record to each saved copy that holds a form its template had: a name the
+Schema step 349 gives a record to each saved copy that holds a form its template had: a name the
 template had, a description it shipped with, a config an install can hold of it after every earlier
 step, and a source, when it has one, that says it came from that template and nobody changed it. The
 step lists those forms by template. They come from the git history of `web/assets/templates`, each
 shipped form put through every later step that rewrites saved presets. A starter's record from before
-schema 348 is kept, in the new form, while the starter still holds what it was saved with and a name
+schema 349 is kept, in the new form, while the starter still holds what it was saved with and a name
 its template had, and is dropped otherwise. A copy at no form listed stays a plain preset, because it
 is one a person made or changed. The record's two fingerprints are those of the copy as it is, so a
 copy at its template's present form stays as it is, and every other one takes the present form at the

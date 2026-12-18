@@ -52,6 +52,40 @@ final readonly class SubtitleInventoryFactory
     }
 
     /**
+     * A subtitle file that waits in Staged Files beside its video, named as Accept names it and read
+     * from where its bytes are now.
+     */
+    public function waiting(WaitingSubtitleFile $file, string $nameSuffix, SubtitleNameTags $tags, MatchEvidence $evidence): SubtitleSource
+    {
+        $source = $this->external($file->videoId, $file->path, $nameSuffix, $tags, $evidence);
+
+        return new SubtitleSource(
+            origin: $source->origin,
+            videoId: $source->videoId,
+            path: $source->path,
+            fileName: basename($file->finalPath),
+            nameSuffix: $source->nameSuffix,
+            uniqueId: null,
+            streamOrder: null,
+            title: '',
+            language: $source->language,
+            languageCode: $source->languageCode,
+            forced: $source->forced,
+            hearingImpaired: $source->hearingImpaired,
+            commentary: $source->commentary,
+            default: $source->default,
+            format: $source->format,
+            formatName: $source->formatName,
+            cueCount: null,
+            fingerprint: null,
+            evidence: $source->evidence,
+            subtitleFileId: null,
+            hearingImpairedFlag: $source->hearingImpairedFlag,
+            stagedId: $file->stagedId,
+        );
+    }
+
+    /**
      * A text or image track inside the video, read from its stored MediaInfo record.
      *
      * `hearingImpaired` may come from the title, and `hearingImpairedFlag` is the track's
@@ -128,6 +162,7 @@ final readonly class SubtitleInventoryFactory
             $source->visualImpaired,
             $source->original,
             $source->fileLanguages,
+            $source->stagedId,
         );
     }
 

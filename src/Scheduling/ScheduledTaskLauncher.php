@@ -15,7 +15,9 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
 use App\Scheduling\Models\Schedule;
+use App\Tasks\Execution\SavedTaskOptions;
 use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRegistry;
 
 /**
@@ -85,7 +87,12 @@ class ScheduledTaskLauncher
         // scan subprocess through the environment. It is not an overridable per-run option,
         // so stripping it from the options avoids a dropped-option warning on every
         // scheduled scan.
-        $options = $schedule->options;
+        $options = SavedTaskOptions::forRun(
+            $this->taskRegistry->get($schedule->taskKey),
+            $schedule->options,
+            $schedule->optionsVersion ?? TaskOptionHistory::VERSION,
+            $schedule->presetIds === [],
+        );
         $scanGates = $options['scan_gates'] ?? null;
         unset($options['scan_gates']);
 

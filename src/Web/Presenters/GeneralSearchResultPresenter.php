@@ -7,6 +7,7 @@ namespace App\Web\Presenters;
 use App\Config\Model\MediaKind;
 use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\TitleNormalizer;
 use App\Core\Utils\TitleYear;
 use App\Web\Config\GeneralSearchTypeCatalog;
 use App\Web\Models\GeneralSearchResult;
@@ -35,8 +36,8 @@ use App\Web\Models\GeneralSearchResult;
  * ordinal already says it and the row's trailing type icon carries the label for the types
  * whose meta line would otherwise be empty.
  *
- * Rows that read the same, such as two copies of a series kept in two libraries, also say where
- * each is, because a person cannot choose between two rows they cannot tell apart.
+ * Rows of one name, such as two copies of a series kept in two libraries, also say where each
+ * is, because a person cannot choose between two rows they cannot tell apart.
  */
 final class GeneralSearchResultPresenter
 {
@@ -150,16 +151,19 @@ final class GeneralSearchResultPresenter
         return $places;
     }
 
-    /** What a row shows, its type icon included, so two hits that give the same text read the same. */
+    /**
+     * What a row names, its type icon, its headline, and where it sits, so two rows of one name read
+     * the same. The IDs are left out, because a copy that its media manager does not list carries
+     * only the ID in its folder name while the copy it lists carries every ID, and the words are
+     * compared as {@see TitleNormalizer} keys a title's name, without letter case or accents, which a
+     * copy named by its folder may write differently. Punctuation stays, so "Up" and "Up!" are two names.
+     */
     private static function readsAs(GeneralSearchResult $hit): string
     {
         return implode("\0", [
             $hit->entityType,
-            self::title($hit),
-            implode("\0", self::meta($hit)),
-            $hit->tvdbId ?? '',
-            $hit->tmdbId ?? '',
-            $hit->imdbId ?? '',
+            TitleNormalizer::normalize(self::title($hit)),
+            TitleNormalizer::normalize(implode("\0", self::meta($hit))),
             $hit->inLibrary ? '1' : '0',
         ]);
     }

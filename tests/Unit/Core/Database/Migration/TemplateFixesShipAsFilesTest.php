@@ -9,7 +9,7 @@ use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\Migration\Steps\V313TemplateCopiesTakeTheirFixes;
 use App\Core\Database\Migration\Steps\V332ShortHeadersOverShortValues;
 use App\Core\Database\Migration\Steps\V334TwoWideColumnsGetALimit;
-use App\Core\Database\Migration\Steps\V348TemplateCopiesFollowTheirTemplate;
+use App\Core\Database\Migration\Steps\V349TemplateCopiesFollowTheirTemplate;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ReadsFolders;
@@ -18,9 +18,9 @@ use Tests\Support\ReadsFolders;
  * Refuses a schema step that rewrites the saved copies of a shipped template, so that a fix of a
  * template ships as a change of its file and nothing else.
  *
- * Since schema step 348 every copy of a column, filter, or style template keeps a record of its
+ * Since schema step 349 every copy of a column, filter, or style template keeps a record of its
  * template, and {@see \App\Web\Services\TemplateCopyFollow} gives a copy nobody changed the template's
- * present form at the next start. A step after 348 that writes `ui_presets` and finds the copies of a
+ * present form at the next start. A step after 349 that writes `ui_presets` and finds the copies of a
  * template by the template's name, its ID, the SHA-256 of an earlier form, or the template's file is
  * the patch the follow replaced, and this test fails on it. A step that changes the shape of every
  * saved preset alike names no template, and passes. CODING_STANDARDS "Template fixes are file changes"
@@ -30,7 +30,7 @@ use Tests\Support\ReadsFolders;
 final class TemplateFixesShipAsFilesTest extends TestCase
 {
     /** The last step that may rewrite or recognize the copies of a template, which gives each copy its record. */
-    private const int LAST_TEMPLATE_STEP = 348;
+    private const int LAST_TEMPLATE_STEP = 349;
 
     private const string TEMPLATES = __DIR__ . '/../../../../../web/assets/templates/';
 
@@ -42,8 +42,8 @@ final class TemplateFixesShipAsFilesTest extends TestCase
                 yield 'v' . $step->targetVersion() => [$step];
             }
         }
-        // A data set keeps the test from being skipped while no step comes after 348.
-        yield 'v' . self::LAST_TEMPLATE_STEP => [new V348TemplateCopiesFollowTheirTemplate()];
+        // A data set keeps the test from being skipped while no step comes after 349.
+        yield 'v' . self::LAST_TEMPLATE_STEP => [new V349TemplateCopiesFollowTheirTemplate()];
     }
 
     #[DataProvider('laterSteps')]

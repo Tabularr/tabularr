@@ -134,6 +134,7 @@ A preset or a template whose settings can remove a track carries a *Removes Trac
 *Copy JSON* puts the preset on the clipboard. On the other install, *Import Preset* on {page:Settings.TaskPresets} takes the text and shows the preset it would save, and *Import* saves it as a new preset.
 
 - A name already taken there gets a number after it, such as (2).
+- A name that Tabularr gave the preset after its task takes the task's name on the other install, when the task has a new name there.
 - Options the other install does not have are listed and left out.
 - A library, a connection, or a rename preset travels by its name. The import is refused when none of what an option names is there, and when two have the name. When only some is there, the preview lists what is left out. The preview shows each by its name.
 - A preset of a task the other install does not have is refused.
