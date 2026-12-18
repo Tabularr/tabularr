@@ -27,6 +27,7 @@ use App\MediaServer\Plexmatch\PlexmatchText;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\NarrowsInBuffers;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
@@ -47,6 +48,8 @@ use App\Tasks\Execution\TaskRunOptions;
  */
 abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface
 {
+    use NarrowsInBuffers;
+
     public const string OPTION_SAVE = 'save_watch_history';
     public const string OPTION_REFRESH = 'refresh_in_plex';
 
@@ -127,6 +130,9 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     /** @var array<string, list<string>> the files a run names, by title folder, such as those a media manager just imported */
     protected array $namedFiles = [];
 
+    /** @var array<string, true> the title folders the buffers narrowed so far held, in their order */
+    private array $runTitles = [];
+
     /** @var list<string>|null what the media managers do to the files, read once in a run */
     private ?array $warnings = null;
 
@@ -162,13 +168,19 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
      * here, before its first file, because one save of the watch history holds every series of it.
      */
     #[\Override]
-    public function narrowFoundFiles(array $files): array
+    public function beginNarrowing(): void
     {
         $this->run = null;
         $this->warnings = null;
         $this->settled = [];
-        $titles = [];
+        $this->runTitles = [];
+        $this->titlePaths = [];
         $this->namedFiles = [];
+    }
+
+    #[\Override]
+    public function narrowBuffer(array $files): array
+    {
         $named = $this->runOptions->getFiles() !== [];
         foreach ($files as $file) {
             $titlePath = $this->titlePathResolver->getTitlePath($file);
@@ -178,11 +190,19 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
             if ($named) {
                 $this->namedFiles[$titlePath][] = $file;
             }
-            $titles[$titlePath] = true;
+            $this->runTitles[$titlePath] = true;
         }
-        $this->titlePaths = array_map(strval(...), array_keys($titles));
 
-        return [...$files, ...$this->filesBeyond($this->titlePaths)];
+        return $files;
+    }
+
+    #[\Override]
+    public function filesAfterNarrowing(): array
+    {
+        $this->titlePaths = array_map(strval(...), array_keys($this->runTitles));
+        $this->runTitles = [];
+
+        return $this->filesBeyond($this->titlePaths);
     }
 
     /**

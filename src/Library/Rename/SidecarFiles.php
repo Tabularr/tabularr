@@ -166,13 +166,16 @@ class SidecarFiles
      * `.trickplay` folder and in its folder in `Subs` are left out too, because the folder follows
      * the video whole.
      *
+     * A run that asks a buffer of its paths at a time passes `$stemsByFolder` from one buffer to
+     * the next, so a folder whose files two buffers hold is listed once, and keeps only the folders
+     * its listing is still inside, through {@see keepFoldersAbove()}.
+     *
      * @param list<string> $paths
+     * @param array<string, array{stems: array<string, int>, ignoreCase: bool}|null> $stemsByFolder the folders listed so far, which this adds to
      * @return list<string>
      */
-    public static function withoutSidecars(array $paths): array
+    public static function withoutSidecars(array $paths, array &$stemsByFolder = []): array
     {
-        /** @var array<string, array{stems: array<string, int>, ignoreCase: bool}|null> $stemsByFolder */
-        $stemsByFolder = [];
         $kept = [];
         foreach ($paths as $path) {
             $normalized = PathNormalizer::normalize($path);
@@ -192,6 +195,24 @@ class SidecarFiles
         }
 
         return $kept;
+    }
+
+    /**
+     * The folders of `$stemsByFolder` that hold `$path` or lie above it, the only ones a listing in
+     * the run's sorted order can read again once it reached `$path`.
+     *
+     * @param array<string, array{stems: array<string, int>, ignoreCase: bool}|null> $stemsByFolder
+     * @return array<string, array{stems: array<string, int>, ignoreCase: bool}|null>
+     */
+    public static function keepFoldersAbove(array $stemsByFolder, string $path): array
+    {
+        $normalized = PathNormalizer::normalize($path);
+
+        return array_filter(
+            $stemsByFolder,
+            static fn(string $folder): bool => str_starts_with($normalized, rtrim($folder, '/') . '/'),
+            ARRAY_FILTER_USE_KEY,
+        );
     }
 
     /**

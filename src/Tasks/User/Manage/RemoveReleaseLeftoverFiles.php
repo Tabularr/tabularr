@@ -26,6 +26,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\NarrowsInBuffers;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
@@ -99,6 +100,8 @@ use App\Tasks\Execution\TaskRunOptions;
 )]
 class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements NarrowsFoundFilesInterface
 {
+    use NarrowsInBuffers;
+
     public const string OPTION_LONGEST_SAMPLE = 'longest_sample_minutes';
 
     /** A release's sample runs a minute or two, and Sonarr takes a video under five minutes of a half-hour episode for one. */
@@ -166,12 +169,22 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
      * sample, so a run over a whole library counts the files it may move and not every episode.
      */
     #[\Override]
-    public function narrowFoundFiles(array $files): array
+    public function beginNarrowing(): void
     {
         // The extension groups are read again for each run, because a person may change them on
         // the Scanning page while a worker that keeps this instance takes one run after another.
         $this->readExtensions = null;
+    }
 
+    #[\Override]
+    public function filesAfterNarrowing(): array
+    {
+        return [];
+    }
+
+    #[\Override]
+    public function narrowBuffer(array $files): array
+    {
         return array_values(array_filter(
             $files,
             fn(string $path): bool => !SidecarFiles::isVideo(basename($path)) || $this->releaseSampleRule->isNamedOrFiledAsSample($path),

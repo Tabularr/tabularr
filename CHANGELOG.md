@@ -1101,6 +1101,11 @@ All notable changes to this project are documented here. The format follows
   at a time now keeps the run's list in a temporary file and holds a few thousand files at a time,
   with the same results, rows, and counts. A run stopped while it is still finding files now keeps
   no file rows, and its Task Monitor says it was canceled while it was finding files.
+- **Tasks — Renames, Write NFO Files, and the .plexmatch tasks keep a few thousand files at a time.**
+  Rename from Template, Rename from MediaInfo, Rename Files in Media Manager, Move Episodes into
+  Season Folders, Remove Release Leftover Files, Write NFO Files, Write .plexmatch Files, and Remove
+  .plexmatch Files now keep the run's list in a temporary file, as the Find tasks do, with the same
+  files in the same order, and Write NFO Files still asks each connection once a run.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could

@@ -33,6 +33,9 @@ use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanStart;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
+use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
+use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
@@ -42,6 +45,7 @@ use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Processors\BatchProcessorFactory;
 use App\Tasks\Batch\Processors\GroupCompletionTracker;
 use App\Tasks\Batch\Processors\GroupCompletionTrackerFactory;
+use App\Tasks\Batch\Processors\NarrowsInBuffers;
 use App\Tasks\Batch\Processors\RunList;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -98,8 +102,17 @@ final class BatchRunResultsTest extends TestCase
         'Big (2001)/Season 02/Big - S02E01.mkv',
         'Big (2001)/Season 02/Big - S02E02.mkv',
         'Big (2001)/Season 02/Big - S02E03.mkv',
+        'Early.mkv',
         'Gamma/Specials/Gamma - S00E01.mkv',
+        'Late.mkv',
         'Loose Episode.mkv',
+    ];
+
+    /** Files beside the videos, written after the scan, so the library holds no row of them. */
+    private const array EXTRAS = [
+        'Alpha (2020)/Season 01/Alpha - S01E01.en.srt',
+        'Beta (2019)/notes.txt',
+        'Early.en.srt',
     ];
 
     private string $root = '';
@@ -167,6 +180,44 @@ final class BatchRunResultsTest extends TestCase
         self::assertSame(array_values(array_unique($this->titles)), $this->titles, 'Each title completes once.');
     }
 
+    /** @return iterable<string, array{class-string<RunResultsTask>, string, string}> */
+    public static function steppedRuns(): iterable
+    {
+        foreach ([RunResultsSidecarTask::class, RunResultsNarrowingTask::class, RunResultsOrderingTask::class] as $task) {
+            foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON] as $mode) {
+                foreach (['every library on disk', 'folders around the library'] as $scope) {
+                    yield substr(strrchr($task, '\\') ?: $task, 1) . ', ' . $mode . ', ' . $scope => [$task, $mode, $scope];
+                }
+            }
+        }
+    }
+
+    /**
+     * A processor that leaves sidecars out, narrows the found files, or orders them gets the same
+     * files in the same order by pages, where it is asked a buffer of three found files at a
+     * time, as with the whole list, where it is asked once, and its run starts once either way.
+     *
+     * @param class-string<RunResultsTask> $class
+     */
+    #[DataProvider('steppedRuns')]
+    public function testAProcessorsStepsOverTheFoundFilesGiveTheSameRunByPage(string $class, string $mode, string $scope): void
+    {
+        $options = match ($scope) {
+            'every library on disk' => ['run_all' => true],
+            default => ['directories' => [$this->root . '/A-work', $this->shows, $this->root . '/Z-work']],
+        };
+        $options += ['batch_mode' => $mode, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+
+        $whole = $this->runOnce($class, SearchMode::FILESYSTEM, $options, false);
+        self::assertSame($class === RunResultsNarrowingTask::class ? 1 : 0, RunResultsTask::$begun, 'The run with the whole list starts its narrowing once.');
+        $byPage = $this->runOnce($class, SearchMode::FILESYSTEM, $options, true);
+        self::assertSame($class === RunResultsNarrowingTask::class ? 1 : 0, RunResultsTask::$begun, 'The run by pages starts its narrowing once.');
+
+        self::assertSame($whole, $byPage);
+        $subtitles = array_filter($this->rows(), static fn(string $row): bool => str_contains($row, '.en.srt'));
+        self::assertCount($class === RunResultsSidecarTask::class ? 0 : 2, $subtitles, 'A run that carries sidecars lists no subtitle of a video, and another run lists both.');
+    }
+
     /** @return iterable<string, array{class-string<RunResultsTask>}> */
     public static function sharedNames(): iterable
     {
@@ -226,7 +277,7 @@ final class BatchRunResultsTest extends TestCase
         self::assertSame(0, $reads->prefixReads, 'The run by page never reads its whole scope.');
         self::assertGreaterThan(1, count($reads->idReads), 'It reads a page at a time.');
         self::assertLessThanOrEqual(7, max([0, ...$reads->idReads]), 'No read holds more than the largest title.');
-        self::assertSame(count(self::SHOWS), array_sum($reads->idReads), 'Each listed file is read once.');
+        self::assertSame(count(self::SHOWS) + count(self::EXTRAS), array_sum($reads->idReads), 'Each listed file is read once.');
     }
 
     /**
@@ -279,10 +330,15 @@ final class BatchRunResultsTest extends TestCase
 
         self::assertCount(2, $task->batches, 'The run stops after the batch in work.');
         $rows = $this->rows();
-        self::assertCount(count(self::SHOWS), $rows, 'The run keeps a row for every file it listed.');
+        self::assertCount(count(self::SHOWS) + count(self::EXTRAS), $rows, 'The run keeps a row for every file it listed.');
         // A canceled run names why each file it never reached was skipped, and a failed one does not.
         $notReached = (int) $this->db()->querySingle("SELECT count(*) FROM runtime.job_listed_files l LEFT JOIN runtime.job_file_reasons r ON r.job_id = l.job_id AND r.reason_id = l.reason_id WHERE l.job_id = " . self::JOB . ' AND l.state = 4 AND ' . ($status === 'canceled' ? "r.summary = 'Not reached before the run was canceled'" : 'l.reason_id IS NULL'));
-        self::assertSame(count(self::SHOWS) - 4, $notReached, 'The files of the batches it never reached say so.');
+        $worked = 0;
+        foreach ($task->batches as $batch) {
+            $decoded = json_decode($batch, true, 512, JSON_THROW_ON_ERROR);
+            $worked += is_array($decoded) && is_array($decoded[1] ?? null) ? count($decoded[1]) : 0;
+        }
+        self::assertSame(count(self::SHOWS) + count(self::EXTRAS) - $worked, $notReached, 'The files of the batches it never reached say so.');
 
         $again = $this->runOnce(RunResultsSeasonTask::class, SearchMode::FILESYSTEM, $options, true);
         self::assertSame($full, $again);
@@ -341,6 +397,7 @@ final class BatchRunResultsTest extends TestCase
     private function runOnce(string $class, string $searchMode, array $options, bool $byPage): array
     {
         $this->clearJob();
+        RunResultsTask::$begun = 0;
         $this->service(RunOptions::class)->beginRun($options);
         $task = new $class($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), $searchMode);
         $tracker = new CountingTrackerFactory(
@@ -530,6 +587,9 @@ final class BatchRunResultsTest extends TestCase
         foreach (['A-work/One.mkv', 'A-work/Sub/Two.mkv', 'Z-work/Three.mkv'] as $file) {
             $this->write($this->root . '/' . $file);
         }
+        foreach (self::EXTRAS as $file) {
+            $this->write($this->shows . '/' . $file);
+        }
     }
 }
 
@@ -579,6 +639,9 @@ final class CountingTrackerFactory extends GroupCompletionTrackerFactory
 /** A task that records its batches and says it read each file, in each report unit. */
 abstract class RunResultsTask extends AbstractBatchProcessor
 {
+    /** How many times a run started its narrowing. */
+    public static int $begun = 0;
+
     /** @var list<string> Each batch as its mode, label, and meta, and its files. */
     public array $batches = [];
 
@@ -627,6 +690,77 @@ final class RunResultsSeasonTask extends RunResultsTask {}
 
 #[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: true)]
 final class RunResultsWritingTask extends RunResultsTask {}
+
+/** Leaves the sidecars of each video out, as a task that renames a video with its sidecars does. */
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]
+final class RunResultsSidecarTask extends RunResultsTask implements CarriesSidecarsInterface {}
+
+/**
+ * Drops every second episode, keeps the folders the run saw, which its start empties, and takes the
+ * notes file of each such folder after every file it found.
+ */
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]
+final class RunResultsNarrowingTask extends RunResultsTask implements NarrowsFoundFilesInterface
+{
+    use NarrowsInBuffers;
+
+    /** @var array<string, true> */
+    private array $folders = [];
+
+    public function beginNarrowing(): void
+    {
+        self::$begun++;
+        $this->folders = [];
+    }
+
+    public function narrowBuffer(array $files): array
+    {
+        foreach ($files as $file) {
+            $this->folders[dirname($file)] = true;
+        }
+
+        return array_values(array_filter($files, static fn(string $file): bool => !str_contains($file, 'E02')));
+    }
+
+    public function filesAfterNarrowing(): array
+    {
+        $notes = [];
+        foreach (array_keys($this->folders) as $folder) {
+            if (is_file($folder . '/notes.txt')) {
+                $notes[] = $folder . '/notes.txt';
+            }
+        }
+
+        return $notes;
+    }
+}
+
+/**
+ * Takes each file whose name begins with Late just before the first file of its folder, as a
+ * rename that frees a name for another file of its folder orders them.
+ */
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]
+final class RunResultsOrderingTask extends RunResultsTask implements OrdersFoundFilesInterface
+{
+    public function orderFoundFiles(array $files): array
+    {
+        $ordered = $files;
+        foreach ($files as $file) {
+            if (!str_starts_with(basename($file), 'Late')) {
+                continue;
+            }
+            $ordered = array_values(array_filter($ordered, static fn(string $one): bool => $one !== $file));
+            foreach ($ordered as $index => $one) {
+                if (dirname($one) === dirname($file)) {
+                    array_splice($ordered, $index, 0, [$file]);
+                    break;
+                }
+            }
+        }
+
+        return $ordered;
+    }
+}
 
 /** Counts the identity prefetch reads a run makes: of a whole scope, and of a page's file IDs. */
 final class CountingScopeRepository extends MediaFileScopeRepository

@@ -49,6 +49,7 @@ use App\Tasks\Batch\Contracts\NamesRowSubjectInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\SettlesFoundPathsInterface;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\NarrowsInBuffers;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -170,6 +171,7 @@ use App\Tasks\Execution\TaskRunOptions;
 )]
 final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFoundPathsInterface, RunCompletionProcessorInterface, ClosingNoteInterface, WritesNfoFiles, NamesRowSubjectInterface
 {
+    use NarrowsInBuffers;
     use SkipsSearchMatchedTitles;
 
     public const string OPTION_MOVIE_NAME = 'movie_file_name';
@@ -281,7 +283,7 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
      * in place of its tracks. A track without an album folder of its own stays, to say so.
      */
     #[\Override]
-    public function narrowFoundFiles(array $files): array
+    public function beginNarrowing(): void
     {
         $this->folderFiles = [];
         $this->closing = '';
@@ -289,6 +291,17 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
         $this->writer->forget();
         // Status says what they answer, for a run nobody started by hand.
         $this->otherWriters->ask();
+    }
+
+    #[\Override]
+    public function filesAfterNarrowing(): array
+    {
+        return [];
+    }
+
+    #[\Override]
+    public function narrowBuffer(array $files): array
+    {
         $found = [];
         foreach ($files as $file) {
             $titlePath = $this->titlePathResolver->getTitlePath($file);
