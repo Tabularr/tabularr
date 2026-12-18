@@ -6225,6 +6225,7 @@
                 "required_title_tags",
                 "excluded_title_tags",
                 "required_title_tag_mode",
+                "remove_temp_tracks",
                 "write_log_file"
             ],
             "run_defaults": {
