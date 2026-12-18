@@ -73,7 +73,7 @@ final class InstallTesseractModelsTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Tool install completed: installed the English model of Tesseract 4.1.0.', $result->getMessage());
+        self::assertSame('Tool install completed: installed the English model of Tesseract.', $result->getMessage());
         self::assertSame('english', file_get_contents(OcrModels::directory() . '/eng.traineddata'));
         self::assertFileDoesNotExist(OcrModels::directory() . '/spa.traineddata');
     }
@@ -87,7 +87,7 @@ final class InstallTesseractModelsTest extends TestCase
         $again = $task->execute($this->context('tesseract-languages'), self::createStub(TaskProgressReporter::class));
 
         self::assertSame('spanish', file_get_contents(OcrModels::directory() . '/spa.traineddata'));
-        self::assertSame('Tool install completed: the Tesseract models of other subtitle languages already up to date.', $again->getMessage());
+        self::assertSame('Tool install completed: the Tesseract models of other subtitle languages are already installed.', $again->getMessage());
     }
 
     public function testAnInstallThatStopsPartwaySaysHowManyModelsItInstalled(): void

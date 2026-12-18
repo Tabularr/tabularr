@@ -166,7 +166,7 @@ class RemoveAssTagsFromSrtFiles extends AbstractBatchProcessor
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
         }
         if ($this->holdsOutput()) {
-            $tempResult = $this->outputTempPathProvider->forSource($path, 'srt')->log($this->resultHandler, __METHOD__);
+            $tempResult = $this->outputTempPathProvider->forSource($path, 'srt', outputBytes: strlen($output->text))->log($this->resultHandler, __METHOD__);
             if ($tempResult->isFailure()) {
                 return Result::fileSystemFailure('Could not stage the subtitle')->withCause($tempResult);
             }

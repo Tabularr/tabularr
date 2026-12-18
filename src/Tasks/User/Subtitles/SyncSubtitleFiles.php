@@ -204,7 +204,7 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
         }
         if ($holds) {
-            $tempResult = $this->outputTempPathProvider->forSource($path, $extension)->log($this->resultHandler, __METHOD__);
+            $tempResult = $this->outputTempPathProvider->forSource($path, $extension, outputBytes: strlen($retiming->text))->log($this->resultHandler, __METHOD__);
             if ($tempResult->isFailure()) {
                 return Result::fileSystemFailure('Could not stage the subtitle')->withCause($tempResult);
             }

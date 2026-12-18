@@ -33,14 +33,14 @@
             "url": "https://www.php.net",
             "license": "BSD 3-Clause",
             "role": "Runs every line of Tabularr's own code.",
-            "homepage": false
+            "homepage": true
         },
         {
             "name": "Caddy",
             "url": "https://caddyserver.com",
             "license": "Apache 2.0",
             "role": "Serves Tabularr over HTTP and HTTPS from inside FrankenPHP, and compresses its responses.",
-            "homepage": false
+            "homepage": true
         },
         {
             "name": "Mercure",

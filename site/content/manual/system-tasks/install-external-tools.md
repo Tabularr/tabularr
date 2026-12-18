@@ -81,5 +81,5 @@ dovi_tool 2.3.4 is new. 1 tool installed.
 ```
 
 ```text title="The other subtitle languages on Debian"
-Tool install completed: installed the Tesseract models of other subtitle languages 4.1.0.
+Tool install completed: installed the Tesseract models of other subtitle languages.
 ```

@@ -72,8 +72,13 @@ class SubtitleEmbedderUsingMkvMerge
         }
 
         $this->logger->verbose('Embedding subtitles...');
+        // The output holds the video and every subtitle added to it, so the free space check sizes it by all of them.
+        $sizedBy = [$taskRunFile->getRealPath()];
+        foreach ($tracks as $track) {
+            $sizedBy[] = $track->getSubtitleFile()->getRealPath();
+        }
         $tempResult = $this->outputTempPaths
-            ->forSource($taskRunFile->getRealPath(), 'mkv')
+            ->forSource($taskRunFile->getRealPath(), 'mkv', $sizedBy)
             ->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return Result::fileSystemFailure($tempResult->getMessage());

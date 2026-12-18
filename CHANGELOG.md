@@ -98,12 +98,16 @@ All notable changes to this project are documented here. The format follows
   of a TV recording with Tesseract and writes each as an SRT file beside the video, in English,
   Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean.
   A DVB track is read in any container, such as a transport stream or an MKV file, and a VobSub
-  track of an MP4 file is first copied alone into an MKV file in the temp folder. It repairs a
-  music note that Tesseract read as another sign in every language, Io read as lo in Italian, and
-  a hyphen read as a dash in a DVB track, and English text takes the repairs of a capital I that
-  Fix Subtitles makes and six more measured on real subtitles. Every file waits in Staged Files,
-  because Tesseract misreads some cues, and Open in Edit Subtitles on its row corrects it in the
-  Edit step before you accept it. The text has no italics, and a VobSub track of a VOB or an MPG
+  track of an MP4 file is first copied alone into an MKV file in the temp folder. A DVB page that a
+  broadcast sends again or fades through its colors is one cue, and the first pages of a recording,
+  which name colors the broadcast sent before the recording began, are read in the colors the track
+  sends later. It repairs a music note that Tesseract read as another sign in every language, Io
+  read as lo in Italian, and a hyphen read as a dash in a DVB track, and English text takes the
+  repairs of a capital I that Fix Subtitles makes and six more measured on real subtitles. A line
+  between asterisks, as German subtitles write a sound, stays as it is, and Greek read with the
+  accents of the polytonic form is written in the monotonic form Greek subtitles use. Every file
+  waits in Staged Files, because Tesseract misreads some cues, and Open in Edit Subtitles on its
+  row corrects it in the Edit step before you accept it. The text has no italics, and a VobSub track of a VOB or an MPG
   file is left with its reason, because such a file holds neither its language nor its colors.
 - **Settings — Tesseract and its language models are on Settings → Media Tools.** Install beside
   Tesseract downloads its English model, and Install beside Other Subtitle Languages downloads the
@@ -505,7 +509,10 @@ All notable changes to this project are documented here. The format follows
   gives sizes you can read.** Tabularr keeps 256 MB free beside each output a task writes, but an
   output whose estimate is under a hundredth of that, about 2.6 MB, such as the SRT file of
   Convert Embedded Picture Subtitles to SRT Files or the cover of Cover Burned-in Subtitles, now
-  needs only its own size free. A larger output that does not fit is refused with a message such
+  needs only its own size free. An output that holds more than its source is estimated at all it
+  holds, such as a song with the cover Embed Cover Art in Music Files adds or a video with the
+  subtitles Embed Subtitles adds, so a small estimate never lets a larger output fill the disk. A
+  larger output that does not fit is refused with a message such
   as "The disk of /srv/media/Movie (2020)/.tmp has 299 KB free, and Tabularr keeps 256 MB free
   beside each output it writes, so the output of /srv/media/Movie (2020)/Movie (2020).mkv, about
   1.2 GB, was not written."
@@ -578,8 +585,9 @@ All notable changes to this project are documented here. The format follows
   Files ending in `.mpc`, `.spx`, `.tak`, `.ofr`, `.m4b`, `.aifc`, and `.dsf` are in the built-in
   `audio` group, so a scan of a music library puts each into its album, and Write ReplayGain Tags
   and Embed Cover Art in Music Files reach it. An `audio` group you changed yourself stays as you
-  set it. FFmpeg cannot decode OptimFROG, so every task that decodes audio skips an `.ofr` file with
-  that reason, while the tasks that write tags and cover art still change it.
+  set it. FFmpeg cannot decode OptimFROG or a TAK file that TAK 1 wrote, so every task that decodes
+  audio skips such a file with that reason, while the tasks that write tags and cover art still
+  change it.
 - **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files write DSF files.** The tag of a
   DSF file goes at its end, where its header points, and the samples are copied byte for byte.
 - **Tasks — A system task's count shows under its results bar, as a user task's does.** On the Tasks

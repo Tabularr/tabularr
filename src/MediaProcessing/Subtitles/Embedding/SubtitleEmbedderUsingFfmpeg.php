@@ -67,8 +67,13 @@ class SubtitleEmbedderUsingFfmpeg
 
         $this->logger->verbose('Embedding subtitles (FFmpeg)...');
 
+        // The output holds the video and every subtitle added to it, so the free space check sizes it by all of them.
+        $sizedBy = [$taskRunFile->getRealPath()];
+        foreach ($tracks as $track) {
+            $sizedBy[] = $track->getSubtitleFile()->getRealPath();
+        }
         $tempResult = $this->outputTempPaths
-            ->forSource($taskRunFile->getRealPath())
+            ->forSource($taskRunFile->getRealPath(), null, $sizedBy)
             ->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return Result::fileSystemFailure($tempResult->getMessage());

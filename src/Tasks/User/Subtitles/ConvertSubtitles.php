@@ -179,7 +179,7 @@ class ConvertSubtitles extends AbstractBatchProcessor
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
         }
 
-        $path = $this->tempPaths->forSource($source, $target)->log($this->resultHandler, __METHOD__);
+        $path = $this->tempPaths->forSource($source, $target, outputBytes: strlen($converted->getValue()['afterText']))->log($this->resultHandler, __METHOD__);
         if ($path->isFailure()) {
             return Result::fileSystemFailure('Could not write the converted subtitle')->withCause($path);
         }

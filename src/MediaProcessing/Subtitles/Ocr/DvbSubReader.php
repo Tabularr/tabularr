@@ -20,7 +20,13 @@ namespace App\MediaProcessing\Subtitles\Ocr;
  * frame's size, 720 by 576 when the track names none. Regions, objects, and colors last from one
  * display set to the next until a page composition starts afresh. A display set whose regions
  * show something starts a cue, the next display set ends it, and the cue shows no longer than the
- * page's time out.
+ * page's time out. A display set that shows the same picture again, as a broadcaster sends a page
+ * at each acquisition point, or the same pixels in other colors, as a fade does, continues the cue,
+ * and its time out runs from that display set, as a set top box counts it. A recording starts
+ * between two acquisition points, so its first pages may name a color table the broadcaster sent
+ * before the recording began. The reader walks the stream once for the first color table of each
+ * id before it draws, and draws such a page in that table, the broadcaster's own colors, rather
+ * than in the default table's gray, which Tesseract cannot read.
  *
  * Every pixel is turned into gray with BT.601's colors, which standard definition television
  * uses, and Leptonica's luminance weights, times its opacity, and the cue is cropped to what it
@@ -80,12 +86,24 @@ final class DvbSubReader
     /** @var array<int, array<int, array<int, array{0: int, 1: int}>>> Gray and opacity by table, bits a pixel, and code. */
     private array $tables = [];
 
+    /**
+     * @var array<int, array<int, array<int, array{0: int, 1: int}>>> The first color of each code the track sends
+     *     in each table, which a page drawn before its table came shows, as {@see $tables} holds them.
+     */
+    private array $firstTables = [];
+
+    /** Whether the reader walks the stream only for its first color tables, before it draws anything. */
+    private bool $collectingTables = false;
+
     /** @var list<PictureCue> */
     private array $cues = [];
 
     private ?PictureCue $shown = null;
 
     private int $shownFor = 0;
+
+    /** Where the shown cue's regions are and which pixel codes they hold, whatever their colors. */
+    private string $shownCodes = '';
 
     /** The time of a display set whose page composition came and whose picture is not drawn yet. */
     private ?int $pending = null;
@@ -97,6 +115,14 @@ final class DvbSubReader
      */
     public function read(string $ts): array|string
     {
+        $at = self::sync($ts, 0);
+        if ($at === null) {
+            return 'it is not an MPEG transport stream';
+        }
+        $this->firstTables = [];
+        $this->collectingTables = true;
+        $this->walk($ts, $at);
+        $this->collectingTables = false;
         $this->frame = self::DEFAULT_FRAME;
         $this->page = [];
         $this->timeout = 0;
@@ -104,13 +130,27 @@ final class DvbSubReader
         $this->tables = [];
         $this->cues = [];
         $this->shown = null;
+        $this->shownCodes = '';
         $this->pending = null;
-
-        $length = strlen($ts);
-        $at = self::sync($ts, 0);
-        if ($at === null) {
-            return 'it is not an MPEG transport stream';
+        $this->walk($ts, $at);
+        if ($this->pending !== null) {
+            $this->draw($this->pending);
         }
+        if ($this->shown !== null) {
+            $this->cues[] = $this->shown->endingAt($this->shown->startMs + $this->shownFor);
+            $this->shown = null;
+        }
+
+        return $this->cues;
+    }
+
+    /**
+     * Reads every packet of the stream from its first one at `$at`, and hands each PES packet of the
+     * subtitle to {@see displaySets()}.
+     */
+    private function walk(string $ts, int $at): void
+    {
+        $length = strlen($ts);
         $pmtPid = null;
         $subtitlePid = null;
         /** @var array{0: int, 1: int}|null $pages the composition page and the shared page */
@@ -187,15 +227,6 @@ final class DvbSubReader
         if ($pes !== null) {
             $this->displaySets($pes, $pesTime, $pages);
         }
-        if ($this->pending !== null) {
-            $this->draw($this->pending);
-        }
-        if ($this->shown !== null) {
-            $this->cues[] = $this->shown->endingAt($this->shown->startMs + $this->shownFor);
-            $this->shown = null;
-        }
-
-        return $this->cues;
     }
 
     /**
@@ -302,6 +333,12 @@ final class DvbSubReader
                 $pages = [$page, $page];
             }
             if ($pages !== null && $page !== $pages[0] && $page !== $pages[1]) {
+                continue;
+            }
+            if ($this->collectingTables) {
+                if ($type === self::COLOR_TABLE) {
+                    $this->colorTable($body);
+                }
                 continue;
             }
             match ($type) {
@@ -429,7 +466,12 @@ final class DvbSubReader
             }
             $color = self::gray($y, $cr, $cb, $y === 0 ? 0 : 255 - $t);
             foreach ([2 => 0x80, 4 => 0x40, 8 => 0x20] as $depth => $bit) {
-                if (($flags & $bit) !== 0 && $entry < (1 << $depth)) {
+                if (($flags & $bit) === 0 || $entry >= (1 << $depth)) {
+                    continue;
+                }
+                if ($this->collectingTables) {
+                    $this->firstTables[$id][$depth][$entry] ??= $color;
+                } else {
                     $this->tables[$id][$depth][$entry] = $color;
                 }
             }
@@ -485,26 +527,33 @@ final class DvbSubReader
 
     /**
      * Draws the page at `$time`: the cue shown until then ends, and the regions the page shows,
-     * when any pixel of them shows, start the next cue.
+     * when any pixel of them shows, start the next cue. The same picture drawn again, or the same
+     * pixel codes in other colors, continues the cue shown, as long as its time out has not passed,
+     * and gives it the time out of this display set.
      */
     private function draw(int $time): void
     {
         $this->pending = null;
         $parts = [];
+        $codes = '';
         foreach ($this->page as [$id, $x, $y]) {
             $region = $this->regions[$id] ?? null;
             if ($region === null || $x + $region['width'] > $this->frame[0] || $y + $region['height'] > $this->frame[1]) {
                 continue;
             }
-            $palette = ($this->tables[$region['table']][$region['depth']] ?? []) + self::defaultTable($region['depth']);
+            $palette = ($this->tables[$region['table']][$region['depth']] ?? $this->firstTables[$region['table']][$region['depth']] ?? [])
+                + self::defaultTable($region['depth']);
             [$all, $grayMap, $opaqueMap] = PictureCanvas::maps($palette);
             $parts[] = [$x, $y, $region['width'], $region['height'], strtr($region['pixels'], $all, $grayMap), strtr($region['pixels'], $all, $opaqueMap)];
+            $codes .= pack('NNNN', $x, $y, $region['width'], $region['height']) . md5($region['pixels'], true);
         }
         $cue = PictureCanvas::cue($time, $time + 1, $parts);
+        $showsFor = $this->timeout > 0 ? $this->timeout * 1000 : self::LONGEST_OPEN_CUE_MS;
         if ($this->shown !== null) {
             $end = min($time, $this->shown->startMs + $this->shownFor);
-            if ($cue !== null && $this->shown->samePicture($cue) && $end === $time) {
-                // The same picture drawn again continues the cue.
+            if ($cue !== null && $end === $time && ($codes === $this->shownCodes || $this->shown->samePicture($cue))) {
+                $this->shownFor = $time - $this->shown->startMs + $showsFor;
+
                 return;
             }
             $this->cues[] = $this->shown->endingAt(max($end, $this->shown->startMs + 1));
@@ -519,7 +568,8 @@ final class DvbSubReader
             $cue = $cue->shownBetween($previous->startMs, $time + 1);
         }
         $this->shown = $cue;
-        $this->shownFor = $this->timeout > 0 ? $this->timeout * 1000 : self::LONGEST_OPEN_CUE_MS;
+        $this->shownCodes = $codes;
+        $this->shownFor = $showsFor;
     }
 
     /**
