@@ -182,6 +182,30 @@ final class TaskJobActionResolverTest extends TestCase
     }
 
     /**
+     * A finished Move Episodes into Season Folders run offers Undo while its move list lasts, as a
+     * move, and says a folder the run made is removed once it is empty.
+     */
+    public function testAnUndoOfAMoveIntoSeasonFoldersIsAMove(): void
+    {
+        $history = self::createStub(TaskFileHistoryRepository::class);
+        $history->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
+        $logs = self::createStub(TaskLogRepository::class);
+        $logs->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
+        $results = self::createStub(TaskResultRepository::class);
+        $results->method('groupListLengths')->willReturn(Result::successWithArray([1 => 3, 2 => 1]));
+        $jobs = array_map(static fn(array $row): TaskJob => self::assertSucceeded(TaskJob::fromRow($row)), [
+            ['id' => 1, 'task_key' => TaskKeys::of(\App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders::class), 'status' => 'completed', 'result_changed' => 3],
+            ['id' => 2, 'task_key' => TaskKeys::of(\App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleFiles::class), 'status' => 'completed', 'result_changed' => 1],
+        ]);
+
+        $actions = $this->resolver($history, $logs, results: $results, registry: new TaskRegistry())->forJobs($jobs);
+
+        self::assertSame([3, 1], [$actions->undoRenameCount(1), $actions->undoRenameCount(2)]);
+        self::assertSame([true, false], [$actions->undoMoves(1), $actions->undoMoves(2)]);
+        self::assertSame('A folder the run made is removed once it is empty, and every other folder stays.', $actions->undoRenameDetail(1));
+    }
+
+    /**
      * Undo of a Rename from Template run that renamed title folders too says the folders keep
      * their new names, counted from the folders the run moved, because Undo gives the files their
      * names back inside the renamed folders. A run with the option on that moved no folder says

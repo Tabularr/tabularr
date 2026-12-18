@@ -40,6 +40,9 @@ use App\Web\Models\TaskJobActions;
  */
 final class TaskJobActionResolver
 {
+    /** What the Undo of a run that moved files into folders does beside the moves. */
+    private const string MADE_FOLDERS_DETAIL = 'A folder the run made is removed once it is empty, and every other folder stays.';
+
     public function __construct(
         private readonly TaskFileHistoryRepository $taskFileHistoryRepository,
         private readonly TaskLogRepository         $taskLogRepository,
@@ -65,6 +68,7 @@ final class TaskJobActionResolver
         $titleFolderRuns = [];
         $finishedLocks = [];
         $withDeferred = [];
+        $undoMoves = [];
         // Which body a job's monitor opens with is answered from the task's declaration
         // first. See TaskJobActions::monitorMode(). A user task works file by file whether
         // or not it has written its first row. It is read from the in-memory registry, so
@@ -85,6 +89,10 @@ final class TaskJobActionResolver
                 if ($this->renamedFiles($job)) {
                     $finishedRenames[] = $job->id;
                     $renameDetails[$job->id] = $this->undoDetail($job);
+                    if (in_array($this->taskRegistry->get($job->taskKey)?->getClassName(), RenameMoveList::MOVING_TASK_CLASSES, true)) {
+                        $undoMoves[$job->id] = true;
+                        $renameDetails[$job->id] = self::MADE_FOLDERS_DETAIL;
+                    }
                     if ($this->taskRegistry->get($job->taskKey)?->getClassName() === RenameFromTemplate::class
                         && Cast::toBool($job->options[RenameFromTemplate::OPTION_RENAME_TITLE_FOLDERS] ?? false)) {
                         $titleFolderRuns[$job->id] = true;
@@ -167,6 +175,7 @@ final class TaskJobActionResolver
             $renameDetails,
             $lockUndos,
             $detailedWaits,
+            $undoMoves,
         );
     }
 

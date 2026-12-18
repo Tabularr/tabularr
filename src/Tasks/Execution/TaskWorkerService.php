@@ -469,7 +469,7 @@ class TaskWorkerService
         $taskLabel = $definition->getLabel();
         // A run that waited and looks again started once, and the Events page says so once.
         if (!$this->runWait->resumed()) {
-            $this->runEvents->started($job->id, $job->origin, $definition, count($jobTargetPaths));
+            $this->runEvents->started($job->id, $job->origin, $definition, array_values($jobTargetPaths));
         }
 
         $options = $definition->getDefaultOptions();

@@ -129,7 +129,7 @@ final class RunOriginSurfacesTest extends TestCase
         $events->method('record')->willReturnCallback(static function (EventType $type) use (&$recorded): void {
             $recorded = $type === EventType::TaskStarted;
         });
-        new TaskRunEventRecorder($events, self::createStub(TaskEndNotifier::class))->started($job->id, $job->origin, self::definition(), 1);
+        new TaskRunEventRecorder($events, self::createStub(TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class))->started($job->id, $job->origin, self::definition(), ['/gone/target']);
 
         return $recorded;
     }
@@ -142,7 +142,7 @@ final class RunOriginSurfacesTest extends TestCase
         $events->expects($this->once())->method('record')->willReturnCallback(static function (EventType $type, string $message) use (&$sentence): void {
             $sentence = $message;
         });
-        new TaskRunEventRecorder($events, self::createStub(TaskEndNotifier::class))
+        new TaskRunEventRecorder($events, self::createStub(TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class))
             ->finished($job->id, $job->origin, self::definition(), 'completed', 'Done.', new SystemTaskOutcome('Done.'));
 
         return $sentence;

@@ -169,7 +169,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         $hydrator = self::createStub(ConfigSettingsHydrator::class);
         $hydrator->method('hydrate')->willReturn(Result::success());
         $this->router = new ProcessLogRouter();
-        $events = new TaskRunEventRecorder(self::createStub(EventRecorder::class), self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class));
+        $events = new TaskRunEventRecorder(self::createStub(EventRecorder::class), self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class));
         $eventFlusher = self::createStub(EventFlusher::class);
         $eventFlusher->method('flush')->willReturnCallback(function (): void {
             $this->savedWhileLoggingToFile[] = $this->runOptions?->logsToFile() ?? false;
