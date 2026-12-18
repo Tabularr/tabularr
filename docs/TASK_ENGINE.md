@@ -208,9 +208,12 @@ closing sentence under its name.
 
 A batch run whose task takes the files the search finds works a page of whole titles at a time and
 holds no list of the whole run, so its memory does not grow with its scope.
-`BatchProcessor::runsByPage()` decides it: the processor provides none of its own files and finds
-no sources that moved, and the run's batches hold one file, a title, or a season. Every other run, and every run in batches of a folder or of every file, holds its whole list
-as before.
+`BatchProcessor::runsByPage()` decides it: the processor finds no sources that moved and settles
+no library files of its own, and the run's batches hold one file, a title, or a season. Every other
+run, and every run in batches of a folder or of every file, holds its whole list as before. A task
+that settles its own library files, through `SettlesLibraryFilesInterface`, as List Library File
+History and Add Titles Back to Media Manager do, already holds every file it hands over with its
+library record, so a working table would hold them a second time, save no memory, and take longer.
 
 Such a run keeps its files in `RunList`, temporary tables on the worker's own connection, which
 SQLite writes to a file of its own under the system's temporary folder and frees with the
@@ -218,7 +221,9 @@ connection, however the worker ends. It works in three passes, with the same fil
 order, rows, counts, and requests to other apps as a run with the whole list, which
 `BatchRunResultsTest` compares case by case:
 
-- The search. `BatchFileDiscoverer::listInto()` walks the run's scope with the walk's own rules and
+- The search. A processor that provides its own files, through `ProvidesOwnFilesInterface`, gives
+  them as before, and the run lists them as given, in the processor's order, with no step taken over
+  them, as `discover()` hands them over. Any other run's `BatchFileDiscoverer::listInto()` walks the run's scope with the walk's own rules and
   spellings and hands each accepted file to the working table as it meets it, and a database read
   reads the library on a read-only connection of its own (`LibraryListingReader`) one row at a
   time. A named folder inside another named folder is walked once, as its own root. The table
