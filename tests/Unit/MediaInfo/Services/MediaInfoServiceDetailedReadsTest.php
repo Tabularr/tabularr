@@ -511,6 +511,7 @@ final class MediaInfoServiceDetailedReadsTest extends TestCase
             new PathAnswerWait($probe ?? new InProcessPathAnswerProbe(), self::createStub(LoggerInterface::class)),
             new FixedHeldFileProbe(),
             new \Tests\Support\Realtime\RecordingMercurePublisher(),
+            \Tests\Support\MediaInfo\StatisticsWriterReaders::off(self::createStub(\App\Core\Process\CommandRunner::class)),
         );
     }
 
