@@ -211,9 +211,12 @@ closing sentence under its name.
 
 A batch run whose task takes the files the search finds works a page of whole titles at a time and
 holds no list of the whole run, so its memory does not grow with its scope.
-`BatchProcessor::runsByPage()` decides it: the processor finds no sources that moved, and the run's
-batches hold one file, a title, or a season. Every other run, and every run in batches of a folder or of every file, holds its whole list
-as before.
+`BatchProcessor::runsByPage()` decides it: the processor finds no sources that moved and settles
+no library files of its own, and the run's batches hold one file, a title, or a season. Every other
+run, and every run in batches of a folder or of every file, holds its whole list as before. A task
+that settles its own library files, through `SettlesLibraryFilesInterface`, as List Library File
+History and Add Titles Back to Media Manager do, already holds every file it hands over with its
+library record, so a working table would hold them a second time, save no memory, and take longer.
 
 Such a run keeps its files in `RunList`, temporary tables on the worker's own connection, which
 SQLite writes to a file of its own under the system's temporary folder and frees with the
