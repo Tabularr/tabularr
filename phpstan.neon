@@ -455,6 +455,10 @@ services:
                 # ConnectionReaches builds the real ConnectionReach over a stubbed connection
                 # monitor, so a task test words the outage sentence with the dates it ships with.
                 - Tests\Support\Connections\ConnectionReaches
+                # StatisticsWriterReaders builds the real StatisticsWriterReader over an ffprobe no
+                # machine has, so a MediaInfo test reads no statistics tags and the service asks the
+                # reader it ships with.
+                - Tests\Support\MediaInfo\StatisticsWriterReaders
                 # A task test reaches its mocked Servarr processors through the adapter's real
                 # port services and the real routing, so the task asks the same registries it
                 # asks in production.

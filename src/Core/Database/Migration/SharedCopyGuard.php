@@ -28,7 +28,8 @@ use App\Core\Utils\PathNormalizer;
  * and code from any other git checkout opens the copy at its own schema, brings an older copy up
  * only when every one of its steps is develop's, and never opens a copy newer than its code. Such
  * a start never syncs its own data root's config.json into the copy either, which
- * {@see SharedCopyHold} tells the sync. A data root and a database folder without the marker,
+ * {@see SharedCopyHold} tells the sync, and on a data root with no marker of its own it refuses a
+ * person's save of the connections or the libraries. A data root and a database folder without the marker,
  * which are every install's, are never held, and neither is a program folder that is not a git
  * checkout, such as an installed app's that shares a root.
  */

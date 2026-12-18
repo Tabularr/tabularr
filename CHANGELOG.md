@@ -437,6 +437,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Filters and Libraries boxes of the media toolbar take a faint wash while they narrow
+  the table.** Beside their highlight edge, they take a faint wash of the same color, the amount
+  the top bar gives the current page, so a box that narrows the table reads as on. Styles and
+  Columns look as before.
 - **UI — The Bitrate column of the Video group shows the bitrate Find Low Bitrate for
   Resolution compares.** Where MediaInfo's own figure for a video is not the stream's, such as the
   encoder's target of a short clip or the statistics tags a file kept from the file it was made
@@ -782,6 +786,12 @@ All notable changes to this project are documented here. The format follows
   update, and on a Linux or macOS system set to a Chinese or Japanese legacy character set, a file
   name made for it could break the quoting of one command Tabularr runs. The hub that updates open
   pages is Mercure 1.1.9.
+- **Tasks — An Accept Staged Output run that could not install says why on the Tasks page.** The
+  run's row said only "Could not install the staged output", and the reason was only in View Log.
+  The row now says why, such as "A file took a name the output goes to after the output was
+  staged.", as it already did for an original that changed after its output was staged, and the
+  file's details in the run name the file, as in "A file took the name Show - S01E01.en.ass after
+  the output was staged."
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could
@@ -808,6 +818,21 @@ All notable changes to this project are documented here. The format follows
   keeps that file's statistics tags, so MediaInfo gives each of its tracks the old file's bitrate.
   The task now takes those track bitrates as unknown and uses the file's overall bitrate, so a
   1.98 Mbps stream with 128 kbps AAC reads 2.12 Mbps where it read 1.67.
+- **Tasks — Find Low Bitrate for Resolution and the Bitrate column read an MKV whose statistics
+  tags mkvpropedit refreshed by its own bitrate.** Rebuild Track Size Metadata with Rebuild File
+  Container off refreshes an MKV's statistics tags with mkvpropedit, which keeps the name of the
+  program that wrote the file, so an MKV that FFmpeg, HandBrake, Tdarr, or Unmanic wrote was still
+  taken as one that kept another file's tags, and its audio counted as video: a 5.57 Mbps stream
+  with a TrueHD track read 9.44 Mbps and was left off the list. Tabularr now reads with ffprobe which
+  program wrote the tags, when it reads a file's MediaInfo, and trusts the tags mkvpropedit or the
+  file's own program wrote. A file already in a library gets the same read in the background after
+  the update, a few files at a time and never while a library scan runs.
+- **UI — A season's or title's row in the task monitor keeps its library and its season whole.** A
+  long series name was cut at the end of the row, so two seasons of one series in two libraries
+  both read "… in Anime Shows Dual:…". The row now shortens the series name and always shows the
+  library and the season, with the whole name in its tooltip as before. A task that finds mixed
+  seasons, such as Find Mixed Release Groups, also dropped the library from those two rows, so they
+  read alike, and now names it.
 - **Tasks — A task leaves an original alone while another task's new file made from it waits in
   Staged Files.** A second task could change the original, which left the waiting file with nothing
   to replace, and a rerun of the first task from Choose New Tracks or another adjustment then put a

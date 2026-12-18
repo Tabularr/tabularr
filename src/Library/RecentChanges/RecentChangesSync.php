@@ -283,7 +283,7 @@ class RecentChangesSync
         );
         if ($read->changes > 0) {
             $this->logger->verbose(sprintf(
-                'A scan read %s of %s%s: %s to read in the scan, and %s that need a scan of their own.',
+                'A scan read %s of %s%s: %s to read in the scan, and %s that Tabularr does not hold.',
                 CountFormatter::withNoun($read->changes, 'recent change', 'recent changes'),
                 LogText::name($connection->name),
                 $upToPresent ? ' up to the present' : ', a part of them',
