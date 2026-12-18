@@ -61,7 +61,9 @@ final class TesseractReaderTest extends TestCase
         $cues = array_map(static fn(int $i): PictureCue => new PictureCue($i * 1000, $i * 1000 + 900, 600, 80, str_repeat("\x80", 600 * 80)), range(0, 149));
         $temp = $this->createTemporaryDirectory('tesseract-full');
         $ran = false;
-        $reader = $this->reader([], $temp, static fn(): float => 5.0 * 1024 * 1024, $ran);
+        $reader = $this->reader([], $temp, static fn(): float => 5.0 * 1024 * 1024, static function () use (&$ran): void {
+            $ran = true;
+        });
 
         $read = $reader->read($cues, 'eng', '/models', '/media/Movie (2020)/Movie (2020).mkv');
 
@@ -109,7 +111,7 @@ final class TesseractReaderTest extends TestCase
             self::assertDirectoryDoesNotExist($path);
         });
 
-        $read = $this->reader(['One'], null, null, $ignored, $temps)->read([self::cue(0)], 'eng', '/models', '/media/Movie.mkv');
+        $read = $this->reader(['One'], null, null, null, $temps)->read([self::cue(0)], 'eng', '/models', '/media/Movie.mkv');
 
         self::assertTrue($read->isSuccess(), $read->getMessage());
         self::assertSame('/media/Movie.mkv', $recorded[1] ?? null);
@@ -122,20 +124,22 @@ final class TesseractReaderTest extends TestCase
      *
      * @param list<string> $texts
      * @param null|callable(string): float $freeSpace The temp disk's free bytes, plenty when null.
+     * @param null|\Closure(): void $onRun Called each time Tesseract runs, so a test sees whether it ran.
      */
-    private function reader(array $texts, ?string $temp = null, ?callable $freeSpace = null, ?bool &$ran = null, ?OutputTempPathProvider $temps = null): TesseractReader
+    private function reader(array $texts, ?string $temp = null, ?callable $freeSpace = null, ?\Closure $onRun = null, ?OutputTempPathProvider $temps = null): TesseractReader
     {
-        $ran = false;
-        $runner = new class ($texts, $ran) extends CommandRunner {
+        $runner = new class ($texts, $onRun) extends CommandRunner {
             private string $answer = '';
 
             /** @param list<string> $texts */
-            public function __construct(private readonly array $texts, private bool &$ran) {}
+            public function __construct(private readonly array $texts, private readonly ?\Closure $onRun) {}
 
             #[Override]
             public function run(CommandLine $command, ?array $environment = null, bool $logDebug = true, ?int $timeoutSeconds = null, int $maxOutputBytes = 0): Result
             {
-                $this->ran = true;
+                if ($this->onRun !== null) {
+                    ($this->onRun)();
+                }
                 $argv = $command->argv();
                 $separator = "\f";
                 foreach ($argv as $index => $argument) {

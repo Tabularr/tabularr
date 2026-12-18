@@ -249,6 +249,7 @@ final class TrashLocationsTest extends TestCase
         $configured = $this->locations($library, $library, FixedDirectoryWriteAccess::refusing([$library => $reason]))->rootFor($library . '/a.mkv');
         $own = $this->locations('', $library, FixedDirectoryWriteAccess::refusing([$library => $reason]))->rootFor($library . '/a.mkv');
 
+        self::assertTrue($configured->isFailure() && $own->isFailure());
         self::assertSame('The trash folder cannot be written: ' . $library . ': ' . $reason . '. Nothing can be moved to the trash until that is fixed. ' . $advice, $configured->getMessage());
         self::assertStringEndsWith(' cannot be written: ' . $reason . '. ' . $advice, $own->getMessage());
     }

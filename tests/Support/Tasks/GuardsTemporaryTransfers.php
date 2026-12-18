@@ -82,7 +82,7 @@ trait GuardsTemporaryTransfers
             static function (array $sources, string $destination, string $what) use ($root, $engine): Result {
                 self::assertTrue(PathNormalizer::isAncestorOrEqualOnDisk($root, $destination), $destination);
 
-                return $engine->roomToCopyAll($sources, $destination, $what);
+                return $engine->roomToCopyAll(array_values(array_filter($sources, is_string(...))), $destination, $what);
             },
         );
         foreach (['roomToMove'] as $method) {

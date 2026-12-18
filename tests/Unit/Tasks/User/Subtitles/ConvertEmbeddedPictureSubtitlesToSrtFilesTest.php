@@ -62,7 +62,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
     /** How many times the run extracted tracks. */
     private int $extractions = 0;
 
-    /** What the extraction answers, a success when null. */
+    /** @var Result<null>|null What the extraction answers, a success when null. */
     private ?Result $extraction = null;
 
     /** The logger of the task's result handler, which a test reads. */
@@ -261,7 +261,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $result->log(new ResultHandler($this->logs));
         $lines = array_values(array_filter(self::loggedLines($this->logs), static fn(string $line): bool => str_contains($line, 'Could not extract')));
         self::assertCount(1, $lines);
-        self::assertStringContainsString('598 KB free', $lines[0]);
+        self::assertStringContainsString('598 KB free', (string) array_first($lines));
     }
 
     public function testADryRunReadsNothing(): void
@@ -279,7 +279,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $lines = [];
         foreach ($logger->entries as $entry) {
             foreach (is_array($entry['message']) ? $entry['message'] : [$entry['message']] as $line) {
-                $lines[] = (string) $line;
+                $lines[] = is_scalar($line) ? (string) $line : '';
             }
         }
 

@@ -456,7 +456,9 @@ final class CheckSubtitleLanguagesTest extends TestCase
     {
         $files = [];
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS)) as $file) {
-            $files[] = (string) $file;
+            if ($file instanceof \SplFileInfo) {
+                $files[] = $file->getPathname();
+            }
         }
 
         return $files;

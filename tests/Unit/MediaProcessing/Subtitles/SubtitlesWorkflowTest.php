@@ -1731,12 +1731,6 @@ hello
     }
 
     /**
-     * A workflow whose ASS analysis finds every track as $styling, styled by default, or whose
-     * parser reads no script at all when $parsed is a failure.
-     *
-     * @param Result<array<string, mixed>>|null $parsed
-     */
-    /**
      * A workflow whose trash disk has room for the first `$roomyChecks` free space questions and
      * 10 bytes free after them, as a disk that another program fills while the run goes on.
      */
@@ -1841,6 +1835,12 @@ hello
         self::assertNotContains('cleaned_subtitle', array_column($recorded, 'role'));
     }
 
+    /**
+     * A workflow whose ASS analysis finds every track as $styling, styled by default, or whose
+     * parser reads no script at all when $parsed is a failure.
+     *
+     * @param Result<array<string, mixed>>|null $parsed
+     */
     private function workflowRefusingStyledAss(AssStyling $styling = AssStyling::NonDefaultStyles, ?Result $parsed = null): SubtitlesWorkflow
     {
         $helper = self::createStub(SubtitleHelper::class);
