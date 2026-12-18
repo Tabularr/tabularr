@@ -702,7 +702,7 @@ final class ConnectionRepositoryTest extends TestCase
         foreach ([1, 2] as $pass) {
             $result = $repository->syncFromConfig([$connection]);
             self::assertTrue($result->isSuccess());
-            self::assertSame(['synced_count' => 1, 'missing' => [], 'retyped_keys' => []], $result->getValue());
+            self::assertSame(['synced_count' => 1, 'kept' => [], 'retyped_keys' => []], $result->getValue());
             $rows = $repository->listConnections();
             self::assertTrue($rows->isSuccess());
             self::assertSame([[

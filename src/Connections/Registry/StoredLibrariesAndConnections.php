@@ -49,10 +49,13 @@ final class StoredLibrariesAndConnections
     // StoredLibrariesAndConnectionsPlanTest reads to check their query plans.
     private const string ANY_ROW_SQL = 'SELECT EXISTS (SELECT 1 FROM libraries) OR EXISTS (SELECT 1 FROM connections) AS any_row';
 
-    private const string CONNECTIONS_SQL = 'SELECT config_key, name, type, enabled, address, port, ssl, base_url, api_key, web_url, settings_json
+    // A row under a retired `key@type` ID is a connection an earlier version stopped using, which
+    // the first start after an update brings back under a free ID, so until then it is not in use,
+    // see ConnectionRepository::bringBackHidden().
+    private const string CONNECTIONS_SQL = "SELECT config_key, name, type, enabled, address, port, ssl, base_url, api_key, web_url, settings_json
         FROM connections
-       WHERE deleted_at IS NULL
-       ORDER BY position, id';
+       WHERE deleted_at IS NULL AND instr(config_key, '" . ConnectionRepository::RETIRED_KEY_SEPARATOR . "') = 0
+       ORDER BY position, id";
 
     private const string LIBRARIES_SQL = 'SELECT id, config_key, name, description, kind, settings_json
         FROM libraries

@@ -235,6 +235,26 @@ final class LibrariesAndConnectionsStartTest extends TestCase
         self::assertSame(['plex', 'radarr'], $this->sortedKeys($this->readJson($this->copyPath())['connections'] ?? null));
     }
 
+    /**
+     * A connection an earlier version kept in use under a retired `key@type` ID is no connection in
+     * use until the start brings it back, so the import of config.json does not save it again as a
+     * new connection that is turned on, and it comes back once, turned off.
+     */
+    public function testAnUpdateBringsBackAConnectionUnderARetiredIdOnce(): void
+    {
+        $this->writeConfig(4, $this->libraries(['Movies']), $this->connections());
+        $this->open();
+        self::assertTrue($this->db()->exec("INSERT INTO connections (config_key, name, type, enabled, address, port, api_key, deleted_at, properties_json) VALUES ('emby@jellyfin', 'Emby', 'jellyfin', 1, '127.0.0.1', 9, 'k', NULL, '{}')"), $this->db()->lastErrorMsg());
+
+        $started = $this->start()->run();
+
+        self::assertTrue($started->isSuccess(), $started->getMessage());
+        self::assertSame(['emby-jellyfin:Emby:0', 'plex:Plex:1', 'radarr:Radarr:1'], $this->column("SELECT config_key || ':' || name || ':' || enabled FROM connections WHERE deleted_at IS NULL ORDER BY config_key"));
+        self::assertSame(3, $this->db()->querySingle('SELECT COUNT(*) FROM connections'));
+        self::assertNotNull($this->logger);
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Error));
+    }
+
     /** Once the database is the one store, a hand edit of config.json or of the copy changes nothing. */
     public function testAHandEditOfConfigJsonOrOfTheCopyChangesNothing(): void
     {
