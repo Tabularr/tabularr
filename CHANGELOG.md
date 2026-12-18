@@ -494,7 +494,11 @@ All notable changes to this project are documented here. The format follows
   config.json had changed. Held Libraries on the Settings → Status page and the list of connections
   missing from config.json on the Settings → Connections page are gone, because a library or a
   connection now leaves only when you remove it. A restore brings back the libraries and the
-  connections of the backup, and each connection keeps the changes you allow it today.
+  connections of the backup, and each connection keeps the changes you allow it today. A connection
+  an earlier version stopped using without showing it, because it left config.json or its
+  connection ID was given to a connection of another service, comes back turned off and with its
+  data, so the Settings → Connections page lists it and Delete Connection removes it, and the
+  Events page names it.
 - **UI — A preset or rule you add from Templates takes each later fix of its template while you leave
   it as it is.** A column, filter, or style preset added from the Templates tab, each starter preset,
   an Edit Tracks preset added from its Templates, and an Auto Tagging rule added from Starter Rules or
@@ -519,11 +523,14 @@ All notable changes to this project are documented here. The format follows
 - **UI — A value Tabularr is working out again shows faded, and a filter leaves its file
   out.** After an update that changes how Tabularr works out a file's length, frame count, overall
   bitrate, video bitrate, a track's start, length, or Language Normalized, or an audio track's
-  ReplayGain, Tabularr works the value out again for every file in the background, newest files
+  ReplayGain or Bit Rate Mode, Tabularr works the value out again for every file in the background, newest files
   first and never while a library scan runs, without reading the files again. Until then the table
   shows the stored value faded with a tooltip and sorts it after every other value, and a filter, an
   Auto Tagging rule, and a Folder view count leave the file out of the rule and of its opposite, with
-  a line under the path bar that says how many files wait. A task works the value out on the spot.
+  a line under the path bar that says how many files wait, and an Auto Tagging rule's preview says
+  how many of its unknown titles wait. A task works the value out on the spot. An Opus track's Bit
+  Rate Mode comes from its encoder options, and the fields that a read by a version older than
+  0.1.0-beta kept under Misc, such as Bit Rate Maximum and Buffer Size, move to their own columns.
   On a library of 134,000 files the update spends about half a second on these values, where it
   spent about 1.6 seconds.
 - **Tasks — Find Low Bitrate for Resolution puts off a file whose bitrate waits for Tabularr to read
