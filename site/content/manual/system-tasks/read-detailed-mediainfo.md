@@ -91,5 +91,5 @@ The others were left as they were. /media/share stopped answering for 2 minutes,
 ```
 
 ```text title="Closing line of a run a library scan interrupted"
-Paused for a library scan after 412 of 3,125 files: 412 read, 0 failed, and 0 left as they are. The next run goes on after the scan.
+Paused for a library scan. The next run goes on after the scan. 412 files read.
 ```
