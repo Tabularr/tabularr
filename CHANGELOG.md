@@ -1005,6 +1005,9 @@ All notable changes to this project are documented here. The format follows
   staged.", as it already did for an original that changed after its output was staged, and the
   file's details in the run name the file, as in "A file took the name Show - S01E01.en.ass after
   the output was staged."
+- **Tasks — A task that changes files reads the library's records of a few thousand files at a
+  time.** It read the records of every file in its folders before its first file, up to 100,000
+  files, and now reads those of each few thousand files it works on as it reaches them.
 - **Tasks — The Find tasks and most other tasks no longer run out of memory on a library of
   millions of files.** A task held every file of its run in memory from the start, so Find Mixed
   Release Groups passed the task worker's memory limit at about 1.6 million files and Find Low
