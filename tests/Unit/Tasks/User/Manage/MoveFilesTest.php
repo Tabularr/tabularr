@@ -1013,6 +1013,23 @@ final class MoveFilesTest extends TestCase
         self::assertDirectoryDoesNotExist($destDir);
     }
 
+    /**
+     * A move to another drive is a copy, so it asks the destination's disk for the room of the
+     * video first, as every output asks, and a disk one byte short keeps the video where it is.
+     */
+    public function testAMoveToAnotherDriveWithoutRoomKeepsTheVideo(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+
+        $result = $this->task(transfer: FileTransferFactory::crossDeviceWithFreeSpace((float) (filesize($src) - 1)))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('a.mkv needs, so it was not written.', (string) $result->getCause()?->getMessage());
+        self::assertSame(['content', false], [file_get_contents($src), file_exists($dest . '/a.mkv')]);
+    }
+
     /** A cross-device move preserves bytes and modification time before removing the source. */
     public function testCrossDeviceMovePreservesTheFile(): void
     {

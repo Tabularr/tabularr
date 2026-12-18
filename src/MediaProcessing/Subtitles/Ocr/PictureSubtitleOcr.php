@@ -39,16 +39,18 @@ class PictureSubtitleOcr
      * cues it read no text in, which are left out.
      *
      * @param null|callable(int, int): void $onRead Cues read so far, and the cues of the file.
+     * @param null|string $video The video the track was copied out of, which a refusal of the room
+     *     for the pictures names, or the file itself when null.
      * @return Result<array{cues: list<array{0: int, 1: int, 2: string}>, unread: int}>
      */
-    public function read(string $path, OcrModel $model, ?callable $onRead = null): Result
+    public function read(string $path, OcrModel $model, ?callable $onRead = null, ?string $video = null): Result
     {
         $cues = $this->cues($path);
         if ($cues instanceof Result) {
             return $cues;
         }
         $total = count($cues);
-        $read = $this->tesseract->read($cues, $model->code, OcrModels::directory(), $onRead === null ? null : static function (int $done) use ($onRead, $total): void {
+        $read = $this->tesseract->read($cues, $model->code, OcrModels::directory(), $video ?? $path, $onRead === null ? null : static function (int $done) use ($onRead, $total): void {
             $onRead($done, $total);
         })->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
@@ -88,10 +90,11 @@ class PictureSubtitleOcr
      * so the text comes out in the language of the picture whichever of the models it is.
      *
      * @param non-empty-list<OcrModel> $models
+     * @param null|string $video The video the track was copied out of, as {@see read()} takes it.
      * @return Result<array{text: string, cues: int, texts: list<string>}> The text of every cue
      *     read, one cue a line, how many cues were read, and each cue's text.
      */
-    public function sample(string $path, array $models, int $count): Result
+    public function sample(string $path, array $models, int $count, ?string $video = null): Result
     {
         $cues = $this->cues($path);
         if ($cues instanceof Result) {
@@ -99,7 +102,7 @@ class PictureSubtitleOcr
         }
         $chosen = self::spread($cues, $count);
         $languages = implode('+', array_map(static fn(OcrModel $model): string => $model->code, $models));
-        $read = $this->tesseract->read($chosen, $languages, OcrModels::directory())->log($this->resultHandler, __METHOD__);
+        $read = $this->tesseract->read($chosen, $languages, OcrModels::directory(), $video ?? $path)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return $read;
         }

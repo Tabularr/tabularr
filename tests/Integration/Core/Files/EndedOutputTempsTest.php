@@ -92,6 +92,31 @@ final class EndedOutputTempsTest extends TestCase
         self::assertDirectoryExists($this->root . '/Movie (2020)');
     }
 
+    /**
+     * A stopped OCR run left its folder of cue pictures, 100 pictures and 14 MB on guest 1499, until
+     * Clean Up Tabularr Data. The folder is recorded while Tesseract reads, so the stop deletes it
+     * with its pictures at once, while a recorded folder of any other name keeps what it holds.
+     */
+    public function testAStoppedReadsFolderOfCuePicturesGoesWithItsPictures(): void
+    {
+        $folder = $this->root . '/scratch-4f2a0b1c2d3e/ocr-0a1b2c3d4e5f';
+        mkdir($folder, 0777, true);
+        $this->file($folder . '/000.pgm');
+        $this->file($folder . '/001.pgm');
+        $this->file($folder . '/cues.txt');
+        $this->record($folder, self::DEAD_PID);
+        $other = $this->root . '/scratch-4f2a0b1c2d3e/notes';
+        mkdir($other);
+        $kept = $this->file($other . '/a.txt');
+        $this->record($other, self::DEAD_PID);
+
+        self::assertSame(1, $this->ended()->removeOutputsOf(self::DEAD_PID));
+
+        self::assertDirectoryDoesNotExist($folder);
+        self::assertFileExists($kept);
+        self::assertSame([$other => self::DEAD_PID], self::assertSucceeded($this->registry->recordedBy(self::DEAD_PID)));
+    }
+
     /** Another process's output is that process's work, and a live process's work stays. */
     public function testOnlyTheNamedProcessesOutputsGoAndALiveProcessKeepsItsOwn(): void
     {

@@ -84,6 +84,7 @@ final readonly class PictureCue
      */
     public function pgm(int $margin = 20): string
     {
+        // pgmBytes() counts the bytes this writes, so a change here changes it too.
         $gray = $this->gray();
         $width = $this->width + 2 * $margin;
         $blank = str_repeat("\0", $width * $margin);
@@ -94,5 +95,14 @@ final readonly class PictureCue
         }
 
         return 'P5' . "\n" . $width . ' ' . ($this->height + 2 * $margin) . "\n255\n" . $blank . $rows . $blank;
+    }
+
+    /** The size of the file {@see pgm()} writes with the same margin, without drawing it. */
+    public function pgmBytes(int $margin = 20): int
+    {
+        $width = $this->width + 2 * $margin;
+        $height = $this->height + 2 * $margin;
+
+        return strlen('P5' . "\n" . $width . ' ' . $height . "\n255\n") + $width * $height;
     }
 }

@@ -35,6 +35,7 @@ use App\Tools\Provisioning\OcrModelSet;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\OutputTempPaths;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Tasks\LiveFileQueryFactory;
@@ -60,6 +61,12 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
 
     /** How many times the run extracted tracks. */
     private int $extractions = 0;
+
+    /** What the extraction answers, a success when null. */
+    private ?Result $extraction = null;
+
+    /** The logger of the task's result handler, which a test reads. */
+    private ?SpyLogger $logs = null;
 
     /** @var list<bool> Whether each read of another container's tracks kept its DVB tracks. */
     private array $withDvb = [];
@@ -234,6 +241,29 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertSame('The video has no picture subtitle track', $outcome->report?->summary);
     }
 
+    /**
+     * A refused track copy logged "Could not extract the picture subtitles | cause: ..." twice, once
+     * here and once where the batch processor logs the failure the task returns, so the Events page
+     * showed it twice. The task returns it with its cause, and the one log is the batch processor's.
+     */
+    public function testARefusedTrackCopyIsLoggedOnceWhereTheFailureIsReturned(): void
+    {
+        $this->logs = new SpyLogger();
+        $this->extraction = Result::fileSystemFailure('Could not extract the picture subtitles')
+            ->withCause(Result::fileSystemFailure('The disk of /tmp has 598 KB free, less than the 1,005 KB the copy of the picture subtitles of Movie.mkv needs, so it was not written.'));
+        $path = $this->dir . '/Movie.mkv';
+        file_put_contents($path, 'video');
+
+        $result = $this->task([$this->track(3, 'eng')], false)->processItem(new TaskRunFile($path));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame([], array_values(array_filter(self::loggedLines($this->logs), static fn(string $line): bool => str_contains($line, 'Could not extract'))));
+        $result->log(new ResultHandler($this->logs));
+        $lines = array_values(array_filter(self::loggedLines($this->logs), static fn(string $line): bool => str_contains($line, 'Could not extract')));
+        self::assertCount(1, $lines);
+        self::assertStringContainsString('598 KB free', $lines[0]);
+    }
+
     public function testADryRunReadsNothing(): void
     {
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'eng')], dryRun: true);
@@ -241,6 +271,19 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertTrue($outcome->wouldChange);
         self::assertSame([], $this->reads);
         self::assertSame(['Subtitle 3 would become Movie.en.srt, read with the English model.'], self::lines($outcome));
+    }
+
+    /** @return list<string> Every line the logger was given. */
+    private static function loggedLines(SpyLogger $logger): array
+    {
+        $lines = [];
+        foreach ($logger->entries as $entry) {
+            foreach (is_array($entry['message']) ? $entry['message'] : [$entry['message']] as $line) {
+                $lines[] = (string) $line;
+            }
+        }
+
+        return $lines;
     }
 
     /** @param list<SubtitleTrack> $tracks */
@@ -272,7 +315,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $extractor->method('extract')->willReturnCallback(function (): Result {
             $this->extractions++;
 
-            return Result::success();
+            return $this->extraction ?? Result::success();
         });
         $container = self::createStub(ContainerSubtitleTracks::class);
         $container->method('read')->willReturnCallback(function (TaskRunFile $file, bool $withDvb = false) use ($tracks): Result {
@@ -294,7 +337,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         return new ConvertEmbeddedPictureSubtitlesToSrtFiles(
             $config,
             self::createStub(LoggerInterface::class),
-            new ResultHandler(FileTransferFactory::silentLogger()),
+            new ResultHandler($this->logs ?? FileTransferFactory::silentLogger()),
             $mkvMerge,
             $provider,
             $container,

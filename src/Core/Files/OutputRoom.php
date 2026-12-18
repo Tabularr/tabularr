@@ -69,6 +69,19 @@ class OutputRoom
         return 'the output of ' . LogText::path($path);
     }
 
+    /**
+     * "the copy of" a file, as the refusal names a copy a task writes elsewhere, with the number of
+     * files that go with it, such as a video's subtitles, when there are any.
+     */
+    public static function copyOf(string $path, int $alongside = 0): string
+    {
+        return 'the copy of ' . LogText::path($path) . match (true) {
+            $alongside === 1 => ' and of the file that goes with it',
+            $alongside > 1   => ' and of the ' . $alongside . ' files that go with it',
+            default          => '',
+        };
+    }
+
     /** The copy of an original that Tabularr keeps in the trash, as the refusal names it. */
     public static function trashCopyOf(string $path): string
     {

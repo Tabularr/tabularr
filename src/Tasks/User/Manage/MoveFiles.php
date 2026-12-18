@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FilesystemLink;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderListing;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -294,6 +295,16 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             $this->resultHandler->log($readOnly, __METHOD__);
 
             return Result::fileSystemFailure('Could not move the file')->withCause($readOnly);
+        }
+
+        // A move to another drive is a copy, so it asks the destination's disk for the room of the
+        // video first, as every output asks for its room. A move on one drive is a rename, and a
+        // stopped move has its copy there already.
+        if (!$stopped) {
+            $room = $this->fileTransfer->roomToMove($realPath, $newPath, OutputRoom::copyOf($realPath))->log($this->resultHandler, __METHOD__);
+            if ($room->isFailure()) {
+                return Result::fileSystemFailure('Could not move the file')->withCause($room)->withCategory(LogCategory::forClass(self::class));
+            }
         }
 
         $carried = $this->carryPlexmatch($plan, $realPath);

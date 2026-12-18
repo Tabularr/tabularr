@@ -182,7 +182,12 @@ class OutputTempPathProvider
             if (TempDirectoryNames::isMoveFinishingName(basename($path))) {
                 continue;
             }
-            if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
+            if (is_dir(WindowsLongPath::forPhp($path))) {
+                // Only a Tesseract read's folder of pictures goes, and any other folder stays.
+                if (!EndedOutputTemps::removeOcrPicturesDirectory($path)) {
+                    continue;
+                }
+            } elseif (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
                 $this->logger->notice('Could not remove the output an earlier run left: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
