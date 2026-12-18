@@ -1039,7 +1039,8 @@ firewalld that never answers adds at most 21 seconds to an install. The firewall
 opens the port, and none ships a firewalld service file, because the port is a setting and a
 service file would open 7676 alone. Its journal lines carry `sudo`, because `journalctl -u`
 shows nothing to an account outside `wheel`, `adm`, and `systemd-journal`, which is every account
-on openSUSE. `bin/tool-report.php` adds the media tools that did not arrive. Its lines are
+on openSUSE. `bin/tool-report.php` adds the media tools that did not arrive, and `bzip2` beside
+them, which the speech language model needs. Its lines are
 `PackageToolReport`'s, which Settings → Media Tools shares. Where its commands add a repository
 whose key `dnf` asks about, the report gives each key's fingerprint from
 `HostPackageManager::keyFingerprints()`, which pins those of EPEL, RPM Fusion, and MKVToolNix
@@ -1070,8 +1071,10 @@ install, because after an upgrade the old server may still run.
 
 - The version maps SemVer's `-beta` to `~beta`, so `0.1.0~beta` sorts before `0.1.0`.
 - `Depends` holds `passwd`, `ca-certificates`, and `init-system-helpers`. The media tools,
-  `inotify-tools`, the window's WebKitGTK, its tray library `libayatana-appindicator3-1`, and
-  `pkexec` are `Recommends`, because the app runs without them. `apt install ./tabularr.deb` installs them and `dpkg -i` does not, and the closing
+  `inotify-tools`, `bzip2`, `tesseract-ocr`, the window's WebKitGTK, its tray library
+  `libayatana-appindicator3-1`, and `pkexec` are `Recommends`, because the app runs without them.
+  `bzip2` unpacks the speech language model's `.tar.bz2`, which the system's `tar` hands to it, and
+  a minimal image may lack it. `apt install ./tabularr.deb` installs them and `dpkg -i` does not, and the closing
   report names what is missing. The `.rpm` leaves `ffmpeg` out of its weak dependencies,
   because Fedora and EL carry a full build only in RPM Fusion and openSUSE only in Packman,
   and the report names that repository instead. Fedora's line is `dnf install --allowerasing`,
@@ -1141,8 +1144,8 @@ install, because after an upgrade the old server may still run.
   makepkg would do to the payload, and the builder's `makepkg.conf` sets the zstd level Arch's
   own packages use.
 - `depends` holds `glibc`, `libgcc`, `bash`, `systemd`, `ca-certificates`, and `util-linux`.
-  The media tools, `inotify-tools`, `webkit2gtk-4.1`, `libayatana-appindicator`, and `polkit`
-  are `optdepends`, which pacman lists
+  The media tools, `inotify-tools`, `bzip2`, `tesseract`, `webkit2gtk-4.1`, `libayatana-appindicator`, and
+  `polkit` are `optdepends`, which pacman lists
   and never installs, so a fresh install has none of them and the closing report gives the
   `pacman` line.
 - The account and the data root are a `sysusers.d` and a `tmpfiles.d` file. systemd's pacman
@@ -1377,8 +1380,8 @@ the file at each release.
   subdirectory is covered by the allowlist: the walk descends only into the directories the app
   creates, and an unrecognized directory is taken over only under 1,000 entries.
   `ContainerUidRemapTest` holds the allowlist against the app's sources.
-- The image installs `ffmpeg`, `mediainfo`, `mkvtoolnix`, and `inotify-tools` from Debian, so it
-  carries the media tools, and `THIRD-PARTY-NOTICES.txt` has a section for them.
+- The image installs `ffmpeg`, `mediainfo`, `mkvtoolnix`, `inotify-tools`, and `tesseract-ocr` from
+  Debian, so it carries the media tools and the program that reads picture subtitles, and `THIRD-PARTY-NOTICES.txt` has a section for them.
 - The program under `/app` is read-only to the app. Every `COPY` from the build context sets
   mode 755, because a context on a Windows folder reads as 0777 in WSL, and the build fails
   when a file under `/app` is writable by group or others.

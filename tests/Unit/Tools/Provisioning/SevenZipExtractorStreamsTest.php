@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Tools\Provisioning;
 
 use App\Core\Logging\LoggerInterface;
+use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Process\PhpCliCommand;
 use App\Tools\Provisioning\SevenZipExtractor;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -75,5 +77,47 @@ final class SevenZipExtractorStreamsTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('7-Zip exit 2', $result->getMessage());
         self::assertStringContainsString('ERROR: CRC Failed : src\\f10.bin', $result->getMessage());
+    }
+
+    /**
+     * A compressed tar is two archives to 7-Zip, so the extractor unpacks the tar beside the download
+     * first, then the tar into the destination, and deletes the tar, as the speech language model's
+     * `.tar.bz2` needs on Windows.
+     */
+    public function testACompressedTarIsUnpackedInTwoPassesAndTheTarIsDeleted(): void
+    {
+        $root = $this->createTemporaryDirectory('sevenzip-two-passes');
+        $script = $root . '/two.php';
+        file_put_contents($script, '<?php' . "\n"
+            . '$archive = $argv[2]; $out = substr($argv[3], 2);' . "\n"
+            . 'file_put_contents(' . var_export($root . '/calls.log', true) . ', basename($archive) . "\n", FILE_APPEND);' . "\n"
+            . 'if (!is_dir($out)) { mkdir($out, 0777, true); }' . "\n"
+            . 'if (str_ends_with($archive, ".bz2")) { file_put_contents($out . "/" . basename($archive, ".bz2"), "tar"); exit(0); }' . "\n"
+            . 'file_put_contents($out . "/program.txt", "unpacked from " . basename($archive)); exit(0);' . "\n");
+        $sevenZip = self::withArguments($root, $script);
+        mkdir($root . '/download');
+        file_put_contents($root . '/download/model.tar.bz2', 'not read by the stand-in');
+
+        $result = (new SevenZipExtractor($sevenZip))->extract($root . '/download/model.tar.bz2', $root . '/out');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame("model.tar.bz2\nmodel.tar\n", (string) file_get_contents($root . '/calls.log'));
+        self::assertSame('unpacked from model.tar', (string) file_get_contents($root . '/out/program.txt'));
+        self::assertFileDoesNotExist($root . '/download/model.tar');
+    }
+
+    /** A program that runs `$script` with PHP and passes it every argument it was given. */
+    private static function withArguments(string $directory, string $script): string
+    {
+        $command = CommandLine::fromPrefix(PhpCliCommand::prefix())->with($script)->render();
+        if (DIRECTORY_SEPARATOR === '\\') {
+            file_put_contents($directory . '/7za.cmd', '@' . $command . " %*\r\n");
+
+            return $directory . '/7za.cmd';
+        }
+        file_put_contents($directory . '/7za.sh', "#!/bin/sh\nexec " . $command . ' "$@"' . "\n");
+        chmod($directory . '/7za.sh', 0o755);
+
+        return $directory . '/7za.sh';
     }
 }

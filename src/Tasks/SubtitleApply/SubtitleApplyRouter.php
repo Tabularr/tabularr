@@ -24,6 +24,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
+use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFile;
 use App\MediaProcessing\Subtitles\Naming\NameAndLanguagePreview;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameOutcome;
@@ -303,6 +304,9 @@ readonly class SubtitleApplyRouter
         array                  $options,
         string                 $videoPath,
     ): ?string {
+        if ($source->isWaiting() && $action !== SubtitleApplyAction::Edit) {
+            return WaitingSubtitleFile::ONLY_EDIT;
+        }
         if ($selection->lineOverrides !== [] && !$action->acceptsLineOverrides() && !self::keepsLinesOfASync($action, $selection, $options)) {
             return self::REASON_LINE_CHOICES;
         }

@@ -48,6 +48,7 @@ final class TaskEffectInventoryTest extends TestCase
         'RemoveDolbyVisionLayer'          => 'modifies',
         'ConvertVttToSrt'                 => 'modifies',
         'CopyFiles'                       => 'adds-files',
+        'ConvertEmbeddedPictureSubtitlesToSrtFiles' => 'adds-files',
         'CoverBurnedInSubtitles'          => 'modifies',
         'DeleteTitle'                     => 'modifies',
         'EditTracks'                      => 'modifies',

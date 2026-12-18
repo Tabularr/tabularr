@@ -19,7 +19,7 @@ use App\Core\Utils\SettingsPath;
 final readonly class PackageToolReport
 {
     /** @var list<string> The binaries the report asks about, in the order it names them. */
-    public const array BINARIES = ['ffmpeg', 'mediainfo', 'mkvmerge', 'inotifywait'];
+    public const array BINARIES = ['ffmpeg', 'mediainfo', 'mkvmerge', 'inotifywait', 'bzip2'];
 
     /** A line's width. With the indent and the four characters dnf 5 adds it is 80 columns. */
     private const int WIDTH = 74;
@@ -122,7 +122,9 @@ final readonly class PackageToolReport
                 . " These commands add {$repository}, then install {$them}:";
         }
 
-        return "This system's own repositories do not hold {$them}. " . implode('. ', $sources)
+        $some = count($sources) < count($packages) ? 'some of them' : $them;
+
+        return "This system's own repositories do not hold {$some}. " . implode('. ', $sources)
             . ". These commands add the repositories, then install {$them}:";
     }
 
@@ -135,6 +137,8 @@ final readonly class PackageToolReport
             HostPackage::MkvToolNix   => 'editing and extracting tracks in MKV files',
             HostPackage::InotifyTools,
             HostPackage::Fswatch      => 'noticing a changed file at once (scheduled scans still run)',
+            HostPackage::Bzip2        => 'installing the speech language model',
+            HostPackage::Tesseract    => 'reading picture subtitles as text',
         };
     }
 

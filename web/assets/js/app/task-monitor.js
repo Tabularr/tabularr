@@ -14,7 +14,7 @@
 import {queueAffectedRowsForTask} from "app/row-status";
 import {parsePayload} from "app/json-payload";
 import {extractErrorMessage} from "app/core";
-import {countText, remaining} from "app/count-formatter";
+import {countText, formatCount, remaining} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {dom} from "app/dom";
 import {createLogger, debugChannelOverride, disableDebugChannel, enableDebugChannel} from "app/debug";
@@ -368,9 +368,10 @@ function applyProgressFromMercure(payload) {
         percent = 100;
     }
 
-    // The bar's segments are the outcome counts, which only a pull knows, so the event moves
-    // the percent and the next pull redraws the segments.
+    // The bar's segments are the outcome counts by tab, which only a pull knows, so the event
+    // moves the percent and the count beside it, and the next pull redraws the segments.
     pctEl.textContent = String(percent) + "%";
+    showLiveCounts(progressRoot, /** @type {*} */ (payload).result_counts);
     progressRoot.setAttribute("data-server-percent", String(percent));
     progressRoot.setAttribute("data-job-status", status);
 
@@ -452,9 +453,9 @@ function applyProgressFromMercure(payload) {
         }
     }
 
-    // The counts and the status-summary bar are the server's, and they update on a full pull
-    // alone, which is an open, a reconnect or a terminal status. The event is a hint for the
-    // progress bar and the status text between pulls.
+    // The tab counts and the segments of the bar are the server's, and they update on a full
+    // pull alone, which is an open, a reconnect, a row event or a terminal status. The event moves
+    // the percent, the count beside it, and the status text between pulls.
 
     if (isTerminal && !terminalRefreshFired) {
         terminalRefreshFired = true;
@@ -463,6 +464,42 @@ function applyProgressFromMercure(payload) {
     }
 
     log.debug("progress bar updated from Mercure event", {percent, status, message});
+}
+
+/**
+ * Writes the count beside the percent from the counts a push carries, as "6 of 1,200 files", where
+ * the done files are the checked, the failed, and the skipped ones, as the server counts them. A
+ * count the server drew without `data-live-counts`, such as one in seasons, keeps what it was drawn
+ * with, and neither number goes back, because a pull may already show a later count than a push
+ * it overtook.
+ *
+ * @param {HTMLElement} progressRoot
+ * @param {*} counts the push's `result_counts`
+ */
+function showLiveCounts(progressRoot, counts) {
+    const shown = /** @type {HTMLElement | null} */ (progressRoot.querySelector(".tm-progress-counts[data-live-counts]"));
+    const doneEl = shown?.querySelector("[data-live-done]");
+    const wholeEl = shown?.querySelector("[data-live-whole]");
+    if (!shown || !doneEl || !wholeEl || !counts || typeof counts !== "object") {
+        return;
+    }
+    const count = (/** @type {*} */ value) => {
+        const n = Number(value);
+        return Number.isInteger(n) && n > 0 ? n : 0;
+    };
+    const shownCount = (/** @type {Element} */ element) => count(String(element.textContent || "").replace(/\D/g, ""));
+    const whole = Math.max(count(counts.whole), shownCount(wholeEl));
+    if (whole < 1) {
+        return;
+    }
+    const done = Math.min(whole, Math.max(count(counts.evaluated) + count(counts.failed) + count(counts.skipped), shownCount(doneEl)));
+    doneEl.textContent = formatCount(done);
+    wholeEl.textContent = formatCount(whole);
+    const noun = shown.querySelector("[data-live-noun]");
+    if (noun) {
+        noun.textContent = (whole === 1 ? shown.dataset.nounOne : shown.dataset.nounMany) || noun.textContent;
+    }
+    shown.hidden = false;
 }
 
 /**
