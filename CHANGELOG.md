@@ -1134,6 +1134,17 @@ All notable changes to this project are documented here. The format follows
   Season Folders, Remove Release Leftover Files, Write NFO Files, Write .plexmatch Files, and Remove
   .plexmatch Files now keep the run's list in a temporary file, as the Find tasks do, with the same
   files in the same order, and Write NFO Files still asks each connection once a run.
+- **Tasks — The tasks that read every title before they start keep a few thousand files at a time.**
+  Add Release Group Tags, Add Streaming Service Tags, Lock and Unlock Titles and Summaries in Media
+  Servers, Clean, Edit, and Fix Subtitle Files, Set Languages of Undetermined Subtitle Files, Rename
+  Title Folders from Template, Rename Title Folders to Match Media Manager, and Rename Files to
+  Episode Order now keep the run's list in a temporary file and read one title's files at a time
+  before the first file, with the same results.
+- **Tasks — The tasks that make their own list of files work a few thousand files at a time.**
+  Rename Files, Upload Files, Upload Subtitles, and Remove Empty Title Folders now keep the run's
+  list in a temporary file once the task made it, with the same files in the same order. List
+  Library File History and Add Titles Back to Media Manager keep their whole list as before,
+  because each holds every file with its library record itself.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could

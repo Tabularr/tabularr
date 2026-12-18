@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Process\RuntimeProcessContext;
@@ -27,6 +28,7 @@ use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
+use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -329,9 +331,10 @@ class BatchProcessor
      * time, so it holds no list of the whole run: a run whose processor takes the files the
      * search finds, and whose batches hold a file, a title, or a season. The processor's steps
      * over the found files, its sidecars, its narrowing, and its order, are taken a buffer or a
-     * folder at a time. A processor that provides its own files, takes the whole list before the
-     * first file, or finds files that moved, and a run in batches of a folder or of every file,
-     * hold the whole list as before.
+     * folder at a time, and one that looks at the whole run before its first file reads the run's
+     * title folders one at a time. A processor that provides its own files lists them in its own
+     * order. A processor that finds files that moved, and a run in batches of a folder or of every
+     * file, hold the whole list as before.
      */
     private function runsByPage(): bool
     {
@@ -339,9 +342,10 @@ class BatchProcessor
             return false;
         }
         $processor = $this->processorInterface;
-        if ($processor instanceof ProvidesOwnFilesInterface
-            || $processor instanceof RunStartProcessorInterface
-            || $processor instanceof RelocatesSourcesInterface) {
+        // A task that settles its own library files, as List Library File History does, holds
+        // every file it hands over with its library record, so a working table would hold them a
+        // second time and save no memory, and it measured slower.
+        if ($processor instanceof RelocatesSourcesInterface || $processor instanceof SettlesLibraryFilesInterface) {
             return false;
         }
 
@@ -418,7 +422,20 @@ class BatchProcessor
         $opened = $list->open();
         try {
             $perfMark = PerfTrace::mark();
-            $found = $opened->isFailure() ? $opened : $this->fileDiscoverer->listInto($this->processorInterface, $effectiveSearchMode, $list, $this->listsGoneFiles);
+            // A processor that provides its own files gives them in its own order, which the run
+            // lists as given, as a run with the whole list keeps them.
+            $provided = null;
+            if ($this->processorInterface instanceof ProvidesOwnFilesInterface) {
+                $found = $opened->isFailure() ? $opened : Result::successWithArray([], 'Files provided.', LogLevel::Debug);
+                $provided = $opened->isFailure() ? [] : array_values(array_map(strval(...), $this->fileDiscoverer->discover(
+                    $this->processorInterface,
+                    $effectiveSearchMode,
+                    $this->progressListener,
+                    $this->itemProcessorFactory->fileMutationClaim($jobId),
+                )));
+            } else {
+                $found = $opened->isFailure() ? $opened : $this->fileDiscoverer->listInto($this->processorInterface, $effectiveSearchMode, $list, $this->listsGoneFiles);
+            }
             PerfTrace::add('discover', $perfMark);
             if ($found->isFailure()) {
                 $this->listNotWritten(ReaderMessage::of($found));
@@ -439,30 +456,40 @@ class BatchProcessor
             $failure = null;
             $processor = $this->processorInterface;
             $steps = new FoundFileSteps($leftOut);
-            $stepped = FoundFileSteps::taken($processor);
-            $steps->begin($processor);
+            // A processor's steps are over files the run found, so a processor that provides its
+            // own takes none, as discover() hands them over before the steps.
+            $stepped = FoundFileSteps::taken($processor) && !$processor instanceof ProvidesOwnFilesInterface;
+            if ($stepped) {
+                $steps->begin($processor);
+            }
             $buffer = [];
-            $added = $list->eachFoundInOrder(function (string $path) use ($list, $titles, $steps, $stepped, $processor, &$buffer, &$failure): bool {
-                if (!$stepped) {
-                    $failure = $this->addListed($list, $titles, [$path]);
+            if ($provided !== null) {
+                $failure = $this->addListed($list, $titles, $provided);
+                $provided = null;
+            }
+            $added = $failure !== null || $this->processorInterface instanceof ProvidesOwnFilesInterface
+                ? Result::successWithInt(0, 'No files were found.', LogLevel::Debug)
+                : $list->eachFoundInOrder(function (string $path) use ($list, $titles, $steps, $stepped, $processor, &$buffer, &$failure): bool {
+                    if (!$stepped) {
+                        $failure = $this->addListed($list, $titles, [$path]);
+
+                        return $failure === null;
+                    }
+                    $buffer[] = $path;
+                    if (count($buffer) < $list->bufferRows()) {
+                        return true;
+                    }
+                    $paths = $buffer;
+                    $buffer = [];
+                    $failure = $this->addListed($list, $titles, $steps->buffer($processor, $paths));
 
                     return $failure === null;
-                }
-                $buffer[] = $path;
-                if (count($buffer) < $list->bufferRows()) {
-                    return true;
-                }
-                $paths = $buffer;
-                $buffer = [];
-                $failure = $this->addListed($list, $titles, $steps->buffer($processor, $paths));
-
-                return $failure === null;
-            });
+                });
             if ($failure === null && $added->isSuccess() && $stepped) {
                 $failure = $this->addListed($list, $titles, [...$steps->buffer($processor, $buffer), ...$steps->end($processor)]);
                 $buffer = [];
             }
-            if ($failure === null && $added->isSuccess() && $processor instanceof OrdersFoundFilesInterface) {
+            if ($failure === null && $added->isSuccess() && $processor instanceof OrdersFoundFilesInterface && !$processor instanceof ProvidesOwnFilesInterface) {
                 $ordered = $list->reorder(static fn(array $paths): array => $processor->orderFoundFiles($paths));
                 $failure = $ordered->isFailure() ? Result::databaseFailure($ordered->getMessage()) : null;
             }
@@ -523,6 +550,18 @@ class BatchProcessor
                 $unitTracker,
             );
             $itemProcessor->clearPriorResults();
+
+            // A task that looks at the whole run before its first file reads the run's title
+            // folders from the working table, one at a time.
+            if ($this->processorInterface instanceof RunStartProcessorInterface) {
+                $this->processorInterface->beforeRunOfTitles($list, $this->progressListener->onRunPreparing(...));
+                $unread = $list->titlesFailure();
+                if ($unread !== null) {
+                    $this->listNotWritten(ReaderMessage::of($unread));
+
+                    return;
+                }
+            }
 
             $perfMark = PerfTrace::mark();
             try {
