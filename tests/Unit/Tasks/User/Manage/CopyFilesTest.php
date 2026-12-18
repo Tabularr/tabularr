@@ -236,6 +236,42 @@ final class CopyFilesTest extends TestCase
         ]);
     }
 
+    /**
+     * The copy of a video and of the subtitles that go with it asks the destination's disk for the
+     * room of all of them first, so a disk one byte short copies none of them and says why.
+     */
+    public function testADestinationDiskWithoutRoomForTheVideoAndItsSidecarsCopiesNone(): void
+    {
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir);
+        $src = $this->makeFile('src/a.mkv');
+        $this->makeFile('src/a.en.srt');
+        $this->seed($destDir, $src);
+
+        $result = $this->task([], FileTransferFactory::sameDeviceWithFreeSpace(2 * strlen('content') - 1))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('less than the 14 B the copy of ', (string) $result->getCause()?->getMessage());
+        self::assertStringContainsString('a.mkv and of the file that goes with it needs, so it was not written.', (string) $result->getCause()?->getMessage());
+        self::assertSame(['.', '..'], scandir($destDir));
+    }
+
+    /** A disk with room for the video and its sidecars, and no more, copies them. */
+    public function testADestinationDiskWithRoomForTheVideoAndItsSidecarsCopiesThem(): void
+    {
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir);
+        $src = $this->makeFile('src/a.mkv');
+        $this->makeFile('src/a.en.srt');
+        $this->seed($destDir, $src);
+
+        $result = $this->task([], FileTransferFactory::sameDeviceWithFreeSpace(2 * strlen('content')))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($destDir . '/a.mkv');
+        self::assertFileExists($destDir . '/a.en.srt');
+    }
+
     /** A refused transfer reports its error and leaves the source available. */
     public function testCopyReportsATransferFailure(): void
     {

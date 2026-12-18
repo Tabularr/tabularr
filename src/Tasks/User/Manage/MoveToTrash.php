@@ -429,8 +429,10 @@ class MoveToTrash extends AbstractBatchProcessor
         }
 
         // The trash move happens from here, so the file is claimed now rather than during
-        // the checks above.
-        $claim = $this->claimFileForMutation($taskRunFile);
+        // the checks above, with the NFO files it takes to the trash, so no other run changes
+        // one of them while it moves.
+        $nfoFiles = VideoNfoFiles::besideVideo($realPath)->log($this->resultHandler, __METHOD__);
+        $claim = $this->claimFileForMutation($taskRunFile, $nfoFiles->isSuccess() ? $nfoFiles->getValue() : []);
         if ($claim->isFailureOrNoOp()) {
             return $claim;
         }
@@ -511,7 +513,7 @@ class MoveToTrash extends AbstractBatchProcessor
 
         return (new ProcessOutcomeBuilder())
             ->markChanged()
-            ->report(FileReport::summary('Moved to the trash with ' . $video->getBaseName()))
+            ->report(FileReport::movedToTheTrashWith($video->getBaseName()))
             ->withOutput(new OutputFile($target, OutputKind::Trash))
             ->build();
     }

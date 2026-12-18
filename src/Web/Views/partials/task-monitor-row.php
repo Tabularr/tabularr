@@ -570,8 +570,13 @@ $compareAttributes = $compareUrl === '' ? '' : ' hx-get="' . ViewEscape::escape(
 // The row's own live file and nothing else is a plain preview button, not a one-line menu. A
 // file that changed after the run keeps the menu, because its line says so where a person reads it.
 $singleLiveFile = $ownLiveFile && count($runFiles) === 1 && $writtenFiles === [] && !$restoreCandidate;
+// A file that went to the trash with a video, such as an NFO file, has its copy there, which the
+// video's Restore Original brings back with the video.
+$trashedWithVideo = $report?->trashedWithVideo();
 $noPreviewTitle = $originalIsDeleted
-    ? 'The file this row is about is gone, and no copy of it was kept'
+    ? ($trashedWithVideo !== null
+        ? 'This file went to the trash with ' . $trashedWithVideo . ', and Restore Original on the video\'s row brings both back.'
+        : 'The file this row is about is gone, and no copy of it was kept')
     : 'No preview available for a ' . ($originalExt !== '' ? '.' . $originalExt : 'file of this type');
 $menuId = 'tmr-files-' . ($fileHistId > 0 ? $fileHistId : substr($rowId, 8));
 

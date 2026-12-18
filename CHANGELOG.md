@@ -87,6 +87,16 @@ All notable changes to this project are documented here. The format follows
   asks Plex, Jellyfin, and Emby for a library scan of the title, never a metadata refresh, when the
   run asked them.
 
+- **Tasks — Undo takes back Move Files, Import Files when it moved the files, and Shorten Long Paths
+  for Windows.** A run of each offers Undo on its row of the Tasks page and in its task monitor. Undo
+  Move moves each file back to the folder it came from, in another title folder or another library
+  too, with the same checks a move takes, and removes a folder it leaves empty only when the run made
+  that folder. Undo Rename gives each shortened file its earlier name back wherever the drive can hold
+  that name, and for each file it leaves, the run's result names the name and says why, such as a name
+  longer than the 255 bytes a file name on a network share can hold. Each Undo asks Plex, Jellyfin,
+  and Emby for library scans of the title folders it changed, never a metadata refresh, when the run
+  asked them.
+
 - **Processing — Split Multi-Episode Files can put a cut nothing confirms at a nearly black screen
   or a scene change during a silence.** With the new advanced option Search for Weaker Signs on, a
   cut whose search window holds no black screen and no chapter mark is sought once more at a nearly
@@ -947,14 +957,46 @@ All notable changes to this project are documented here. The format follows
   Libraries page in another tab while it ran could be left out of that save and deleted. Both now
   wait for an edit of the libraries on another page to finish, as two edits on the Libraries page
   already did.
+- **Tasks — The pictures that Tesseract reads have room in the temp folder, and Stop deletes them.**
+  Convert Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks
+  check the temp folder's free space for the pictures of the cues before Tesseract reads them, and
+  say how much the pictures need when the disk is too full, where the read failed partway. Stop
+  deletes the pictures at once, where they stayed until Clean Up Tabularr Data found them a day
+  later.
+- **Tasks — Every copy a task writes checks the free space first.** Copy Files, Import Files, Move
+  Files to another drive, and Upload Subtitles check the disk they write to before they copy, and
+  Copy Files and Move Files count the subtitles and NFO files that go with the video. The copies
+  kept in the trash by Check Actual Subtitle Language, Fix Audio Sync Delay, the subtitle
+  conversions, and the NFO writer check the trash disk too, and a copy that is only kept for you to
+  read is left out when the disk is full while the task goes on. A refusal names the video whose
+  track was copied, and says "1.62 MB free, less than the 1.79 MB" where both figures read 2 MB.
+- **Tasks — A refused copy of a picture subtitle track is logged once.** "Could not extract the
+  picture subtitles" appears once on the Events page and in the log, where it appeared twice.
+- **Library — A scan pairs a subtitle with its video in other letters on a drive that ignores
+  case.** On NTFS, on an ext4 folder that ignores case, and on other drives that ignore case, a scan
+  gives `GOEDAM - S01E02.en.srt` to the video `Goedam - S01E02.mkv` that Sonarr placed, as the
+  tasks that rename, move, and trash a video take the subtitle along. A drive that tells case apart
+  keeps the two names apart.
+- **Tasks — An NFO file that went to the trash with its video says where it went.** In Move to
+  Trash and Delete Title, the file button of the NFO file's row says that the file went to the trash
+  with the video and that Restore Original on the video's row brings both back. Move to Trash
+  claims the NFO file with its video, so no other run changes it while it moves, and the warning
+  that it changed without a claim is gone from the Events page.
+- **Tasks — An Accept that the trash refuses says so, and the advice fits the trash folder.** When
+  the trash folder cannot take the original an Accept moves there, the run says "The trash could
+  not take a file that Accept moves there." For a trash folder on a read-only drive the advice is to
+  make the drive writable or choose another trash folder on Settings → Trash, and a folder whose
+  owner or permissions refuse keeps advice of its own kind.
+
 - **Processing — A subtitle read from pictures has fewer wrong cues.** Convert Embedded Picture
   Subtitles to SRT Files writes the star a French broadcaster sets before a line to show who speaks
-  as the star, where Tesseract read an x, and keeps a cue that shows only dots as "...". The name
+  as the star, where Tesseract read an x before a capital, a small letter, or a dash, and keeps a
+  cue that shows only dots as "...". The name
   Ian is no longer written lan in English, while LAN stays. A J at the start of a line becomes a
   music note only when the line also ends with one, so a French, Italian, or Portuguese line that
   starts with a J word stays as it is, and the repair of a dash read in a DVB track's word is made
   only in the languages whose subtitles write a hyphen for dialogue, so Russian and Greek keep
-  their dashes. On a public French recording, 36 of 43 cues are now right, where 16 were.
+  their dashes. On a public French recording, 37 of 43 cues are now right, where 16 were.
 - **Tasks — A subtitle written over its original checks the free space first.** Fix Subtitle Files,
   Edit Subtitle Files, and every other task that writes a changed subtitle in place, or keeps a copy
   of the original in the trash, checks the disk first, as an output written beside its file
@@ -967,6 +1009,14 @@ All notable changes to this project are documented here. The format follows
   Media Tools page whose download server's certificate could not be checked says that, and asks
   for the computer's list of certificate authorities to be updated, where it said only that the
   download failed.
+- **Tasks — Move Files and Import Files leave no empty folder behind for a file they put off.** When
+  a file waits because it changed moments ago or another program has it open, the folder made for it
+  is removed again, so the next file that goes there makes the folder, and Undo removes it.
+- **Connections — Jellyfin and Emby get a library scan of the title folder, not of the whole
+  library, when Tabularr removes a folder inside a title folder or moves files into a title folder
+  they already list.** When an Undo removes a season folder that its run made, or puts episodes back
+  in a series folder that holds other episodes, a server that lists the series gets a library scan of
+  the series folder, where it got a library scan of the whole library before.
 - **Tasks — An NFO file that goes to the trash with its video says so on its row.** In Move to
   Trash, an NFO file of the run that waits for its video reads "Moved to the trash with" and the
   video's file name, and a dry run reads "Would move to the trash with" it, as Delete Title's rows

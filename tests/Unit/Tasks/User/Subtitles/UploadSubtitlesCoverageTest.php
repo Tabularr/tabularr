@@ -432,6 +432,7 @@ final class UploadSubtitlesCoverageTest extends TestCase
         $real = $this->guardedTransfer(sys_get_temp_dir(), FileTransferFactory::sameDevice());
         $this->transfer = $this->createMock(FileTransfer::class);
         $this->transfer->method('createDirectory')->willReturnCallback($real->createDirectory(...));
+        $this->transfer->method('roomToCopyAll')->willReturnCallback($real->roomToCopyAll(...));
         $this->transfer->expects(self::once())->method('copy')->willReturnCallback(function (string $source, string $destination, TransferOptions $options) use ($real): Result {
             $copied = $real->copy($source, $destination, $options);
             file_put_contents($this->target, 'other upload');
@@ -483,6 +484,7 @@ final class UploadSubtitlesCoverageTest extends TestCase
             $real = $this->guardedTransfer(sys_get_temp_dir(), FileTransferFactory::sameDevice());
             $this->transfer = $this->createMock(FileTransfer::class);
             $this->transfer->method('createDirectory')->willReturnCallback($real->createDirectory(...));
+            $this->transfer->method('roomToCopyAll')->willReturnCallback($real->roomToCopyAll(...));
             $this->transfer->expects(self::once())->method('copy')->willReturnCallback($real->copy(...));
             $this->transfer->expects(self::once())->method('rename')->willReturn(Result::fileSystemFailure('install failed'));
             $this->transfer->expects(self::once())->method('move')->with($trashPath, $this->target, self::callback(static fn(TransferOptions $options): bool => $options->label === 'subtitle-upload-restore'))

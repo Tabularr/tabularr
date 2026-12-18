@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Manage;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Core\Files\FileTransfer;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
@@ -96,6 +97,41 @@ final class ImportFilesTest extends TestCase
         self::assertTrue($outcome->changed);
         self::assertFileExists($newPath);
         self::assertFileDoesNotExist($src);
+    }
+
+    /**
+     * A moving import writes down each move and the folders it made, so its Undo takes each file back
+     * to the folder it was dropped from and removes only those folders. A copying import moves
+     * nothing, so it writes nothing down and offers no Undo.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([ImportPlan::MODE_MOVE])]
+    #[\PHPUnit\Framework\Attributes\TestWith([ImportPlan::MODE_COPY])]
+    public function testAMovingImportWritesDownItsMovesAndTheFoldersItMadeForUndo(string $mode): void
+    {
+        $src = \App\Core\Utils\PathNormalizer::normalize($this->makeFile('drop/Show/a.mkv'));
+        $library = \App\Core\Utils\PathNormalizer::normalize($this->libRoot);
+        $newPath = $library . '/Show/Season 01/a.mkv';
+        $this->seed($mode, $src, $newPath, $library);
+        $file = new TaskRunFile($src);
+        $batch = new \App\Tasks\Batch\Models\BatchContext([$file]);
+        $appended = [];
+        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(static function (int $jobId, string $group, string $list, array $item) use (&$appended): Result {
+            $appended[] = [$list, $item];
+
+            return Result::success();
+        });
+        $batch->setResultRecorder(new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
+
+        $this->task()->processBatch($batch);
+
+        self::assertFileExists($newPath);
+        self::assertSame($mode === ImportPlan::MODE_MOVE ? [
+            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $library . '/Show']],
+            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $library . '/Show/Season 01']],
+            [\App\Tasks\User\Rename\RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
+            [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $src, 'new_path' => $newPath]],
+        ] : [], $appended);
     }
 
     /**
@@ -337,6 +373,52 @@ final class ImportFilesTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertFileExists($src, 'A move that could not copy must never have removed the source.');
         self::assertFileDoesNotExist($newPath);
+    }
+
+    /**
+     * A copy import asks the library's disk for the room of its copy first, as every output asks,
+     * so a disk one byte short is refused with the sentence that names its folder.
+     */
+    public function testACopyImportToADiskWithoutRoomIsRefused(): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $newPath = $this->libRoot . DIRECTORY_SEPARATOR . 'a.mkv';
+        $this->seed(ImportPlan::MODE_COPY, $src, $newPath);
+
+        $result = $this->task(engine: FileTransferFactory::sameDeviceWithFreeSpace((float) (filesize($src) - 1)))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('a.mkv needs, so it was not written.', (string) $result->getCause()?->getMessage());
+        self::assertFileDoesNotExist($newPath);
+        self::assertFileExists($src);
+    }
+
+    /** A move to another drive is a copy, so it asks the same, and the source stays. */
+    public function testAMoveImportToAnotherDriveWithoutRoomIsRefused(): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $newPath = $this->libRoot . DIRECTORY_SEPARATOR . 'a.mkv';
+        $this->seed(ImportPlan::MODE_MOVE, $src, $newPath);
+
+        $result = $this->refusingToRename(free: (float) (filesize($src) - 1))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('a.mkv needs, so it was not written.', (string) $result->getCause()?->getMessage());
+        self::assertFileDoesNotExist($newPath);
+        self::assertFileExists($src);
+    }
+
+    /** A move on one drive is a rename, which needs no room, so a full disk takes it. */
+    public function testAMoveImportOnOneDriveNeedsNoRoom(): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $newPath = $this->libRoot . DIRECTORY_SEPARATOR . 'a.mkv';
+        $this->seed(ImportPlan::MODE_MOVE, $src, $newPath);
+
+        $result = $this->task(engine: FileTransferFactory::sameDeviceWithFreeSpace(0.0))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($newPath);
     }
 
     public function testADryRunWritesNothing(): void
@@ -681,6 +763,25 @@ final class ImportFilesTest extends TestCase
         self::assertFileDoesNotExist($newPath);
     }
 
+    /**
+     * A file whose claim is refused leaves no folder made for it, as a refused move leaves none, so
+     * the next file of the import that goes there makes the folder and writes it down for Undo.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('claimedImportModes')]
+    public function testAFileRefusedAtItsClaimLeavesNoFolderMadeForIt(string $mode): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $made = $this->libRoot . DIRECTORY_SEPARATOR . 'Show';
+        $this->seed($mode, $src, $made . DIRECTORY_SEPARATOR . 'Season 01' . DIRECTORY_SEPARATOR . 'a.mkv', $this->libRoot);
+        $task = $this->task();
+        $file = $this->taskRunFile($src);
+        $this->denyMutation($task, $file);
+
+        $result = $task->processItem($file);
+
+        self::assertSame([true, true, false], [$result->isRuntimeFailure(), is_file($src), is_dir($made)]);
+    }
+
     /** @return array<string, array{string}> */
     public static function claimedImportModes(): array
     {
@@ -754,6 +855,7 @@ final class ImportFilesTest extends TestCase
         ?TaskHandler $taskHandler = null,
         ?ProcessState $processState = null,
         ?TaskDeadline $deadline = null,
+        ?FileTransfer $engine = null,
     ): ImportFiles {
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -778,7 +880,7 @@ final class ImportFilesTest extends TestCase
             $this->registry,
             $guard,
             $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class),
-            $this->guardedTransfer($this->tmp, FileTransferFactory::sameDevice()),
+            $this->guardedTransfer($this->tmp, $engine ?? FileTransferFactory::sameDevice()),
             namePlanner: new \App\Tasks\Plans\FileOperationNamePlanner($policy ?? \Tests\Support\Config\FixedLongNameConfig::policy(), self::createStub(\App\Core\Utils\ResultHandler::class)),
             processState: $processState ?? new ProcessState(),
             importLauncher: $this->launcher($config, $taskHandler),
@@ -849,7 +951,7 @@ final class ImportFilesTest extends TestCase
         self::assertSame([], array_values(array_diff(scandir($this->libRoot) ?: [], ['.', '..'])), 'nothing reached the library');
     }
 
-    private function refusingToRename(bool $copyFails = false): ImportFiles
+    private function refusingToRename(bool $copyFails = false, ?float $free = null): ImportFiles
     {
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -870,7 +972,7 @@ final class ImportFilesTest extends TestCase
                 self::createStub(ResultHandler::class),
             ),
             self::createStub(LibraryChangeBroadcaster::class),
-            $this->guardedTransfer($this->tmp, FileTransferFactory::crossDevice($copyFails)),
+            $this->guardedTransfer($this->tmp, $free === null ? FileTransferFactory::crossDevice($copyFails) : FileTransferFactory::crossDeviceWithFreeSpace($free)),
             namePlanner: new \App\Tasks\Plans\FileOperationNamePlanner(\Tests\Support\Config\FixedLongNameConfig::policy(), self::createStub(\App\Core\Utils\ResultHandler::class)),
             processState: new ProcessState(),
             importLauncher: $this->launcher($config),

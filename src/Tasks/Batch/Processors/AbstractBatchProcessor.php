@@ -20,6 +20,7 @@ use App\Core\Models\ResultStatus;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\WindowsLongPath;
 use App\Core\ScriptTaskApi;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\Library\FileUse\FileUseInspector;
@@ -75,10 +76,22 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      * file afterwards.
      */
     private ?FileMutationClaim $itemClaim = null;
+
+    /** The job whose choice to ask connections is written down, so it is written once a run. */
+    private int $askRecordedFor = 0;
     private int $itemClaimMediaFileId = 0;
     private ?string $itemClaimPath = null;
     /** @var list<string> */
     private array $itemClaimAlong = [];
+
+    /**
+     * The files that an item's claim in this batch held besides its own file, by their on-disk
+     * key, such as the NFO that Move to Trash takes to the trash with its video. A file's change
+     * made under that claim is no unserialized change when its own row reports it.
+     *
+     * @var array<string, true>
+     */
+    private array $claimedAlong = [];
     private ?FileUseVerdict $itemFileUseVerdict = null;
 
     /** The safety policy the current item's claim found protecting the file, which its skip names. */
@@ -127,6 +140,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     {
         $deadline = $batch->getDeadline();
         $this->currentBatch = $batch;
+        $this->claimedAlong = [];
 
         $itemCount = count($batch->getTaskRunFiles());
         $this->logger->debug('processBatch: starting batch with ' . $itemCount . ' items', LogCategory::forClass(self::class));
@@ -254,6 +268,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 // build-time fence, and this catches a claim call on the wrong branch.
                 if ($processResult->isSuccess()
                     && $this->itemClaim === null
+                    && !isset($this->claimedAlong[PathNormalizer::onDiskKey(PathNormalizer::normalize($taskRunFile->getRealPath()))])
                     && $this->taskMutatesFiles()
                     && !$this->runOptions->isDryRun()
                     && $batch->getFileMutationClaim() !== null) {
@@ -429,6 +444,15 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * Whether this run asks connections to rescan after its changes, which its Undo writes down and
+     * follows. A task whose plan holds the choice answers from its plan.
+     */
+    protected function askedConnectionsForUndo(): bool
+    {
+        return $this->runOptions->isAskConnectionsToRescan();
+    }
+
+    /**
      * Writes down the moves of a file a task that takes {@see RecordsMovesForUndoInterface} changed,
      * right after the task returns, so the run's Undo puts the file back: the move from the file's
      * path to its {@see OutputKind::Move} output, or to a path its file was registered at anew
@@ -444,27 +468,43 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         if (!$this instanceof RecordsMovesForUndoInterface || !$outcome instanceof ProcessOutcome || !$outcome->changed) {
             return;
         }
-        $recorder = $this->getResultRecorder();
         $oldPath = $taskRunFile->getRealPath();
         $newPath = '';
+        /** @var list<array{string, string}> $moves */
+        $moves = [];
         foreach ($outcome->outputs as $output) {
             $moved = $output->kind === OutputKind::Move
                 || ($output->kind === OutputKind::AddIndependent && !file_exists(WindowsLongPath::forPhp($oldPath)));
             if ($moved && $output->path !== $oldPath) {
                 $newPath = $output->path;
-                if (!RenameMoveList::record($recorder, $oldPath, $newPath)) {
-                    $this->logger->warning('The move of ' . LogText::path($oldPath) . ' was not written down, so Undo does not put it back.', LogCategory::forClass(self::class));
-                }
+                $moves[] = [$oldPath, $newPath];
             }
         }
+        /** @var list<array{string, string}> $sidecars */
+        $sidecars = [];
         foreach ($outcome->outputs as $output) {
-            if ($output->kind !== OutputKind::MoveAuxiliary || $output->fromPath === null || $output->fromPath === $output->path) {
-                continue;
+            if ($output->kind === OutputKind::MoveAuxiliary && $output->fromPath !== null && $output->fromPath !== $output->path) {
+                $sidecars[] = [$output->fromPath, $output->path];
             }
+        }
+        if ($moves === [] && $sidecars === []) {
+            return;
+        }
+        $recorder = $this->getResultRecorder();
+        if ($recorder !== null && $this->askRecordedFor !== $recorder->jobId()) {
+            $this->askRecordedFor = $recorder->jobId();
+            RenameMoveList::recordAskedConnections($recorder, $this->askedConnectionsForUndo());
+        }
+        foreach ($moves as [$from, $to]) {
+            if (!RenameMoveList::record($recorder, $from, $to)) {
+                $this->logger->warning('The move of ' . LogText::path($from) . ' was not written down, so Undo does not put it back.', LogCategory::forClass(self::class));
+            }
+        }
+        foreach ($sidecars as [$from, $to]) {
             if ($newPath === '') {
-                RenameMoveList::record($recorder, $output->fromPath, $output->path);
+                RenameMoveList::record($recorder, $from, $to);
             } else {
-                RenameMoveList::recordSidecar($recorder, $output->fromPath, $output->path, $newPath);
+                RenameMoveList::recordSidecar($recorder, $from, $to, $newPath);
             }
         }
     }
@@ -670,6 +710,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         $this->itemClaimMediaFileId = $mediaFileId;
         $this->itemClaimPath = $path;
         $this->itemClaimAlong = $alsoChanges;
+        foreach ($alsoChanges as $along) {
+            $this->claimedAlong[PathNormalizer::onDiskKey(PathNormalizer::normalize($along))] = true;
+        }
 
         // Stale-decision guard: evaluation ran unclaimed, so another worker may
         // have renamed/replaced the file since the task decided to mutate it. A link whose

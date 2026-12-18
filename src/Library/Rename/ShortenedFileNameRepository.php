@@ -21,7 +21,8 @@ use App\Core\Utils\RowCast;
  *
  * Rename Files in Media Manager reads them, so it does not ask Sonarr or Radarr to give a shortened
  * file its long name back. A file renamed since by anything else has another path, so its row no
- * longer matches it, and a later shortening of the same path replaces the row.
+ * longer matches it, and a later shortening of the same path replaces the row. The Undo of a run
+ * hands each row on with {@see putBack()}.
  */
 class ShortenedFileNameRepository
 {
@@ -67,6 +68,36 @@ class ShortenedFileNameRepository
             'DELETE FROM media_file_shortened_names WHERE file_path = :previous',
             [':previous' => [$previous, SQLITE3_TEXT]],
             'recordForget',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Hands the record of the file at `$path` on to `$restoredPath`, where an undo put the file back
+     * under an earlier name. The record goes when that name is the one the file had before it was
+     * shortened, because the file has its long name again, and follows the file otherwise, because
+     * the name it got back is a shorter one an earlier run gave it. A file with no record keeps none.
+     *
+     * @return Result<int>
+     */
+    public function putBack(string $path, string $restoredPath): Result
+    {
+        $current = PathNormalizer::normalize($path);
+        $restored = PathNormalizer::normalize($restoredPath);
+        $forgotten = $this->runner->execute(
+            'DELETE FROM media_file_shortened_names WHERE file_path = :path AND shortened_from = :name',
+            [':path' => [$current, SQLITE3_TEXT], ':name' => [basename($restored), SQLITE3_TEXT]],
+            'putBackForget',
+            LogCategory::forClass(self::class),
+        );
+        if ($forgotten->isFailure() || $current === $restored) {
+            return $forgotten;
+        }
+
+        return $this->runner->execute(
+            'UPDATE OR REPLACE media_file_shortened_names SET file_path = :restored WHERE file_path = :path',
+            [':path' => [$current, SQLITE3_TEXT], ':restored' => [$restored, SQLITE3_TEXT]],
+            'putBackFollow',
             LogCategory::forClass(self::class),
         );
     }

@@ -6,6 +6,7 @@ namespace App\Tasks\User\Check;
 
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\ConsoleLabel;
 use App\Core\Logging\LogCategory;
@@ -660,6 +661,11 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         }
 
         $trashFile = $trashResult->getValue();
+        // A trash disk without the room an output needs keeps no copy, and the detection stands.
+        $room = $this->fileTransfer->roomToCopy($sourcePath, $trashFile, OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()))->log($this->resultHandler, __METHOD__);
+        if ($room->isFailure()) {
+            return;
+        }
         $copy = $this->fileTransfer
             ->copy($sourcePath, $trashFile, TransferOptions::labeled('trash-foreign-subtitle'))
             ->log($this->resultHandler, __METHOD__);

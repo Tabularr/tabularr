@@ -62,10 +62,39 @@ final class RenameMoveList
         \App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders::class,
         \App\Tasks\User\Subtitles\RenameSubtitles::class,
         \App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleFiles::class,
+        \App\Tasks\User\Manage\MoveFiles::class,
+        \App\Tasks\User\Manage\ImportFiles::class,
+        ShortenFilenames::class,
     ];
 
     /** The tasks of {@see TASK_CLASSES} whose moves change a file's folder and keep its name, whose Undo moves files back rather than renaming them. */
-    public const array MOVING_TASK_CLASSES = [\App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders::class];
+    public const array MOVING_TASK_CLASSES = [
+        \App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders::class,
+        \App\Tasks\User\Manage\MoveFiles::class,
+        \App\Tasks\User\Manage\ImportFiles::class,
+    ];
+
+    /**
+     * The tasks of {@see MOVING_TASK_CLASSES} that move files into another title folder or library,
+     * or into the library from outside it, whose Undo is a Move Files run of its own, because only a
+     * move takes a file back across title folders and libraries with the checks a move takes.
+     */
+    public const array UNDONE_BY_A_MOVE = [
+        \App\Tasks\User\Manage\MoveFiles::class,
+        \App\Tasks\User\Manage\ImportFiles::class,
+    ];
+
+    /**
+     * The list of the folders a Move Files run moved whole, each from the folder it left to the folder
+     * it became, so its Undo moves each one back whole, and Sonarr, Radarr, and Lidarr follow it back.
+     */
+    public const string MOVED_FOLDERS_KEY = 'moved_folders';
+
+    /**
+     * The list holding whether the run asked connections to rescan, written once, because a run that
+     * resolved the choice from its option tiers stores it nowhere else and its Undo asks as it did.
+     */
+    public const string ASKED_CONNECTIONS_KEY = 'asked_connections';
 
     /**
      * Records one move in the current job before it is made, when the run has a job, and says
@@ -190,6 +219,42 @@ final class RenameMoveList
             array_map(static fn(mixed $item): string => is_array($item) ? Cast::toString($item['path'] ?? '') : '', $groupValues[self::MADE_FOLDERS_KEY]),
             static fn(string $folder): bool => $folder !== '',
         ));
+    }
+
+    /** Records whether the run asked connections to rescan, when the run has a job, so its Undo asks as it did. */
+    public static function recordAskedConnections(?TaskResultRecorder $recorder, bool $asked): void
+    {
+        $recorder?->appendToGroupList(self::GROUP_KEY, self::ASKED_CONNECTIONS_KEY, ['asked' => $asked]);
+    }
+
+    /**
+     * Whether the run asked connections to rescan, from a group's decoded values, or null when the
+     * run wrote it down nowhere.
+     *
+     * @param array<string, mixed> $groupValues
+     */
+    public static function askedConnectionsFromGroupValues(array $groupValues): ?bool
+    {
+        $first = is_array($groupValues[self::ASKED_CONNECTIONS_KEY] ?? null) ? ($groupValues[self::ASKED_CONNECTIONS_KEY][0] ?? null) : null;
+
+        return is_array($first) && is_bool($first['asked'] ?? null) ? $first['asked'] : null;
+    }
+
+    /** Records that the run moved a whole folder, when the run has a job, so its Undo moves it back whole. */
+    public static function recordMovedFolder(?TaskResultRecorder $recorder, string $oldFolder, string $newFolder): void
+    {
+        $recorder?->appendToGroupList(self::GROUP_KEY, self::MOVED_FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder]);
+    }
+
+    /**
+     * The folders a run moved whole in a group's decoded values, oldest first.
+     *
+     * @param array<string, mixed> $groupValues
+     * @return list<array{old_path: string, new_path: string}>
+     */
+    public static function movedFoldersFromGroupValues(array $groupValues): array
+    {
+        return self::foldersFromGroupValues([self::FOLDERS_KEY => $groupValues[self::MOVED_FOLDERS_KEY] ?? null]);
     }
 
     /** Records a sidecar move that followed the video now at `$videoPath`, when the run has a job. */

@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FilesystemLink;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderListing;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -21,12 +22,14 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\Paths\LinkedFolderTargets;
+use App\Library\Rename\SidecarMove;
 use App\Library\Scanner\FollowedLinkRecord;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaServer\Plexmatch\PlexmatchCarry;
 use App\MediaServer\Plexmatch\PlexmatchFolderMove;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RestoresPlannedSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
@@ -48,6 +51,8 @@ use App\Tasks\Plans\FileOperationNamePlanner;
 use App\Tasks\Plans\MovePlan;
 use App\Tasks\Plans\PlanInterface;
 use App\Tasks\Plans\TaskPlanRegistry;
+use App\Tasks\Results\TaskResultRecorder;
+use App\Tasks\User\Rename\RenameMoveList;
 
 /**
  * Moves selected files into one destination directory, keeping each file's basename.
@@ -59,6 +64,11 @@ use App\Tasks\Plans\TaskPlanRegistry;
  * hook updates the title-folder identity and, when asked, Sonarr and Radarr. Before the first
  * batch, a run that updates them waits out a scheduled refresh pass that would undo a title
  * folder move. This task never touches the database directly.
+ *
+ * Each move is written down for Undo with the folders the run made and the folders it moved whole,
+ * and the Undo is a Move Files run of its own whose plan names the run it undoes, see
+ * {@see \App\Tasks\User\Rename\RenameUndoLauncher}. It says each file moved back, and removes
+ * only the folders the undone run made once they are empty.
  *
  * @return Result<ProcessOutcome>
  */
@@ -75,7 +85,7 @@ use App\Tasks\Plans\TaskPlanRegistry;
     // An empty include_extensions accepts every extension. A plan may target a .srt or .nfo
     // sidecar rather than only video, and nothing in a plan may be filtered out.
     defaults           : ['include_extensions' => []],
-    offersUndo       : false,
+    offersUndo       : true,
     mutatesFiles       : true,
     planClass          : MovePlan::class,
     requiresPlan       : true,
@@ -91,7 +101,7 @@ use App\Tasks\Plans\TaskPlanRegistry;
     acceptedSharedOptions: ['check_file_use'],
     movesFiles: true,
 )]
-class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface
+class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface
 {
     #[SkipReason(when: 'The run\'s move list has no entry for the file, as when it was moved or renamed after the run was queued.', blocked: true)]
     private const string NO_PLAN_ENTRY = 'No plan entry for this file';
@@ -130,6 +140,15 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
     /** The plan's files that move with each file, which the read-only check asks about too. */
     private readonly MoveGroupPartners $moveGroupPartners;
+
+    /**
+     * The run's list of moves for Undo, kept from its batches for {@see afterRun()}, which writes
+     * down the folders the run moved whole once every move is done, after the last batch ended.
+     */
+    private ?TaskResultRecorder $undoRecorder = null;
+
+    /** The plan {@see $undoRecorder} was kept for, so a reused instance never carries it over. */
+    private ?MovePlan $undoRecorderPlan = null;
 
     public function __construct(
         Config                            $config,
@@ -279,6 +298,17 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             return Result::fileSystemFailure('Could not move the file')->withCause($readOnly);
         }
 
+        // A move to another drive is a copy, so it asks the destination's disk for the room of the
+        // video and the sidecar files that follow it first, as every output asks for its room. A
+        // move on one drive is a rename, and a stopped move has its copy there already.
+        if (!$stopped) {
+            $following = array_values(array_map(static fn(SidecarMove $move): string => $move->oldPath, array_filter($sidecars, static fn(SidecarMove $move): bool => !$move->isFolder)));
+            $room = $this->fileTransfer->roomToMove([$realPath, ...$following], $newPath, OutputRoom::copyOf($realPath, count($following)))->log($this->resultHandler, __METHOD__);
+            if ($room->isFailure()) {
+                return Result::fileSystemFailure('Could not move the file')->withCause($room)->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+
         $carried = $this->carryPlexmatch($plan, $realPath);
         if ($carried !== null) {
             return $carried;
@@ -293,6 +323,10 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         // checks above, with every sidecar that goes with it.
         $claim = $this->claimFileForMutation($taskRunFile, MovedAlong::ofSidecars($sidecars));
         if ($claim->isFailureOrNoOp()) {
+            // The folders made for this file go with it, so the next file that goes there makes
+            // them and writes them down for Undo.
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
             return $claim;
         }
 
@@ -322,6 +356,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             }
 
             $this->taskPlanRegistry->recordDestination($realPath, $newPath);
+            $this->recordMadeFolders($plan, $folder->getValue());
 
             $this->logger->info('Moved ' . LogText::path($realPath) . ' to ' . LogText::path($newPath), LogCategory::forClass(self::class));
 
@@ -329,7 +364,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             $this->followingSidecars->followed($owed->getValue());
             $outcome = (new ProcessOutcomeBuilder())
                 ->markChanged()
-                ->report(FollowingSidecars::reported(DestinationReport::of('Moved', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), FileReportTagTone::Changed, $requestedPath), 'Sidecars', $moved))
+                ->report(FollowingSidecars::reported(DestinationReport::of($plan->undoOf > 0 ? 'Moved back' : 'Moved', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), FileReportTagTone::Changed, $requestedPath), 'Sidecars', $moved))
                 ->withOutput(new OutputFile($newPath, OutputKind::Move));
             foreach (OutputFile::movedSidecars($moved) as $output) {
                 $outcome->withOutput($output);
@@ -391,21 +426,26 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         }
         $claim = $this->claimFileForMutation($taskRunFile);
         if ($claim->isFailureOrNoOp()) {
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
             return $claim;
         }
         $moved = $this->fileTransfer->moveLink($realPath, $newPath)->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
             return Result::fileSystemFailure('Could not move the link')->withCause($moved)->withCategory(LogCategory::forClass(self::class));
         }
 
         $this->taskPlanRegistry->recordDestination($realPath, $newPath);
+        $this->recordMadeFolders($plan, $folder->getValue());
 
         $this->logger->info('Moved the link ' . LogText::path($realPath) . ' to ' . LogText::path($newPath) . ', still pointing to "' . $target . '"', LogCategory::forClass(self::class));
 
         return Result::successWithObject(
             (new ProcessOutcomeBuilder())
                 ->markChanged()
-                ->report(DestinationReport::of('Moved the link', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), FileReportTagTone::Changed, $requestedPath))
+                ->report(DestinationReport::of($plan->undoOf > 0 ? 'Moved the link back' : 'Moved the link', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), FileReportTagTone::Changed, $requestedPath))
                 ->withOutput(new OutputFile($newPath, OutputKind::Move))
                 ->build(),
         );
@@ -437,6 +477,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                 return Result::fileSystemFailure('The .plexmatch of the series could not be put in its new folder')->withCause($begun)->withCategory(LogCategory::forClass(self::class));
             }
             $this->plexmatchBegun[$from] = $begun->getValue();
+            $this->recordMadeFolders($plan, $begun->getValue());
         }
 
         return null;
@@ -665,6 +706,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                     ->withCause($renamed)->withCategory(LogCategory::forClass(self::class));
             }
             $this->renamedLinks[$link] = $newLink;
+            $this->recordMadeFolders($plan, $folder->getValue());
             // The watcher watches the new name at its next read of the record.
             $this->followedLinkRecord->renameLink($link, $newLink)->log($this->resultHandler, __METHOD__);
             $this->logger->info(($moved ? 'Moved' : 'Renamed') . ' the folder link ' . $link . ' to ' . $newLink . ', still pointing to the same folder', LogCategory::forClass(self::class));
@@ -725,6 +767,14 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         }
 
         [$changes, $changedFiles, $moved] = $this->completedPathChanges($plan);
+        $recorder = $this->undoRecorderPlan === $plan ? $this->undoRecorder : null;
+        $this->undoRecorder = null;
+        $this->undoRecorderPlan = null;
+        foreach ($changes as $change) {
+            if ($change['kind'] === 'folder') {
+                RenameMoveList::recordMovedFolder($recorder, $change['oldPath'], $change['newPath']);
+            }
+        }
         foreach ($this->plexmatchPlan === $plan ? $this->plexmatchBegun : [] as $from => $made) {
             $this->plexmatchCarry->finish($this->plexmatchMoves[$from], $moved, $made);
         }
@@ -754,13 +804,18 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
      */
     private function pruneSourceFolders(MovePlan $plan): void
     {
+        if ($plan->madeFolders !== null) {
+            $this->removeMadeFolders($plan->madeFolders);
+        }
         $tracked = [];
         foreach ($plan->entries() as $entry) {
             $tracked[PathNormalizer::normalize($entry->path)] = true;
         }
         $linkTargets = new LinkedFolderTargets($this->libraryRegistry->getLibrariesAndWorkFolders());
         foreach ($plan->pruneRoots as $root) {
-            $this->pruneEmptyDirs($root);
+            if ($plan->madeFolders === null) {
+                $this->pruneEmptyDirs($root);
+            }
             if (!FilesystemLink::isLink($root) && !is_dir(WindowsLongPath::forPhp($root))) {
                 continue;
             }
@@ -942,6 +997,53 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         return $target !== false
             && !LinkedFolderTargets::isUnresolved($link, $target)
             && $linkTargets->libraryPathOf($target) !== null;
+    }
+
+    /** A move asks connections to rescan as its plan says, which the dialog or the Undo set. */
+    #[\Override]
+    protected function askedConnectionsForUndo(): bool
+    {
+        $plan = $this->taskPlanRegistry->getPlan();
+
+        return $plan instanceof MovePlan && $plan->askConnections;
+    }
+
+    /**
+     * Writes down, for Undo, the folders the run made for a move, when the run has a job, and keeps
+     * the run's list for {@see afterRun()}. An Undo makes folders too, the ones its files come back
+     * to, so the Undo of the Undo removes them.
+     *
+     * @param list<string> $folders the folders {@see FileTransfer::createDirectory()} made, parents first
+     */
+    private function recordMadeFolders(MovePlan $plan, array $folders): void
+    {
+        $recorder = $this->getResultRecorder();
+        if ($recorder === null) {
+            return;
+        }
+        $this->undoRecorder = $recorder;
+        $this->undoRecorderPlan = $plan;
+        RenameMoveList::recordMadeFolders($recorder, $folders);
+    }
+
+    /**
+     * Removes the folders an undone run made, deepest first, each only once it is empty, so a folder
+     * the run found there stays though the Undo leaves it empty. A linked folder stays untouched.
+     *
+     * @param list<string> $folders
+     */
+    private function removeMadeFolders(array $folders): void
+    {
+        usort($folders, static fn(string $left, string $right): int => strlen(PathNormalizer::normalize($right)) <=> strlen(PathNormalizer::normalize($left)));
+        foreach ($folders as $folder) {
+            if (FilesystemLink::isLink($folder) || !is_dir(WindowsLongPath::forPhp($folder))) {
+                continue;
+            }
+            // rmdir succeeds only on an empty directory, so a folder that holds files stays.
+            if (@rmdir(WindowsLongPath::forPhp($folder))) {
+                $this->logger->debug('Removed a folder the undone run made: ' . LogText::path($folder), LogCategory::forClass(self::class));
+            }
+        }
     }
 
     /**

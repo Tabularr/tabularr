@@ -205,6 +205,33 @@ final class StagedOutputInstallerTest extends TestCase
     }
 
     /**
+     * An in-place install the trash refused, as when the startup check already found the trash
+     * folder unwritable, is the trash's refusal, which Accept says in its own words, because
+     * nothing was moved and the trash refused the original.
+     */
+    public function testAnInPlaceInstallTheTrashRefusedIsTheTrashsRefusal(): void
+    {
+        $original = new TaskRunFile($this->source);
+        $staged = new StagedFile($this->dir . '/.tmp/held.srt', $this->source, StagedFileRole::InPlace);
+        $installer = self::createStub(FileInstaller::class);
+        $installer->method('installInPlaceEdit')->willReturn(Result::fileSystemFailure('The trash folder /srv/trash2 is read-only.')->withFailureReason(\App\Library\Cleanup\TrashFailure::CopyRefused));
+        $this->fileInstaller = $installer;
+
+        $result = (new StagedOutputInstaller(
+            FileTransferFactory::sameDevice(),
+            OutputTempPaths::alwaysReturning('/unused'),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            $this->fileInstaller,
+            FixedLongNameConfig::policy(),
+            self::createStub(JoinedInstallUndo::class),
+        ))->install([$staged], $original);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(\App\Tasks\Staging\StagedInstallRefusal::TrashRefused, $result->getFailureReason());
+    }
+
+    /**
      * A file staged beside the original under a name of its own, such as a cover script beside its
      * subtitle, is installed over the file at that name, which goes to the trash, and the original
      * goes to its trash path when the row archives it, recorded so a Restore brings it back.

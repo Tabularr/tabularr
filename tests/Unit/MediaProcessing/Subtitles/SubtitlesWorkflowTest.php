@@ -1731,6 +1731,111 @@ hello
     }
 
     /**
+     * A workflow whose trash disk has room for the first `$roomyChecks` free space questions and
+     * 10 bytes free after them, as a disk that another program fills while the run goes on.
+     */
+    private function workflowWithRoomFor(int $roomyChecks): SubtitlesWorkflow
+    {
+        $asked = 0;
+
+        return new SubtitlesWorkflow(
+            $this->runOptions,
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            self::createStub(SubtitleHelper::class),
+            $this->extractorMkv,
+            $this->extractorFfmpeg,
+            $this->rewriter,
+            self::createStub(AssSubtitleAnalyzer::class),
+            $this->converter,
+            $this->cleaner,
+            $this->trimmer,
+            $this->fileInstaller,
+            new FlatTrashPathProvider(fn(): string => $this->config->getTrashDir()),
+            FileTransferFactory::sameDeviceWithRoom(static function () use (&$asked, $roomyChecks): float {
+                return ++$asked <= $roomyChecks ? 1e12 : 10.0;
+            }),
+            new LanguageMatcher(new LanguageUtils()),
+            $this->unlinkedFileGuard(),
+        );
+    }
+
+    /**
+     * The copy of an extracted track kept in the trash before it is converted asks for its room,
+     * and a trash disk without it stops the conversion before anything is written.
+     */
+    public function testAFullTrashDiskRefusesTheExtractedCopyAndConvertsNothing(): void
+    {
+        $trashDir = $this->makeTempDir();
+        $this->config->method('getTrashDir')->willReturn($trashDir);
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $this->extractorMkv->method('extractSubtitles')->willReturn(Result::success());
+        $this->converter->method('convertSubtitle')->willReturn(Result::success());
+        $this->cleaner->method('languageSkipResult')->willReturn(Result::noOp('not cleaned'));
+        $this->rewriter->expects($this->never())->method('rewrite');
+
+        $item = new TaskRunFile('/media/show.mkv');
+        $run = $this->workflowWithRoomFor(0)->extractConvertCleanEmbed(
+            $item,
+            new SubtitleTrackCollection([$this->track($this->subtitleFile(name: 'show.3.vtt'), extension: 'vtt', id: 3)]),
+            'vtt',
+            'srt',
+            finalize: false,
+        );
+
+        self::assertTrue($run->isFailure());
+        self::assertStringContainsString('the copy of a subtitle track of /media/show.mkv that Tabularr keeps in the trash', $run->getMessage() . ' ' . ($run->getCause()?->getMessage() ?? ''));
+        self::assertSame([], array_values(array_diff(scandir($trashDir) ?: [], ['.', '..'])));
+        self::assertNull($item->getItemDataValue('__trash_files'));
+    }
+
+    /** The copy of a converted track is a courtesy, so a trash disk that filled leaves it out and the run goes on. */
+    public function testAFullTrashDiskLeavesTheConvertedCopyOut(): void
+    {
+        $trashDir = $this->makeTempDir();
+        $this->config->method('getTrashDir')->willReturn($trashDir);
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $this->extractorMkv->method('extractSubtitles')->willReturn(Result::success());
+        $this->converter->method('convertSubtitle')->willReturn(Result::success());
+        $this->cleaner->method('languageSkipResult')->willReturn(Result::noOp('not cleaned'));
+        $this->rewriter->method('rewrite')->willReturn(Result::successWithString('/media/.tmp/show.abcd1234.mkv'));
+
+        $item = new TaskRunFile('/media/show.mkv');
+        $run = $this->workflowWithRoomFor(1)->extractConvertCleanEmbed(
+            $item,
+            new SubtitleTrackCollection([$this->track($this->subtitleFile(name: 'show.3.vtt'), extension: 'vtt', id: 3)]),
+            'vtt',
+            'srt',
+            finalize: false,
+        );
+
+        self::assertTrue($run->isSuccess(), $run->getMessage());
+        /** @var list<array{role: string}> $recorded */
+        $recorded = $item->getItemDataValue('__trash_files') ?? [];
+        self::assertSame(['extracted_subtitle'], array_column($recorded, 'role'));
+        self::assertCount(1, array_diff(scandir($trashDir) ?: [], ['.', '..']));
+    }
+
+    /** The copy of a cleaned subtitle is a courtesy too, and the clean stands without it. */
+    public function testAFullTrashDiskLeavesTheCleanedCopyOut(): void
+    {
+        $trashDir = $this->makeTempDir();
+        $this->config->method('getTrashDir')->willReturn($trashDir);
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $this->cleanerResultAfterWrite(Result::success());
+
+        $item = new TaskRunFile('/media/show.mkv');
+        $result = $this->workflowWithRoomFor(1)->cleanSubtitle($item, $this->subtitleFile(modified: true));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertCount(1, glob($trashDir . '/*.ORIGINAL.*') ?: []);
+        self::assertSame([], glob($trashDir . '/*.CLEANED.*') ?: []);
+        /** @var list<array{role: string}> $recorded */
+        $recorded = $item->getItemDataValue('__trash_files', []);
+        self::assertNotContains('cleaned_subtitle', array_column($recorded, 'role'));
+    }
+
+    /**
      * A workflow whose ASS analysis finds every track as $styling, styled by default, or whose
      * parser reads no script at all when $parsed is a failure.
      *

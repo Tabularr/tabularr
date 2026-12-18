@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Ocr;
 
+use App\Core\Files\OutputRoom;
+use App\Core\Files\OutputTempPathProvider;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
@@ -25,6 +29,11 @@ use App\Core\Utils\TempPathProvider;
  * cues, which is how each text finds its cue. The separator is {@see self::PAGE_SEPARATOR} rather
  * than Tesseract's own form feed, because the runner trims the output, and the PHP that Tabularr
  * ships trims a form feed too, so a first or last cue that reads as empty would lose its place.
+ *
+ * Before it writes a picture, it asks the temp folder's disk for the room of the largest batch's
+ * pictures, as every output asks for its room, so a full temp disk is refused with a sentence that
+ * names its folder rather than filled part way. The folder of pictures is recorded as a temp file
+ * of the file being read while Tesseract reads, so a run that is stopped has it deleted at once.
  */
 final class TesseractReader
 {
@@ -39,6 +48,8 @@ final class TesseractReader
         private readonly CommandRunner $commandRunner,
         private readonly TempPathProvider $tempPaths,
         private readonly ResultHandler $resultHandler,
+        private readonly OutputRoom $room,
+        private readonly OutputTempPathProvider $temps,
     ) {}
 
     /**
@@ -47,15 +58,24 @@ final class TesseractReader
      * @param list<PictureCue> $cues
      * @param string $language    Tesseract's code of the model to read with, such as `eng`.
      * @param string $modelFolder The folder that holds the model.
+     * @param string $source      The file the cues were read from, which a refusal names and the
+     *     record of the folder of pictures is kept for.
      * @param null|callable(int): void $onRead Called with the number of cues read so far.
      * @return Result<list<string>>
      */
-    public function read(array $cues, string $language, string $modelFolder, ?callable $onRead = null): Result
+    public function read(array $cues, string $language, string $modelFolder, string $source, ?callable $onRead = null): Result
     {
-        $folder = $this->tempPaths->getProcessTempDir() . DIRECTORY_SEPARATOR . 'ocr-' . bin2hex(random_bytes(6));
+        $scratch = $this->tempPaths->getProcessTempDir();
+        $folder = $scratch . DIRECTORY_SEPARATOR . TempDirectoryNames::ocrPicturesDirectoryName();
+        $room = $this->room->check($scratch, self::largestBatchBytes($cues, $folder), 'the folder of pictures that Tesseract reads for ' . LogText::path($source))
+            ->log($this->resultHandler, __METHOD__);
+        if ($room->isFailure()) {
+            return Result::fileSystemFailure('Could not write the pictures of the cues for Tesseract')->withCause($room)->withCategory(LogCategory::forClass(self::class));
+        }
         if (!@mkdir(WindowsLongPath::forPhp($folder), 0o700, true) && !is_dir(WindowsLongPath::forPhp($folder))) {
             return Result::fileSystemFailure('Could not create a folder for the pictures of the cues.')->withCategory(LogCategory::forClass(self::class));
         }
+        $this->temps->recordWritten($folder, $source);
         $texts = [];
         try {
             foreach (array_chunk($cues, self::BATCH) as $batch) {
@@ -73,10 +93,32 @@ final class TesseractReader
                 @unlink(WindowsLongPath::forPhp($file));
             }
             @rmdir(WindowsLongPath::forPhp($folder));
+            $this->temps->release($folder);
         }
 
         return Result::successWithArray($texts, 'Read ' . count($texts) . ' cues with Tesseract.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The bytes the pictures of the largest batch take in `$folder`, with the list of their paths,
+     * which is what the folder holds at most, because a batch's pictures are deleted before the next.
+     *
+     * @param list<PictureCue> $cues
+     */
+    private static function largestBatchBytes(array $cues, string $folder): int
+    {
+        $line = strlen($folder . DIRECTORY_SEPARATOR . '000.pgm') + 1;
+        $largest = 0;
+        foreach (array_chunk($cues, self::BATCH) as $batch) {
+            $bytes = 0;
+            foreach ($batch as $cue) {
+                $bytes += $cue->pgmBytes() + $line;
+            }
+            $largest = max($largest, $bytes);
+        }
+
+        return $largest;
     }
 
     /**

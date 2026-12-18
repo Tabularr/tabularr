@@ -68,6 +68,17 @@ final class FileTransferFactory
         return new FileTransfer(self::device(true), new FrozenClock(), self::silentLogger(), self::config(), self::tempFiles(), FixedWritePolicy::readAndWrite(), self::inheritedPermissions(), new DirectoryMaker(), outputRoom: new OutputRoom(static fn(string $folder): float|false => $free));
     }
 
+    /**
+     * The plain engine on one device, whose disks answer each free space question with what
+     * `$freeSpace` gives, so a test makes a disk fill between two writes.
+     *
+     * @param callable(string): (float|false) $freeSpace
+     */
+    public static function sameDeviceWithRoom(callable $freeSpace): FileTransfer
+    {
+        return new FileTransfer(self::device(true), new FrozenClock(), self::silentLogger(), self::config(), self::tempFiles(), FixedWritePolicy::readAndWrite(), self::inheritedPermissions(), new DirectoryMaker(), outputRoom: new OutputRoom($freeSpace));
+    }
+
     /** The plain engine on one device, which reads whether a folder is on a network share from `$shares`. */
     public static function sameDeviceWithShares(NetworkShareLookup $shares): FileTransfer
     {
@@ -315,6 +326,15 @@ final class FileTransferFactory
             static function (int $seconds): void {},
             holdingShare: $share ?? self::noShares(),
         );
+    }
+
+    /**
+     * The plain engine across two devices, whose disks have `$free` bytes free, so a test reaches
+     * the refusal of a move to another drive that is nearly full.
+     */
+    public static function crossDeviceWithFreeSpace(float $free): FileTransfer
+    {
+        return new FileTransfer(self::device(false), new FrozenClock(), self::silentLogger(), self::config(), self::tempFiles(), FixedWritePolicy::readAndWrite(), self::inheritedPermissions(), new DirectoryMaker(), null, static function (int $seconds): void {}, outputRoom: new OutputRoom(static fn(string $folder): float => $free));
     }
 
     public static function crossDevice(bool $everyWriteFails = false): FileTransfer

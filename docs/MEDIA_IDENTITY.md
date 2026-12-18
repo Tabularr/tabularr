@@ -418,7 +418,10 @@ second scan move nothing. No file on disk changes, so the folder watcher sees no
 - Its subtitles and other side files go along too. A side file belongs to the video whose name starts its
   own, or, when it names only the episode, to the one video of its folder that numbers that episode,
   `MediaItemIdentityResolver::itemOfItsPlacedVideo()`. So a subtitle that arrives later, named with the
-  old number, joins the video and not the episode of that number.
+  old number, joins the video and not the episode of that number. In a folder that ignores letter case,
+  as `FolderCase` reads it, the names are compared in any letters, so `GOEDAM - S01E02.en.srt` joins
+  `Goedam - S01E02.mkv` as the tasks that take a side file along find it, while a folder that tells case
+  apart keeps `Haneul - S01E02.mkv` and `haneul - S01E02.mkv` two videos with a side file each.
 
 A sync can move a file while a task works. Nothing a task writes speaks of the episode the file left:
 

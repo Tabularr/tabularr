@@ -7,6 +7,7 @@ namespace App\Library\Identity;
 use App\Config\Cli\RunEnvironment;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MediaKindGrain;
+use App\Core\Files\FolderCase;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -729,7 +730,7 @@ class MediaItemIdentityResolver
      * it, or no such video is found, so the caller goes by them.
      *
      * The video is the one of the same folder, or of the folder above a `Subs` folder, whose name without its extension starts the companion's
-     * name, the longest such name. A companion that numbers its episode and starts with no video's whole
+     * name, the longest such name, in any letter case where the folder ignores case, as {@see FolderCase} asks it. A companion that numbers its episode and starts with no video's whole
      * name, as `Show.S01E02.en.srt` beside `Show.S01E02.720p.mkv`, belongs to the videos of its folder
      * that start with the same words and number the same episode, when they are all on one item.
      *
@@ -755,7 +756,14 @@ class MediaItemIdentityResolver
         if ($starts === [] || ($numbered && $words === null)) {
             return null;
         }
-        $videos = $this->mediaIdentityRepository->findLiveVideosNamed($titleId, $folder, $words === null ? $starts : [], $words);
+        // A folder that ignores letter case finds the video by its name in any letters, as the tasks
+        // that take a companion along do, so its videos are read whole and compared by their keys.
+        $ignoresCase = FolderCase::ignoresCase(dirname($path), [$name]);
+        $key = static fn(string $name): string => FolderCase::key($name, $ignoresCase);
+        $startKeys = array_map($key, $starts);
+        $videos = $ignoresCase
+            ? $this->mediaIdentityRepository->findLiveVideosNamed($titleId, $folder, [], '')
+            : $this->mediaIdentityRepository->findLiveVideosNamed($titleId, $folder, $words === null ? $starts : [], $words);
         if ($videos->isFailure()) {
             $this->logger->warning('Read no video for the companion ' . LogText::path($filePath) . ': ' . $videos->getMessage(), LogCategory::forClass(self::class));
 
@@ -764,8 +772,10 @@ class MediaItemIdentityResolver
         $items = [];
         foreach ($videos->getValue() as $video) {
             $stem = SidecarFiles::stem(basename($video['file_path']));
-            if (!$numbered || $numbers($stem) === [$volumeNumber, $entryNumbers]) {
-                $items[in_array($stem, $starts, true) ? strlen($stem) : 0][$video['media_item_id']] = true;
+            $stemKey = $key($stem);
+            $named = $words === null ? in_array($stemKey, $startKeys, true) : str_starts_with($stemKey, $key($words));
+            if ($named && (!$numbered || $numbers($stem) === [$volumeNumber, $entryNumbers])) {
+                $items[in_array($stemKey, $startKeys, true) ? strlen($stem) : 0][$video['media_item_id']] = true;
             }
         }
         krsort($items);

@@ -34,13 +34,15 @@ A file copied into a library folder by hand stays unknown until the next scan, a
 
 ### Undo
 
-An import adds files, so send a file you no longer want to [the trash](../tasks/trash.md) with *Move to Trash*. Each imported file starts its own [File History](../tasks/file-history.md). After *Move Here*, the original is gone from its old folder, and you need your file manager to move it back.
+After *Move Here*, the run's row on the {page:Tasks} and its *Run Info* panel in [the task monitor](../tasks/task-monitor.md) offer *Undo Move*, which starts {task:61183c70} to move every file back to the folder it was dropped from, so it leaves the library again. The undo removes a library folder it leaves empty only when the import made that folder, and it checks each file as a move does, so a file that was moved or deleted since, or whose old name another file now has, is skipped and stays where it is. When the import asked your connections to rescan, the undo asks them too, so your media servers no longer list the files in the library. *Undo Move* works as long as the run's file list is kept, until {setting:tasks.prune.age_days} clears it.
+
+After *Copy Here*, the originals are still where they were, so there is nothing to move back. Send a copy you no longer want to [the trash](../tasks/trash.md) with *Move to Trash*. Each imported file starts its own [File History](../tasks/file-history.md).
 
 ## What it needs
 
 <!-- task:needs 70f261a3 -->
 
-It needs the desktop app, because a browser gives a web page a file's contents but never its path. In a browser, use *Upload Files…* instead, which runs {task:b985d9d8}. The account Tabularr runs under has to be able to read the files, and for *Move Here* to delete them.
+It needs the desktop app, because a browser gives a web page a file's contents but never its path. In a browser, use *Upload Files…* instead, which runs {task:b985d9d8}. The account Tabularr runs under has to be able to read the files, and for *Move Here* to delete them. A copy, and a move to another drive, needs free space for the file on the library's drive, and the file fails with how much it needs when the drive has too little.
 
 ## Options
 

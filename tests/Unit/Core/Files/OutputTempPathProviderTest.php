@@ -287,7 +287,7 @@ final class OutputTempPathProviderTest extends TestCase
 
         self::assertTrue($issued->isSuccess(), $issued->getMessage());
         self::assertTrue($refused->isFailure());
-        self::assertStringContainsString('less than the 3 MB the output of', $refused->getMessage());
+        self::assertStringContainsString('has 2,684,352 bytes free, less than the 2,684,353 bytes the output of', $refused->getMessage());
         self::assertStringNotContainsString('256 MB', $refused->getMessage());
 
         $least = (int) ceil(SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES / 100);
@@ -310,7 +310,7 @@ final class OutputTempPathProviderTest extends TestCase
 
         self::assertTrue($issued->isSuccess(), $issued->getMessage());
         self::assertTrue($refused->isFailure());
-        self::assertStringContainsString('has 6 KB free, less than the 6 KB the output of', $refused->getMessage());
+        self::assertStringContainsString('has 5,999 bytes free, less than the 6,000 bytes the output of', $refused->getMessage());
     }
 
     /** One output of several files needs room for them together, beside the first of them. */

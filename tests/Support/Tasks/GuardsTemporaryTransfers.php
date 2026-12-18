@@ -74,6 +74,25 @@ trait GuardsTemporaryTransfers
                 return self::withNativeFileStreams(static fn(): Result => $engine->putBackSetAsideSource($source, $options));
             },
         );
+        $transfer->method('roomToCopyAll')->willReturnCallback(
+            /**
+             * @param list<string> $sources
+             * @return Result<null>
+             */
+            static function (array $sources, string $destination, string $what) use ($root, $engine): Result {
+                self::assertTrue(PathNormalizer::isAncestorOrEqualOnDisk($root, $destination), $destination);
+
+                return $engine->roomToCopyAll(array_values(array_filter($sources, is_string(...))), $destination, $what);
+            },
+        );
+        $transfer->method('roomToMove')->willReturnCallback(
+            /** @return Result<null> */
+            static function (array $sources, string $destination, string $what) use ($root, $engine): Result {
+                self::assertTrue(PathNormalizer::isAncestorOrEqualOnDisk($root, $destination), $destination);
+
+                return $engine->roomToMove(array_values(array_filter($sources, is_string(...))), $destination, $what);
+            },
+        );
         $transfer->method('roomToReplaceContents')->willReturnCallback(
             /** @return Result<null> */
             static function (string $path, string $contents) use ($root, $engine): Result {

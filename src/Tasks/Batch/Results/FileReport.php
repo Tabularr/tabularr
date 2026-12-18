@@ -70,6 +70,16 @@ final readonly class FileReport
     public const string CODE_NFO_COMPARE = 'nfo_compare';
 
     /**
+     * The code of a file that went to the trash with a video, such as an NFO file, whose summary
+     * {@see movedToTheTrashWith()} writes and whose video {@see trashedWithVideo()} reads, so the
+     * monitor says where its copy went.
+     */
+    public const string CODE_TRASHED_WITH = 'trashed_with';
+
+    /** The start of the summary of a file that went to the trash with a video. */
+    private const string MOVED_TO_THE_TRASH_WITH = 'Moved to the trash with ';
+
+    /**
      * The code of a file whose whole name the monitor shows, wrapping rather than cut at the
      * row's edge, with its details always shown, because the name itself is what the result
      * is about, as with a name Shorten Long Paths for Windows shortened or could not shorten enough.
@@ -120,6 +130,20 @@ final readonly class FileReport
         $rest = trim($lines[1] ?? '');
 
         return $rest === '' ? $report : $report->withDetail(FileReportDetail::output($rest));
+    }
+
+    /** The report of a file that went to the trash with the video `$video`, a file name. */
+    public static function movedToTheTrashWith(string $video): self
+    {
+        return self::summary(self::MOVED_TO_THE_TRASH_WITH . $video)->withCode(self::CODE_TRASHED_WITH);
+    }
+
+    /** The file name of the video the file went to the trash with, or null for any other report. */
+    public function trashedWithVideo(): ?string
+    {
+        return $this->code === self::CODE_TRASHED_WITH && str_starts_with($this->summary, self::MOVED_TO_THE_TRASH_WITH)
+            ? substr($this->summary, strlen(self::MOVED_TO_THE_TRASH_WITH))
+            : null;
     }
 
     /**
