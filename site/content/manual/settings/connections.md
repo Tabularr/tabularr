@@ -107,7 +107,7 @@ The server the connection reaches now is never offered, and neither is any serve
 
 Tabularr keeps your connections in its database, and a connection leaves only when you press *Delete Connection*. After every change, Tabularr also writes a copy of them to `libraries-and-connections.json` in its data folder, which a new database takes them from. A change you make in that file or in `config.json` by hand changes nothing, so change a connection on this page. [Where the libraries and connections are kept](backups.md#where-the-libraries-and-connections-are-kept) says more.
 
-Tabularr 0.2.0-beta and earlier stopped using a connection without showing it when it left `config.json`, or when its connection ID was given to a connection of another service. The first start after the update brings each such connection back, turned off and with its data, and {page:Settings.Events} names it. When its connection ID now names another connection, it gets a new connection ID and a name with its service in it, such as *Emby (Jellyfin)*. Turn it on with *Edit Connection*, or remove it with *Delete Connection*.
+Tabularr 0.2.0-beta and earlier stopped using a connection without showing it when it left `config.json`, or when its connection ID was given to a connection of another service. The first start after the update brings each such connection back, turned off and with its data, and {page:Settings.Events} names it. When its connection ID now names another connection, it gets a new connection ID and a name with its service in it, such as "Emby (Jellyfin)". Turn it on with *Edit Connection*, or remove it with *Delete Connection*.
 
 ### What each permission changes
 
