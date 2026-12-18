@@ -9,6 +9,7 @@ use App\Core\Models\Result;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
+use App\MediaInfo\VideoBitrate;
 
 class MediaInfoAnalyzer
 {
@@ -73,6 +74,11 @@ class MediaInfoAnalyzer
             }
         }
 
+        if (VideoBitrate::hasStatisticsOfAnotherFile($record)) {
+            // Their sizes are another file's, so their sum says nothing about this file, and a sum
+            // that fits, as one with MediaInfo's general remainder always does, must not pass it.
+            return Result::successWithBool(false, 'Another program wrote the statistics tags, so the track sizes are those of another file and the file does not pass this check.');
+        }
         if (!$video_streamSize) {
             // Send it to be remuxed.
             return Result::successWithBool(false, 'The video stream size is not recorded, so the file does not pass this check.');

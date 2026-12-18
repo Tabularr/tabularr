@@ -250,7 +250,9 @@ A change to a title's folder, to the title it is merged into, or to a choice a p
 it is recorded in its Title History by triggers, inside the writer's own transaction, so no
 writer can change a title without its record. A trigger cannot know who acted, so a folder row
 says Tabularr and a choice row says a person, and a writer whose change is another's, such as a
-merge that copies a person's choices, runs inside `TitleHistory::record()` with the cause.
+merge that copies a person's choices, runs inside `TitleHistory::record()` with the cause. A
+writer that follows a folder a scan found renamed or moved records `TitleChangeCause::found()`,
+because another app or a person moved it.
 Enforced: `TitleChangeWritersRule`, which lists the classes that may write each recorded table
 or column, so a new writer decides its cause where it is added. See MEDIA_IDENTITY.md
 "Title History".
@@ -2120,7 +2122,11 @@ names no "Completed", because the status column says it. A count that only makes
 sentence, such as the marks of each account a watch history save counts, may stay in the line.
 A system task with nothing to count, such as a backup of one database, passes no count and is
 named with its reason in `SystemTaskCountsUnderTheBarTest`, which fails on a task that does
-neither, and on a line that repeats its bar.
+neither, and on a counting task whose own tests do not call
+`SystemTaskLines::assertLeavesTheCountToTheBar()` on the outcomes they build. That check passes a
+task's own name, a button or a choice a line names in title case, and a number that counts another
+thing, because none of them repeats the bar, and it names in its own list, with the reason, each
+sentence kept on purpose although it shares a word with the bar.
 
 ### Alert labels
 

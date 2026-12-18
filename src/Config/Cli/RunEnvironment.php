@@ -19,6 +19,12 @@ final class RunEnvironment
     /** @var list<string> */
     public const array NAMES = ['TASK_JOB_ID', 'TASK_ID', 'TASK_HANDLE', 'TASK_TRIGGER_SOURCE', 'TASK_STARTED_AT', self::WRITES_LOG_FILE];
 
+    /** The run this process belongs to, read from `TASK_JOB_ID`, or 0 outside a run. */
+    public static function jobId(): int
+    {
+        return max(0, (int) getenv('TASK_JOB_ID'));
+    }
+
     /** @return array<string, string> every name with an empty value, which a child reads as not set */
     public static function blank(): array
     {

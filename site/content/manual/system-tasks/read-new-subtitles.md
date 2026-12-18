@@ -76,5 +76,5 @@ Tabularr starts it only while no run of it is going and no library scan runs or 
 ```
 
 ```text title="Closing line of a run a library scan interrupted"
-Paused for a library scan after 320 new subtitles. The next run goes on after the scan.
+Paused for a library scan. The next run goes on after the scan. 320 new subtitles read.
 ```

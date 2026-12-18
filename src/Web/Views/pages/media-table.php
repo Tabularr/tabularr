@@ -173,7 +173,7 @@ use App\Web\Templating\AssetVersionStamp;
  * @param string $mercureUrl
  *     Mercure hub URL for real-time push updates.
  *
- * @param array{id: int, name: string, path: string}|null $titlePlace
+ * @param array{id: int, name: string, path: string, crumb: string}|null $titlePlace
  *     The title the page opens on, which the path bar names and `#filter-title-id` holds.
  *
  * @param bool $titleGone
@@ -226,6 +226,7 @@ $titlePlace = is_array($titlePlace ?? null) ? $titlePlace : [];
 $titlePlaceId = Cast::toInt($titlePlace['id'] ?? 0);
 $titlePlaceName = Cast::toString($titlePlace['name'] ?? '');
 $titlePlacePath = Cast::toString($titlePlace['path'] ?? '');
+$titlePlaceCrumb = Cast::toString($titlePlace['crumb'] ?? '');
 $titleGone = (bool) ($titleGone ?? false);
 $topSearchAllLibraries = (bool) ($topSearchAllLibraries ?? true);
 $tagsAllLibraries = (bool) ($tagsAllLibraries ?? true);
@@ -389,11 +390,12 @@ $filterLookupData = $filterLookupData ?? [];
                id="filter-q">
         <input type="hidden" name="path"
                value="<?= ViewEscape::escape((string) ($state['path'] ?? '')); ?>" id="filter-path">
-        <?php /* The title the path's folder belongs to, while a title is the place. Its name rides on the control for the path bar and the URL. */ ?>
+        <?php /* The title the path's folder belongs to, while a title is the place. Its name rides on the control for the URL, and its label for the path bar, which names its folder when another title has its name. */ ?>
         <input type="hidden" name="title_id"
                value="<?= $titlePlaceId > 0 ? $titlePlaceId : ''; ?>"
                data-title-name="<?= ViewEscape::escape($titlePlaceName); ?>"
                data-title-path="<?= ViewEscape::path($titlePlacePath); ?>"
+               data-title-label="<?= ViewEscape::escape($titlePlaceCrumb); ?>"
                id="filter-title-id">
         <input type="hidden" name="library_ids"
                value="<?= ViewEscape::escape((string) ($state['library_ids'] ?? '')); ?>"

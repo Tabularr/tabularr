@@ -6,6 +6,7 @@ namespace App\Tasks\User\Manage;
 
 use App\Config\Config;
 use App\Connections\Registry\ConnectionRunWatch;
+use App\Core\Files\NfoWriteGate;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -105,6 +106,19 @@ class MoveToTrash extends AbstractBatchProcessor
     /** @var array<int, string> The path each trashed file had, by `spl_object_id()`. */
     private array $trashed = [];
 
+    /**
+     * The video each NFO item of this batch goes to the trash with, by the `spl_object_id()` of the
+     * NFO item, as {@see VideoNfoFiles::ownerIn()} chooses it among the batch's videos. A library
+     * that lists NFO files hands the run each one as an item of its own, as the Delete dialog's
+     * Folders mode does. Per-run state, cleared in {@see beforeBatch()}.
+     *
+     * @var array<int, TaskRunFile>
+     */
+    private array $nfoOwners = [];
+
+    /** @var array<int, true> The items this batch has begun, by `spl_object_id()`. */
+    private array $begun = [];
+
     public function __construct(
         Config                          $config,
         LoggerInterface                 $logger,
@@ -139,11 +153,18 @@ class MoveToTrash extends AbstractBatchProcessor
         $this->refusals = [];
         $this->unmonitoredFileIds = [];
         $this->trashed = [];
+        $this->nfoOwners = [];
+        $this->begun = [];
 
-        if (!(bool) $this->taskRunOptions->get('unmonitor_in_media_manager', self::DEFAULT_UNMONITOR_IN_MEDIA_MANAGER)) {
-            return;
+        if ((bool) $this->taskRunOptions->get('unmonitor_in_media_manager', self::DEFAULT_UNMONITOR_IN_MEDIA_MANAGER)) {
+            $this->unmonitorBatch($batch);
         }
+        $this->nfoOwners = $this->nfoOwnersOf($batch->getTaskRunFiles());
+    }
 
+    /** Groups the batch's files by title and unmonitors each title's files the trash would take. */
+    private function unmonitorBatch(BatchContext $batch): void
+    {
         /** @var array<string, array{titlePath: string, files: array<int, TaskRunFile>}> $byTitle */
         $byTitle = [];
         foreach ($batch->getTaskRunFiles() as $taskRunFile) {
@@ -207,9 +228,21 @@ class MoveToTrash extends AbstractBatchProcessor
         $realPath = $taskRunFile->getRealPath();
         $this->logger->debug('processItem: ' . LogText::path($realPath), LogCategory::forClass(self::class));
 
+        $this->begun[spl_object_id($taskRunFile)] = true;
         $refusal = $this->refusals[spl_object_id($taskRunFile)] ?? null;
         if ($refusal !== null) {
             return Result::runtimeFailure("Could not prepare the file for the trash\n" . $refusal);
+        }
+
+        // An NFO file whose video comes later in the run waits for it, and the video takes it to
+        // the trash as trashed with it, so restoring the video puts it back, and a video that stays
+        // keeps it. One whose video came first went with it already.
+        $owner = $this->nfoOwners[spl_object_id($taskRunFile)] ?? null;
+        if ($owner !== null && !isset($this->begun[spl_object_id($owner)])) {
+            $summary = ($this->runOptions->isDryRun() ? 'Would go to the trash with ' : 'Goes to the trash with ')
+                . $owner->getBaseName() . ' later in this run';
+
+            return Result::successWithObject((new ProcessOutcomeBuilder())->markEvaluated()->report(FileReport::summary($summary))->build());
         }
 
         $targetResult = $this->trashFileMover->resolveTarget($realPath, TrashFolder::of(self::class));
@@ -277,6 +310,52 @@ class MoveToTrash extends AbstractBatchProcessor
                 $this->logger->warning(LogText::path($nfoPath) . ' stays where it is, because it could not go to the trash with its video. ' . $moved->getMessage(), LogCategory::forClass(self::class));
             }
         }
+    }
+
+    /**
+     * The video each NFO item goes to the trash with, among the batch's videos in its folder that
+     * the trash does not refuse, by the NFO item's `spl_object_id()`, as {@see VideoNfoFiles}
+     * takes NFO files with each video as it leaves in the run's order. Each folder is listed once,
+     * and an NFO item in a folder that cannot be listed goes on its own.
+     *
+     * @param array<array-key, TaskRunFile> $taskRunFiles
+     * @return array<int, TaskRunFile>
+     */
+    private function nfoOwnersOf(array $taskRunFiles): array
+    {
+        /** @var array<string, array{folder: string, files: list<TaskRunFile>}> $byFolder */
+        $byFolder = [];
+        foreach ($taskRunFiles as $file) {
+            if (isset($this->refusals[spl_object_id($file)])) {
+                continue;
+            }
+            $folder = dirname(PathNormalizer::normalize($file->getRealPath()));
+            $key = PathNormalizer::onDiskKey($folder);
+            $byFolder[$key]['folder'] = $folder;
+            $byFolder[$key]['files'][] = $file;
+        }
+        $owners = [];
+        foreach ($byFolder as ['folder' => $folder, 'files' => $files]) {
+            $nfos = array_values(array_filter($files, static fn(TaskRunFile $file): bool => NfoWriteGate::names($file->getBaseName())));
+            $names = $nfos === [] ? null : VideoNfoFiles::namesIn($folder);
+            if ($names === null) {
+                continue;
+            }
+            $videos = [];
+            foreach ($files as $file) {
+                if (!NfoWriteGate::names($file->getBaseName())) {
+                    $videos[$file->getBaseName()] ??= $file;
+                }
+            }
+            foreach ($nfos as $nfo) {
+                $owner = VideoNfoFiles::ownerIn($nfo->getBaseName(), array_map('strval', array_keys($videos)), $names);
+                if ($owner !== null) {
+                    $owners[spl_object_id($nfo)] = $videos[$owner];
+                }
+            }
+        }
+
+        return $owners;
     }
 
     /** The trash move and the unmonitor this batch completed for the file. */

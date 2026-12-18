@@ -944,12 +944,19 @@ class LibraryConfigSyncService implements LibraryProjection
      * Ends the held removal `$fingerprint` names, by the answer a person chose on it.
      *
      * It acts once and on that state alone. The state is read again under the claim a start's
-     * sync takes, and a difference refuses the answer, as does a removal that is over.
+     * sync takes, and a difference refuses the answer, as does a removal that is over. On a data
+     * root that names another root's shared database copy both answers are refused before
+     * anything is written, as every save of the libraries is there, because Remove writes the
+     * copy's libraries and Keep writes this root's config.json from them.
      *
      * @return Result<HeldRemoval> what was settled
      */
     public function settleHeldRemoval(string $fingerprint, HeldAnswer $answer): Result
     {
+        $refused = $this->sharedCopySaveRefusal();
+        if ($refused !== null) {
+            return $refused;
+        }
         $claim = $this->appSettingsRepository->claimUntil(self::KEY_SYNC_CLAIM, SettingsRegistry::CONFIG_SYNC_CLAIM_TTL_SECONDS)
             ->log($this->resultHandler, __METHOD__);
         if ($claim->isFailure()) {

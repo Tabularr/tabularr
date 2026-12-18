@@ -13,6 +13,7 @@ use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\System\RereadReleaseFactsSystemTask;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 final class RereadReleaseFactsSystemTaskTest extends TestCase
@@ -52,6 +53,7 @@ final class RereadReleaseFactsSystemTaskTest extends TestCase
             new TaskExecutionContext(1, TaskKeys::of(RereadReleaseFactsSystemTask::class), [], [], null),
             $reporter,
         );
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertSame([0, 9, 21], $cursors);
@@ -87,6 +89,7 @@ final class RereadReleaseFactsSystemTaskTest extends TestCase
             new TaskExecutionContext(1, TaskKeys::of(RereadReleaseFactsSystemTask::class), [], [], null),
             self::createStub(TaskProgressReporter::class),
         );
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertSame($failure, $result);
         self::assertTrue($result->isHandled());
@@ -128,6 +131,7 @@ final class RereadReleaseFactsSystemTaskTest extends TestCase
             new TaskExecutionContext(1, TaskKeys::of(RereadReleaseFactsSystemTask::class), [], [], null),
             self::createStub(TaskProgressReporter::class),
         );
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([

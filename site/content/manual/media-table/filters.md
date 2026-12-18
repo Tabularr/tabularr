@@ -271,7 +271,7 @@ A temporary filter from an edited link may not be a valid list of rules, and a p
 
 ## Search
 
-The search box in the top bar lists what it finds as you type, and narrows the table when you press Enter. A search looks in every library and leaves the current folder, unless *Search Only Current Library and Folder* is on, which keeps it in the library and the folder the {page:MediaTable} shows.
+The search box in the top bar lists what it finds as you type, and narrows the table when you press Enter. Two results of one name, such as two copies of one series, name their library, or their folder when one library holds both, even when one of them shows more IDs than the other. A search looks in every library and leaves the current folder, unless *Search Only Current Library and Folder* is on, which keeps it in the library and the folder the {page:MediaTable} shows.
 
 The list can find movies, series, albums, artists, people, episodes, tracks, and files, in that order. The button at the right end of the box chooses what the list includes. From the start it includes movies, series, albums, artists, and people, and you check *Episodes*, *Tracks*, or *Files* there to add them. A file is found by any part of its name, such as `2160p`, `S01E05`, a release group, or a number, and opens in the table with its media panel. One or two letters only find names that start with them.
 

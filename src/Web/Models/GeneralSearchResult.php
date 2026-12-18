@@ -50,6 +50,8 @@ final readonly class GeneralSearchResult
         public bool    $inLibrary = true,
         /** The kind of the title a file hit belongs to, and null for every other hit. */
         public ?MediaKind $titleKind = null,
+        /** The name of the library that holds the hit's folder, empty outside every library. */
+        public string $libraryName = '',
     ) {}
 
     /**
@@ -85,6 +87,7 @@ final readonly class GeneralSearchResult
             // default that reports every hit as absent.
             inLibrary: RowCast::bool($row['in_library'] ?? 1),
             titleKind: MediaKind::fromTitleKind(RowCast::string($row['title_kind'] ?? null)),
+            libraryName: RowCast::string($row['library_name'] ?? null),
         );
     }
 

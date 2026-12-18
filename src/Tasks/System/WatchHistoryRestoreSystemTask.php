@@ -322,7 +322,7 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
         }
         $sentences = [];
         foreach ($byReason as $reason => $names) {
-            $sentences[] = sprintf('%s %s not restored. %s', ListWords::joined($names), count($names) === 1 ? 'was' : 'were', $reason);
+            $sentences[] = sprintf('%s %s left out. %s', ListWords::joined($names), count($names) === 1 ? 'was' : 'were', $reason);
         }
 
         return $sentences;

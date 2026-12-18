@@ -25,6 +25,7 @@ use App\Tasks\System\RebuildFileAddedDatesSystemTask;
 use App\Tasks\System\RebuildTitleMetadataSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -158,6 +159,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
         $rebuild = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, self::createStub(MercurePublisher::class), new ResultHandler(self::createStub(LoggerInterface::class)), $sweeper, $owed);
 
         $result = $rebuild->execute(new TaskExecutionContext(12, TaskKeys::of(RebuildTitleMetadataSystemTask::class), [], [], null), self::reporter(static fn(): bool => false));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame($before, $this->stored());
@@ -193,7 +195,10 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
             new TaskDeadline(new SettableMonotonicClock()),
         );
 
-        return $task->execute(new TaskExecutionContext(13, TaskKeys::of(RebuildFileAddedDatesSystemTask::class), [], [], null), $reporter);
+        $checked = $task->execute(new TaskExecutionContext(13, TaskKeys::of(RebuildFileAddedDatesSystemTask::class), [], [], null), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($checked);
+
+        return $checked;
     }
 
     /** @param Result<mixed> $result */

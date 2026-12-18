@@ -307,7 +307,9 @@ final class TaskResultPresenter
                 return $total > 0 ? $this->n($processed) . ' of ' . $this->n($total) . ' ' . $wording->processed : 'Running…';
             }
             if (self::countsSystemRun($wording) && $status !== 'failed') {
-                return implode(self::SEPARATOR, SystemTaskCount::clauses($changed, $total, $failed, $wording));
+                // A System run keeps the new items of its count in the matched column, as a
+                // library scan's added files.
+                return implode(self::SEPARATOR, SystemTaskCount::clauses($changed, $total, $failed, $wording, $matched));
             }
             if ($status === 'completed_with_errors') {
                 return JobLifecycle::CompletedWithErrors->label();
@@ -372,7 +374,7 @@ final class TaskResultPresenter
         if ($profile !== TaskResultProfile::System || !self::countsSystemRun($wording) || JobLifecycle::isUnfinishedStatus($job->status)) {
             return $message;
         }
-        $count = SystemTaskCount::sentenceOf(SystemTaskCount::clauses($job->resultChanged, $job->resultTotal, $job->resultFailed, $wording));
+        $count = SystemTaskCount::sentenceOf(SystemTaskCount::clauses($job->resultChanged, $job->resultTotal, $job->resultFailed, $wording, $job->resultMatched));
         if (!str_ends_with($message, $count)) {
             return $message;
         }

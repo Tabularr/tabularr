@@ -22,6 +22,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
+use App\Core\Utils\TitleNormalizer;
 use App\Library\Statistics\LibraryAddedDates;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MediaServer\MediaServerService;
@@ -277,10 +278,15 @@ class MediaDetailRepository
 
     /**
      * The name and current folder of a title, which a title place in the Media Table resolves
-     * to on every request. It reads one row by primary key, because the table asks on each
-     * fetch. An empty array means no title has the id, or it has no folder.
+     * to on every request, and the label of its crumb in the path bar. An empty array means no
+     * title has the id, or it has no folder.
      *
-     * @return Result<array{id: int, name: string, path: string}|array{}>
+     * The crumb names the title, and names its folder instead when another title has the same
+     * name, because two copies of one series, such as a dub kept beside the original, read the
+     * same in the path bar otherwise. {@see sharesName()} answers that through an index, because
+     * the table asks on every fetch.
+     *
+     * @return Result<array{id: int, name: string, path: string, crumb: string}|array{}>
      */
     public function fetchTitlePlace(int $titleId): Result
     {
@@ -306,11 +312,53 @@ class MediaDetailRepository
             return Result::successWithArray([], 'No title place for id=' . $titleId . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
+        $name = RowCast::string($row['name'] ?? null);
+        $shares = $name === '' ? Result::successWithBool(false) : $this->sharesName($titleId, $name);
+        if ($shares->isFailure()) {
+            return $shares;
+        }
+
         return Result::successWithArray([
-            'id'   => RowCast::int($row['id'] ?? null),
-            'name' => RowCast::string($row['name'] ?? null),
-            'path' => $path,
+            'id'    => RowCast::int($row['id'] ?? null),
+            'name'  => $name,
+            'path'  => $path,
+            'crumb' => $shares->getValue() === true ? PathNormalizer::baseName($path) : $name,
         ], 'Title place loaded for id=' . $titleId . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether a title other than `$titleId` has the name `$name`, its title or, with no title, its
+     * artist, compared without letter case or accents, as the top search compares the names of its
+     * rows. A title of that name is found through the index of the titles' search names, which are
+     * the keys {@see TitleNormalizer} makes of the names, and one named by its artist through the
+     * index of the artists, so the check never reads every title.
+     *
+     * @return Result<bool>
+     */
+    private function sharesName(int $titleId, string $name): Result
+    {
+        $found = $this->sqliteStatementRunner->fetchOne(
+            "SELECT EXISTS (
+                        SELECT 1 FROM media_titles
+                         WHERE title_normalized = :normalized AND COALESCE(title, '') <> '' AND id <> :id
+                    ) OR EXISTS (
+                        SELECT 1 FROM media_titles
+                         WHERE artist = :name COLLATE NOCASE AND COALESCE(title, '') = '' AND id <> :id
+                    ) AS shares_name",
+            [
+                ':normalized' => [TitleNormalizer::normalize($name), SQLITE3_TEXT],
+                ':name'       => [$name, SQLITE3_TEXT],
+                ':id'         => [$titleId, SQLITE3_INTEGER],
+            ],
+            'sharesName',
+            LogCategory::forClass(self::class),
+        );
+        if ($found->isFailure()) {
+            return Result::databaseFailure($found->getMessage());
+        }
+        $row = $found->getValue();
+
+        return Result::successWithBool(is_array($row) && RowCast::bool($row['shares_name'] ?? null));
     }
 
     /**

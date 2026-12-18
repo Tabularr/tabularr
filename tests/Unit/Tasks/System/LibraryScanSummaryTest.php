@@ -10,6 +10,7 @@ use App\MediaManager\UnlistedTitles;
 use App\Tasks\System\LibraryScanSummary;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Scanner\ScanPhases;
+use Tests\Support\SystemTaskLines;
 
 /**
  * The one mapping from a scan's stats to its run summary, which the worker's scan task and
@@ -27,6 +28,8 @@ final class LibraryScanSummaryTest extends TestCase
 
         $summary = LibraryScanSummary::fromStats($stats);
 
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
+
         self::assertSame([2, 2, 2, 0, 0], [$summary->total, $summary->evaluated, $summary->changed, $summary->failed, $summary->skipped]);
     }
 
@@ -42,6 +45,8 @@ final class LibraryScanSummaryTest extends TestCase
         $stats->addMissing(2);
 
         $summary = LibraryScanSummary::fromStats($stats);
+
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
 
         self::assertSame(3, $summary->total);
         self::assertSame(2, $summary->evaluated);
@@ -72,6 +77,7 @@ final class LibraryScanSummaryTest extends TestCase
 
         $stats->addChangesFrom($rewalk);
         $summary = LibraryScanSummary::fromStats($stats);
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
 
         self::assertSame([2, 4], [$summary->total, $summary->changed]);
     }
@@ -94,6 +100,7 @@ final class LibraryScanSummaryTest extends TestCase
 
         $stats->addChangesFrom($rewalk);
         $summary = LibraryScanSummary::fromStats($stats);
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
 
         self::assertSame([2, 2, 2], [$stats->getTotalScanned(), $summary->total, $summary->changed]);
     }
@@ -106,6 +113,8 @@ final class LibraryScanSummaryTest extends TestCase
 
         $summary = LibraryScanSummary::fromStats($stats);
 
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
+
         self::assertSame([1, 0, 1, 0, 0], [$summary->total, $summary->evaluated, $summary->skipped, $summary->failed, $summary->changed]);
         self::assertSame($summary->total, $summary->evaluated + $summary->skipped + $summary->failed);
     }
@@ -117,6 +126,8 @@ final class LibraryScanSummaryTest extends TestCase
         $stats->recordUnreadableDirectories(['/media/tv/Locked']);
 
         $summary = LibraryScanSummary::fromStats($stats);
+
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
 
         self::assertTrue($summary->scopeIncomplete);
         self::assertNotNull($summary->closingSentence);
@@ -134,6 +145,8 @@ final class LibraryScanSummaryTest extends TestCase
 
         $summary = LibraryScanSummary::fromStats($stats);
 
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
+
         self::assertSame([1, 1, 0, 0], [$summary->total, $summary->evaluated, $summary->changed, $summary->failed]);
         self::assertSame('1 title refreshed from Sonarr, none changed.', $summary->terminalMessage());
     }
@@ -150,6 +163,8 @@ final class LibraryScanSummaryTest extends TestCase
 
         $summary = LibraryScanSummary::fromStats($stats);
 
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
+
         self::assertSame('1 title refreshed from Sonarr, 1 changed.', $summary->terminalMessage());
         self::assertSame([1, 1, 1, 0, 0], [$summary->total, $summary->evaluated, $summary->changed, $summary->failed, $summary->skipped]);
         self::assertSame('completed', $summary->terminalStatus());
@@ -164,6 +179,8 @@ final class LibraryScanSummaryTest extends TestCase
         $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('plex'), 5));
 
         $summary = LibraryScanSummary::fromStats($stats);
+
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
 
         self::assertSame([11, 11, 3, 2], [$summary->total, $summary->evaluated, $summary->changed, $summary->failed]);
         self::assertSame('completed_with_errors', $summary->terminalStatus());
@@ -182,6 +199,8 @@ final class LibraryScanSummaryTest extends TestCase
 
         $summary = LibraryScanSummary::fromStats($stats);
 
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
+
         self::assertSame([9, 9, 0, 0], [$summary->total, $summary->evaluated, $summary->changed, $summary->failed]);
         self::assertSame('completed', $summary->terminalStatus());
         self::assertFalse($summary->scopeIncomplete);
@@ -199,6 +218,8 @@ final class LibraryScanSummaryTest extends TestCase
         $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Sonarr', 12)->noteNone('Sonarr')));
 
         $summary = LibraryScanSummary::fromStats($stats);
+
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
 
         self::assertSame(['completed', 0, true], [$summary->terminalStatus(), $summary->failed, $summary->scopeIncomplete]);
         self::assertSame(12, $summary->total);
@@ -219,6 +240,8 @@ final class LibraryScanSummaryTest extends TestCase
 
         $summary = LibraryScanSummary::fromStats($stats);
 
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
+
         self::assertTrue($summary->scopeIncomplete);
         self::assertSame(0, $summary->failed);
         self::assertSame(
@@ -237,8 +260,51 @@ final class LibraryScanSummaryTest extends TestCase
 
         $summary = LibraryScanSummary::fromStats($stats);
 
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
+
         self::assertTrue($summary->scopeIncomplete);
         self::assertStringContainsString('3 pages that Jellyfin was asked for could not be read, so the next run reads their libraries again.', (string) $summary->closingSentence);
         self::assertStringNotContainsString('Plex', (string) $summary->closingSentence);
+    }
+
+    /**
+     * A first scan finds every file new, so its bar reads what it added rather than what it
+     * changed, a scan that finds new files and other changes reads both, and a scan that finds no
+     * new file reads as one that only changed files.
+     */
+    public function testNewFilesAreCountedApartAsAdded(): void
+    {
+        $first = self::scanned(3, new: 3);
+        $both = self::scanned(5, new: 2, renamed: 1, missing: 1);
+        $none = self::scanned(5, renamed: 1);
+
+        $summary = LibraryScanSummary::fromStats($first);
+
+        SystemTaskLines::assertLeavesTheCountToTheBar($summary);
+        self::assertSame([3, 3, 3], [$summary->total, $summary->changed, $summary->matched]);
+        self::assertSame('3 files added.', $summary->closingSentence);
+        self::assertSame('2 of 5 files added; 2 changed.', LibraryScanSummary::fromStats($both)->closingSentence);
+        self::assertSame(2, LibraryScanSummary::fromStats($both)->matched);
+        self::assertSame('1 of 5 files changed.', LibraryScanSummary::fromStats($none)->closingSentence);
+        self::assertSame(0, LibraryScanSummary::fromStats($none)->matched);
+    }
+
+    private static function scanned(int $files, int $new = 0, int $renamed = 0, int $missing = 0): ScanStats
+    {
+        $stats = new ScanStats();
+        for ($i = 0; $i < $files; $i++) {
+            $stats->incrementTotalScanned();
+        }
+        for ($i = 0; $i < $new; $i++) {
+            $stats->incrementNewFiles();
+        }
+        for ($i = 0; $i < $renamed; $i++) {
+            $stats->incrementRenamed();
+        }
+        if ($missing > 0) {
+            $stats->addMissing($missing);
+        }
+
+        return $stats;
     }
 }

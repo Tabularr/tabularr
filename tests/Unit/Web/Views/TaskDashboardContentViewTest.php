@@ -77,6 +77,29 @@ final class TaskDashboardContentViewTest extends TestCase
     }
 
     /**
+     * A running system task's count under its results bar names the word it counts in, so the page
+     * moves "2,550 of 3,181 checked" with each push of the run. A user task's results say more than
+     * one count, which only the server writes, so its card names no word and keeps what was drawn.
+     */
+    public function testARunningSystemCardNamesTheWordOfItsCountForThePage(): void
+    {
+        $scan = $this->createJob(5150, TaskKeys::scan('scan'), 'running', 12, 3181, 2550);
+        $move = $this->createJob(5151, TaskKeys::of(MoveFiles::class), 'running', 50, 40, 20);
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $html = $renderer->render('partials/task-dashboard-content.php', [
+            'jobs' => [],
+            'activeJobs' => [$scan, $move],
+            'summary' => new TaskHistorySummary(['running' => 2]),
+            'resultSnapshots' => [TaskKeys::scan('scan') => TaskResultSnapshot::forProfile(TaskResultProfile::System)],
+        ]);
+
+        $scanCard = substr($html, (int) strpos($html, 'id="td-active-job-5150"'), (int) strpos($html, 'id="td-active-job-5151"') - (int) strpos($html, 'id="td-active-job-5150"'));
+        $moveCard = substr($html, (int) strpos($html, 'id="td-active-job-5151"'));
+        self::assertMatchesRegularExpression('/<span class="td-tally-summary" data-live-tally="checked"[^>]*><span class="td-summary-line">2,550 of 3,181 checked<\/span>/', $scanCard);
+        self::assertStringNotContainsString('data-live-tally', $moveCard);
+    }
+
+    /**
      * Each status filter but All leads with a status dot in its runs' color, as the history rows
      * under it do. The dot is the data tone, which has no ring, so a pressed filter does not
      * read as a radio button, and `chip--wash` gives every pressed filter, All too, the wash of a

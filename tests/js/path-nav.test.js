@@ -929,6 +929,42 @@ describe('pathNavOpenTitle()', () => {
         expect(document.querySelectorAll('[data-title-crumb]')).toHaveLength(1);
     });
 
+    it('names a title whose name another title has by the folder the server gives, and keeps it through Back', async () => {
+        const {setTitlePlace} = await import('app/title-place');
+        bootNavBar('["/mnt/tv"]');
+        nav.pathNavOpenTitle(42, 'The Office (US)', '/mnt/tv/FOREIGN/The Office (US) (2005) (Spanish)');
+        // The label the table's answer brings, as app/global-events follows it.
+        setTitlePlace(42, 'The Office (US)', '/mnt/tv/FOREIGN/The Office (US) (2005) (Spanish)', 'The Office (US) (2005) (Spanish)');
+        const crumbText = () => /** @type {HTMLElement} */ (document.querySelector('[data-title-crumb]')).textContent?.trim();
+
+        nav.pathNavRenderCrumbs('/mnt/tv/FOREIGN/The Office (US) (2005) (Spanish)');
+        expect(crumbText()).toBe('The Office (US) (2005) (Spanish)');
+
+        nav.pathNavGoTo('/mnt/tv/FOREIGN/The Office (US) (2005) (Spanish)/Season 01');
+        nav.pathNavBack();
+        nav.pathNavRenderCrumbs('/mnt/tv/FOREIGN/The Office (US) (2005) (Spanish)');
+        expect(titleControl().dataset.titleLabel).toBe('The Office (US) (2005) (Spanish)');
+        expect(crumbText()).toBe('The Office (US) (2005) (Spanish)');
+
+        nav.pathNavOpenTitle(43, 'The Wire', '/mnt/tv/The Wire (2002)');
+        nav.pathNavOpenTitle(42, 'The Office (US)', '/mnt/tv/FOREIGN/The Office (US) (2005) (Spanish)');
+        nav.pathNavRenderCrumbs('/mnt/tv/FOREIGN/The Office (US) (2005) (Spanish)');
+        expect(crumbText()).toBe('The Office (US) (2005) (Spanish)', 'A title opened again names itself as it did before.');
+    });
+
+    it('starts a title the tab has not opened with no label, so its crumb names the title until the server says', async () => {
+        const {setTitlePlace} = await import('app/title-place');
+        bootNavBar('["/mnt/tv"]');
+        nav.pathNavOpenTitle(42, 'The Office (US)', '/mnt/tv/FOREIGN/The Office (US) (2005) (Spanish)');
+        setTitlePlace(42, 'The Office (US)', '/mnt/tv/FOREIGN/The Office (US) (2005) (Spanish)', 'The Office (US) (2005) (Spanish)');
+
+        nav.pathNavOpenTitle(43, 'The Wire', '/mnt/tv/The Wire (2002)');
+        nav.pathNavRenderCrumbs('/mnt/tv/The Wire (2002)');
+
+        expect(titleControl().dataset.titleLabel).toBe('');
+        expect(document.querySelector('[data-title-crumb]')?.textContent?.trim()).toBe('The Wire');
+    });
+
     it('does nothing without a title id or a folder', () => {
         bootNavBar('["/mnt/tv"]');
 

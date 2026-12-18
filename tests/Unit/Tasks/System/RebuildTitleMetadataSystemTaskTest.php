@@ -21,6 +21,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Housekeeping\NfoRowSweeper;
 use App\Tasks\System\RebuildTitleMetadataSystemTask;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -58,11 +59,12 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
             ->willReturn(Result::success());
         $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, $mercure, new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), self::nothingOwed());
         $result = $task->execute(new TaskExecutionContext(12, TaskKeys::of(RebuildTitleMetadataSystemTask::class), [], [], null), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame([$notable, 'Every title took its details again in the order of Metadata Priority. ' . $counted], [$outcome->notable(), $outcome->terminalMessage()]);
+        self::assertSame([$notable, 'The details were taken again in the order of Metadata Priority. ' . $counted], [$outcome->notable(), $outcome->terminalMessage()]);
         self::assertSame([['running', 5, 'Every title takes its details again in the order Plex, File Tags.']], $events);
     }
 
@@ -117,11 +119,12 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
             new TaskExecutionContext(12, TaskKeys::of(RebuildTitleMetadataSystemTask::class), ['owed_only' => true], [], null),
             self::createStub(TaskProgressReporter::class),
         );
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('They had waited for a merge, which followed Plex. 46 titles merged again.', $outcome->terminalMessage());
+        self::assertSame('The merge took the details in the order Plex. 46 titles merged again.', $outcome->terminalMessage());
     }
 
     private static function nothingOwed(): MediaTitleOwedMerges
@@ -196,7 +199,10 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
         $mercure->method('publishEvent')->willReturn(Result::success());
         $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, $mercure, new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), self::nothingOwed());
 
-        return $task->execute($context, $reporter ?? self::createStub(TaskProgressReporter::class));
+        $checked = $task->execute($context, $reporter ?? self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($checked);
+
+        return $checked;
     }
 
     /** What files no path reads gave goes before the merge, and a sweep that failed does not stop it. */
@@ -225,6 +231,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
 
         $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, $mercure, new ResultHandler(self::createStub(LoggerInterface::class)), $sweeper, self::nothingOwed());
         $result = $task->execute(new TaskExecutionContext(12, TaskKeys::of(RebuildTitleMetadataSystemTask::class), [], [], null), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertSame(['sweep', 'merge'], $steps);
