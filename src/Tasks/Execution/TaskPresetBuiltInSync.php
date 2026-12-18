@@ -204,18 +204,19 @@ class TaskPresetBuiltInSync
                 ':name'        => [$preset->name, SQLITE3_TEXT],
                 ':description' => [$preset->description, SQLITE3_TEXT],
                 ':options'     => [$entry['json'], SQLITE3_TEXT],
+                ':options_version' => [TaskOptionHistory::VERSION, SQLITE3_INTEGER],
             ];
             $saved = $row === null
                 ? $this->statementRunner->execute(
-                    'INSERT INTO task_presets (preset_name, task_key, description, options_json, builtin_key, uid, created_at, updated_at)
-                     VALUES (:name, :task_key, :description, :options, :builtin_key, :uid, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
+                    'INSERT INTO task_presets (preset_name, task_key, description, options_json, options_version, builtin_key, uid, created_at, updated_at)
+                     VALUES (:name, :task_key, :description, :options, :options_version, :builtin_key, :uid, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
                     [...$bindings, ':task_key' => [$preset->taskKey, SQLITE3_TEXT], ':builtin_key' => [$key, SQLITE3_TEXT], ':uid' => [TaskPresetUid::generate(), SQLITE3_TEXT]],
                     'insertBuiltIn',
                     LogCategory::forClass(self::class),
                 )
                 : $this->statementRunner->execute(
                     'UPDATE task_presets SET preset_name = :name, description = :description, options_json = :options,
-                            updated_at = CURRENT_TIMESTAMP
+                            options_version = :options_version, updated_at = CURRENT_TIMESTAMP
                       WHERE id = :id',
                     [...$bindings, ':id' => [$row['id'], SQLITE3_INTEGER]],
                     'rewriteBuiltIn',
@@ -354,7 +355,8 @@ class TaskPresetBuiltInSync
             }
         }
         $renamed = $this->statementRunner->execute(
-            'UPDATE task_presets SET preset_name = :name, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
+            // The new name is no longer one Tabularr made from the task's label.
+            "UPDATE task_presets SET preset_name = :name, name_kind = NULL, name_prefix = '', name_suffix = '', updated_at = CURRENT_TIMESTAMP WHERE id = :id",
             [':name' => [$candidate, SQLITE3_TEXT], ':id' => [RowCast::int($row['id'] ?? null), SQLITE3_INTEGER]],
             'renameNameHolder',
             LogCategory::forClass(self::class),

@@ -1062,6 +1062,47 @@ final class SettingsBundleServiceTest extends TestCase
     }
 
     /**
+     * A name Tabularr made from a task's name arrives with the task's name here: one a file of
+     * this version marks by its kind, and one an older file holds under the task's earlier name,
+     * which the import recognizes by its shape. A name a person gave arrives as it is.
+     */
+    public function testAGeneratedNameArrivesWithTheTaskNameHere(): void
+    {
+        $split = TaskKeys::of(\App\Tasks\User\Manage\SplitMultiEpisodeFile::class);
+        $label = (new \App\Tasks\Execution\TaskRegistry())->labelFor($split);
+        $this->import(['version' => SettingsBundleService::BUNDLE_VERSION,
+            'task_presets' => [
+                ['preset_name' => 'Preset - Split Multi-Episode File - 20261201-080000', 'task_key' => $split, 'options' => []],
+                ['preset_name' => 'Preset - An Old Name - 20261202-080000', 'task_key' => $split, 'options' => [], 'name_kind' => 'preset', 'name_prefix' => 'Preset - ', 'name_suffix' => ' - 20261202-080000'],
+                ['preset_name' => 'Preset - Split Multi-Episode File - mine', 'task_key' => $split, 'options' => []],
+            ],
+            'triggers' => [
+                ['name' => 'Sonarr: Split Multi-Episode File 2', 'source' => 'sonarr', 'task_key' => $split, 'presets' => []],
+                ['name' => 'Sonarr: An Old Name', 'source' => 'sonarr', 'task_key' => $split, 'presets' => [], 'name_kind' => 'trigger', 'name_prefix' => 'Sonarr: ', 'name_suffix' => ''],
+            ],
+        ]);
+
+        $names = array_map(static fn($preset): string => $preset->presetName . '|' . ($preset->generatedName?->kind->value ?? ''), $this->presets());
+        sort($names);
+        $expected = ['Preset - ' . $label . ' - 20261201-080000|preset', 'Preset - ' . $label . ' - 20261202-080000|preset', 'Preset - Split Multi-Episode File - mine|'];
+        sort($expected);
+        self::assertSame($expected, $names);
+        $triggers = $this->triggerRepository->listAll();
+        self::assertTrue($triggers->isSuccess(), $triggers->getMessage());
+        $triggerNames = array_map(static fn($trigger): string => $trigger->name . '|' . ($trigger->generatedName?->kind->value ?? ''), $triggers->getValue());
+        sort($triggerNames);
+        $expectedTriggers = ['Sonarr: ' . $label . '|trigger', 'Sonarr: ' . $label . ' 2|trigger'];
+        sort($expectedTriggers);
+        self::assertSame($expectedTriggers, $triggerNames);
+
+        $bundle = $this->export([SettingsBundleService::GROUP_TASK_PRESETS, SettingsBundleService::GROUP_TRIGGERS]);
+        foreach ([...$this->rows($bundle, 'task_presets'), ...$this->rows($bundle, 'triggers')] as $row) {
+            self::assertIsArray($row);
+            self::assertSame(0, $row['options_version'] ?? null);
+        }
+    }
+
+    /**
      * A settings file from before Finished Output holds the Auto-accept Output switch in its
      * setting, presets, and schedules, and each arrives as Finished Output, on as Install and off
      * as Always Wait.
@@ -2794,6 +2835,7 @@ final class SettingsBundleServiceTest extends TestCase
             'task_key'     => $task,
             'presets'      => [['uid' => $uid, 'name' => 'Anime cleanup']],
             'connection'   => null,
+            'options_version' => 0,
         ]], $this->rows($bundle, 'triggers'));
         self::assertStringNotContainsString('tbr_bundle_trigger', (string) json_encode($bundle));
 

@@ -308,6 +308,22 @@ final class LinuxDesktopMetadataTest extends TestCase
     }
 
     /**
+     * bzip2 is a Recommends in the `.deb`, a weak dependency in the `.rpm` and an optdepends in the
+     * Arch package, because the speech language model that Settings, Media Tools installs comes as
+     * a `.tar.bz2`, which the system's tar unpacks with it.
+     */
+    public function testThePackagesRecommendBzip2ForTheSpeechLanguageModel(): void
+    {
+        self::assertMatchesRegularExpression('/^Recommends:.*\bbzip2\b/m', $this->read('deploy/debian/control'));
+
+        $spec = (string) preg_replace('/^#.*$/m', '', $this->read('deploy/rpm/tabularr.spec'));
+        self::assertMatchesRegularExpression('/^Recommends:\s+bzip2$/m', $spec);
+
+        $pkgbuild = (string) preg_replace('/^\s*#.*$/m', '', $this->read('deploy/arch/PKGBUILD'));
+        self::assertMatchesRegularExpression("/^optdepends=\([^)]*'bzip2: /m", $pkgbuild);
+    }
+
+    /**
      * The polkit action names the helper by the path the package installs it at, and the
      * window runs that path. pkexec finds the action by that path, so a helper anywhere else
      * falls back to polkit's generic action, which allows any program.

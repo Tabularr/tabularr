@@ -31,7 +31,7 @@ final class OutputTempPaths
             public function __construct(private readonly string $path) {}
 
             #[\Override]
-            public function forSource(string $sourcePath, ?string $extension = null): Result
+            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null): Result
             {
                 return Result::successWithString($this->path);
             }
@@ -64,7 +64,7 @@ final class OutputTempPaths
             public function __construct(private readonly string $message) {}
 
             #[\Override]
-            public function forSource(string $sourcePath, ?string $extension = null): Result
+            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null): Result
             {
                 return Result::fileSystemFailure($this->message);
             }
@@ -99,7 +99,7 @@ final class OutputTempPaths
             public function __construct(private readonly string $directory) {}
 
             #[\Override]
-            public function forSource(string $sourcePath, ?string $extension = null): Result
+            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null): Result
             {
                 $this->issued++;
                 $stem = pathinfo($sourcePath, PATHINFO_FILENAME);

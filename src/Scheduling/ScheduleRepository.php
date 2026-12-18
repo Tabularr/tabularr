@@ -24,6 +24,8 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Scheduling\Models\Schedule;
 use App\Scheduling\Models\ScheduleCadence;
+use App\Tasks\Execution\TaskOptionHistory;
+use App\Tasks\Naming\GeneratedName;
 
 /**
  * Data access for the `schedules` table. Every read goes through
@@ -235,7 +237,8 @@ class ScheduleRepository
 
     /**
      * Insert a seeded system schedule. The caller, ScheduleSeeder, guarantees it does not
-     * already exist.
+     * already exist. `$generatedName` says the name is the task's label, which follows the task
+     * when it is renamed.
      *
      * @param array<string, mixed> $options
      * @return Result<int>
@@ -249,6 +252,7 @@ class ScheduleRepository
         string          $nextDueAt,
         string          $intervalMode = Schedule::MODE_FIXED,
         bool            $enabled = true,
+        ?GeneratedName  $generatedName = null,
     ): Result {
         $optionsJson = RowCast::mapToJson($options);
         if ($optionsJson === null) {
@@ -257,10 +261,10 @@ class ScheduleRepository
 
         $stmt = $this->db->prepare(
             "INSERT INTO schedules
-                (schedule_name, kind, system_key, task_key, options_json, target_paths_json,
+                (schedule_name, kind, system_key, task_key, options_json, options_version, name_kind, target_paths_json,
                  interval_value, interval_mode, interval_unit, anchor_time, run_days, start_date, enabled, next_due_at, created_at, updated_at)
              VALUES
-                (:name, 'system', :system_key, :task_key, :options_json, '[]',
+                (:name, 'system', :system_key, :task_key, :options_json, :options_version, :name_kind, '[]',
                  :interval_value, :interval_mode, :interval_unit, :anchor_time, :run_days, :start_date, :enabled, :next_due_at, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
         );
         if ($stmt === false) {
@@ -273,6 +277,8 @@ class ScheduleRepository
         $stmt->bindValue(':system_key', $systemKey, SQLITE3_TEXT);
         $stmt->bindValue(':task_key', $taskKey, SQLITE3_TEXT);
         $stmt->bindValue(':options_json', $optionsJson, SQLITE3_TEXT);
+        $stmt->bindValue(':options_version', TaskOptionHistory::VERSION, SQLITE3_INTEGER);
+        $stmt->bindValue(':name_kind', $generatedName?->kind->value, $generatedName === null ? SQLITE3_NULL : SQLITE3_TEXT);
         $stmt->bindValue(':interval_value', max(1, $cadence->intervalValue), SQLITE3_INTEGER);
         $stmt->bindValue(':interval_unit', $cadence->intervalUnit, SQLITE3_TEXT);
         $this->bindCadenceDays($stmt, $cadence);
@@ -345,7 +351,7 @@ class ScheduleRepository
     public function renameSystemSchedule(int $id, string $name): Result
     {
         $renamed = $this->sqliteStatementRunner->execute(
-            "UPDATE schedules SET schedule_name = :name, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND kind = 'system'",
+            "UPDATE schedules SET schedule_name = :name, name_kind = NULL, name_prefix = '', name_suffix = '', updated_at = CURRENT_TIMESTAMP WHERE id = :id AND kind = 'system'",
             [':name' => [$name, SQLITE3_TEXT], ':id' => [$id, SQLITE3_INTEGER]],
             'renameSystemSchedule',
             LogCategory::forClass(self::class),
@@ -411,10 +417,10 @@ class ScheduleRepository
 
         $stmt = $this->db->prepare(
             "INSERT INTO schedules
-                (schedule_name, kind, system_key, task_key, options_json, target_paths_json,
+                (schedule_name, kind, system_key, task_key, options_json, options_version, target_paths_json,
                  interval_value, interval_unit, anchor_time, run_days, start_date, enabled, next_due_at, created_at, updated_at)
              VALUES
-                (:name, 'user', NULL, :task_key, :options_json, :target_paths_json,
+                (:name, 'user', NULL, :task_key, :options_json, :options_version, :target_paths_json,
                  :interval_value, :interval_unit, :anchor_time, :run_days, :start_date, :enabled, :next_due_at, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
         );
         if ($stmt === false) {
@@ -425,6 +431,7 @@ class ScheduleRepository
         $stmt->bindValue(':name', $name, SQLITE3_TEXT);
         $stmt->bindValue(':task_key', $taskKey, SQLITE3_TEXT);
         $stmt->bindValue(':options_json', $optionsJson, SQLITE3_TEXT);
+        $stmt->bindValue(':options_version', TaskOptionHistory::VERSION, SQLITE3_INTEGER);
         $stmt->bindValue(':target_paths_json', $pathsJson, SQLITE3_TEXT);
         $stmt->bindValue(':interval_value', max(1, $cadence->intervalValue), SQLITE3_INTEGER);
         $stmt->bindValue(':interval_unit', $cadence->intervalUnit, SQLITE3_TEXT);
@@ -452,7 +459,10 @@ class ScheduleRepository
 
     /**
      * Update every editable field of a user schedule. It is scoped to kind = 'user' at the
-     * SQL level, so a system row cannot be reshaped through this path.
+     * SQL level, so a system row cannot be reshaped through this path. A caller that read the
+     * options through {@see \App\Tasks\Execution\SavedTaskOptions::forRun()} passes the version
+     * they are in now, and one that passes the options the row holds passes null, so the row
+     * keeps the version they were saved in.
      *
      * @param array<string, mixed> $options
      * @param list<string> $targetPaths
@@ -469,6 +479,7 @@ class ScheduleRepository
         ScheduleCadence $cadence,
         bool            $enabled,
         string          $nextDueAt,
+        ?int            $optionsVersion = null,
     ): Result {
         $name = trim($name);
         $taskKey = trim($taskKey);
@@ -490,6 +501,10 @@ class ScheduleRepository
                 schedule_name = :name,
                 task_key = :task_key,
                 options_json = :options_json,
+                -- A schedule keeps the version it was saved in, which a default it kept is read
+                -- from, until it runs another task or the caller read its options as this version
+                -- names them. SQLite reads task_key here as the row held it.
+                options_version = CASE WHEN task_key = :task_key AND :keeps_version = 1 THEN options_version ELSE :options_version END,
                 target_paths_json = :target_paths_json,
                 interval_value = :interval_value,
                 interval_unit = :interval_unit,
@@ -513,6 +528,8 @@ class ScheduleRepository
         $stmt->bindValue(':name', $name, SQLITE3_TEXT);
         $stmt->bindValue(':task_key', $taskKey, SQLITE3_TEXT);
         $stmt->bindValue(':options_json', $optionsJson, SQLITE3_TEXT);
+        $stmt->bindValue(':options_version', $optionsVersion ?? TaskOptionHistory::VERSION, SQLITE3_INTEGER);
+        $stmt->bindValue(':keeps_version', $optionsVersion === null ? 1 : 0, SQLITE3_INTEGER);
         $stmt->bindValue(':target_paths_json', $pathsJson, SQLITE3_TEXT);
         $stmt->bindValue(':interval_value', max(1, $cadence->intervalValue), SQLITE3_INTEGER);
         $stmt->bindValue(':interval_unit', $cadence->intervalUnit, SQLITE3_TEXT);

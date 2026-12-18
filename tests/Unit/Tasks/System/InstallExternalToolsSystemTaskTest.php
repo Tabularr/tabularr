@@ -174,6 +174,18 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         self::assertStringContainsString('was up to date already', $result->getMessage());
     }
 
+    /** A tool whose name starts with a small letter keeps it at the start of the sentence, because it is the program's name. */
+    public function testAToolNameKeepsItsSmallFirstLetter(): void
+    {
+        $this->markEveryPackageCurrent();
+
+        $result = $this->task($this->downloaderThatMustNotRun())
+            ->execute($this->context(['package' => 'dovi_tool']), $this->reporter());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertStringStartsWith('dovi_tool ', $result->getMessage());
+    }
+
     public function testAFailedDownloadFailsTheRunAndNamesThePackage(): void
     {
         $result = $this->task($this->downloaderFailingWith('the network is on fire'))
@@ -196,7 +208,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             $catalog = new class ($address) extends ToolDownloadCatalog {
                 public function __construct(private readonly string $address) {}
 
-                public function for(ToolPackage $package): ToolDownload
+                public function find(ToolPackage $package): ToolDownload
                 {
                     return new ToolDownload(
                         $package,
@@ -498,6 +510,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             $logger,
             new ResultHandler($logger),
             deadline: $deadline ?? new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            ocrModels: new \App\Tools\Provisioning\OcrModelInstaller($downloader, new \App\Tools\Provisioning\OcrModelCatalog(), new \App\Tools\Provisioning\OcrModels(new \App\Tools\Provisioning\OcrModelCatalog())),
         );
     }
 
@@ -516,7 +529,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         $catalog = new class ($payload) extends ToolDownloadCatalog {
             public function __construct(private readonly string $payload) {}
 
-            public function for(ToolPackage $package): ToolDownload
+            public function find(ToolPackage $package): ToolDownload
             {
                 return new ToolDownload(
                     package: $package,
@@ -556,6 +569,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             new SpyLogger(),
             new ResultHandler(new SpyLogger()),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            ocrModels: new \App\Tools\Provisioning\OcrModelInstaller($downloader, new \App\Tools\Provisioning\OcrModelCatalog(), new \App\Tools\Provisioning\OcrModels(new \App\Tools\Provisioning\OcrModelCatalog())),
         );
     }
 
@@ -584,9 +598,13 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
      */
     private function markPackageCurrent(ToolPackage $package): void
     {
+        $download = (new ToolDownloadCatalog())->find($package);
+        if ($download === null) {
+            return;
+        }
         $dir = ManagedToolPaths::packageDir($package);
         @mkdir($dir, 0o777, true);
-        foreach ((new ToolDownloadCatalog())->for($package)->executables as $relative) {
+        foreach ($download->executables as $relative) {
             $program = $dir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
             @mkdir(dirname($program), 0o777, true);
             file_put_contents($program, 'stub');
@@ -595,7 +613,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             ManagedToolPaths::markerPath($package),
             (string) json_encode([
                 'package' => $package->value,
-                'version' => (new ToolDownloadCatalog())->for($package)->version,
+                'version' => $download->version,
             ]),
         );
     }

@@ -24,8 +24,10 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\MediaManager\MediaManagerWebhookReaders;
 use App\Tasks\Execution\TaskLaunchOptions;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Naming\GeneratedName;
 use App\Tasks\User\Convert\EditTracks;
 
 /**
@@ -327,9 +329,11 @@ class TriggerRepository
                 return false;
             }
             $inserted = $this->sqliteStatementRunner->execute(
-                'INSERT INTO triggers (uid, name, source, task_key, token_id, is_enabled, connection_config_key, created_at, updated_at)
-                 VALUES (:uid, :name, :source, :task_key, :token_id, :is_enabled, :connection_config_key, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
+                'INSERT INTO triggers (uid, name, source, task_key, token_id, is_enabled, connection_config_key, name_kind, name_prefix, name_suffix, options_version, created_at, updated_at)
+                 VALUES (:uid, :name, :source, :task_key, :token_id, :is_enabled, :connection_config_key, :name_kind, :name_prefix, :name_suffix, :options_version, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
                 [
+                    ...$this->nameBindings($name, $source, $taskKey),
+                    ':options_version' => [TaskOptionHistory::VERSION, SQLITE3_INTEGER],
                     ':uid'        => [$uid, SQLITE3_TEXT],
                     ':name'       => [$name, SQLITE3_TEXT],
                     ':source'     => [$source, SQLITE3_TEXT],
@@ -403,7 +407,11 @@ class TriggerRepository
             }
             $written = $this->sqliteStatementRunner->execute(
                 'UPDATE triggers
-                    SET name = :name, source = :source, task_key = :task_key, token_id = :token_id,
+                    SET name = :name, name_kind = :name_kind, name_prefix = :name_prefix, name_suffix = :name_suffix,
+                        source = :source, task_key = :task_key, token_id = :token_id,
+                        -- A trigger holds no options, so it keeps the version it was saved in, which
+                        -- a default it kept is read from, until it runs another task.
+                        options_version = CASE WHEN task_key = :task_key THEN options_version ELSE :options_version END,
                         is_enabled = CASE WHEN :switch_off = 1 THEN 0 ELSE is_enabled END,
                         -- The sentence names the task Tabularr turned the trigger off for, so it
                         -- goes with that task. SQLite reads task_key here as the row held it
@@ -412,6 +420,8 @@ class TriggerRepository
                         updated_at = CURRENT_TIMESTAMP
                   WHERE id = :id',
                 [
+                    ...$this->nameBindings($name, $source, $taskKey),
+                    ':options_version' => [TaskOptionHistory::VERSION, SQLITE3_INTEGER],
                     ':id'       => [$id, SQLITE3_INTEGER],
                     ':switch_off' => [$switchOff ? 1 : 0, SQLITE3_INTEGER],
                     ':name'     => [$name, SQLITE3_TEXT],
@@ -777,5 +787,23 @@ class TriggerRepository
         }
 
         return Result::success('Trigger presets replaced.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The bindings of a trigger's name: the name the trigger wizard offers for its source and
+     * task, which follows the task's label, or a name a person gave, which nothing changes.
+     *
+     * @return array<string, array{0: mixed, 1: int}>
+     */
+    private function nameBindings(string $name, string $source, string $taskKey): array
+    {
+        $label = $this->taskRegistry->get($taskKey)?->getLabel() ?? '';
+        $generated = $label === '' ? null : GeneratedName::ofTrigger($name, Trigger::offeredSourceLabels($source), [$label]);
+
+        return [
+            ':name_kind'   => $generated === null ? [null, SQLITE3_NULL] : [$generated->kind->value, SQLITE3_TEXT],
+            ':name_prefix' => [$generated->prefix ?? '', SQLITE3_TEXT],
+            ':name_suffix' => [$generated->suffix ?? '', SQLITE3_TEXT],
+        ];
     }
 }

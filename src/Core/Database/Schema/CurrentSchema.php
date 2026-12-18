@@ -1580,8 +1580,19 @@ final class CurrentSchema
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure_source', 'TEXT');
         // The program that wrote the statistics tags of each video's file. See V347StatisticsWriters.
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'statistics_writer', 'TEXT');
+        // A name Tabularr made from a task's label, as what made it and the text around the
+        // label, and the version of the options each saved launch and run was written in. See
+        // V348GeneratedNamesAndOptionVersions.
+        foreach (['task_presets', 'schedules', 'triggers'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'name_kind', 'TEXT');
+            $this->ddl->addColumnIfMissing($table, 'name_prefix', "TEXT NOT NULL DEFAULT ''");
+            $this->ddl->addColumnIfMissing($table, 'name_suffix', "TEXT NOT NULL DEFAULT ''");
+        }
+        foreach (['task_presets', 'schedules', 'triggers', 'jobs', 'job_preset_snapshots'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'options_version', 'INTEGER NOT NULL DEFAULT 0');
+        }
         // Every setting of the libraries, their paths, and the connections, and their order. See
-        // V348LibrariesAndConnectionsKeepTheirSettings.
+        // V349LibrariesAndConnectionsKeepTheirSettings.
         foreach (['libraries', 'library_paths', 'connections'] as $table) {
             $this->ddl->addColumnIfMissing($table, 'settings_json', "TEXT NOT NULL DEFAULT '{}'");
             $this->ddl->addColumnIfMissing($table, 'position', 'INTEGER NOT NULL DEFAULT 0');

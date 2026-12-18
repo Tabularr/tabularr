@@ -15,6 +15,7 @@ use App\Library\Scanner\FileNameIndexPause;
 use App\Tasks\Execution\TaskCatalogTable;
 use App\Tasks\Execution\TaskPresetBuiltInSync;
 use App\Tasks\Jobs\ActiveLibraryScans;
+use App\Tasks\Naming\GeneratedNameSync;
 
 require_once __DIR__ . '/_cli_bootstrap.php';
 
@@ -36,6 +37,11 @@ $builtInPresets = $container->get(TaskPresetBuiltInSync::class);
 /** @var ResultHandler $resultHandler */
 $resultHandler = $container->get(ResultHandler::class);
 $builtInPresets->sync()->log($resultHandler, 'background-runner');
+
+// Every name Tabularr made from a task's label follows the label before a schedule names one.
+/** @var GeneratedNameSync $generatedNames */
+$generatedNames = $container->get(GeneratedNameSync::class);
+$generatedNames->sync()->log($resultHandler, 'background-runner');
 
 // runtime.tasks follows the registry, so a query over jobs can read task labels, and the task
 // definitions file follows the task classes, so a worker this runner starts reads only the class

@@ -100,6 +100,7 @@ final class TasksDefinitions
             // The library purge declares the per-file task history it deletes, and the task
             // history answers it.
             TaskFileHistoryPurge::class                       => get(TaskRunHistory::class),
+            \App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles::class => get(\App\Tasks\Staging\StagedSubtitleFiles::class),
             // The memory panel names the run each task worker holds, which the run rows answer.
             \App\Core\Diagnostics\TaskWorkerRuns::class       => get(\App\Tasks\Jobs\TaskWorkerRunNames::class),
             // Export Table View as CSV reads the media table's rows through a port the table answers.

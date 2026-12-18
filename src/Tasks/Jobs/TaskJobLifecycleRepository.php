@@ -44,6 +44,7 @@ use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Support\ClosingRunUpdate;
 use App\Tasks\Execution\Support\StoppedRunEvent;
 use App\Tasks\Execution\Support\TaskEndNotifier;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\WorkerBootstrapLog;
 use App\Tasks\Execution\WorkerStartFailure;
 use App\Tasks\Logging\StoppedRunLog;
@@ -307,8 +308,8 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         }
 
         $stmt = $this->db->prepare(
-            'INSERT INTO "jobs" (task_key, status, percent, target_paths_json, trigger_source, origin, writer_handover, not_before, target_summary, schedule_id, retry_of_job_id, real_run_of_job_id, latest_log_line, error_message, options_json, plan_json, result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, started_at, queued_at, created_at, updated_at)
-             VALUES (:task_key, :status, :percent, :target_paths_json, :trigger_source, :origin, :writer_handover, :not_before, :target_summary, :schedule_id, :retry_of_job_id, :real_run_of_job_id, :queue_message, NULL, :options_json, :plan_json, :result_columns_json, :result_snapshot_json, :worker_pid, :worker_start_mark,
+            'INSERT INTO "jobs" (task_key, status, percent, target_paths_json, trigger_source, origin, writer_handover, not_before, target_summary, schedule_id, retry_of_job_id, real_run_of_job_id, latest_log_line, error_message, options_json, options_version, plan_json, result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, started_at, queued_at, created_at, updated_at)
+             VALUES (:task_key, :status, :percent, :target_paths_json, :trigger_source, :origin, :writer_handover, :not_before, :target_summary, :schedule_id, :retry_of_job_id, :real_run_of_job_id, :queue_message, NULL, :options_json, :options_version, :plan_json, :result_columns_json, :result_snapshot_json, :worker_pid, :worker_start_mark,
                  CASE WHEN :status = \'running\' THEN CURRENT_TIMESTAMP END, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
         );
         if ($stmt === false) {
@@ -379,6 +380,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             $stmt->bindValue(':real_run_of_job_id', null, SQLITE3_NULL);
         }
         $stmt->bindValue(':options_json', $optionsJson, SQLITE3_TEXT);
+        $stmt->bindValue(':options_version', TaskOptionHistory::VERSION, SQLITE3_INTEGER);
         if ($planJson === null) {
             $stmt->bindValue(':plan_json', null, SQLITE3_NULL);
         } else {
@@ -466,8 +468,8 @@ class TaskJobLifecycleRepository implements JobCancelRequests
 
         $stmt = $this->db->prepare(
             'INSERT INTO job_preset_snapshots
-                (job_id, position, source_preset_id, preset_name, task_key, options_json)
-             VALUES (:job_id, :position, :source_preset_id, :preset_name, :task_key, :options_json)',
+                (job_id, position, source_preset_id, preset_name, task_key, options_json, options_version)
+             VALUES (:job_id, :position, :source_preset_id, :preset_name, :task_key, :options_json, :options_version)',
         );
         if ($stmt === false) {
             return Result::databaseFailure('Failed to prepare preset snapshot insertion.')->withCategory(LogCategory::forClass(self::class));
@@ -499,6 +501,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             }
 
             $stmt->bindValue(':options_json', $snapshotOptionsJson, SQLITE3_TEXT);
+            $stmt->bindValue(':options_version', TaskOptionHistory::VERSION, SQLITE3_INTEGER);
             $writeResult = $this->sqliteStatementRunner->executeWrite($stmt, 'TaskJobLifecycleRepository insertPresetSnapshots');
             if ($writeResult === false) {
                 return Result::databaseFailure('Failed to persist preset snapshot.')->withCategory(LogCategory::forClass(self::class));

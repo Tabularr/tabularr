@@ -267,6 +267,10 @@ services:
                 # a sender it does not list, is a programmer error found when the container
                 # builds the catalog.
                 - App\Notifications\NotificationTargetTypes
+                # ToolDownloadCatalog::for() with Tesseract, which no system downloads from the
+                # catalog, is a programmer error, as an enum's from() is. A caller that walks
+                # every package goes through find().
+                - App\Tools\Provisioning\ToolDownloadCatalog
                 # MediaServerService::from() with a type that is no media server is a
                 # programmer error, as an enum's from() is. A stored type goes through tryFrom().
                 - App\MediaServer\MediaServerService
@@ -381,6 +385,7 @@ services:
                 - App\Core\Database\Migration\Steps\V334TwoWideColumnsGetALimit
                 - App\Core\Database\Migration\Steps\V337SavedRunsWriteTheirLogFile
                 - App\Core\Database\Migration\Steps\V343FinishedOutputValues
+                - App\Core\Database\Migration\Steps\V348GeneratedNamesAndOptionVersions
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
@@ -951,6 +956,9 @@ services:
                 # install atomic to a reader.
                 - App\Tools\Provisioning\CurlToolDownloader
                 - App\Tools\Provisioning\ToolInstaller
+                # A checked Tesseract model is renamed from staging into the models folder, so
+                # Tesseract never reads half of one.
+                - App\Tools\Provisioning\OcrModelInstaller
                 - App\Updates\UpdateInstaller
         tags:
             - phpstan.rules.rule
@@ -1075,6 +1083,9 @@ services:
                 - App\Core\Process\ProcessBootLatch
                 - App\Core\Process\SharedToolIdentityCheck
                 - App\Core\Utils\GzipFile
+                # The pictures of the cues Tesseract reads, in a folder of their own under the process
+                # temp folder, deleted when Tesseract has read them, which no library holds.
+                - App\MediaProcessing\Subtitles\Ocr\TesseractReader
                 - App\ImageCache\ArtworkCacheStore
                 - App\ImageCache\IconCacheStore
                 - App\Library\Artwork\PosterSavesOwed
@@ -1099,6 +1110,7 @@ services:
                 - App\Tasks\Scripts\ScriptTaskProbeRun
                 - App\Tools\Provisioning\CurlToolDownloader
                 - App\Tools\Provisioning\ToolInstaller
+                - App\Tools\Provisioning\OcrModelInstaller
                 - App\Updates\UpdateInstaller
                 - App\Web\PlexProvider\PlexProviderActivity
                 - App\Web\PlexProvider\PlexProviderHostAddresses
