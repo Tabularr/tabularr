@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\MetadataProvider\EpisodeMap;
 
 use App\Config\AppSettingsRepository;
+use App\Core\Database\Migration\Steps\V350FileLineages;
+use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
@@ -812,6 +814,39 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $this->onALineOfItsOwn(1202, 202);
 
         self::assertSame($onOneItem, $this->filesRead());
+    }
+
+    /**
+     * The schema step that gives each copy a line of versions of its own changes nothing the
+     * Episode Matching card reads: each episode keeps its file, its length, its copies with their
+     * doubts, and the episodes it shares a file with. The shapes are those of the 161 series the step
+     * split on a library of 699,287 files: a copy Sonarr lists, one it lists neither of, one named for
+     * another episode, one of another container, a copy of a file of two episodes, and the second
+     * part of an episode beside a copy of the first.
+     */
+    public function testTheStepThatGivesEachCopyALineOfItsOwnChangesNothingTheCardReads(): void
+    {
+        $this->listInSonarr([101, 102, 201, 202]);
+        $this->exec('UPDATE metadataprovider_titles SET tvdb_id = 10');
+        $this->copy(99, 103, 'Some Show - S01E03 - Paper Lanterns.mkv');
+        $this->copy(1101, 101, 'Some Show - S01E01 - The Amber Gate.mp4', 'mp4');
+        $this->copy(1102, 102, 'Some Show - S01E02 - Salt and Copper.mkv');
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (203, 202, 1, 2, '" . self::NOW . "')");
+        $this->exec('DELETE FROM media_files WHERE id = 203');
+        $this->copy(1202, 202, 'Some Show - S02E02-E03.mkv');
+        $this->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (2010, 1, 2, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (201, 2010, 1, 1, '" . self::NOW . "')");
+        $this->copy(2010, 2010, 'Some Show - S02E01 - part2.mkv');
+        $this->copy(1201, 201, 'Some Show - S02E01 - Paper Lanterns.mkv');
+        $this->exec("UPDATE media_files SET edge_hash = randomblob(8), file_size = 1000 + id");
+        $before = $this->filesRead();
+        $items = RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_items'));
+
+        $step = new V350FileLineages();
+        self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess());
+
+        self::assertSame($items + 5, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_items')), 'Each copy is a line of its own.');
+        self::assertSame($before, $this->filesRead());
     }
 
     /**
