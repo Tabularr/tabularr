@@ -27,10 +27,10 @@ use App\Library\Identity\SameIdentitySql;
  * Removal is judged per identity, the episodes, film part, or extra a file holds: an identity is
  * removed when no version of any of its lines of versions is live, and the last version's deletion
  * says when and why. Each copy of an episode has a line of its own, so a copy that left while
- * another stays, or an upgrade a scan found beside the file it replaced, is no removal. A file without a title
- * has no item, so its logical file is its path, removed when no version at the path is live. A
- * file that came back has a live version again, so its absence leaves no trace here. See
- * docs/MEDIA_IDENTITY.md.
+ * another stays, or an upgrade a scan found beside the file it replaced, is no removal. A file
+ * without a title has no item, so its logical file is its path, removed when no version at the
+ * path is live. A file that came back has a live version again, so its absence leaves no trace
+ * here. See docs/MEDIA_IDENTITY.md.
  */
 class LibraryHistoryRepository
 {

@@ -230,7 +230,8 @@ class RecentlyMissingFileRepository
     /**
      * The newer live rows that can stand in for each missing file: the ones with its content
      * first, as the scan's classifier recognizes a move, then the ones of its kind that hold its
-     * episodes, film, or extra, as an upgrade leaves them, whichever line of versions they are on. Each arrived at most a day before the file went.
+     * episodes, film, or extra, as an upgrade leaves them, whichever line of versions they are on.
+     * Each arrived at most a day before the file went.
      *
      * @param non-empty-array<int, string> $extensions Each missing row's extension, by its id.
      * @return Result<array<int, list<int>>>
