@@ -412,17 +412,29 @@ final class StagedChangesPresenterTest extends TestCase
     public function testAChangedHdrFormatOfTheVideoIsListedForAConversionAndARemoval(): void
     {
         $profile7 = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
-            format: 'HEVC', width: 3840, height: 2160,
-            hdrFormat: 'Dolby Vision / SMPTE ST 2086', hdrFormatCompatibility: 'Blu-ray / HDR10',
-            hdrFormatProfile: 'dvhe.07 / ', hdrFormatSettings: 'BL+EL+RPU / ',
+            format: 'HEVC',
+            width: 3840,
+            height: 2160,
+            hdrFormat: 'Dolby Vision / SMPTE ST 2086',
+            hdrFormatCompatibility: 'Blu-ray / HDR10',
+            hdrFormatProfile: 'dvhe.07 / ',
+            hdrFormatSettings: 'BL+EL+RPU / ',
         )]);
         $profile81 = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
-            format: 'HEVC', width: 3840, height: 2160,
-            hdrFormat: 'Dolby Vision / SMPTE ST 2086', hdrFormatCompatibility: 'HDR10 / HDR10',
-            hdrFormatProfile: 'dvhe.08 / ', hdrFormatSettings: 'BL+RPU / ',
+            format: 'HEVC',
+            width: 3840,
+            height: 2160,
+            hdrFormat: 'Dolby Vision / SMPTE ST 2086',
+            hdrFormatCompatibility: 'HDR10 / HDR10',
+            hdrFormatProfile: 'dvhe.08 / ',
+            hdrFormatSettings: 'BL+RPU / ',
         )]);
         $hdr10 = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
-            format: 'HEVC', width: 3840, height: 2160, hdrFormat: 'SMPTE ST 2086', hdrFormatCompatibility: 'HDR10',
+            format: 'HEVC',
+            width: 3840,
+            height: 2160,
+            hdrFormat: 'SMPTE ST 2086',
+            hdrFormatCompatibility: 'HDR10',
         )]);
 
         $converted = $this->presenter()->present($this->row(StagedOutputProbe::fromRecord($profile81)), $profile7);
@@ -438,8 +450,14 @@ final class StagedChangesPresenterTest extends TestCase
     public function testAnHlgPictureLeftUnderRemovedDolbyVisionIsNamedHlgAndNotSdr(): void
     {
         $profile84 = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
-            format: 'HEVC', width: 1920, height: 1080, hdrFormat: 'Dolby Vision', hdrFormatCompatibility: 'HLG',
-            hdrFormatProfile: 'dvhe.08', hdrFormatSettings: 'BL+RPU', transferCharacteristics: 'HLG',
+            format: 'HEVC',
+            width: 1920,
+            height: 1080,
+            hdrFormat: 'Dolby Vision',
+            hdrFormatCompatibility: 'HLG',
+            hdrFormatProfile: 'dvhe.08',
+            hdrFormatSettings: 'BL+RPU',
+            transferCharacteristics: 'HLG',
         )]);
         $hlg = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(format: 'HEVC', width: 1920, height: 1080, transferCharacteristics: 'HLG')]);
 
@@ -451,13 +469,22 @@ final class StagedChangesPresenterTest extends TestCase
     public function testAnUnchangedHdrFormatIsNoChangeEvenWhereAFastReadLeftTheHdr10FallbackOut(): void
     {
         $fast = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
-            format: 'HEVC', width: 3840, height: 2160, hdrFormat: 'Dolby Vision', hdrFormatCompatibility: 'HDR10',
-            hdrFormatProfile: 'dvhe.08', hdrFormatSettings: 'BL+RPU',
+            format: 'HEVC',
+            width: 3840,
+            height: 2160,
+            hdrFormat: 'Dolby Vision',
+            hdrFormatCompatibility: 'HDR10',
+            hdrFormatProfile: 'dvhe.08',
+            hdrFormatSettings: 'BL+RPU',
         )]);
         $detailed = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
-            format: 'HEVC', width: 3840, height: 2160,
-            hdrFormat: 'Dolby Vision / SMPTE ST 2086', hdrFormatCompatibility: 'HDR10 / HDR10',
-            hdrFormatProfile: 'dvhe.08 / ', hdrFormatSettings: 'BL+RPU / ',
+            format: 'HEVC',
+            width: 3840,
+            height: 2160,
+            hdrFormat: 'Dolby Vision / SMPTE ST 2086',
+            hdrFormatCompatibility: 'HDR10 / HDR10',
+            hdrFormatProfile: 'dvhe.08 / ',
+            hdrFormatSettings: 'BL+RPU / ',
         )]);
         $hdr10 = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(format: 'HEVC', hdrFormat: 'SMPTE ST 2086', hdrFormatCompatibility: 'HDR10')]);
 
@@ -471,8 +498,13 @@ final class StagedChangesPresenterTest extends TestCase
     public function testAProbeStoredBeforeItKeptTheHdrFormatClaimsNoHdrChange(): void
     {
         $profile7 = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
-            format: 'HEVC', width: 3840, height: 2160, hdrFormat: 'Dolby Vision', hdrFormatCompatibility: 'Blu-ray',
-            hdrFormatProfile: 'dvhe.07', hdrFormatSettings: 'BL+EL+RPU',
+            format: 'HEVC',
+            width: 3840,
+            height: 2160,
+            hdrFormat: 'Dolby Vision',
+            hdrFormatCompatibility: 'Blu-ray',
+            hdrFormatProfile: 'dvhe.07',
+            hdrFormatSettings: 'BL+EL+RPU',
         )]);
         $stored = StagedOutputProbe::fromArray(['video' => [['format' => 'HEVC', 'width' => 3840, 'height' => 2160]]]);
 
@@ -488,7 +520,13 @@ final class StagedChangesPresenterTest extends TestCase
             new MediaInfoVideo(format: 'HEVC', width: 1920, height: 1080, hdrFormat: 'Dolby Vision', hdrFormatCompatibility: 'Blu-ray', hdrFormatProfile: 'dvhe.07', hdrFormatSettings: 'BL+EL+RPU'),
         ]);
         $profile81 = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
-            format: 'HEVC', width: 3840, height: 2160, hdrFormat: 'Dolby Vision / SMPTE ST 2086', hdrFormatCompatibility: 'HDR10 / HDR10', hdrFormatProfile: 'dvhe.08 / ', hdrFormatSettings: 'BL+RPU / ',
+            format: 'HEVC',
+            width: 3840,
+            height: 2160,
+            hdrFormat: 'Dolby Vision / SMPTE ST 2086',
+            hdrFormatCompatibility: 'HDR10 / HDR10',
+            hdrFormatProfile: 'dvhe.08 / ',
+            hdrFormatSettings: 'BL+RPU / ',
         )]);
 
         $video = array_column($this->presenter(false)->present($this->row(StagedOutputProbe::fromRecord($profile81)), $twoTracks)['rows'], null, 'label')['Video'] ?? null;

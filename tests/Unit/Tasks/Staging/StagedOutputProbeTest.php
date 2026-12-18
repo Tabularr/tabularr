@@ -103,7 +103,9 @@ final class StagedOutputProbeTest extends TestCase
     public function testAVideoTrackKeepsItsHdrFormatAndAStoredTrackWithoutOneReadsAsNotRead(): void
     {
         $record = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
-            format: 'HEVC', hdrFormat: 'SMPTE ST 2094 App 4 / SMPTE ST 2086', hdrFormatCompatibility: 'HDR10+ Profile B / HDR10',
+            format: 'HEVC',
+            hdrFormat: 'SMPTE ST 2094 App 4 / SMPTE ST 2086',
+            hdrFormatCompatibility: 'HDR10+ Profile B / HDR10',
         )]);
 
         self::assertSame('HDR10+', StagedOutputProbe::fromRecord($record)->video[0]->hdr);
