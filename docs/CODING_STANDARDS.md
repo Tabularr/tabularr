@@ -705,8 +705,15 @@ makes history and self-healing (a returning file reconnects to the *same* item I
   MEDIA_IDENTITY.md lists under "The one destructive path". A person's Split Apart takes back only
   the empty items, episodes, and seasons that its own merge made, through
   `TitleMergeRepository::deleteMadeIdentity()`.
-- Resolve identity rather than recreating it. A new file goes through `resolveMediaItemId()`,
-  which finds or creates by `title_path` plus season and episode.
+- Resolve identity rather than recreating it. A new file goes through
+  `MediaItemIdentityResolver::resolveItemIdForEntries()`, which finds the title by `title_path`
+  and the episodes by season and episode number, and gives a video its line through
+  `MediaIdentityRepository::lineForEntries()` or `lineForTitle()`. Those continue the line of the
+  file it renamed or replaced, or else a line of the same episodes whose file is gone, and start a
+  new line otherwise, so a writer that knows the file is new, such as a split's part, a merge's
+  counterpart, or a renumber onto an episode another file holds, calls `newLineForEntries()` or
+  `newLineForTitle()`. A companion rides the line of the video it is named after. No writer finds
+  a line by its episodes alone, because that would put a second copy on the first copy's line.
 - An episode, a track, a film, or an extra is the identity, and a `media_items` row is the line of
   versions of one physical file that holds it, so two copies of an episode are two items with the
   same links. A read that asks about the identity rather than one file's line, such as a count of

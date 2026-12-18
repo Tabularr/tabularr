@@ -518,7 +518,7 @@ final class TitleMergeTest extends TestCase
         [$old, $oldFiles] = $this->series($this->old, [1, 2, 3, 4], live: false);
         $secondSeason = $this->identity()->findOrCreateMediaVolume($old, 2, self::MONTH_AGO);
         $entry = (int) $this->identity()->findOrCreateMediaEntry($old, $secondSeason, 21, self::MONTH_AGO);
-        $oldFiles[] = $this->file(self::assertSucceeded($this->identity()->findOrCreateEntryItem($old, [$entry], 1, self::MONTH_AGO)), $this->old . '/Lab Show - S02E21.mkv', false, 'same21', self::MONTH_AGO);
+        $oldFiles[] = $this->file(self::assertSucceeded($this->identity()->lineForEntries($old, [$entry], 1, self::MONTH_AGO)), $this->old . '/Lab Show - S02E21.mkv', false, 'same21', self::MONTH_AGO);
         [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO, tvdbId: 424242);
         $emptyOfItsOwn = $this->titleItem($new);
         $itemBefore = $this->itemsOf($new)[1];
@@ -674,7 +674,7 @@ final class TitleMergeTest extends TestCase
         $files = [];
         foreach ($episodes as $episode) {
             $entry = (int) $this->identity()->findOrCreateMediaEntry($titleId, $volume, $episode, $foundAt);
-            $item = self::assertSucceeded($this->identity()->findOrCreateEntryItem($titleId, [$entry], 1, $foundAt));
+            $item = self::assertSucceeded($this->identity()->lineForEntries($titleId, [$entry], 1, $foundAt));
             $files[] = $this->file($item, sprintf('%s/Lab Show - S01E%02d.mkv', $path, $episode), $live, $hashSeed . $episode, $foundAt, $reason);
         }
 

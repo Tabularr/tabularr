@@ -78,10 +78,26 @@ final class EntryPartStackResolutionTest extends TestCase
         [$titleId, $folder] = $season;
 
         $named = $this->arrive($titleId, $folder, self::GILMORE . ' Part 2 -GroupHD.mkv', 1, [17]);
+        $this->gone($folder . '/' . self::GILMORE . ' Part 2 -GroupHD.mkv');
         $renamed = $this->arrive($titleId, $folder, self::GILMORE . ' -GroupHD.mkv', 1, [17]);
 
         self::assertSame(1, $this->partOf($named));
         self::assertSame($named, $renamed);
+    }
+
+    /** A part a split cuts from a file is a new file, so it starts a line even where its episode has a line whose file is gone. */
+    public function testAPartASplitCutsStartsALineOfItsOwn(): void
+    {
+        [$titleId, $folder] = $this->season('Willow Corner (2000) {tvdb-90001}');
+        $old = $this->arrive($titleId, $folder, 'Willow Corner - S01E02 - Old.mkv', 1, [2]);
+        $this->gone($folder . '/Willow Corner - S01E02 - Old.mkv');
+
+        $part = $this->resolver()->resolveItemIdForEntries($titleId, MediaKind::Series, 1, [2], $this->now, 'mkv', [], $folder . '/Willow Corner - S01E02.mkv', dirname($folder), startsLine: true);
+        $upgrade = $this->resolver()->resolveItemIdForEntries($titleId, MediaKind::Series, 1, [2], $this->now, 'mkv', [], $folder . '/Willow Corner - S01E02 - New.mkv', dirname($folder));
+
+        self::assertNotSame($old, $part);
+        self::assertGreaterThan(0, $part);
+        self::assertSame($old, $upgrade, 'A file a scan finds continues the line whose file is gone.');
     }
 
     /** Townhall's two-part story is two episodes, so each is part 1 of its own episode. */
@@ -151,8 +167,7 @@ final class EntryPartStackResolutionTest extends TestCase
         $two = $this->arrive($titleId, $album, '01 - Morning Song - pt2.mp3', 1, [1], MediaKind::Music);
         $roses = $this->arrive($titleId, $album, '11 - A Dozen Roses, Part 2.mp3', 1, [11], MediaKind::Music);
 
-        self::assertSame($one, $two);
-        self::assertSame([1, 1], [$this->partOf($one), $this->partOf($roses)]);
+        self::assertSame([1, 1, 1], [$this->partOf($one), $this->partOf($two), $this->partOf($roses)]);
     }
 
     /** @return array{0: int, 1: string} The title id and the season folder. */
@@ -194,6 +209,16 @@ final class EntryPartStackResolutionTest extends TestCase
         self::assertNotFalse($insert->execute());
 
         return $itemId;
+    }
+
+    /** The file at `$filePath` left under its old name, as the row a rename supersedes does. */
+    private function gone(string $filePath): void
+    {
+        $update = $this->mainDatabase()->getDb()->prepare("UPDATE media_files SET deleted_at = :now, deleted_reason = 'renamed' WHERE file_path = :path");
+        self::assertNotFalse($update);
+        $update->bindValue(':now', $this->now, SQLITE3_TEXT);
+        $update->bindValue(':path', $filePath, SQLITE3_TEXT);
+        self::assertNotFalse($update->execute());
     }
 
     private function partOf(int $itemId): int

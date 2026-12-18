@@ -444,7 +444,8 @@ class OutputFileReconciler
      * such as the per-episode files split out of a multi-episode file, where each episode is
      * its own media_item. It registers the file like a scan-discovered one through
      * {@see LiveFileRegistrar}, an episode-aware find-or-create, so the outputs do not
-     * collapse onto the source's single item. Returns the new media_file_id, or 0 on a
+     * collapse onto the source's single item. Each starts a line of versions of its own, because it
+     * is a new file, and its `media_file_events` row from the source says where it came from. Returns the new media_file_id, or 0 on a
      * logged failure or for an output outside every library, which gets no row.
      */
     private function registerIndependentFile(string $path): int
@@ -454,7 +455,7 @@ class OutputFileReconciler
             $this->logger->notice('Independent output is outside every library, no row created: ' . LogText::path($path), LogCategory::forClass(self::class));
             return 0;
         }
-        $row = $this->liveFileRegistrar->register($path, $titlePath);
+        $row = $this->liveFileRegistrar->register($path, $titlePath, startsLine: true);
         if ($row === null) {
             $this->logger->warning('Independent add registration failed: ' . LogText::path($path), LogCategory::forClass(self::class));
             return 0;

@@ -15,13 +15,14 @@ use App\Library\Files\MediaWriteTransaction;
 use App\MediaProcessing\Subtitles\Checks\SubtitleCheckRepository;
 
 /**
- * Keeps a file's item with the file when a task gives the file another season or episode. A rename
- * inside a title keeps the item, and without this the item would keep the old number too.
+ * Keeps a file's line of versions with the file when a task or Sonarr gives the file another season
+ * or episode: the line's links move to the new episodes, and the ones it leaves are kept in
+ * `media_entry_item_spans`, so its History still lists the other files of the episodes it left.
  *
  * Which renames move a file is decided in {@see MediaItemIdentityResolver::takesOtherEpisodes()}, as
- * it is for a rename a library scan finds. Another file on the same item, such as a second version
- * of the episode, keeps the item and its episode when only this file was renamed, and this file then
- * joins the item of its new episodes.
+ * it is for a rename a library scan finds. Each file has a line of its own, so a second copy of the
+ * episode keeps its line and its episode. A line that another video still shares, as one written
+ * before each file had its own, stays with that video, and the file moves to a new line of its own.
  */
 readonly class RenumberedItems
 {
@@ -83,12 +84,12 @@ readonly class RenumberedItems
      * Puts one file on exactly these entries of its title, whatever its name says, inside the caller's
      * {@see MediaWriteTransaction}.
      *
-     * The file joins the item those entries already have, so two files of one episode are versions of one
-     * item. Where they have none, the file's own item moves to them, which keeps the file and all that is
-     * on the item together, unless another video or audio file is on that item, which stays where it is
-     * while this file gets an item of its own. The entries the file leaves stay, because identity is
-     * durable. A file that joins another item takes its earlier versions at its path and the subtitle
-     * checks a person made on it along.
+     * The file's own line moves to them, which keeps the file, its earlier versions, and the side files
+     * on its line together, unless another video or audio file is on that line, which stays where it is
+     * while this file gets a new line of its own. A file of the episodes on another line is a copy and
+     * stays on its own line. The entries the file leaves stay, because identity is durable, and its line
+     * keeps them in `media_entry_item_spans`. A file that moves to a new line takes its earlier
+     * versions at its path and the subtitle checks a person made on it along.
      *
      * @param non-empty-list<int> $entryIds In the order of their numbers.
      * @return Result<array{before: list<int>, from: int, to: int}> The entries the file was on, its item
@@ -122,12 +123,12 @@ readonly class RenumberedItems
         }
         $part = max(1, RowCast::int($held->getValue()['part_number'] ?? null));
         $target = $shared->getValue()
-            ? $this->identity->findOrCreateEntryItem($titleId, $entryIds, $part, $now)
-            : $this->identity->findExactItemForEntries($titleId, $entryIds, $part);
+            ? $this->identity->newLineForEntries($titleId, $entryIds, $part, $now)
+            : Result::successWithInt($itemId);
         if ($target->isFailure()) {
             return $target;
         }
-        $to = $target->getValue() ?? $itemId;
+        $to = $target->getValue();
         $moved = $to === $itemId
             ? $this->identity->replaceItemEntryLinks($itemId, $titleId, $entryIds, $now)
             : $this->joinItem($mediaFileId, $itemId, $to, RowCast::string($held->getValue()['kind'] ?? null) === MediaItemKind::DEDICATED);
