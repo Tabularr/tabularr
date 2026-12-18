@@ -6,10 +6,10 @@ namespace Tests\Unit\MediaProcessing\Subtitles\Ocr;
 
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Ocr\PictureCue;
 use App\MediaProcessing\Subtitles\Ocr\TesseractReader;
-use App\Core\Process\CommandRunner;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileTransferFactory;
