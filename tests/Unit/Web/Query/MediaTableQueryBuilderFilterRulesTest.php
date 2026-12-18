@@ -9,6 +9,7 @@ use App\MediaTable\Fields\FilterDate;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\TrackFilterConditions;
+use App\Web\Query\WaitingMediaInfo;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -202,10 +203,12 @@ final class MediaTableQueryBuilderFilterRulesTest extends TestCase
         ]);
 
         $fragment = $this->buildWhereFragment($state);
+        // The test that leaves out a file whose language Tabularr works out again reads its general row.
+        $tracks = str_replace(WaitingMediaInfo::leaveOutSql('text', 'language_normalized') ?? '', '', $fragment->sql);
 
         self::assertSame(
             1,
-            $this->countOccurrences($fragment->sql, 'EXISTS'),
+            $this->countOccurrences($tracks, 'EXISTS'),
             'Three positive rules for the same source must collapse into one EXISTS.',
         );
         self::assertContains('PGS', $this->boundValues($fragment));

@@ -461,6 +461,9 @@ services:
                 # machine has, so a MediaInfo test reads no statistics tags and the service asks the
                 # reader it ships with.
                 - Tests\Support\MediaInfo\StatisticsWriterReaders
+                # WorksOutStoredMediaInfo builds the real MediaInfoRepository over a test's own database, so
+                # the rows a test seeds by hand are worked out as the background runner works them out.
+                - Tests\Support\MediaInfo\WorksOutStoredMediaInfo
                 # A task test reaches its mocked Servarr processors through the adapter's real
                 # port services and the real routing, so the task asks the same registries it
                 # asks in production.

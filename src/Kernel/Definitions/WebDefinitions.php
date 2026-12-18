@@ -128,8 +128,11 @@ final class WebDefinitions
                 ->constructorParameter('expiredSignInPage', get(\App\Web\Controllers\AuthController::class)),
             FileIconService::class                            => autowire(),
             TreeRepository::class                             => autowire(),
+            // PHP-DI skips an optional parameter, and a service left without the waiting values shows
+            // a value Tabularr is working out again as current and sorts it among the others.
             MediaTableService::class                        => autowire()
-                ->constructorParameter('nfoTitleSource', get(\App\Web\Services\NfoTitleSource::class)),
+                ->constructorParameter('nfoTitleSource', get(\App\Web\Services\NfoTitleSource::class))
+                ->constructorParameter('waitingMediaInfo', get(\App\Web\Repositories\WaitingMediaInfoRepository::class)),
             // PHP-DI skips an optional parameter, and a repository left without the kept orders
             // sorts the whole Flat view again for every page, and one left without the lock counts
             // a filtered view on both workers at once.

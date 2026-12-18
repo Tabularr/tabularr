@@ -117,6 +117,25 @@ final readonly class MediaInfoGeneral
         public ?string $updatedAt = null,
         /** The level mediainfo read the file at, or null for a row another prober wrote. */
         public ?MediaInfoParseSpeed $parseSpeed = null,
+        /**
+         * The version of {@see \App\MediaInfo\MediaInfoDerivation} whose rules worked out the values of
+         * the file's rows that Tabularr works out rather than reads, or 0 for a row stored before a
+         * version was kept and not worked out since.
+         */
+        public int     $derivationVersion = 0,
+        /**
+         * Whether a value Tabularr works out for the file waits for a read that MediaInfo does not
+         * make, the program that wrote its statistics tags, which ffprobe reads.
+         */
+        public bool    $waitsForRead = false,
+        /**
+         * MediaInfo's own value of each field of this row a derivation changed, by column, or null
+         * for a row stored before Tabularr kept them, which {@see \App\MediaInfo\MediaInfoDerivation}
+         * reads as a file whose own values it does not know.
+         *
+         * @var array<string, mixed>|null
+         */
+        public ?array  $given = null,
     ) {}
 
     /**
@@ -216,13 +235,13 @@ final readonly class MediaInfoGeneral
         return clone($this, ['duration' => $duration, 'overallBitRate' => $bitRate]);
     }
 
-    /** A copy recording the level mediainfo read the file at. */
     /** A copy holding `$frameCount` frames, the count of its video, which {@see \App\MediaInfo\LateClockLength} sets. */
     public function withFrameCount(?int $frameCount): self
     {
         return clone($this, ['frameCount' => $frameCount]);
     }
 
+    /** A copy recording the level mediainfo read the file at. */
     public function withParseSpeed(?MediaInfoParseSpeed $parseSpeed): self
     {
         return clone($this, ['parseSpeed' => $parseSpeed]);
@@ -242,6 +261,13 @@ final readonly class MediaInfoGeneral
         $misc = RowCast::jsonToMap($row['misc_json'] ?? null, $problem);
         if ($problem !== null) {
             $problems[] = StoredJsonProblem::row('mediainfo_general_tracks', 'misc_json', RowCast::int($row['id'] ?? null), $problem, 'no miscellaneous fields');
+        }
+        $given = null;
+        if (($row['given_json'] ?? null) !== null) {
+            $given = RowCast::jsonToMap($row['given_json'], $problem);
+            if ($problem !== null) {
+                $problems[] = StoredJsonProblem::row('mediainfo_general_tracks', 'given_json', RowCast::int($row['id'] ?? null), $problem, "no values of MediaInfo's own");
+            }
         }
 
         $model = new self(
@@ -288,6 +314,9 @@ final readonly class MediaInfoGeneral
             createdAt                : RowCast::nullableString($row['created_at'] ?? null),
             updatedAt                : RowCast::nullableString($row['updated_at'] ?? null),
             parseSpeed               : MediaInfoParseSpeed::tryFrom(RowCast::nullableString($row['parse_speed'] ?? null) ?? ''),
+            derivationVersion        : RowCast::int($row['derivation_version'] ?? null),
+            waitsForRead             : RowCast::int($row['waits_for_read'] ?? null) === 1,
+            given                    : $given,
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
@@ -357,6 +386,18 @@ final readonly class MediaInfoGeneral
             extra                    : $extra,
             misc                     : $misc,
         );
+    }
+
+    /**
+     * A copy holding the values `$values` names by property, which only
+     * {@see \App\MediaInfo\MediaInfoDerivation} gives: the values it works out, the version of its
+     * rules, and MediaInfo's own values of the fields it changed.
+     *
+     * @param array<string, mixed> $values
+     */
+    public function withDerived(array $values): self
+    {
+        return clone($this, $values);
     }
 
     /**

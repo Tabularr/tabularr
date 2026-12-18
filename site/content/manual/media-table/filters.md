@@ -96,6 +96,10 @@ A rule on a numbered track, on *Last*, or on *Same* is about that track, so a fi
 
 A field whose values are *Yes* and *No*, such as *Forced* or *Default* on a track, takes `≠` as well as `=`. *Forced* `≠` *Yes* finds a track that says *No* and a track that doesn't say, where *Forced* `=` *No* finds only the first.
 
+### A value Tabularr is working out again
+
+After an update, Tabularr works out some values of every file again by newer rules, in the background, newest files first: a file's length, frame count, and overall bitrate, the video's bitrate, a track's start, length, and *Language Normalized*, and whether an audio track has ReplayGain. Until it has worked out a file's value, a rule on that value matches neither the file nor its opposite, so the file shows under neither. A line under the path bar says how many files wait, such as "Tabularr is working out the Overall Bit Rate of 1,250 files again, so the filter leaves them out, because the value may change." The table shows such a value faded, and sorts it after every other value.
+
 ### Capital letters and spaces
 
 `=` and `≠` compare the text exactly, so "Alpha" does not find "ALPHA". The spaces before and after the value you type are left out, and the spaces in the stored value count. *contains*, *starts with*, and *ends with* make no difference between a capital and a small letter from A to Z. An accented letter, or a letter of another alphabet, finds only itself in the case you typed, so "é" does not find "É". A [style](styles.md) reads a value the same way.

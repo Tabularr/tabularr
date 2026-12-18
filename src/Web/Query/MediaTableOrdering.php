@@ -22,6 +22,8 @@ final class MediaTableOrdering
         [$column, $ties, $nulls] = self::sortTerms($state);
         $tiebreak = self::tiebreakSql($ties);
         $direction = ($state->dir === 'asc' ? 'ASC' : 'DESC') . $nulls;
+        // A file whose value Tabularr is working out again sorts after every other file.
+        $column = $state->waitingSortSql === null ? $column : "{$state->waitingSortSql} ASC, {$column}";
 
         if ($state->view === 'flat') {
             return " ORDER BY {$column} {$direction}, {$tiebreak}";
@@ -124,6 +126,8 @@ final class MediaTableOrdering
         [$column, $ties, $nulls] = self::sortTerms($state);
         $tiebreak = self::tiebreakSql($ties);
         $direction = ($state->dir === 'asc' ? 'ASC' : 'DESC') . $nulls;
+        // A file whose value Tabularr is working out again sorts after every other file.
+        $column = $state->waitingSortSql === null ? $column : "{$state->waitingSortSql} ASC, {$column}";
 
         if ($state->view === 'flat') {
             return " ORDER BY {$column} {$direction}, {$tiebreak}";
@@ -158,6 +162,9 @@ final class MediaTableOrdering
             }
             $terms[] = ['group_label', 'ASC'];
         }
+        if ($state->waitingSortSql !== null) {
+            $terms[] = [$state->waitingSortSql, 'ASC'];
+        }
         $terms[] = [$column, ($state->dir === 'asc' ? 'ASC' : 'DESC') . $nulls];
 
         return array_map(static function (array $term): array {
@@ -178,7 +185,7 @@ final class MediaTableOrdering
      */
     public static function sortsByFileColumn(MediaQueryState $state): bool
     {
-        if (self::usesNaturalOrder($state) || self::isTaskResultSort($state->sort) || self::isMultiTrackSort($state->sort)) {
+        if (self::usesNaturalOrder($state) || self::isTaskResultSort($state->sort) || self::isMultiTrackSort($state->sort) || $state->waitingSortSql !== null) {
             return false;
         }
 
@@ -336,6 +343,24 @@ final class MediaTableOrdering
         }
 
         return $keys;
+    }
+
+    /**
+     * The column key a sort key sorts by, as `video.bit_rate`, or null for a sort key no column has.
+     */
+    public static function sortedColumnKey(string $sortKey): ?string
+    {
+        $normalizedSortKey = strtolower(trim($sortKey));
+        if (self::indexedSortKey($normalizedSortKey) === 'duration') {
+            return 'general.duration';
+        }
+        foreach (MediaColumnReferenceCatalog::columns() as $columnMeta) {
+            if (Cast::toString($columnMeta['sort_key'] ?? '') === $normalizedSortKey) {
+                return Cast::toString($columnMeta['key'] ?? '');
+            }
+        }
+
+        return null;
     }
 
     /**

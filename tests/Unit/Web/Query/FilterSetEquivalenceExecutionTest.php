@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
+use App\MediaInfo\MediaInfoDerivation;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\CalculatedRollupMaterializer;
 use App\Web\Query\FilterConditionBuilder;
@@ -634,6 +635,7 @@ final class FilterSetEquivalenceExecutionTest extends TestCase
         // tracks of files 2 and 5, which MediaInfo has not read, are unknown.
         $sql[] = "INSERT INTO mediainfo_general_tracks (media_file_id, encoded_library_name, extra_json, source_mtime, source_size)
                   VALUES (1, 'x264', '{\"a\":1}', 1, 100), (3, NULL, '{}', 1, 100), (4, NULL, NULL, 1, 100)";
+        $sql[] = 'UPDATE mediainfo_general_tracks SET derivation_version = ' . MediaInfoDerivation::VERSION;
         $sql[] = "INSERT INTO mediainfo_music_tags (media_file_id, album)
                   VALUES (1, 'Solaris OST'), (3, 'Other')";
         $sql[] = "INSERT INTO mediainfo_video_tracks (media_file_id, compression_mode, scan_type)
