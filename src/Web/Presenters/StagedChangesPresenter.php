@@ -360,11 +360,9 @@ final class StagedChangesPresenter
         $hdrAfter = array_map(static fn(StagedProbeTrack $track): ?string => $track->hdr, $after);
         $hdrChanged = !in_array(null, $hdrBefore, true) && !in_array(null, $hdrAfter, true) && $hdrBefore !== $hdrAfter;
 
-        $raw = fn(array $tracks): string => implode(', ', array_map(fn(StagedProbeTrack $track): string => $this->videoLabel($track, false, false), $tracks));
-        if ($raw($before) !== $raw($after)) {
-            $label = fn(array $tracks): string => implode(', ', array_map(fn(StagedProbeTrack $track): string => $this->videoLabel($track, $friendlyLabels, $hdrChanged), $tracks));
-            $from = $label($before);
-            $to = $label($after);
+        if ($this->videoLabels($before, false, false) !== $this->videoLabels($after, false, false)) {
+            $from = $this->videoLabels($before, $friendlyLabels, $hdrChanged);
+            $to = $this->videoLabels($after, $friendlyLabels, $hdrChanged);
 
             return self::line('Video', from: $from !== '' ? $from : 'None', to: $to !== '' ? $to : 'None');
         }
@@ -373,6 +371,16 @@ final class StagedChangesPresenter
         }
 
         return null;
+    }
+
+    /**
+     * The labels of video tracks, joined by commas.
+     *
+     * @param list<StagedProbeTrack> $tracks
+     */
+    private function videoLabels(array $tracks, bool $friendlyLabels, bool $withHdr): string
+    {
+        return implode(', ', array_map(fn(StagedProbeTrack $track): string => $this->videoLabel($track, $friendlyLabels, $withHdr), $tracks));
     }
 
     private function videoLabel(StagedProbeTrack $track, bool $friendlyLabels, bool $withHdr): string

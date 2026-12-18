@@ -126,7 +126,7 @@ Your software app may call the download potentially unsafe or from a third party
 
 ### Install on a server
 
-On a minimal Debian 13 with no desktop, the install above adds about 420 packages and downloads about 370 MB. The packages Tabularr recommends include WebKitGTK, which draws the Tabularr window, and WebKitGTK brings most of a desktop's libraries with it. A server that nobody sits at needs none of them, so install Tabularr and its media tools without the recommended packages, which comes to about 200 packages and about 210 MB. The command names `bzip2` too, because it unpacks the speech language model that Set Languages of Undetermined Audio Tracks can use:
+On a minimal Debian 13 with no desktop, the install above adds about 420 packages and downloads about 370 MB. The packages Tabularr recommends include WebKitGTK, which draws the Tabularr window, and WebKitGTK brings most of a desktop's libraries with it. A server that nobody sits at needs none of them, so install Tabularr and its media tools without the recommended packages, which comes to about 200 packages and about 210 MB. The command names `bzip2` too, because it unpacks the speech language model that *Set Languages of Undetermined Audio Tracks* can use:
 
 <!-- repository -->
 

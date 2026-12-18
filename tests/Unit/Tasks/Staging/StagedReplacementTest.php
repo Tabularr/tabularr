@@ -97,7 +97,16 @@ final class StagedReplacementTest extends TestCase
 
         $mediaFiles = self::createStub(MediaFileRepository::class);
         $mediaFiles->method('findLiveFilePathsByIds')->willReturnCallback(
-            static fn(array $ids): Result => Result::successWithArray(array_fill_keys(array_values(array_intersect($ids, $liveFileIds)), '/media/Film (2017)/Film (2017).mkv')),
+            static function (array $ids) use ($liveFileIds): Result {
+                $paths = [];
+                foreach ($ids as $id) {
+                    if (is_int($id) && in_array($id, $liveFileIds, true)) {
+                        $paths[$id] = '/media/Film (2017)/Film (2017).mkv';
+                    }
+                }
+
+                return Result::successWithArray($paths);
+            },
         );
 
         return new StagedReplacement($config, $stagedOutputs, self::createStub(StagedOutputDecisions::class), new ResultHandler(FileTransferFactory::silentLogger()), $mediaFiles);
