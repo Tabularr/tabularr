@@ -24,6 +24,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
+use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Services\LibrariesAndConnectionsStart;
 use App\Library\Services\LibrariesKeptAside;
 use App\MediaServer\MediaServerIdentityRefresh;
@@ -132,9 +133,58 @@ final class LibrariesAndConnectionsStartTest extends TestCase
     }
 
     /**
+     * With the Bulk Delete Guard turned off, an update takes out the library config.json left
+     * out, as the version before would have, and keeps nothing aside.
+     */
+    public function testAnUpdateWithTheGuardOffTakesOutTheLibraryConfigJsonLeftOut(): void
+    {
+        $this->writeConfig(4, $this->libraries(['Movies', 'Shows']), $this->connections());
+        $this->open(['library.bulk_delete_guard_percent' => 100]);
+        self::assertTrue($this->start()->run()->isSuccess());
+        $this->addFiles('Shows', 40);
+        $this->addFiles('Movies', 10);
+        $this->writeConfig(4, $this->libraries(['Movies']), $this->connections());
+
+        $started = $this->start()->run();
+
+        self::assertTrue($started->isSuccess(), $started->getMessage());
+        self::assertSame(['movies'], $this->liveLibraries());
+        self::assertSame(10, $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL'));
+        self::assertFileDoesNotExist($this->root . '/' . LibrariesAndConnectionsStart::KEPT_ASIDE_FILE);
+        self::assertArrayNotHasKey('libraries', $this->readJson($this->root . '/config.json'));
+    }
+
+    /**
+     * An update whose removal cannot be counted takes nothing out, because an unmeasured removal
+     * never reads as small enough, and leaves config.json with its blocks for the next start.
+     */
+    public function testAnUpdateWhoseRemovalCannotBeCountedTakesNothingOutAndTriesAgain(): void
+    {
+        $scope = self::createStub(MediaFileScopeRepository::class);
+        $scope->method('countLiveFilesUnderPaths')->willReturn(Result::databaseFailure('database is locked'));
+        $scope->method('countLiveFiles')->willReturn(Result::databaseFailure('database is locked'));
+        $this->writeConfig(4, $this->libraries(['Movies', 'Shows']), $this->connections());
+        $this->open(services: [MediaFileScopeRepository::class => $scope]);
+        self::assertTrue($this->start()->run()->isSuccess());
+        $this->addFiles('Shows', 40);
+        $this->writeConfig(4, $this->libraries(['Movies']), $this->connections());
+
+        self::assertTrue($this->start()->run()->isSuccess(), 'A start goes on, because the libraries the database holds still serve.');
+
+        self::assertNotNull($this->logger);
+        self::assertCount(1, array_filter($this->logger->messagesAt(LogLevel::Error), static fn(string $message): bool => str_contains($message, 'the next start tries again')));
+        self::assertSame(['movies', 'shows'], $this->liveLibraries());
+        self::assertSame(40, $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL'));
+        $config = $this->readJson($this->root . '/config.json');
+        self::assertSame(4, $config['schema_version'] ?? null);
+        self::assertSame(['movies'], array_column(is_array($config['libraries'] ?? null) ? $config['libraries'] : [], 'id'));
+    }
+
+    /**
      * The first start after an update brings back, turned off and with their data, the connections
-     * the version before stopped using without showing them, before it imports config.json, so
-     * Settings lists each and the copy holds it, and the Events page names them.
+     * the version before stopped using without showing them, after it imports config.json, so each
+     * takes a name no connection config.json brought holds, Settings lists each, the copy holds
+     * it, and the Events page names them.
      */
     public function testAnUpdateBringsBackTheConnectionsAnEarlierVersionHid(): void
     {
@@ -253,9 +303,16 @@ final class LibrariesAndConnectionsStartTest extends TestCase
         self::assertSame(4, $this->readJson($this->root . '/config.json')['schema_version'] ?? null, 'Its config.json is left as it was.');
     }
 
-    private function open(): void
+    /**
+     * @param array<string, mixed> $settings the settings the database holds, as a start reads them
+     * @param array<string, mixed> $services services that stand in for the application's own
+     */
+    private function open(array $settings = [], array $services = []): void
     {
         $config = new Config([], $this->root . '/config.json');
+        if ($settings !== []) {
+            $config->setDatabaseSettings($settings);
+        }
         $logger = new SpyLogger();
         $this->logger = $logger;
         $databasePath = $this->databaseFolder . '/tabularr.db';
@@ -303,6 +360,9 @@ final class LibrariesAndConnectionsStartTest extends TestCase
             BackgroundSupervisor::class       => $supervisor,
             MediaServerIdentityRefresh::class => self::createStub(MediaServerIdentityRefresh::class),
         ]);
+        if ($services !== []) {
+            $builder->addDefinitions($services);
+        }
         $this->container = $builder->build();
     }
 

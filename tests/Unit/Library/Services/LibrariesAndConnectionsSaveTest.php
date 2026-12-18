@@ -35,6 +35,7 @@ use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\LibraryPathDeletionCleaner;
 use App\Library\Exclusions\AppFolderPlaces;
+use App\Library\Files\DeleteReason;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\ScanOwedMergeRepository;
 use App\Library\Services\LibrariesAndConnectionsSave;
@@ -595,6 +596,44 @@ final class LibrariesAndConnectionsSaveTest extends TestCase
         self::assertSame(['films'], array_map(static fn(Library $library): string => $library->id, $this->savedLibraries[0]));
         self::assertFileExists($this->tempDir . '/' . LibrariesAndConnectionsCopy::FILE_NAME);
         self::assertSame('{"libraries":{},"connections":{}}', file_get_contents($this->configPath), 'config.json keeps no libraries.');
+    }
+
+    /**
+     * The files under a path a save took out of a library leave with the reason the History
+     * page shows for them, which tells a path taken out from a whole library deleted, and the
+     * files under a removed path that is still a library path elsewhere stay.
+     */
+    public function testRemovedPathsAreRoutedToTheCleanerWithTheCorrectReason(): void
+    {
+        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([
+            'removed_paths' => [
+                'library_path_deleted' => ['/media/movies/old', '/media/kept'],
+                'library_deleted' => ['/media/tv/gone'],
+            ],
+        ]));
+        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
+        $this->affinityInputs = [
+            Result::successWithArray([]),
+            Result::successWithArray([['library_id' => 3, 'path' => '/media/kept']]),
+        ];
+
+        $seen = [];
+        $this->deletionCleaner->expects(self::exactly(2))->method('softDeleteFilesForRemovedPath')
+            ->willReturnCallback(function (string $path, string $now, string $reason) use (&$seen): Result {
+                $seen[$path] = $reason;
+
+                return Result::success();
+            });
+
+        $result = $this->service()->saveLibraries([
+            'films' => ['name' => 'Films', 'paths' => []],
+        ], requirePathsExist: false);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([
+            '/media/movies/old' => DeleteReason::LIBRARY_PATH_DELETED,
+            '/media/tv/gone' => DeleteReason::LIBRARY_DELETED,
+        ], $seen);
     }
 
     // work folders: a save and a sync keep what config.json names
