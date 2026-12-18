@@ -231,6 +231,13 @@ final class BatchRunResultsTest extends TestCase
         self::assertCount(in_array($class, [RunResultsSidecarTask::class, RunResultsProvidingTask::class], true) ? 0 : 2, $subtitles, 'A run that carries sidecars lists no subtitle of a video, a task that provides its files lists its own, and another run lists both.');
     }
 
+    /** @return iterable<string, array{string}> How the run ends: Stop, or a worker that was killed, which the sweep of a dead worker ends as failed. */
+    public static function ends(): iterable
+    {
+        yield 'Stop' => ['canceled'];
+        yield 'a killed worker' => ['failed'];
+    }
+
     /**
      * A task that writes files reads the identity rows of each page's own files and never the
      * rows of its whole scope, so the read is as large as a page, and it gives the results the
