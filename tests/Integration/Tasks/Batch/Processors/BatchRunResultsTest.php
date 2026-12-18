@@ -36,10 +36,12 @@ use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
+use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Models\ReportUnit;
+use App\Tasks\Batch\Models\RunTitles;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Processors\BatchProcessorFactory;
@@ -47,6 +49,7 @@ use App\Tasks\Batch\Processors\GroupCompletionTracker;
 use App\Tasks\Batch\Processors\GroupCompletionTrackerFactory;
 use App\Tasks\Batch\Processors\NarrowsInBuffers;
 use App\Tasks\Batch\Processors\RunList;
+use App\Tasks\Batch\Processors\StartsRunFromTitles;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Contracts\Task;
@@ -183,7 +186,7 @@ final class BatchRunResultsTest extends TestCase
     /** @return iterable<string, array{class-string<RunResultsTask>, string, string}> */
     public static function steppedRuns(): iterable
     {
-        foreach ([RunResultsSidecarTask::class, RunResultsNarrowingTask::class, RunResultsOrderingTask::class] as $task) {
+        foreach ([RunResultsSidecarTask::class, RunResultsNarrowingTask::class, RunResultsOrderingTask::class, RunResultsStartTask::class] as $task) {
             foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON] as $mode) {
                 foreach (['every library on disk', 'folders around the library'] as $scope) {
                     yield substr(strrchr($task, '\\') ?: $task, 1) . ', ' . $mode . ', ' . $scope => [$task, $mode, $scope];
@@ -208,10 +211,16 @@ final class BatchRunResultsTest extends TestCase
         };
         $options += ['batch_mode' => $mode, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
 
+        $starts = in_array($class, [RunResultsNarrowingTask::class, RunResultsStartTask::class], true) ? 1 : 0;
         $whole = $this->runOnce($class, SearchMode::FILESYSTEM, $options, false);
-        self::assertSame($class === RunResultsNarrowingTask::class ? 1 : 0, RunResultsTask::$begun, 'The run with the whole list starts its narrowing once.');
+        self::assertSame($starts, RunResultsTask::$begun, 'The run with the whole list starts the task once.');
+        $seen = RunResultsStartTask::$seen;
         $byPage = $this->runOnce($class, SearchMode::FILESYSTEM, $options, true);
-        self::assertSame($class === RunResultsNarrowingTask::class ? 1 : 0, RunResultsTask::$begun, 'The run by pages starts its narrowing once.');
+        self::assertSame($starts, RunResultsTask::$begun, 'The run by pages starts the task once.');
+        sort($seen);
+        $seenByPage = RunResultsStartTask::$seen;
+        sort($seenByPage);
+        self::assertSame($seen, $seenByPage, 'The task saw every file of the run once at its start.');
 
         self::assertSame($whole, $byPage);
         $subtitles = array_filter($this->rows(), static fn(string $row): bool => str_contains($row, '.en.srt'));
@@ -355,6 +364,7 @@ final class BatchRunResultsTest extends TestCase
     {
         $this->clearJob();
         RunResultsTask::$begun = 0;
+        RunResultsStartTask::$seen = [];
         $this->service(RunOptions::class)->beginRun($options);
         $task = new $class($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), $searchMode);
         $tracker = new CountingTrackerFactory(
@@ -689,6 +699,28 @@ final class RunResultsNarrowingTask extends RunResultsTask implements NarrowsFou
         }
 
         return $notes;
+    }
+}
+
+/** Reads every file of the run at its start, title folder by title folder, and checks each title holds its files. */
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]
+final class RunResultsStartTask extends RunResultsTask implements RunStartProcessorInterface
+{
+    use StartsRunFromTitles;
+
+    /** @var list<string> Every file the run's start read. */
+    public static array $seen = [];
+
+    public function beforeRunOfTitles(RunTitles $titles, ?\Closure $report = null): void
+    {
+        self::$begun++;
+        foreach ($titles->titles() as $title) {
+            $files = $titles->filesOf([$title->titlePath]);
+            if (count($files) !== $title->files || ($files[0] ?? '') !== $title->firstFile) {
+                self::$seen[] = 'The title ' . $title->titlePath . ' does not hold its own files.';
+            }
+            array_push(self::$seen, ...$files);
+        }
     }
 }
 

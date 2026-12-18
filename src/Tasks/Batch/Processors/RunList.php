@@ -15,6 +15,8 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\RowCast;
+use App\Tasks\Batch\Models\RunTitle;
+use App\Tasks\Batch\Models\RunTitles;
 
 /**
  * The working table of a batch run that works a page of titles at a time: the files the run found,
@@ -30,14 +32,15 @@ use App\Core\Utils\RowCast;
  *   run sorts its list in.
  * - `temp.run_list` holds each listed file at its place in that order with its title folder.
  * - `temp.run_titles` holds each title folder's count of files, which a title's completion waits
- *   for, and `temp.run_batches` the first place and the count of each title folder or each season
+ *   for, with its first file and that file's place, which a task's `beforeRun()` reads the run's
+ *   titles by, and `temp.run_batches` the first place and the count of each title folder or each season
  *   or title row, which orders the batches of a run that works a title, a season, or a unit at a
  *   time as {@see BatchFileDiscoverer::buildBatches()} and the report units order them: by the
  *   place of each one's first file.
  * - `temp.run_unit_of`, `temp.run_units`, and `temp.run_ids` hold each file's season or title row,
  *   each such row's key, name, and batch, and each file's library ID, as the run learns them.
  */
-class RunList
+class RunList implements RunTitles
 {
     /** Rows one INSERT writes, the size that kept the prototype's listing no slower than develop's. */
     private const int ROWS_PER_INSERT = 500;
@@ -62,6 +65,9 @@ class RunList
     /** Whether {@see orderBy()} ordered the batches by season or title row rather than by title folder. */
     private bool $orderedByUnit = false;
 
+    /** @var Result<mixed>|null The first read of {@see titles()} or {@see filesOf()} the table did not answer. */
+    private ?Result $titlesFailure = null;
+
     public function __construct(
         MainDatabase $mainDatabase,
         SqliteRunnerFactory $runnerFactory,
@@ -79,6 +85,7 @@ class RunList
      */
     public function open(): Result
     {
+        $this->titlesFailure = null;
         $this->found = [];
         $this->listed = [];
         $this->count = 0;
@@ -363,8 +370,9 @@ class RunList
         return $this->each([
             'DROP TABLE IF EXISTS temp.run_found',
             'CREATE INDEX temp.run_list_title ON run_list (title, seq)',
-            'CREATE TEMP TABLE run_titles (title TEXT PRIMARY KEY, files INTEGER NOT NULL) WITHOUT ROWID',
-            'INSERT INTO temp.run_titles (title, files) SELECT title, count(*) FROM temp.run_list GROUP BY title',
+            'CREATE TEMP TABLE run_titles (title TEXT PRIMARY KEY, files INTEGER NOT NULL, first INTEGER NOT NULL, first_path TEXT NOT NULL) WITHOUT ROWID',
+            'INSERT INTO temp.run_titles (title, files, first, first_path) SELECT title, count(*), min(seq), path FROM temp.run_list GROUP BY title',
+            'CREATE UNIQUE INDEX temp.run_titles_first ON run_titles (first)',
         ], 'seal');
     }
 
@@ -419,6 +427,109 @@ class RunList
         }
 
         return Result::successWithArray($totals, 'Title totals read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The run's title folders, read a page of titles at a time. A read the table does not answer
+     * ends them there, and {@see titlesFailure()} keeps it.
+     */
+    #[\Override]
+    public function titles(): iterable
+    {
+        $after = 0;
+        while (true) {
+            $page = $this->titlesAfter($after);
+            if ($page->isFailure()) {
+                $this->titlesFailure ??= $page;
+
+                return;
+            }
+            if ($page->getValue() === []) {
+                return;
+            }
+            foreach ($page->getValue() as $title) {
+                $after = $title['first'];
+                yield new RunTitle($title['title'], $title['first_path'], $title['files']);
+            }
+        }
+    }
+
+    #[\Override]
+    public function filesOf(array $titlePaths): array
+    {
+        $read = $this->pathsOfTitles($titlePaths);
+        if ($read->isFailure()) {
+            $this->titlesFailure ??= $read;
+
+            return [];
+        }
+
+        return $read->getValue();
+    }
+
+    /** @return Result<mixed>|null The first read of the run's titles the table did not answer, or null. */
+    public function titlesFailure(): ?Result
+    {
+        return $this->titlesFailure;
+    }
+
+    /**
+     * The title folders whose first file comes after list place `$afterFirst`, a page of them, in
+     * the order of each one's first file, each with that file and its count of files.
+     *
+     * @return Result<list<array{title: string, first: int, first_path: string, files: int}>>
+     */
+    public function titlesAfter(int $afterFirst): Result
+    {
+        $read = $this->runner->fetchAll(
+            'SELECT title, first, first_path, files FROM temp.run_titles WHERE first > :after ORDER BY first LIMIT :limit',
+            [':after' => [$afterFirst, SQLITE3_INTEGER], ':limit' => [self::BATCHES_PER_READ, SQLITE3_INTEGER]],
+            'RunList titlesAfter',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $titles = [];
+        foreach ($read->getValue() as $row) {
+            $titles[] = [
+                'title'      => RowCast::string($row['title'] ?? ''),
+                'first'      => RowCast::int($row['first'] ?? 0),
+                'first_path' => RowCast::string($row['first_path'] ?? ''),
+                'files'      => RowCast::int($row['files'] ?? 0),
+            ];
+        }
+
+        return Result::successWithArray($titles, 'Titles read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The listed files of these title folders, in the list's order.
+     *
+     * @param list<string> $titles
+     * @return Result<list<string>>
+     */
+    public function pathsOfTitles(array $titles): Result
+    {
+        $paths = [];
+        foreach (array_chunk(array_values(array_unique($titles)), self::ROWS_PER_INSERT) as $chunk) {
+            $in = self::list($chunk);
+            $read = $this->runner->fetchAll(
+                'SELECT seq, path FROM temp.run_list WHERE title IN (' . $in->sql . ')',
+                $in->bindings,
+                'RunList pathsOfTitles',
+                LogCategory::forClass(self::class),
+            );
+            if ($read->isFailure()) {
+                return $read;
+            }
+            foreach ($read->getValue() as $row) {
+                $paths[RowCast::int($row['seq'] ?? 0)] = RowCast::string($row['path'] ?? '');
+            }
+        }
+        ksort($paths);
+
+        return Result::successWithArray(array_values($paths), 'Paths of titles read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

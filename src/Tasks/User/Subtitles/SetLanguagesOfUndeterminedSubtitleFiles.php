@@ -30,8 +30,10 @@ use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
+use App\Tasks\Batch\Models\RunTitles;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\StartsRunFromTitles;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
@@ -90,6 +92,8 @@ use App\Tasks\Execution\TaskRunOptions;
 )]
 class SetLanguagesOfUndeterminedSubtitleFiles extends AbstractBatchProcessor implements RunStartProcessorInterface, RunCompletionProcessorInterface
 {
+    use StartsRunFromTitles;
+
     /** @var list<string> The text subtitle formats the language reader takes. A picture format such as sup has no text. */
     public const array DEFAULT_INCLUDE_EXTS = ['srt', 'ass', 'ssa', 'vtt'];
 
@@ -138,7 +142,7 @@ class SetLanguagesOfUndeterminedSubtitleFiles extends AbstractBatchProcessor imp
     }
 
     #[\Override]
-    public function beforeRun(array $files, ?\Closure $report = null): void
+    public function beforeRunOfTitles(RunTitles $titles, ?\Closure $report = null): void
     {
         $this->renamed = [];
     }

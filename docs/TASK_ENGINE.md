@@ -199,9 +199,8 @@ closing sentence under its name.
 
 A batch run whose task takes the files the search finds works a page of whole titles at a time and
 holds no list of the whole run, so its memory does not grow with its scope.
-`BatchProcessor::runsByPage()` decides it: the processor provides none of its own files, finds no
-sources that moved, and has no `beforeRun()`, and the run's batches hold one file, a title, or a
-season. Every other run, and every run in batches of a folder or of every file, holds its whole list
+`BatchProcessor::runsByPage()` decides it: the processor provides none of its own files and finds
+no sources that moved, and the run's batches hold one file, a title, or a season. Every other run, and every run in batches of a folder or of every file, holds its whole list
 as before.
 
 Such a run keeps its files in `RunList`, temporary tables on the worker's own connection, which
@@ -224,6 +223,14 @@ order, rows, counts, and requests to other apps as a run with the whole list, wh
   file is listed, through `RunList::reorder()`, a title folder or the folder that holds files that
   are titles of their own, such as a library's own folder, so the run holds that folder's files at
   most.
+- The run's start. A task that looks at the whole run before its first file, through
+  `RunStartProcessorInterface`, is given the run's title folders by `beforeRunOfTitles()`,
+  `RunList` over its `temp.run_titles`, each with its first file and its
+  count, in the order of its first file, and reads one title's files at a time. A run with the whole
+  list calls `beforeRun()` with it, which `StartsRunFromTitles` hands to the same method grouped by
+  title folder. Rename Title Folders from Template and Rename Title Folders to Match Media Manager
+  keep each title's new path for the clash check, and Rename Files to Episode Order plans each
+  series with the files of every title folder that holds one of its files.
 - The listing. The run numbers its files in that order with each one's title folder, names the
   season or title row of each a page of whole titles at a time, and writes the Task Monitor's list
   a few thousand files at a time. A row's place is the place of its first file, and rows that

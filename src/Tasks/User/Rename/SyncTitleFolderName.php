@@ -36,7 +36,9 @@ use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
+use App\Tasks\Batch\Models\RunTitles;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\StartsRunFromTitles;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -95,6 +97,7 @@ use App\Tasks\User\Manage\MovedAlong;
 )]
 class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProcessorInterface
 {
+    use StartsRunFromTitles;
     use LeavesFilesInNoTitleFolder;
 
     public const string OPTION_RENAME_KEPT = 'rename_kept';
@@ -181,7 +184,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
      * whose folder keeps its name takes no part.
      */
     #[\Override]
-    public function beforeRun(array $files, ?\Closure $report = null): void
+    public function beforeRunOfTitles(RunTitles $titles, ?\Closure $report = null): void
     {
         $this->sharedNames = SharedFolderNames::none();
         $this->suggestions = [];
@@ -191,10 +194,9 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             return;
         }
         $titlePaths = [];
-        foreach ($files as $file) {
-            $titlePath = $this->titlePathResolver->getTitlePath($file);
-            if ($titlePath !== '') {
-                $titlePaths[PathNormalizer::onDiskKey($titlePath)] = $titlePath;
+        foreach ($titles->titles() as $title) {
+            if ($title->titlePath !== '') {
+                $titlePaths[PathNormalizer::onDiskKey($title->titlePath)] = $title->titlePath;
             }
         }
         $this->logger->info('Reading the folder names that Sonarr and Radarr suggest for ' . CountFormatter::withNoun(count($titlePaths), 'title folder', 'title folders') . ' before the first one is renamed.', LogCategory::forClass(self::class));
@@ -221,6 +223,12 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             }
         }
         $this->sharedNames = SharedFolderNames::among($newPaths);
+    }
+
+    /** The title folder the run's start reads a file under, for {@see StartsRunFromTitles}. */
+    protected function runStartTitleOf(string $file): string
+    {
+        return $this->titlePathResolver->getTitlePath($file);
     }
 
     #[\Override]

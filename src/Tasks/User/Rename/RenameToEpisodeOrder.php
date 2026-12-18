@@ -42,7 +42,9 @@ use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\RunTitles;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\StartsRunFromTitles;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -151,6 +153,7 @@ use App\Tasks\User\Manage\MovedAlong;
 )]
 class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSidecarsInterface, RunStartProcessorInterface, RunCompletionProcessorInterface, ClosingNoteInterface
 {
+    use StartsRunFromTitles;
     use SkipsSearchMatchedTitles;
 
     public const string ORDER = 'episode_order';
@@ -310,9 +313,12 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
 
     /**
      * Plans every series before the first is renamed, so one save of watch history holds them all.
+     * Each series is planned with the run's files of every title folder that holds a file of it, so
+     * a series whose files lie in two folders, as for a moment while a title folder's move merges,
+     * is planned with all of them.
      */
     #[\Override]
-    public function beforeRun(array $files, ?\Closure $report = null): void
+    public function beforeRunOfTitles(RunTitles $titles, ?\Closure $report = null): void
     {
         $this->run = null;
         $this->held = [];
@@ -323,15 +329,20 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         if ($this->runOptions->isDryRun()) {
             return;
         }
-        $titles = $this->repository->titleIdsOf($files)->log($this->resultHandler, __METHOD__);
-        if ($titles->isFailure()) {
-            $this->notReady = ReaderMessage::of($titles);
-            return;
+        $foldersOf = [];
+        foreach ($titles->titles() as $title) {
+            $ids = $this->repository->titleIdsOf($titles->filesOf([$title->titlePath]))->log($this->resultHandler, __METHOD__);
+            if ($ids->isFailure()) {
+                $this->notReady = ReaderMessage::of($ids);
+                return;
+            }
+            foreach ($ids->getValue() as $titleId) {
+                $foldersOf[$titleId][] = $title->titlePath;
+            }
         }
-        $held = array_fill_keys($files, true);
         $titlePaths = [];
-        foreach ($titles->getValue() as $titleId) {
-            $plan = $this->planOf($titleId, $held);
+        foreach ($foldersOf as $titleId => $folders) {
+            $plan = $this->planOf($titleId, array_fill_keys($titles->filesOf($folders), true));
             if ($plan !== null && $plan->moves !== []) {
                 $titlePaths[] = $plan->titlePath;
             }
