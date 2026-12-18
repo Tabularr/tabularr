@@ -271,6 +271,37 @@ final class BatchRunResultsTest extends TestCase
         self::assertSame('Shows/Gone (2000)/Moved.mkv', strstr($byPage['rows'][7] ?? '', ' | ', true), 'The moved file is listed after the files the run found and before the gone file.');
     }
 
+    /** @return iterable<string, array{class-string<RunResultsTask>}> */
+    public static function sharedNames(): iterable
+    {
+        yield 'by title' => [RunResultsTitleTask::class];
+        yield 'by season' => [RunResultsSeasonTask::class];
+    }
+
+    /**
+     * Rows that share a name with a row in another folder are named apart by their place, more
+     * names than a page holds, the same by pages as with the whole list.
+     *
+     * @param class-string<RunResultsTask> $class
+     */
+    #[DataProvider('sharedNames')]
+    public function testRowsThatShareANameAreNamedApartAPageOfNamesAtATime(string $class): void
+    {
+        foreach (self::SHOWS as $file) {
+            $this->write($this->root . '/Copies/' . $file);
+        }
+        $options = ['directories' => [$this->shows, $this->root . '/Copies'], 'batch_mode' => BatchMode::TITLE, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+
+        $whole = $this->runOnce($class, SearchMode::FILESYSTEM, $options, false);
+        $byPage = $this->runOnce($class, SearchMode::FILESYSTEM, $options, true);
+
+        self::assertSame($whole, $byPage);
+        $units = $byPage['units'];
+        self::assertIsArray($units);
+        $named = array_filter($units, static fn(mixed $unit): bool => is_string($unit) && str_contains($unit, 'Copies'));
+        self::assertGreaterThan(3, count($named), 'More names are shared than a page of three holds.');
+    }
+
     /** @return iterable<string, array{string}> How the run ends: Stop, or a worker that was killed, which the sweep of a dead worker ends as failed. */
     public static function ends(): iterable
     {

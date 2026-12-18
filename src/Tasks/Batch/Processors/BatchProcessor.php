@@ -760,18 +760,27 @@ class BatchProcessor
             return null;
         }
         $units->place($jobId, $misplaced->getValue());
-        $shared = $list->sharedUnits();
-        if ($shared->isFailure()) {
-            $this->listNotWritten(ReaderMessage::of($shared));
+        // The rows that share a name are named apart a page of names at a time, and the new names
+        // are kept aside until the last page, so a new name never meets a page still to be read.
+        $after = null;
+        do {
+            $shared = $list->sharedUnits($after);
+            $named = $shared->isFailure() ? $shared : $list->relabel($units->nameApart($jobId, $count, $shared->getValue()['units']));
+            if ($named->isFailure()) {
+                $this->listNotWritten(ReaderMessage::of($named));
+
+                return null;
+            }
+            $after = $shared->getValue()['last'];
+        } while ($after !== null);
+        $applied = $list->applyLabels();
+        if ($applied->isFailure()) {
+            $this->listNotWritten(ReaderMessage::of($applied));
 
             return null;
         }
-        $labels = $units->nameShared($jobId, $unit, $count, $shared->getValue());
-        $named = $list->relabel($labels);
-        if ($named->isFailure()) {
-            $this->listNotWritten(ReaderMessage::of($named));
-
-            return null;
+        if ($jobId > 0 && $count > 0) {
+            $units->stamp($jobId, $unit, $count);
         }
 
         return $count;
