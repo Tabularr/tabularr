@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Naming;
 
+use App\Core\Database\Migration\Steps\V348GeneratedNamesAndOptionVersions;
+
 /**
  * A name Tabularr built from a task's label: the text before the label and the text after it,
  * with what made it. The label itself is not stored, so a renamed task gives its new label to
@@ -33,6 +35,20 @@ final readonly class GeneratedName
     public function draw(string $label): string
     {
         return $this->prefix . $label . $this->suffix;
+    }
+
+    /**
+     * The labels a task had, the current one first: `$current`, the label it had at schema 348, and
+     * each label it had at a released version or before an earlier rename step. A settings file
+     * from an earlier version holds names Tabularr made under any of them.
+     *
+     * @return list<string>
+     */
+    public static function labelsOf(string $taskKey, string $current): array
+    {
+        $labels = [$current, V348GeneratedNamesAndOptionVersions::LABELS[$taskKey] ?? '', ...V348GeneratedNamesAndOptionVersions::EARLIER_LABELS[$taskKey] ?? []];
+
+        return array_values(array_unique(array_filter($labels, static fn(string $label): bool => $label !== '')));
     }
 
     /** The name of a preset saved with no name at `$time`, a Unix time. */

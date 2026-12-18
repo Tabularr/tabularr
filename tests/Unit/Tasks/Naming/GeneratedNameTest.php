@@ -81,6 +81,17 @@ final class GeneratedNameTest extends TestCase
         self::assertSame('Default - New Name', $generated?->draw('New Name'));
     }
 
+    public function testATaskLabelListLeadsWithTheCurrentOneAndHoldsItsEarlierOnes(): void
+    {
+        self::assertSame(['Rename Files to Episode Order', 'Rename to Episode Order'], GeneratedName::labelsOf('3b3ffe32', 'Rename Files to Episode Order'));
+        self::assertSame(['A Later Name', 'Rename Files to Episode Order', 'Rename to Episode Order'], GeneratedName::labelsOf('3b3ffe32', 'A Later Name'));
+        self::assertSame(['Only Name'], GeneratedName::labelsOf('ffff0000', 'Only Name'));
+        self::assertSame(
+            'Preset - Rename Files to Episode Order - 20261201-080000',
+            GeneratedName::ofPreset('Preset - Rename to Episode Order - 20261201-080000', GeneratedName::labelsOf('3b3ffe32', 'Rename Files to Episode Order'))?->draw('Rename Files to Episode Order'),
+        );
+    }
+
     public function testStoredColumnsGiveTheNameBack(): void
     {
         $stored = GeneratedName::fromStored('preset', 'Preset - ', ' - 20261217-000000');

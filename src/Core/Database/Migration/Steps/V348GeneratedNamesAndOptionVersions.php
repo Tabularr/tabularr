@@ -25,13 +25,13 @@ use App\Core\Utils\RowCast;
  * The step marks the names that are still the app's: a preset named `Default - <label>`,
  * `Schedule - <label> - <stamp>`, or `Preset - <label> - <stamp>`, a seeded system schedule named
  * after its task, and a trigger named `<source>: <label>`, numbered from 2, where `<label>` is the
- * task's label at this version and `<source>` a name the trigger wizard gives the trigger's
- * source. Every other name is one a person gave, keeps no kind, and is never changed.
+ * task's label at this version or one it had at a released version or before an earlier rename
+ * step, and `<source>` a name the trigger wizard gives the trigger's source. Every other name is one a person gave, keeps no kind, and is never changed.
  * {@see \App\Tasks\Naming\GeneratedNameSync} writes the drawn names from then on.
  *
  * `task_presets`, `schedules`, `triggers`, `jobs`, and `job_preset_snapshots` gain
  * `options_version`, 0 for every row here, which is the options as this version reads them.
- * {@see \App\Tasks\Options\SavedTaskOptions} reads a row through the defaults that changed after
+ * {@see \App\Tasks\Execution\SavedTaskOptions} reads a row through the defaults that changed after
  * its version.
  *
  * The labels and source names are copied from this version, because a step's behavior never
@@ -219,6 +219,61 @@ final class V348GeneratedNamesAndOptionVersions implements MigrationStep
         'fb40e011' => 'Find Abnormal Episode Bitrate',
     ];
 
+    /**
+     * The labels each task had before this version that a released version or an earlier rename
+     * step named it by, by key, so a name Tabularr made under an earlier label is marked too and
+     * takes the label the task has now.
+     */
+    public const array EARLIER_LABELS = [
+        '007417ad' => ['Rename Subtitles'],
+        '0714303e' => ['Repair Unreadable Containers'],
+        '07c478db' => ['Find Trash Folders', 'Record Trash Volumes'],
+        '09d9afa7' => ['Export as CSV', 'Export Table as CSV'],
+        '0dd0c39e' => ['Split Multi-Episode File'],
+        '17fdcb5c' => ['Sync Emby Metadata'],
+        '180674e4' => ['Shorten Long Filenames', 'Shorten Filenames'],
+        '1d5e6e3f' => ['Update Media Manager File Languages'],
+        '20c92dd9' => ['Lock Titles and Summaries in Plex', 'Lock Metadata in Plex', 'Lock Episode Titles and Summaries in Plex'],
+        '247a092a' => ['Clean Track Titles'],
+        '397a792f' => ['Restore File'],
+        '3b3ffe32' => ['Rename to Episode Order'],
+        '3bb18fdb' => ['Remove Non-English Audio'],
+        '3fc27da9' => ['Add to Media Manager'],
+        '44b898bb' => ['Fix Incompatible AAC'],
+        '4f522198' => ['Convert VTT to SRT'],
+        '506e6fc9' => ['Sync Jellyfin Metadata'],
+        '5184af5c' => ['Add Locking Tags'],
+        '5ae46524' => ['Convert ASS to SRT'],
+        '5cf91dee' => ['Remove Non-English Subtitles'],
+        '5eb1adbc' => ['Fix ASS Subtitle Playback'],
+        '6f3d725e' => ['Put Watch History Back'],
+        '748b6b6d' => ['System Maintenance'],
+        '79c42c09' => ['Sync Title Folder Name'],
+        '79e7bc1a' => ['Set Episode Order in Plex', 'Set Episode Order'],
+        '82ba9f5d' => ['Measure Directory Sizes'],
+        '82dce7a0' => ['Clean Up After Upgrades', 'Upgrade Replacement Cleanup'],
+        '8e1ef84d' => ['Restore Completion'],
+        '8f33f57a' => ['Sync Recent Changes'],
+        '92a9f0b3' => ['Get Latest from TheTVDB'],
+        'a3596770' => ['Sync MediaInfo'],
+        'a5f62764' => ['Convert Subtitles'],
+        'a7825133' => ['Create Support Export'],
+        'aa11a5b7' => ['File Cleanup'],
+        'aaae34bd' => ['Media Server Follow-Up Reads'],
+        'b3fc5052' => ['Sync Embedded Subtitles'],
+        'b5c1ca5e' => ['Rename Temporary Episode Names'],
+        'bb911f39' => ['Export Artwork'],
+        'bc92b037' => ['Trim Subtitles to Video Duration'],
+        'cdcdeb71' => ['Title Folder Report'],
+        'd40f1014' => ['Strip Special Characters'],
+        'dd26fdf5' => ['Refresh Metadata Providers'],
+        'e2c0a608' => ['Sync Plex Metadata'],
+        'e4fe9391' => ['Sync Subtitle Files'],
+        'ea85805a' => ['Rebuild Canonical Metadata'],
+        'f40cb90c' => ['List Library Files'],
+        'f716a4f8' => ['Unlock Titles and Summaries in Plex', 'Unlock Metadata in Plex', 'Unlock Episode Titles and Summaries in Plex'],
+    ];
+
     /** The names the trigger wizard gave each source at this version, by source. */
     public const array SOURCE_LABELS = [
         'bazarr' => ['Bazarr'],
@@ -314,20 +369,27 @@ final class V348GeneratedNamesAndOptionVersions implements MigrationStep
      */
     public static function generated(string $table, array $row): ?array
     {
-        $label = self::LABELS[RowCast::string($row['task_key'] ?? null)] ?? '';
+        $key = RowCast::string($row['task_key'] ?? null);
+        $label = self::LABELS[$key] ?? '';
         if ($label === '') {
             return null;
         }
-        $quoted = preg_quote($label, '/');
+        foreach ([$label, ...self::EARLIER_LABELS[$key] ?? []] as $named) {
+            $quoted = preg_quote($named, '/');
+            $generated = match ($table) {
+                'task_presets' => self::presetName(RowCast::string($row['preset_name'] ?? null), $named, $quoted),
+                'schedules'    => RowCast::string($row['kind'] ?? null) === 'system'
+                    && !str_starts_with(RowCast::string($row['system_key'] ?? null), self::TAG_SYNC_KEY_PREFIX)
+                    && RowCast::string($row['schedule_name'] ?? null) === $named ? ['task', '', ''] : null,
+                'triggers'     => self::triggerName(RowCast::string($row['name'] ?? null), RowCast::string($row['source'] ?? null), $quoted),
+                default        => null,
+            };
+            if ($generated !== null) {
+                return $generated;
+            }
+        }
 
-        return match ($table) {
-            'task_presets' => self::presetName(RowCast::string($row['preset_name'] ?? null), $label, $quoted),
-            'schedules'    => RowCast::string($row['kind'] ?? null) === 'system'
-                && !str_starts_with(RowCast::string($row['system_key'] ?? null), self::TAG_SYNC_KEY_PREFIX)
-                && RowCast::string($row['schedule_name'] ?? null) === $label ? ['task', '', ''] : null,
-            'triggers'     => self::triggerName(RowCast::string($row['name'] ?? null), RowCast::string($row['source'] ?? null), $quoted),
-            default        => null,
-        };
+        return null;
     }
 
     /** @return array{0: string, 1: string, 2: string}|null */

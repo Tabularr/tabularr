@@ -81,6 +81,37 @@ final class V348GeneratedNamesAndOptionVersionsTest extends LibraryMutationDatab
         );
     }
 
+    /**
+     * A name Tabularr made under a label the task had in a released version, such as Rename to
+     * Episode Order in 0.1.0, is marked too, so it takes the label the task has now.
+     */
+    public function testANameMadeUnderAnEarlierLabelIsMarked(): void
+    {
+        $this->exec("INSERT INTO task_presets (id, preset_name, task_key, uid) VALUES
+            (1, 'Preset - Rename to Episode Order - 20261201-080000', '3b3ffe32', 'a'),
+            (2, 'Default - Split Multi-Episode File', '" . self::SPLIT . "', 'b'),
+            (3, 'Preset - Rename to Episode Order - 20261201-080000', '" . self::SPLIT . "', 'c')");
+        $this->exec("INSERT INTO triggers (id, uid, name, source, task_key) VALUES
+            (1, 'u1', 'Sonarr: Set Episode Order in Plex 2', 'sonarr', '79e7bc1a')");
+
+        $this->applyTwice();
+
+        self::assertSame(
+            ['1 preset|Preset - | - 20261201-080000', '2 default|Default - |', '3 ||'],
+            $this->column("SELECT id || ' ' || COALESCE(name_kind, '') || '|' || name_prefix || '|' || name_suffix AS held FROM task_presets ORDER BY id"),
+            'An earlier label of another task is a name a person gave.',
+        );
+        self::assertSame(['trigger|Sonarr: | 2'], $this->column("SELECT name_kind || '|' || name_prefix || '|' || name_suffix AS held FROM triggers"));
+    }
+
+    public function testNoEarlierLabelIsATaskLabelNow(): void
+    {
+        foreach (V348GeneratedNamesAndOptionVersions::EARLIER_LABELS as $key => $labels) {
+            self::assertArrayHasKey($key, V348GeneratedNamesAndOptionVersions::LABELS);
+            self::assertNotContains(V348GeneratedNamesAndOptionVersions::LABELS[$key], $labels);
+        }
+    }
+
     public function testEverySavedSetOfOptionsReadsAsTheFirstVersion(): void
     {
         $this->applyTwice();

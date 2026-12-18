@@ -3318,9 +3318,12 @@ class SettingsBundleService
             $source = trim(Cast::toString($row['source'] ?? ''));
             $taskKey = trim(Cast::toString($row['task_key'] ?? ''));
             $connectionKey = trim(Cast::toString($row['connection'] ?? ''));
-            // A name Tabularr made for the trigger in the file reads with the task's name here.
+            // A name Tabularr made for the trigger in the file, under the task's name then, reads
+            // with the task's name here.
             $label = $this->taskRegistry->get($taskKey)?->getLabel() ?? '';
-            $generated = array_key_exists('name_kind', $row) ? GeneratedName::fromStored($row['name_kind'], $row['name_prefix'] ?? '', $row['name_suffix'] ?? '') : null;
+            $generated = array_key_exists('name_kind', $row)
+                ? GeneratedName::fromStored($row['name_kind'], $row['name_prefix'] ?? '', $row['name_suffix'] ?? '')
+                : ($label === '' ? null : GeneratedName::ofTrigger($name, Trigger::offeredSourceLabels($source), GeneratedName::labelsOf($taskKey, $label)));
             if ($generated !== null && $label !== '') {
                 $name = $generated->draw($label);
             }

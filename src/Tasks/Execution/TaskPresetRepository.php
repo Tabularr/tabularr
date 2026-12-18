@@ -532,7 +532,7 @@ class TaskPresetRepository
         $definition = $this->taskRegistry->get($taskKey);
         $generated = array_key_exists('name_kind', $preset)
             ? GeneratedName::fromStored($preset['name_kind'], $preset['name_prefix'] ?? '', $preset['name_suffix'] ?? '')
-            : GeneratedName::ofPreset($presetName, $definition === null ? [] : [$definition->getLabel()]);
+            : GeneratedName::ofPreset($presetName, $definition === null ? [] : GeneratedName::labelsOf($taskKey, $definition->getLabel()));
         // A name Tabularr made in the file reads with the task's name here, so it finds the
         // preset here that holds the same name.
         if ($generated !== null && $definition !== null) {
