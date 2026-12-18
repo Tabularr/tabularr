@@ -1138,6 +1138,13 @@ All notable changes to this project are documented here. The format follows
   Title Folders from Template, Rename Title Folders to Match Media Manager, and Rename Files to
   Episode Order now keep the run's list in a temporary file and read one title's files at a time
   before the first file, with the same results.
+- **Tasks — Every batch mode but all keeps a few thousand files at a time.**
+  A run in batches of a folder no longer holds the run's whole list of files. Accept Staged
+  Output, Move Files, and Shorten Long Paths for Windows keep their whole list as before, because
+  they took longer a few thousand files at a time. Repair Files Missing Audio or Video now
+  works one title at a time by default, so its task log names each title it works on. A run whose
+  batch mode is `all`, which `--batch-mode all` on the command line or an API call sets, still
+  holds every file at once, because it works them as one batch.
 - **Tasks — The tasks that make their own list of files work a few thousand files at a time.**
   Rename Files, Upload Files, Upload Subtitles, and Remove Empty Title Folders now keep the run's
   list in a temporary file once the task made it, with the same files in the same order. List

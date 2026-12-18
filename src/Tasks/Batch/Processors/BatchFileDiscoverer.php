@@ -590,39 +590,56 @@ class BatchFileDiscoverer
      */
     private function groupPathsByDirectory(array $paths): array
     {
-        // Spelled once rather than once per file: this loop is O(files x directories) and
-        // the walk hands over tens of thousands of paths.
-        $configuredDirectories = [];
-        foreach ($this->runOptions->getDirectories() as $directory) {
-            $normalized = PathNormalizer::normalize($directory);
-            if ($normalized !== '') {
-                $configuredDirectories[] = $normalized;
-            }
-        }
-
+        $folders = $this->namedFolders();
         $grouped = [];
         foreach ($paths as $path) {
-            $matchedDirectory = null;
-            foreach ($configuredDirectories as $directory) {
-                // Whether a directory owns a file is a filesystem-identity question rather
-                // than a byte-wise one, and this is the test
-                // {@see \App\Config\LibraryPathMatcher} uses to decide library ownership.
-                // It covers the file being the directory itself.
-                if (!PathNormalizer::isAncestorOrEqualOnDisk($directory, $path)) {
-                    continue;
-                }
-                // Nested configured directories: the deepest one owns the file, so a run
-                // scoped to both a library and a folder inside it batches by the folder.
-                if ($matchedDirectory === null || strlen($directory) > strlen($matchedDirectory)) {
-                    $matchedDirectory = $directory;
-                }
-            }
-
-            $key = $matchedDirectory ?? dirname($path);
-            $grouped[$key][] = $path;
+            $grouped[self::folderBatchOf($folders, $path)][] = $path;
         }
 
         return $grouped;
+    }
+
+    /**
+     * The run's named folders, each spelled once, for {@see folderBatchOf()}. They are spelled once
+     * rather than once per file, because finding a file's folder compares it with each of them and
+     * the walk hands over tens of thousands of paths.
+     *
+     * @return list<string>
+     */
+    public function namedFolders(): array
+    {
+        $folders = [];
+        foreach ($this->runOptions->getDirectories() as $directory) {
+            $normalized = PathNormalizer::normalize($directory);
+            if ($normalized !== '') {
+                $folders[] = $normalized;
+            }
+        }
+
+        return $folders;
+    }
+
+    /**
+     * The folder whose batch a file goes in, in a run in batches of a named folder: the deepest of
+     * `$folders` that holds it, or the folder the file is in when none does.
+     *
+     * Whether a folder holds a file is a filesystem-identity question rather than a byte-wise one,
+     * which {@see \App\Config\LibraryPathMatcher} answers the same way to decide library ownership,
+     * and it covers the file being the folder itself. A run scoped to both a library and a folder
+     * inside it batches the inner folder's files by the inner folder.
+     *
+     * @param list<string> $folders
+     */
+    public static function folderBatchOf(array $folders, string $path): string
+    {
+        $matched = null;
+        foreach ($folders as $folder) {
+            if (PathNormalizer::isAncestorOrEqualOnDisk($folder, $path) && ($matched === null || strlen($folder) > strlen($matched))) {
+                $matched = $folder;
+            }
+        }
+
+        return $matched ?? dirname($path);
     }
 
     /**

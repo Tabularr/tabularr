@@ -206,14 +206,21 @@ closing sentence under its name.
 
 ### A run that works a page of titles at a time
 
-A batch run whose task takes the files the search finds works a page of whole titles at a time and
-holds no list of the whole run, so its memory does not grow with its scope.
-`BatchProcessor::runsByPage()` decides it: the processor finds no sources that moved and settles
-no library files of its own, and the run's batches hold one file, a title, or a season. Every other
-run, and every run in batches of a folder or of every file, holds its whole list as before. A task
-that settles its own library files, through `SettlesLibraryFilesInterface`, as List Library File
-History and Add Titles Back to Media Manager do, already holds every file it hands over with its
-library record, so a working table would hold them a second time, save no memory, and take longer.
+A batch run works a page of whole batches at a time and holds no list of the whole run, so its
+memory does not grow with its scope, unless its batch is every file, its task settles its own
+library files, or its task relocates sources. `BatchProcessor::runsByPage()` decides it. A run in
+batches of every file, `--batch-mode all`, asks for the whole run in one batch, so it holds the
+whole list, its group index, and an item for every file, as a run with the whole list does. A run
+of a task that settles its own library files, through `SettlesLibraryFilesInterface`, as List
+Library File History and Add Titles Back to Media Manager do, keeps the whole list too, because the
+task already holds every file it hands over with its library record, so a working table would hold
+them a second time, save no memory, and take longer. A run of a task that relocates sources,
+through `RelocatesSourcesInterface`, as Shorten Long Paths for Windows, Move Files, and Accept
+Staged Output do, keeps the whole list as well, because a dry run of Shorten Long Paths for Windows
+over about 700,000 files took about 13 s longer by pages and saved a third of its memory. A batch
+mode set by a preset or an API call reaches the run through `RunOptions` as the command line's does,
+so it takes the same path. A batch of a named folder holds every file of that folder, which is what
+the mode asks for, and the rest of the run holds a page.
 
 Such a run keeps its files in `RunList`, temporary tables on the worker's own connection, which
 SQLite writes to a file of its own under the system's temporary folder and frees with the
@@ -223,12 +230,13 @@ order, rows, counts, and requests to other apps as a run with the whole list, wh
 
 - The search. A processor that provides its own files, through `ProvidesOwnFilesInterface`, gives
   them as before, and the run lists them as given, in the processor's order, with no step taken over
-  them, as `discover()` hands them over. Any other run's `BatchFileDiscoverer::listInto()` walks the run's scope with the walk's own rules and
-  spellings and hands each accepted file to the working table as it meets it, and a database read
+  them, as `discover()` hands them over. Any other run's `BatchFileDiscoverer::listInto()` walks
+  the run's scope with the walk's own rules and spellings and hands each accepted file to the
+  working table as it meets it, and a database read
   reads the library on a read-only connection of its own (`LibraryListingReader`) one row at a
   time. A named folder inside another named folder is walked once, as its own root. The table
   gives the files back sorted byte by byte and each once, the order `sort()` gives the whole list,
-  with the named files that are gone after them. `FoundFileSteps` takes the processor's steps over
+  and the named files that are gone after every other file. `FoundFileSteps` takes the processor's steps over
   them a buffer of found files at a time, as `discover()` takes them over the whole list: a
   processor that carries sidecars gets no sidecar of a video, with each folder's video names read
   once while the listing is inside the folder, and a processor that narrows is asked in the three
@@ -245,7 +253,9 @@ order, rows, counts, and requests to other apps as a run with the whole list, wh
   title folder. Rename Title Folders from Template and Rename Title Folders to Match Media Manager
   keep each title's new path for the clash check, and Rename Files to Episode Order plans each
   series with the files of every title folder that holds one of its files.
-- The listing. The run numbers its files in that order with each one's title folder, names the
+- The listing. The run numbers its files in that order with each one's title folder, and in a run
+  in batches of a named folder with the deepest named folder that holds the file, or the folder it
+  is in when none does, as `BatchFileDiscoverer::folderBatchOf()` decides, and names the
   season or title row of each a page of whole titles at a time, and writes the Task Monitor's list
   a few thousand files at a time. A row's place is the place of its first file, and rows that
   share a name are named apart once all are written, as a run with the whole list names them.
@@ -257,11 +267,12 @@ order, rows, counts, and requests to other apps as a run with the whole list, wh
   or title rows, and its Task Monitor says the task was canceled, or stopped, while it was finding
   files, so it has no file results. Stop is read between the listing's pages.
 - The work. The run reads a page of whole titles at a time in the order of each title's first
-  file, or of each season or title row's first file for a run that batches by them, or a page of
-  files in the list's order for batches of one file. A title takes its count from the whole list,
-  so a title whose files come apart in the list's order, such as the files outside every library
-  in two named folders, completes once, after its last file, which is when the run asks the media
-  manager and the media servers about it. Skip Processed Files reads the processed memory of each
+  file, or of each named folder's first file in batches of a named folder, or of each season or
+  title row's first file for a run that batches by them, or a page of files in the list's order
+  for batches of one file. A title takes its count from the whole list, so a title whose files
+  come apart in the list's order, such as the files outside every library in two named folders,
+  completes once, after its last file, which is when the run asks the media manager and the media
+  servers about it. Skip Processed Files reads the processed memory of each
   page, and Stop is read between batches as before. A task that writes files reads the identity
   rows of the page's own listed files through `MediaFileScopeRepository::findLiveFilesByIds()`
   when the page's first file asks, where a run with the whole list reads the rows of its whole

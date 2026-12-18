@@ -19,11 +19,13 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Utils\RemuxProcessorResolver;
+use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Fix\RepairUnreadableContainers;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -158,6 +160,18 @@ final class RepairUnreadableContainersTest extends TestCase
  * With force_remux set and a corrupt file, a successful mkvmerge rebuild whose temp file
  * reads back with both tracks emits a `changed` outcome. The whole point of the task.
  */
+    /**
+     * The task batches one title at a time by default, because nothing it does reads a batch as a
+     * whole, and a batch of a named folder holds an item for every matching file of a library.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testItBatchesOneTitleAtATimeByDefault(): void
+    {
+        $task = new \ReflectionClass(RepairUnreadableContainers::class)->newInstanceWithoutConstructor();
+
+        self::assertSame(BatchMode::TITLE, $task->getDefaultBatchMode());
+    }
+
     public function testASuccessfulRemuxEmitsAChangedOutcome(): void
     {
         // Original read: corrupt (no video). Temp read after remux: healthy (finalize runs).

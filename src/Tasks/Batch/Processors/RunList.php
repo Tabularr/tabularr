@@ -61,8 +61,8 @@ class RunList implements RunTitles
     /** How many rows the run's list holds, written or not. */
     private int $count = 0;
 
-    /** Whether {@see orderBy()} ordered the batches by season or title row rather than by title folder. */
-    private bool $orderedByUnit = false;
+    /** What a batch of the run holds, as {@see orderBy()} last set it: a title folder, a season or title row, or a named folder. */
+    private string $batchedBy = 'title';
 
     /** @var Result<mixed>|null The first read of {@see titles()} or {@see filesOf()} the table did not answer. */
     private ?Result $titlesFailure = null;
@@ -92,7 +92,7 @@ class RunList implements RunTitles
         return $this->each([
             ...self::dropAll(),
             'CREATE TEMP TABLE run_found (path TEXT NOT NULL, accepted INTEGER NOT NULL)',
-            'CREATE TEMP TABLE run_list (seq INTEGER PRIMARY KEY, path TEXT NOT NULL, title TEXT NOT NULL, grp TEXT NOT NULL)',
+            'CREATE TEMP TABLE run_list (seq INTEGER PRIMARY KEY, path TEXT NOT NULL, title TEXT NOT NULL, grp TEXT NOT NULL, dir TEXT NOT NULL)',
             'CREATE TEMP TABLE run_unit_of (seq INTEGER PRIMARY KEY, unit_id INTEGER NOT NULL)',
             'CREATE TEMP TABLE run_ids (seq INTEGER PRIMARY KEY, media_file_id INTEGER NOT NULL)',
             'CREATE TEMP TABLE run_relabels (unit_id INTEGER PRIMARY KEY, label TEXT NOT NULL)',
@@ -204,13 +204,14 @@ class RunList implements RunTitles
     }
 
     /**
-     * Lists one file of the run, after every file listed before it, with its title folder.
+     * Lists one file of the run, after every file listed before it, with its title folder and, for
+     * a run in batches of a named folder, the folder whose batch it goes in.
      *
      * @return Result<null>
      */
-    public function add(string $path, string $title): Result
+    public function add(string $path, string $title, string $folder = ''): Result
     {
-        $this->listed[] = [$path, $title, $title !== '' && $title !== $path ? $title : dirname($path)];
+        $this->listed[] = [$path, $title, $title !== '' && $title !== $path ? $title : dirname($path), $folder];
         $this->count++;
 
         return count($this->listed) >= self::ROWS_PER_INSERT ? $this->flushListed() : Result::success();
@@ -307,9 +308,9 @@ class RunList implements RunTitles
         }
         if ($moved > 0) {
             $rebuilt = $this->each([
-                'CREATE TEMP TABLE run_list_ordered AS SELECT l.path, l.title, l.grp FROM temp.run_list l LEFT JOIN temp.run_ord o ON o.seq = l.seq ORDER BY COALESCE(o.ord, l.seq)',
+                'CREATE TEMP TABLE run_list_ordered AS SELECT l.path, l.title, l.grp, l.dir FROM temp.run_list l LEFT JOIN temp.run_ord o ON o.seq = l.seq ORDER BY COALESCE(o.ord, l.seq)',
                 'DELETE FROM temp.run_list',
-                'INSERT INTO temp.run_list (seq, path, title, grp) SELECT rowid, path, title, grp FROM temp.run_list_ordered ORDER BY rowid',
+                'INSERT INTO temp.run_list (seq, path, title, grp, dir) SELECT rowid, path, title, grp, dir FROM temp.run_list_ordered ORDER BY rowid',
                 'DROP TABLE temp.run_list_ordered',
             ], 'reorder');
             if ($rebuilt->isFailure()) {
@@ -375,14 +376,23 @@ class RunList implements RunTitles
     }
 
     /**
-     * Orders the run's batches by the place of the first file of each title folder, or of each
-     * season or title row once {@see setUnits()} named every file's, for {@see pageInOrder()}.
+     * Orders the run's batches by the place of the first file of each title folder, of each
+     * season or title row once {@see setUnits()} named every file's, or of each named folder the
+     * files were listed in, for {@see pageInOrder()}.
      *
      * @return Result<null>
      */
-    public function orderBy(bool $units): Result
+    public function orderBy(bool $units, bool $folders = false): Result
     {
-        $this->orderedByUnit = $units;
+        $this->batchedBy = $units ? 'unit' : ($folders ? 'folder' : 'title');
+        if (!$units && $folders) {
+            return $this->each([
+                'DROP TABLE IF EXISTS temp.run_batches',
+                'CREATE INDEX IF NOT EXISTS temp.run_list_dir ON run_list (dir, seq)',
+                'CREATE TEMP TABLE run_batches (first INTEGER PRIMARY KEY, batch_key TEXT NOT NULL, files INTEGER NOT NULL)',
+                'INSERT INTO temp.run_batches (first, batch_key, files) SELECT min(seq), dir, count(*) FROM temp.run_list GROUP BY dir',
+            ], 'order');
+        }
 
         return $this->each($units
             ? [
@@ -612,9 +622,11 @@ class RunList implements RunTitles
         }
         $page = [];
         foreach ($batches as $batch) {
-            $read = $this->orderedByUnit
-                ? $this->rows('l.seq IN (SELECT seq FROM temp.run_unit_of WHERE unit_id = :unit_id) ORDER BY l.seq', [':unit_id' => [(int) $batch['key'], SQLITE3_INTEGER]], 'RunList unit')
-                : $this->rows('l.title = :title ORDER BY l.seq', [':title' => [$batch['key'], SQLITE3_TEXT]], 'RunList title');
+            $read = match ($this->batchedBy) {
+                'unit' => $this->rows('l.seq IN (SELECT seq FROM temp.run_unit_of WHERE unit_id = :unit_id) ORDER BY l.seq', [':unit_id' => [(int) $batch['key'], SQLITE3_INTEGER]], 'RunList unit'),
+                'folder' => $this->rows('l.dir = :dir ORDER BY l.seq', [':dir' => [$batch['key'], SQLITE3_TEXT]], 'RunList folder'),
+                default => $this->rows('l.title = :title ORDER BY l.seq', [':title' => [$batch['key'], SQLITE3_TEXT]], 'RunList title'),
+            };
             if ($read->isFailure()) {
                 return $read;
             }
@@ -923,7 +935,7 @@ class RunList implements RunTitles
         $rows = $this->listed;
         $this->listed = [];
 
-        return $this->insertRows('INSERT INTO temp.run_list (path, title, grp)', 3, $rows, 'RunList list write');
+        return $this->insertRows('INSERT INTO temp.run_list (path, title, grp, dir)', 4, $rows, 'RunList list write');
     }
 
     /**
