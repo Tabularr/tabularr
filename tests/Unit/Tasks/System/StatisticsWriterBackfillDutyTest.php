@@ -58,6 +58,12 @@ final class StatisticsWriterBackfillDutyTest extends TestCase
     /** @var Result<string>|null */
     private ?Result $answer = null;
 
+    /** How many reads at once MediaInfo Workers allows. */
+    private int $workers = 1;
+
+    /** @var list<array{int, int}> How many files each call of readMany() was given, and how many at once it allowed. */
+    private array $groups = [];
+
     protected function setUp(): void
     {
         $this->folder = $this->createTemporaryDirectory('statistics-writer-backfill');
@@ -155,6 +161,27 @@ final class StatisticsWriterBackfillDutyTest extends TestCase
         self::assertCount(1, $this->reads, 'the file is not read again');
     }
 
+    /**
+     * 749, OPEN_PICKS 742 3 option A: the duty reads as many files at once as MediaInfo Workers
+     * allows a library scan's MediaInfo reads, newest first, and stores each answer.
+     */
+    public function testTheDutyReadsAsManyFilesAtOnceAsMediaInfoWorkersAllows(): void
+    {
+        foreach ([1, 2, 3, 4, 5] as $id) {
+            $this->file($id, 'Lavf60.16.100');
+        }
+        $this->workers = 2;
+        $duty = $this->duty();
+        $this->clock->advance(StatisticsWriterBackfillDuty::FIRST_LOOK_SECONDS);
+
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertSame([[2, 2], [2, 2], [1, 2]], $this->groups);
+        self::assertSame([$this->path(5), $this->path(4), $this->path(3), $this->path(2), $this->path(1)], $this->reads);
+        foreach ([1, 2, 3, 4, 5] as $id) {
+            self::assertSame([self::MKVPROPEDIT, 1_985_571, null], $this->stored($id));
+        }
+    }
+
     private function duty(): StatisticsWriterBackfillDuty
     {
         $logger = new SpyLogger();
@@ -170,14 +197,22 @@ final class StatisticsWriterBackfillDutyTest extends TestCase
         $scans = self::createStub(ActiveLibraryScans::class);
         $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
         $reader = self::createStub(StatisticsWriterReader::class);
-        $reader->method('read')->willReturnCallback(function (string $path): Result {
-            $this->reads[] = $path;
+        $reader->method('readMany')->willReturnCallback(function (array $paths, int $atOnce): array {
+            $this->groups[] = [count($paths), $atOnce];
+            $answers = [];
+            foreach ($paths as $key => $path) {
+                $this->reads[] = $path;
+                $answers[$key] = $this->answer ?? Result::successWithString(self::MKVPROPEDIT);
+            }
 
-            return $this->answer ?? Result::successWithString(self::MKVPROPEDIT);
+            return $answers;
         });
+        $config = self::createStub(Config::class);
+        $config->method('getMediaInfoWorkers')->willReturn($this->workers);
 
         return new StatisticsWriterBackfillDuty(
             new MediaInfoRepository($this->main, $logger, new ResultHandler($logger), new SqliteRunnerFactory(), $exclusions),
+            $config,
             $reader,
             $scans,
             ProbeGuardFactory::probesEverything(),

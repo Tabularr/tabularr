@@ -8,12 +8,15 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\SystemMonotonicClock;
+use App\Core\Utils\TempPathProvider;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\StatisticsWriterReader;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ToolAvailabilityFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 
 /**
@@ -25,7 +28,32 @@ use Tests\Support\ToolPaths;
  */
 final class StatisticsWriterReaderTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private const string PE_OF_FF = '{"programs":[],"stream_groups":[],"streams":[{"index":0,"codec_type":"video","tags":{"ENCODER":"Lavc60.31.102 libx264","BPS":"1985571","_STATISTICS_WRITING_APP":"mkvpropedit v82.0 (\'I\'m The President\') 64-bit","_STATISTICS_TAGS":"BPS DURATION NUMBER_OF_FRAMES NUMBER_OF_BYTES"}},{"index":1,"codec_type":"audio","tags":{"language":"eng","_STATISTICS_WRITING_APP":"mkvpropedit v82.0 (\'I\'m The President\') 64-bit"}}]}';
+
+    /**
+     * The ffprobe stand-in of {@see testManyFilesAreReadAsManyAtOnceAsAllowedEachByItsKey()}. A file
+     * under `/ok/` answers a writer after 0.8 s and logs when it ran, `/fail/` fails as ffprobe does
+     * on a file it cannot open, and `/hang/` never answers.
+     */
+    private const string STAND_IN = <<<'PHP'
+        <?php
+        $path = $argv[count($argv) - 1];
+        $name = pathinfo($path, PATHINFO_FILENAME);
+        if (str_contains($path, '/fail/')) {
+            echo "{\n\n}\n";
+            exit(1);
+        }
+        if (str_contains($path, '/hang/')) {
+            sleep(30);
+            exit(0);
+        }
+        $began = microtime(true);
+        usleep(800000);
+        file_put_contents('__RECORDS__/runs.log', sprintf("%.6f %.6f\n", $began, microtime(true)), FILE_APPEND | LOCK_EX);
+        echo json_encode(['streams' => [['index' => 0, 'codec_type' => 'video', 'tags' => ['_STATISTICS_WRITING_APP' => 'mkvpropedit v92.0 for ' . $name]]]]), "\n";
+        PHP;
 
     /** @var list<CommandLine> */
     private array $runs = [];
@@ -46,12 +74,23 @@ final class StatisticsWriterReaderTest extends TestCase
         self::assertSame('DVDFab13 13.0.6.2', StatisticsWriterReader::writerIn($json));
         self::assertSame('mkvmerge v82.0', StatisticsWriterReader::writerIn('{"streams":[{"codec_type":"video","tags":{}},{"codec_type":"audio","tags":{"_STATISTICS_WRITING_APP":"mkvmerge v82.0"}}]}'));
         self::assertSame('', StatisticsWriterReader::writerIn('{"streams":[{"codec_type":"video","tags":{"DURATION":"00:01:00"}}]}'));
-        self::assertSame('', StatisticsWriterReader::writerIn('not json'));
+        self::assertSame('', StatisticsWriterReader::writerIn('{"streams":[]}'));
+        self::assertNull(StatisticsWriterReader::writerIn('not json'));
+        self::assertNull(StatisticsWriterReader::writerIn('{}'));
     }
 
-    public function testAFileFfprobeCannotReadIsAnAnswerAndATimeoutIsNot(): void
+    /**
+     * 749 R1: only a read ffprobe finished with a list of streams is an answer. A file on a share
+     * that went away or locked for a moment makes ffprobe fail, and storing '' then would take the
+     * file as read with no writer named until its MediaInfo is read again.
+     */
+    public function testOnlyAReadThatEndsWithAListOfStreamsIsAnAnswer(): void
     {
-        self::assertSame('', $this->reader('', exitCode: 1)->read('/media/broken.mkv')->getValue());
+        self::assertSame('', $this->reader('{"streams":[{"index":0,"codec_type":"video","tags":{}}]}')->read('/media/plain.mkv')->getValue());
+        self::assertTrue($this->reader("{\n\n}\n", exitCode: 1)->read('/media/gone.mkv')->isFailure(), 'ffprobe failed');
+        self::assertTrue($this->reader('')->read('/media/empty.mkv')->isFailure(), 'ffprobe wrote nothing');
+        self::assertTrue($this->reader('{}')->read('/media/nothing.mkv')->isFailure(), 'ffprobe listed no streams');
+        self::assertTrue($this->reader(self::PE_OF_FF, crashed: true)->read('/media/crashed.mkv')->isFailure(), 'ffprobe crashed');
         self::assertTrue($this->reader('', timedOut: true)->read('/media/slow.mkv')->isFailure());
         self::assertTrue($this->reader('', programRan: false)->read('/media/killed.mkv')->isFailure());
         $runs = count($this->runs);
@@ -75,6 +114,68 @@ final class StatisticsWriterReaderTest extends TestCase
         self::assertCount(1, $this->runs);
     }
 
+    /**
+     * 749, OPEN_PICKS 742 3 option A: the writers of many files are read by as many ffprobe
+     * processes at once as the caller allows, each answer by its file's key, and a read that fails
+     * or passes its time is no answer while the others still are.
+     */
+    public function testManyFilesAreReadAsManyAtOnceAsAllowedEachByItsKey(): void
+    {
+        $directory = $this->createTemporaryDirectory('statistics-writer-reads');
+        $records = $directory . '/records';
+        mkdir($records);
+        $script = $directory . '/stand-in-ffprobe.php';
+        file_put_contents($script, str_replace('__RECORDS__', addslashes($records), self::STAND_IN));
+        $tempPaths = self::createStub(TempPathProvider::class);
+        $tempPaths->method('getProcessTempDir')->willReturn($directory);
+        $reader = new StatisticsWriterReader(
+            self::createStub(LoggerInterface::class),
+            self::createStub(CommandRunner::class),
+            ToolPaths::offPath(),
+            ToolAvailabilityFactory::configured(['ffprobe' => __DIR__ . '/no-such-directory/ffprobe']),
+            new SystemMonotonicClock(),
+            $tempPaths,
+            CommandLine::create(PHP_BINARY)->with($script),
+        );
+        $paths = [];
+        foreach ([11, 12, 13, 14, 15, 16] as $id) {
+            $paths[$id] = '/ok/' . $id . '.mkv';
+        }
+        $paths[20] = '/fail/20.mkv';
+        $paths[21] = '/hang/21.mkv';
+
+        $answers = $reader->readMany($paths, 3, 3);
+
+        self::assertSame(array_keys($paths), array_keys($answers));
+        foreach ([11, 12, 13, 14, 15, 16] as $id) {
+            self::assertTrue($answers[$id]->isSuccess(), (string) $id);
+            self::assertSame('mkvpropedit v92.0 for ' . $id, $answers[$id]->getValue());
+        }
+        self::assertTrue($answers[20]->isFailure(), 'a read that failed is no answer');
+        self::assertTrue($answers[21]->isFailure(), 'a read that passed its time is no answer');
+        self::assertSame(3, self::mostAtOnce($records), 'as many reads at once as allowed, and no more');
+    }
+
+    /** The most stand-in runs whose times overlap, from the start and end each one logged. */
+    private static function mostAtOnce(string $records): int
+    {
+        $events = [];
+        foreach (file($records . '/runs.log', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+            [$began, $ended] = array_map('floatval', explode(' ', $line));
+            $events[] = [$began, 1];
+            $events[] = [$ended, -1];
+        }
+        usort($events, static fn(array $a, array $b): int => $a[0] <=> $b[0] ?: $a[1] <=> $b[1]);
+        $now = 0;
+        $most = 0;
+        foreach ($events as [, $step]) {
+            $now += $step;
+            $most = max($most, $now);
+        }
+
+        return $most;
+    }
+
     private static function record(string $muxer): MediaInfoRecord
     {
         return new MediaInfoRecord(
@@ -83,7 +184,7 @@ final class StatisticsWriterReaderTest extends TestCase
         );
     }
 
-    private function reader(string $stdout, int $exitCode = 0, bool $timedOut = false, bool $programRan = true, string $ffprobe = PHP_BINARY): StatisticsWriterReader
+    private function reader(string $stdout, int $exitCode = 0, bool $timedOut = false, bool $programRan = true, string $ffprobe = PHP_BINARY, bool $crashed = false): StatisticsWriterReader
     {
         $runner = self::createStub(CommandRunner::class);
         $runner->method('runWithTimeout')->willReturnCallback(function (CommandLine $command) use ($exitCode): Result {
@@ -93,10 +194,18 @@ final class StatisticsWriterReaderTest extends TestCase
         });
         $runner->method('timedOut')->willReturn($timedOut);
         $runner->method('programRan')->willReturn($programRan);
+        $runner->method('crashed')->willReturn($crashed);
         $runner->method('returnCode')->willReturn($exitCode);
         $runner->method('stdout')->willReturn($stdout);
 
         // PHP's own binary stands in for a present ffprobe, and the stubbed runner never runs it.
-        return new StatisticsWriterReader(self::createStub(LoggerInterface::class), $runner, ToolPaths::offPath(), ToolAvailabilityFactory::configured(['ffprobe' => $ffprobe]));
+        return new StatisticsWriterReader(
+            self::createStub(LoggerInterface::class),
+            $runner,
+            ToolPaths::offPath(),
+            ToolAvailabilityFactory::configured(['ffprobe' => $ffprobe]),
+            new SystemMonotonicClock(),
+            self::createStub(TempPathProvider::class),
+        );
     }
 }

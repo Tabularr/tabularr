@@ -36,6 +36,12 @@ final class RebuildTrackSizeMetadataSearchQueryTest extends TestCase
     /** Video sizes on and around the 2.5% and 10% bounds of a 100,000-byte file. */
     private const array VIDEO = [null, 0, 50000, 89000, 90000, 95000, 95500, 97500, 98000, 100500, 102500, 103000];
 
+    /** Muxing applications of an MKV, as MediaInfo names them, those of other programs and mkvmerge's. */
+    private const array MUXERS = ['Lavf61.7.100', 'HandBrake 1.9.2 2025022400', "mkvmerge v92.0 ('Everglow') 64-bit", 'MakeMKV v1.17.7 linux(x64-release)', 'DVDFab13 13.0.6.2', "  \tLAVF61.7.100 ", null];
+
+    /** Writers of the statistics tags as ffprobe names them, '' for none named and null for not read. */
+    private const array WRITERS = [null, '', "mkvmerge v92.0 ('Everglow') 64-bit", "mkvpropedit v92.0 ('Everglow') 64-bit", 'MakeMKV v1.17.7 linux(x64-release)', 'DVDFab13 13.0.6.2', "\tMKVMERGE\fv74.0.0 ", ' ', 'Lavf61.7.100'];
+
     /** @var array<string, int> */
     private array $files = [];
 
@@ -60,6 +66,11 @@ final class RebuildTrackSizeMetadataSearchQueryTest extends TestCase
             }
         }
         $this->files['MediaInfo of an older size'] = $this->seedVideo(null, 100000, null, [], 90000);
+        foreach (self::MUXERS as $muxer) {
+            foreach (self::WRITERS as $writer) {
+                $this->files['muxer ' . var_export($muxer, true) . ' writer ' . var_export($writer, true)] = $this->seedTaggedVideo($muxer, $writer);
+            }
+        }
         $this->files['no video track'] = $this->seedPrefilterFile('No Video.mkv', static fn(int $id): MediaInfoRecord => new MediaInfoRecord(
             general: new MediaInfoGeneral(mediaFileId: $id, sourceSize: self::FILE_SIZE, streamSize: 100000),
         ));
@@ -110,6 +121,50 @@ final class RebuildTrackSizeMetadataSearchQueryTest extends TestCase
         ]);
     }
 
+    /**
+     * 749, OPEN_PICKS 742 1 option A: an MKV whose statistics tags the stored writer says another
+     * program wrote is found and taken as one with wrong track sizes, though its sizes add up, and
+     * one whose tags mkvpropedit or the program that wrote the file wrote, whose tags name no writer,
+     * or whose writer was not read yet, is not.
+     */
+    public function testAnMkvWhoseTagsAnotherProgramWroteIsFoundThoughItsSizesAddUp(): void
+    {
+        $task = $this->task([]);
+        $selected = $this->prefilterSelection($task->getSearchQuery());
+        $found = [];
+        $acted = [];
+        foreach (self::MUXERS as $muxer) {
+            foreach (self::WRITERS as $writer) {
+                $name = 'muxer ' . var_export($muxer, true) . ' writer ' . var_export($writer, true);
+                $path = $this->prefilterFilePath($this->files[$name]);
+                if (in_array($path, $selected, true)) {
+                    $found[] = $name;
+                }
+                $outcome = $task->processItem(new TaskRunFile($path));
+                if ($outcome->isSuccess() && !str_contains($outcome->getMessage(), 'already right') && !str_contains((string) json_encode($outcome->getValue()), 'already right')) {
+                    $acted[] = $name;
+                }
+            }
+        }
+
+        // The simple answer: the first word of each, in lowercase, after any white space.
+        $program = static fn(?string $text): string => strtolower((string) (preg_split('/\s+/', trim((string) $text, " \t\n\r\v\f")) ?: [''])[0]);
+        $expected = [];
+        foreach (self::MUXERS as $muxer) {
+            foreach (self::WRITERS as $writer) {
+                if ($program($muxer) !== 'mkvmerge' && !in_array($program($writer), ['', 'mkvpropedit', $program($muxer)], true)) {
+                    $expected[] = 'muxer ' . var_export($muxer, true) . ' writer ' . var_export($writer, true);
+                }
+            }
+        }
+        self::assertCount(26, $expected);
+        sort($expected);
+        sort($found);
+        sort($acted);
+        self::assertSame($expected, $found, 'the query finds exactly the files whose tags another program wrote');
+        self::assertSame($expected, $acted, 'and the check acts on exactly them');
+    }
+
     public function testTheTaskFindsItsFilesWithItsQuery(): void
     {
         self::assertSame(SearchMode::QUERY, $this->task([])->getDefaultSearchMode());
@@ -131,6 +186,19 @@ final class RebuildTrackSizeMetadataSearchQueryTest extends TestCase
                 textTracks: $textTracks,
             );
         }, self::FILE_SIZE);
+    }
+
+    /**
+     * An MKV muxed by `$muxer` whose AVC and AAC tracks hold stream sizes that add up to the file,
+     * with the writer of its statistics tags `$writer`.
+     */
+    private function seedTaggedVideo(?string $muxer, ?string $writer): int
+    {
+        return $this->seedPrefilterFile('Tagged ' . count($this->files) . '.mkv', static fn(int $id): MediaInfoRecord => new MediaInfoRecord(
+            general: new MediaInfoGeneral(mediaFileId: $id, format: 'Matroska', sourceSize: self::FILE_SIZE, streamSize: 500, overallBitRate: 2_000_000, encodedApplication: $muxer),
+            videoTracks: [new MediaInfoVideo(mediaFileId: $id, format: 'AVC', bitRate: 1_800_000, streamSize: 95500, statisticsWriter: $writer)],
+            audioTracks: [new MediaInfoAudio(mediaFileId: $id, format: 'AAC', bitRate: 128_000, streamSize: 2000)],
+        ), self::FILE_SIZE);
     }
 
     /** @param int<0, max> $size */

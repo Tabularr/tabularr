@@ -36,6 +36,7 @@ use App\MediaInfo\MediaInfoParseSpeed;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Parsing\MediaInfoJsonParser;
+use App\MediaInfo\VideoBitrate;
 use App\MediaInfo\Worker\MediaInfoReadCommand;
 use App\MediaInfo\Worker\MediaInfoReadPace;
 use App\MediaInfo\Worker\MediaInfoReadPool;
@@ -139,6 +140,15 @@ class MediaInfoService
      * stored. See {@see MediaInfoWriteBatch}.
      */
     private ?MediaInfoWriteBatch $writeBatch = null;
+
+    /**
+     * The files of the parallel populate in progress whose writer of the statistics tags is read
+     * once its records are written, by media file id, or null outside one. See
+     * {@see readWritersTogether()}.
+     *
+     * @var array<int, string>|null
+     */
+    private ?array $writersToRead = null;
 
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
@@ -763,11 +773,52 @@ class MediaInfoService
     private function populateFromRowsParallel(array $rows, int $workerCount, ?callable $onFilePopulated = null, bool $forceRefresh = false, ?callable $onProgress = null, ?callable $nextRows = null): array
     {
         $this->writeBatch = new MediaInfoWriteBatch();
+        $this->writersToRead = [];
         try {
-            return $this->readRowsInParallel($rows, $workerCount, $onFilePopulated, $forceRefresh, $onProgress, $nextRows);
+            $stats = $this->readRowsInParallel($rows, $workerCount, $onFilePopulated, $forceRefresh, $onProgress, $nextRows);
+            $this->readWritersTogether($workerCount);
+
+            return $stats;
         } finally {
             $this->writeBatch = null;
+            $this->writersToRead = null;
         }
+    }
+
+    /**
+     * Reads the writers of the statistics tags of the files {@see $writersToRead} holds, as many at
+     * once as the run's MediaInfo reads ran, and stores each with the bitrate it gives, once every
+     * record of the run is written. One after another beside the MediaInfo reads, 101 such reads
+     * made a warm scan of 3,181 files on lab guest 1447 19% slower. A file that got no answer, or
+     * whose MediaInfo was written again meanwhile, keeps its figure, and the background runner's
+     * StatisticsWriterBackfillDuty reads it later.
+     */
+    private function readWritersTogether(int $atOnce): void
+    {
+        $paths = $this->writersToRead ?? [];
+        $this->writersToRead = [];
+        if ($paths === []) {
+            return;
+        }
+        $stored = 0;
+        foreach ($this->statisticsWriters->readMany($paths, $atOnce) as $mediaFileId => $read) {
+            if ($read->isFailure()) {
+                continue;
+            }
+            $record = $this->mediainfoRepository->findRecordByMediaFileId($mediaFileId)->log($this->resultHandler, __METHOD__);
+            $current = $record->isSuccess() ? $record->getValue() : null;
+            if (!$current instanceof MediaInfoRecord || !VideoBitrate::needsStatisticsWriter($current)) {
+                continue;
+            }
+            $written = $this->mediainfoRepository->storeStatisticsWriter($current, $read->getValue())->log($this->resultHandler, __METHOD__);
+            $stored += $written->isSuccess() && $written->getValue() === true ? 1 : 0;
+        }
+        $this->logger->verbose(sprintf(
+            'Read the writer of the statistics tags of %s with up to %s ffprobe processes at once, and stored %s.',
+            CountFormatter::withNoun(count($paths), 'file', 'files'),
+            CountFormatter::format(max(1, $atOnce)),
+            CountFormatter::format($stored),
+        ), LogCategory::forClass(self::class));
     }
 
     /**
@@ -2245,7 +2296,13 @@ class MediaInfoService
 
         // The program that wrote the statistics tags, which MediaInfo does not name, is read with
         // the rest of the file, so the bitrate stored with the read trusts the tags that are its own.
-        $replaceResult = $this->storeRecord($this->statisticsWriters->complete($record, $filePath));
+        // A run that reads many files at once reads them together once its records are written.
+        if ($this->writersToRead !== null && VideoBitrate::needsStatisticsWriter($record)) {
+            $this->writersToRead[$mediaFileId] = $filePath;
+        } else {
+            $record = $this->statisticsWriters->complete($record, $filePath);
+        }
+        $replaceResult = $this->storeRecord($record);
         if ($replaceResult->isFailure()) {
             return $replaceResult;
         }
