@@ -54,7 +54,9 @@ final class OcrRepairs
      * on 2026-12-18, the 51 lines that open with a J before a word and end with no note sign the
      * shared rule takes were all lyric lines, whose pictures open with a note. No line of 400,000
      * typed English lines, whole or wrapped, starts with a J standing alone before a word. It comes before
-     * {@see MUSIC_NOTE}, which then makes a J, >, », or D that ends the line a note too.
+     * {@see MUSIC_NOTE}, which then makes a J, >, », or D that ends the line a note too, and both run
+     * again after the English letter repairs, because a J before an I read as | or 1, as in J | was,
+     * stands before a letter only once the I is repaired.
      *
      * @var array<non-empty-string, string>
      */
@@ -141,6 +143,8 @@ final class OcrRepairs
             $text = self::apply($text, $patterns);
         }
         $text = self::apply($text, self::ENGLISH);
+        // The notes again, because a J before an I read as | or 1 meets a letter only once the I is repaired.
+        $text = self::apply(self::apply($text, self::ENGLISH_MUSIC_NOTE), self::MUSIC_NOTE);
 
         return $dvb ? self::apply($text, self::DVB_ENGLISH) : $text;
     }

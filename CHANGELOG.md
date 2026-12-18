@@ -995,7 +995,8 @@ All notable changes to this project are documented here. The format follows
   written Il.
 - **Processing — English text read from pictures keeps the note that opens a lyric line.** A J that
   starts an English line before a word is written as the note again whether or not the line ends
-  with one, because Tesseract misreads or drops the closing note of real lyric lines. Other
+  with one, because Tesseract misreads or drops the closing note of real lyric lines, and so is a
+  note before an I that Tesseract read as | or 1. Other
   languages still need the closing note, because their lines start with J as a word.
 - **MediaInfo — An Opus track that opusenc encoded with no mode named has the Bit Rate Mode VBR.**
   opusenc encodes with a variable bitrate unless it is told otherwise, so a track whose encoder

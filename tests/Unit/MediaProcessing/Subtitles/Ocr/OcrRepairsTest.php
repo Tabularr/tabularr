@@ -165,6 +165,8 @@ final class OcrRepairsTest extends TestCase
         yield 'a closing note read as an equals sign' => ['J Messin’ with a tough guy =', '♪ Messin’ with a tough guy ='];
         yield 'a closing J' => ["J show 'em how we do it J", "♪ show 'em how we do it ♪"];
         yield 'after a dialogue dash, a closing >' => ['-J we do it now >', '-♪ we do it now ♪'];
+        yield 'before an I read as a pipe' => ['J | was battle-torn and worn J', '♪ I was battle-torn and worn ♪'];
+        yield 'before an I read as a one' => ["J 1 don't know what\nyou want", "♪ I don't know what\nyou want"];
     }
 
     #[DataProvider('englishLeadingJ')]
