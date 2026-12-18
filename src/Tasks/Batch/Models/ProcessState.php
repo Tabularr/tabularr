@@ -98,6 +98,8 @@ class ProcessState
     private int $totalChanged = 0;
     private int $totalMatched = 0;
     private int $totalWouldChange = 0;
+    /** The checked files whose output waits in Staged Files, which the task monitor lists under Staged. */
+    private int $totalStaged = 0;
 
     private int $totalItems = 0;
     private int $scopeFileCount = 0;
@@ -162,6 +164,7 @@ class ProcessState
         $this->totalChanged = 0;
         $this->totalMatched = 0;
         $this->totalWouldChange = 0;
+        $this->totalStaged = 0;
         $this->totalItems = 0;
         $this->scopeFileCount = 0;
         $this->unseenFiles = [];
@@ -436,6 +439,17 @@ class ProcessState
     public function incrementTotalWouldChange(): void
     {
         $this->totalWouldChange++;
+    }
+
+    /** Record that a checked file's output waits in Staged Files. Call it alongside the count of its resolution. */
+    public function incrementTotalStaged(): void
+    {
+        $this->totalStaged++;
+    }
+
+    public function getTotalStaged(): int
+    {
+        return $this->totalStaged;
     }
 
     public function incrementCurrentFileNumber(): void

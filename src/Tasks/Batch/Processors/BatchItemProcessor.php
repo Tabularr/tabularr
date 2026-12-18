@@ -1384,6 +1384,9 @@ class BatchItemProcessor
         if ($outcome->wouldChange) {
             $this->processState->incrementTotalWouldChange();
         }
+        if ($this->tabOf($outcome) === TaskMonitorTab::Staged) {
+            $this->processState->incrementTotalStaged();
+        }
         if ($outcome->needsUpdate) {
             $this->processState->setCurrentTitleNeedsUpdate(true);
         }
