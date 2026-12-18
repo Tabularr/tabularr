@@ -28,6 +28,8 @@ enum ExternalTool: string
     case MkvExtract  = 'mkvextract';
     case MkvPropEdit = 'mkvpropedit';
     case DoviTool    = 'dovi_tool';
+    case SherpaVad   = 'sherpa-onnx-vad';
+    case SherpaLanguageId = 'sherpa-onnx-offline-language-identification';
 
     /**
      * The `store => file` settings key holding an absolute path for this tool.
@@ -48,6 +50,8 @@ enum ExternalTool: string
             self::MkvExtract  => 'tools.mkvextract_path',
             self::MkvPropEdit => 'tools.mkvpropedit_path',
             self::DoviTool    => 'tools.dovi_tool_path',
+            self::SherpaVad   => 'tools.sherpa_onnx_vad_path',
+            self::SherpaLanguageId => 'tools.sherpa_onnx_language_id_path',
         };
     }
 
@@ -59,7 +63,7 @@ enum ExternalTool: string
     {
         return match ($this) {
             self::MkvMerge, self::MkvExtract, self::MkvPropEdit => true,
-            self::Ffmpeg, self::Ffprobe, self::MediaInfo, self::DoviTool => false,
+            self::Ffmpeg, self::Ffprobe, self::MediaInfo, self::DoviTool, self::SherpaVad, self::SherpaLanguageId => false,
         };
     }
 
@@ -80,6 +84,8 @@ enum ExternalTool: string
             self::MkvExtract  => 'mkvextract',
             self::MkvPropEdit => 'mkvpropedit',
             self::DoviTool    => 'dovi_tool',
+            self::SherpaVad   => 'sherpa-onnx-vad',
+            self::SherpaLanguageId => 'sherpa-onnx-offline-language-identification',
         };
     }
 
@@ -100,6 +106,8 @@ enum ExternalTool: string
             self::MkvExtract  => 'Subtitle and audio tracks are extracted from an MKV without re-encoding.',
             self::MkvPropEdit => 'MKV track flags, titles, and languages are edited in place without remuxing.',
             self::DoviTool    => 'Dolby Vision profile 7 videos are converted to profile 8.1.',
+            self::SherpaVad   => 'The speech of an audio track is told apart from its music and effects, so the language of the track is heard from the speech alone.',
+            self::SherpaLanguageId => 'The language an undetermined audio track speaks is heard, so Set Languages of Undetermined Audio Tracks can confirm it.',
         };
     }
 
@@ -111,6 +119,7 @@ enum ExternalTool: string
             self::MediaInfo => 'https://mediaarea.net/en/MediaInfo/Download',
             self::MkvMerge, self::MkvExtract, self::MkvPropEdit => 'https://mkvtoolnix.download/downloads.html',
             self::DoviTool => 'https://github.com/quietvoid/dovi_tool/releases',
+            self::SherpaVad, self::SherpaLanguageId => 'https://github.com/k2-fsa/sherpa-onnx/releases',
         };
     }
 
@@ -122,6 +131,7 @@ enum ExternalTool: string
             self::MediaInfo => 'MediaInfo',
             self::MkvMerge, self::MkvExtract, self::MkvPropEdit => 'MKVToolNix',
             self::DoviTool => 'dovi_tool',
+            self::SherpaVad, self::SherpaLanguageId => 'sherpa-onnx',
         };
     }
 
@@ -155,14 +165,15 @@ enum ExternalTool: string
      *
      * It is the sibling of {@see fromCommand()} for an argv element, and splits nothing, because an
      * install folder may hold a space. The name may carry a version and an extension, such as
-     * `ffmpeg-7.1` and `ffmpeg.sh`, and one underscore between two words, as `dovi_tool` has. A
-     * wrapper of any other name is known only by the setting it
-     * came from, which {@see CommandLine::tool()} answers first.
+     * `ffmpeg-7.1` and `ffmpeg.sh`, and its words may be joined by an underscore, as `dovi_tool`
+     * has, or by hyphens between words of two letters or more, as `sherpa-onnx-vad` has, so a version
+     * such as `-n7.1` stays a version. A wrapper of any other name is known only by
+     * the setting it came from, which {@see CommandLine::tool()} answers first.
      */
     public static function fromProgram(string $program): ?self
     {
         $base = preg_replace('#^.*[\\\\/]#s', '', trim($program)) ?? $program;
-        if (preg_match('/^([a-z]+(?:_[a-z]+)?)(?:[-_.]?[nv]?\d+(?:[._-]\d+)*)?(?:\.[a-z][a-z0-9]{0,3})?$/iD', $base, $match) !== 1) {
+        if (preg_match('/^([a-z]+(?:_[a-z]+|(?:-[a-z]{2,}(?![0-9]))+)?)(?:[-_.]?[nv]?\d+(?:[._-]\d+)*)?(?:\.[a-z][a-z0-9]{0,3})?$/iD', $base, $match) !== 1) {
             return null;
         }
 

@@ -64,6 +64,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Set Languages of Undetermined Audio Tracks hears which language a track speaks, with
+  the speech language model you install on Settings → Media Tools.** The model is sherpa-onnx with
+  Silero VAD and OpenAI's Whisper, about 200 MB, and Tabularr installs it on Windows, Linux, and
+  macOS only when you press its Install. The task then listens to the speech of each undetermined
+  track, never its opening music, and a language it hears confirms the track, the title's original
+  language or another, such as a dub's. A track where what it hears and the media manager, the
+  file name, or the track's title name different languages is left and listed with both. Without
+  the model the task works as before, and its run says once that installing it confirms more
+  tracks. The Docker image now carries bzip2, which unpacks the model's download.
+
 - **Tasks — Settings, Subtitles holds Strings to Keep and Strings to Remove for every subtitle
   clean.** A cue that holds a string you save there is kept, or removed, by every task that cleans
   subtitles and by the Clean step of Edit Subtitles, in every run, together with the strings the
@@ -776,6 +786,14 @@ All notable changes to this project are documented here. The format follows
   update, and on a Linux or macOS system set to a Chinese or Japanese legacy character set, a file
   name made for it could break the quoting of one command Tabularr runs. The hub that updates open
   pages is Mercure 1.1.9.
+- **Tasks — A second run with Skip Processed Files on no longer runs out of memory on a large
+  library.** Before its first file, such a run read every file the task had ever processed, in
+  every library, so a second run of Shorten Long Paths for Windows over a library of about 700,000
+  files could pass the task worker's memory limit and end with "Worker exited unexpectedly". A run
+  now reads what the task processed of its own files, 2,000 at a time, and skips the same files as
+  before. A run whose list of files cannot be saved, as when the disk that holds the database is
+  full, now stops before working on any file and says why, where it went on before and changed
+  files with no record of what it changed.
 - **Tasks — An Accept Staged Output run that could not install says why on the Tasks page.** The
   run's row said only "Could not install the staged output", and the reason was only in View Log.
   The row now says why, such as "A file took a name the output goes to after the output was
@@ -808,6 +826,21 @@ All notable changes to this project are documented here. The format follows
   keeps that file's statistics tags, so MediaInfo gives each of its tracks the old file's bitrate.
   The task now takes those track bitrates as unknown and uses the file's overall bitrate, so a
   1.98 Mbps stream with 128 kbps AAC reads 2.12 Mbps where it read 1.67.
+- **Tasks — Find Low Bitrate for Resolution and the Bitrate column read an MKV whose statistics
+  tags mkvpropedit refreshed by its own bitrate.** Rebuild Track Size Metadata with Rebuild File
+  Container off refreshes an MKV's statistics tags with mkvpropedit, which keeps the name of the
+  program that wrote the file, so an MKV that FFmpeg, HandBrake, Tdarr, or Unmanic wrote was still
+  taken as one that kept another file's tags, and its audio counted as video: a 5.57 Mbps stream
+  with a TrueHD track read 9.44 Mbps and was left off the list. Tabularr now reads with ffprobe which
+  program wrote the tags, when it reads a file's MediaInfo, and trusts the tags mkvpropedit or the
+  file's own program wrote. A file already in a library gets the same read in the background after
+  the update, a few files at a time and never while a library scan runs.
+- **UI — A season's or title's row in the task monitor keeps its library and its season whole.** A
+  long series name was cut at the end of the row, so two seasons of one series in two libraries
+  both read "… in Anime Shows Dual:…". The row now shortens the series name and always shows the
+  library and the season, with the whole name in its tooltip as before. A task that finds mixed
+  seasons, such as Find Mixed Release Groups, also dropped the library from those two rows, so they
+  read alike, and now names it.
 - **Tasks — A task leaves an original alone while another task's new file made from it waits in
   Staged Files.** A second task could change the original, which left the waiting file with nothing
   to replace, and a rerun of the first task from Choose New Tracks or another adjustment then put a

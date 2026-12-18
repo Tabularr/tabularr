@@ -22,10 +22,10 @@ final class WorkerBatchProgressListenerFactoryTest extends TestCase
         $seenAtRecord = [];
         $recorder = $this->createMock(DiscoveredFilesRecorder::class);
         $recorder->expects($this->exactly(2))->method('record')->willReturnCallback(
-            static function (int $id, array $files, array &$seen) use (&$seenAtRecord): int {
+            static function (int $id, array $files, array &$seen) use (&$seenAtRecord): Result {
                 $seenAtRecord[] = $seen;
                 $seen['/movie.mkv'] = true;
-                return 1;
+                return Result::successWithInt(1);
             },
         );
         $payloads = [];

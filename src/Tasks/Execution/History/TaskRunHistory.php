@@ -41,6 +41,9 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
     /** The dispositions that mean the file itself changed, so a media_file_events row is written. */
     private const array CHANGE_STATUSES = ['success', 'changed'];
 
+    /** Paths one statement of {@see fetchProcessedAmong()} binds, the size the path lookups of a run's list use. */
+    private const int PROCESSED_PATHS_PER_STATEMENT = 500;
+
     private const string SQL_TASK_FILE_PROCESSED_UPSERT
         = 'INSERT INTO task_processed_files (task_key, media_file_id, status, job_id, updated_at)
          VALUES (:task_key, :media_file_id, :status, :job_id, :updated_at)
@@ -532,83 +535,46 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
     }
 
     /**
-     * The complete processed-file memory for one task, as a hash set. It is the batched
-     * replacement for calling {@see wasProcessedBefore()} once per file: one SELECT over the
-     * compact task_processed_files table, around 11,000 rows, replaces tens of thousands of
-     * per-file probes on a large run.
+     * The live library file at each of `$paths`, with whether this task processed it, for a
+     * Skip Processed run that decides a chunk of its own listed files at a time. A run reads
+     * only its own files this way, never the task's whole processed memory, which holds every
+     * file the task ever processed in every library and grew past the worker's memory limit on
+     * a second run over a large library. A path with no live library file is left out. It uses
+     * the predicate of {@see wasProcessedBefore()}, so a 'queued', 'failed', or rejected
+     * resolution does not count as processed.
      *
-     * The set is a snapshot of the table at call time. A row another job upserts during this
-     * run is not seen, and the only consequence is that a just-processed file is
-     * re-evaluated once, as it would be had this run begun before the other job finished.
-     * The current run's own writes do not matter here, because each file is visited once per
-     * run. It uses the same predicate as {@see wasProcessedBefore()}, so a 'queued' or
-     * 'failed' resolution does not count as processed.
-     *
-     * @return Result<array<int, true>> keyed by media_file_id
+     * @param list<string> $paths
+     * @return Result<array<string, array{0: int, 1: bool}>> each path's library ID and whether it was processed
      */
-    public function fetchProcessedFileIdSet(string $taskKey): Result
+    public function fetchProcessedAmong(string $taskKey, array $paths): Result
     {
-        $listResult = $this->sqliteStatementRunner->fetchColumnList(
-            "SELECT media_file_id FROM task_processed_files
-             WHERE task_key = :task_key
-               AND status NOT IN ('queued', 'failed', :rejected)",
-            [':task_key' => [$taskKey, SQLITE3_TEXT], ':rejected' => [StagedOutputRepository::REJECTED_STATUS, SQLITE3_TEXT]],
-            'fetchProcessedFileIdSet',
-            LogCategory::forClass(self::class),
-        );
-        if ($listResult->isFailure()) {
-            return $listResult;
-        }
-
-        $set = [];
-        foreach ($listResult->getValue() as $mediaFileId) {
-            if ($mediaFileId >= 1) {
-                $set[$mediaFileId] = true;
+        $rows = [];
+        foreach (array_chunk(array_values(array_unique($paths)), self::PROCESSED_PATHS_PER_STATEMENT) as $chunk) {
+            $in = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator(), SQLITE3_TEXT);
+            $fetched = $this->sqliteStatementRunner->fetchAll(
+                "SELECT /* bulk-read-allow: one row for each of the at most 500 paths the statement names, since a path has one live file */ mf.file_path AS file_path, mf.id AS media_file_id, tfp.media_file_id IS NOT NULL AS processed
+                 FROM media_files mf
+                 LEFT JOIN task_processed_files tfp
+                   ON tfp.task_key = :task_key AND tfp.media_file_id = mf.id
+                  AND tfp.status NOT IN ('queued', 'failed', :rejected)
+                 WHERE mf.file_path IN (" . $in->sql . ') AND mf.deleted_at IS NULL',
+                [':task_key' => [$taskKey, SQLITE3_TEXT], ':rejected' => [StagedOutputRepository::REJECTED_STATUS, SQLITE3_TEXT]] + $in->bindings,
+                'fetchProcessedAmong',
+                LogCategory::forClass(self::class),
+            );
+            if ($fetched->isFailure()) {
+                return $fetched;
+            }
+            foreach ($fetched->getValue() as $row) {
+                $path = RowCast::string($row['file_path'] ?? '');
+                $mediaFileId = RowCast::int($row['media_file_id'] ?? 0);
+                if ($path !== '' && $mediaFileId >= 1) {
+                    $rows[$path] = [$mediaFileId, RowCast::int($row['processed'] ?? 0) === 1];
+                }
             }
         }
 
-        return Result::successWithArray($set, 'processed set loaded (' . count($set) . ' file(s)).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * The processed-file memory joined to each file's current live path, as a map from path
-     * to media_file_id. It lets --skip-processed decide before any per-file work, with no
-     * TaskRunFile, no identity SELECT and no in-use probes. Both tables live in the main
-     * database, so this is one indexed JOIN.
-     *
-     * A file renamed since it was processed no longer matches its stored path and misses
-     * this map, and the id-keyed {@see fetchProcessedFileIdSet()} check later in the
-     * pipeline is the backstop for that case. It has the same snapshot semantics and
-     * processed predicate as the id set.
-     *
-     * @return Result<array<string, int>> a map of file_path to media_file_id
-     */
-    public function fetchProcessedFilePathMap(string $taskKey): Result
-    {
-        $fetchResult = $this->sqliteStatementRunner->fetchAll(
-            "SELECT /* bulk-read-allow: one row per file the task processed, read once by its task worker, whose memory limit is sized for a whole library */ mf.file_path AS file_path, tfp.media_file_id AS media_file_id
-             FROM task_processed_files tfp
-             INNER JOIN media_files mf ON mf.id = tfp.media_file_id AND mf.deleted_at IS NULL
-             WHERE tfp.task_key = :task_key
-               AND tfp.status NOT IN ('queued', 'failed', :rejected)",
-            [':task_key' => [$taskKey, SQLITE3_TEXT], ':rejected' => [StagedOutputRepository::REJECTED_STATUS, SQLITE3_TEXT]],
-            'fetchProcessedFilePathMap',
-            LogCategory::forClass(self::class),
-        );
-        if ($fetchResult->isFailure()) {
-            return $fetchResult;
-        }
-
-        $map = [];
-        foreach ($fetchResult->getValue() as $row) {
-            $path = RowCast::string($row['file_path'] ?? '');
-            $mediaFileId = RowCast::int($row['media_file_id'] ?? 0);
-            if ($path !== '' && $mediaFileId >= 1) {
-                $map[$path] = $mediaFileId;
-            }
-        }
-
-        return Result::successWithArray($map, 'processed path map loaded (' . count($map) . ' file(s)).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($rows, 'processed memory of ' . count($rows) . ' listed file(s) read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

@@ -9,10 +9,18 @@ use App\Core\Platform\HostPlatform;
 /**
  * The pinned set of upstream artifacts this app knows how to install.
  *
- * FFmpeg, MediaInfo, and MKVToolNix are pinned for Windows x64 only. dovi_tool is pinned for
- * every system Tabularr runs on, Windows x64, Linux on x86_64 and arm64, and macOS, because no
- * distribution or Homebrew core carries it, so {@see self::offersOnThisHost()} answers per
- * package.
+ * FFmpeg, MediaInfo, and MKVToolNix are pinned for Windows x64 only. dovi_tool and the speech
+ * language model are pinned for every system Tabularr runs on, Windows x64, Linux on x86_64 and
+ * arm64, and macOS, because no distribution or Homebrew core carries them, so
+ * {@see self::offersOnThisHost()} answers per package.
+ *
+ * The speech language model is sherpa-onnx's two programs, its voice activity detector and its
+ * spoken language identification, with two models they read: Silero VAD, which finds the speech
+ * in a stretch of a track, and OpenAI's multilingual Whisper, which names the language of that
+ * speech. The programs come from sherpa-onnx's release, whose archives hold every program the
+ * project builds, so an install keeps the two it runs and the libraries they load. The models
+ * are pinned files beside them: Whisper's from the Hugging Face repository sherpa-onnx's own
+ * documentation names, at a fixed revision, and Silero VAD's from sherpa-onnx's release.
  *
  * Each entry names an immutable, version-specific URL and the SHA-256 of the bytes at it.
  * FFmpeg's hash matches the GitHub release asset's own `digest` field, and MKVToolNix's
@@ -67,8 +75,8 @@ class ToolDownloadCatalog
 
     /**
      * Whether this machine can install the package from this catalog: every package on
-     * Windows, and dovi_tool alone on Linux on x86_64 or arm64 and on macOS, where the
-     * package manager provides the others.
+     * Windows, and dovi_tool and the speech language model on Linux on x86_64 or arm64 and on
+     * macOS, where the package manager provides the others.
      */
     public function offersOnThisHost(ToolPackage $package): bool
     {
@@ -76,7 +84,11 @@ class ToolDownloadCatalog
             return true;
         }
 
-        return $package === ToolPackage::DoviTool && $this->doviToolBuild() !== null;
+        return match ($package) {
+            ToolPackage::DoviTool => $this->doviToolBuild() !== null,
+            ToolPackage::SpeechLanguageModel => $this->speechBuild() !== null,
+            default => false,
+        };
     }
 
     /**
@@ -165,6 +177,97 @@ class ToolDownloadCatalog
             ),
 
             ToolPackage::DoviTool => $this->doviTool(),
+            ToolPackage::SpeechLanguageModel => $this->speechLanguageModel(),
+        };
+    }
+
+    /** The sherpa-onnx release every system installs the speech language model from. */
+    private const string SHERPA_ONNX_VERSION = '2.0.4';
+
+    /** The Whisper model the speech language model hears with, which {@see self::WHISPER_FILES} pins. */
+    public const string WHISPER_MODEL = 'base';
+
+    /**
+     * The int8 Whisper encoder and decoder of {@see self::WHISPER_MODEL}, at a fixed revision of the
+     * repository sherpa-onnx's documentation names, each with its SHA-256, which Hugging Face's
+     * own ETag of the file gives, and its size. They are the same bytes as the files in
+     * sherpa-onnx's own `sherpa-onnx-whisper-base.tar.bz2`, which holds the larger float models too.
+     */
+    private const array WHISPER_FILES = [
+        ['https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-encoder.int8.onnx', '0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11', 29_120_534, 'models/whisper-encoder.int8.onnx'],
+        ['https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-decoder.int8.onnx', '9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d', 130_672_026, 'models/whisper-decoder.int8.onnx'],
+    ];
+
+    /** Silero VAD from sherpa-onnx's model release, with the SHA-256 its `digest` field gives. */
+    private const array SILERO_VAD_FILE = ['https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx', '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6', 643_854, 'models/silero_vad.onnx'];
+
+    /**
+     * Each sherpa-onnx build: the release asset, its SHA-256 as the release's `digest` field gives
+     * it, its size, the folder that wraps it, the extension of its programs, and the paths an
+     * install keeps. The Linux builds need glibc 2.17 or later, so one build runs on every
+     * distribution Tabularr runs on. The Windows build is the one linked with the C++ runtime
+     * inside it, so it runs on a Windows that has no Visual C++ Redistributable, and it holds
+     * onnxruntime beside its programs, where Windows looks first, rather than the older copy some
+     * Windows versions keep in System32. The macOS build is universal.
+     */
+    private const array SHERPA_ONNX_BUILDS = [
+        'windows-x86_64' => ['sherpa-onnx-v2.0.4-win-x64-shared-MT-Release-no-tts.tar.bz2', '156c0bc9d11c2e487988af145b1884e52b407930e4fbe5f0ff16fb65c7a639a8', 32_427_158, 'sherpa-onnx-v2.0.4-win-x64-shared-MT-Release-no-tts/', '.exe', ['bin/sherpa-onnx-vad.exe', 'bin/sherpa-onnx-offline-language-identification.exe', 'bin/onnxruntime.dll', 'bin/onnxruntime_providers_shared.dll']],
+        'linux-x86_64'   => ['sherpa-onnx-v2.0.4-linux-x64-shared.tar.bz2', '941e4d2617bd6cc7a57c0b5db13d1066cecaf1972c500e885bbfd754d441f4d0', 45_551_496, 'sherpa-onnx-v2.0.4-linux-x64-shared/', '', ['bin/sherpa-onnx-vad', 'bin/sherpa-onnx-offline-language-identification', 'lib']],
+        'linux-aarch64'  => ['sherpa-onnx-v2.0.4-linux-aarch64-shared-cpu.tar.bz2', 'e17a7c8a8871863f7d6ea5521d33b1ac9700dbf5ee131772834fbe17a1eced4e', 43_867_763, 'sherpa-onnx-v2.0.4-linux-aarch64-shared-cpu/', '', ['bin/sherpa-onnx-vad', 'bin/sherpa-onnx-offline-language-identification', 'lib']],
+        'macos'          => ['sherpa-onnx-v2.0.4-osx-universal2-shared.tar.bz2', 'b1bc569a86bedb086561a3545eade4516387938b76c5ad28bbff092e61812e2a', 68_564_774, 'sherpa-onnx-v2.0.4-osx-universal2-shared/', '', ['bin/sherpa-onnx-vad', 'bin/sherpa-onnx-offline-language-identification', 'lib']],
+    ];
+
+    /**
+     * The speech language model's build for this machine, with the two models beside it. A
+     * machine with no build of its own, which {@see self::offersOnThisHost()} never offers it to,
+     * is answered with the Linux x86_64 build, as dovi_tool's is.
+     */
+    private function speechLanguageModel(): ToolDownload
+    {
+        [$asset, $sha256, $bytes, $wrapper, $suffix, $keep] = $this->speechBuild() ?? self::SHERPA_ONNX_BUILDS['linux-x86_64'];
+        $files = array_map(
+            static fn(array $file): ToolDownloadFile => new ToolDownloadFile($file[0], $file[1], $file[2], $file[3]),
+            [...self::WHISPER_FILES, self::SILERO_VAD_FILE],
+        );
+
+        return new ToolDownload(
+            package: ToolPackage::SpeechLanguageModel,
+            version: self::SHERPA_ONNX_VERSION,
+            url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v' . self::SHERPA_ONNX_VERSION . '/' . $asset,
+            sha256: $sha256,
+            bytes: $bytes,
+            stripPrefix: $wrapper,
+            executables: [
+                'sherpa-onnx-vad' => 'bin/sherpa-onnx-vad' . $suffix,
+                'sherpa-onnx-offline-language-identification' => 'bin/sherpa-onnx-offline-language-identification' . $suffix,
+            ],
+            keep: $keep,
+            files: $files,
+        );
+    }
+
+    /**
+     * This machine's entry of {@see self::SHERPA_ONNX_BUILDS}, or null when sherpa-onnx publishes no
+     * build for it.
+     *
+     * @return array{0: string, 1: string, 2: int, 3: string, 4: string, 5: list<string>}|null
+     */
+    private function speechBuild(): ?array
+    {
+        $key = $this->buildKey();
+
+        return $key === null ? null : self::SHERPA_ONNX_BUILDS[$key];
+    }
+
+    /** This machine's key in the per-system build tables, or null for a machine none of them has. */
+    private function buildKey(): ?string
+    {
+        return match (true) {
+            $this->platform->isWindows() => 'windows-x86_64',
+            $this->platform === HostPlatform::MacOs => 'macos',
+            $this->platform === HostPlatform::Linux && in_array($this->machine, ['x86_64', 'amd64'], true) => 'linux-x86_64',
+            $this->platform === HostPlatform::Linux && in_array($this->machine, ['aarch64', 'arm64'], true) => 'linux-aarch64',
+            default => null,
         };
     }
 
@@ -210,13 +313,7 @@ class ToolDownloadCatalog
      */
     private function doviToolBuild(): ?array
     {
-        $key = match (true) {
-            $this->platform->isWindows() => 'windows-x86_64',
-            $this->platform === HostPlatform::MacOs => 'macos',
-            $this->platform === HostPlatform::Linux && in_array($this->machine, ['x86_64', 'amd64'], true) => 'linux-x86_64',
-            $this->platform === HostPlatform::Linux && in_array($this->machine, ['aarch64', 'arm64'], true) => 'linux-aarch64',
-            default => null,
-        };
+        $key = $this->buildKey();
 
         return $key === null ? null : self::DOVI_TOOL_BUILDS[$key];
     }

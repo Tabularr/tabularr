@@ -216,7 +216,10 @@ the unit from the job, so a run recorded before units keeps listing its files. T
 and `unitCounts`.
 
 The task monitor lists a unit run's units, one row each, named by the series or movie folder or by
-the show with its season. The row's result line is the task's report for the unit, and the line
+the show with its season. When a name runs longer than the row, the row shortens the folder's part
+and keeps whole what follows it, the library that tells two folders of one name apart and the
+season, because `ReportUnitGroup::nameParts()` splits the name where the unit's key says the folder
+ends, and the row's tooltip holds the whole name. The row's result line is the task's report for the unit, and the line
 under it counts the mix of its files, as "20 files: 19 renamed, 1 failed". A unit the task gave no
 report reads that count alone as its result line. The row is closed until the reader opens it, and it then lists its files, each with its
 own report. A search finds a unit by its own name or by its files' names. An action that picks
@@ -282,7 +285,8 @@ its one closing sentence.
 
 `failed` is never derived from counts. It belongs to a run that could not reach normal
 finalization: a failure `Result` from `execute()`, a failed validation, a worker that never
-started, or a run time limit that stopped or skipped a file. A run that finalized normally
+started, a run time limit that stopped or skipped a file, or a list of the run's files that could
+not be saved, which stops the run before its first file. A run that finalized normally
 is never wholly `failed` for a few failed files.
 
 `TaskTerminalVerdict::fromOutcome()` turns the outcome into the status, the sentence, and

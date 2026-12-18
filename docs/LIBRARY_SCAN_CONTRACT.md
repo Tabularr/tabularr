@@ -530,6 +530,22 @@ stored. A task checks at the moment it is about to act on a file, and only for t
 step uses, which [MEDIAINFO_PARSE_SPEED.md](MEDIAINFO_PARSE_SPEED.md#tasks-that-need-detailed-mediainfo)
 describes.
 
+### The program that wrote a Matroska file's statistics tags
+
+A read of MediaInfo, the scan's own, a fast read, and a detailed read alike, also reads with
+ffprobe which program wrote the statistics tags of a Matroska file that mkvmerge did not mux and
+whose tracks hold a stream size, because MediaInfo 26.10 and earlier name no such program and the
+Bitrate column and Find Low Bitrate for Resolution trust the tags only when that program is
+mkvpropedit or the program that wrote the file. `StatisticsWriterReader` reads it under the
+mediainfo command timeout and stores it in `mediainfo_video_tracks.statistics_writer`, an empty
+text when the file names none. Such files were 3% of the Matroska files of a lab library, and each
+read took 61 ms, so a scan of new files does it in the same pass rather than owe it.
+
+A file a library held before the column existed is read in the background by the runner's
+`StatisticsWriterBackfillDuty`, newest files first, 2 seconds at a time, and never while a library
+scan runs. It finds them by the column being NULL, so it costs nothing once every file is read,
+and it rewrites only the bitrate figures and the MediaInfo hash, never the stored record.
+
 ## The mechanism: the changed-title ledger
 
 `ScanState` carries the ledger. The reconcile phase writes a title path into it whenever it
