@@ -23,7 +23,7 @@ final class V300MetadataSourceCountsTest extends LibraryMutationDatabaseTest
     {
         parent::setUp();
         $this->exec('ALTER TABLE media_title_details DROP COLUMN metadata_sources_json');
-        // The owed merges had a table of their own until V349OwedWork moved them into the ledger.
+        // The owed merges had a table of their own until V350OwedWork moved them into the ledger.
         $this->exec('CREATE TABLE scan_owed_merges (job_id INTEGER PRIMARY KEY, owed_at TEXT NOT NULL)');
     }
 

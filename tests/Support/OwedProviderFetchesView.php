@@ -10,7 +10,7 @@ use PHPUnit\Framework\Assert;
 
 /**
  * Gives a test the owed metadata provider fetches as rows of their own, `owed_provider_fetches`,
- * with the columns they had before V349OwedWork moved them into the owed work ledger, so a test
+ * with the columns they had before V350OwedWork moved them into the owed work ledger, so a test
  * that writes or reads one fetch keeps reading as the domain speaks.
  *
  * The view is temporary to the connection, and its triggers write each insert, update, and delete

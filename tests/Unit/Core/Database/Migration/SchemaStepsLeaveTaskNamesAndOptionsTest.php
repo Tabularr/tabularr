@@ -37,7 +37,7 @@ final class SchemaStepsLeaveTaskNamesAndOptionsTest extends TestCase
      * @var array<string, string>
      */
     private const array WRITE_ONLY_UNDECLARED_KEYS = [
-        'V349OwedWork.php'            => "It marks each waiting scan whose folders it moves into scan_owed_folders with owed_folders, and reads scan_gates, which only the scan's own launch sets.",
+        'V350OwedWork.php'            => "It marks each waiting scan whose folders it moves into scan_owed_folders with owed_folders, and reads scan_gates, which only the scan's own launch sets.",
         'R121OwedWorkFromRuntime.php' => "It moves the counts of the runtime table scan_joins into scan_requests of each waiting scan, a record of who asked for the scan.",
     ];
 

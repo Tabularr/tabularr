@@ -14,7 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v348 to v349: the folders waiting scans owe move out of the queued scan jobs into
+ * v349 to v350: the folders waiting scans owe move out of the queued scan jobs into
  * `scan_owed_folders`, and the merge debts of `scan_owed_merges` into the ledger `scan_owed_work_items`.
  *
  * A queued scan that another launch could join held its folders in `target_paths_json`, and a
@@ -29,11 +29,11 @@ use App\Core\Models\Result;
  * subject is the job, and the old table goes. RuntimeSteps\R121OwedWorkFromRuntime moves the owed
  * rows of runtime.db once the main schema is current.
  */
-final class V349OwedWork implements MigrationStep
+final class V350OwedWork implements MigrationStep
 {
     public function targetVersion(): int
     {
-        return 349;
+        return 350;
     }
 
     public function describe(): string
@@ -53,7 +53,7 @@ final class V349OwedWork implements MigrationStep
 
         $statements = [
             // The jobs whose folders move, remembered for the three statements that follow.
-            "CREATE TEMP TABLE v349_owed_jobs AS
+            "CREATE TEMP TABLE v350_owed_jobs AS
                 SELECT id FROM jobs
                  WHERE status = 'queued'
                    AND json_valid(options_json) AND json_type(options_json, '$.scan_gates') IS NOT NULL
@@ -66,10 +66,10 @@ final class V349OwedWork implements MigrationStep
                 SELECT j.id, p.value, CASE WHEN COALESCE(j.trigger_source, '') = '' THEN 'manual' ELSE j.trigger_source END,
                        (SELECT value FROM scan_owed_sequences WHERE name = 'scan_owed_folders'), COALESCE(j.updated_at, j.queued_at, CURRENT_TIMESTAMP)
                   FROM jobs j, json_each(j.target_paths_json) p
-                 WHERE j.id IN (SELECT id FROM v349_owed_jobs) AND p.type = 'text' AND p.value <> ''",
+                 WHERE j.id IN (SELECT id FROM v350_owed_jobs) AND p.type = 'text' AND p.value <> ''",
             "UPDATE jobs SET target_paths_json = '[]', options_json = json_set(options_json, '$.owed_folders', json('true'))
-              WHERE id IN (SELECT id FROM v349_owed_jobs)",
-            'DROP TABLE v349_owed_jobs',
+              WHERE id IN (SELECT id FROM v350_owed_jobs)",
+            'DROP TABLE v350_owed_jobs',
         ];
         if ($db->querySingle("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'scan_owed_merges'") !== null) {
             $statements[] = "UPDATE scan_owed_sequences SET value = value + 1 WHERE name = 'scan_owed_work_items'";

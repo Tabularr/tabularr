@@ -1587,7 +1587,7 @@ final class CurrentSchema
         foreach (['task_presets', 'schedules', 'triggers', 'jobs', 'job_preset_snapshots'] as $table) {
             $this->ddl->addColumnIfMissing($table, 'options_version', 'INTEGER NOT NULL DEFAULT 0');
         }
-        // The folders waiting scans owe and the ledger of the scan's other owed work. See V349OwedWork.
+        // The folders waiting scans owe and the ledger of the scan's other owed work. See V350OwedWork.
         foreach (self::owedWorkStatements() as $sql) {
             /* sql-identifier: owedWorkStatements() returns only literal DDL */
             $this->db->exec($sql);

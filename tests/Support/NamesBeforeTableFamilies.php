@@ -19,7 +19,7 @@ final class NamesBeforeTableFamilies
 {
     public static function main(SqliteConnection $db): void
     {
-        // The merge debts had a table of their own until V349OwedWork moved them into the owed
+        // The merge debts had a table of their own until V350OwedWork moved them into the owed
         // work ledger, so an older database holds that table and none of the ledger's.
         foreach (['DROP TABLE IF EXISTS scan_owed_folders', 'DROP TABLE IF EXISTS scan_owed_work_items', 'DROP TABLE IF EXISTS scan_owed_sequences',
             'CREATE TABLE IF NOT EXISTS scan_owed_merges (job_id INTEGER PRIMARY KEY, owed_at TEXT NOT NULL)'] as $statement) {
