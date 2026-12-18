@@ -160,6 +160,35 @@ final class RestoredSettingsTest extends TestCase
         self::assertNotSame('', \App\Core\Utils\Cast::toString($waiting->getValue()['value'] ?? ''), 'They still wait.');
     }
 
+    /**
+     * Settings that cannot be applied are taken away all the same, so a start does not try them at
+     * every start and the restore's other parts stand.
+     */
+    public function testSettingsThatFailToApplyAreNotTriedAgain(): void
+    {
+        $this->leaveWaiting('not json', []);
+        $section = $this->createMock(ConfigRestoreSection::class);
+        $section->expects(self::once())->method('apply')->willReturn(Result::invalidArgumentFailure('The snapshot is not JSON.'));
+
+        $first = $this->restored($section)->applyIfWaiting();
+        $second = $this->restored($section)->applyIfWaiting();
+
+        self::assertTrue($first->isSuccess(), $first->getMessage());
+        self::assertSame(['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0], $first->getValue()['summary'] ?? null);
+        self::assertSame([], $second->getValue());
+    }
+
+    /** Settings a start stopped applying, whose claim ran out, are applied by the next start. */
+    public function testSettingsAStartStoppedApplyingAreAppliedByTheNextStart(): void
+    {
+        $this->leaveWaiting('{}', []);
+        self::assertTrue($this->mainDatabase()->getDb()->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('restore.waiting_settings_claim', '" . (time() - 1) . "')"));
+        $section = $this->createMock(ConfigRestoreSection::class);
+        $section->expects(self::once())->method('apply')->willReturn(Result::successWithArray(['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0], 'applied', LogLevel::Debug));
+
+        self::assertNotSame([], $this->restored($section)->applyIfWaiting()->getValue());
+    }
+
     /** A later restore's settings replace those an earlier one left. */
     public function testALaterRestoreReplacesTheSettingsAnEarlierOneLeft(): void
     {
