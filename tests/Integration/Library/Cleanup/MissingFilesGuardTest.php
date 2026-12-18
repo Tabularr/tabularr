@@ -851,7 +851,7 @@ final class MissingFilesGuardTest extends TestCase
     /** A film's own item, of title `$title`, as a scan makes one for each line of versions. */
     private function insertItem(int $item, int $title): void
     {
-        $this->execute("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES ({$item}, {$title}, 1, 'title', datetime('now'), datetime('now'))");
+        $this->execute("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES ({$item}, {$title}, 1, 'media', datetime('now'), datetime('now'))");
     }
 
     private function execute(string $sql): void

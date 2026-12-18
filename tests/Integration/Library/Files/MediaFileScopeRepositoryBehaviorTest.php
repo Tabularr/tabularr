@@ -149,7 +149,7 @@ final class MediaFileScopeRepositoryBehaviorTest extends TestCase
 
     public function testUnparsedFilesDeduplicateNestedScopesAcrossChunks(): void
     {
-        $this->db()->exec("UPDATE media_items SET kind = 'dedicated' WHERE id IN (1, 3, 4, 5)");
+        $this->db()->exec("UPDATE media_items SET kind = 'media' WHERE id IN (1, 3, 4, 5)");
         $paths = array_merge(['/Media/Show'], array_map(static fn(int $id): string => '/absent/' . $id, range(1, 200)), ['/Media/Show/Season']);
         self::assertSame([['id' => 1, 'file_path' => '/Media/Show/Season/one.mkv', 'file_extension' => 'mkv', 'media_item_id' => 1, 'media_title_id' => 1]], self::assertSucceeded($this->scope()->findUnparsedFilesUnderPaths($paths)));
     }

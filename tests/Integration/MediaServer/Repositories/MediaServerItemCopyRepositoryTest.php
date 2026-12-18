@@ -183,7 +183,7 @@ final class MediaServerItemCopyRepositoryTest extends TestCase
     }
 
     /** @param list<array{int, int}> $episodes Season and episode numbers. */
-    private function file(int $titleId, string $path, array $episodes = [], string $kind = 'title'): int
+    private function file(int $titleId, string $path, array $episodes = [], string $kind = 'media'): int
     {
         $id = $this->nextId++;
         $now = self::NOW;

@@ -18,7 +18,6 @@ final readonly class FolderFile
     public function __construct(
         public int $id,
         public int $itemId,
-        public string $itemKind,
         public string $path,
         public string $filename,
         public string $extension,
@@ -41,7 +40,6 @@ final readonly class FolderFile
         return new self(
             id: RowCast::int($row['id'] ?? 0),
             itemId: RowCast::int($row['media_item_id'] ?? 0),
-            itemKind: RowCast::string($row['item_kind'] ?? ''),
             path: RowCast::string($row['file_path'] ?? ''),
             filename: RowCast::string($row['filename'] ?? ''),
             extension: strtolower(RowCast::string($row['file_extension'] ?? '')),

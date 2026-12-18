@@ -271,7 +271,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->check();
         $repository = $this->repository();
         $kinds = ShownEpisodeKind::cases();
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (503, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (503, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (603, 503, '/tv/Some Show/Season 01/Some Show - S01E03 - A Quiet Harbor [WEBDL-1080p].mkv', 'Some Show - S01E03 - A Quiet Harbor [WEBDL-1080p].mkv', 'mkv', 1, 1, '" . self::NOW . "')");
         $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_id, remote_file_id, created_at, updated_at) VALUES (603, 2, 'plex', '103', '9003', '" . self::NOW . "', '" . self::NOW . "')");
         $rowId = RowCast::int($this->rows('SELECT id FROM mediaserver_entries WHERE media_entry_id = 103')[0]['id'] ?? null);
@@ -535,7 +535,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
     /** Gives each episode of the library that has none a file on disk. */
     private function putEveryEpisodeOnDisk(): void
     {
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) SELECT id, media_title_id, 'entry', '" . self::NOW . "', '" . self::NOW . "' FROM media_entries WHERE id NOT IN (SELECT media_entry_id FROM media_entry_items)");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) SELECT id, media_title_id, 'media', '" . self::NOW . "', '" . self::NOW . "' FROM media_entries WHERE id NOT IN (SELECT media_entry_id FROM media_entry_items)");
         $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) SELECT id, id, media_title_id, 1, '" . self::NOW . "' FROM media_entries WHERE id NOT IN (SELECT media_entry_id FROM media_entry_items)");
         $this->exec("INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
             SELECT id, '/tv/' || id || '.mkv', id || '.mkv', 'mkv', 1, 1, '" . self::NOW . "' FROM media_items WHERE id NOT IN (SELECT media_item_id FROM media_files WHERE media_item_id IS NOT NULL)");

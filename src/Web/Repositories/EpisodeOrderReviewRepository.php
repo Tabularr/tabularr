@@ -432,7 +432,7 @@ class EpisodeOrderReviewRepository
     }
 
     /**
-     * Every live video or audio file of a series that a scan gave an item of its own, because it
+     * Every live video or audio file of a series on a line that links no episode, because a scan
      * read no episode from the file's name, with the series' ID and the file's path, the series in
      * the order of their names. A file whose name holds a number that names no episode, such as
      * S08E00, is among them, so {@see \App\Web\Services\EpisodeOrderReview::filesWithoutEpisodeNumber()}
@@ -449,7 +449,7 @@ class EpisodeOrderReviewRepository
             /* sql-identifier: the kind constants are literal, and the extension list is bound */
             "SELECT /* bulk-read-allow: one row per series file a scan placed on no episode, one on the reference library */ mt.id AS title, mf.id, mf.file_path AS path
                FROM media_titles mt
-               JOIN media_items mi ON mi.media_title_id = mt.id AND mi.kind = '" . MediaItemKind::DEDICATED . "'
+               JOIN media_items mi ON mi.media_title_id = mt.id AND mi.kind = '" . MediaItemKind::MEDIA . "'
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
               WHERE mt.kind = '" . MediaKind::Series->titleKind() . "'
                 AND (mf.file_extension = '' OR " . $extensions->sql . ")
@@ -526,12 +526,14 @@ class EpisodeOrderReviewRepository
     public function filesToReview(array $titleIds): Result
     {
         $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: MediaItemKind::holdsItsEntriesSql() is literal SQL over a literal alias */
         $rows = $this->runner->fetchAll(
             "SELECT me.media_title_id, m.service, COUNT(DISTINCT me.id) AS files
                FROM media_entries me
                JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number <> 0
                JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.state = 'review'
-              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_items hi ON hi.id = mei.media_item_id AND ' . MediaItemKind::holdsItsEntriesSql('hi') . '
+                                                  JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                                                   WHERE mei.media_entry_id = me.id)
               GROUP BY me.media_title_id, m.service',
             $in->bindings,
@@ -563,6 +565,7 @@ class EpisodeOrderReviewRepository
     {
         $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $proof = static fn(EpisodeProof $proof): array => ['"' . $proof->label() . '"', SQLITE3_TEXT];
+        /* sql-identifier: MediaItemKind::holdsItsEntriesSql() is literal SQL over a literal alias */
         $rows = $this->runner->fetchAll(
             "SELECT me.media_title_id, m.service, COUNT(DISTINCT me.id) AS files
                FROM media_entries me
@@ -572,7 +575,8 @@ class EpisodeOrderReviewRepository
                 AND instr(COALESCE(m.proofs_json, ''), :by_name) = 0 AND instr(COALESCE(m.proofs_json, ''), :by_similar) = 0
                 AND instr(COALESCE(m.proofs_json, ''), :by_date) = 0 AND instr(COALESCE(m.proofs_json, ''), :by_converted) = 0
                 AND instr(COALESCE(m.proofs_json, ''), :by_conflict) = 0
-              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_items hi ON hi.id = mei.media_item_id AND ' . MediaItemKind::holdsItsEntriesSql('hi') . '
+                                                  JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                                                   WHERE mei.media_entry_id = me.id)
               GROUP BY me.media_title_id, m.service',
             $in->bindings + [
@@ -607,11 +611,13 @@ class EpisodeOrderReviewRepository
     public function seasons(array $titleIds): Result
     {
         $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: MediaItemKind::holdsItsEntriesSql() is literal SQL over a literal alias */
         $files = $this->runner->fetchAll(
             "SELECT me.media_title_id, mv.number AS season, COUNT(*) AS episodes, '' AS service
                FROM media_entries me
                JOIN media_volumes mv ON mv.id = me.media_volume_id
-              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_items hi ON hi.id = mei.media_item_id AND ' . MediaItemKind::holdsItsEntriesSql('hi') . '
+                                                  JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                                                   WHERE mei.media_entry_id = me.id)
               GROUP BY me.media_title_id, mv.number',
             $in->bindings,

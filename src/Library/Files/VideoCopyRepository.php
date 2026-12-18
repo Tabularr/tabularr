@@ -175,28 +175,28 @@ class VideoCopyRepository
     }
 
     /**
-     * The joins from the file `mf` on its item `me` to its copies `other`: a live file of the same
-     * part on another item of the file's episodes, or on the film's own item, never on an extra.
+     * The joins from the file `mf` on its line `me` to its copies `other`: a live file of the same
+     * part on another video's line of the file's episodes, or on another line of the film, never on
+     * an extra's line or a side file's.
      *
      * @param self::BY_* $by
      */
     private static function copyJoin(string $by): string
     {
-        $extra = MediaItemKind::EXTRA;
-        $title = MediaItemKind::TITLE;
+        $media = MediaItemKind::MEDIA;
         $toItems = $by === self::BY_EPISODE
             ? 'JOIN media_entry_items own_entry ON own_entry.media_item_id = me.id
                JOIN media_entry_items other_entry ON other_entry.media_entry_id = own_entry.media_entry_id
                JOIN media_items other_item ON other_item.id = other_entry.media_item_id'
-            : "JOIN media_items other_item ON other_item.media_title_id = me.media_title_id AND other_item.kind = '{$title}'";
+            : 'JOIN media_items other_item ON other_item.media_title_id = me.media_title_id';
 
         return $toItems . "
                JOIN media_files other ON other.media_item_id = other_item.id AND other.deleted_at IS NULL AND other.id <> mf.id
-                AND other_item.part_number = me.part_number AND other_item.kind <> '{$extra}'";
+                AND other_item.part_number = me.part_number AND other_item.kind = '{$media}'";
     }
 
     /**
-     * Whether the file on item `me` is placed: on an episode, or on its film's own item.
+     * Whether the file on line `me` is placed: on an episode, or on a line of its film.
      *
      * @param self::BY_* $by
      */
@@ -204,7 +204,7 @@ class VideoCopyRepository
     {
         return $by === self::BY_EPISODE
             ? 'EXISTS (SELECT 1 FROM media_entry_items placed WHERE placed.media_item_id = me.id)'
-            : "me.kind = '" . MediaItemKind::TITLE . "'";
+            : "me.kind = '" . MediaItemKind::MEDIA . "'";
     }
 
     /**

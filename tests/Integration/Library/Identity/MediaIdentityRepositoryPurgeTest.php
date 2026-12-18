@@ -520,7 +520,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $titleId = $this->seedTitle('/lib/' . $name);
         $this->exec(
             "INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at)
-             VALUES ({$titleId}, 1, 'title', '{$this->now}', '{$this->now}')",
+             VALUES ({$titleId}, 1, 'media', '{$this->now}', '{$this->now}')",
         );
         $itemId = (int) $this->db->lastInsertRowID();
 

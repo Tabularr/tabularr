@@ -79,7 +79,7 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
         $this->title('a track with no value', [['a', null], ['a']]);
         // An extra of a series has an item of its own, and the title has episodes.
         $id = $this->file(9000, 'all the same', 9, 'mkv');
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (9000, 2, 'dedicated', '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (9000, 2, 'media', '2026-01-01', '2026-01-01')");
         self::assertGreaterThan(0, $id);
         // A list that holds nothing is none.
         $this->insert('media_title_details', ['media_title_id' => 1, 'genres_json' => '[]']);
@@ -488,7 +488,7 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
     public function testATitleOfManyFilesHasOneValue(): void
     {
         $this->insert('media_titles', ['id' => 500, 'title' => 'Many', 'title_path' => '/m/many', 'kind' => 'series', 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
-        $this->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) SELECT 100000 + i, 500, 'entry', '2026-01-01', '2026-01-01' FROM n");
+        $this->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) SELECT 100000 + i, 500, 'media', '2026-01-01', '2026-01-01' FROM n");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) SELECT id, id, '/m/many/' || id || '.mkv', id || '.mkv', 'mkv', 1, 1, '2026-01-01' FROM media_items WHERE media_title_id = 500");
         $this->exec("INSERT INTO mediainfo_audio_tracks (media_file_id, stream_order, stream_kind_order, format) SELECT id, 1, 0, 'AAC' FROM media_files WHERE id > 100000");
         self::assertSame(['AAC', 5000], $this->formatOf(500));
@@ -534,7 +534,7 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
         $this->insert('media_titles', ['id' => $title, 'title' => ucfirst($name), 'title_path' => '/m/' . $name, 'kind' => 'series', 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
         foreach ($files as $index => $tracks) {
             $item = $title * 100 + $index;
-            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$item}, {$title}, 'entry', '2026-01-01', '2026-01-01')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$item}, {$title}, 'media', '2026-01-01', '2026-01-01')");
             $id = $this->file($item, $name, 0, 'mkv');
             foreach ($tracks as $order => $format) {
                 $this->insert('mediainfo_audio_tracks', ['media_file_id' => $id, 'stream_order' => count($tracks) - $order, 'stream_kind_order' => $order, 'format' => $format]);

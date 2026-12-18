@@ -22,7 +22,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * Pins the plan of the scan's two set reads under any planner statistics.
  *
- * `MediaFileRepository::findLiveCompanionsOnEntrylessItems()` and
+ * `MediaFileRepository::findLiveSideFilesWithoutVideo()` and
  * `MediaManagerSatelliteRepository::findTitlesWithUnlistedFiles()` take their ids as one JSON
  * array, pin each join with `CROSS JOIN` and pin how they read `media_files`. Each plan is
  * checked with no statistics, with the zero counts `ANALYZE` records for an empty schema, as a

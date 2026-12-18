@@ -3507,7 +3507,7 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->method('findTitleIdentitiesByPaths')
             ->willReturn(Result::successWithArray([$titlePath => ['id' => 200, 'music' => false]]));
 
-        $mediaRepository->method('findLiveCompanionsOnEntrylessItems')->willReturn(Result::successWithArray([]));
+        $mediaRepository->method('findLiveSideFilesWithoutVideo')->willReturn(Result::successWithArray([]));
         $mediaLifecycleRepository->expects($this->never())->method('relinkMediaFileItem');
 
         $scanner = $this->assembleReclaimScanner($walked, $titlePath, $mediaIdentityRepository, $mediaRepository, $mediaLifecycleRepository, $mediaRemovalRepository);
@@ -3551,7 +3551,7 @@ final class LibraryScannerTest extends TestCase
             ->willReturn(Result::successWithArray([$titlePath => ['id' => 200, 'music' => false]]));
 
         $mediaRepository->expects($this->once())
-            ->method('findLiveCompanionsOnEntrylessItems')
+            ->method('findLiveSideFilesWithoutVideo')
             ->willReturn(Result::successWithArray([
                 200 => [['id' => 500, 'file_path' => $subtitlePath, 'media_item_id' => 400]],
             ]));
@@ -3588,7 +3588,7 @@ final class LibraryScannerTest extends TestCase
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository->expects($this->never())->method('findTitleIdentitiesByPaths');
-        $mediaRepository->expects($this->never())->method('findLiveCompanionsOnEntrylessItems');
+        $mediaRepository->expects($this->never())->method('findLiveSideFilesWithoutVideo');
         $mediaLifecycleRepository->expects($this->never())->method('relinkMediaFileItem');
 
         $titlePath = '/media/Series/Show (2026) {tvdb-1}';

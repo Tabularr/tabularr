@@ -157,7 +157,7 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
     /** @param list<int> $numbers */
     protected function file(int $id, int $season, array $numbers, string $name): void
     {
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         foreach ($numbers as $position => $number) {
             $entryId = 10 * $id + $position;
             $remoteId = 5000 + $id + $position;

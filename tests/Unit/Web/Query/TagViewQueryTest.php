@@ -535,7 +535,7 @@ final class TagViewQueryTest extends TestCase
     public function testADeletedFileDoesNotRemoveItsTitlesTag(): void
     {
         $this->write("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at)
-            VALUES (501, 102, 'title', '" . self::NOW . "', '" . self::NOW . "')");
+            VALUES (501, 102, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->write("INSERT INTO media_files
             (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
             VALUES (501, 501, '/two/movie.mkv', 'movie.mkv', 'mkv', 100, 0, '" . self::NOW . "')");

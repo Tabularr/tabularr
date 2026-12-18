@@ -36,17 +36,12 @@ use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * A companion file joins the title's own item and never a media file's dedicated one.
- *
- * `findOrCreateTitleItem()` selected the lowest-id item under the title with no
- * `media_entry_items` rows, and a dedicated item minted for unparsed primary media has exactly
- * that shape, so in an unknown-type or music library a companion walked after a media file
- * joined that file's identity. The lab measured it twice: the Momo `.mp4` shared an
- * item with its `.nfo`, and `cover.jpg` landed on a track's item after the tag pass gave
- * that item an entry. Which one happened was decided by the sorted walk, so each case is run
- * in both orders here.
+ * A side file has a line of its own and never joins the line of a video, whichever file a scan
+ * walks first. A line holds the versions of one file, so a `.nfo` or a `cover.jpg` on a video's
+ * line would read as a version of that video. The lab once found a release's `.mp4` sharing a line
+ * with its `.nfo`, and `cover.jpg` on a track's line, so each case is run in both orders here.
  */
-final class CompanionNeverJoinsADedicatedItemTest extends TestCase
+final class ASideFileNeverJoinsAVideosLineTest extends TestCase
 {
     use \Tests\Support\AssertsResults;
     use CreatesTemporaryDirectories;
@@ -71,13 +66,13 @@ final class CompanionNeverJoinsADedicatedItemTest extends TestCase
     }
 
     /**
-     * An unknown-type library, which is the preparer's release folder. The video takes an item
-     * of its own and the `.nfo` beside it takes the title's, whichever the walk reaches first.
+     * An unknown-type library, which is the preparer's release folder. The video takes a line of
+     * media and the `.nfo` beside it a side file's line, whichever the walk reaches first.
      *
      * @param list<string> $order
      */
     #[DataProvider('walkOrders')]
-    public function testACompanionInAnUnknownLibraryJoinsTheTitleItem(array $order): void
+    public function testASideFileInAnUnknownLibraryHasALineOfItsOwn(array $order): void
     {
         $titleId = $this->title('/Release');
         $resolver = $this->resolver('unknown');
@@ -88,18 +83,18 @@ final class CompanionNeverJoinsADedicatedItemTest extends TestCase
         }
 
         self::assertNotSame($items['mp4'], $items['nfo'], 'The nfo does not share the film\'s identity.');
-        self::assertSame(MediaItemKind::DEDICATED, $this->kindOf($items['mp4']));
-        self::assertSame(MediaItemKind::TITLE, $this->kindOf($items['nfo']));
+        self::assertSame(MediaItemKind::MEDIA, $this->kindOf($items['mp4']));
+        self::assertSame(MediaItemKind::COMPANION, $this->kindOf($items['nfo']));
     }
 
     /**
-     * A music library with a track whose number will not parse, so it takes a dedicated item,
-     * and a `cover.jpg` beside it.
+     * A music library with a track whose number will not parse, so it takes a line that links no
+     * track, and a `cover.jpg` beside it.
      *
      * @param list<string> $order
      */
     #[DataProvider('musicWalkOrders')]
-    public function testACompanionInAMusicLibraryJoinsTheTitleItem(array $order): void
+    public function testASideFileInAMusicLibraryHasALineOfItsOwn(array $order): void
     {
         $titleId = $this->title('/Artist/Album');
         $resolver = $this->resolver('music');
@@ -107,28 +102,30 @@ final class CompanionNeverJoinsADedicatedItemTest extends TestCase
         $items = [];
         foreach ($order as $extension) {
             // A track whose name yielded no number reaches the resolver with no volume and no
-            // entries, which is the shape that mints a dedicated item.
+            // entries, which is the shape of a line that links nothing.
             $items[$extension] = $resolver->resolveItemIdForEntries($titleId, MediaKind::Music, null, [], $this->now, $extension);
         }
 
         self::assertNotSame($items['flac'], $items['jpg'], 'The cover does not hold the track\'s identity.');
-        self::assertSame(MediaItemKind::DEDICATED, $this->kindOf($items['flac']));
-        self::assertSame(MediaItemKind::TITLE, $this->kindOf($items['jpg']));
+        self::assertSame(MediaItemKind::MEDIA, $this->kindOf($items['flac']));
+        self::assertSame(MediaItemKind::COMPANION, $this->kindOf($items['jpg']));
     }
 
-    public function testEveryCompanionOfATitleSharesOneTitleItem(): void
+    /** Two side files are two files, so each has a line of its own. */
+    public function testEachSideFileOfATitleHasALineOfItsOwn(): void
     {
         $titleId = $this->title('/Release');
         $resolver = $this->resolver('unknown');
 
-        $resolver->resolveItemIdForEntries($titleId, null, null, [], $this->now, 'mkv');
+        $video = $resolver->resolveItemIdForEntries($titleId, null, null, [], $this->now, 'mkv');
         $first = $resolver->resolveItemIdForEntries($titleId, null, null, [], $this->now, 'nfo');
         $second = $resolver->resolveItemIdForEntries($titleId, null, null, [], $this->now, 'txt');
 
-        self::assertSame($first, $second);
+        self::assertCount(3, array_unique([$video, $first, $second]));
+        self::assertSame([MediaItemKind::COMPANION, MediaItemKind::COMPANION], [$this->kindOf($first), $this->kindOf($second)]);
     }
 
-    public function testTwoUnparsableMediaFilesStillTakeTwoDedicatedItems(): void
+    public function testTwoUnparsableMediaFilesTakeTwoLines(): void
     {
         $titleId = $this->title('/Release');
         $resolver = $this->resolver('unknown');
@@ -136,31 +133,30 @@ final class CompanionNeverJoinsADedicatedItemTest extends TestCase
         $first = $resolver->resolveItemIdForEntries($titleId, null, null, [], $this->now, 'mkv');
         $second = $resolver->resolveItemIdForEntries($titleId, null, null, [], $this->now, 'mkv');
 
-        self::assertNotSame($first, $second, 'Dedicated means one per file, which is unchanged.');
+        self::assertNotSame($first, $second, 'A line holds the versions of one file.');
     }
 
-    public function testAMovieTitleKeepsEveryFileOnOneTitleItem(): void
+    /** A film's subtitle has a line of its own too, never the film's line. */
+    public function testAFilmsSideFileHasALineOfItsOwn(): void
     {
-        // The branch the kind lookup must not disturb. A movie library puts the film and its
-        // sidecars on one title item, so that item is `title` and not `dedicated`.
         $titleId = $this->title('/Film (2020)');
         $resolver = $this->resolver('movie');
 
         $film = $resolver->resolveItemIdForEntries($titleId, MediaKind::Movie, null, [], $this->now, 'mkv');
         $subtitle = $resolver->resolveItemIdForEntries($titleId, MediaKind::Movie, null, [], $this->now, 'srt');
 
-        self::assertSame($film, $subtitle);
-        self::assertSame(MediaItemKind::TITLE, $this->kindOf($film));
+        self::assertNotSame($film, $subtitle);
+        self::assertSame([MediaItemKind::MEDIA, MediaItemKind::COMPANION], [$this->kindOf($film), $this->kindOf($subtitle)]);
     }
 
-    public function testAnEntryItemIsStampedEntry(): void
+    public function testAnEpisodesVideoHasALineOfMedia(): void
     {
         $titleId = $this->title('/Show');
         $resolver = $this->resolver('series');
 
         $itemId = $resolver->resolveItemIdForEntries($titleId, MediaKind::Series, 1, [1], $this->now, 'mkv');
 
-        self::assertSame(MediaItemKind::ENTRY, $this->kindOf($itemId));
+        self::assertSame(MediaItemKind::MEDIA, $this->kindOf($itemId));
     }
 
     /** @return iterable<string, array{0: list<string>}> */

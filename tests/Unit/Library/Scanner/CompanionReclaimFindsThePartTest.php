@@ -129,7 +129,7 @@ final class CompanionReclaimFindsThePartTest extends TestCase
     private function reclaim(MediaItemIdentityResolver $resolver, int $titleId, string $subtitlePath, int $itemId): array
     {
         $files = self::createStub(MediaFileRepository::class);
-        $files->method('findLiveCompanionsOnEntrylessItems')->willReturn(Result::successWithArray([
+        $files->method('findLiveSideFilesWithoutVideo')->willReturn(Result::successWithArray([
             $titleId => [['id' => 500, 'file_path' => $subtitlePath, 'media_item_id' => $itemId]],
         ]));
         $moves = [];

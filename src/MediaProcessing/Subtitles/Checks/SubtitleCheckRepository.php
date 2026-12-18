@@ -37,7 +37,16 @@ class SubtitleCheckRepository
     /** `subtitle_kind` of a subtitle track inside a video. */
     public const string KIND_TRACK = 'track';
 
-    private const string FILE_COLUMNS = 'id, media_item_id, file_path, file_extension, file_size, edge_hash, deleted_at';
+    /**
+     * The columns of a file the checks read. A side file's item is the line of the video it goes
+     * with, which its own line names, because the checks and the rows of the New Subtitles page of a
+     * video and its subtitles are kept on the video's line.
+     */
+    private const string FILE_COLUMNS = 'media_files.id, COALESCE((SELECT vi.video_item_id FROM media_items vi WHERE vi.id = media_files.media_item_id), media_files.media_item_id) AS media_item_id,
+        media_files.file_path, media_files.file_extension, media_files.file_size, media_files.edge_hash, media_files.deleted_at';
+
+    /** The lines whose files go with the video's line `:item`: that line, and the lines of the side files that name it. */
+    private const string LINES_OF_ITEM = '(SELECT li.id FROM media_items li WHERE li.id = :item UNION ALL SELECT li.id FROM media_items li WHERE li.video_item_id = :item)';
 
     private const string NEW_SUBTITLE_COLUMNS = 'n.id, n.media_item_id, n.media_file_id, n.track_number, n.subtitle_hash, n.source_kind,
            n.reason_kind, n.listed_at, n.checked_at, n.media_subtitle_check_id, n.language, n.ignored_at, mf.file_path, mf.deleted_at AS file_deleted_at';
@@ -141,7 +150,8 @@ class SubtitleCheckRepository
     }
 
     /**
-     * The live files of one media item whose extension is one of these, newest first.
+     * The live files of one video's line and of the lines of the side files that name it whose
+     * extension is one of these, newest first.
      *
      * @param list<string> $extensions
      * @return Result<list<CheckedFile>>
@@ -154,8 +164,9 @@ class SubtitleCheckRepository
         }
         $rows = $this->runner->fetchAll(
             'SELECT ' . self::FILE_COLUMNS . ' FROM media_files
-              WHERE media_item_id = :item AND deleted_at IS NULL AND file_extension IN (SELECT value FROM json_each(:extensions))
-              ORDER BY id DESC',
+              WHERE media_files.media_item_id IN ' . self::LINES_OF_ITEM . ' AND media_files.deleted_at IS NULL
+                AND media_files.file_extension IN (SELECT value FROM json_each(:extensions))
+              ORDER BY media_files.id DESC',
             [':item' => [$mediaItemId, SQLITE3_INTEGER], ':extensions' => [$list, SQLITE3_TEXT]],
             'Read the live files of a media item',
             self::category(),
@@ -256,7 +267,7 @@ class SubtitleCheckRepository
 
         return $this->runner->exists(
             'SELECT 1 FROM media_files
-              WHERE media_item_id = :item AND id <> :id AND file_size = :size AND edge_hash = :edge
+              WHERE media_item_id IN ' . self::LINES_OF_ITEM . ' AND id <> :id AND file_size = :size AND edge_hash = :edge
                 AND (deleted_at IS NULL OR deleted_reason IN (:renamed, :moved) OR file_path = :path)',
             [
                 ':item' => [$file->mediaItemId, SQLITE3_INTEGER],
@@ -1083,7 +1094,7 @@ class SubtitleCheckRepository
             return Result::invalidJsonFailure('Could not encode the subtitle extensions.');
         }
         $rows = $this->runner->fetchAll(
-            "SELECT mf.id, mf.media_item_id, mf.filename, mf.file_path,
+            "SELECT mf.id, COALESCE((SELECT vi.video_item_id FROM media_items vi WHERE vi.id = mf.media_item_id), mf.media_item_id) AS media_item_id, mf.filename, mf.file_path,
                     CASE WHEN mf.edge_hash IS NULL THEN '' ELSE :prefix || lower(hex(mf.edge_hash)) || ':' || mf.file_size END AS edge_key
                FROM media_files mf
               WHERE mf.library_id = :library AND mf.deleted_at IS NULL AND mf.media_item_id IS NOT NULL AND mf.id > :after

@@ -1,0 +1,216 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Database\Migration\Steps;
+
+use App\Core\Database\Migration\FileLineageSplit;
+use App\Core\Database\Migration\LineageStatements;
+use App\Core\Database\Migration\MigrationStep;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
+
+/**
+ * v356 to v357: each side file, a subtitle, an NFO file, a poster, or a cue sheet, has a line of
+ * versions of its own, and `media_items.kind` says only what a line's file is, `media`, `companion`,
+ * or `extra`, as docs/MEDIA_IDENTITY.md "A side file has a line of its own" says.
+ *
+ * SQLite cannot change a CHECK in place, so `media_items` is rebuilt with every ID, every row, and
+ * the AUTOINCREMENT high-water mark kept, a `title`, `entry`, or `dedicated` item becoming a `media`
+ * line, and with the new column `video_item_id`. The triggers that name the table are set aside for
+ * the rebuild and made again as they were, and every index of the table is made again with the same
+ * name, columns, and condition. {@see FileLineageSplit} then runs again on every item with side files
+ * apart, which splits what the writers of the version before met since its own split, and gives each
+ * side file on an item with a video a line of its own that names the video whose name starts its own,
+ * or no video where none does, so nothing goes with one copy of an episode by a guess. A line that
+ * holds no video or audio file at all becomes a `companion` line. A check stays on the line of the
+ * video it was made on, and a new subtitle names the line of the video its file goes with, as both
+ * did when the side file rode that line. One transaction covers it, so a failure changes nothing,
+ * and a second run finds the column and changes nothing.
+ */
+final class V357SideFileLines implements MigrationStep
+{
+    /** The table as this step makes it, under a name of its own until it takes the place of the old one. */
+    private const string ITEMS_DDL = "CREATE TABLE media_items_v357 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                media_title_id INTEGER NOT NULL,
+                part_number INTEGER NOT NULL DEFAULT 1 CHECK (part_number > 0),
+                kind TEXT NOT NULL DEFAULT 'media' CHECK (kind IN ('media', 'companion', 'extra')),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                extra_key TEXT,
+                media_title_extra_id INTEGER REFERENCES media_title_extras(id),
+                video_item_id INTEGER REFERENCES media_items(id) ON DELETE SET NULL,
+                FOREIGN KEY(media_title_id) REFERENCES media_titles(id),
+                UNIQUE (id, media_title_id),
+                CHECK (CASE kind WHEN 'media' THEN extra_key IS NULL WHEN 'extra' THEN extra_key IS NOT NULL ELSE 1 END),
+                CHECK ((extra_key IS NULL) = (media_title_extra_id IS NULL)),
+                CHECK (video_item_id IS NULL OR kind = 'companion')
+            )";
+
+    /** The indexes of the table, as the version before held them, and the new one of the video's line. */
+    private const array INDEXES = [
+        'CREATE INDEX IF NOT EXISTS idx_media_items_lookup ON media_items(media_title_id, part_number)',
+        "CREATE INDEX IF NOT EXISTS idx_media_items_extra_key ON media_items(media_title_id, extra_key) WHERE kind = 'extra'",
+        'CREATE INDEX IF NOT EXISTS idx_media_items_title_extra ON media_items(media_title_extra_id)',
+        'CREATE INDEX IF NOT EXISTS idx_media_items_video ON media_items(video_item_id) WHERE video_item_id IS NOT NULL',
+    ];
+
+    /**
+     * The extensions of a video or audio file, as {@see \App\Library\Extensions\FileTypeService::primaryMediaExtensions()}
+     * named them when the step shipped, the same list {@see FileLineageSplit} reads.
+     */
+    private const string MEDIA_EXTENSIONS = "'mkv', 'mp4', 'm4v', 'mov', 'avi', 'webm', 'wmv', 'wmx', 'asf', 'flv', 'f4v', 'ts', 'mts', 'm2ts', 'vob', 'mpg', 'mpeg', 'm2v', 'divx', 'xvid', 'rm', 'rmvb',
+        '3gp', '3g2', 'ogv', 'dv', 'mp3', 'flac', 'aac', 'ogg', 'opus', 'wav', 'aiff', 'aif', 'alac', 'm4a', 'wma', 'mka', 'oga', 'ra', 'dts', 'ac3', 'eac3', 'truehd',
+        'wv', 'ape', 'mp2', 'mpc', 'spx', 'tak', 'ofr', 'm4b', 'aifc', 'dsf'";
+
+    public function targetVersion(): int
+    {
+        return 357;
+    }
+
+    public function describe(): string
+    {
+        return 'Giving each side file its own line of versions';
+    }
+
+    /**
+     * Foreign keys are off for the rebuild, because dropping `media_items` with them on deletes or
+     * refuses every file and link that names an item.
+     *
+     * @return Result<null>
+     */
+    public function apply(SqliteConnection $db, SchemaDdlOperations $ddl, LoggerInterface $logger): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        if ($ddl->columnExists('media_items', 'video_item_id')) {
+            return Result::success('Each side file has its own line already.', LogLevel::Debug)->withCategory($category);
+        }
+        $foreignKeys = $db->querySingle('PRAGMA foreign_keys') === 1;
+        if ($foreignKeys && $db->exec('PRAGMA foreign_keys = OFF') === false) {
+            return Result::databaseFailure('Could not turn foreign keys off: ' . $db->lastErrorMsg())->withCategory($category);
+        }
+        try {
+            if ($db->exec('BEGIN IMMEDIATE') === false) {
+                return Result::databaseFailure('Could not begin giving each side file its line: ' . $db->lastErrorMsg())->withCategory($category);
+            }
+            $done = $this->applyInTransaction($db, $logger);
+            if ($done->isFailure()) {
+                $db->exec('ROLLBACK');
+
+                return $done;
+            }
+            if ($db->exec('COMMIT') === false) {
+                $db->exec('ROLLBACK');
+
+                return Result::databaseFailure('Could not keep the lines of the side files: ' . $db->lastErrorMsg())->withCategory($category);
+            }
+        } finally {
+            if ($foreignKeys) {
+                $db->exec('PRAGMA foreign_keys = ON');
+            }
+        }
+        $logger->info('Each side file has its own line of versions: ' . (Json::encodeDisplayValue($done->getValue()) ?? ''), $category);
+
+        return Result::success('Each side file has its own line of versions.', LogLevel::Debug)->withCategory($category);
+    }
+
+    /**
+     * The step's work, inside the caller's transaction.
+     *
+     * @return Result<array<string, int>>
+     */
+    private function applyInTransaction(SqliteConnection $db, LoggerInterface $logger): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $runner = new SqliteStatementRunner($db, $logger);
+        $triggers = $runner->fetchAll(
+            "SELECT /* bulk-read-allow: the triggers of the schema, a few dozen */ name, sql FROM sqlite_master
+              WHERE type = 'trigger' AND (sql LIKE '%media_items%' OR name = 'media_new_subtitles_follow_file') ORDER BY name",
+            [],
+            'V357SideFileLines triggers',
+            $category,
+        );
+        if ($triggers->isFailure()) {
+            return $triggers;
+        }
+        $kept = [];
+        foreach ($triggers->getValue() as $row) {
+            $name = RowCast::string($row['name'] ?? null);
+            // The trigger of the new subtitles is made again in its current form after the split,
+            // because the split places the checks itself, and the form before reads no video's line.
+            if ($name !== 'media_new_subtitles_follow_file') {
+                $kept[] = RowCast::string($row['sql'] ?? null);
+            }
+            /* sql-identifier: a trigger name sqlite_master holds, quoted */
+            if ($db->exec('DROP TRIGGER IF EXISTS "' . str_replace('"', '""', $name) . '"') === false) {
+                return Result::databaseFailure('Could not set a trigger aside: ' . $db->lastErrorMsg())->withCategory($category);
+            }
+        }
+
+        $before = RowCast::int($db->querySingle('SELECT COUNT(*) FROM media_items'));
+        $highWater = $db->querySingle("SELECT seq FROM sqlite_sequence WHERE name = 'media_items'");
+        $statements = [
+            'DROP TABLE IF EXISTS media_items_v357',
+            self::ITEMS_DDL,
+            "INSERT INTO media_items_v357 (id, media_title_id, part_number, kind, created_at, updated_at, extra_key, media_title_extra_id)
+             SELECT id, media_title_id, part_number, CASE kind WHEN 'extra' THEN 'extra' ELSE 'media' END, created_at, updated_at, extra_key, media_title_extra_id
+               FROM media_items",
+            'DROP TABLE media_items',
+            'ALTER TABLE media_items_v357 RENAME TO media_items',
+            ...self::INDEXES,
+        ];
+        foreach ($statements as $sql) {
+            /* sql-identifier: literal DDL of this step */
+            if ($db->exec($sql) === false) {
+                return Result::databaseFailure('Could not rebuild the lines of versions: ' . $db->lastErrorMsg())->withCategory($category);
+            }
+        }
+        if (is_int($highWater)) {
+            $sequence = $runner->execute("UPDATE sqlite_sequence SET seq = MAX(seq, :seq) WHERE name = 'media_items'", [':seq' => [$highWater, SQLITE3_INTEGER]], 'V357SideFileLines sequence', $category);
+            if ($sequence->isFailure()) {
+                return $sequence;
+            }
+        }
+        $after = RowCast::int($db->querySingle('SELECT COUNT(*) FROM media_items'));
+        if ($after !== $before) {
+            return Result::databaseFailure(sprintf('The rebuild kept %d lines of %d.', $after, $before))->withCategory($category);
+        }
+
+        $split = (new FileLineageSplit($runner, new LineageStatements($runner), sideFilesApart: true, scope: FileLineageSplit::SCOPE_ALL))->run(DbClock::now());
+        if ($split->isFailure()) {
+            return Result::databaseFailure('Could not give each side file its own line: ' . $split->getMessage())->withCategory($category);
+        }
+        $companions = $runner->execute(
+            "UPDATE media_items SET kind = 'companion'
+              WHERE kind <> 'companion'
+                AND EXISTS (SELECT 1 FROM media_files f WHERE f.media_item_id = media_items.id)
+                AND NOT EXISTS (SELECT 1 FROM media_files f WHERE f.media_item_id = media_items.id
+                                   AND (f.file_extension = '' OR lower(f.file_extension) IN (" . self::MEDIA_EXTENSIONS . ')))',
+            [],
+            'V357SideFileLines kinds',
+            $category,
+        );
+        if ($companions->isFailure()) {
+            return $companions;
+        }
+
+        foreach ([...$kept, CurrentSchema::currentNewSubtitlesFollowFileTrigger(), ...CurrentSchema::sideFileLineTriggers()] as $sql) {
+            /* sql-identifier: the triggers the database held, and CurrentSchema's own literals */
+            if ($db->exec($sql) === false) {
+                return Result::databaseFailure('Could not make a trigger again: ' . $db->lastErrorMsg())->withCategory($category);
+            }
+        }
+
+        return Result::successWithArray([...$split->getValue(), 'lines_of_side_files_alone' => $companions->getValue(), 'lines' => $after]);
+    }
+}

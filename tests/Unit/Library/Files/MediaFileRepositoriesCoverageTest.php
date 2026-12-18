@@ -423,10 +423,10 @@ final class MediaFileRepositoriesCoverageTest extends TestCase
         $this->db->exec('UPDATE media_files SET media_item_id = 11 WHERE id = 6');
         self::assertSame(
             [1 => [['id' => 2, 'file_path' => $this->root . '/Library/Example/subtitle.SRT', 'media_item_id' => 10]]],
-            self::assertSucceeded($this->files->findLiveCompanionsOnEntrylessItems([1], ['mkv'])),
+            self::assertSucceeded($this->files->findLiveSideFilesWithoutVideo([1], ['mkv'])),
         );
-        self::assertSame([1, 2], array_keys(self::assertSucceeded($this->files->findLiveCompanionsOnEntrylessItems([2, 1, 1, 0], ['mkv']))));
-        self::assertSame([], self::assertSucceeded($this->files->findLiveCompanionsOnEntrylessItems([0], ['mkv'])));
+        self::assertSame([1, 2], array_keys(self::assertSucceeded($this->files->findLiveSideFilesWithoutVideo([2, 1, 1, 0], ['mkv']))));
+        self::assertSame([], self::assertSucceeded($this->files->findLiveSideFilesWithoutVideo([0], ['mkv'])));
     }
 
     /** The title lookup deduplicates identities across chunks and includes deleted rows. */
@@ -477,7 +477,7 @@ final class MediaFileRepositoriesCoverageTest extends TestCase
     public function testInvalidArgumentsReturnFailures(string $operation): void
     {
         $result = match ($operation) {
-            'companion extensions' => $this->files->findLiveCompanionsOnEntrylessItems([1], []),
+            'companion extensions' => $this->files->findLiveSideFilesWithoutVideo([1], []),
             'delete path' => $this->removal->softDeleteFilesUnderPath(' ', self::NOW, DeleteReason::MISSING),
             'collect path' => $this->removal->collectFileIdsUnderPath(' '),
             'delete normalized path' => $this->removal->softDeleteFilesUnderPath('/', self::NOW, DeleteReason::MISSING),
@@ -508,7 +508,7 @@ final class MediaFileRepositoriesCoverageTest extends TestCase
         $result = match ($operation) {
             'fingerprint' => $this->files->findProducedFingerprintByPath('known'),
             'titles' => $this->files->collectTitleIdsForFiles([1]),
-            'companions' => $this->files->findLiveCompanionsOnEntrylessItems([1], ['mkv']),
+            'companions' => $this->files->findLiveSideFilesWithoutVideo([1], ['mkv']),
             'path delete read', 'path delete update' => $this->removal->softDeleteFilesUnderPath($this->root . '/Library', self::NOW, DeleteReason::LIBRARY_DELETED),
             'path ids' => $this->removal->collectFileIdsUnderPath($this->root . '/Library'),
             'library ids' => $this->removal->collectFileIdsForLibrary(1),

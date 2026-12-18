@@ -259,7 +259,7 @@ final class WriteNfoFilesTest extends NfoWriterDatabaseTest
         self::assertSame('Another Tabularr installation wrote its NFO file', self::report($task->settlePath($this->seriesFile()))->summary);
         self::assertSame(['Its NFO file is locked', 'Something else is where its NFO file would be'], array_map(fn(string $video): string => $this->outcome($task, $video)->report->summary ?? '', $videos));
 
-        $this->insert('media_items', ['id' => 70, 'media_title_id' => 1, 'kind' => 'dedicated']);
+        $this->insert('media_items', ['id' => 70, 'media_title_id' => 1, 'kind' => 'media']);
         $this->insert('media_items', ['id' => 71, 'media_title_id' => 2, 'kind' => 'extra', 'extra_key' => 'trailer']);
         self::assertSame('It has no season and episode number', $this->outcome($task, $this->mediaFile(70, $this->show . '/Season 01/Extra.mkv'))->report->summary ?? '');
         self::assertSame('It is not a movie or an episode', $this->outcome($task, $this->mediaFile(71, $this->movie . '/Trailer.mkv'))->report->summary ?? '');

@@ -16,7 +16,7 @@ use App\Web\Api\V1\Queries\FileReleaseRecord;
  */
 final class FileResource
 {
-    /** The roles a file answers with, the kinds of its item. */
+    /** The roles a file answers with, which {@see FileRecord::COLUMNS} reads from the file's line. */
     public const array ROLES = ['title', 'entry', 'dedicated', 'extra'];
 
     /**

@@ -76,7 +76,7 @@ final class UnparsedNameRereaderTest extends TestCase
         ];
         foreach ($names as $index => $name) {
             $itemId = 100 + $index;
-            $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES ({$itemId}, 1, 'dedicated')");
+            $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES ({$itemId}, 1, 'media')");
             $path = self::TITLE_PATH . '/Season 1/' . $name;
             $this->db->exec(
                 'INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at) VALUES ('
@@ -87,9 +87,9 @@ final class UnparsedNameRereaderTest extends TestCase
 
         // A companion on the title's own item, and a file that already parsed. Neither is
         // Unparsed, so neither is a candidate.
-        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (110, 1, 'title')");
+        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (110, 1, 'media')");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension) VALUES (210, 110, '" . self::TITLE_PATH . "/poster.jpg', 'poster.jpg', 'jpg')");
-        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (111, 1, 'entry')");
+        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (111, 1, 'media')");
         $this->db->exec('INSERT INTO media_volumes (id, media_title_id, number) VALUES (500, 1, 1)');
         $this->db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number) VALUES (600, 500, 1, 2)");
         $this->db->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (600, 111, 1, 1, '2026-09-01 00:00:00')");

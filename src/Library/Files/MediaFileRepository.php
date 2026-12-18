@@ -23,6 +23,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Identity\SameIdentitySql;
 use App\Library\Models\MediaFile;
 
 /**
@@ -427,6 +428,37 @@ class MediaFileRepository
         }
 
         return Result::successWithArray($paths);
+    }
+
+    /**
+     * The paths of the live files of every line that holds the identity of line `$mediaItemId`, that
+     * line included, newest first: the copies of its episodes, their side files, and the line's own
+     * file, as {@see \App\Library\Identity\SameIdentitySql} groups them.
+     *
+     * @return Result<list<array{id: int, file_path: string}>>
+     */
+    public function findLiveFilesOfIdentity(int $mediaItemId): Result
+    {
+        if ($mediaItemId < 1) {
+            return Result::successWithArray([]);
+        }
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT mf.id, mf.file_path FROM media_items i
+              CROSS JOIN media_files mf INDEXED BY idx_media_files_media_item_id ON mf.media_item_id IN (' . SameIdentitySql::itemIds('i')->sql . ')
+              WHERE i.id = :item AND mf.deleted_at IS NULL
+              ORDER BY mf.id DESC',
+            [':item' => [$mediaItemId, SQLITE3_INTEGER]],
+            'findLiveFilesOfIdentity',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return Result::databaseFailure($rows->getMessage());
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): array => [
+            'id'        => RowCast::int($row['id'] ?? null),
+            'file_path' => RowCast::string($row['file_path'] ?? null),
+        ], $rows->getValue()));
     }
 
     /**
@@ -1034,14 +1066,12 @@ class MediaFileRepository
     }
 
     /**
-     * The live files on the entry-less items of the given titles that carry no media of their
-     * own, keyed by title id.
+     * The live side files of the given titles whose lines name no video, keyed by title id.
      *
-     * These are the companions identity could not place on an episode or a track. A subtitle
-     * resolved before the video it belongs to finds no entry item, joins the title's own item,
-     * and stays there, because the scan's fast path re-resolves nothing that has not changed.
-     * {@see \App\Library\Scanner\CompanionItemReclaimer} asks again once the scan that
-     * changed the titles has finished walking them.
+     * These are the side files identity could not give a video. A subtitle resolved before the video
+     * it belongs to names none, and keeps naming none, because the scan's fast path re-resolves
+     * nothing that has not changed. {@see \App\Library\Scanner\CompanionItemReclaimer} asks again
+     * once the scan that changed the titles has finished walking them.
      *
      * It is one statement for every title. The ids arrive as one JSON array, the
      * `CROSS JOIN`s pin the drive from the ids to each title's items to their files, and
@@ -1055,7 +1085,7 @@ class MediaFileRepository
      *        {@see \App\Library\Extensions\FileTypeService::primaryMediaExtensions()}.
      * @return Result<array<int, list<array{id: int, file_path: string, media_item_id: int}>>>
      */
-    public function findLiveCompanionsOnEntrylessItems(array $mediaTitleIds, array $primaryMediaExtensions): Result
+    public function findLiveSideFilesWithoutVideo(array $mediaTitleIds, array $primaryMediaExtensions): Result
     {
         $titleIds = array_values(array_unique(array_filter($mediaTitleIds, static fn(int $id): bool => $id > 0)));
         if ($titleIds === []) {
@@ -1075,12 +1105,12 @@ class MediaFileRepository
              CROSS JOIN media_items mi ON mi.media_title_id = changed.value
              CROSS JOIN media_files mf INDEXED BY idx_media_files_media_item_id ON mf.media_item_id = mi.id
              WHERE mf.deleted_at IS NULL
-               AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)
+               AND mi.kind = \'companion\' AND mi.video_item_id IS NULL
                AND mf.file_extension <> \'\'
                AND lower(mf.file_extension) NOT IN (' . $extensions->sql . ')
              ORDER BY mi.media_title_id, mf.id',
             [':title_ids' => [Json::encodeValue($titleIds) ?? '[]', SQLITE3_TEXT], ...$extensions->bindings],
-            'findLiveCompanionsOnEntrylessItems',
+            'findLiveSideFilesWithoutVideo',
             static function (array $row) use (&$byTitle): bool {
                 $titleId = RowCast::int($row['media_title_id'] ?? null);
                 $id = RowCast::int($row['id'] ?? null);

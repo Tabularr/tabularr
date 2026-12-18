@@ -192,7 +192,7 @@ final class LooseFileIdentityTest extends TestCase
         $now = '2026-12-01 00:00:00';
         $this->db->exec("INSERT INTO media_titles (title, title_normalized, title_path, kind, created_at, updated_at) VALUES ('Alien en', 'alien en', '" . $subtitle . "', 'movie', '{$now}', '{$now}')");
         $oldTitle = RowCast::int($this->db->lastInsertRowID());
-        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$oldTitle}, 1, 'title', '{$now}', '{$now}')");
+        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$oldTitle}, 1, 'media', '{$now}', '{$now}')");
         $this->db->exec('UPDATE media_files SET media_item_id = ' . RowCast::int($this->db->lastInsertRowID()) . " WHERE id = {$subtitleRow}");
 
         $stats = $this->scan();
@@ -598,7 +598,7 @@ final class LooseFileIdentityTest extends TestCase
         $now = '2026-12-01 00:00:00';
         $this->db->exec("INSERT INTO media_titles (title, title_normalized, title_path, kind, created_at, updated_at) VALUES ('Echo - cd3', 'echo cd3', '" . $this->movies . "/Echo (2005) - cd3.mkv', 'movie', '{$now}', '{$now}')");
         $split = RowCast::int($this->db->lastInsertRowID());
-        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$split}, 1, 'title', '{$now}', '{$now}')");
+        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$split}, 1, 'media', '{$now}', '{$now}')");
         $this->db->exec('UPDATE media_files SET media_item_id = ' . RowCast::int($this->db->lastInsertRowID()) . " WHERE filename IN ('Echo (2005) - cd3.mkv', 'Echo (2005) - cd3.en.srt')");
 
         self::assertSame(2, $this->scan()->getRelinked());
@@ -671,7 +671,7 @@ final class LooseFileIdentityTest extends TestCase
         $now = '2026-12-01 00:00:00';
         $this->db->exec("INSERT INTO media_titles (title, title_normalized, title_path, kind, created_at, updated_at) VALUES ('Dune - cd2', 'dune cd2', '" . $this->movies . "/Dune (1984) - cd2.mkv', 'movie', '{$now}', '{$now}')");
         $oldTitle = RowCast::int($this->db->lastInsertRowID());
-        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$oldTitle}, 1, 'title', '{$now}', '{$now}')");
+        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$oldTitle}, 1, 'media', '{$now}', '{$now}')");
         $this->db->exec('UPDATE media_files SET media_item_id = ' . RowCast::int($this->db->lastInsertRowID()) . " WHERE id = {$partRow}");
 
         $stats = $this->scan();

@@ -84,8 +84,8 @@ readonly class RenumberedItems
      * Puts one file on exactly these entries of its title, whatever its name says, inside the caller's
      * {@see MediaWriteTransaction}.
      *
-     * The file's own line moves to them, which keeps the file, its earlier versions, and the side files
-     * on its line together, unless another video or audio file is on that line, which stays where it is
+     * The file's own line moves to them, which keeps the file and its earlier versions together, and the
+     * lines of its side files take the same links, unless another video or audio file is on that line, which stays where it is
      * while this file gets a new line of its own. A file of the episodes on another line is a copy and
      * stays on its own line. The entries the file leaves stay, because identity is durable, and its line
      * keeps them in `media_entry_item_spans`. A file that moves to a new line takes its earlier
@@ -131,7 +131,7 @@ readonly class RenumberedItems
         $to = $target->getValue();
         $moved = $to === $itemId
             ? $this->identity->replaceItemEntryLinks($itemId, $titleId, $entryIds, $now)
-            : $this->joinItem($mediaFileId, $itemId, $to, RowCast::string($held->getValue()['kind'] ?? null) === MediaItemKind::DEDICATED);
+            : $this->joinItem($mediaFileId, $itemId, $to, $before->getValue() === []);
 
         return $moved->isFailure() ? $moved : Result::successWithArray(['before' => $before->getValue(), 'from' => $itemId, 'to' => $to], 'The file is on these episodes.', LogLevel::Debug);
     }

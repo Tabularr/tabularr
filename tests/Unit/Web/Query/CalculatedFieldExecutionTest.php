@@ -169,7 +169,7 @@ final class CalculatedFieldExecutionTest extends TestCase
         $db = $this->createDb();
         $this->seed($db);
         $db->exec("INSERT INTO media_titles (id, title) VALUES (3, 'Film')");
-        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind) VALUES (4, 3, 1, 'title'), (5, 3, 2, 'title'), (6, 3, 1, 'extra')");
+        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind) VALUES (4, 3, 1, 'media'), (5, 3, 2, 'media'), (6, 3, 1, 'extra')");
         foreach ([[4, 4, 90.0], [5, 4, 120.0], [6, 5, 60.0], [7, 6, 30.0]] as [$file, $item, $duration]) {
             $db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, created_at, directory)
                        VALUES ({$file}, {$item}, '/m/F/{$file}.mkv', '{$file}.mkv', 'mkv', 1, '2026-01-0{$file} 00:00:00', '/m/F')");
@@ -192,7 +192,7 @@ final class CalculatedFieldExecutionTest extends TestCase
         $db = $this->createDb();
         $this->seed($db);
         $db->exec("INSERT INTO media_titles (id, title) VALUES (3, 'Film')");
-        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind) VALUES (4, 3, 1, 'title'), (8, 3, 1, 'title'), (5, 3, 2, 'title'), (9, 1, 1, 'entry'), (10, 1, 1, 'entry')");
+        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind) VALUES (4, 3, 1, 'media'), (8, 3, 1, 'media'), (5, 3, 2, 'media'), (9, 1, 1, 'media'), (10, 1, 1, 'media')");
         $db->exec('INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position) VALUES (3, 9, 1, 1), (3, 10, 1, 1)');
         foreach ([[4, 4, 90.0], [8, 8, 100.0], [6, 5, 120.0], [9, 9, 40.0], [10, 10, 40.0]] as [$file, $item, $duration]) {
             $db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, created_at, directory)

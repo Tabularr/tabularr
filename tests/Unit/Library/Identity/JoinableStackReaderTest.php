@@ -56,7 +56,7 @@ final class JoinableStackReaderTest extends TestCase
 
     public function testAnEpisodesPartsJoin(): void
     {
-        $stack = $this->read('Show - S01E05 - pt1.mkv', ['Show - S01E05 - pt1.mkv' => 1, 'Show - S01E05 - pt2.mkv' => 2], kind: 'entry');
+        $stack = $this->read('Show - S01E05 - pt1.mkv', ['Show - S01E05 - pt1.mkv' => 1, 'Show - S01E05 - pt2.mkv' => 2], shape: 'episode');
 
         self::assertNull($stack->problem);
     }
@@ -137,7 +137,7 @@ final class JoinableStackReaderTest extends TestCase
     {
         $this->entriesByItem = [1 => [51], 2 => [52]];
 
-        $stack = $this->read('Planet Part 1.mkv', ['Planet Part 1.mkv' => 1, 'Planet Part 2.mkv' => 2], kind: 'entry');
+        $stack = $this->read('Planet Part 1.mkv', ['Planet Part 1.mkv' => 1, 'Planet Part 2.mkv' => 2], shape: 'episode');
 
         self::assertSame([JoinableStackProblem::LibraryDiffers, 'Planet Part 2.mkv'], [$stack->problem, $stack->detail]);
     }
@@ -172,13 +172,13 @@ final class JoinableStackReaderTest extends TestCase
     public function testALoneVideoAnExtraAndAnUnknownFileAreNoStack(): void
     {
         self::assertSame(JoinableStackProblem::NoStack, $this->read('Movie - cd2.avi', ['Movie - cd2.avi' => 1])->problem);
-        self::assertSame(JoinableStackProblem::NoStack, $this->read('Movie - cd1.avi', ['Movie - cd1.avi' => 1, 'Movie - cd2.avi' => 2], kind: 'extra')->problem);
+        self::assertSame(JoinableStackProblem::NoStack, $this->read('Movie - cd1.avi', ['Movie - cd1.avi' => 1, 'Movie - cd2.avi' => 2], shape: 'extra')->problem);
         self::assertSame(JoinableStackProblem::NotIndexed, $this->read('Movie - cd1.avi', [], onDisk: ['Movie - cd1.avi', 'Movie - cd2.avi'])->problem);
     }
 
     public function testAFolderThatCannotBeListedFails(): void
     {
-        $result = $this->reader(['Movie - cd1.avi' => 1], Result::fileSystemFailure('gone'), 'title')->read(self::FOLDER . '/Movie - cd1.avi');
+        $result = $this->reader(['Movie - cd1.avi' => 1], Result::fileSystemFailure('gone'), 'film')->read(self::FOLDER . '/Movie - cd1.avi');
 
         self::assertTrue($result->isFailure());
     }
@@ -186,10 +186,11 @@ final class JoinableStackReaderTest extends TestCase
     /**
      * @param array<string, int> $indexed Each indexed name with its item's part number.
      * @param list<string>|null $onDisk The folder's names, or null for the indexed ones.
+     * @param string $shape `film` for a film's video, `episode` for an episode's, or `extra` for an extra's.
      */
-    private function read(string $name, array $indexed, ?array $onDisk = null, string $kind = 'title'): JoinableStack
+    private function read(string $name, array $indexed, ?array $onDisk = null, string $shape = 'film'): JoinableStack
     {
-        $result = $this->reader($indexed, Result::successWithArray($onDisk ?? array_keys($indexed)), $kind)->read(self::FOLDER . '/' . $name);
+        $result = $this->reader($indexed, Result::successWithArray($onDisk ?? array_keys($indexed)), $shape)->read(self::FOLDER . '/' . $name);
         self::assertTrue($result->isSuccess(), $result->getMessage());
 
         return $result->getValue();
@@ -199,17 +200,20 @@ final class JoinableStackReaderTest extends TestCase
      * @param array<string, int> $indexed
      * @param Result<list<string>> $listing
      */
-    private function reader(array $indexed, Result $listing, string $kind): JoinableStackReader
+    private function reader(array $indexed, Result $listing, string $shape): JoinableStackReader
     {
+        $kind = $shape === 'extra' ? 'extra' : 'media';
+        $linked = $shape === 'episode';
         $files = self::createStub(MediaFileRepository::class);
         $files->method('findLiveFileByPath')->willReturnCallback(FileRowLookup::answering(static fn(string $path): ?array => isset($indexed[basename($path)]) ? ['media_item_id' => 7] : null, ));
         $identity = self::createStub(MediaIdentityRepository::class);
-        $identity->method('findMediaItemById')->willReturn(Result::successWithArray(['media_title_id' => 3, 'kind' => $kind]));
+        $identity->method('findMediaItemById')->willReturn(Result::successWithArray(['id' => 1, 'media_title_id' => 3, 'kind' => $kind]));
+        $identity->method('findTitleById')->willReturn(Result::successWithArray(['id' => 3, 'kind' => $shape === 'episode' ? 'series' : 'movie']));
         $rows = [];
         foreach ($indexed as $name => $part) {
-            $rows[] = ['id' => count($rows) + 1, 'file_path' => self::FOLDER . '/' . $name, 'file_extension' => 'avi', 'media_item_id' => $part, 'item_kind' => $kind, 'item_part' => $part];
+            $rows[] = ['id' => count($rows) + 1, 'file_path' => self::FOLDER . '/' . $name, 'file_extension' => 'avi', 'media_item_id' => $part, 'item_kind' => $kind, 'item_linked' => $linked, 'item_part' => $part];
         }
-        $identity->method('findEntryIdsForItem')->willReturnCallback(fn(int $item): Result => Result::successWithArray($this->entriesByItem[$item] ?? [50]));
+        $identity->method('findEntryIdsForItem')->willReturnCallback(fn(int $item): Result => Result::successWithArray($linked ? $this->entriesByItem[$item] ?? [50] : []));
         $identity->method('findLiveTitleFiles')->willReturn(Result::successWithArray($rows));
         $sidecars = self::createStub(SidecarFiles::class);
         $sidecars->method('folderNames')->willReturn($listing);

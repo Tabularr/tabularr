@@ -62,7 +62,7 @@ final class TrackPresetSampleFileRepositoryTest extends TestCase
     /** A film's feature stands for it although its trailer sorts first by path. */
     public function testAFilmsFeatureComesBeforeItsExtras(): void
     {
-        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (7, 3, 'extra'), (8, 3, 'title')");
+        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (7, 3, 'extra'), (8, 3, 'media')");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, file_extension, deleted_at) VALUES
             (20, 7, '/m/Film/Film (2000)-behindthescenes.mkv', 'mkv', NULL),
             (21, 8, '/m/Film/Film (2000).mkv', 'mkv', NULL)");
