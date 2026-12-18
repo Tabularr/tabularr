@@ -76,7 +76,7 @@ final class LibraryScanSummary
             failed         : 0,
             skipped        : $stats->getUnownedFiles(),
             changed        : $changed,
-            matched        : $count?->added ?? 0,
+            matched        : $count === null ? 0 : $count->added,
             closingSentence: SystemTaskOutcome::closingMessage($count, ScanOutcomeSentence::forStats($stats) ?? ''),
             scopeIncomplete: $scopeIncomplete,
             words          : $count?->wording() ?? new TaskResultWording(),

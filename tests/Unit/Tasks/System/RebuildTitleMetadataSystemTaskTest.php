@@ -124,7 +124,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('They had waited for a merge, which followed Plex. 46 titles merged again.', $outcome->terminalMessage());
+        self::assertSame('The merge took the details in the order Plex. 46 titles merged again.', $outcome->terminalMessage());
     }
 
     private static function nothingOwed(): MediaTitleOwedMerges

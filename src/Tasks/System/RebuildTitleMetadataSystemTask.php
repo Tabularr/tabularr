@@ -167,7 +167,7 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
             $this->mercure->publishEvent(MercureTopics::titleTags(), TitleTagsChangedEvent::forCatalog())->log($this->resultHandler, __METHOD__);
         }
         // The titles merged are the run's count, which the results bar shows.
-        $outcome = new SystemTaskOutcome($repaid->getValue() === 0 ? '' : 'They had waited for a merge, which followed ' . $order . '.', $repaid->getValue() > 0, count: SystemTaskCount::all($repaid->getValue(), 'title', 'titles', 'merged again'));
+        $outcome = new SystemTaskOutcome($repaid->getValue() === 0 ? '' : 'The merge took the details in the order ' . $order . '.', $repaid->getValue() > 0, count: SystemTaskCount::all($repaid->getValue(), 'title', 'titles', 'merged again'));
 
         return Result::successWithObject($outcome, $outcome->terminalMessage(), $repaid->getValue() > 0 ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));

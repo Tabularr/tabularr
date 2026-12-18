@@ -30,7 +30,11 @@ readonly class ShowRefresh
     /** The end of the refusal for a series the server does not hold. */
     private const string NOT_HELD = 'does not hold this series.';
 
-    /** Whether `$refreshed` is the refusal for a series the server does not hold. */
+    /**
+     * Whether `$refreshed` is the refusal for a series the server does not hold.
+     *
+     * @param Result<mixed> $refreshed
+     */
     public static function isNotHeld(Result $refreshed): bool
     {
         return $refreshed->isFailure() && str_ends_with($refreshed->getMessage(), ' ' . self::NOT_HELD);

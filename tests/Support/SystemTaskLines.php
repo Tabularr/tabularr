@@ -7,6 +7,7 @@ namespace Tests\Support;
 use App\Core\Models\Result;
 use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use PHPUnit\Framework\Assert;
@@ -25,6 +26,12 @@ use PHPUnit\Framework\Assert;
  */
 final class SystemTaskLines
 {
+    /** A first word that points back at something said before, which a line read alone has not said. */
+    /** @var list<string>|null The task labels {@see taskLabels()} read, longest first. */
+    private static ?array $taskLabels = null;
+
+    private const string OPENS_ON_A_POINTER = '/^\\s*(?:They|Them|Their|It|Its|These|Those|This|That)\\b/u';
+
     /**
      * Sentences a line keeps although they share a word with the bar, each with the reason. The
      * owner decides each in OPEN_PICKS 748-REVIEW-SYSTEM-COUNTS-HELD-SAVES-AND-TOOLBAR.
@@ -119,17 +126,16 @@ final class SystemTaskLines
      */
     private static function taskLabels(): array
     {
-        static $labels = null;
-        if ($labels === null) {
-            $labels = [];
+        if (self::$taskLabels === null) {
             // The registry names each system task right after its class.
             $source = (string) file_get_contents(dirname(__DIR__, 2) . '/src/Tasks/Execution/TaskRegistry.php');
             preg_match_all('/\\\\App\\\\Tasks\\\\System\\\\\\w+::class,\\s*\'([^\']+)\'/', $source, $matches);
             $labels = array_values(array_unique($matches[1]));
             usort($labels, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));
+            self::$taskLabels = $labels;
         }
 
-        return $labels;
+        return self::$taskLabels;
     }
 
     /**
@@ -143,17 +149,21 @@ final class SystemTaskLines
      *
      * @param SystemTaskOutcome|TaskRunSummary|Result<mixed>|null $outcome
      */
-    public static function assertLeavesTheCountToTheBar(SystemTaskOutcome|TaskRunSummary|Result|null $outcome): void
+    /**
+     * @param TaskOutcome|Result<mixed>|null $outcome
+     */
+    public static function assertLeavesTheCountToTheBar(TaskOutcome|Result|null $outcome): void
     {
         if ($outcome instanceof Result) {
             $value = $outcome->isSuccess() ? $outcome->getValue() : null;
-            $outcome = $value instanceof SystemTaskOutcome || $value instanceof TaskRunSummary ? $value : null;
+            $outcome = $value instanceof TaskOutcome ? $value : null;
         }
         if ($outcome instanceof TaskRunSummary) {
             $outcome = self::outcomeOfSummary($outcome);
         }
-        if ($outcome === null) {
-            Assert::assertNull($outcome);
+        if (!$outcome instanceof SystemTaskOutcome) {
+            // Nothing a system task counts, so there is no bar for the line to repeat.
+            Assert::assertThat($outcome, Assert::logicalNot(Assert::isInstanceOf(SystemTaskOutcome::class)));
 
             return;
         }
@@ -163,6 +173,12 @@ final class SystemTaskLines
             $outcome->message,
             implode(', ', $repeated),
             $outcome->count?->sentence() ?? '',
+        ));
+        // The Events page and a notification read the line first, with nothing before it, so it
+        // never opens on a word that points back at something, as "They took 2 GB" did.
+        Assert::assertDoesNotMatchRegularExpression(self::OPENS_ON_A_POINTER, $outcome->message, sprintf(
+            'The line "%s" opens on a word that points back at something, which the Events page and a notification do not show.',
+            $outcome->message,
         ));
     }
 

@@ -71,7 +71,7 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
         $inflated = $this->root . '/inflated.db';
         self::assertTrue(GzipFile::decompress($first . GzipFile::SUFFIX, $inflated));
         self::assertSame($firstBytes, (string) file_get_contents($inflated), 'The archive holds the copy whole.');
-        self::assertMatchesRegularExpression('/^They took 976\.56 KB and take .+ now\.$/', $outcome->message);
+        self::assertMatchesRegularExpression('/^The size on disk went from 976\.56 KB to .+\.$/', $outcome->message);
         self::assertSame('2 update backups compressed.', $outcome->count?->sentence());
 
         $lines = array_column($this->emitted, 1);
@@ -125,7 +125,7 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
         self::assertFileExists($otherScratch, 'The working file of another backup stays.');
         self::assertFileDoesNotExist($copy);
         self::assertFileExists($copy . GzipFile::SUFFIX);
-        self::assertStringStartsWith('They took 1,000 B and take ', $outcome->message);
+        self::assertStringStartsWith('The size on disk went from 1,000 B to ', $outcome->message);
     }
 
     public function testAStopLeavesTheCopiesNotReachedForTheNextRun(): void
@@ -161,10 +161,10 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
     public static function sentences(): iterable
     {
         yield 'nothing' => [new PreUpdateCompressionOutcome(0, 0, 0, 0, 0), ''];
-        yield 'one' => [new PreUpdateCompressionOutcome(1, 0, 0, 1_503_238_554, 327_680_000), 'They took 1.40 GB and take 312.50 MB now.'];
+        yield 'one' => [new PreUpdateCompressionOutcome(1, 0, 0, 1_503_238_554, 327_680_000), 'The size on disk went from 1.40 GB to 312.50 MB.'];
         yield 'one failed' => [new PreUpdateCompressionOutcome(0, 1, 0, 0, 0), 'The Settings → Events page says why one stays as it was.'];
         yield 'two not reached' => [new PreUpdateCompressionOutcome(0, 0, 2, 0, 0), 'The rest wait for the next run.'];
-        yield 'all' => [new PreUpdateCompressionOutcome(1, 2, 1, 2048, 1024), 'They took 2.00 KB and take 1.00 KB now. The Settings → Events page says why some stay as they were. The rest wait for the next run.'];
+        yield 'all' => [new PreUpdateCompressionOutcome(1, 2, 1, 2048, 1024), 'The size on disk went from 2.00 KB to 1.00 KB. The Settings → Events page says why some stay as they were. The rest wait for the next run.'];
     }
 
     /**
