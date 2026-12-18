@@ -26,6 +26,7 @@ use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Scanner\FolderIdParser;
 use App\Library\Scanner\TitleMetadataParser;
+use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\ValueObjects\TitleMetadata;
 use App\MediaManager\MediaManagerPathContext;
 use App\MediaManager\MediaManagerPathContexts;
@@ -87,6 +88,33 @@ final class MovedTitleClaimsTest extends TestCase
         self::assertSame([$new => $oldId], $moved);
         self::assertSame([[$old, $new]], $this->asked);
         self::assertSame([$new], $this->titlePaths());
+    }
+
+    /**
+     * The Title History row of a folder a scan found moved names the scan's run and that the title's
+     * media manager lists it at the new folder, because neither Tabularr nor the scan moved it.
+     */
+    public function testTheHistoryOfAFolderAScanFoundNamesTheRunAndTheAppThatListsIt(): void
+    {
+        $series = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851}';
+        $album = $this->root . '/Music-A/Some Artist/Greatest Hits (2001)';
+        $seriesId = $this->heldTitle($series, MediaKind::Series);
+        $albumId = $this->heldTitle($album, MediaKind::Music);
+        $this->db()->exec("INSERT INTO jobs (id, task_key, status, created_at) VALUES (42, 'scan', 'running', 'now')");
+        $newSeries = $this->root . '/Series/ANIME-DUB/11eyes (2009) {tvdb-117851}';
+        $newAlbum = $this->root . '/Music-B/Some Artist/Greatest Hits (2001)';
+
+        putenv('TASK_JOB_ID=42');
+        try {
+            $this->claims(listed: true)->claim([$newSeries => $newSeries . '/file.mkv', $newAlbum => $newAlbum . '/file.flac'], self::NOW);
+        } finally {
+            putenv('TASK_JOB_ID');
+        }
+
+        self::assertSame([
+            [$seriesId, $series, TitleChangeCause::FOUND_LISTED, 42],
+            [$albumId, $album, TitleChangeCause::FOUND_LISTED, 42],
+        ], $this->folderEvents());
     }
 
     /**
@@ -449,6 +477,20 @@ final class MovedTitleClaimsTest extends TestCase
         $rows->finalize();
 
         return $paths;
+    }
+
+    /** @return list<array{int, string, int, int}> each folder row's title, old folder, actor, and run */
+    private function folderEvents(): array
+    {
+        $events = [];
+        $rows = $this->db()->query('SELECT media_title_id, value, actor, job_id FROM media_title_events WHERE action = 1 ORDER BY id');
+        self::assertNotFalse($rows);
+        while ($row = $rows->fetchArray(SQLITE3_ASSOC)) {
+            $events[] = [RowCast::int($row['media_title_id'] ?? null), RowCast::string($row['value'] ?? null), RowCast::int($row['actor'] ?? null), RowCast::int($row['job_id'] ?? null)];
+        }
+        $rows->finalize();
+
+        return $events;
     }
 
     private function repository(): MediaIdentityRepository

@@ -17,10 +17,12 @@ use App\Library\Scanner\EpisodeParser;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\Scanner\MediaKindEntryParsers;
 use App\Library\Scanner\SeriesEntryParser;
+use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\ValueObjects\LibraryScanOptions;
 use App\Library\ValueObjects\TitleMetadata;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * The resolver mirrors the library scanner's identity rules so that files
@@ -28,6 +30,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MediaItemIdentityResolverTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private const string PATTERN = '/S(?P<season>\d{1,4})E(?P<start>\d{1,4})-E(?P<end>\d{1,4})/i';
 
     public function testRefusedItemCreationReturnsZeroForMoviesCompanionsAndEntries(): void
@@ -81,6 +85,37 @@ final class MediaItemIdentityResolverTest extends TestCase
         self::assertSame([0, false], [$resolution->id, $resolution->existedBefore]);
         self::assertTrue($resolver->findTitleId('/tv/Show')->isDatabaseFailure());
         self::assertTrue($resolver->titleIdOfItem(4)->isDatabaseFailure());
+    }
+
+    /**
+     * A title whose folder a scan finds moved under the same name, with no app known to list it
+     * there, moves with a Title History row that names the scan's run and no app, because neither
+     * Tabularr nor the scan moved it.
+     */
+    public function testATitleFoundMovedUnderTheSameNameNamesTheRunThatFoundIt(): void
+    {
+        $base = $this->createTemporaryDirectory('moved-same-name');
+        mkdir($base . '/FOREIGN/Other Show', 0777, true);
+        mkdir($base . '/TV-SHOW');
+        $old = $base . '/FOREIGN/Show (2005) {tvdb-1}';
+        $new = $base . '/TV-SHOW/Show (2005) {tvdb-1}';
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->method('findTitleByPath')->willReturn(Result::success());
+        $identity->method('findTitlesInFolderOfSameName')->willReturn(Result::successWithArray([7 => $old]));
+        $identity->expects(self::never())->method('createTitle');
+        $identity->expects(self::once())->method('moveTitleToPath')
+            ->with(7, $new, '2026-12-17 15:09:34', TitleChangeCause::found(8835))
+            ->willReturn(Result::successWithInt(1));
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+
+        putenv('TASK_JOB_ID=8835');
+        try {
+            $resolution = $resolver->resolveTitleId($new, new TitleMetadata($new, 'Show', 2005, 1, null, MediaKind::Series->titleKind()), '2026-12-17 15:09:34');
+        } finally {
+            putenv('TASK_JOB_ID');
+        }
+
+        self::assertSame(7, $resolution->id);
     }
 
     /** A music name carries no entries, because a music file's disc and track come from its tags. */

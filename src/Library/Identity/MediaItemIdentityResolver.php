@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Identity;
 
+use App\Config\Cli\RunEnvironment;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MediaKindGrain;
 use App\Core\Logging\LogCategory;
@@ -19,6 +20,7 @@ use App\Library\Rename\SidecarFiles;
 use App\Library\Scanner\AbsoluteEpisodeName;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\Scanner\MediaKindEntryParsers;
+use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\ValueObjects\TitleMetadata;
 use App\Library\ValueObjects\TitleResolution;
 
@@ -168,7 +170,10 @@ class MediaItemIdentityResolver
             return 0;
         }
 
-        $moved = $this->mediaIdentityRepository->moveTitleToPath($titleId, $titlePath, $now);
+        // The Title History row names the run that found the folder moved, because neither it nor
+        // Tabularr moved it, and no media manager is known to list the title there, as one that
+        // does was asked by MovedTitleClaims before the scan reached this file.
+        $moved = $this->mediaIdentityRepository->moveTitleToPath($titleId, $titlePath, $now, TitleChangeCause::found(RunEnvironment::jobId()));
         if ($moved->isFailure()) {
             $this->logger->error($moved->getMessage(), LogCategory::forClass(self::class));
             return 0;

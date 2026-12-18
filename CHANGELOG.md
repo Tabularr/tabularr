@@ -775,6 +775,12 @@ All notable changes to this project are documented here. The format follows
   `movie.nfo` beside `Zodiac (2007).mkv`, went to the trash on its own, so restoring the video did
   not bring it back. It now goes with its video, as an NFO file after the video does, and comes back
   when the video is restored.
+- **Library — The Title History says a library scan found a folder that another app or a person
+  moved.** A folder that Sonarr renamed or a person moved by hand showed "By Tabularr" in the Title
+  History once a library scan found it at its new place, so a person took Tabularr for the app that
+  moved it. Such a row now says "Found by Library Scan" with View Log for that scan, and adds
+  "Sonarr lists the title at this folder." when Sonarr, Radarr, or Lidarr lists the title there,
+  naming that app. A folder Tabularr renamed or moved itself still says "By Tabularr".
 - **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** PHP 8.6.1 and FrankenPHP 1.14.2,
   both released on December 17, 2026, fix 15 vulnerabilities in PHP and 13 in FrankenPHP, and Go
   1.27.5, which builds them, fixes 2 in its web server. Two of PHP's reach Tabularr: a web server
