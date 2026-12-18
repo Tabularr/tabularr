@@ -1391,6 +1391,31 @@ reads every option whichever tab is open. The frame around the preset and the fo
 a preset keeps, and the target sits outside it. `app/task-run-summary` writes the line that
 says what will run, from the schema and the collected values alone.
 
+### Saved options across versions
+
+A preset, a schedule, a trigger, a run, the presets a run kept, and the defaults a run recorded
+store their options under the names they were saved with, and each row records the version of
+the options in `options_version`, which is `TaskOptionHistory::VERSION` when it was written. No
+schema step rewrites them. `SavedTaskOptions` reads every one through what each option declares
+it was before, `earlier_keys`, `earlier_values`, and `earlier_defaults`, so a renamed option or
+value and a changed default reach every saved set when it is loaded:
+
+| Saved set | Read by | What applies |
+|---|---|---|
+| A preset | `TaskPresetRepository` when it reads the row | Earlier names, earlier values, and every default changed after its version |
+| A schedule's own options | `ScheduledTaskLauncher` when it launches the run | The same, and a kept default only for a schedule with no preset, because its presets hold the options it leaves out |
+| A trigger with no preset | `TriggerHookController` when it launches the run | The changed defaults of its version |
+| A run in the queue | `TaskJobRepository` and `TaskQueueRepository`, and `QueuedJobGate` writes the run's options at the current version when a worker claims it | The same as a preset |
+| A run that started or finished, the presets it kept, and the defaults it recorded | `asRan()` and `recordedDefaults()` | Earlier names and values only, so the Task Monitor shows the values it ran with |
+| Retry and Run for Real | `TaskLifecycleService::relaunchOptions()` | The source run's options with every default changed after its version |
+| A settings file and a preset string | `SettingsBundleService` and `TaskPresetTransfer` | The version the file gives, and the first version for a file that gives none |
+
+A changed default declares `FOLLOW` or `KEEP`. `FOLLOW` drops an old default that a set saved
+before the change holds, because the Run Task panel saves every value it shows, and `KEEP` gives
+the old default to a set saved before the change that leaves the option out. A value a person
+chose is never changed. `TaskOptionHistory::shown()` takes the declarations out of every schema
+the panel, the API, and a settings page read, so only `SavedTaskOptions` sees them.
+
 [CODING_STANDARDS "Task options"](CODING_STANDARDS.md#task-options--three-tiers-one-owner)
 holds the full rules, the add-an-option checklist, and the traps.
 
@@ -1408,6 +1433,7 @@ A preset is a named set of tier 4 options for one task, stored in `task_presets`
 | A built-in is read-only | `updatePreset()` and `deletePreset()` refuse it, and an import skips its name |
 | An imported string makes a user preset under a free name | `TaskPresetTransfer::import()` and `freeName()`, "Name" and then "Name (2)" |
 | Every preset has a portable ID that never changes | `task_presets.uid` and `idx_task_presets_uid`, written by `TaskPresetUid` on every insert |
+| A preset saved with no name is `Preset - <task> - <time>`, and the task's name in it follows a rename of the task | `GeneratedName::newPreset()`, `name_kind`, and `GeneratedNameSync` |
 
 Run Task, the Task Presets settings page, and the schedule dialog edit presets through the
 `/ui/tasks/presets/*` endpoints and `app/task-preset-dialog`, which mounts
@@ -1439,14 +1465,17 @@ description as a second line. A menu that lists presets of more than one task gr
 task. A built-in opens read-only, with Duplicate.
 
 `TaskPresetTransfer` moves one preset between installs as a JSON string with `format`
-`task-preset`, `version` 4, `task_key`, `task`, `name`, `description`, and `options`. Copy JSON
+`task-preset`, `version` 5, `task_key`, `task`, `name`, `description`, `options`, and
+`options_version`, which the import reads the options through as [Saved options across
+versions](#saved-options-across-versions) says. Copy JSON
 on the Task Presets settings page and in the preset editor exports it, and Import Preset reads it. An
 import refuses another format, a newer version, or a task key this install lacks. A version 1 string
 is read under the option keys schema step 238 renamed. A string older than version 3 comes from
 before seven tasks turned their extra work off by default, so each such option it leaves out arrives
 on, through `V326TaskDefaultsMatchTheirNames::options()`, as schema step V326 holds it in a stored preset. A string older than version 4 comes from before
 Write to Log File decided for a run, so a preset of one of the 15 tasks whose default was off arrives
-with the option on, through `V337SavedRunsWriteTheirLogFile::options()`. It lists and
+with the option on, through `V337SavedRunsWriteTheirLogFile::options()`. A string older than version
+5 holds the Auto-accept Output switch, which Finished Output reads as its earlier name. It lists and
 drops the options `TaskPresetOptionsValidator` refuses, and passes the rest through
 `LaunchOptionSanitizer`. A library, a connection, or a rename preset travels by name under
 `references`, through `TaskOptionReferences`. An import that finds none of what an option names is
@@ -2056,8 +2085,12 @@ characters with at least one letter, minted once and never changed, and it is th
 identity the database, the triggers, the API, and the real-time payloads carry. PHP code names
 a task by its class. People read its label. The handle is the label in kebab case, which
 `bin/run.php --run` takes and a log file is named after. A rename changes the label and the
-handle and nothing that is stored. Its schema step renames what the app named after the old
-label, and its runtime step gives old events the new handle. Its manual page moves to the new
+handle and nothing that is stored, and needs no schema step. A name Tabularr made from the label,
+a preset saved with no name, a schedule the scheduler seeds, or the name the trigger wizard
+offers, stores the text around the label with its kind in `name_kind`, `name_prefix`, and
+`name_suffix`, and `GeneratedNameSync` writes it with the new label when the web server and the
+background runner start, while a name a person gave stays as it is. Its runtime step gives old
+events the new handle. Its manual page moves to the new
 handle's address, and the old address answers as a page that does not exist, because
 Tabularr keeps no paths for old names.
 

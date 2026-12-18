@@ -599,6 +599,11 @@ class TaskLifecycleService
         // A whole-scope run carries `run_all` and a scan carries `scan_gates` as launch keys,
         // which the launch writes back onto the job, so the option sanitizer never sees them.
         $options = $job->taskOptions();
+        // A new run of these options reads the defaults that changed since the run was saved,
+        // as a run that waited in the queue does.
+        if ($job->optionsVersion !== null) {
+            $options = SavedTaskOptions::forRun($this->taskRegistry->get($job->taskKey), $options, $job->optionsVersion);
+        }
         if ($job->taskKey === $this->taskRegistry->keyFor(EditTracks::class)) {
             // The saved plan holds the executable edits. Recipes are launch-time metadata.
             unset($options['track_recipes']);

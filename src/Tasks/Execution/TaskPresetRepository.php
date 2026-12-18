@@ -24,6 +24,7 @@ use App\Core\Utils\RowCast;
 use App\MediaTable\Presets\PresetLimits;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\Models\TaskPresetUsage;
+use App\Tasks\Naming\GeneratedName;
 
 class TaskPresetRepository
 {
@@ -69,7 +70,7 @@ class TaskPresetRepository
             return Result::fileNotFoundFailure('Preset not found: ' . $id, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $decoded = TaskPreset::fromRow($row)->log($this->resultHandler, __METHOD__);
+        $decoded = $this->readPreset($row, __METHOD__);
         if ($decoded->isFailure()) {
             return $decoded;
         }
@@ -109,7 +110,7 @@ class TaskPresetRepository
 
         $byId = [];
         foreach ($result->getValue() as $row) {
-            $decoded = TaskPreset::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readPreset($row, __METHOD__);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -168,7 +169,7 @@ class TaskPresetRepository
 
         $rows = [];
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = TaskPreset::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readPreset($row, __METHOD__);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -180,10 +181,15 @@ class TaskPresetRepository
         return $listResult;
     }
 
-    /** @param array<string, mixed> $options *
+    /**
+     * Stores a new preset. `$generatedName` is the name Tabularr made from the task's label,
+     * which {@see \App\Tasks\Naming\GeneratedNameSync} gives a renamed task's label, and null
+     * for a name a person gave.
+     *
+     * @param array<string, mixed> $options
      * @return Result<int>
      */
-    public function createPreset(string $presetName, string $taskKey, string $description = '', array $options = []): Result
+    public function createPreset(string $presetName, string $taskKey, string $description = '', array $options = [], ?GeneratedName $generatedName = null): Result
     {
         $name = trim($presetName);
         $taskKey = trim($taskKey);
@@ -201,7 +207,8 @@ class TaskPresetRepository
             return Result::invalidJsonFailure('Could not encode task preset options for storage.');
         }
 
-        $stmt = $this->db->prepare('INSERT INTO task_presets (preset_name, task_key, description, options_json, uid, created_at, updated_at) VALUES (:preset_name, :task_key, :description, :options_json, :uid, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)');
+        $stmt = $this->db->prepare('INSERT INTO task_presets (preset_name, task_key, description, options_json, options_version, uid, name_kind, name_prefix, name_suffix, created_at, updated_at)
+            VALUES (:preset_name, :task_key, :description, :options_json, :options_version, :uid, :name_kind, :name_prefix, :name_suffix, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)');
         if ($stmt === false) {
             return Result::databaseFailure('Failed to prepare createPreset.')->withCategory(LogCategory::forClass(self::class));
         }
@@ -211,6 +218,10 @@ class TaskPresetRepository
         $stmt->bindValue(':task_key', $taskKey, SQLITE3_TEXT);
         $stmt->bindValue(':description', trim($description), SQLITE3_TEXT);
         $stmt->bindValue(':options_json', $optionsJson, SQLITE3_TEXT);
+        $stmt->bindValue(':options_version', TaskOptionHistory::VERSION, SQLITE3_INTEGER);
+        $stmt->bindValue(':name_kind', $generatedName?->kind->value, $generatedName === null ? SQLITE3_NULL : SQLITE3_TEXT);
+        $stmt->bindValue(':name_prefix', $generatedName->prefix ?? '', SQLITE3_TEXT);
+        $stmt->bindValue(':name_suffix', $generatedName->suffix ?? '', SQLITE3_TEXT);
 
         $written = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'TaskPresetRepository createPreset')
             ->log($this->resultHandler, __METHOD__);
@@ -249,11 +260,17 @@ class TaskPresetRepository
             return Result::invalidJsonFailure('Could not encode task preset options for storage.');
         }
 
+        // A name Tabularr made stays its own while the name is the same, and a name a person
+        // writes is theirs. SQLite reads preset_name here as the row held it before the update.
         $stmt = $this->db->prepare("UPDATE task_presets
-            SET preset_name = :preset_name,
+            SET name_kind = CASE WHEN preset_name = :preset_name THEN name_kind END,
+                name_prefix = CASE WHEN preset_name = :preset_name THEN name_prefix ELSE '' END,
+                name_suffix = CASE WHEN preset_name = :preset_name THEN name_suffix ELSE '' END,
+                preset_name = :preset_name,
                 task_key = :task_key,
                 description = :description,
                 options_json = :options_json,
+                options_version = :options_version,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = :id");
         if ($stmt === false) {
@@ -264,6 +281,7 @@ class TaskPresetRepository
         $stmt->bindValue(':task_key', $taskKey, SQLITE3_TEXT);
         $stmt->bindValue(':description', trim(Cast::toString($payload['description'] ?? '')), SQLITE3_TEXT);
         $stmt->bindValue(':options_json', $optionsJson, SQLITE3_TEXT);
+        $stmt->bindValue(':options_version', TaskOptionHistory::VERSION, SQLITE3_INTEGER);
         $stmt->bindValue(':id', $presetId, SQLITE3_INTEGER);
 
         $written = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'TaskPresetRepository updatePreset')
@@ -326,7 +344,7 @@ class TaskPresetRepository
     {
         $changed = [];
         foreach ($presets as $preset) {
-            $row = self::importRow($preset);
+            $row = $this->importRow($preset);
             if ($row === null) {
                 continue;
             }
@@ -340,7 +358,7 @@ class TaskPresetRepository
                 || RowCast::nullableString($existing['builtin_key'] ?? null) !== null) {
                 continue;
             }
-            $here = RowCast::jsonToMap($existing['options_json'] ?? null, $problem);
+            $here = $this->storedOptions($existing, $problem);
             if ($problem !== null || !JsonEquality::same($here, $row['options'])) {
                 $changed[RowCast::int($existing['id'] ?? null)] = true;
             }
@@ -368,7 +386,7 @@ class TaskPresetRepository
         $imported = 0;
 
         foreach ($presets as $preset) {
-            $row = self::importRow($preset);
+            $row = $this->importRow($preset);
             if ($row === null) {
                 continue;
             }
@@ -405,6 +423,7 @@ class TaskPresetRepository
                        SET task_key = :task_key,
                            description = :description,
                            options_json = :options_json,
+                           options_version = :options_version,
                            updated_at = CURRENT_TIMESTAMP
                      WHERE id = :id');
                 if ($stmt === false) {
@@ -413,18 +432,23 @@ class TaskPresetRepository
                 $stmt->bindValue(':id', RowCast::int($existingRow['id'] ?? null), SQLITE3_INTEGER);
             } else {
                 $stmt = $this->db->prepare('INSERT INTO task_presets
-                        (preset_name, task_key, description, options_json, uid, created_at, updated_at)
-                     VALUES (:preset_name, :task_key, :description, :options_json, :uid, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)');
+                        (preset_name, task_key, description, options_json, options_version, uid, name_kind, name_prefix, name_suffix, created_at, updated_at)
+                     VALUES (:preset_name, :task_key, :description, :options_json, :options_version, :uid, :name_kind, :name_prefix, :name_suffix, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)');
                 if ($stmt === false) {
                     return Result::databaseFailure('Failed to prepare preset import insert.')->withCategory(LogCategory::forClass(self::class));
                 }
                 $stmt->bindValue(':preset_name', $presetName, SQLITE3_TEXT);
                 $stmt->bindValue(':uid', $uid !== '' ? $uid : TaskPresetUid::generate(), SQLITE3_TEXT);
+                $generated = $row['generated_name'];
+                $stmt->bindValue(':name_kind', $generated?->kind->value, $generated === null ? SQLITE3_NULL : SQLITE3_TEXT);
+                $stmt->bindValue(':name_prefix', $generated->prefix ?? '', SQLITE3_TEXT);
+                $stmt->bindValue(':name_suffix', $generated->suffix ?? '', SQLITE3_TEXT);
             }
 
             $stmt->bindValue(':task_key', $taskKey, SQLITE3_TEXT);
             $stmt->bindValue(':description', $row['description'], SQLITE3_TEXT);
             $stmt->bindValue(':options_json', $optionsJson, SQLITE3_TEXT);
+            $stmt->bindValue(':options_version', TaskOptionHistory::VERSION, SQLITE3_INTEGER);
 
             $written = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'TaskPresetRepository importPresets upsert')
                 ->log($this->resultHandler, __METHOD__);
@@ -432,7 +456,7 @@ class TaskPresetRepository
                 return $written;
             }
             $imported++;
-            if ($existingRow !== null && self::importChanges($existingRow, $row)) {
+            if ($existingRow !== null && $this->importChanges($existingRow, $row)) {
                 $replaced[] = $this->replacedLabel(RowCast::string($existingRow['preset_name'] ?? null), $taskKey, $presetName);
             }
         }
@@ -447,9 +471,9 @@ class TaskPresetRepository
      * @param array<string, mixed> $existing the preset here, as {@see importTarget()} reads it
      * @param array{description: string, options: array<string, mixed>} $row
      */
-    private static function importChanges(array $existing, array $row): bool
+    private function importChanges(array $existing, array $row): bool
     {
-        $here = RowCast::jsonToMap($existing['options_json'] ?? null, $problem);
+        $here = $this->storedOptions($existing, $problem);
 
         return $problem !== null
             || !JsonEquality::same($here, $row['options'])
@@ -469,11 +493,29 @@ class TaskPresetRepository
     }
 
     /**
-     * One bundle row as the import reads it, or null for a row with no name or task.
+     * The options of a preset here as {@see importTarget()} read it, as this version names them.
      *
-     * @return array{preset_name: string, task_key: string, uid: string, description: string, options: array<string, mixed>}|null
+     * @param array<string, mixed> $existing
+     * @return array<string, mixed>
      */
-    private static function importRow(mixed $preset): ?array
+    private function storedOptions(array $existing, ?string &$problem): array
+    {
+        return SavedTaskOptions::forRun(
+            $this->taskRegistry->get(RowCast::string($existing['task_key'] ?? null)),
+            RowCast::jsonToMap($existing['options_json'] ?? null, $problem),
+            RowCast::int($existing['options_version'] ?? null),
+        );
+    }
+
+    /**
+     * One bundle row as the import reads it, or null for a row with no name or task. Its options
+     * are read as this version names them, from the version the file says it saved them in, and
+     * a file from before that version saved them in the first. Its name is one Tabularr made
+     * when the file says so, or, for a file that does not say, when it has the shape of one.
+     *
+     * @return array{preset_name: string, task_key: string, uid: string, description: string, options: array<string, mixed>, generated_name: GeneratedName|null}|null
+     */
+    private function importRow(mixed $preset): ?array
     {
         if (!is_array($preset)) {
             return null;
@@ -487,12 +529,23 @@ class TaskPresetRepository
         $options = is_array($preset['options'] ?? null) ? $preset['options'] : (is_array($preset['config'] ?? null) ? $preset['config'] : []);
         $uid = trim(Cast::toString($preset['uid'] ?? ''));
 
+        $definition = $this->taskRegistry->get($taskKey);
+        $generated = array_key_exists('name_kind', $preset)
+            ? GeneratedName::fromStored($preset['name_kind'], $preset['name_prefix'] ?? '', $preset['name_suffix'] ?? '')
+            : GeneratedName::ofPreset($presetName, $definition === null ? [] : [$definition->getLabel()]);
+        // A name Tabularr made in the file reads with the task's name here, so it finds the
+        // preset here that holds the same name.
+        if ($generated !== null && $definition !== null) {
+            $presetName = $generated->draw($definition->getLabel());
+        }
+
         return [
-            'preset_name' => $presetName,
-            'task_key'    => $taskKey,
-            'uid'         => TaskPresetUid::isValid($uid) ? $uid : '',
-            'description' => Cast::toString($preset['description'] ?? ''),
-            'options'     => $options,
+            'preset_name'    => $presetName,
+            'task_key'       => $taskKey,
+            'uid'            => TaskPresetUid::isValid($uid) ? $uid : '',
+            'description'    => Cast::toString($preset['description'] ?? ''),
+            'options'        => SavedTaskOptions::forRun($definition, $options, Cast::toInt($preset['options_version'] ?? 0)),
+            'generated_name' => $generated,
         ];
     }
 
@@ -506,7 +559,7 @@ class TaskPresetRepository
     {
         if ($uid !== '') {
             $byUid = $this->sqliteStatementRunner->fetchOne(
-                'SELECT id, preset_name, task_key, builtin_key, description, options_json FROM task_presets WHERE uid = :uid',
+                'SELECT id, preset_name, task_key, builtin_key, description, options_json, options_version FROM task_presets WHERE uid = :uid',
                 [':uid' => [$uid, SQLITE3_TEXT]],
                 'importPresets uid lookup',
                 LogCategory::forClass(self::class),
@@ -517,7 +570,7 @@ class TaskPresetRepository
         }
 
         return $this->sqliteStatementRunner->fetchOne(
-            'SELECT id, preset_name, task_key, builtin_key, description, options_json FROM task_presets WHERE task_key = :task_key AND preset_name = :preset_name COLLATE NOCASE',
+            'SELECT id, preset_name, task_key, builtin_key, description, options_json, options_version FROM task_presets WHERE task_key = :task_key AND preset_name = :preset_name COLLATE NOCASE',
             [':task_key' => [$taskKey, SQLITE3_TEXT], ':preset_name' => [$presetName, SQLITE3_TEXT]],
             'importPresets name lookup',
             LogCategory::forClass(self::class),
@@ -728,5 +781,26 @@ class TaskPresetRepository
             $dbPath,
             $operation,
         );
+    }
+
+    /**
+     * The preset a row holds, with its options read as this version names them. See
+     * {@see SavedTaskOptions::forRun()}.
+     *
+     * @param array<string, mixed> $row
+     * @return Result<TaskPreset>
+     */
+    private function readPreset(array $row, string $context): Result
+    {
+        $decoded = TaskPreset::fromRow($row)->log($this->resultHandler, $context);
+        if ($decoded->isFailure()) {
+            return $decoded;
+        }
+        $preset = $decoded->getValue();
+        $version = array_key_exists('options_version', $row) ? RowCast::int($row['options_version']) : TaskOptionHistory::VERSION;
+        $options = SavedTaskOptions::forRun($this->taskRegistry->get($preset->taskKey), $preset->options, $version);
+
+        /** @var Result<TaskPreset> */
+        return Result::successWithObject($options === $preset->options ? $preset : $preset->withOptions($options), 'Preset read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }
