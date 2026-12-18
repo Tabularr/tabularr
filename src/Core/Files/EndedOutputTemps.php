@@ -164,7 +164,7 @@ class EndedOutputTemps
             return false;
         }
         $phpPath = WindowsLongPath::forPhp($path);
-        foreach (scandir($phpPath) ?: [] as $name) {
+        foreach (@FolderListing::scan($phpPath) ?: [] as $name) {
             $file = $phpPath . DIRECTORY_SEPARATOR . $name;
             if ($name !== '.' && $name !== '..' && is_file($file)) {
                 @unlink($file);
