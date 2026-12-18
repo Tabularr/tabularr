@@ -30,8 +30,13 @@ final class V351LibrariesAndConnectionsKeepTheirSettings implements MigrationSte
 {
     public const array TABLES = ['libraries', 'library_paths', 'connections'];
 
-    /** The app settings of the retired sync of config.json into the tables. */
+    /**
+     * The app settings of the retired sync of config.json into the tables, and the markers of the
+     * three retired migrations of config.json's connections and restore monitoring.
+     */
     public const array RETIRED_SETTINGS = [
+        'connections.migration.media_manager_scan_requests_v1',
+        'connections.migration.scan_requests_v1',
         'config_sync.blocked_affected',
         'config_sync.blocked_live_total',
         'config_sync.blocked_at',
@@ -42,6 +47,7 @@ final class V351LibrariesAndConnectionsKeepTheirSettings implements MigrationSte
         'config_sync.last_sync_direction',
         'config_sync.last_synced_at',
         'config_sync.schema_version',
+        'ui.migration.retire_monitor_on_restore_v1',
     ];
 
     public function targetVersion(): int

@@ -169,9 +169,6 @@ final class SettingsRegistry
         // The path of the file the Tracks Preset Builder last showed a result on when it
         // opened from task presets. A path rather than an id, so a restored library still finds it.
         'track_preset_builder.sample_file' => ['type' => 'string', 'category' => 'ui', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
-        'ui.migration.retire_monitor_on_restore_v1' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
-        'connections.migration.media_manager_scan_requests_v1' => ['type' => 'bool', 'category' => 'connections', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
-        'connections.migration.scan_requests_v1' => ['type' => 'bool', 'category' => 'connections', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
         // General.
         'general.theme' => ['type' => 'string', 'category' => 'general', 'default' => 'light', 'store' => self::STORE_DB],
         'general.date_format' => ['type' => 'string', 'category' => 'general', 'default' => 'relative', 'store' => self::STORE_DB],

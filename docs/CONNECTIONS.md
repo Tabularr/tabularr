@@ -175,12 +175,7 @@ their own run and preference controls.
 
 `ConnectionTypeCatalog::supportsScanRequests()` follows the descriptor's non-null scan default.
 The connection dialog uses that catalog to offer the select. Saving omits the type's default
-and retains other choices, including a media manager's explicit Off. No connection reads or
-writes `notify_on_changes` outside its migration. The media manager migration converts true
-to All Changes, false to Off, and absent to the type's All Changes default. Its marker is
-`connections.migration.media_manager_scan_requests_v1`. It soft deletes
-`ui.media_manager_update_on_file_ops` and `tasks.default_update_media_manager` after the config
-write succeeds. A retry preserves each saved scan choice.
+and retains other choices, including a media manager's explicit Off.
 
 Connection properties record `watches_folders` as `yes`, `some`, `no`, or `unknown`.
 Test Connection and sync library listings refresh it through `ConnectionRepository::mergeProperties()`.

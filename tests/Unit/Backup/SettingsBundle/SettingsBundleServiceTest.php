@@ -356,7 +356,7 @@ final class SettingsBundleServiceTest extends TestCase
     {
         $this->ok($this->appSettingsRepository->upsertRaw('repair.people_credit_router_v1', '1'));
         $this->ok($this->appSettingsRepository->upsertRaw('migration.media_files.drop_junk_columns.v1', '1'));
-        $this->ok($this->appSettingsRepository->upsertRaw('connections.migration.media_manager_scan_requests_v1', '1'));
+        $this->ok($this->appSettingsRepository->upsertRaw('connections.migration.example_marker_v1', '1'));
         $this->ok($this->appSettingsRepository->upsertRaw('config_sync.config_json_hash', 'abc123'));
         $this->ok($this->appSettingsRepository->upsertRaw('ui.bulk_rename_confirm_threshold', '50'));
 
@@ -2460,7 +2460,7 @@ final class SettingsBundleServiceTest extends TestCase
     #[DataProvider('runStateMarkerCounts')]
     public function testRunStateMarkersAreCountedAndNamedSeparately(int $rowCount, string $expected): void
     {
-        $keys = ['connections.migration.media_manager_scan_requests_v1', 'repair.people_credit_router_v1'];
+        $keys = ['connections.migration.example_marker_v1', 'repair.people_credit_router_v1'];
         $rows = [];
         for ($i = 0; $i < $rowCount; $i++) {
             $rows[] = ['key' => $keys[$i], 'value' => '1', 'value_type' => 'string', 'category' => 'general'];
@@ -2498,7 +2498,7 @@ final class SettingsBundleServiceTest extends TestCase
     {
         $summary = $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'settings' => [
             ['key' => 'log_dir', 'value' => '/x', 'value_type' => 'string', 'category' => 'general'],
-            ['key' => 'connections.migration.media_manager_scan_requests_v1', 'value' => '1', 'value_type' => 'string', 'category' => 'general'],
+            ['key' => 'connections.migration.example_marker_v1', 'value' => '1', 'value_type' => 'string', 'category' => 'general'],
             ['key' => 'repair.people_credit_router_v1', 'value' => '1', 'value_type' => 'string', 'category' => 'general'],
             ['key' => 'general.theme', 'value' => 'dark', 'value_type' => 'string', 'category' => 'general'],
         ]]);
