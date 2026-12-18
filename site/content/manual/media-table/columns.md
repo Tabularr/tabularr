@@ -18,6 +18,7 @@ covers:
   - web/assets/js/app/preset-merge.js
   - web/assets/js/app/online-presets.js
   - web/assets/js/app/preset-source.js
+  - src/Web/Services/TemplateCopyFollow.php
   - src/MediaTable/OnlinePresets
   - setting:ui.online_presets
   - web/assets/js/app/preset-merge-rules.js
@@ -388,7 +389,7 @@ A settings bundle includes hidden presets and hides them on the install that imp
 
 A new install starts with three column templates saved as presets: Movie Browser, TV Episode Browser, and Media Tracks, which puts a column beside the file for each fact a check of its tracks looks at. *Templates* holds the rest, such as Music Browser, Track Inventory, and Quality Review, and Video Tracks, Audio Tracks, and Subtitle Tracks, which keep the columns of Media Tracks for one kind of track on a narrower screen. They are yours like any other preset. Delete one and it stays deleted, and *Templates* can add it again.
 
-Each of them keeps the description of its template and follows the template. When a newer version of Tabularr changes the template, the preset changes with it on the first start of that version, until you change the preset. Once you change its columns or its description, it stays as you made it. A copy made with *Duplicate Preset* never follows the template. A starter preset that an earlier version of Tabularr saved doesn't follow its template.
+Each of them keeps the description of its template and follows the template, as does a preset that you save from *Templates* with *Import Template*, or with *Customize* when you change nothing before you save it. When a newer version of Tabularr changes the template, the preset changes with it on the first start of that version, and takes the template's new name as well while it still has the template's name, until you change the preset. Once you change its name, its columns, or its description, it stays as you made it. A copy made with *Duplicate Preset* never follows the template. A preset that an earlier version of Tabularr saved from a template follows it too when it is still as a version of the template had it.
 
 ---
 

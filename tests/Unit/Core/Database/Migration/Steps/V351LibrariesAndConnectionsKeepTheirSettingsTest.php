@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V349LibrariesAndConnectionsKeepTheirSettings;
+use App\Core\Database\Migration\Steps\V351LibrariesAndConnectionsKeepTheirSettings;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -16,13 +16,13 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V349LibrariesAndConnectionsKeepTheirSettings.php
+ * Mirrors: src/Core/Database/Migration/Steps/V351LibrariesAndConnectionsKeepTheirSettings.php
  *
  * The step gives the libraries, their paths, and the connections a place for every setting and an
  * order, keeps every row and its id, and deletes the app settings of the retired config.json sync
  * and no other. A second run changes nothing.
  */
-final class V349LibrariesAndConnectionsKeepTheirSettingsTest extends TestCase
+final class V351LibrariesAndConnectionsKeepTheirSettingsTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -44,8 +44,8 @@ final class V349LibrariesAndConnectionsKeepTheirSettingsTest extends TestCase
         $this->db = $this->main->getDb();
         $this->ddl = new SchemaDdlOperations($this->main, $logger);
         (new CurrentSchema($this->main, $this->ddl))->create();
-        // The tables as schema 348 left them.
-        foreach (V349LibrariesAndConnectionsKeepTheirSettings::TABLES as $table) {
+        // The tables as schema 350 left them.
+        foreach (V351LibrariesAndConnectionsKeepTheirSettings::TABLES as $table) {
             self::assertTrue($this->db->exec("ALTER TABLE {$table} DROP COLUMN settings_json"), $this->db->lastErrorMsg());
             self::assertTrue($this->db->exec("ALTER TABLE {$table} DROP COLUMN position"), $this->db->lastErrorMsg());
         }
@@ -61,14 +61,14 @@ final class V349LibrariesAndConnectionsKeepTheirSettingsTest extends TestCase
         $this->exec("INSERT INTO connections (id, config_key, name, type, created_at, updated_at) VALUES (7, 'plex', 'Plex', 'plex', '" . self::NOW . "', '" . self::NOW . "'), (3, 'radarr', 'Radarr', 'radarr', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO libraries (id, config_key, name, created_at, updated_at) VALUES (5, 'movies', 'Movies', '" . self::NOW . "', '" . self::NOW . "'), (2, 'shows', 'Shows', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO library_paths (id, library_id, path, media_type, created_at, updated_at) VALUES (9, 5, '/media/Movies', 'movie', '" . self::NOW . "', '" . self::NOW . "')");
-        foreach ([...V349LibrariesAndConnectionsKeepTheirSettings::RETIRED_SETTINGS, 'config_sync.path_choices_hash', 'backup.retention_count'] as $key) {
+        foreach ([...V351LibrariesAndConnectionsKeepTheirSettings::RETIRED_SETTINGS, 'config_sync.path_choices_hash', 'backup.retention_count'] as $key) {
             $this->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('{$key}', '1')");
         }
 
-        $first = (new V349LibrariesAndConnectionsKeepTheirSettings())->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class));
+        $first = (new V351LibrariesAndConnectionsKeepTheirSettings())->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class));
         self::assertTrue($first->isSuccess(), $first->getMessage());
         $after = $this->state();
-        $second = (new V349LibrariesAndConnectionsKeepTheirSettings())->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class));
+        $second = (new V351LibrariesAndConnectionsKeepTheirSettings())->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class));
         self::assertTrue($second->isSuccess(), $second->getMessage());
 
         self::assertSame([

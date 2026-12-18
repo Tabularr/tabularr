@@ -148,6 +148,28 @@ final class MediaLocationMoverTest extends TestCase
         self::assertSame([self::OLD . '/Music/Art.../01.mp3'], $this->column('SELECT file_path FROM media_file_shortened_names'));
     }
 
+    /**
+     * A title folder a run moves names that run on its Title History row, the run a move of a media
+     * location is given first and the run of the process otherwise, so the row leads to the run's log,
+     * and a move outside a run names none.
+     */
+    public function testATitleFolderMoveNamesItsRunOnTheTitleHistory(): void
+    {
+        putenv('TASK_JOB_ID=71');
+        try {
+            self::assertSucceeded($this->repository()->rewrite($this->move(self::OLD . '/Music/Artist', self::OLD . '/Music/Art...')));
+            self::assertSucceeded($this->repository()->rewrite($this->move(self::OLD . '/Music/Art...', self::OLD . '/Music/Artist'), 72));
+        } finally {
+            putenv('TASK_JOB_ID');
+        }
+        self::assertSucceeded($this->repository()->rewrite($this->move(self::OLD . '/Music/Artist', self::OLD . '/Music/Art...')));
+
+        self::assertSame(
+            [[self::OLD . '/Music/Artist', 0, 71], [self::OLD . '/Music/Art...', 0, 72], [self::OLD . '/Music/Artist', 0, null]],
+            $this->rows('SELECT value, actor, job_id FROM media_title_events WHERE media_title_id = 1 ORDER BY id'),
+        );
+    }
+
     public function testJsonValuesMoveWithTheirOtherPartsKept(): void
     {
         $old = self::OLD;

@@ -23,6 +23,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Database\UpsertChangeGuard;
 use App\Core\Logging\LogCategory;
@@ -39,6 +40,8 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Identity\MediaIdentityRepository;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
 use App\Library\TitleTags\Remote\HeldTagLink;
 use App\Library\TitleTags\Remote\RemoteAutoTagRule;
 use App\MediaManager\MediaManagerLibraryBindingSql;
@@ -87,6 +90,7 @@ class MediaManagerSatelliteRepository
 
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $sqliteStatementRunner;
+    private readonly SqliteTransactionRunner $transactions;
 
     public function __construct(
         MainDatabase $mainDatabase,
@@ -98,6 +102,7 @@ class MediaManagerSatelliteRepository
     ) {
         $this->db = $mainDatabase->getDb();
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
     }
 
     // Reads.
@@ -795,6 +800,16 @@ class MediaManagerSatelliteRepository
      */
     public function updateTitlePathById(int $id, string $newTitlePath, string $now): Result
     {
+        return $this->recordedAsTabularr(fn(): Result => $this->writeTitlePathById($id, $newTitlePath, $now), 'updateTitlePathById');
+    }
+
+    /**
+     * The write of {@see updateTitlePathById()}.
+     *
+     * @return Result<int> Rows affected.
+     */
+    private function writeTitlePathById(int $id, string $newTitlePath, string $now): Result
+    {
         $stmt = $this->db->prepare('UPDATE media_titles SET title_path = :title_path, updated_at = :updated_at WHERE id = :id');
         if ($stmt === false) {
             return Result::databaseFailure(sprintf(
@@ -837,6 +852,16 @@ class MediaManagerSatelliteRepository
             return Result::successWithInt(0);
         }
 
+        return $this->recordedAsTabularr(fn(): Result => $this->writeAlbumTitlePathsUnderFolder($old, $new, $now), 'updateAlbumTitlePathsUnderFolder');
+    }
+
+    /**
+     * The write of {@see updateAlbumTitlePathsUnderFolder()}, with both folders normalized.
+     *
+     * @return Result<int> Rows affected.
+     */
+    private function writeAlbumTitlePathsUnderFolder(string $old, string $new, string $now): Result
+    {
         $stmt = $this->db->prepare(
             "UPDATE media_titles
                 SET title_path = :new_prefix || substr(title_path, length(:old_prefix) + 1),
@@ -881,6 +906,19 @@ class MediaManagerSatelliteRepository
         ), LogCategory::forClass(self::class));
 
         return Result::successWithInt($rowsAffected);
+    }
+
+    /**
+     * Runs a write of title folders and names it Tabularr's in the Title History with the run this
+     * process belongs to, so the folder row a task such as Rename Title Folders to Match Media
+     * Manager writes leads to the run's log. The trigger's own row names no run.
+     *
+     * @param callable(): Result<int> $write
+     * @return Result<int>
+     */
+    private function recordedAsTabularr(callable $write, string $context): Result
+    {
+        return $this->transactions->runSavepoint(fn(): Result => TitleHistory::recordOn($this->sqliteStatementRunner, TitleChangeCause::tabularr(), $write), $context);
     }
 
     /**

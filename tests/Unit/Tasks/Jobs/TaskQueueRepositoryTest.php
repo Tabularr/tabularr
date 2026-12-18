@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Jobs;
 
 use App\Core\Database\MainDatabase;
 use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\SameFileOnDisk;
@@ -13,19 +14,11 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\ProcessIdentity;
-use App\Core\Progress\Stage;
-use App\Core\Progress\StageSnapshot;
-use App\Core\Progress\StageState;
-use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
-use App\Library\Libraries\LibraryRepository;
-use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\QueuedJobDeferral;
-use App\Tasks\Jobs\QueuedWatchScanHandover;
-use App\Tasks\Jobs\RunningScanIntakeReader;
 use App\Tasks\Jobs\RunWorkerLiveness;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
@@ -246,6 +239,11 @@ final class TaskQueueRepositoryTest extends TestCase
             preset_name TEXT NOT NULL, task_key TEXT NOT NULL, options_json TEXT NOT NULL, options_version INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (job_id, position)
         )");
+
+        // The folders waiting scans owe, which every read of a job's target paths names.
+        foreach (CurrentSchema::owedWorkStatements() as $statement) {
+            $this->db->exec($statement);
+        }
 
         // Attach task schema.
         $taskDb = new RuntimeDatabase(self::createStub(LoggerInterface::class), $this->tempDir);
@@ -1240,81 +1238,7 @@ final class TaskQueueRepositoryTest extends TestCase
     }
 
 
-    // absorbPathsIntoQueuedWatchScan(). Fold watch folders into one queued job
-
-
-    public function testAbsorbAddsNewFoldersToTheQueuedWatchScan(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (90, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'watch')");
-
-        $result = $this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series/Two']);
-        $this->assertTrue($result->isSuccess());
-        $this->assertSame(90, $result->getValue());
-
-        $this->assertSame(['/media/Movies/One', '/media/Series/Two'], $this->jobTargetPaths(90));
-    }
-
-    /**
-     * The files a watcher's events named join the queued scan with their folders, each once, so
-     * the scan reads the edge hash of every one, and a scan that names none keeps its own.
-     */
-    public function testAbsorbAddsTheFilesTheEventsNamedToTheQueuedWatchScan(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, options_json)
-            VALUES (90, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'watch', '{\"scan_gates\":\"scan\"}')");
-
-        self::assertSame(90, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Movies/One'], watchedFiles: ['/media/Movies/One/a.mkv'])));
-        self::assertSame(90, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series/Two'], watchedFiles: ['/media/Movies/One/a.mkv', '/media/Series/Two/b.mkv'])));
-        self::assertSame(90, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series/Two'])));
-
-        $optionsJson = $this->db->querySingle('SELECT options_json FROM jobs WHERE id = 90');
-        self::assertIsString($optionsJson);
-        $options = Json::decodeArrayOrEmpty($optionsJson);
-        self::assertSame(['/media/Movies/One/a.mkv', '/media/Series/Two/b.mkv'], $options[TaskJob::WATCHED_FILES_OPTION] ?? null);
-        self::assertSame('scan', $options['scan_gates'] ?? null);
-        self::assertSame(['/media/Movies/One', '/media/Series/Two'], $this->jobTargetPaths(90));
-        $this->db->exec("UPDATE jobs SET updated_at = '2026-01-01 00:00:00' WHERE id = 90");
-        self::assertSame(
-            ['paths' => ['/media/Movies/One'], 'files' => ['/media/Movies/One/a.mkv']],
-            array_intersect_key(self::assertSucceeded($this->repo->findQueuedWatchScanPaths(['/media/Movies'])), ['paths' => true, 'files' => true]),
-            'A running scan reads the files inside its roots with the folders.',
-        );
-    }
-
-    /**
-     * A queued watch scan that waits behind a long scan gathers the files of every folder change,
-     * and on 2026-11-27 one held 73,717 of them, 14 MB of JSON. The background runner joined each
-     * new change to it, decoded and encoded the whole list, and ran out of its 128 MB 23 times. A
-     * join now leaves the held list in the database, so its cost to PHP stays the same however
-     * long the list grows, and the list keeps every file once, in the order the changes came.
-     */
-    public function testAJoinNeverLoadsTheFilesTheQueuedScanHolds(): void
-    {
-        $held = [];
-        for ($i = 0; $i < 100_000; $i++) {
-            $held[] = sprintf('/media/Series/Show %05d/Season 01/Show %05d - S01E01 - A Rather Long Episode Title.mkv', $i, $i);
-        }
-        $options = Json::encodeStored(['scan_gates' => 'scan', TaskJob::WATCHED_FILES_OPTION => $held]);
-        self::assertIsString($options);
-        $stmt = $this->db->prepare("INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, options_json) VALUES (90, :key, 'queued', :paths, 'watch', :options)");
-        self::assertNotFalse($stmt);
-        $stmt->bindValue(':key', TaskKeys::scan('scan'));
-        $stmt->bindValue(':paths', Json::encodeStored(['/media/Series']));
-        $stmt->bindValue(':options', $options);
-        $stmt->execute();
-        unset($held, $options);
-
-        $before = memory_get_usage();
-        memory_reset_peak_usage();
-        self::assertSame(90, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series'], watchedFiles: ['/media/Series/New/new.mkv', '/media/Series/Show 00007/Season 01/Show 00007 - S01E01 - A Rather Long Episode Title.mkv'])));
-        $grew = memory_get_peak_usage() - $before;
-
-        self::assertLessThan(4 * 1024 * 1024, $grew, 'The join decoded the held list.');
-        self::assertSame(100_001, $this->db->querySingle("SELECT json_array_length(options_json, '$." . TaskJob::WATCHED_FILES_OPTION . "') FROM jobs WHERE id = 90"));
-        self::assertSame('/media/Series/New/new.mkv', $this->db->querySingle("SELECT json_extract(options_json, '$." . TaskJob::WATCHED_FILES_OPTION . "[#-1]') FROM jobs WHERE id = 90"));
-        self::assertSame('scan', $this->db->querySingle("SELECT json_extract(options_json, '$.scan_gates') FROM jobs WHERE id = 90"));
-    }
+    // The watched files a waiting scan holds. ScanFoldersOwedRepositoryTest covers its folders.
 
     /**
      * A job read for the task list, the queue or the background runner carries no watched files,
@@ -1345,398 +1269,6 @@ final class TaskQueueRepositoryTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
 
         return new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $main, new SqliteRunnerFactory(), $logger, new ResultHandler($logger), new TaskRegistry());
-    }
-
-    /**
-     * A folder that arrives under a running scan's folders after its walk passed it is queued once
-     * whether the folder watcher is on or off: the scan's change feed joins it to the scan the
-     * watcher queued, the watcher joins it to the scan the feed queued, and with the watcher off the
-     * feed's scan is the one waiting job.
-     */
-    public function testALateFolderTheFeedAndTheWatcherBothNameWaitsInOneScan(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (92, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies/Late (2024)']) . "', 'watch')");
-        self::assertSame(92, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Movies/Late (2024)'], TaskQueueRepository::RECENT_CHANGES_TRIGGER)), 'The feed joins the watcher\'s scan.');
-
-        $this->db->exec('DELETE FROM jobs');
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (93, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies/Late (2024)']) . "', '" . TaskQueueRepository::RECENT_CHANGES_TRIGGER . "')");
-        self::assertSame(93, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Movies/Late (2024)'])), 'The watcher joins the feed\'s scan.');
-
-        self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM jobs WHERE status = 'queued'"));
-        self::assertSame(['/media/Movies/Late (2024)'], $this->jobTargetPaths(93));
-    }
-
-    public function testAbsorbIsANoOpWhenTheFolderIsAlreadyOnTheQueuedJob(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (91, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'watch')");
-
-        $result = $this->repo->absorbPathsIntoQueuedWatchScan(['/media/Movies/One']);
-        $this->assertTrue($result->isSuccess());
-        $this->assertSame(91, $result->getValue());
-        $this->assertSame(
-            json_encode(['/media/Movies/One']),
-            $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 91'),
-        );
-    }
-
-    /** A folder that differs only in case is another folder on Linux, so its change joins the queued scan. */
-    public function testAbsorbAddsAFolderThatDiffersOnlyInCaseWhereTheHostTellsThemApart(): void
-    {
-        if (HostPlatform::current()->hasCaseInsensitiveNames()) {
-            self::markTestSkipped('This host finds both names as one folder.');
-        }
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (91, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'watch')");
-
-        self::assertSame(91, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Movies/ONE'])));
-        self::assertSame(['/media/Movies/One', '/media/Movies/ONE'], $this->jobTargetPaths(91));
-    }
-
-    /** A scan Get Recent Changes from Managers and Servers queued takes in the watcher's folders, as a queued watch scan does. */
-    public function testAbsorbAddsFoldersToAQueuedRecentChangesScan(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (95, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'recent-changes')");
-
-        self::assertSame(95, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series/Two'])));
-        $this->assertSame(['/media/Movies/One', '/media/Series/Two'], $this->jobTargetPaths(95));
-    }
-
-    /**
-     * The ids each media server's change gave a folder join the queued scan with the folder, the
-     * ids of a title it holds already added to that title's, so the scan fetches every title by
-     * them. A join that brings none keeps the ids, and the watched files of a join beside them.
-     */
-    public function testAbsorbAddsTheIdsTheChangesGaveToTheQueuedScan(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, options_json)
-            VALUES (95, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'recent-changes', '{\"scan_gates\":\"scan\"}')");
-
-        self::assertSame(95, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Movies/One'], 'recent-changes', [], ['jellyfin_main' => ['/media/Movies/One' => ['a1']]])));
-        self::assertSame(95, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series/Two'], 'recent-changes', [], [
-            'jellyfin_main' => ['/media/Movies/One' => ['a2', 'a1']],
-            'emby_main'     => ['/media/Series/Two' => ['77']],
-        ])));
-        self::assertSame(95, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series/Two'], watchedFiles: ['/media/Series/Two/b.mkv'])));
-
-        $options = Json::decodeArrayOrEmpty(\App\Core\Utils\Cast::toString($this->db->querySingle('SELECT options_json FROM jobs WHERE id = 95')));
-        self::assertSame([
-            'jellyfin_main' => ['/media/Movies/One' => ['a1', 'a2']],
-            'emby_main'     => ['/media/Series/Two' => ['77']],
-        ], TaskJob::feedItemIdsOf($options));
-        self::assertSame(['/media/Series/Two/b.mkv'], $options[TaskJob::WATCHED_FILES_OPTION] ?? null);
-        self::assertSame('scan', $options['scan_gates'] ?? null);
-        self::assertSame(['/media/Movies/One', '/media/Series/Two'], $this->jobTargetPaths(95));
-    }
-
-    /**
-     * A running scan has read its media servers' change feeds before it reaches a queued scan's
-     * folders, so it does not take in a scan that carries the ids a change gave its folders,
-     * which then runs on its own and fetches the titles by them.
-     */
-    public function testARunningScanLeavesAQueuedScanThatCarriesFeedIds(): void
-    {
-        $scan = TaskKeys::scan('scan');
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, origin, options_json, updated_at) VALUES
-            (96, '" . $scan . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'recent-changes', 'recent-changes', '{\"scan_gates\":\"scan\",\"feed_item_ids\":[[\"jellyfin_main\",\"/media/Movies/One\",[\"a1\"]]]}', '2026-01-01 00:00:00'),
-            (97, '" . $scan . "', 'queued', '" . json_encode(['/media/Movies/Two']) . "', 'recent-changes', 'recent-changes', '{\"scan_gates\":\"scan\"}', '2026-01-01 00:00:00')");
-
-        $read = self::assertSucceeded($this->repo->findQueuedWatchScanPaths(['/media/Movies']));
-
-        self::assertSame(['/media/Movies/Two'], $read['paths']);
-    }
-
-    public function testAbsorbIgnoresARunningWatchScan(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (92, '" . TaskKeys::scan('scan') . "', 'running', '" . json_encode(['/media/Movies/One']) . "', 'watch')");
-
-        $result = $this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series/Two']);
-        $this->assertTrue($result->isSuccess());
-        $this->assertSame(0, $result->getValue());
-        $this->assertSame(
-            json_encode(['/media/Movies/One']),
-            $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 92'),
-        );
-    }
-
-    public function testAbsorbIgnoresAManualQueuedScan(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (93, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies']) . "', 'manual')");
-
-        $result = $this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series/Two']);
-        $this->assertTrue($result->isSuccess());
-        $this->assertSame(0, $result->getValue());
-    }
-
-    public function testAbsorbParentPathDropsAChildAlreadyQueued(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (94, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'watch')");
-
-        $result = $this->repo->absorbPathsIntoQueuedWatchScan(['/media/Movies']);
-        $this->assertTrue($result->isSuccess());
-        $this->assertSame(94, $result->getValue());
-
-        $this->assertSame(['/media/Movies'], $this->jobTargetPaths(94));
-    }
-
-    public function testAbsorbChildPathIsDroppedWhenTheParentIsAlreadyQueued(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (95, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies']) . "', 'watch')");
-
-        $result = $this->repo->absorbPathsIntoQueuedWatchScan(['/media/Movies/One']);
-        $this->assertTrue($result->isSuccess());
-        $this->assertSame(95, $result->getValue());
-        $this->assertSame(
-            json_encode(['/media/Movies']),
-            $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 95'),
-        );
-    }
-
-    public function testAbsorbPicksTheOldestQueuedWatchScan(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (96, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/A']) . "', 'watch')");
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (97, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/B']) . "', 'watch')");
-
-        $result = $this->repo->absorbPathsIntoQueuedWatchScan(['/media/C']);
-        $this->assertTrue($result->isSuccess());
-        $this->assertSame(96, $result->getValue());
-
-        $this->assertSame(['/media/A', '/media/C'], $this->jobTargetPaths(96));
-        $this->assertSame(['/media/B'], $this->jobTargetPaths(97));
-    }
-
-    /** The watcher's folders join a plain scan an import hook queued, as they join a watch scan. */
-    public function testAbsorbAddsTheWatchersFoldersToAScanAnImportQueued(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, origin, writer_handover, options_json)
-            VALUES (60, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Series/A/E01.mkv']) . "', 'sonarr', 'sonarr', 1, '{\"scan_gates\":\"scan\"}')");
-
-        self::assertSame(60, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series/B'])));
-
-        $this->assertSame(['/media/Series/A/E01.mkv', '/media/Series/B'], $this->jobTargetPaths(60));
-        $this->assertSame(0, $this->db->querySingle('SELECT writer_handover FROM jobs WHERE id = 60'), 'the watcher vouches for no file');
-        $this->assertSame(1, $this->db->querySingle("SELECT launches FROM runtime.scan_joins WHERE job_id = 60 AND source = 'watch'"));
-    }
-
-    /** A Re-read MediaInfo shares the plain scan's task key and does other work, so the watcher's folders never join it. */
-    public function testAbsorbLeavesAScanOfAnotherKindAlone(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, options_json)
-            VALUES (61, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Series/A']) . "', 'auto', '{\"scan_gates\":\"force-mediainfo\"}')");
-
-        self::assertSame(0, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series/B'])));
-        $this->assertSame(['/media/Series/A'], $this->jobTargetPaths(61));
-    }
-
-    /**
-     * A running scan takes in a plain scan an import hook, the API, or a restore queued, as it
-     * takes in a watch scan. A person's, a schedule's, another kind, and one whose delayed start
-     * has not come run as themselves.
-     */
-    public function testARunningScanTakesInEveryAutomaticPlainScan(): void
-    {
-        $scan = TaskKeys::scan('scan');
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, origin, schedule_id, options_json, not_before, updated_at) VALUES
-            (70, '" . $scan . "', 'queued', '" . json_encode(['/media/Series/A/E01.mkv']) . "', 'sonarr', 'sonarr', NULL, '{\"scan_gates\":\"scan\"}', NULL, '2026-01-01 00:00:00'),
-            (71, '" . $scan . "', 'queued', '" . json_encode(['/media/Series/B']) . "', 'external', 'external', NULL, '{}', NULL, '2026-01-01 00:00:00'),
-            (72, '" . $scan . "', 'queued', '" . json_encode(['/media/Series/C']) . "', 'auto', 'auto', NULL, '{\"scan_gates\":\"scan\"}', NULL, '2026-01-01 00:00:00'),
-            (73, '" . $scan . "', 'queued', '" . json_encode(['/media/Series/D']) . "', 'search-bar', 'search-bar', NULL, '{}', NULL, '2026-01-01 00:00:00'),
-            (74, '" . $scan . "', 'queued', '" . json_encode(['/media/Series']) . "', 'schedule', 'schedule', 3, '{}', NULL, '2026-01-01 00:00:00'),
-            (75, '" . $scan . "', 'queued', '" . json_encode(['/media/Series/E']) . "', 'auto', 'auto', NULL, '{\"scan_gates\":\"force-mediainfo\"}', NULL, '2026-01-01 00:00:00'),
-            (76, '" . $scan . "', 'queued', '" . json_encode(['/media/Series/F']) . "', 'bazarr', 'bazarr', NULL, '{}', '2099-01-01 00:00:00', '2026-01-01 00:00:00')");
-
-        $read = self::assertSucceeded($this->repo->findQueuedWatchScanPaths(['/media/Series']));
-        $this->assertSame(['/media/Series/A/E01.mkv', '/media/Series/B', '/media/Series/C'], $read['paths']);
-
-        $taken = self::assertSucceeded($this->repo->takeQueuedWatchScanPaths($read['paths'], $read['readAt'], 9));
-
-        $this->assertSame([70, 71, 72], $taken['ended']);
-        foreach ([73, 74, 75, 76] as $own) {
-            $this->assertSame('queued', $this->db->querySingle('SELECT status FROM jobs WHERE id = ' . $own));
-        }
-    }
-
-    // findQueuedWatchScanPaths() and takeQueuedWatchScanPaths(). A running scan reads the
-    // queued watch folders in its scope, walks them, and only then takes the ones it walked
-
-    /**
-     * A watch scan whose folders all sit inside what the running scan walked ends completed,
-     * its line naming the running job, and one with a folder outside keeps only that folder.
-     */
-    public function testARunningScanTakesTheQueuedWatchFoldersItWalked(): void
-    {
-        $scan = TaskKeys::scan('scan');
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, updated_at) VALUES
-            (80, '" . $scan . "', 'queued', '" . json_encode(['/media/Movies/One', '/media/Movies/Two']) . "', 'watch', '2026-01-01 00:00:00'),
-            (81, '" . $scan . "', 'queued', '" . json_encode(['/media/Movies/Three', '/media/Music/Four']) . "', 'watch', '2026-01-01 00:00:00'),
-            (82, '" . $scan . "', 'queued', '" . json_encode(['/media/Movies/Five']) . "', 'manual', '2026-01-01 00:00:00'),
-            (83, '" . $scan . "', 'queued', '" . json_encode(['/media/Series/Six']) . "', 'watch', '2026-01-01 00:00:00')");
-
-        $read = $this->repo->findQueuedWatchScanPaths(['/media/Movies']);
-        $this->assertTrue($read->isSuccess());
-        $this->assertSame(['/media/Movies/One', '/media/Movies/Two', '/media/Movies/Three'], $read->getValue()['paths']);
-        $this->assertSame('queued', $this->db->querySingle('SELECT status FROM jobs WHERE id = 80'), 'the read changes no job');
-
-        $result = $this->repo->takeQueuedWatchScanPaths($read->getValue()['paths'], $read->getValue()['readAt'], 7);
-
-        $this->assertTrue($result->isSuccess());
-        $taken = $result->getValue();
-        $this->assertSame(['/media/Movies/One', '/media/Movies/Two', '/media/Movies/Three'], $taken['paths']);
-        $this->assertSame([80], $taken['ended']);
-        $this->assertSame([], $taken['changed']);
-        $this->assertSame($scan, $taken['taskKey']);
-
-        $this->assertSame('completed', $this->db->querySingle('SELECT status FROM jobs WHERE id = 80'));
-        $this->assertSame(100, $this->db->querySingle('SELECT percent FROM jobs WHERE id = 80'));
-        $this->assertSame(
-            'Scanned by the library scan that was already running, #7.',
-            $this->db->querySingle('SELECT latest_log_line FROM jobs WHERE id = 80'),
-        );
-        $this->assertSame('queued', $this->db->querySingle('SELECT status FROM jobs WHERE id = 81'));
-        $this->assertSame(['/media/Music/Four'], $this->jobTargetPaths(81));
-        // A manual scan is what the user asked for, and a folder outside the scope is not taken.
-        $this->assertSame(['/media/Movies/Five'], $this->jobTargetPaths(82));
-        $this->assertSame(['/media/Series/Six'], $this->jobTargetPaths(83));
-    }
-
-    /** A scan of every library reads every folder, and a watch scan of every library stays. */
-    public function testAScanOfEveryLibraryReadsEveryFolderButNotAWholeLibraryWatchScan(): void
-    {
-        $scan = TaskKeys::scan('scan');
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, updated_at) VALUES
-            (84, '" . $scan . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'watch', '2026-01-01 00:00:00'),
-            (85, '" . $scan . "', 'queued', '[]', 'watch', '2026-01-01 00:00:00'),
-            (86, '" . $scan . "', 'running', '" . json_encode(['/media/Series/Two']) . "', 'watch', '2026-01-01 00:00:00')");
-
-        $read = self::assertSucceeded($this->repo->findQueuedWatchScanPaths([]));
-        $this->assertSame(['/media/Movies/One'], $read['paths']);
-        $result = $this->repo->takeQueuedWatchScanPaths(['/media/Movies/One'], $read['readAt'], 0);
-
-        $this->assertTrue($result->isSuccess());
-        $this->assertSame([84], $result->getValue()['ended']);
-        $this->assertSame(
-            'Scanned by the library scan that was already running.',
-            $this->db->querySingle('SELECT latest_log_line FROM jobs WHERE id = 84'),
-        );
-        $this->assertSame('queued', $this->db->querySingle('SELECT status FROM jobs WHERE id = 85'));
-        $this->assertSame('running', $this->db->querySingle('SELECT status FROM jobs WHERE id = 86'));
-    }
-
-    /**
-     * A folder the running scan read and did not walk stays in its watch scan, which stays
-     * queued to walk it. The take ended the job before the walk, so a share that did not
-     * answer lost the change while the log said it waited.
-     */
-    public function testAFolderTheScanDidNotWalkStaysQueued(): void
-    {
-        $scan = TaskKeys::scan('scan');
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, updated_at) VALUES
-            (87, '" . $scan . "', 'queued', '" . json_encode(['/media/Series/X', '/media/Series/Y']) . "', 'watch', '2026-01-01 00:00:00')");
-
-        $read = self::assertSucceeded($this->repo->findQueuedWatchScanPaths([]));
-        $taken = self::assertSucceeded($this->repo->takeQueuedWatchScanPaths(['/media/Series/Y'], $read['readAt'], 7));
-
-        $this->assertSame(['/media/Series/Y'], $taken['paths']);
-        $this->assertSame('queued', $this->db->querySingle('SELECT status FROM jobs WHERE id = 87'));
-        $this->assertSame(['/media/Series/X'], $this->jobTargetPaths(87));
-    }
-
-    /**
-     * A watch scan queued while the running scan walks the folders it read shows once, as a
-     * Library Scan of its own, because the take leaves it whole. The one read before the walk
-     * shows as a line on the running scan until the take ends it.
-     */
-    public function testAWatchScanQueuedDuringTheWalkShowsOnlyAsItsOwnScan(): void
-    {
-        $scan = TaskKeys::scan('scan');
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, updated_at) VALUES
-            (7, '" . $scan . "', 'running', '" . json_encode(['/media/Movies']) . "', 'manual', '2026-01-01 00:00:00'),
-            (90, '" . $scan . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'watch', '2026-01-01 00:00:00')");
-        $logger = self::createStub(LoggerInterface::class);
-        $mercure = self::createStub(MercurePublisher::class);
-        $mercure->method('publishJobQueued')->willReturn(Result::success());
-        $handover = new QueuedWatchScanHandover($this->repo, $mercure, $logger, new ResultHandler($logger));
-        $jobs = self::createStub(TaskJobRepository::class);
-        $jobs->method('progressStages')->willReturn(Result::successWithObject(new StageSnapshot([
-            new Stage('mediainfo', 'MediaInfo', StageState::Active),
-        ])));
-        $reader = new RunningScanIntakeReader(new TaskRegistry(), $jobs, self::createStub(LibraryRepository::class), new ResultHandler($logger), $this->repo);
-
-        $read = self::assertSucceeded($handover->foldersWithin(['/media/Movies'], 7));
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source) VALUES
-            (91, '" . $scan . "', 'queued', '" . json_encode(['/media/Movies/Two']) . "', 'watch')");
-
-        $during = $reader->read($this->activeJobs());
-        self::assertTrue($during->takesIn(90), 'The watch scan read before the walk is taken in.');
-        self::assertFalse($during->takesIn(91), 'The watch scan queued during the walk shows as its own scan.');
-        self::assertSame('1 folder changed during the running scan', $during->lineForRunningJob(7));
-
-        self::assertSame(1, self::assertSucceeded($handover->takeWalked($read, ['/media/Movies/One', '/media/Movies/Two'], 7)));
-        $after = $reader->read($this->activeJobs());
-        self::assertSame('queued', $this->db->querySingle('SELECT status FROM jobs WHERE id = 91'));
-        self::assertFalse($after->takesIn(91), 'The watch scan the take left stays its own scan.');
-        self::assertSame('', $after->lineForRunningJob(7));
-    }
-
-    /** A recorded read is forgotten once its scan has finished. */
-    public function testARecordedReadIsForgottenOnceItsScanFinishes(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status) VALUES (7, 'scan', 'running'), (8, 'scan', 'running')");
-
-        self::assertTrue(self::assertSucceeded($this->repo->recordWatchIntakeRead(7, '2026-11-22 10:00:00')));
-        self::assertSame('2026-11-22 10:00:00', self::assertSucceeded($this->repo->watchIntakeReadAt(7)));
-        self::assertSame('', self::assertSucceeded($this->repo->watchIntakeReadAt(8)));
-        self::assertFalse(self::assertSucceeded($this->repo->recordWatchIntakeRead(8, '')), 'A read without a time is not recorded.');
-
-        $this->db->exec("UPDATE jobs SET status = 'completed', finished_at = '2026-11-22 11:00:00' WHERE id = 7");
-        self::assertSucceeded($this->repo->recordWatchIntakeRead(8, '2026-11-22 12:00:00'));
-
-        self::assertSame('', self::assertSucceeded($this->repo->watchIntakeReadAt(7)));
-        self::assertSame('2026-11-22 12:00:00', self::assertSucceeded($this->repo->watchIntakeReadAt(8)));
-    }
-
-    /** @return list<TaskJob> */
-    private function activeJobs(): array
-    {
-        $jobs = [];
-        $rows = $this->db->query('SELECT ' . TaskJobRepository::JOB_COLUMNS . " FROM jobs WHERE status IN ('queued', 'running') ORDER BY id");
-        self::assertNotFalse($rows);
-        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
-            $jobs[] = self::assertSucceeded(TaskJob::fromRow($row));
-        }
-        $rows->finalize();
-
-        return $jobs;
-    }
-
-    /**
-     * The watcher reporting a walked folder again after the read leaves the job whole. Its
-     * second change may come after the walk passed the folder, and the job already named it,
-     * so the merge used to write nothing and the take then removed the folder.
-     */
-    public function testAJobTheWatcherTouchedAfterTheReadKeepsEveryFolder(): void
-    {
-        $scan = TaskKeys::scan('scan');
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, updated_at) VALUES
-            (88, '" . $scan . "', 'queued', '" . json_encode(['/media/Series/X']) . "', 'watch', '2026-01-01 00:00:00')");
-
-        $read = self::assertSucceeded($this->repo->findQueuedWatchScanPaths([]));
-        $this->assertSame(88, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(['/media/Series/X'])));
-        $taken = self::assertSucceeded($this->repo->takeQueuedWatchScanPaths(['/media/Series/X'], $read['readAt'], 7));
-
-        $this->assertSame([], $taken['paths']);
-        $this->assertSame([88], $taken['changed']);
-        $this->assertSame('queued', $this->db->querySingle('SELECT status FROM jobs WHERE id = 88'));
-        $this->assertSame(['/media/Series/X'], $this->jobTargetPaths(88));
     }
 
     // round 2: claim / normalization edges still unheld after the first pass
@@ -1963,25 +1495,6 @@ final class TaskQueueRepositoryTest extends TestCase
         $result = $this->repo->findQueuedDuplicateJob('  ' . TaskKeys::scan('scan') . '  ', ['/media/Movies'], ['force_mediainfo' => true]);
         $this->assertTrue($result->isSuccess());
         $this->assertSame(112, $result->getValue(), 'the scan must not stop at the first candidate it rejects');
-    }
-
-    /**
-     * Dropping a child path leaves a hole in the kept list. Without the re-index the
-     * column stores a JSON *object* (`{"1":"…"}`) instead of a list, and every reader
-     * that decodes it as a list of paths gets a map instead.
-     */
-    public function testAbsorbLeavesTheTargetPathListAJsonArray(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (113, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'watch')");
-
-        $result = $this->repo->absorbPathsIntoQueuedWatchScan(['/media/Movies']);
-        $this->assertTrue($result->isSuccess());
-        $this->assertSame(113, $result->getValue());
-        $this->assertSame(
-            '["/media/Movies"]',
-            $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 113'),
-        );
     }
 
     /** Two ways of writing one path are one lock, without a question to the disk. */
@@ -2541,22 +2054,6 @@ final class TaskQueueRepositoryTest extends TestCase
         };
     }
 
-    /** @return list<string> */
-    private function jobTargetPaths(int $id): array
-    {
-        $raw = $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = ' . $id);
-        $this->assertIsString($raw);
-        $decoded = json_decode($raw, true);
-        $this->assertIsArray($decoded);
-        $paths = [];
-        foreach ($decoded as $path) {
-            $this->assertIsString($path);
-            $paths[] = $path;
-        }
-
-        return $paths;
-    }
-
     // not_before(). The wait a directory webhook puts on its job.
 
     /** Insert a queued job, optionally holding it back until an offset from now. */
@@ -3026,24 +2523,6 @@ final class TaskQueueRepositoryTest extends TestCase
         self::assertSame('queued', $this->db->querySingle('SELECT status FROM jobs WHERE id = 172'));
     }
 
-    /** A folder another folder only resembles is scanned on its own, and one file system's two spellings once. */
-    public function testAQueuedWatchScanTakesInAFolderUnderAnotherSpellingOnlyWhereItIsOne(): void
-    {
-        $one = ['C:/TV/Show' => '1:10', 'C:/TV/show' => '1:10'];
-        $two = ['C:/TV/Show' => '1:10', 'C:/TV/show' => '1:11'];
-        foreach ([[$one, '["C:/TV/Show"]'], [$two, '["C:/TV/Show","C:/TV/show"]']] as [$identities, $paths]) {
-            $repo = $this->onDisk(HostPlatform::Windows, new FakeSameFileOnDisk(HostPlatform::Windows, $identities));
-            $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, updated_at)
-                VALUES (180, '" . TaskKeys::scan('scan') . "', 'queued', '[\"C:/TV/Show\"]', 'watch', '2026-01-01 00:00:00')");
-
-            self::assertSame(180, self::assertSucceeded($repo->absorbPathsIntoQueuedWatchScan(['C:/TV/show'])));
-            self::assertSame($paths, $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 180'));
-            $taken = self::assertSucceeded($repo->takeQueuedWatchScanPaths(['C:/TV/show'], '2099-01-01 00:00:00', 9));
-            self::assertSame($identities === $one ? ['C:/TV/Show'] : ['C:/TV/show'], $taken['paths']);
-            self::assertTrue($this->db->exec('DELETE FROM jobs'));
-        }
-    }
-
     private function insertQueuedJobOn(int $id, string $path): void
     {
         $statement = $this->db->prepare("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json) VALUES (:id, :task_key, 'queued', :paths, '{}')");
@@ -3104,20 +2583,5 @@ final class TaskQueueRepositoryTest extends TestCase
         self::assertTrue(self::assertSucceeded($one->tryClaimFileForProcessing(197, 51, 'C:/Media/Show.mkv')));
         self::assertFalse(self::assertSucceeded($one->tryClaimFileForProcessing(198, 52, 'C:/Media/show.mkv')));
         self::assertTrue(self::assertSucceeded($two->tryClaimFileForProcessing(198, 52, 'C:/Media/show.mkv')));
-    }
-
-    /** One folder whose name is not UTF-8 costs a watch scan no folder, its own included. */
-    public function testAbsorbAddsAFolderThatIsNotUtf8(): void
-    {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
-            VALUES (95, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies/One']) . "', 'watch')");
-
-        self::assertSame(95, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(["/media/Movies/W\xE9"])));
-        self::assertSame(95, self::assertSucceeded($this->repo->absorbPathsIntoQueuedWatchScan(["/media/Movies/W\xE8"])));
-
-        self::assertSame(
-            ['/media/Movies/One', "/media/Movies/W\xE9", "/media/Movies/W\xE8"],
-            \App\Core\Utils\Json::decodeStored(\App\Core\Utils\RowCast::string($this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 95')), $error),
-        );
     }
 }

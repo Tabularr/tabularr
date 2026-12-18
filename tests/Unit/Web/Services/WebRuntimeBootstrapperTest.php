@@ -95,9 +95,9 @@ use App\Web\Security\LoopbackRelay;
 use App\Web\Security\SessionAuthenticator;
 use App\Web\Services\IconAvailability;
 use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
-use App\Web\Services\StarterPresetFollow;
 use App\Web\Services\StarterPresetSeeder;
 use App\Web\Services\StarterRuleCopyUpgrade;
+use App\Web\Services\TemplateCopyFollow;
 use App\Web\Services\ThemeDiscovery;
 use App\Web\Services\TopbarCounts;
 use App\Web\Services\TrackEditor\TrackPresetTemplates;
@@ -308,7 +308,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
         $starterCopiesDone = self::createStub(AppSettingsRepository::class);
         $starterCopiesDone->method('getByKey')->willReturn(Result::successWithArray(['value' => StarterRuleCopyUpgrade::VERSION]));
         $presets = self::createStub(UiPresetRepository::class);
-        $presets->method('listStarterPresets')->willReturn(Result::successWithArray([]));
+        $presets->method('listTemplateCopies')->willReturn(Result::successWithArray([]));
         $presets->method('seedSystemPresetsIfMissing')->willReturnCallback(function (string $type): void {
             $this->bootCalls[] = ['preset', $type];
         });
@@ -424,10 +424,10 @@ final class WebRuntimeBootstrapperTest extends TestCase
                     new TrackRecipeV2Parser(new TrackLanguageNormalizer(new LanguageUtils()), new TrackCustomRuleParser()),
                     new LanguageCatalog(new LanguageUtils()),
                 ),
-                new StarterPresetFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
+                new TemplateCopyFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
                 $resultHandler,
             ),
-            new StarterPresetFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
+            new TemplateCopyFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
             new TrackTemplateCopyUpgrade(
                 $copiesDone,
                 self::createStub(TaskPresetRepository::class),

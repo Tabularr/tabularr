@@ -332,6 +332,11 @@ pair in its plan, so the Tasks page shows what moved.
 | `runtime.directory_write_probes` under the old prefix | Deleted, because the new mount answers for itself |
 | Jobs that ran or are running, their file lists, files and logs, events, and `media_file_events` | Left, because they record where something happened |
 
+Each title whose folder the rewrite moves gets a Title History row from its trigger, and `rewrite()`
+names the run on that row, the move's own run or, for a task that follows a folder it renamed, the
+run of its process, so the row leads to that run's log, as docs/MEDIA_IDENTITY.md "Title History"
+describes.
+
 Connection mappings follow. A mapping whose local side lies under the old prefix takes the new
 prefix, a connection bound to a moved library path with no mapping for the old prefix gains one
 from the old prefix to the new, and a mapping whose two sides end up equal is removed. The

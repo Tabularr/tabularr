@@ -59,6 +59,7 @@ While it reads a connection, its line on the {page:Tasks} names that connection 
     - by Sonarr or Radarr asking the server to scan a folder
 
     A file the server then lists is read. After the server has scanned the library twice without listing the file, Tabularr takes that as the server's answer, stops waiting, and logs that the server did not list the file and that {task:df67aee3} reads it. On Jellyfin and Emby, a refresh of one library or a scan of one folder that finds nothing new leaves no sign Tabularr can read, so it is not counted.
+13. A connection that gives a run or a scan no answer, or that the connection monitor holds unavailable, is owed a read of its changes. The connection monitor asks each connection about every five minutes, and when it next sees that connection answer, this task runs once for that connection alone, also while its schedule is turned off, so a new folder its changes name is queued for a scan as soon as the connection answers. That run reads the connection's changes and the titles they name, and nothing of another connection. Its row on the {page:Tasks} page says why, such as "Reads the recent changes of Plex, which answers again after a read of them failed." No such run starts while another run of this task waits or runs, because that run reads the connection itself.
 
 ### Undo
 
@@ -74,7 +75,7 @@ It needs a Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection that is tu
 
 <!-- task:options 8f33f57a -->
 
-Its one option is the time limit, an hour unless you change it. The run checks the limit, and whether you pressed *Cancel Task*, between two pages of a connection's answer and before it reads the changed titles again, so a run that passes the limit stops there. Every part it finished stays done, and the next run goes on from where this one stopped.
+Its option is the time limit, an hour unless you change it. Tabularr sets Only Connection itself on the run it starts for a connection that answers again, as item 13 says, and a run without it reads every connection. The run checks the limit, and whether you pressed *Cancel Task*, between two pages of a connection's answer and before it reads the changed titles again, so a run that passes the limit stops there. Every part it finished stays done, and the next run goes on from where this one stopped.
 
 ## What it skips
 
@@ -86,7 +87,7 @@ A change to a file outside every library path is left alone, and so is a grab or
 
 <!-- task:overrides 8f33f57a -->
 
-Its schedule runs it every 15 minutes, and {page:Settings.SystemSchedules} changes the interval or turns it off. While it is off, the titles still owed a read from a media manager wait for the next scan that asks that media manager. A connection that does not answer keeps its place, and so does a media server whose read of a changed title fails, so the next run picks up its changes from there. The first run or scan that reads a change queues a scan of the new folder it names, and no later run or scan queues that folder again for the same change. A media manager whose history takes longer than 10 minutes to arrive is the exception: the next run asks for it again, and when it takes as long again, Tabularr reads that manager's changes from an hour before that run on and leaves the earlier ones to the next library scan, because asking a third time would take as long once more.
+Its schedule runs it every 15 minutes, and {page:Settings.SystemSchedules} changes the interval or turns it off. While it is off, the titles still owed a read from a media manager wait for the next scan that asks that media manager. A connection that does not answer keeps its place, and so does a media server whose read of a changed title fails, so the next run picks up its changes from there, and while the schedule is off, the run that Tabularr starts once the connection answers again does. The first run or scan that reads a change queues a scan of the new folder it names, and no later run or scan queues that folder again for the same change. A media manager whose history takes longer than 10 minutes to arrive is the exception: the next run asks for it again, and when it takes as long again, Tabularr reads that manager's changes from an hour before that run on and leaves the earlier ones to the next library scan, because asking a third time would take as long once more.
 
 ## Pitfalls and quirks
 
@@ -116,10 +117,10 @@ After Sonarr imported one episode the library had not found.
 1 change on 6 connections: 0 titles read again and 1 folder queued for a scan.
 ```
 
-When a connection did not answer, the closing line names it first, with the address it was asked at and why, and the run ends Completed with errors. Connections that failed the same way are named together in one sentence. A connection the connection monitor already found unavailable is not asked, and the closing line says since when and why. A media server that stops answering while the run reads the titles it named, or the titles whose new files it has listed since, also ends the run Completed with errors, and the closing line says how many requests it did not answer and that the next run reads those titles again.
+When a connection did not answer, the closing line names it first, with the address it was asked at and why, and the run ends Completed with errors. Connections that failed the same way are named together in one sentence. A connection the connection monitor already found unavailable is not asked, and the closing line says since when and why. For a connection that gave no answer, the closing line says that Tabularr reads it again once it answers, because the connection monitor then starts a run for it, and for one that answered with something Tabularr could not use, it says that the next run asks it again. A media server that stops answering while the run reads the titles it named, or the titles whose new files it has listed since, also ends the run Completed with errors, and the closing line says how many requests it did not answer and that the next run reads those titles again.
 
 ```text title="Closing line"
-Sonarr, Radarr, and Lidarr did not answer, so their recent changes are read again on the next run. Nothing is accepting connections at 127.0.0.1:8989, 127.0.0.1:7878, or 127.0.0.1:8686. No connection was read.
+Sonarr, Radarr, and Lidarr did not answer, so Tabularr reads them again once they answer. Nothing is accepting connections at 127.0.0.1:8989, 127.0.0.1:7878, or 127.0.0.1:8686. No connection was read.
 ```
 
 When the history of Sonarr took longer than its 10 minutes to arrive in two runs in a row, after a day of many imports.

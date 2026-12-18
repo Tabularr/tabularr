@@ -24,7 +24,6 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationDatabaseSnapshot;
 use Tests\Support\MigrationFailureConnection;
 use Tests\Support\MigrationStates;
-use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -41,12 +40,11 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * person chose, a new name that another preset already has is left to that preset, and a second run
  * changes nothing more.
  */
-#[ReadsFolders('web/assets/templates/column', 'web/assets/templates/filter', 'web/assets/templates/style')]
 final class V314TemplateCopiesTakeTheSecondFixesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    private const string TEMPLATES = __DIR__ . '/../../../../../../web/assets/templates/';
+    private const string AT_V347 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v347.json';
     private const string AT_V312 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v312.json';
     private const string AT_V313 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v313.json';
     private const string AT_V314 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v314.json';
@@ -332,11 +330,12 @@ final class V314TemplateCopiesTakeTheSecondFixesTest extends TestCase
     }
 
     /**
-     * The template this version ships: the file, or its form at v314 that
+     * The template this version ships: its form at v314 that
      * `tests/Fixtures/TemplateCopies/templates-at-v314.json` keeps, where step 315 changed it, or else
      * its form at v320 that `templates-at-v320.json` keeps, where step 321 changed it, or else its
      * form at v331 that `templates-at-v331.json` keeps, where step 332 changed it, or else
-     * its form at v332 that `templates-at-v332.json` keeps, where step 333 changed it.
+     * its form at v332 that `templates-at-v332.json` keeps, where step 333 changed it, or else its
+     * form at v347 that `templates-at-v347.json` keeps, so a later fix of the template changes no test here.
      *
      * @return array{name: string, description: string, config: array<array-key, mixed>}
      */
@@ -363,7 +362,9 @@ final class V314TemplateCopiesTakeTheSecondFixesTest extends TestCase
             return $atV332[$id];
         }
 
-        /** @var array{name: string, description: string, config: array<array-key, mixed>} */
-        return json_decode((string) file_get_contents(self::TEMPLATES . $id . '.json'), true, 512, JSON_THROW_ON_ERROR);
+        /** @var array<string, array{name: string, description: string, config: array<array-key, mixed>}> $atV347 */
+        $atV347 = json_decode((string) file_get_contents(self::AT_V347), true, 512, JSON_THROW_ON_ERROR);
+
+        return $atV347[$id];
     }
 }

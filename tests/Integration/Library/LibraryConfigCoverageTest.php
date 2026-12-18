@@ -141,7 +141,7 @@ final class LibraryConfigCoverageTest extends TestCase
             new DirectoryWriteProbe(),
             ProbeGuardFactory::probesEverything(),
             FixedWritePolicy::readAndWrite(),
-            new \App\Library\Merge\ScanOwedMergeRepository($main, $this->logger, $factory),
+            new \App\Library\Merge\ScanOwedMergeRepository($main, $this->logger, $factory, new \App\Library\Owed\OwedWorkLedger($main, $this->logger, $factory)),
             self::createStub(\App\Library\Exclusions\AppFolderPlaces::class),
             new \Tests\Support\Realtime\RecordingMercurePublisher(),
             new LibrariesAndConnectionsCopy($config, $stored, $this->logger),

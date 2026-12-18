@@ -14,6 +14,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\RunningScanIntakeReader;
+use App\Tasks\Jobs\ScanFoldersOwedRepository;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
@@ -128,7 +129,34 @@ final class RunningScanIntakeReaderTest extends TestCase
         self::assertFalse($this->reader()->read([$running, $watch])->takesIn(2));
     }
 
-    private function reader(StageState $mediaInfo = StageState::Active): RunningScanIntakeReader
+    /** A queued scan whose folders are its own, as a retry's are, runs as itself. */
+    public function testAScanWhoseFoldersAreItsOwnRunsAsItself(): void
+    {
+        $running = $this->job(1, 'running', 'manual', ['/media/Series']);
+        $own = $this->job(2, 'queued', 'auto', ['/media/Series/C'], ['scan_gates' => 'scan'], owed: false);
+
+        self::assertFalse($this->reader()->read([$running, $own])->takesIn(2));
+    }
+
+    /**
+     * Once the running scan has read the folders, a waiting scan with a folder written after the
+     * read runs as itself, because the take leaves that folder to it, and one the read saw whole is
+     * taken in.
+     */
+    public function testAWaitingScanWrittenAfterTheReadRunsAsItself(): void
+    {
+        $running = $this->job(1, 'running', 'manual', ['/media/Series'], ['scan_gates' => 'scan', TaskJob::OWED_READ_OPTION => 12]);
+        $written = $this->job(2, 'queued', TaskQueueRepository::WATCH_TRIGGER, ['/media/Series/A']);
+        $seen = $this->job(3, 'queued', TaskQueueRepository::WATCH_TRIGGER, ['/media/Series/B']);
+
+        $intake = $this->reader(lastWrites: [2 => 13, 3 => 12])->read([$running, $written, $seen]);
+
+        self::assertFalse($intake->takesIn(2));
+        self::assertTrue($intake->takesIn(3));
+    }
+
+    /** @param array<int, int> $lastWrites the last write to each waiting scan's folders, by job id */
+    private function reader(StageState $mediaInfo = StageState::Active, array $lastWrites = []): RunningScanIntakeReader
     {
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('progressStages')->willReturn(Result::successWithObject(new StageSnapshot([
@@ -137,18 +165,23 @@ final class RunningScanIntakeReaderTest extends TestCase
         ])));
         $logger = self::createStub(LoggerInterface::class);
 
-        $queue = self::createStub(TaskQueueRepository::class);
-        $queue->method('watchIntakeReadAt')->willReturn(Result::successWithString(''));
+        $owed = self::createStub(ScanFoldersOwedRepository::class);
+        $owed->method('lastWritesOf')->willReturn(Result::successWithArray($lastWrites));
 
-        return new RunningScanIntakeReader($this->registry, $jobs, self::createStub(LibraryRepository::class), new ResultHandler($logger), $queue);
+        return new RunningScanIntakeReader($this->registry, $jobs, self::createStub(LibraryRepository::class), new ResultHandler($logger), $owed);
     }
 
     /**
      * @param list<string> $paths
      * @param array<string, mixed> $options
      */
-    private function job(int $id, string $status, string $trigger, array $paths, array $options = [], bool $cancelRequested = false): TaskJob
+    private function job(int $id, string $status, string $trigger, array $paths, array $options = [], bool $cancelRequested = false, ?bool $owed = null): TaskJob
     {
+        // A scan waiting in the queue holds its folders in the folders scans owe, as a launch leaves it, and a schedule's run holds its own.
+        if ($owed ?? ($status === 'queued' && $trigger !== 'schedule')) {
+            $options[TaskJob::OWED_FOLDERS_OPTION] = true;
+        }
+
         return self::assertSucceeded(TaskJob::fromRow([
             'id' => $id,
             'task_key' => $this->scanKey,
