@@ -328,9 +328,10 @@ class MediaDetailRepository
 
     /**
      * Whether a title other than `$titleId` has the name `$name`, its title or, with no title, its
-     * artist. A title of that name is found through the index of the titles' search names, whose
-     * key {@see TitleNormalizer} makes of the name, and one named by its artist through the index of
-     * the artists, so the check reads only the titles of nearly the same name and never every title.
+     * artist, compared without letter case or accents, as the top search compares the names of its
+     * rows. A title of that name is found through the index of the titles' search names, which are
+     * the keys {@see TitleNormalizer} makes of the names, and one named by its artist through the
+     * index of the artists, so the check never reads every title.
      *
      * @return Result<bool>
      */
@@ -339,10 +340,10 @@ class MediaDetailRepository
         $found = $this->sqliteStatementRunner->fetchOne(
             "SELECT EXISTS (
                         SELECT 1 FROM media_titles
-                         WHERE title_normalized = :normalized AND title = :name AND id <> :id
+                         WHERE title_normalized = :normalized AND COALESCE(title, '') <> '' AND id <> :id
                     ) OR EXISTS (
                         SELECT 1 FROM media_titles
-                         WHERE artist = :name COLLATE NOCASE AND artist = :name AND COALESCE(title, '') = '' AND id <> :id
+                         WHERE artist = :name COLLATE NOCASE AND COALESCE(title, '') = '' AND id <> :id
                     ) AS shares_name",
             [
                 ':normalized' => [TitleNormalizer::normalize($name), SQLITE3_TEXT],

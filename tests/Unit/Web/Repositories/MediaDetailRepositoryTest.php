@@ -831,17 +831,21 @@ final class MediaDetailRepositoryTest extends TestCase
 
     /**
      * A title with no title of its own is named by its artist, so another such title of the same
-     * artist shares its name, and a title whose name differs only in letter case does not, as the
-     * names are compared as they are written.
+     * artist shares its name, and a title whose name differs only in letter case or accents shares
+     * it too, as the top search compares the names of its rows, while punctuation keeps two names apart.
      */
-    public function testATitlePlaceComparesArtistNamesAndKeepsLetterCase(): void
+    public function testATitlePlaceComparesArtistNamesAndIgnoresLetterCase(): void
     {
         $this->seedTitle(1, '', '/music/Queen/Live', ['kind' => 'album', 'artist' => 'Queen', 'title_normalized' => '']);
         $this->seedTitle(2, '', '/music/Queen/Studio', ['kind' => 'album', 'artist' => 'Queen', 'title_normalized' => '']);
         $this->seedTitle(3, 'Crush', '/movies/Crush (2022)', ['kind' => 'movie', 'title_normalized' => 'crush']);
         $this->seedTitle(4, 'CRUSH', '/music/Artist/CRUSH', ['kind' => 'album', 'title_normalized' => 'crush']);
 
+        $this->seedTitle(5, 'Up!', '/music/Artist/Up! (2002)', ['kind' => 'album', 'title_normalized' => 'up!']);
+        $this->seedTitle(6, 'Up', '/movies/Up (2009)', ['kind' => 'movie', 'title_normalized' => 'up']);
+
         self::assertSame('Live', $this->successArray($this->repository->fetchTitlePlace(1))['crumb'] ?? null);
-        self::assertSame('Crush', $this->successArray($this->repository->fetchTitlePlace(3))['crumb'] ?? null);
+        self::assertSame('Crush (2022)', $this->successArray($this->repository->fetchTitlePlace(3))['crumb'] ?? null);
+        self::assertSame('Up', $this->successArray($this->repository->fetchTitlePlace(6))['crumb'] ?? null);
     }
 }
