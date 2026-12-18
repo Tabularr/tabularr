@@ -53,14 +53,18 @@ class JobReportUnitRepository
      * order given. A unit the run listed already, as a run started again lists it, keeps its row
      * and starts over.
      *
+     * A run that writes its units a few titles at a time passes the place of the first of
+     * `$groups` in the run as `$firstSeq` and `$stamp` false, and stamps the run with
+     * {@see stampUnits()} once it wrote the last of them.
+     *
      * @param list<ReportUnitGroup> $groups
      * @return Result<array<string, int>> Each unit's row id by its key.
      */
-    public function seedUnits(int $jobId, ReportUnit $unit, array $groups): Result
+    public function seedUnits(int $jobId, ReportUnit $unit, array $groups, int $firstSeq = 1, bool $stamp = true): Result
     {
         $ids = [];
         $failure = null;
-        $seeded = $this->transactions->runImmediateOn(RuntimeDatabase::SCHEMA_ALIAS, 'job_data_groups', function () use ($jobId, $groups, &$ids, &$failure): bool {
+        $seeded = $this->transactions->runImmediateOn(RuntimeDatabase::SCHEMA_ALIAS, 'job_data_groups', function () use ($jobId, $groups, $firstSeq, &$ids, &$failure): bool {
             foreach ($groups as $seq => $group) {
                 $pending = (new OutcomeTally())->plus(null, count($group->paths));
                 $row = $this->runner->executeReturning(
@@ -77,7 +81,7 @@ class JobReportUnitRepository
                         ':job_id'    => [$jobId, SQLITE3_INTEGER],
                         ':group_key' => [$group->key, SQLITE3_TEXT],
                         ':label'     => [$group->label, SQLITE3_TEXT],
-                        ':seq'       => [$seq + 1, SQLITE3_INTEGER],
+                        ':seq'       => [$seq + $firstSeq, SQLITE3_INTEGER],
                         ':state'     => [ReportUnitState::Queued->value, SQLITE3_INTEGER],
                         ':counts'    => [$pending->toJson(), SQLITE3_TEXT],
                     ],
@@ -96,22 +100,137 @@ class JobReportUnitRepository
         if ($seeded === false) {
             return $this->failed('Could not list the run\'s units: ', $failure);
         }
+        if ($stamp) {
+            $stamped = $this->stampUnits($jobId, $unit, count($groups));
+            if ($stamped->isFailure()) {
+                return $stamped;
+            }
+        }
 
-        $stamp = $this->runner->execute(
+        return Result::successWithArray($ids, 'Units listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Stamps the run with the unit it reports by and its count of units, all of them queued.
+     *
+     * @return Result<int>
+     */
+    public function stampUnits(int $jobId, ReportUnit $unit, int $count): Result
+    {
+        return $this->runner->execute(
             'UPDATE jobs SET report_unit = :unit, unit_counts_json = :counts WHERE id = :job_id',
             [
                 ':unit'   => [$unit->value, SQLITE3_TEXT],
-                ':counts' => [(new OutcomeTally())->plus(null, count($groups))->toJson(), SQLITE3_TEXT],
+                ':counts' => [(new OutcomeTally())->plus(null, $count)->toJson(), SQLITE3_TEXT],
                 ':job_id' => [$jobId, SQLITE3_INTEGER],
             ],
             'seedUnits stamp',
             LogCategory::forClass(self::class),
         );
-        if ($stamp->isFailure()) {
-            return $stamp;
+    }
+
+    /**
+     * Names some units of a run again, for a run that learns which names its units share only
+     * once it wrote them all.
+     *
+     * @param array<int, string> $labels Each unit's new name by its row id.
+     * @return Result<int> How many units were named again.
+     */
+    public function relabelUnits(int $jobId, array $labels): Result
+    {
+        $failure = null;
+        $named = $this->transactions->runImmediateOn(RuntimeDatabase::SCHEMA_ALIAS, 'job_data_groups', function () use ($jobId, $labels, &$failure): int|false {
+            $named = 0;
+            foreach ($labels as $unitId => $label) {
+                $done = $this->runner->execute(
+                    'UPDATE "runtime"."job_data_groups" SET group_label = :label WHERE id = :id AND job_id = :job_id',
+                    [':label' => [$label, SQLITE3_TEXT], ':id' => [$unitId, SQLITE3_INTEGER], ':job_id' => [$jobId, SQLITE3_INTEGER]],
+                    'relabelUnits',
+                    LogCategory::forClass(self::class),
+                );
+                if ($done->isFailure()) {
+                    $failure = $done;
+                    return false;
+                }
+                $named += RowCast::int($done->getValue());
+            }
+
+            return $named;
+        }, 'relabelUnits');
+        if ($named === false) {
+            return $this->failed('Could not name the run\'s units: ', $failure);
         }
 
-        return Result::successWithArray($ids, 'Units listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt(RowCast::int($named), 'Units named.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Moves some units of a run to other places in its order, for a run that learns the place of
+     * each unit's first file only once it wrote them all.
+     *
+     * @param array<int, int> $places Each unit's place by its row id.
+     * @return Result<int> How many units were moved.
+     */
+    public function placeUnits(int $jobId, array $places): Result
+    {
+        $failure = null;
+        $placed = $this->transactions->runImmediateOn(RuntimeDatabase::SCHEMA_ALIAS, 'job_data_groups', function () use ($jobId, $places, &$failure): int|false {
+            $placed = 0;
+            foreach ($places as $unitId => $seq) {
+                $done = $this->runner->execute(
+                    'UPDATE "runtime"."job_data_groups" SET seq = :seq WHERE id = :id AND job_id = :job_id',
+                    [':seq' => [$seq, SQLITE3_INTEGER], ':id' => [$unitId, SQLITE3_INTEGER], ':job_id' => [$jobId, SQLITE3_INTEGER]],
+                    'placeUnits',
+                    LogCategory::forClass(self::class),
+                );
+                if ($done->isFailure()) {
+                    $failure = $done;
+                    return false;
+                }
+                $placed += RowCast::int($done->getValue());
+            }
+
+            return $placed;
+        }, 'placeUnits');
+        if ($placed === false) {
+            return $this->failed('Could not order the run\'s units: ', $failure);
+        }
+
+        return Result::successWithInt(RowCast::int($placed), 'Units placed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Removes the season or title rows of a run that ended while it was still listing its files,
+     * and leaves the run reporting by file with no units, as a run that listed none.
+     *
+     * @return Result<int> How many rows were removed.
+     */
+    public function dropUnits(int $jobId): Result
+    {
+        $removed = 0;
+        do {
+            $deleted = $this->runner->execute(
+                'DELETE FROM "runtime"."job_data_groups" WHERE id IN (SELECT id FROM "runtime"."job_data_groups" WHERE job_id = :job_id AND seq IS NOT NULL LIMIT 5000)',
+                [':job_id' => [$jobId, SQLITE3_INTEGER]],
+                'dropUnits',
+                LogCategory::forClass(self::class),
+            );
+            if ($deleted->isFailure()) {
+                return $deleted;
+            }
+            $removed += $deleted->getValue();
+        } while ($deleted->getValue() > 0);
+        $reset = $this->runner->execute(
+            "UPDATE jobs SET report_unit = 'file', unit_counts_json = NULL WHERE id = :job_id",
+            [':job_id' => [$jobId, SQLITE3_INTEGER]],
+            'dropUnits reset',
+            LogCategory::forClass(self::class),
+        );
+        if ($reset->isFailure()) {
+            return $reset;
+        }
+
+        return Result::successWithInt($removed, 'Units removed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

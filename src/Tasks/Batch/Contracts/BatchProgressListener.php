@@ -30,6 +30,39 @@ interface BatchProgressListener
     public function onFilesDiscovered(array $files, int $total, int $scopeFileCount): void;
 
     /**
+     * Fired once before a run that lists its files a few thousand at a time writes the first of
+     * them, so the run's row says it is still finding files. While it says so, the Task Monitor
+     * shows none of the list, and a run that ends then keeps none of it.
+     */
+    public function onListingStarted(): void;
+
+    /**
+     * Lists the next few thousand files of such a run, in the run's order, each with the season or
+     * title row it is listed in or 0, and gives the library ID of each file that has one. It
+     * announces nothing to a reader but the files themselves, which a reader shows only once
+     * {@see onListComplete()} came.
+     *
+     * @param list<array{path: string, unitId: int}> $files
+     * @return array<string, int> Each listed file's library ID by its path, 0 for a file listed by its path alone.
+     */
+    public function onFilesListed(array $files): array;
+
+    /**
+     * Fired once such a run listed its last file, with the counts {@see onFilesDiscovered()} takes
+     * and how many files were listed. The run's row then says the files were found, and the run
+     * announces its count as a run that lists all its files at once does.
+     */
+    public function onListComplete(int $total, int $scopeFileCount, int $listed): void;
+
+    /**
+     * The library IDs of the files of the titles such a run works on now, which
+     * {@see listedFileId()} answers from in place of a map of the whole run.
+     *
+     * @param array<string, int> $ids
+     */
+    public function useListedIds(array $ids): void;
+
+    /**
      * The library ID the run listed the file at `$path` by, or 0 when it listed the file by its
      * path alone or lists no files. It is read from what {@see onFilesDiscovered()} resolved, so it
      * still answers for a file that left the path since, and it reads no database.

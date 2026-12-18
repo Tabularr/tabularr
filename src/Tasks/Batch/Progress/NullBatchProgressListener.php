@@ -21,6 +21,26 @@ final class NullBatchProgressListener implements BatchProgressListener
         // Intentionally empty: no live updates when nothing is listening.
     }
 
+    public function onListingStarted(): void
+    {
+        // Intentionally empty.
+    }
+
+    public function onFilesListed(array $files): array
+    {
+        return [];
+    }
+
+    public function onListComplete(int $total, int $scopeFileCount, int $listed): void
+    {
+        // Intentionally empty.
+    }
+
+    public function useListedIds(array $ids): void
+    {
+        // Intentionally empty.
+    }
+
     public function listedFileId(string $path): int
     {
         return 0;

@@ -10,7 +10,9 @@ use App\Core\Logging\LiveLogSink;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogTailReader;
+use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
 use App\Core\Process\ProcessPresence;
 use App\Core\Progress\StageSnapshot;
@@ -34,6 +36,7 @@ use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 use App\Tasks\Execution\ScanRunSettings;
+use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
@@ -1144,13 +1147,28 @@ class TaskPartialsController
         $definition = $this->taskRegistry->get($job->taskKey);
         $reportUnits = $this->reportUnits;
         $byUnit = $reportUnits !== null && $job->reportUnit->groupsFiles();
+        // A batch run writes its list while it is still finding files, and the list is shown once
+        // it is whole, so a count that is only how far the listing got is never read as the run's.
+        // Only a running run that has not counted its files or started its work can still be
+        // finding them, because a run sent back to the queue starts again at none done, so the pull
+        // of a run that works its files reads no stage list, which the live updates keep current.
+        $unfinished = JobLifecycle::isUnfinishedStatus($job->status);
+        $sendsStages = !$unfinished || $request->getIntQuery('stages', 0) === 1;
+        $stages = null;
+        if ($sendsStages || $job->scopeFileCount < 1 || $job->percent < 1) {
+            $stagesResult = $this->taskJobRepository->progressStages($id)->log($this->resultHandler, __METHOD__);
+            $stages = $stagesResult->isSuccess() ? $stagesResult->getValue() : null;
+        }
+        $findingFiles = $stages !== null && BatchRunStages::stillFindingFiles($stages);
         $followMediaFileId = !$byUnit && $request->getIntQuery('follow_live', 0) === 1 && JobLifecycle::isUnfinishedStatus($job->status)
             ? ($job->currentMediaFileId ?? 0)
             : 0;
         // A run that reports by season or title lists its units, each with the files of the units
         // the reader opened, which the pull names, so a live pull keeps them open.
         $units = [];
-        if ($reportUnits !== null && $byUnit) {
+        if ($findingFiles) {
+            $filesResult = Result::successWithArray(['rows' => [], 'page' => 1, 'page_size' => $pageSize, 'total' => 0, 'total_pages' => 1], 'The run is still finding its files.', LogLevel::Debug);
+        } elseif ($reportUnits !== null && $byUnit) {
             $filesResult = $reportUnits->unitPage($id, $page, $pageSize, $query, $tab)->log($this->resultHandler, __METHOD__);
             $units = $this->unitRows($job, $filesResult->isSuccess() ? $filesResult->getValue()['rows'] : [], self::openUnits($request->getStringQuery('open', '')), $definition?->getClassName() ?? '');
         } else {
@@ -1169,7 +1187,10 @@ class TaskPartialsController
             'q'           => $query,
         ];
 
-        if ($byUnit) {
+        if ($findingFiles) {
+            $tabCounts = [];
+            $noopsClearedDays = 0;
+        } elseif ($byUnit) {
             $tabCounts = $this->unitTabCounts($job);
             $noopsClearedDays = 0;
         } else {
@@ -1194,11 +1215,7 @@ class TaskPartialsController
         // rows the stage monitor updates live, unless the pull asks for the card, as the
         // browser's pull does while push is down and no live update reaches the card. The Run
         // card rides every pull with its retries.
-        $sideStages = null;
-        if (!JobLifecycle::isUnfinishedStatus($job->status) || $request->getIntQuery('stages', 0) === 1) {
-            $stagesResult = $this->taskJobRepository->progressStages($id)->log($this->resultHandler, __METHOD__);
-            $sideStages = $stagesResult->isSuccess() ? $stagesResult->getValue() : null;
-        }
+        $sideStages = $sendsStages ? $stages : null;
 
         $renames = $this->seriesRenames($id, $job->taskKey);
         $realRunIds = $this->realRunIdsOf($job);
@@ -1232,6 +1249,7 @@ class TaskPartialsController
             'scanSources'   => $this->scanSourcesOf([$job])[$job->id] ?? '',
             'noopsClearedDays' => $noopsClearedDays,
             'notReached'    => $this->notReachedOf($job),
+            'findingFiles'  => $findingFiles,
         ]);
 
         return Response::html($html);

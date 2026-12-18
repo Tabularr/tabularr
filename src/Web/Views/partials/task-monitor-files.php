@@ -52,6 +52,7 @@ use App\Web\Templating\AssetVersionStamp;
  * @param \App\MediaServer\MetadataLocks\LockedCounts|null $undoLocks What Undo Lock would unlock.
  * @param StageSnapshot|null $sideStages The run's checklist once the run is over, or while
  *        it runs when the pull asked for it, else null, as when the read failed.
+ * @param bool $findingFiles Whether the run had not finished finding its files, so its rows are not shown.
  * @param int $noopsClearedDays The days after which the run's skipped and unchanged files
  *        were cleared, or 0 when they are still listed.
  * @param FoundFilesChoice|null $foundChoice The check boxes of a finished dry run that has not run
@@ -90,6 +91,7 @@ $isActive = JobLifecycle::isUnfinishedStatus($status);
 // The row of the file the run is processing reads Processing while the run is unfinished.
 $inFlightMediaFileId = $isActive && $job instanceof TaskJob ? ($job->currentMediaFileId ?? 0) : 0;
 $runTotal = $tabCounts[TaskMonitorTab::All->value] ?? 0;
+$findingFiles = ($findingFiles ?? false) === true;
 $scopeFileCount = $job instanceof TaskJob ? $job->scopeFileCount : 0;
 
 $currentPage = max(1, (int) ($paging['page'] ?? 1));
@@ -143,7 +145,7 @@ $showsFoundNote = $foundChoice !== null && !empty($listed) && in_array($tab, [Ta
                         <span class="empty-state__title"><?= $status === 'queued' ? 'Task queued' : 'Task starting' ?></span>
                         <span class="empty-state__hint">File discovery begins when the worker starts this task.</span>
                     <?= EmptyState::textClose() ?>
-                <?php elseif ($isActive && $runTotal === 0): ?>
+                <?php elseif ($isActive && ($runTotal === 0 || $findingFiles)): ?>
                     <?= EmptyState::textOpen() ?>
                         <?= EmptyState::busyTitle('Finding files') ?>
                         <span class="empty-state__hint">The file list appears here as the task finds its files.</span>
@@ -151,7 +153,7 @@ $showsFoundNote = $foundChoice !== null && !empty($listed) && in_array($tab, [Ta
                 <?php elseif ($status === 'failed' || $status === 'canceled'): ?>
                     <?= EmptyState::textOpen() ?>
                         <span class="empty-state__title"><?= $status === 'failed' ? 'Task failed' : 'Task canceled' ?></span>
-                        <span class="empty-state__hint">This task recorded no file results.</span>
+                        <span class="empty-state__hint"><?= $findingFiles ? ($status === 'failed' ? 'The task stopped while it was finding files, so it has no file results.' : 'The task was canceled while it was finding files, so it has no file results.') : 'This task recorded no file results.' ?></span>
                     <?= EmptyState::textClose() ?>
                 <?php else: ?>
                     <?php

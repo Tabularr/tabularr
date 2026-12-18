@@ -146,6 +146,62 @@ class DiscoveredFilesRecorder
     }
 
     /**
+     * Lists the next files of a run that writes its list a few thousand files at a time, in the
+     * order given, each in the season or title row it names, and publishes the discovery
+     * accelerator for each chunk as {@see record()} does. The run's counts are written by
+     * {@see countDiscovered()} once its list is whole.
+     *
+     * @param list<array{path: string, unitId: int}> $files
+     * @return Result<array<string, int>> Each file's library ID by its path, 0 for a file listed by
+     *         its path alone, or the failure of a list that could not be written.
+     */
+    public function recordListed(int $taskJobId, array $files): Result
+    {
+        if ($taskJobId < 1 || $files === []) {
+            return Result::successWithArray([], 'No files to list.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        try {
+            $ids = [];
+            foreach (array_chunk($files, SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS) as $chunk) {
+                $paths = [];
+                $unitIds = [];
+                foreach ($chunk as $file) {
+                    if (PathNormalizer::isBlank($file['path']) || isset($ids[$file['path']])) {
+                        continue;
+                    }
+                    $ids[$file['path']] = 0;
+                    $paths[] = $file['path'];
+                    $unitIds[] = $file['unitId'];
+                }
+                if ($paths === []) {
+                    continue;
+                }
+                $seeded = $this->seedChunk($taskJobId, $paths, $ids, $unitIds);
+                if ($seeded->isFailure()) {
+                    return $seeded;
+                }
+            }
+
+            return Result::successWithArray($ids, 'Files listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        } catch (\Throwable $e) {
+            return Result::databaseFailure('Could not list the run\'s files: ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+    }
+
+    /**
+     * Writes a run's counts once its list is whole: the files in its scope, and those its input
+     * rules took, never fewer than `$listed`.
+     */
+    public function countDiscovered(int $taskJobId, int $scopeFileCount, int $eligibleFileCount): void
+    {
+        if ($taskJobId < 1) {
+            return;
+        }
+        $this->taskJobLifecycleRepository->updateDiscoveryCounts($taskJobId, $scopeFileCount, $eligibleFileCount)
+            ->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * Resolve one chunk of fresh paths to media_files ids, list them in the run, and publish
      * the discovery accelerator for it.
      *
@@ -156,9 +212,10 @@ class DiscoveredFilesRecorder
      *
      * @param list<string> $chunk
      * @param array<string, int> $seenPaths As in {@see record()}.
+     * @param list<int> $unitIds The season or title row of each path of `$chunk`, in its order, or none.
      * @return Result<array{0: int, 1: int}> [resolved count, unresolved count], or the failure to list the chunk
      */
-    private function seedChunk(int $taskJobId, array $chunk, array &$seenPaths): Result
+    private function seedChunk(int $taskJobId, array $chunk, array &$seenPaths, array $unitIds = []): Result
     {
         $fetchResult = $this->taskJobRepository->getMediaFileRowsByPaths($chunk);
         $mediaRowsByPath = $fetchResult->isSuccess() ? $fetchResult->getValue() : [];
@@ -168,17 +225,19 @@ class DiscoveredFilesRecorder
         $files = [];
         $resolvedIds = [];
         $unresolvedCount = 0;
-        foreach ($chunk as $freshPath) {
+        foreach ($chunk as $index => $freshPath) {
             $mediaRow = $mediaRowsByPath[$freshPath] ?? null;
+            $mediaFileId = 0;
             if ($mediaRow !== null && isset($mediaRow['id'])) {
                 $mediaFileId = Cast::toInt($mediaRow['id']);
                 $resolvedIds[] = $mediaFileId;
                 $seenPaths[$freshPath] = $mediaFileId;
-                $files[] = ['mediaFileId' => $mediaFileId, 'path' => $freshPath];
             } else {
                 $unresolvedCount++;
-                $files[] = ['mediaFileId' => 0, 'path' => $freshPath];
             }
+            $files[] = $unitIds === []
+                ? ['mediaFileId' => $mediaFileId, 'path' => $freshPath]
+                : ['mediaFileId' => $mediaFileId, 'path' => $freshPath, 'unitId' => $unitIds[$index] ?? 0];
         }
 
         $listed = $this->taskJobLifecycleRepository->seedJobFiles($taskJobId, $files)
