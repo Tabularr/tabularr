@@ -158,6 +158,12 @@ nothing.
 | `FfprobeFallbackProber`, `FfprobeCommandRunner`, `FfprobeJsonParser` | Run ffprobe once per file, in the parent process, under the mediainfo command timeout, and map its streams into a `MediaInfoRecord` in mediainfo's spellings. An ffprobe record that also describes nothing is a failure. |
 | `MediaInfoGeneral::UNREADABLE_MISC_KEY` | `_ffprobe` in the row's `misc`, written when both probers failed, with the value `timed_out` when a read ran out of time and `no_media` when the file holds no media. A mark written as `unreadable`, before the two were told apart, reads as `timed_out`, so the next Scan & Update reads that file once more. `MediaInfoRepository::UNUSABLE_MEDIAINFO_ROW` and `isCacheFresh()` treat a marked row as done, so a file that is not media is not probed again on every scan. A change to the file's stats rewrites the row without the marker. |
 
+An OptimFROG file never reaches ffprobe, because MediaInfo reads only its size and extension and
+ffprobe reads nothing from one. `MediaInfoService` asks `OptimFrogReader` first in both places
+it would ask ffprobe, which reads the length, channels, sample rate, bit depth, and encoder
+version from the file's header through `OptimFrogHeader`, the tags and ReplayGain from its APEv2
+tag, and records `Tabularr OptimFROG header` in `mediainfo_version`.
+
 `FfprobeJsonParser` writes only fields ffprobe has a source for and leaves the rest NULL. Its
 track counts are 0 for a kind the file has none of, as mediainfo's are, and a `data` stream counts
 as an Other track.

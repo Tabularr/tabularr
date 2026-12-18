@@ -74,6 +74,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Library — An OptimFROG file has its length, channels, sample rate, and bit depth.** A library
+  scan reads them from the file's own header, with its tags and ReplayGain, because MediaInfo and
+  FFprobe read nothing from an OptimFROG file, so the Media Table shows its format, bitrate,
+  length, and channels as it does for any other music file.
+
 - **Tasks — Undo takes back Move Episodes into Season Folders, Set Languages of Undetermined Subtitle
   Files, Rename Subtitle Files, Rename from MediaInfo, and Replace Special Characters in Filenames.**
   A run of each offers Undo on its row of the Tasks page and in its task monitor. Undo Move puts each
@@ -930,6 +935,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — A subtitle read from pictures has fewer wrong cues.** Convert Embedded Picture
+  Subtitles to SRT Files writes the star a French broadcaster sets before a line to show who speaks
+  as the star, where Tesseract read an x, and keeps a cue that shows only dots as "...". The name
+  Ian is no longer written lan in English, while LAN stays. A J at the start of a line becomes a
+  music note only when the line also ends with one, so a French, Italian, or Portuguese line that
+  starts with a J word stays as it is, and the repair of a dash read in a DVB track's word is made
+  only in the languages whose subtitles write a hyphen for dialogue, so Russian and Greek keep
+  their dashes. On a public French recording, 36 of 43 cues are now right, where 16 were.
+- **Tasks — A subtitle written over its original checks the free space first.** Fix Subtitle Files,
+  Edit Subtitle Files, and every other task that writes a changed subtitle in place, or keeps a copy
+  of the original in the trash, checks the disk first, as an output written beside its file
+  does, and says how much space it needs when the disk is too full, instead of failing partway.
+- **Tasks — The copy of a picture subtitle track has room in the temp folder.** Convert Embedded
+  Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks check the temp
+  folder's free space before they copy a VobSub or DVB track there, and Stop deletes the copy at
+  once, where it stayed until Clean Up Tabularr Data found it a day later.
+- **Settings — An install that fails on a certificate says so.** A tool or a language model on the
+  Media Tools page whose download server's certificate could not be checked says that, and asks
+  for the computer's list of certificate authorities to be updated, where it said only that the
+  download failed.
 - **Tasks — An NFO file that goes to the trash with its video says so on its row.** In Move to
   Trash, an NFO file of the run that waits for its video reads "Moved to the trash with" and the
   video's file name, and a dry run reads "Would move to the trash with" it, as Delete Title's rows

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaProcessing\Subtitles\Extraction;
 
 use App\Core\Files\FittedFileName;
+use App\Core\Files\OutputRoom;
+use App\Core\Files\OutputTempPathProvider;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
@@ -36,6 +38,14 @@ final class PictureSubtitleExtractorTest extends TestCase
 
     /** @var list<list<string>> */
     private array $argvs = [];
+
+    /** @var list<string> */
+    private array $recorded = [];
+
+    /** @var list<string> */
+    private array $released = [];
+
+    private float $free = 1e12;
 
     protected function setUp(): void
     {
@@ -88,6 +98,61 @@ final class PictureSubtitleExtractorTest extends TestCase
         self::assertSame([], glob($this->dir . '/*.mkv') ?: [], 'No temp MKV is left.');
     }
 
+    /**
+     * The temp folder is asked for the room the copies need before any tool runs, a VobSub track of
+     * an MP4 twice its stream size, because its temp MKV stays while mkvextract writes its files, so
+     * a full temp disk is refused with the sentence every output gives, which names the folder.
+     */
+    public function testAFullTempDiskIsRefusedBeforeTheCopyWithTheSentenceThatNamesItsFolder(): void
+    {
+        $this->free = 60_000_000.0;
+        $track = $this->vobSub($this->dir . '/.Film_track3_[und].idx');
+        $track->setNumberOfBytes('43000000');
+
+        $result = $this->extractor(mkvextractSucceeds: true)->extract(new TaskRunFile($this->dir . '/Film.mp4'), new SubtitleTrackCollection([$track]));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame([], $this->argvs, 'No tool ran.');
+        $refusal = (string) $result->getCause()?->getMessage();
+        self::assertStringStartsWith('The disk of ' . $this->dir, str_replace('\\', '/', $refusal));
+        self::assertStringContainsString('and Tabularr keeps 256 MB free beside each output it writes, so the copy of the picture subtitles of', $refusal);
+    }
+
+    /** A DVB track of a known stream size that fits is copied. */
+    public function testADvbTrackThatFitsIsCopied(): void
+    {
+        $this->free = 400_000_000.0;
+        $track = $this->vobSub($this->dir . '/.Film_track2_[eng].sup');
+        $track->setCodecId('S_DVBSUB');
+        $track->setExtension('ts');
+        $track->setNumberOfBytes('43000000');
+
+        $result = $this->extractor(mkvextractSucceeds: true)->extract(new TaskRunFile($this->dir . '/Film.ts'), new SubtitleTrackCollection([$track]));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('.Film_track2_[eng].ts', basename((string) end($this->argvs[0])));
+    }
+
+    /**
+     * Every file the copy writes into the temp folder is recorded as the run's before the tool
+     * writes it, so a run that is stopped has it deleted at once, and the temp MKV's record is
+     * released once the MKV is deleted.
+     */
+    public function testTheCopiesAreRecordedAsTheRunsTempsSoAStopDeletesThem(): void
+    {
+        $idx = $this->dir . '/.Film_track3_[und].idx';
+        $extractor = $this->extractor(mkvextractSucceeds: true);
+
+        $result = $extractor->extract(new TaskRunFile($this->dir . '/Film.mp4'), new SubtitleTrackCollection([$this->vobSub($idx)]));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(['.Film_track3_[und].idx', '.Film_track3_[und].sub', '.Film_track3_[und].remux.mkv'], $this->recorded);
+        self::assertSame(['.Film_track3_[und].remux.mkv'], $this->released);
+
+        $extractor->release(new SubtitleTrackCollection([$this->vobSub($idx)]));
+        self::assertSame(['.Film_track3_[und].remux.mkv', '.Film_track3_[und].idx', '.Film_track3_[und].sub'], $this->released);
+    }
+
     private function vobSub(string $idx): SubtitleTrack
     {
         $track = new SubtitleTrack();
@@ -97,6 +162,20 @@ final class PictureSubtitleExtractorTest extends TestCase
         $track->setSubtitleFile((new TaskRunFileFactory())->createSubtitleFile($idx));
 
         return $track;
+    }
+
+    /** An output temp provider that notes each file recorded as the run's and each record released. */
+    private function temps(): OutputTempPathProvider
+    {
+        $temps = self::createStub(OutputTempPathProvider::class);
+        $temps->method('recordWritten')->willReturnCallback(function (string $path, string $source): void {
+            $this->recorded[] = basename($path);
+        });
+        $temps->method('release')->willReturnCallback(function (string $path): void {
+            $this->released[] = basename($path);
+        });
+
+        return $temps;
     }
 
     private function extractor(bool $mkvextractSucceeds, ?string $ffmpegFailure = null): PictureSubtitleExtractor
@@ -134,6 +213,8 @@ final class PictureSubtitleExtractorTest extends TestCase
             new TaskRunFileFactory(),
             self::createStub(SubtitleHelper::class),
             new ResultHandler($logger),
+            $this->temps(),
+            new OutputRoom(fn(string $folder): float => $this->free),
         );
     }
 }

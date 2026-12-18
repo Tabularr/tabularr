@@ -63,6 +63,9 @@ final class FileInstallerTest extends TestCase
         $this->sidecarFiles->method('renameWith')->willReturnCallback(fn(): Result => Result::successWithArray($this->sidecarMoves));
         $this->sidecarFiles->method('writeDown')->willReturn(Result::successWithInt(0));
         $this->fileTransfer = $this->createMock(FileTransfer::class);
+        // The disk of every test here has room for the copy of the original kept in the trash, which
+        // OutputRoomTest and the lab check of a nearly full disk cover.
+        $this->fileTransfer->method('roomToCopy')->willReturn(Result::success());
         // The swap is doubled (this file is about what FileInstaller RECORDS, not about
         // bytes), but rename() is not: renameInPlace()'s whole subject is a file that
         // really did or did not move, so that one call goes to a real engine.

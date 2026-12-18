@@ -9,6 +9,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\FailureCause;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
+use App\Tools\Provisioning\DownloadFailure;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModelInstaller;
 use App\Tools\Provisioning\OcrModels;
@@ -128,6 +129,32 @@ final class OcrModelsTest extends TestCase
             $installed->getMessage(),
         );
         self::assertSame(FailureCause::Internet, $installed->getFailureReason());
+    }
+
+    /**
+     * A model whose download the certificate check refused says so and what to update, because
+     * pressing Install again fails the same way.
+     */
+    public function testAModelWhoseCertificateCouldNotBeCheckedSaysWhatToUpdate(): void
+    {
+        [$catalog, $models] = self::fixture(['eng' => 'english model bytes', 'spa' => 'spanish model bytes']);
+        $refused = new class implements ToolDownloader {
+            public function download(ToolDownload $download, string $destinationPath, ?callable $onProgress = null): Result
+            {
+                return Result::commandFailure('Tesseract cannot be installed because the certificate of the download server could not be checked.')
+                    ->withFailureReason(DownloadFailure::CertificateNotChecked);
+            }
+        };
+
+        $installed = (new OcrModelInstaller($refused, $catalog, $models))->install(OcrModelSet::OtherLanguages);
+
+        self::assertTrue($installed->isFailure());
+        self::assertSame(
+            'The Spanish model was not downloaded, because the certificate of the download server could not be checked. '
+            . 'Update the list of certificate authorities on this computer, then press Install again.',
+            $installed->getMessage(),
+        );
+        self::assertSame(DownloadFailure::CertificateNotChecked, $installed->getFailureReason());
     }
 
     public function testAModelFolderTabularrCannotWriteToSaysWhatToCheck(): void
