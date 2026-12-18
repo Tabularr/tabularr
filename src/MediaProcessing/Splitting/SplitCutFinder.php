@@ -209,11 +209,12 @@ final class SplitCutFinder
         $held = $search->episodesHeld($durationSeconds, $episodeCount);
         if ($held !== null) {
             $notes[] = sprintf(
-                'The file may hold %s, not the %s its name gives, because it runs %s, about as long as %s of the series, and the %s run %s together.',
+                'The file may hold %s, not the %s its name gives, because it runs %s, about as long as %s of the series usually %s, while the runtimes stored for the %s in its name add up to %s.',
                 CountFormatter::withNoun($held, 'episode', 'episodes'),
                 CountFormatter::format($episodeCount),
                 DurationFormatter::position($durationSeconds),
-                CountFormatter::withNoun($held, 'other episode', 'other episodes'),
+                CountFormatter::withNoun($held, 'episode', 'episodes'),
+                $held === 1 ? 'runs' : 'run',
                 CountFormatter::withNoun($episodeCount, 'episode', 'episodes'),
                 DurationFormatter::position((float) $search->runtimesBeyond($durationSeconds, $episodeCount)),
             );

@@ -405,18 +405,97 @@ final class FfprobeClientTest extends TestCase
 
     /**
      * Keyframes are counted from the video stream's start time, as the split's stream copy counts
-     * them, with the length of one frame from the stream's frame rate.
+     * them, with the length of one frame from the stream's frame rate, and the window is read in
+     * the file's own timestamps, which start there.
      */
     public function testKeyframeTimesCountFromTheVideoStreamsStart(): void
     {
-        $this->runReturns(Result::success('ok'), '{"frames":[{"best_effort_timestamp_time":"140.040000"},{"pts_time":"150.040000"},{"best_effort_timestamp_time":"160.040000"},{"best_effort_timestamp_time":"170.040000"}],'
-            . '"streams":[{"r_frame_rate":"25/1","start_time":"0.040000"}]}', '');
+        $this->runAnswers([
+            '{"streams":[{"r_frame_rate":"25/1","start_time":"0.040000"}]}',
+            '{"packets":[{"pts_time":"140.040000","flags":"K__"},{"pts_time":"150.040000","flags":"K__"},{"pts_time":"155.040000","flags":"___"},{"pts_time":"160.040000","flags":"K_D"},{"pts_time":"170.040000","flags":"K__"}]}',
+        ]);
 
         $result = $this->client->keyframeTimes(self::PATH, 145.0, 165.0);
 
         self::assertTrue($result->isSuccess());
         self::assertSame(['times' => [150.0, 160.0], 'frame' => 0.04], $result->getValue());
-        self::assertStringContainsString('-read_intervals 145.000%165.000', $this->commands[0]);
+        self::assertStringContainsString('-read_intervals 145.040%165.040', $this->commands[1]);
+    }
+
+    /**
+     * A file whose timestamps start far from zero, as a recording from a television tuner's
+     * transport stream does, has its window read where its own timestamps put it. Reading the
+     * window as if they started at zero found no keyframe at all.
+     */
+    public function testKeyframeTimesOfAFileWhoseTimestampsStartAtTenHours(): void
+    {
+        $this->runAnswers([
+            '{"streams":[{"r_frame_rate":"24/1","start_time":"36001.400000"}]}',
+            '{"packets":[{"pts_time":"36093.400000","flags":"K__"},{"pts_time":"36097.400000","flags":"K__"},{"pts_time":"36099.400000","flags":"K__"}]}',
+        ]);
+
+        $result = $this->client->keyframeTimes(self::PATH, 80.0, 110.0);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(['times' => [92.0, 96.0, 98.0], 'frame' => 0.041667], $result->getValue());
+        self::assertStringContainsString('-read_intervals 36081.400%36111.400', $this->commands[1]);
+    }
+
+    /**
+     * The start time and the frame rate come from a read of the stream alone, because a read that
+     * skips all but the keyframes reports a Matroska file's video as starting with its audio, 21
+     * milliseconds early, at a thousand frames a second. Its keyframes then read 21 milliseconds
+     * late, and a cut sent a thousandth before one starts the part on the next keyframe.
+     */
+    public function testKeyframeTimesTakeTheStartAndTheFrameRateFromAPlainRead(): void
+    {
+        $this->runAnswers([
+            '{"streams":[{"r_frame_rate":"24/1","start_time":"0.000000"}]}',
+            '{"packets":[{"pts_time":"94.000000","flags":"K__"},{"pts_time":"96.000000","flags":"K__"}]}',
+        ]);
+
+        $result = $this->client->keyframeTimes(self::PATH, 81.0, 111.0);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(['times' => [94.0, 96.0], 'frame' => 0.041667], $result->getValue());
+        self::assertStringNotContainsString('-skip_frame', $this->commands[0]);
+        self::assertStringNotContainsString('-read_intervals', $this->commands[0]);
+        self::assertStringNotContainsString('stream=', $this->commands[1]);
+    }
+
+    /**
+     * A keyframe is a packet flagged as one, which is where the split's segment muxer can start a
+     * part, and no frame is decoded. A read that decoded only the keyframes passed over HEVC packets
+     * flagged as keyframes, so a part started on one farther from its cut, 8.26 seconds before the
+     * episode's start on a real file.
+     */
+    public function testKeyframeTimesAreThePacketsFlaggedAsKeyframes(): void
+    {
+        $this->runAnswers([
+            '{"streams":[{"r_frame_rate":"24000/1001","start_time":"0.000000"}]}',
+            '{"packets":[{"pts_time":"837.503000","flags":"K__"},{"pts_time":"840.000000","flags":"___"},{"pts_time":"847.930000","flags":"K__"},{"dts_time":"850.000000","flags":"K__"}]}',
+        ]);
+
+        $result = $this->client->keyframeTimes(self::PATH, 830.97, 860.97);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame([837.503, 847.93, 850.0], $result->getValue()['times']);
+        self::assertStringContainsString('-show_entries packet=pts_time,dts_time,flags', $this->commands[1]);
+        self::assertStringNotContainsString('-skip_frame', $this->commands[1]);
+    }
+
+    /** A file whose video stream cannot be read answers a failure, and its keyframes are not read. */
+    public function testKeyframeTimesFailWhenTheStreamCannotBeRead(): void
+    {
+        $this->runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
+            $this->commands[] = $command->render();
+
+            return Result::commandFailure('exit 1');
+        });
+        $this->runner->method('stdout')->willReturn('');
+
+        self::assertTrue($this->client->keyframeTimes(self::PATH, 80.0, 110.0)->isFailure());
+        self::assertCount(1, $this->commands);
     }
 
     /** Each chapter carries its title, and one with none has an empty one. */
@@ -490,5 +569,26 @@ final class FfprobeClientTest extends TestCase
         );
         $this->runner->method('output')->willReturn(trim($stdout . "\n" . $stderr));
         $this->runner->method('stdout')->willReturn($stdout);
+    }
+
+    /**
+     * Each run succeeds and prints the next of `$stdouts`, which stdout() then answers.
+     *
+     * @param list<string> $stdouts
+     */
+    private function runAnswers(array $stdouts): void
+    {
+        $last = '';
+        $this->runner->method('run')->willReturnCallback(
+            function (CommandLine $command) use (&$stdouts, &$last): Result {
+                $this->commands[] = $command->render();
+                $last = array_shift($stdouts) ?? '';
+
+                return Result::success('ok');
+            },
+        );
+        $this->runner->method('stdout')->willReturnCallback(static function () use (&$last): string {
+            return $last;
+        });
     }
 }
