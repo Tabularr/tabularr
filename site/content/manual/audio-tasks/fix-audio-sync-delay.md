@@ -36,7 +36,7 @@ The task removes the delay from the container. It puts that much near-silent sou
 4. It fails the file when the two disagree, when a delay is over *Maximum Delay to Fix*, or when a delay is negative.
 5. It leaves the file as it was when any audio track, delayed or not, uses an encoder in *Audio Encoders to Skip*.
 6. It copies every audio track out of the file with mkvextract.
-7. For each delayed track, FFmpeg puts faint noise of the delay's length before the sound and encodes the track again in its own codec, at its own bitrate or at *Fallback Audio Bitrate*. A copy of each fixed track goes to the trash. A track whose delay is not over *Minimum Delay to Fix* is not encoded again and keeps its delay.
+7. For each delayed track, FFmpeg puts faint noise of the delay's length before the sound and encodes the track again in its own codec, at its own bitrate or at *Fallback Audio Bitrate*. A copy of each fixed track goes to the trash, unless the trash's drive has no room for it, when the fix goes on without the copy. A track whose delay is not over *Minimum Delay to Fix* is not encoded again and keeps its delay.
 8. mkvmerge builds a new MKV from the source's video and subtitles and every audio track, the fixed ones in place of the old. Every track keeps its place, and each audio track keeps its language, title, and flags, commentary and audio description included.
 9. It checks that:
    - the new file has no audio delay left but the ones it kept, by mkvmerge and by MediaInfo
