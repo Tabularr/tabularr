@@ -141,6 +141,32 @@ final class DvbSubReaderTest extends TestCase
     }
 
     /**
+     * A recording starts between two acquisition points, so its first pages name a color table
+     * the broadcaster sent before the recording began. They are drawn in the first table of that
+     * id the track sends, not in the gray of the default table, which Tesseract cannot read.
+     */
+    public function testAPageBeforeTheFirstColorTableIsDrawnInTheTableSentLater(): void
+    {
+        $rows = [[0, 0, 0, 0], [0, 3, 3, 0], [0, 3, 3, 0]];
+        $object = self::segment(0x13, self::object(1, [self::twoBitLine($rows[0]), self::twoBitLine($rows[2])], [self::twoBitLine($rows[1])]));
+        $region = self::segment(0x11, self::regionComposition(1, 4, 3, depth: 1, objects: [[1, 0, 0]]));
+        $update = self::segment(0x10, self::pageComposition(10, [[1, 0, 0]])) . $region . $object . self::segment(0x80, '');
+        $acquisition = self::segment(0x10, self::pageComposition(10, [[1, 0, 0]], state: 1)) . $region
+            . self::segment(0x12, self::colorTable([[3, 0x80, self::WHITE]])) . $object . self::segment(0x80, '');
+        $stream = self::ts([
+            [90_000, $update],
+            [180_000, $acquisition],
+            [270_000, self::clear()],
+        ]);
+
+        $cues = (new DvbSubReader())->read($stream);
+
+        self::assertIsArray($cues);
+        self::assertSame([[1000, 3000]], self::times($cues));
+        self::assertSame("\xFF\xFF\xFF\xFF", $cues[0]->gray());
+    }
+
+    /**
      * A high definition page names its frame in a display definition, so a region wider than a
      * standard definition frame, placed past its edge, is drawn.
      */

@@ -22,7 +22,11 @@ namespace App\MediaProcessing\Subtitles\Ocr;
  * show something starts a cue, the next display set ends it, and the cue shows no longer than the
  * page's time out. A display set that shows the same picture again, as a broadcaster sends a page
  * at each acquisition point, or the same pixels in other colors, as a fade does, continues the cue,
- * and its time out runs from that display set, as a set top box counts it.
+ * and its time out runs from that display set, as a set top box counts it. A recording starts
+ * between two acquisition points, so its first pages may name a color table the broadcaster sent
+ * before the recording began. The reader walks the stream once for the first color table of each
+ * id before it draws, and draws such a page in that table, the broadcaster's own colors, rather
+ * than in the default table's gray, which Tesseract cannot read.
  *
  * Every pixel is turned into gray with BT.601's colors, which standard definition television
  * uses, and Leptonica's luminance weights, times its opacity, and the cue is cropped to what it
@@ -82,6 +86,15 @@ final class DvbSubReader
     /** @var array<int, array<int, array<int, array{0: int, 1: int}>>> Gray and opacity by table, bits a pixel, and code. */
     private array $tables = [];
 
+    /**
+     * @var array<int, array<int, array<int, array{0: int, 1: int}>>> The first color of each code the track sends
+     *     in each table, which a page drawn before its table came shows, as {@see $tables} holds them.
+     */
+    private array $firstTables = [];
+
+    /** Whether the reader walks the stream only for its first color tables, before it draws anything. */
+    private bool $collectingTables = false;
+
     /** @var list<PictureCue> */
     private array $cues = [];
 
@@ -102,6 +115,14 @@ final class DvbSubReader
      */
     public function read(string $ts): array|string
     {
+        $at = self::sync($ts, 0);
+        if ($at === null) {
+            return 'it is not an MPEG transport stream';
+        }
+        $this->firstTables = [];
+        $this->collectingTables = true;
+        $this->walk($ts, $at);
+        $this->collectingTables = false;
         $this->frame = self::DEFAULT_FRAME;
         $this->page = [];
         $this->timeout = 0;
@@ -111,12 +132,25 @@ final class DvbSubReader
         $this->shown = null;
         $this->shownCodes = '';
         $this->pending = null;
-
-        $length = strlen($ts);
-        $at = self::sync($ts, 0);
-        if ($at === null) {
-            return 'it is not an MPEG transport stream';
+        $this->walk($ts, $at);
+        if ($this->pending !== null) {
+            $this->draw($this->pending);
         }
+        if ($this->shown !== null) {
+            $this->cues[] = $this->shown->endingAt($this->shown->startMs + $this->shownFor);
+            $this->shown = null;
+        }
+
+        return $this->cues;
+    }
+
+    /**
+     * Reads every packet of the stream from its first one at `$at`, and hands each PES packet of the
+     * subtitle to {@see displaySets()}.
+     */
+    private function walk(string $ts, int $at): void
+    {
+        $length = strlen($ts);
         $pmtPid = null;
         $subtitlePid = null;
         /** @var array{0: int, 1: int}|null $pages the composition page and the shared page */
@@ -193,15 +227,6 @@ final class DvbSubReader
         if ($pes !== null) {
             $this->displaySets($pes, $pesTime, $pages);
         }
-        if ($this->pending !== null) {
-            $this->draw($this->pending);
-        }
-        if ($this->shown !== null) {
-            $this->cues[] = $this->shown->endingAt($this->shown->startMs + $this->shownFor);
-            $this->shown = null;
-        }
-
-        return $this->cues;
     }
 
     /**
@@ -308,6 +333,12 @@ final class DvbSubReader
                 $pages = [$page, $page];
             }
             if ($pages !== null && $page !== $pages[0] && $page !== $pages[1]) {
+                continue;
+            }
+            if ($this->collectingTables) {
+                if ($type === self::COLOR_TABLE) {
+                    $this->colorTable($body);
+                }
                 continue;
             }
             match ($type) {
@@ -435,7 +466,12 @@ final class DvbSubReader
             }
             $color = self::gray($y, $cr, $cb, $y === 0 ? 0 : 255 - $t);
             foreach ([2 => 0x80, 4 => 0x40, 8 => 0x20] as $depth => $bit) {
-                if (($flags & $bit) !== 0 && $entry < (1 << $depth)) {
+                if (($flags & $bit) === 0 || $entry >= (1 << $depth)) {
+                    continue;
+                }
+                if ($this->collectingTables) {
+                    $this->firstTables[$id][$depth][$entry] ??= $color;
+                } else {
                     $this->tables[$id][$depth][$entry] = $color;
                 }
             }
@@ -505,7 +541,8 @@ final class DvbSubReader
             if ($region === null || $x + $region['width'] > $this->frame[0] || $y + $region['height'] > $this->frame[1]) {
                 continue;
             }
-            $palette = ($this->tables[$region['table']][$region['depth']] ?? []) + self::defaultTable($region['depth']);
+            $palette = ($this->tables[$region['table']][$region['depth']] ?? $this->firstTables[$region['table']][$region['depth']] ?? [])
+                + self::defaultTable($region['depth']);
             [$all, $grayMap, $opaqueMap] = PictureCanvas::maps($palette);
             $parts[] = [$x, $y, $region['width'], $region['height'], strtr($region['pixels'], $all, $grayMap), strtr($region['pixels'], $all, $opaqueMap)];
             $codes .= pack('NNNN', $x, $y, $region['width'], $region['height']) . md5($region['pixels'], true);
