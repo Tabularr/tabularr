@@ -91,8 +91,11 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
         self::assertSame(348, (new V348TemplateCopiesFollowTheirTemplate())->targetVersion());
     }
 
-    /** A copy added from Templates at v347 keeps its source and gains a record of itself. */
-    public function testAnUnchangedCopyGetsARecordOfItself(): void
+    /**
+     * A copy added from Templates at v347, whose template this version ships as it was, keeps its source
+     * and gains a record that holds the fingerprint of the template file, so the follow leaves it as it is.
+     */
+    public function testACopyAtThisVersionsFormRecordsTheTemplateFile(): void
     {
         $now = self::fixture(self::AT_V347)['column/audio-review'];
         $this->import('column', $now['name'], $now['config'], $now['description']);
@@ -111,7 +114,29 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
         self::assertSame('Audio Review', $record->templateName);
         $fingerprint = TemplateRecord::fingerprintOf(Cast::toList(json_decode($row['config_json'], true)), $row['description'], $row['name']);
         self::assertSame($fingerprint, $record->savedFingerprint, 'The record holds the copy as it is, as the live code fingerprints it.');
-        self::assertSame($fingerprint, $record->templateFingerprint);
+        self::assertSame(TemplateRecord::fingerprintOf($now['config'], $now['description'], $now['name']), $record->templateFingerprint, 'The record holds the template file as the follow fingerprints it.');
+    }
+
+    /** Every copy of a template at the form this version ships records that template's file. */
+    public function testEveryCopyAtThisVersionsFormRecordsItsTemplateFile(): void
+    {
+        $now = self::fixture(self::AT_V347);
+        foreach ($now as $id => $form) {
+            $this->import(explode('/', $id)[0], $form['name'], $form['config'], $form['description']);
+        }
+
+        $this->apply(new V348TemplateCopiesFollowTheirTemplate());
+
+        $wrong = [];
+        foreach ($this->rows() as $row) {
+            $record = PresetSource::stored($row['source_json'])?->templateRecord;
+            $form = $now[$row['kind'] . '/' . ($record->template ?? '')] ?? null;
+            if ($form === null || $record?->templateFingerprint !== TemplateRecord::fingerprintOf($form['config'], $form['description'], $form['name'])) {
+                $wrong[] = $row['kind'] . ' ' . $row['name'];
+            }
+        }
+        self::assertSame([], $wrong);
+        self::assertCount(count($now), $this->rows());
     }
 
     /** A copy saved before sources were kept gets the source of the template it holds. */
@@ -150,9 +175,15 @@ final class V348TemplateCopiesFollowTheirTemplateTest extends TestCase
             $this->apply($step);
         }
 
+        $now = self::fixture(self::AT_V347);
         $unnoted = [];
         foreach ($this->rows() as $row) {
-            if (PresetSource::stored($row['source_json'])?->templateRecord === null) {
+            $record = PresetSource::stored($row['source_json'])?->templateRecord;
+            $form = $now[$row['kind'] . '/' . ($record->template ?? '')] ?? null;
+            $file = $form === null ? '' : TemplateRecord::fingerprintOf($form['config'], $form['description'], $form['name']);
+            // A copy at an older form records itself, so the follow gives it the present form, and one at
+            // the present form records the template file, so the follow leaves it as it is.
+            if ($record === null || !in_array($record->templateFingerprint, [$record->savedFingerprint, $file], true)) {
                 $unnoted[] = $row['kind'] . ' ' . $row['name'];
             }
         }

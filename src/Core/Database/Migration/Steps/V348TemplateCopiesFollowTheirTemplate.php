@@ -35,8 +35,10 @@ use App\Core\Utils\RowCast;
  * still holds what it was saved with and a name its template had, and is dropped otherwise, because a
  * person who renamed a copy made it their own.
  *
- * The record's two fingerprints are both that of the copy as it is, so a copy that already holds its
- * template's present form stays as it is, and every other one takes the present form at the next start.
+ * The record's saved fingerprint is that of the copy as it is. Its template fingerprint is that of the
+ * template file as this version ships it when the copy holds the form that file saves as, which
+ * {@see PRESENT} lists, so the copy stays as it is until a later version changes the file, and is that
+ * of the copy as it is otherwise, so the copy takes its template's present form at the next start.
  * The fingerprint and the forms are written here as this version computes them, so a later change of the
  * live code leaves this step as it is.
  */
@@ -1379,6 +1381,286 @@ final class V348TemplateCopiesFollowTheirTemplate implements MigrationStep
         ],
     ];
 
+
+    /**
+     * By template, as its kind and its ID: the fingerprint of the copy that saving the template as this
+     * version ships it makes, as {@see fingerprint()} computes it of the saved config, description, and
+     * name, and the fingerprint of the template file itself, as
+     * {@see \App\MediaTable\Presets\TemplateRecord::fingerprintOf()} computes it of the file's config,
+     * description, and name.
+     *
+     * A save fills in what the file leaves out, such as each filter rule's ID and switch, so the two differ
+     * for most templates. A copy that holds this version's form records the second, which
+     * {@see \App\Web\Services\TemplateCopyFollow} compares with the file, so it stays as it is until a
+     * later version changes the file.
+     *
+     * @var array<string, array{saved: string, template: string}>
+     */
+    private const array PRESENT = [
+        'column/audio-review' => ['saved' => '5be0e555a3ca1988f2f7cb939dee68b9166827bc8944667f0f5598a980afb0f4', 'template' => '5be0e555a3ca1988f2f7cb939dee68b9166827bc8944667f0f5598a980afb0f4'],
+        'column/audio-tracks' => ['saved' => '3d0f44e8375b65cd16adb8de30f3450194c3a12ea047bf96aa1ac7505348b1f2', 'template' => '3d0f44e8375b65cd16adb8de30f3450194c3a12ea047bf96aa1ac7505348b1f2'],
+        'column/custom-formats-and-score' => ['saved' => '949fa4860da32b7810df3a08c08276e6e2f73aa668995b6ae6b82edccc90520b', 'template' => '949fa4860da32b7810df3a08c08276e6e2f73aa668995b6ae6b82edccc90520b'],
+        'column/default-and-forced-tracks' => ['saved' => '943b4d73cf789c4a8cc62305e79a4241320032164de20f15f023d16fbbb7f150', 'template' => '943b4d73cf789c4a8cc62305e79a4241320032164de20f15f023d16fbbb7f150'],
+        'column/emby-details' => ['saved' => '24c0d9c271cb34d3d1c2d7e19da86efc2f273ceb3d14f2e21590b58182d6d8ea', 'template' => '24c0d9c271cb34d3d1c2d7e19da86efc2f273ceb3d14f2e21590b58182d6d8ea'],
+        'column/encoding-details' => ['saved' => '18685b95192b0ec6b2c7967cf54f1e5f9b55c56c49387a534b1f62a903233b58', 'template' => '18685b95192b0ec6b2c7967cf54f1e5f9b55c56c49387a534b1f62a903233b58'],
+        'column/episode-anomalies' => ['saved' => 'a520e59b36e2162bba98bbfd435152f9a3403b49711dd806be5f6e4f410d349b', 'template' => 'a520e59b36e2162bba98bbfd435152f9a3403b49711dd806be5f6e4f410d349b'],
+        'column/external-ids' => ['saved' => '55235ba8f3d0c7390e300eb7762ad1d39dc91353b405b8a065d0f0a72c9c171c', 'template' => '55235ba8f3d0c7390e300eb7762ad1d39dc91353b405b8a065d0f0a72c9c171c'],
+        'column/file-basics' => ['saved' => '2a3850e8da07c67eeced085be201a8fbf2a4dcafc4075cc463781d7e3509c135', 'template' => '2a3850e8da07c67eeced085be201a8fbf2a4dcafc4075cc463781d7e3509c135'],
+        'column/file-timestamps' => ['saved' => 'b6ccbf586661fceedc723a8b7edae7e5310e9f52671d02a0ff1cc5e89b6d50b5', 'template' => 'b6ccbf586661fceedc723a8b7edae7e5310e9f52671d02a0ff1cc5e89b6d50b5'],
+        'column/folder-review' => ['saved' => '802b60dae5cd1bd2d5d937b3fc69383731a15bfd1c1f635932a167ffa803d6c8', 'template' => '802b60dae5cd1bd2d5d937b3fc69383731a15bfd1c1f635932a167ffa803d6c8'],
+        'column/hdr-and-color' => ['saved' => '4780acb162d4ead7f0a6fcae1932c31062b8f85796748d9aaf2a8628e5b6f34c', 'template' => '4780acb162d4ead7f0a6fcae1932c31062b8f85796748d9aaf2a8628e5b6f34c'],
+        'column/jellyfin-details' => ['saved' => 'd91e785416903420069450bbbf900d32e8dcb40710f7de705f002511a3550e62', 'template' => 'd91e785416903420069450bbbf900d32e8dcb40710f7de705f002511a3550e62'],
+        'column/languages-overview' => ['saved' => 'ba02b1a900353da97e6d12987820a727d102520862927017812ce22dfba2a43d', 'template' => 'ba02b1a900353da97e6d12987820a727d102520862927017812ce22dfba2a43d'],
+        'column/library-links' => ['saved' => '5c757cc8aa3a403f7301a722b008dce7d4374d4bf2e067e4b2f7fe05d110ded2', 'template' => '5c757cc8aa3a403f7301a722b008dce7d4374d4bf2e067e4b2f7fe05d110ded2'],
+        'column/media-tracks' => ['saved' => 'e658f1cd78ef6b584184077be4362d1fb2f72ebd12849ae812f10786ad5d591e', 'template' => 'e658f1cd78ef6b584184077be4362d1fb2f72ebd12849ae812f10786ad5d591e'],
+        'column/metadata-compare' => ['saved' => '8960fc9b20de138efaa258e7223294d8e7f80e535a74f3e07a911d9960e11e20', 'template' => '8960fc9b20de138efaa258e7223294d8e7f80e535a74f3e07a911d9960e11e20'],
+        'column/movie-browser' => ['saved' => 'b4279c6b26e48d221ee0e36f9a4b903bc583be66c9a01bb945127facd7cf411c', 'template' => 'b4279c6b26e48d221ee0e36f9a4b903bc583be66c9a01bb945127facd7cf411c'],
+        'column/music-browser' => ['saved' => '25beaa1ab27e245bc4dfdbde11fa9cc4bffd25125247dd09490a231f8fcffde2', 'template' => '25beaa1ab27e245bc4dfdbde11fa9cc4bffd25125247dd09490a231f8fcffde2'],
+        'column/people-and-ratings' => ['saved' => 'a550b74babb922612bfe55220dc795f27ea95fe1542875268dacb646af9728eb', 'template' => 'a550b74babb922612bfe55220dc795f27ea95fe1542875268dacb646af9728eb'],
+        'column/playback-summary' => ['saved' => 'b551ed0906c93312f6a8713b8ca80c439a7989e14905088a0fab14a50cdf2203', 'template' => 'b551ed0906c93312f6a8713b8ca80c439a7989e14905088a0fab14a50cdf2203'],
+        'column/plex-collections-and-labels' => ['saved' => 'f7aa6ebb6f9dcb1e4ed15405623fc1b4d70e1ea03fbe3de38adff1577fe5a11a', 'template' => 'f7aa6ebb6f9dcb1e4ed15405623fc1b4d70e1ea03fbe3de38adff1577fe5a11a'],
+        'column/plex-details' => ['saved' => '1be8203d4deb731af6a93cba48993c089c811c26174ae9327b47867d9adc171d', 'template' => '1be8203d4deb731af6a93cba48993c089c811c26174ae9327b47867d9adc171d'],
+        'column/plex-metadata-provider' => ['saved' => '7759a1aa846f17dcdf675ff9702d0c597f2249d10d7445d1d2164d0978c19875', 'template' => '7759a1aa846f17dcdf675ff9702d0c597f2249d10d7445d1d2164d0978c19875'],
+        'column/quality-review' => ['saved' => 'c6397f212796e88598cbe88d52e27695d6c9eaa6bffd1461f20fc15a43b2a1a0', 'template' => 'c6397f212796e88598cbe88d52e27695d6c9eaa6bffd1461f20fc15a43b2a1a0'],
+        'column/release-dates-compare' => ['saved' => '95f7a3103e0cc8bb90f164202cc32652fd09c53efac29a26d883aa4139cfc5c4', 'template' => '95f7a3103e0cc8bb90f164202cc32652fd09c53efac29a26d883aa4139cfc5c4'],
+        'column/release-details' => ['saved' => '49a592011db4c8b1fe6d84eeb8782be023ed087b1a8d5ac82caf5a5cfcb6d4b6', 'template' => '49a592011db4c8b1fe6d84eeb8782be023ed087b1a8d5ac82caf5a5cfcb6d4b6'],
+        'column/season-consistency' => ['saved' => '28ad5a207fa95c2b41ca44449bb000e5346b3fb68ea478f5b736f83664f3ff22', 'template' => '28ad5a207fa95c2b41ca44449bb000e5346b3fb68ea478f5b736f83664f3ff22'],
+        'column/series-completion' => ['saved' => '7dd983a52c39d88b955abb7c0ab001c925f6ad844b960fe4b9dd07082cc48ca2', 'template' => '7dd983a52c39d88b955abb7c0ab001c925f6ad844b960fe4b9dd07082cc48ca2'],
+        'column/storage-review' => ['saved' => '4a1d5f12ce9f930d0607f2c50201ba89e5210486245fae82b423f9e93866c48a', 'template' => '4a1d5f12ce9f930d0607f2c50201ba89e5210486245fae82b423f9e93866c48a'],
+        'column/subtitle-review' => ['saved' => '8488f4522de5051ee303290d4a2f3dc6f981f993d9d13c6e552757c1151be8bf', 'template' => '8488f4522de5051ee303290d4a2f3dc6f981f993d9d13c6e552757c1151be8bf'],
+        'column/subtitle-tracks' => ['saved' => '10c3aaf2b641f54a0444439b0f2699b4e82efd63921b9c2955a68c6c6c706e63', 'template' => '10c3aaf2b641f54a0444439b0f2699b4e82efd63921b9c2955a68c6c6c706e63'],
+        'column/track-inventory' => ['saved' => '5e8511a4ed06062045f474af091a61a26fbc9e8484e9095187266ee73ebf8869', 'template' => '5e8511a4ed06062045f474af091a61a26fbc9e8484e9095187266ee73ebf8869'],
+        'column/track-titles' => ['saved' => '364cfa860dfb44ec79d5a0ac9b9157521a77fe2951f05497b6d6443c0b939280', 'template' => '364cfa860dfb44ec79d5a0ac9b9157521a77fe2951f05497b6d6443c0b939280'],
+        'column/tv-episode-browser' => ['saved' => '395b98f1b335d27bbbc869f676ed1133ba4dda59b5adc7a9140af5c3be804a48', 'template' => '395b98f1b335d27bbbc869f676ed1133ba4dda59b5adc7a9140af5c3be804a48'],
+        'column/video-tracks' => ['saved' => '9022d6ca4cdfdf790cf88e3250f4eaa709d08ae57fb4d0cde951cb4de68fb5d0', 'template' => '9022d6ca4cdfdf790cf88e3250f4eaa709d08ae57fb4d0cde951cb4de68fb5d0'],
+        'filter/10-bit-video' => ['saved' => 'fa093beb038ab65e9010fade7067a6203f316b9c2fe0090ee59d230f19b3c0c2', 'template' => 'b94de055d04223b2e0e285f9c4f1353787cc4f34160fef1b33ffb28d8baa6fd2'],
+        'filter/1080p-video' => ['saved' => '030f38ae21286e60b9d7245f428a8502f90ba8cc717331fbde9ad86d4dcdf6e9', 'template' => '170803e40e02eb6a737fc30966ba3abee50d4ded67bbb551f4e79e0def9957a1'],
+        'filter/12-bit-video' => ['saved' => '1b2965f898c5d654aeb53ed23584c301a6ad65d5f2725ee23fee1ca94d958e93', 'template' => '772bd64d808987233cae2f7de88f5b96173a9ab30cf314b6c5c74d947b29fcff'],
+        'filter/3d-releases' => ['saved' => 'e06ba5462ec30e1194442a10cc5b75609a67b8c7fa45505b5b0fc5ed2cc1de1f', 'template' => '89b7ad1ab7255c58020b2912dcca26da0745718caca9cf32b5dfb6ce90bef7db'],
+        'filter/4k-episodes' => ['saved' => '315234b6345e3cee18d3d905fdd49d0ac960ef07aa7158bfc672f70451d01726', 'template' => '36acc020c991b2ba2a69d85ead8b712d4ab53261e874c848929eae1596c2412e'],
+        'filter/4k-films' => ['saved' => '58fd429f7e499d6bed773c20ff858bc75ba5a08848b3bfb74399c41281a9d5aa', 'template' => '2e1fa410ff399b43a388014ffcc8ff118e3b1cc216a48e227c6c683e7e630c01'],
+        'filter/4k-movies' => ['saved' => '8ce6d685053a1bb14555ad98c2836517aff54d43718ecb4d13d13e20400534da', 'template' => '241c5dd0ecae9c81812006e045180875249a747675642cfc978642d142ba5746'],
+        'filter/4k-without-hevc-or-av1' => ['saved' => '8394ed383e6a3384a03169ce75079042d18b664a3c810604fe53e487bc85f186', 'template' => '1c8d2c09b0e24d50d328db65ded46e0ed97cb183da40d2c838037675348ab848'],
+        'filter/720p-video' => ['saved' => 'e5e6295b81b357bcf30250574baf40a09b6ec2a72842549e8fbd84f717f91368', 'template' => 'e21fa6a3862bdde3c8d69e4486d5b1861e8db792d9dbc3603aa60fec1eaa4819'],
+        'filter/8-bit-4k' => ['saved' => '799a72848e44f93ce2e4804a7ab4dc0f590e39fb25b6246f39354cafb41cd2ab', 'template' => 'a60561f87bfbeb99c3913610998f0cae68b543ebc0bd74405faac2a7fe023747'],
+        'filter/aac-sbr-audio' => ['saved' => '7f74b2ab0785760ef2d73a3fc0278c988322025be3cfc0a154507c84ebd4a07c', 'template' => 'c4a8c218aadde16dbc8629ca7f55e7c0e1e9545c5fb12fd89f988e62f1e6cb00'],
+        'filter/aac-video' => ['saved' => 'cbaa027edcebb1949b649b411606d41b40ae15f36b0e3afdaab3bfbdab408001', 'template' => '7af96f35f138b02b3cb0766162fa687e5ccb92e4a596a6d1f70dc295a73bc18a'],
+        'filter/added-this-month' => ['saved' => '3d87c9fbee168d87cbaeecb394351cfff53d57ccd3987636dc66800bcbe89816', 'template' => '4fc88b78fe65fa78d70a43a55298892a9048eaed2072bf2bb2ecb630cee6658a'],
+        'filter/albums' => ['saved' => 'e3bea0d4e6b730d8a797b515236fd3aed3f3a93d2bfb7e124f3c2063756d3189', 'template' => 'a0cb39b711cedbef6a6e776a9980c113a993ebf50d186a41cfe3c1ea78079ecd'],
+        'filter/albums-not-in-lidarr' => ['saved' => '81d941bd1ec09642567e37c7dbec415bd97938fd47386fd9db63e234f190d316', 'template' => 'c7cda339329bc19c62d8cde59d9e311ad19c105a41b4920fec242e55ed114d9c'],
+        'filter/anime-genre' => ['saved' => 'a6fa523a5fff3bbcf5d9a6874736fa7d2262979daf2e5198208ad5222387358a', 'template' => '0059fa8dc8c64d26d57525fa6556d83d33afcfec1f0a7924618ca1f33f86701a'],
+        'filter/ass-subtitles' => ['saved' => '3de1fe3264519a8e01988990daee5cd012bcbd3140aa50201ab61a8052216766', 'template' => 'ca605dc427c02dcbeddf6244cd20f1e419c0f23904456eaf8f96f6ef12543152'],
+        'filter/atmos-audio' => ['saved' => 'f59f49b6ed30bb4910cb76391fb9251957da88fc09fd5160c895d91b359ea4d3', 'template' => 'd38386fe9714963f604a982658f9d5d47e6d5a48dbbc6b8924875ce8faac146c'],
+        'filter/attached-images' => ['saved' => 'c5bdd10280cc8ea73c1d2993e1cefefbce4f032e15462ab416c74eb22e5ac9f6', 'template' => '2b3c5b71dd8c194ba667e0bc77585b14505aba15108088b6969733ac49cba1bc'],
+        'filter/audio-files' => ['saved' => '4e90b7ec6633d30d8722183ad80bb102b24913864df5ac6ea48f3c3825a1abce', 'template' => '4eb6d5334e9ff16d24e6e258a70ce465fc2061d562f1b45e5b825a3574bc51fc'],
+        'filter/av1-video' => ['saved' => 'ff16b4dd32bafc9f86421026dff25033e195c8fcf7ca807d63504f3725444bc8', 'template' => '4c1e99f3dfa30c9a3a9e4c25d6826abe266bb4bdd4343496b8f05af9e16fe998'],
+        'filter/avc-video' => ['saved' => '9894460c370fb6f8ec4a8e48edf4731d9a1d46bc58a2b95800e00b3e46893a87', 'template' => '031737a1e48d100ba21696ce66379c05e86d49e4a419246077718ffa737311a1'],
+        'filter/below-title-average-size' => ['saved' => 'bc2b646f2c31055707c7cc34efcec15b938f06b908f75cf047e8947aa84529b6', 'template' => '15a53520e9d0f790d70c56d56d44060975440905442461eeeabf5f2e1873992f'],
+        'filter/bluray-releases' => ['saved' => '1b213588ff4a427a9654d6b41a281f8bb80c1f2307c13f8976e4a5a37f7ec5ee', 'template' => 'e07515729fd55205735a8422fcb561937382e2c046c50cfdf058e65accac57a5'],
+        'filter/bt2020-video' => ['saved' => 'a5337e8046ea8f6125b0d05572cc2a03c8806a4cea1005850fc65ef38de9e046', 'template' => 'fb801722779f5cd136923a475c7e33ccc3cfb1a5a501629ccf3688ca401353f0'],
+        'filter/cabac-at-level-4-1' => ['saved' => '630acf2989692a1c5f1d4f370baa3d7c2d5bf82cc5193515f3f53fff0866a17b', 'template' => '680de86c8ecaedb39d94391359c77a113eb939f4fced92918e407aac3c8da2f6'],
+        'filter/changed-this-week' => ['saved' => 'a5a1126b8304065529e1fef2875327e104486415533edd46de79167ec0d9a7bc', 'template' => 'a94879b28c2abc942728ccdd780adf7f6fb90fcce8cd310658ec028ba3708f50'],
+        'filter/classic-films' => ['saved' => '08a599354bc2be9aa0d2e5c08061dffad3b5106797294f7b1e27b2e4cce08edd', 'template' => '42b8b651761d03bda1233f7f35048788a12162db7ff97c4edb1d5e77c362927e'],
+        'filter/commentary-tracks' => ['saved' => 'd88cda410dc9da81b3929ff3ebcbc235efa00d6d67c04972b711b02fc630697c', 'template' => '513f031e020fd0d52152f703fa96f9470c005b1f4d72b5da9902f56f8a553bd0'],
+        'filter/companion-files' => ['saved' => '148f5c3acc5f65c6fe2749afbc179b2a7d878ebb96918599c66ab49843d4fd47', 'template' => 'fc17add99a90bb50c713a2fc40eaf7acef808652238ee828a92d11d9ae9e365b'],
+        'filter/continuing-series' => ['saved' => '69531f40a44156ae0106f0373d0a18510845720dae791e75a5e860c6fb1ddc60', 'template' => '9d0ee8a5dfd88be6dd9299ad51ba5853c27d468500adcc20174c525466d7fcaf'],
+        'filter/cutoff-not-met' => ['saved' => '1aca9d90b8955af59f29d98d7ce97b317e5f450954dcc666b98a327e12d4529f', 'template' => '3697aebda79dc4fb0f2504a3f95ba93492089dcc27d315e403cdc3039045970c'],
+        'filter/default-english-audio' => ['saved' => 'd2f3e047436a5c66abc32077fb636617a19f57a32b63ff620ef75e07a5ef80ec', 'template' => '92d738d7365a74642ee3a6631e0836deb43f4db1fd5cba05c5094a16205768d3'],
+        'filter/directors-cut' => ['saved' => 'bc7d79d47aa2526bec963bdfa30d14da164acde85e877e64bf29c0eec08e283f', 'template' => 'a0370d1b212442f2ac124cbdb5f710cf665659035d79dc3693109abeca8b6e74'],
+        'filter/disc-menus' => ['saved' => 'c1e401b1dbb76dea5e7f118abe26ed526ac51e9d571d9004e82da857babf1487', 'template' => '6f79feca01c455a07068c5cf91f77810b0ef4e65a8b06d1a29653e9bdce1bdb9'],
+        'filter/dolby-vision' => ['saved' => '08b9025a31eaa891cad8a3a181ee3f88a142110e1e5fdff64c7717e3b1e74595', 'template' => 'bfad24236c3bf8947b935cadc27a734dbee37cdeb2672979dda4e27ea38d4780'],
+        'filter/dts-hd-audio' => ['saved' => '9b9405bb586be4dbbc316ab11bcd86b91d12ca04bac484666479640eb44c767a', 'template' => '548a6753e68ce6cbf27cedf2a6fb6e4763d4b1b164e01bcbf99289007f61b990'],
+        'filter/dts-x-audio' => ['saved' => '1aff8ee57731030ede62d9c56b0e88a9eaea87a4f5d491dd4c7334952ac47a48', 'template' => '93267f2d7877d38e8317bdc009254f1fca6e3d262fb2bccf1ed4b2776a3971d7'],
+        'filter/duplicate-files' => ['saved' => 'a475b846161e65c071d8aafa02928ebca81b1b2a92898851b8c62baa28262581', 'template' => '495b3b00d38ecdf2697e67a67589ab214dabf55f1b9b24e1fe6fc050e7c604c1'],
+        'filter/dvd-releases' => ['saved' => 'bec1a72d3376c1c1c9fab34a56d0c7379524d31110841a4054a6973c0e0648ac', 'template' => 'e36111712183c280a3fde4f3b8b332a98fb294617f222d3edc39a5c863a597fb'],
+        'filter/edition-tag' => ['saved' => 'b3c6e4f474eec9641869c593f66e4e6da0cc75256c8c02629f48e2e61cea439c', 'template' => '7cab1685d5aa76fd2e6a76a0bc42588f7b224dffc6f778d1019550814591a1da'],
+        'filter/ended-and-incomplete-series' => ['saved' => '2b0e24558275c2ca673e9a032927613d750515d53a7655d0ca176765d1c0a079', 'template' => 'cf9b6b93ca8b2324349d5ec20df884bee9c958c12f654ecf3a9de8a0367376a0'],
+        'filter/english-audio-no-subs' => ['saved' => '616f41acc34ad75de6916201797e2476362019f3e84748647c727746194e33ab', 'template' => '012f72824614a1579306e125b6f934f019a90a45d91ce114c6c1d81adead5442'],
+        'filter/explicit-tracks' => ['saved' => '6d2b8f58950735632c3ac4c4934a3126117ae4519bc7e384bbfd8e337d9ed830', 'template' => '2a7bf3baf6de6bda12171a5f616dcd0c5f4120aa5953de712cddf657a91f58ef'],
+        'filter/extras-and-featurettes' => ['saved' => 'dad598d7a431754f99e63e2e10fea8f8b4a54a8cfe8179a0f9f2b85946d5be7a', 'template' => '90cbbe07b6a00d93bb7c0b66e9d3dc7e4ee72458d94842c259418d2c66fb7f39'],
+        'filter/family-ratings' => ['saved' => '312d787e8a8372991e8268cae45179634fffce51384093392ce1cb0ed8d469bd', 'template' => '32e750acce18eb7367ddc369732840a002699deb3aeae9fda0fc752173256e98'],
+        'filter/file-extension-mismatch' => ['saved' => '91dea80ff4c419b4ccb00735d7410ac7b56e47b411cf6348b14e8447a703d5df', 'template' => '40c52fee8c59d9eb869e0229d3243011963d4089a1b30ee272fe2d4ba033e10b'],
+        'filter/file-size-mismatch' => ['saved' => '93c627408ce00aa72f03fa13cd6a02ad4d4e33f90fad907661cd359c2cf06a4c', 'template' => '7501de72156d568f875270d121fdcbde0d3161b6dd86020b8582cfe5eb9ec03a'],
+        'filter/forced-subtitles' => ['saved' => '6b72b64e8e7c98777e59475ac5dc935868a8df0cf1b230b748d4dc47dc62ff4d', 'template' => 'dc1ce3d3c95635ad73005d4988bf2a737e050853e4446605769ebf943e35a156'],
+        'filter/foreign-language-films' => ['saved' => '2e492c9fbbf737c85fc947dfc501d65116a9c12dfc83484bda9679a8a75ba84d', 'template' => 'ec7f80fc9b488284b013313386468e3b25178e9c4d573847094c89d4cce45f98'],
+        'filter/has-plex-labels' => ['saved' => '2bf5010ffde591371a16409161bc680756da947a980455bdd6d2784bd7e2f18c', 'template' => '9bde88bf7d7b097cb22009966bffb7da79c95fc0687a506d96da3ec2ada95def'],
+        'filter/hdr-metadata' => ['saved' => '2e494d69f1290804593ceb29a73bdd7efc634e9ce948c3542274f7e5d8ec4afa', 'template' => '7a9e8246125ff7b45bdff65f6890fe5528a52fdc141c62372d6b22de9f863049'],
+        'filter/hdr10-metadata' => ['saved' => '50bb44795bab29c477ce27fdecc2e8e8d24c0a5fb6dc9f10fd390a650b2eac9d', 'template' => '3bd99fc7d76198438c17205bc8edcaf6e5b4edbd91f6c347d5a8ece2a2edb2e4'],
+        'filter/hdr10-plus' => ['saved' => 'ea82b13abba7d00897ea02dba6e030c76915b807abb84182d39eb139a0ad6014', 'template' => '0d5f1ec3d82688fe03c51d62cc72e33b4b931eeeed247f0ff17a9012dd3a247a'],
+        'filter/hdtv-releases' => ['saved' => '1fe456caaeb1754e87736bb92d21b16c0a2cf89313e35a986baa39ef30b02531', 'template' => '5391996ad575d8fb3e28fa8558164bbd6acedbc545a51dc0ee94ea57c9bc9065'],
+        'filter/hevc-video' => ['saved' => '38a38025babc2f041ef2c1393eca8bf27d4112d8361af6a0e555439b94fd5a68', 'template' => 'bd3b76bca0ea5081f2ec765ebe065a074a4b9358fb2f938ec64459db107fbd7d'],
+        'filter/high-bitrate' => ['saved' => '9d94956c2acda4e69d6de08121967b1693932816d311588926b7d7295ebbea5d', 'template' => '043b469b5bac3528786f3ce4ce37ad6b1c365c435661b515779b2076d29bab81'],
+        'filter/high-bitrate-outliers' => ['saved' => '61fcea934f007edb73457f1e169fdfc9f1ebe9a7c1e43e8d4d40f05c4d58510b', 'template' => '1b749e2f60cb9843c3800705262c796d246b39dc27db305542af50cc26328e97'],
+        'filter/high-container-overhead' => ['saved' => '005885e2d3fd4c5ac3c810e808e192299d7a925628cbb2e0e2c6ac5ac7ffce58', 'template' => 'a1def4d5eaa4d6a523126b2870837d1f396924dad207cde10f344a34421d56bd'],
+        'filter/high-frame-rate' => ['saved' => '6beef341897e0261cab039a0fd2a233ba549d6e728b6d3f0f151ce633d44cb26', 'template' => '89183a85dc192867b56498ccd9aff3f6a1b94ee3f4de636064979fa1d47d7a6e'],
+        'filter/huge-files' => ['saved' => 'a396b0c8bfeb5867966e1e8d5997d3b9efe1882dd376464cbb301d821256e7e7', 'template' => 'e4d67f94a01c340408ec04a7ef6eb7c03758778c611768de91b33cec2a58914c'],
+        'filter/image-files' => ['saved' => 'df55f3e20542410b384c1481544669c6add40fa34b983ddd1785205a9330e6fe', 'template' => 'd98614893720bb520dba45431b703d56bceacb7c311b148b04d520da2ef4c5f2'],
+        'filter/image-subtitles' => ['saved' => 'c5099f57fd4ca4c4e84222e51e95ecc0eb881c8d24406ba24ba8ae44919ed866', 'template' => 'bade35cc260914e6c24a7dfb2b867eaec054b50f67dda30ce04182214715fff2'],
+        'filter/image-subtitles-only' => ['saved' => '6dfc1558ba5e9111275aa554dca56b8571cd78543674e625457f4674ca9457ad', 'template' => 'cc5d62bdc30f91625aac970565898ab1c6e5a15785fd92deea3f2195591eb770'],
+        'filter/imax-edition' => ['saved' => '90445eb1a9b59633ede6d92b5bfd2fd1f2b6f08456795e7bf49a248e1ea6659f', 'template' => 'c641e486ed2adf8d3d000cbf2df0532707db1c4c339e824abd8dc84ad501cbb5'],
+        'filter/in-a-plex-collection' => ['saved' => '216f94a7b3422342eabc3836cfe08f333d996536f7a33e2974275463d66a937f', 'template' => '59bae9b2b0581dad13dc1264d8febbf17c24505fe279a91b9e2d525f55c96846'],
+        'filter/incomplete-seasons' => ['saved' => '949b01045c9583f9b4118b548058d28155786a193ed387d5a67914a5caf39d06', 'template' => '4afd792cae9224ddbdf67b303bd8798edd83243385598bf7830d21ea53bfc73b'],
+        'filter/incomplete-series' => ['saved' => 'ae5d8b8574c767969fbcfe01e7deeb267022c74a60037f6e5347c3a716b1afeb', 'template' => '35cd31a72a498d6c5ef7b9e9e2c1507c99b918e95f5e4231ddd2015675ad0f64'],
+        'filter/interlaced-video' => ['saved' => '7d65c1fd348bab6626b1ca7b0be2fa665f2097b23ea4b94a96a98e299eea574f', 'template' => '5e62d6d17dacbdb95b16d5360ba640c5053df343df85b2d90dbf58c64baba5a0'],
+        'filter/large-audio-tracks' => ['saved' => '1fef4a20491b46148f1cf35d8fe59f70665351f95ef583a03391731d4930e7d0', 'template' => '183567c8c48ffc873925782910f052c32861862293052b488eab5a5535db093d'],
+        'filter/long-films' => ['saved' => '0fba387f02cabc05e68e4fa248f433a2e45a3eba2876fddf5ddda4e3d79415a1', 'template' => 'cf623d2848d378d2694cf21a7d30613d4b2e64e991fa4bc38b9f13e0b739970e'],
+        'filter/longer-than-title' => ['saved' => '16281772c181fa1b06ccf02358aef1ab04ec59f1da0fce3b60af6fb2523ab18c', 'template' => '794a13e538661950eb53e14ef8be957fff577b4aface156206074202aa37f97e'],
+        'filter/loose-titles' => ['saved' => '1074314f1c708c0a7ef1ffd133de093632c909741940cc704637090ace2b61ba', 'template' => 'd43547a0b12768494cdb4a72cd23fb022bf90272fce39160e41baff0784b59de'],
+        'filter/lossless-audio' => ['saved' => 'b5af85dfd4e8a0a4d5c08c6824026c95d40c6f71199c51866852f80d332ef070', 'template' => 'eb9a311689814f8c7b685824cf723b6078fca7e5bf6e0b184e35dc7c82d24d53'],
+        'filter/lossy-audio-on-remux' => ['saved' => '1a1ae45436eb492edc1da7445aa861dac744b64a9e37ab7537976b7ddfcf5220', 'template' => '271500811b048c46ae0c50a258143ec2a45a6a20483f2fe77457f146b8e09748'],
+        'filter/low-bitrate-1080p' => ['saved' => '85691faafa278c9c5357106e8d83fa389affe8f8370490e99748606941693e75', 'template' => 'ab0875e61b1eaab14708ef223146d37b691984610a1223b689988ebf00c07467'],
+        'filter/low-rated' => ['saved' => '4ca56d57848a74d33f02b398cccc6037bd20aaa28165c52e04655f5a56e2782a', 'template' => '8d9d72b2c07221e9f60a733b32bd9588175733cc91d47e18858134e057f8be1a'],
+        'filter/low-video-bitrate' => ['saved' => '4cdf7a6ec92e27e0e123a4392864bdf844bcf6036529624a6faf13db8bbd4498', 'template' => '309bb5be5457c06fe8555486f3d80b4fcff31d4542657f1974216252f0cb69ab'],
+        'filter/many-audio-tracks' => ['saved' => '8f194fb1452587693358ad01016cf1c38a94904a652fabc647f2ccb12065cad1', 'template' => 'da3382c43155876df42df0dd982b500af116f9a35ea4ee046eaae0105024831e'],
+        'filter/media-server-another-work' => ['saved' => '25faf3645e0d227a754510c7b8dbcf720fde02858f49cf2919e97070d47bac84', 'template' => 'aba514f5b670837631d2a806eaf6870aa29c51873a8caf34effd884b02ad97ca'],
+        'filter/missing-cover-art' => ['saved' => '899c39c5a42e4f188410903018b02b66eba33a2b0ac47ab54dc123d0f4c0b3d0', 'template' => '4a0e2b189950781bbba8522c11b3262e6d9900ff28280ad043c917a152758b7e'],
+        'filter/missing-forced-subtitles' => ['saved' => 'abe5cbac78885b90ee95b24805a3074e31e89223e4f0217c64d51cadb2cd97bd', 'template' => '973606d8e9b0ce1d3415b89241bd524cb445ec6f29730eedc323881480135a78'],
+        'filter/missing-from-plex' => ['saved' => 'd6b1911b19ec7474d5bbf579fb8e15cd58decbcb95494611c7fb49e0a90ba004', 'template' => 'bc0732ca90d5e8aa6aaa5811fd8b6f806304eb437265628d42d09504a7bf0844'],
+        'filter/missing-imdb-id' => ['saved' => '15ad06bc0294c288df3a6b98e31cdf7e9e9640827d4354a367a297308f8ff0ff', 'template' => '7eaa8b3323b74eed84a5e45cf451cc19b081a4150f7391dbcac01a69fc75b151'],
+        'filter/missing-mediainfo' => ['saved' => '8cbdb1714ff08cd1797fc4ac1ff5a188d907534ba810ed0f4d65dc034ab1e080', 'template' => '5ad44ec5261bc9f883225b8f092410215978814ce6dea6fd5f0a98a71635c613'],
+        'filter/missing-musicbrainz-id' => ['saved' => '41e9d005b27e7a85830e045c7f14510184a2679cfe37e09eeafa517c400b4592', 'template' => '6e9f6751bd7cc223c11a6a73dcac89b3c3457c580792dc796efe7e2ae1a3f2e5'],
+        'filter/missing-plex-thumbnails' => ['saved' => 'ceb4180183735a97a71aa9fcfd4cd708c12e86b7adf2236e1bc22983f771e7e9', 'template' => '2c4504c4b32da0fc30de204eb0ebb6fe887ae9e66f61f6ba36fbcb8921a3d326'],
+        'filter/missing-tmdb-id' => ['saved' => 'bbed5d48c536f65e8b1a113d4c24f929f78bab10683bf31cb8c9f1f00623b531', 'template' => '0d662953c7ca2eff4a16d93bbd9c7978b0a12bc0dc74cdc497e0c6d3fe7b640f'],
+        'filter/mixed-season-audio' => ['saved' => '0e4a87c6b35785b3a02e2fbe58ddf3c2b17d806a191694a474ac64e6510d84bc', 'template' => '76f9577352068019f3d0d8341b452efafe295699fba89c072794a9f3072fb469'],
+        'filter/mixed-season-quality' => ['saved' => 'e4bc721af465bbcfff3c5c01b9e2318f4bd06f09a1413c4f1947e13612254609', 'template' => '153c4001dead96ceafc66b96abbdce7da941a9b3bc57367d8a0bded1e220c579'],
+        'filter/mkv-files' => ['saved' => '1f7c62a44a4b651969341bbef19c8a6dd6e702d81106ce38e51bdd73bfdd3e1a', 'template' => '7f20817eae41b6444c01110042ad8d5b5e34ad4c20193db2caf68661ff4d219c'],
+        'filter/modified-after-encoding' => ['saved' => 'f423cc69538641c52b02243c3e46461e4fd978c86686b2d2fcb98010b158c08c', 'template' => '85ad5d9438be3e52ad28dee7938fcb687cac18ea37f9984703d1c2377ffce75e'],
+        'filter/mono-or-stereo-only-on-4k' => ['saved' => 'a64aec19f47f57b6fe47ce34358a656e82c7b755b71e4a8c3b617f935111bbbd', 'template' => '0b0476d23dae1a393d39b2f9a8ffe020ddeac1c2ac3a051efe633d8bcebf5635'],
+        'filter/mono-video' => ['saved' => '3704ef71d33dd74e36b46983de33daa0b63046c5b42860a0f9aa0415726638e6', 'template' => '82e405d40966258e0be0b75efc5f3212d23d5c9edb222fb357b438b236ee378e'],
+        'filter/more-audio-than-subtitles' => ['saved' => '09452d2a6b26cb1b89b37ac095e8cad6371933be6d3ceedcdf52926fb45dc9af', 'template' => '070da6ed3bcf470aeb12e8c6cb1803600d8db646390c34d3fca29a45ac3846a2'],
+        'filter/movies' => ['saved' => '35163747caf494716d8aa2b031b6b16c3dd966a322b1ed2bd7a9959dc02b3ec2', 'template' => '402003733324e59d565d25798699a0fe0c4ce659b31bf2711350323c7f9fb608'],
+        'filter/movies-not-in-radarr' => ['saved' => 'bd2657021c1af35afa32d1d51bfaea70ee027271474c3896296aa08d54989e6b', 'template' => 'ba82be4f1153e473eaf180bd1240a6536532dfcd33647c2b3e79ab75a18d9b34'],
+        'filter/mp4-files' => ['saved' => '4105c3c780700002366eb93dd506da21a1f35ddca208ef0686eebf052df49272', 'template' => 'e4aa32543fe7734bd70d35de8e1c82cb4f881a774d02c616d12a93281074e8b6'],
+        'filter/multiple-audio-languages' => ['saved' => '27542ea580f07ddbe5f0bdb5d2ac2d235973b5663301fdbeda294351f58d2eb7', 'template' => 'a1d8c5168392644b5480eb2c4777c853155dc895026321ef087d7705d2c75058'],
+        'filter/multiple-audio-tracks' => ['saved' => '79d55a8e302c8bf31c7903e736fc0a50fb3968e4a98a5e7cb279f40e4a120e75', 'template' => '037522b0a99200dd5f0cc5b9ce4b1813c13987f702ddb0596c436249ea7503eb'],
+        'filter/multiple-episode-files' => ['saved' => '985478b1f45156d69955d921632de7865cd1f3097e038fda7592586336f036b2', 'template' => '4a67909491c11861a2add3afb9ce2d0e081a990c763d8a45b1c62ed56c0c0f79'],
+        'filter/multiple-subtitle-languages' => ['saved' => 'f655381b7c2959286648010ae212115b39648ff074e801c64e5fde7cffda54ee', 'template' => '23616e1516db41fd9f773da28420929617417daa8699ab983defde73448ab4f2'],
+        'filter/multiple-video-tracks' => ['saved' => '0e743072416a0ba6fb2ddf72a273226cb1928b03b479ca2cca63b727b6f492bf', 'template' => 'eba24f4230148fe2403bc585301975060606a63632325c564da0084f6c2786be'],
+        'filter/no-english-audio' => ['saved' => '0a757b87eb0cbda5208030bc26cb115807112bbd4e99fd03d28623e8e1895cfe', 'template' => '1b5a36b537e6db75bad55815cdfae4c3d8c4eada34bb6ca107a621c470fded79'],
+        'filter/no-english-audio-or-subtitles' => ['saved' => '13021bd46ab5a24cf970c57d85fcdec084ccb67f8532af6012a2d778b243c9f8', 'template' => 'fd448bbc634b2c3b6a24aeec2493105b41b70eb3505a374c252616da4a468e52'],
+        'filter/no-english-subtitles' => ['saved' => 'ddc77053ceb8a2395d2005fa939b0638b7624be60ad8e219ffe0e5e5c35ae7f7', 'template' => 'c0cf359d412a07876527b8cfccd0e2ba47de4b3a78dd89010c7b5ca1018fb441'],
+        'filter/no-subtitles' => ['saved' => '729b472bf5f0a7abc95ee4a69ee08b96fb12b89f6e5b235e093a44c5f9890409', 'template' => 'b35191d15e0252211754a93bcf1f8e246818330b2cb41c24b09f97b2c20ab0ff'],
+        'filter/not-streamable' => ['saved' => 'fed47457dbc32c7d1f662963517e10d064919115b856bbb8d1089c5167758527', 'template' => '80c01293e738fefb797e70b6d083dbfacff56b17af0f94eb0e22d73ef1bf1920'],
+        'filter/older-video-codecs' => ['saved' => '44ca795f635e1b58a04e426b851e1200114b6291ad7fd4f4aa05982650a46f50', 'template' => '0ff14d429334937e5c8a8e18e65228f9cb5ba3e0418e251df5905d432ca65cf8'],
+        'filter/open-gop-encodes' => ['saved' => '24a7d683a8085e2c8b4a7c25486b6a4ab60326614789d8b0529cc89fc7fff99d', 'template' => '6fdaf60e6cb68ad56561a22cb16b5423b54cd1a8f7076e3cdcf51ca294cd0df2'],
+        'filter/oversized-episodes' => ['saved' => '71017f8b9b9a1197c52fbd2208912795f07dd5dadb7ee4a7d435c76424d7bb08', 'template' => 'bb6ed8c4ef9314f69f5a9c4ba3c3a3ea3c03c77ddda4122a95aae048cb383cdc'],
+        'filter/plex-credits-markers' => ['saved' => '574cee8ad6bf0d8036e4f29c811cdbaa187303b52b3e1b20cfc6583c107e8e06', 'template' => '227660796630aaf465c07275131e389ec4872b6f4060685f29ce8a4d8338df90'],
+        'filter/plex-file-inaccessible' => ['saved' => '8a4286ed3c54cd4b9712812dd118500197c6b76a13889cc0b55ecda833d5ceb0', 'template' => 'b93e3dba34f81f315e4fcd538c4ba32a5029e9db12eade140f81d833e618e7b5'],
+        'filter/plex-file-missing' => ['saved' => '6971867098342831c82468250b6fd56873f614c55bd4243a7708b0b006543483', 'template' => '28f3d812fd348fadecc19e1492da5b4c74a770e9cb7e5deb88a675bec3a33255'],
+        'filter/plex-intro-markers' => ['saved' => 'f9835f6a4c4b4d73b2e967db3b96fb16f489522ee85b75ffb971ee2a148ddd32', 'template' => '2f2dc288c1f3a4fd1b874c57d326d3bcb6362b9b1c55749c07d8d0bd158ee575'],
+        'filter/plex-title-mismatch' => ['saved' => 'cd63c28e770733f6aea5012f2e15a299e51e6d1c5fe6b8219ebb3437813c4284', 'template' => 'd44a3b7644dbc7571a3a51c95c8914eab88f6cdf5accecc0830d9cc06850a809'],
+        'filter/plex-trailers' => ['saved' => '92ee4ac2974e284c4065b5473b4b2ca12749280ed83763af23d73eca0ac898f6', 'template' => 'ab94f3e0b56d567a883c224a42e3f18580e05d1004f2e5bd79227672d1af8dfd'],
+        'filter/plex-year-mismatch' => ['saved' => 'b270fb284c8827cbe9f58f848b8e1258964ac6f4f64bd17c4d852fde61c74229', 'template' => 'f653ea8d138f50f78e95e219832b891815cf784bac6a7464f81fe37b125520b3'],
+        'filter/pq-transfer' => ['saved' => 'eee6ded65c0db469ccdef6e87e511073fdc6a86064ecca418d3fb261a1373137', 'template' => 'f9f4ffce39d53ca61e5f028f1795ce7650f904b334fa55b09adb445a6bad0e1d'],
+        'filter/proper-releases' => ['saved' => '556aae5f1340d26a0ad62bcc25e0329b838b7fb8a6cf70a6efb654e49043647e', 'template' => '14524e3e7558c61798b50d46f75f805d449d81eca201ff408d35a457493078e9'],
+        'filter/recent-movies' => ['saved' => '697f9d7970a8daf7f3f59900f360a390947f29a13f4b34b9cfcfe9c1bfbdd2a5', 'template' => 'b44c6b5e6ec3ca81303225f10cbf2935f5a8a8f1c4e86161b4a59a5771d30e1d'],
+        'filter/release-group' => ['saved' => '088bca861bf4d63d25bb1f9aeec063a693d761fe7295a8685dfbc7b0fa3ef0f6', 'template' => 'ccd0fbf01f6ef5be1468440e187eb4f6e985ff67c7c293b19882e897c03cae10'],
+        'filter/release-group-mismatch' => ['saved' => 'f7a85272785549462e8702094c86cf1191a813fe21032eeda25c83a71331bf3a', 'template' => 'f6eae4ff7c60fb13cee390c3b7ac635713bd35321bf63b2c9e651568392233a7'],
+        'filter/release-resolution-mismatch' => ['saved' => '600c96a136252e0bc29f5330b9e42864f5b6a0e01b42bd8e30be2fe9146778f6', 'template' => '35c6fff70594c86fc178abea72c0a537ca7b94a8e12dc506bd613a7074025abc'],
+        'filter/remux-releases' => ['saved' => '05e781924c6f9bef004d6ff27fadd03f692b7a29da7c16a693b889ed6d4f1c2a', 'template' => 'b85e3c16dcf2c4822067a19bd12fef42482c3db6c252e8a90faf87dfdd5d4325'],
+        'filter/repack-releases' => ['saved' => '14b3d68bc3cd566bb654ef5b527084ffb4f2f5bfad9248d750d92e5b34665700', 'template' => 'dd71c0f520cdefd7277ad0a0a5406a7aedf0d22230e48bf9ac658db7708b1020'],
+        'filter/sample-filenames' => ['saved' => '6ccf8387af8a4357438f2330d329a17f696af6aa2ef3a782609d5143ff9b4ddc', 'template' => '809a6d2497700cc0ba1e3aa2bc373743454ad9a8e6931203c6ecb9e660c656c9'],
+        'filter/sd-video' => ['saved' => '38b7c7cd5d6612ebf194975eaea9b7f13c60568ae81c8394d3ccc425116cc602', 'template' => '6f34b644184d0193b1f785267847dee68a2df47e95b203fabe1d67925de654d9'],
+        'filter/sdh-subtitles' => ['saved' => 'f3badb42ee6b0e77aeda6d40895dd56131f71103e544bb063939a20596a3243d', 'template' => '1eaafde44d8f6b559f6f5dea8ec3c7134ab6553c4987d1e7b41e5207d62b573c'],
+        'filter/series' => ['saved' => 'e9c3ff13e386fa88ce6115cbc9d1f910cb7424f6c9cddca07d6d82891a7abd4f', 'template' => '66fdbe850f737aa67d9d0810dc82891595b403542fd91ce6a870c4ec0405080c'],
+        'filter/series-not-in-sonarr' => ['saved' => 'c917b0cf2a609772fecdc39bb0a24a9b63ab7da962fd1f37e48f5350a2ec1a29', 'template' => '461b09412f2e4a67ce97065d0d83e55c765d2ec724bfbd8237e48ed33d858100'],
+        'filter/several-item-files' => ['saved' => '143c50a0c9877a45443d1a7aac8d3050ea81682d520efd767d2d200baf21bc17', 'template' => 'fc4ab52b26a23971a2e05b634886f5a66248157b0a119fedf7bcaddd501f6efc'],
+        'filter/short-films' => ['saved' => 'e95e15b05627428c658bfa350a608638cec33e7a9ebdea8e44a85ac58d2620df', 'template' => 'd7ab2e8dd7f4a31391950a081a50ad70b7663fb942fd3540bbeba83b731fdb9a'],
+        'filter/shorter-than-title' => ['saved' => '209959b523002b8702fe97564cfc4a2fe6437a3f200a5db8ec6f96292931aeab', 'template' => '21eae65190ef6d77a19a9584b25430a039c7c36b8fa627f0ae818b2631563fa0'],
+        'filter/sidecar-subtitles' => ['saved' => '215817c79ebfcc876e49e134d248e5537774287020358b8c12dd0053824a31cf', 'template' => 'b525b9919a3b4afdcb36f58b31d161601c7837b9ac624f2b5a58fc4163ad3880'],
+        'filter/silent-video' => ['saved' => 'c76dcd0098d40907ce81e23bc97c7b11b098b284079b555b4d79d76e2019e21d', 'template' => 'a02eae03d7d3478ad14c02609183b881c8cdc2edff2ab5c4b1ce40b49fd3cb75'],
+        'filter/srt-subtitles' => ['saved' => '4253b7517b8231ca2fc893b4c8405b81ef3c29bebc35cf874775db2ca3c331eb', 'template' => '1b42f51b532d0a1d2f32d119e57c71b70746fe928929e70560abc7b405867c65'],
+        'filter/stereo-video' => ['saved' => '2d50cf626c81349fb1e223e3025d0671fed7e06d6af7ac44a995ec170f9fb408', 'template' => '23422bd0dc323675580174f0daf1e5395a7bb7ab95fc399da39f5d047e1754bb'],
+        'filter/streaming-service' => ['saved' => '37098fc81a34fd761f45d85c5618405de5f9805a5e08328a82253bd8f6ce3946', 'template' => 'b373f2090f57799d3e2e1c9571cd6b5563bf7ea274a91fa6619e3c3ded58f9d6'],
+        'filter/strong-imdb-scores' => ['saved' => '9e17ed36d37c9201ab011fca4349b9e0a0ed5f599cc480585e5aadb18a25ce98', 'template' => '3f697c6ed1e3f49bdad5240a07f3d5b5b44b28499c479c717c372042e03793a7'],
+        'filter/subtitle-files' => ['saved' => '6b8da308558ea60cee7cf1e10fd6657a36eb594315c49dabb007ee8d7757c211', 'template' => 'b90be9a79f72196d8462155a173af7baf656341b9d595d676a77935e959fd34c'],
+        'filter/surround-audio' => ['saved' => '9529e27dcb65501cc57672d2b0e69d72bbf6a2ccc479b2f7e7d13145f87aa38e', 'template' => '9dbdfa595dfe1b594e23200d0a216127a62441c93d50740eb946986e240ed3f5'],
+        'filter/text-files' => ['saved' => '7aff5e5a32e9040a0a0e61a1caac6e1af6992c501f82978ea2ec15c4da9d89e8', 'template' => 'd028d4f1d281880678c3a9e420cbbe4d21ed13c974853eaec564b80cc7b42efa'],
+        'filter/tmdb-match-review' => ['saved' => '2844e93042ff1ff0730578ba2e5d212e0b30e1fa07f65a8c5a963e730b970f6a', 'template' => '5f5ba2e3ec8ca812650cb9b8c89d96f68a257a2ad850d119f87f24ffa875876f'],
+        'filter/tmdb-original-language-mismatch' => ['saved' => '8d751909af427a6cb2a19a8e7b2fc6a75a8ab571be725a76e223018c21d43ee8', 'template' => '9803329918b0231c40c966b5ad8d774d778b7aa7ebd7db7d10ce13cc9c666c75'],
+        'filter/tmdb-year-mismatch' => ['saved' => 'c3475bf6eaefa64a00c85b4f34c3f0f53d6dcdfc724b72d05ee5787767943d54', 'template' => '90574407f75d6f5dc1600cdfbab4d36c750182c7eeb5b761c3e28a4ac579f7a1'],
+        'filter/truehd-audio' => ['saved' => 'dedf21ce5c2f5fb4e123fe096c3f0da35ccf1dc78fd07b8c87cb1c0beef8b536', 'template' => '4b459d06730daa266f65cd76d0fcf09cf3213707ec6a1e56fe9554404ef30c7d'],
+        'filter/truncated-files' => ['saved' => '19ac0fdd550d70d588657e5d6d11f824f21aed7d1d8e1b20d4f8797963c8d673', 'template' => 'cba9a67e8e8e87b9dd81c9e271050f6aaec12b8911c2b9e0b78d80e3b08d5888'],
+        'filter/undersized-episodes' => ['saved' => 'f38a2d6dc31223467aee7eba243beca8da648bde66da665209e0d708294ed324', 'template' => '3c9b41c63fcc12b8ead4bac938b25d846784f2b030fda655f52803a1826e373d'],
+        'filter/unmonitored-episodes' => ['saved' => '06376c0bfdec130b9cf7a6065d40e83a1aab383eac248c83f1f79af39f4915af', 'template' => '98ea708e6beaf843a51348a348669e4bc4a3d03d6131d630b7b5a0e3e800f7c7'],
+        'filter/unmonitored-titles' => ['saved' => '0df75d4c24edfda7a187fd73b909d98f5fb09c57cb86783c7bf8416fd7ee7151', 'template' => '49c86c5b316c0e5af692b4880ef4b8fc276ae6f2b43192b7e6bd57229eef5bc6'],
+        'filter/unparsed-files' => ['saved' => 'ca56c3c28d0d72cf2642082df87fc8b949c6bcc64583fc56574babb77848250b', 'template' => '528e1158baf7a6244ad545626250fdcb7bc327758d75c50ea169362055820ff7'],
+        'filter/untagged-audio-language' => ['saved' => '73733cb382f07fd24fb09a08c8697efd6385bb49842b96c2dbbf9fac6de91d05', 'template' => '80152774e250ec9ec8f1fdc7e0df855274fbcdee38bfb9f66eafd50f1bd04e93'],
+        'filter/untagged-subtitles' => ['saved' => '310d582aeae887fe8b90db94738cd855e3eb91acc5c4ce7a26a458855053f00f', 'template' => '2b6682ff3e535de13c4cbd85436723ed1d307d9083fcf7d190b918c463fdac55'],
+        'filter/untouched-files' => ['saved' => 'c1c3c22c52949620b244d5a1ad89900ef268979a74e0236fb9eefceefa9637a9', 'template' => 'edd805ca8d44e0f0842b26fe1fd4565a58cb770bea0909bbc5043d67a8ce0ca2'],
+        'filter/variable-frame-rate' => ['saved' => '30f395c29e30ae363cf88ea6c28514a1168a9f611ece86bad6aaa70cde6d4fdc', 'template' => 'b38fbaade096dd5d8070330b79d00eee93c86bfedde510e36244faf3b6e667ac'],
+        'filter/video-files' => ['saved' => '5169493076f9cc4070f40155fbbe0d329ff36ce2629163ebd123d2e93f43a660', 'template' => 'd030b7331661e3b0d37452b0ec450ea18f53833f0a9f5af03069eb3bb86c9cfb'],
+        'filter/volume-size-outliers' => ['saved' => 'fb39ea30db49962ffcddbe627b46ccdca1c507637cf3844c5e0a90a777c5b367', 'template' => '8897665cde952ae2d32767f76e94d63a054494898dd628386803cc6d8e194a2c'],
+        'filter/webdl-releases' => ['saved' => '8900c30fd3c6d7a83b4b8bd05471c1650bdc3c86a5c7238fcd11535ec5c6ceab', 'template' => '449f9e4cbb0d8395d2b0a380eda4d63c097c9d5ed85eb2114052b021e94c0888'],
+        'filter/webrip-releases' => ['saved' => 'b697a401e31e68ffb87f0e92e8995cbbb4eac6d46b388b92f7f7768c7da8e684', 'template' => 'ed78344094763898e2463359ce9b4a35ebe5ea531b815c9c8fa4038e2a315e2e'],
+        'filter/x264-encodes' => ['saved' => '22b5326181747f4506caf9f75dc9f2c3eef5f17b962323144971761970cf847d', 'template' => '6d790e0c121669b6de7901bf9f4ca2e7076c369f64f109c9231c5c00ce411707'],
+        'filter/x265-encodes' => ['saved' => 'e7c69c4f8464c6600b6db4c7e565b5f9a0dbc4b1b72418cb5e46f18170acfd4e', 'template' => '9a01041e0bb2c87a15e0ed732bbd305c1ce2cbf14b0af37741ef44af82c16212'],
+        'style/4k-highlight' => ['saved' => 'd6740d48aa102744c63b7834a651569f952a6b804647f2d18868035dfa904277', 'template' => '3f17291c8d8c85c9f77a65b8ec583bd67989624d94fa4e06269ad360ddcd227a'],
+        'style/audio-and-subtitles' => ['saved' => '9309adc59af30b410237d09eb707feedcaf4dc2c4782e6ccad85db3205d92d05', 'template' => 'd5fdffbf41bc87fb088f09b9a25f42cb43615aa86ada7212eaa3c97401785f38'],
+        'style/audio-codec-colors' => ['saved' => '2a364bbf459bccf3da44048544f14c335bebc4f39125fcf5a4cfc02feb110e01', 'template' => '2fe1ffc3ff971a500839077a7c7e009674b6ff20e9e6c2df0a88a0eb40312b9b'],
+        'style/audio-count-marks' => ['saved' => 'be5e1b356dce34de9d615faed9741501764bf0f3a0894a26901d56120c462844', 'template' => 'd1ffb10c89eb95854f024d795f02313eae09744ad9cb9734cedc1004d01ae227'],
+        'style/bit-depth-colors' => ['saved' => '839e2ecd55e33fb3919066f6c76f4e9afc732615638bea471339011dfee910a7', 'template' => '0d3023c46c692f6203eb859b8cf7019d377268444678d91e8365e6d311beb6e7'],
+        'style/bitrate-bars' => ['saved' => '57be3516fe0f02df3518eaf277b5c74c5766ef8c906ec2c062cbd5d621e84614', 'template' => '2932c318d0ddbd7848f50bfc117393ee9704e45b7afb600c00afaccb715fc347'],
+        'style/bitrate-colors' => ['saved' => '31a48127f2353a54e49e4221d29a4edfbf20b35aad94ebd0ffbd8e003eda30f9', 'template' => '0ef9437eed456729a2b4b02646b5186f5d9c48eebbbe185541fe8ac1113d2c56'],
+        'style/certification-colors' => ['saved' => 'e47408f0f2ed0e4a9107d1a0e08511bb7ce84ab362c38faf8003a6248e860d02', 'template' => '45e42b15804f3e61bf27ecb2266f8d4229a911e3ddfbdacc94150f9c5eb7a4dd'],
+        'style/channel-colors' => ['saved' => '0f392aef9937c56906791bc357c8316ceb5cc905ddca0bca8bdfdb3e076d70d4', 'template' => 'ef092df4e89d65ec4c665cb10d7395209b1877f17030a1d64e962995935c181c'],
+        'style/collection-health' => ['saved' => '68683905fdfb520f1b44c8fa759184c8542112dc2857dc32d134e655f6f59d16', 'template' => 'bec3f6a04e2315b1286faec21de38ad7b60415aaefedabd88474c1150d54b6a8'],
+        'style/completion-colors' => ['saved' => 'a1403c92fe3b0990232e02c46236f638376be149f2f335eddb57757b19a9ff82', 'template' => '19cac4873221b8e4646ba13559621e4c5ef53edd557b5304b3864ab1c2e8a503'],
+        'style/completion-meter' => ['saved' => 'a086f54a2aef89475dd7064f6034db71610e853f145b9d0628510a500044a30b', 'template' => '09c7ef8d9aca74ebab068f76fd767d8da75c7443e388f1a7bd6922f1c55af109'],
+        'style/container-colors' => ['saved' => '703827e2ab22554debee71910dd7f006f51ac13b5f01d34e17d6dc0dcf847a80', 'template' => 'c3f6ce37d72c6e305398a8f0169f05423b9be40524ebacfba2473608214983ef'],
+        'style/country-flags' => ['saved' => 'b37bad37d8cddfd52bc1fcda88bba2deb733e2fd96fd32060d7c2b461f259e67', 'template' => '97b00ffe334ed5bd5564bff790a342ecc38dcf5822a4a24373b1e9f1009babe2'],
+        'style/custom-format-score' => ['saved' => 'b0afa7ca7d70fc33f3c13c9d86b0cda1828fa34327d097315f90812261fa7db3', 'template' => 'c17de2109cdbc580e4934b1fed073ccafd3eef26e0e8ddd16cf10b6deda812de'],
+        'style/custom-format-score-scale' => ['saved' => 'ad18faa7d34814eeee1cfcc0d698428348e071d256aebfd960f5e38ee70032f8', 'template' => '13f0400481bf3d9b8141afc22ba59d30602682254fbac2634fb9c0882057a8a2'],
+        'style/deviation-colors' => ['saved' => '358bdca70b8647938aead85f1bc18d8f339cc56b37e1ab4447dbfdb1a9bfccef', 'template' => '830dbffe9dda320d8a8ecfe3c16ed837645a714110a66c5f21128dd275cb5132'],
+        'style/duplicate-marks' => ['saved' => '255c68d450e8bc3acb6c01428052dd0af7ac083dad1c5c953a9e2faaea5b02bd', 'template' => 'b8ead425bed4c4361cceebd078e7688d578c44090709677b732c56f508010012'],
+        'style/duration-bars' => ['saved' => '0126633436d1cb2525507956a280b11d3e59ca1eb0e99b269b6a488c9335d183', 'template' => 'fdeef1c39ba8951f462ad403d0e6c9b8007213644b821127adb888131c71419f'],
+        'style/duration-colors' => ['saved' => '0b31ddd680369372d5d47e11905fbdb1738afab5bc9d4675a09d3a422af73552', 'template' => '9773e291c64142a8bc44fc19a04b0c622097d544d01a3ccea59531894c0402db'],
+        'style/encoder-colors' => ['saved' => '453bf516737b2e1be2d581b91cf0b3428b0460d186d7aefa24e8d337928dc2c9', 'template' => '93b478d0086adaad5516d483f78d623bca606dfd005a7516b9b662eb841673ed'],
+        'style/essentials' => ['saved' => 'fb8c833e69962336d2485346ccfbaaff960500174af6f577cf5b91a645334bc3', 'template' => '53eaa4ed1b09103ba1fadfec414c2818b7740e8c61aee208a4c75e47f529e3e3'],
+        'style/extension-colors' => ['saved' => 'fc430df47ea31ee49a37526aefc6ca5661bbf5e2581fdcdc2cb7e89ceaf11f2c', 'template' => 'c1938ae92560c144539f102dbb6c9c0de7366f4682052a82cf80aa6d875f3dde'],
+        'style/file-size-bars' => ['saved' => '76a68bfe1d61da632dfce2d881763e48cec7c7879868fa23ffc9c642dd60899b', 'template' => 'd2bd7f17a980b181989c43098790354a0955c3607e666a053912dc35545c8dbb'],
+        'style/file-size-colors' => ['saved' => 'b7fe8efe1eed14a31dd63bd1fbe6b6ab9cac1396a00660d6ec40a6b8454054c3', 'template' => '0a31a4cb46c3967c1355d71129349aff588e990a1f83350ef13d42d3b134081c'],
+        'style/file-type-icons' => ['saved' => '483d1d6b44afc7270da2465f20a05fafea6d2105b2f2b32d907152ebf98c88c8', 'template' => '7f2f89dc5d35900fb67cc5b1319a0eb1b6415f24da97facb44078bf54492f802'],
+        'style/frame-rate-colors' => ['saved' => 'f1b9978b8c96bb8c5b96edd2b735231676efdba450bc76ac7137e5da282d2312', 'template' => 'a7fa015bcba9e1580e4ecd40faf7c462ddd4f58ff77cccadd310c4ed5dbc6449'],
+        'style/genre-mood-dots' => ['saved' => 'bdca028fb5a49d889a2905330ab2dc1c14c5bc87b747ed5ea5b80eb76983067d', 'template' => '564ff555af4b2986739ad164a023693ba6144daca0c0fec85beb84fe8c43068a'],
+        'style/hdr-colors' => ['saved' => 'a65b71b893cce301bf914183086b992e6fd8fea776ad474c5a58e2363daec837', 'template' => '602ec299efbdfc18911c39ffe3c5b26a425c182d992c4c6dcd3e4f042d664ca9'],
+        'style/height-colors' => ['saved' => '9c027d20aa1a72e87b4004f11edc4447e7528d2ce51eddd89124246148b905ad', 'template' => 'cb1eb39e003ef12903dc550ceeca84c2eb15c791b886822c484e024919fffbb2'],
+        'style/hevc-badge' => ['saved' => '58c514d0684982b1c3a7be0fecb743f6dd04f862385559fbe2b0284221ed0edb', 'template' => '8beaacb2d2a007803d15a9ea77b5ea01e0f8075f8042c11f454b520fcd7c6f94'],
+        'style/kind-colors' => ['saved' => 'dfc1b242488cb0d4e42638ea9e320e28487410538524ab0a0650191d27993eb0', 'template' => 'c1fe67b41704fc33a4961923976221b378af8b5a65c973abbfe386bb8bf94ea2'],
+        'style/language-flags' => ['saved' => 'e0ed988b3a546775a33b892670d4aba14192ac3e53e8e73105250944dcb2537c', 'template' => 'bbbb23f0fcf933d4909e816ea25381854115acfdf851672ade5a8a614f1649af'],
+        'style/lossy-on-remux' => ['saved' => '8b13b5cf49fb3ddf26110772605023982b91b8263e2874f26b31d808472c1c6f', 'template' => 'a2963261fb24bba2cf62870a8335a8fd416b9d5406a181bd7f3c901a01672669'],
+        'style/match-score-meter' => ['saved' => '186917c4872e8f9ebea13c7829e6858b3fdb2a28ff8e97419f7ea9a740dd52c2', 'template' => '0dd2fa076b6057ff6000a2002f28b6ed038fddfa75950e0dbc341adf6b654635'],
+        'style/missing-ids' => ['saved' => 'c640648c51b73e70f521b77ba353b4bbead79a2cc41eaf3edb6ac837fe268c92', 'template' => '91911129b32a22892e42ab87133cd01790b184f5c68a9249680f0b442b26d596'],
+        'style/monitor-colors' => ['saved' => '9aab78ed708acd56437a91d64564b3ac43e27a807281e9bd105f37b5bf41a6b5', 'template' => 'c94454ecd9ccdf9294111ca87c72286415a1c6b10b5b9808330ca05c4336d4a6'],
+        'style/nfo-status-pills' => ['saved' => 'f2d1a04945dc48b05ef99a15a80e45d2cfa04db7d101fd543daef84980f2af1c', 'template' => '3988bc76f2148332f4663a9e4dcb9fd17c84432fc559a577d51843a99a4e4c8a'],
+        'style/original-language-audio' => ['saved' => '42c4634b94694f55574aa7cf398a832d0558f0edb8c1f6952711d438ae9bca5b', 'template' => '8a161b711f1307d0fc4798413ea90df000032d71d41e8182ccbb0565630c8a52'],
+        'style/parse-state-colors' => ['saved' => '13f053c39f7d507d6d60785b853075063e815c64809910dea5c67f7625819a60', 'template' => '08600b03d345d59e063b37a8b21caab4c9598e05f583825c0cfe5d2923c533c7'],
+        'style/plex-health-marks' => ['saved' => '0264e56dcf469906151ea72ade807cf49f34b7a42335a58d2a3d10c420d59ce5', 'template' => '0d66637e034f058306c9f09e94fff64e17c5e17310ce9d63310e13f3adae5220'],
+        'style/premium-audio-marks' => ['saved' => '7dd226ccdb35eac512a4a6ec8805e2b2714384750e75a1dc61cf42a6c1d1b0d7', 'template' => '7aae9dc1b46923f0a85630e3ca3072a90004a5d838b15922959effe97f6ef092'],
+        'style/problem-marks' => ['saved' => '915caf733234e293ed99234bb29fd1d22f29fb394339eb8792abe0276728dc0a', 'template' => '45bf0037ff43052318ac65349e114fd06f943b7d94a1974685c347ee44eccdec'],
+        'style/quality-profile-pills' => ['saved' => '4c08f3496e670af1db7e3dfa82bec1d37f52708b43baa055e078d32f5bb6fdf4', 'template' => '34637d12b3bd8342bbd38fc3a1ded875de26d929c67761562cffe549c4cc80cf'],
+        'style/rating-colors' => ['saved' => '8d310169a85e895f87e2573c9bf7523206f6739359c6bf37985a2e13dd89ffea', 'template' => '14a31c5570024ab8e7e43c7d113277931b79b4c38ee7f305847decdf0bba2edb'],
+        'style/rating-scale' => ['saved' => '51709e5ca920c8fac815e72ec2e6a2558c16121dac1d442bbe1b1f8ed22e6507', 'template' => 'afc6ad94e85f768b9b4c160b9babb42ec3f0c23f8c0ffe7c0281be702a77c001'],
+        'style/rating-stars' => ['saved' => 'c3c23eb24bf5f44cf6f3a5a204f4e75f274a0af79ba35c6fb2da2454cae06d62', 'template' => '2760bc728a59aaa95da6cc7f6e68ecf5b9dd38d08bb7a335585c50bcc4b0d12d'],
+        'style/recently-added' => ['saved' => 'c659c945d6b05ad202e174e657620f370fcbc09bd1279ee9b9e1014165a42462', 'template' => '7727b9552da45cf6fc1c1b4eba0da00b471281a5ad8ea18b81310473a85aa77e'],
+        'style/release-flag-marks' => ['saved' => '31dbdd6f707c035889239bd09bc5fe879286e26ea18dbf6c79df2fa915362664', 'template' => 'ce104643bb332d73f4c10c81b32225fe3ae9dc2b4e0d4a2b3065a93c2fb0d6fa'],
+        'style/release-source-colors' => ['saved' => 'a8953cfb36998bfccde06a73f179f5ea30d81c110345d0e616bdfa7b1e725e83', 'template' => '80d3fb1162d1948fde3fb2166da2914a698e7ef7f6e3440f0a69f5186cc4d3ce'],
+        'style/release-year-scale' => ['saved' => '1ea8fc6122ff8f6de2b4a02ca45b07ca1c6037002b66145a7ee1ca6d5fb50a87', 'template' => '002ecad2bee935e9bce3b4c98b1e0496738fc1578b12262655c415e711e5cf33'],
+        'style/series-status-colors' => ['saved' => '7b8cc4c42b08982cea114668623dc7fe60b307f94b3764101409b7fe1ae1347d', 'template' => '32c4626d66faf0e0e432260d4b52607063e3d33c467bdace2fe603b5b2c5c68f'],
+        'style/size-deviation' => ['saved' => '10a7ea3ecddf5990f82bc37a525332860058a8ace3641de89eb8a4e3abdf4a0d', 'template' => 'f4c900799f637d705a4eb12c572dd88c11a9e205d5d7c5bea5164e101868c691'],
+        'style/streamable-status' => ['saved' => 'ac9e901a9cf22e5bede96c7b282cc6e28815ac0f1389c4939aaffb0f53c42d0f', 'template' => 'ac9e901a9cf22e5bede96c7b282cc6e28815ac0f1389c4939aaffb0f53c42d0f'],
+        'style/subtitle-format-colors' => ['saved' => '26f72bd28420bfabdf835bae3a7edd4522b8678b08fdf6b2bedb2ed861135c24', 'template' => '30b9a4d38441c63612ad6d8f7f1e39aee3fe5e4a14167ba40218f930d75d0a43'],
+        'style/tabularr-default' => ['saved' => 'a7dc31220db65cd51490fb3a68f617d657dc24e103b057a366b5dcf9b45b40aa', 'template' => 'c97b2fc16f267b73ae9b2d3e6d86070cb9d7fd506b83d598a55dc2bd55b1e91b'],
+        'style/tag-pills' => ['saved' => '21bc73a03a4a49ed6de4bc0b8813dcc1719e49c6cf7d3d4a5fd92ad74c2ba7c2', 'template' => 'b475be18e2f434bb760721459ab5ee19890e412fec66e6addd10c36d44798b2b'],
+        'style/title-size-bars' => ['saved' => '7cfa19f32668825c2d67672379c9bf37f0825aefe6b6a42dd01a3e5811a96e0a', 'template' => 'c3bc8706c50ab88128ce318f1531b9dac0975430c13b0c096dbb8ee05184ce65'],
+        'style/track-flag-dots' => ['saved' => '1ea95267a06713260d61a1df65fc71c66b1e61cb557a4e1e57b7ab89c7f8ec76', 'template' => 'f2c56875de3b2e6e63aa72942d85e9195e08e9d440cce7972d0c74db46ed2d04'],
+        'style/track-flag-marks' => ['saved' => '3fb7e70e4651cd790c4793c46bc95d936007acf060e7582f754eb8be0080348e', 'template' => '4aa018ad0031c9bc9b377d1e43c82719b5bc82be57651728fc5ec52cfe55f707'],
+        'style/video-codec-colors' => ['saved' => '17de353b1e65d700881d6ac3ce6cb754ef0d2132fa9808e9cedbcdd470c4ec25', 'template' => '2766a738e51c808007c5eecc8ad3d954d758bc0debc8e14fa3cc6213077db34e'],
+        'style/video-quality' => ['saved' => '567672f5e90e76e059321704233de90ec9e1e4494081caf0b75c7d09887d1efe', 'template' => '907cb5b5839a6669204709945b6b27cb3c222f9f006bc7ec5a2efc5fb306c51c'],
+        'style/yes-and-no-dots' => ['saved' => '7b182cada6474e3de56c7d6ab69ac11c34bc387f14db6eaf0d3305387d8d0215', 'template' => 'c0213e014095ddae37a14d213182c73c058a7f3e2e6982584e0069044ff15929'],
+        'style/yes-and-no-marks' => ['saved' => '15404dc9a906d2ea6fd11b60bab790233df76eb5dcf478562bb86df2e415882a', 'template' => '86b38d8e06d18088233198671da598d1cded48dc8e574ac71a5313704f00dd87'],
+    ];
+
     public function targetVersion(): int
     {
         return 348;
@@ -1520,7 +1802,7 @@ final class V348TemplateCopiesFollowTheirTemplate implements MigrationStep
             return ['source' => $source, 'counted' => $forms === null ? null : 'own'];
         }
 
-        return ['source' => $source + [self::RECORD_KEY => self::record($template, $config, $description, $name)], 'counted' => 'starters'];
+        return ['source' => $source + [self::RECORD_KEY => self::record($kind, $template, $config, $description, $name)], 'counted' => 'starters'];
     }
 
     /**
@@ -1548,7 +1830,7 @@ final class V348TemplateCopiesFollowTheirTemplate implements MigrationStep
                 && in_array(hash('sha256', $description), $forms['descriptions'], true)
                 && in_array(self::fingerprint($config), $forms['configs'], true)) {
                 return [
-                    'source' => ($source ?? self::includedSource($id)) + [self::RECORD_KEY => self::record($template, $config, $description, $name)],
+                    'source' => ($source ?? self::includedSource($id)) + [self::RECORD_KEY => self::record($kind, $template, $config, $description, $name)],
                     'counted' => 'followed',
                 ];
             }
@@ -1559,17 +1841,21 @@ final class V348TemplateCopiesFollowTheirTemplate implements MigrationStep
     }
 
     /**
-     * The record of a copy as it is, whose two fingerprints are equal, as
-     * {@see \App\MediaTable\Presets\TemplateRecord::fingerprintOf()} computes them in this version.
+     * The record of a copy as it is, with fingerprints as
+     * {@see \App\MediaTable\Presets\TemplateRecord::fingerprintOf()} computes them in this version. The
+     * template fingerprint is that of this version's template file when the copy holds the form that file
+     * saves as, and that of the copy otherwise.
      *
      * @param array<array-key, mixed> $config
      * @return array{template: string, template_fingerprint: string, saved_fingerprint: string, template_name: string}
      */
-    private static function record(string $template, array $config, string $description, string $name): array
+    private static function record(string $kind, string $template, array $config, string $description, string $name): array
     {
         $fingerprint = self::fingerprint(['config' => $config, 'description' => $description, 'name' => $name]);
+        $present = self::PRESENT[$kind . '/' . $template] ?? null;
+        $templateFingerprint = $present !== null && $present['saved'] === $fingerprint ? $present['template'] : $fingerprint;
 
-        return ['template' => $template, 'template_fingerprint' => $fingerprint, 'saved_fingerprint' => $fingerprint, 'template_name' => $name];
+        return ['template' => $template, 'template_fingerprint' => $templateFingerprint, 'saved_fingerprint' => $fingerprint, 'template_name' => $name];
     }
 
     /**
