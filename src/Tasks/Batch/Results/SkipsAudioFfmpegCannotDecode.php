@@ -31,12 +31,12 @@ trait SkipsAudioFfmpegCannotDecode
      */
     private static function undecodableAudioSkip(TaskRunFile $taskRunFile): ?Result
     {
-        $reason = match (strtolower($taskRunFile->getExtension())) {
-            'ofr' => self::FFMPEG_CANNOT_DECODE,
-            'tak' => TakStreamInfo::ffmpegCannotDecode($taskRunFile->getRealPath()) ? self::FFMPEG_CANNOT_DECODE_TAK_ONE : null,
+        return match (strtolower($taskRunFile->getExtension())) {
+            'ofr' => ItemResult::skippedFile(TaskSkip::of(self::FFMPEG_CANNOT_DECODE), $taskRunFile->getRealPath()),
+            'tak' => TakStreamInfo::ffmpegCannotDecode($taskRunFile->getRealPath())
+                ? ItemResult::skippedFile(TaskSkip::of(self::FFMPEG_CANNOT_DECODE_TAK_ONE), $taskRunFile->getRealPath())
+                : null,
             default => null,
         };
-
-        return $reason === null ? null : ItemResult::skippedFile(TaskSkip::of($reason), $taskRunFile->getRealPath());
     }
 }
