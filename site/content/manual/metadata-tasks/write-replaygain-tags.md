@@ -72,7 +72,7 @@ The Opus standard keeps the gains in `R128_TRACK_GAIN` and `R128_ALBUM_GAIN`, me
 
 <!-- task:skips 278169b7 -->
 
-A file FFmpeg cannot decode fails with FFmpeg's reason, and the rest of the album is still written, with an album gain that leaves that file out.
+An OptimFROG file is skipped with that reason, because FFmpeg has no decoder of OptimFROG, and its tags and cover art are still written by the other music tasks. Any other file FFmpeg cannot decode, such as a file made by TAK 1.0, fails with FFmpeg's reason. Either way the rest of the album is still written, with an album gain that leaves that file out.
 
 ## What overrides it
 

@@ -29,6 +29,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsAudioFfmpegCannotDecode;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Execution\ItemsAdjustment;
@@ -62,6 +63,8 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
  */
 abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
 {
+    use SkipsAudioFfmpegCannotDecode;
+
     /** No track of a file it does not add to is taken as the main one by a run. */
     public const bool DEFAULT_EVERY_LANGUAGE = false;
 
@@ -144,6 +147,10 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        $undecodable = self::undecodableAudioSkip($taskRunFile);
+        if ($undecodable !== null) {
+            return $undecodable;
+        }
         $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(static::class));
         $read = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
@@ -477,8 +484,9 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
             ];
         }
         $report = FileReport::summary($verb . ' ' . CountFormatter::withNoun(count($sources), $this->addedNoun(), $this->addedNouns()))
-            ->withDetail(FileReportDetail::tags($verb, $items, FileReportTagTone::Added));
+            ->withDetail(FileReportDetail::tags($verb, $items, FileReportTagTone::Added)->withFormats(TrackLabel::formats($sources)));
 
-        return $unsure === null ? $report : $report->withDetail(FileReportDetail::text('Tabularr is unsure of the main track, because ' . $unsure . '.'));
+        // Each main track the sentence names is one of the sources.
+        return $unsure === null ? $report : $report->withDetail(FileReportDetail::text('Tabularr is unsure of the main track, because ' . $unsure . '.')->withFormats(TrackLabel::formats($sources)));
     }
 }

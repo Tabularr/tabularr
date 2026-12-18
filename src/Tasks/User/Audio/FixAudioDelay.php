@@ -47,6 +47,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsAudioFfmpegCannotDecode;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\StagedAdjustment;
@@ -159,6 +160,8 @@ use DI\NotFoundException;
 )]
 class FixAudioDelay extends AbstractBatchProcessor
 {
+    use SkipsAudioFfmpegCannotDecode;
+
     /**
      * mkvmerge embeds the fixed tracks and writes only Matroska, so MKV is the one format
      * the task keeps without converting.
@@ -255,6 +258,10 @@ class FixAudioDelay extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        $undecodable = self::undecodableAudioSkip($taskRunFile);
+        if ($undecodable !== null) {
+            return $undecodable;
+        }
         $convertToMkv = strtolower($taskRunFile->getExtension()) !== 'mkv';
         if ($convertToMkv && !Cast::toBool(
             $this->taskRunOptions->get('convert_to_mkv', self::DEFAULT_CONVERT_TO_MKV),

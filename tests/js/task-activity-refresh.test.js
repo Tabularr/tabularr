@@ -332,10 +332,26 @@ describe('updateTaskActivityProgress()', () => {
         expect(document.querySelector('#td-active-job-44 [data-live-bar]')?.hasAttribute('hidden')).toBe(false);
         expect([width('ok'), width('neutral'), width('fail'), width('skip')]).toEqual(['12.5%', '12.5%', '0%', '0%']);
 
-        updateTaskActivityProgress({task_job_id: 44, status: 'running', percent: 60, message: 'x', result_counts: {done: 5, whole: 8, evaluated: 4, failed: 1, skipped: 2, changed: 3, matched: 0, would_change: 0}});
-        expect(document.querySelector('#td-active-job-44 .td-summary-line')?.textContent).toBe('5 of 8 processed');
-        expect([width('ok'), width('neutral'), width('fail'), width('skip')]).toEqual(['37.5%', '0%', '12.5%', '25%']);
+        updateTaskActivityProgress({task_job_id: 44, status: 'running', percent: 60, message: 'x', result_counts: {done: 7, whole: 8, evaluated: 4, failed: 1, skipped: 2, changed: 3, matched: 0, would_change: 0}});
+        expect(document.querySelector('#td-active-job-44 .td-summary-line')?.textContent).toBe('7 of 8 processed');
+        expect([width('ok'), width('neutral'), width('fail'), width('skip')]).toEqual(['37.5%', '12.5%', '12.5%', '25%']);
         expect(window.htmx.trigger).not.toHaveBeenCalled();
+    });
+
+    it('counts the failed files once, so the parts add up to the files settled', () => {
+        // The evaluated count leaves the failed files out: run #6 on guest 1477 checked 120 files,
+        // evaluated 118, changed 78, and failed 2, and its bar is 78 changed, 40 left as they were,
+        // and 2 failed, with no gap, as TaskDashboardRowPresenter::breakdown() draws it.
+        activeResults.innerHTML = `
+            <div id="td-active-job-47" class="td-run is-user td-is-running is-running" data-task-status="running">
+                <div class="td-tally"><span class="td-tally-summary" data-live-tally="processed"><span class="td-summary-line">0 of 120 processed</span></span></div>
+                <div class="progress progress--sm" data-live-bar="changed"><div class="progress__segment td-breakdown-ok" style="width: 0%"></div><div class="progress__segment td-breakdown-neutral" style="width: 0%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 0%"></div></div>
+            </div>`;
+        const width = (part) => /** @type {HTMLElement | null} */ (document.querySelector(`#td-active-job-47 .td-breakdown-${part}`))?.style.width;
+
+        updateTaskActivityProgress({task_job_id: 47, status: 'running', percent: 99, message: 'x', result_counts: {done: 120, whole: 120, evaluated: 118, failed: 2, skipped: 0, changed: 78, matched: 0, would_change: 0}});
+
+        expect([width('ok'), width('neutral'), width('fail'), width('skip')]).toEqual(['65%', '33.33%', '1.67%', '0%']);
     });
 
     it("draws a finder's found files and a dry run's would-change files as the bar's first part", () => {
