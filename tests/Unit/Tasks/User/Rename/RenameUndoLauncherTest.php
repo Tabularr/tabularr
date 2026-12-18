@@ -402,6 +402,13 @@ final class RenameUndoLauncherTest extends TestCase
         self::assertFalse($plan['ask_connections_to_rescan'] ?? null);
         self::assertSame([], $plan['prune_roots'] ?? null);
         self::assertSame(['D:/Movies/Film (2001)'], $plan['made_folders'] ?? null);
+
+        // An import resolves Ask Connections to Rescan from its option tiers and stores no choice,
+        // so its Undo asks the connections as the run wrote down that it did.
+        $moves[RenameMoveList::ASKED_CONNECTIONS_KEY] = [['asked' => true]];
+        $job = $this->job(['task_key' => TaskKeys::of(\App\Tasks\User\Manage\ImportFiles::class)]);
+        self::assertTrue($this->launcher($job, $moves, $files, $handler)->launch(9)->isSuccess());
+        self::assertTrue(Cast::toStringKeyedArray($launched['plan'] ?? null)['ask_connections_to_rescan'] ?? null);
     }
 
     /**

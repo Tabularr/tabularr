@@ -165,7 +165,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             $titlePaths,
             new FollowingSidecars($this->sidecarFiles(), FileTransferFactory::sameDevice(), new ResultHandler($this->logger), FixedLongNameConfig::policy()),
             \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
-            self::createStub(\App\Library\Rename\ShortenedFileNameRepository::class),
+            self::shortenedNames(),
         );
     }
 
@@ -202,6 +202,15 @@ final class UndoAfterAStoppedRenameTest extends TestCase
     {
         $names = array_values(array_diff(scandir($this->folder) ?: [], ['.', '..']));
         sort($names);
+
+        return $names;
+    }
+
+    /** The record of shortened names, which an Undo hands on to each name it puts back. */
+    private static function shortenedNames(): \App\Library\Rename\ShortenedFileNameRepository
+    {
+        $names = self::createStub(\App\Library\Rename\ShortenedFileNameRepository::class);
+        $names->method('putBack')->willReturn(\App\Core\Models\Result::success());
 
         return $names;
     }

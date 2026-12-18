@@ -701,7 +701,7 @@ final class RenameFromTemplateTest extends TestCase
             self::createStub(\App\Library\Paths\TitlePathResolver::class),
             new \App\Tasks\User\Manage\FollowingSidecars(FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), new ResultHandler(FileTransferFactory::silentLogger()), \Tests\Support\Config\FixedLongNameConfig::policy()),
             \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
-            self::createStub(\App\Library\Rename\ShortenedFileNameRepository::class),
+            self::shortenedNamesThatPutBack(),
         );
 
         if ($presets === null) {
@@ -912,4 +912,12 @@ final class RenameFromTemplateTest extends TestCase
         self::assertTrue($title->detailedMediaInfoNeed(new TaskRunFile($this->tmp . '/a.mkv'))->isEmpty());
     }
 
+    /** The record of shortened names, which an Undo hands on to each name it puts back. */
+    private static function shortenedNamesThatPutBack(): \App\Library\Rename\ShortenedFileNameRepository
+    {
+        $names = self::createStub(\App\Library\Rename\ShortenedFileNameRepository::class);
+        $names->method('putBack')->willReturn(\App\Core\Models\Result::success());
+
+        return $names;
+    }
 }

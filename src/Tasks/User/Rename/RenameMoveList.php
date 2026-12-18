@@ -91,6 +91,12 @@ final class RenameMoveList
     public const string MOVED_FOLDERS_KEY = 'moved_folders';
 
     /**
+     * The list holding whether the run asked connections to rescan, written once, because a run that
+     * resolved the choice from its option tiers stores it nowhere else and its Undo asks as it did.
+     */
+    public const string ASKED_CONNECTIONS_KEY = 'asked_connections';
+
+    /**
      * Records one move in the current job before it is made, when the run has a job, and says
      * whether the list took it. A caller leaves the file where it is when the answer is false,
      * because Undo could not find a rename the list does not name. A run without a job has no
@@ -213,6 +219,25 @@ final class RenameMoveList
             array_map(static fn(mixed $item): string => is_array($item) ? Cast::toString($item['path'] ?? '') : '', $groupValues[self::MADE_FOLDERS_KEY]),
             static fn(string $folder): bool => $folder !== '',
         ));
+    }
+
+    /** Records whether the run asked connections to rescan, when the run has a job, so its Undo asks as it did. */
+    public static function recordAskedConnections(?TaskResultRecorder $recorder, bool $asked): void
+    {
+        $recorder?->appendToGroupList(self::GROUP_KEY, self::ASKED_CONNECTIONS_KEY, ['asked' => $asked]);
+    }
+
+    /**
+     * Whether the run asked connections to rescan, from a group's decoded values, or null when the
+     * run wrote it down nowhere.
+     *
+     * @param array<string, mixed> $groupValues
+     */
+    public static function askedConnectionsFromGroupValues(array $groupValues): ?bool
+    {
+        $first = is_array($groupValues[self::ASKED_CONNECTIONS_KEY] ?? null) ? ($groupValues[self::ASKED_CONNECTIONS_KEY][0] ?? null) : null;
+
+        return is_array($first) && is_bool($first['asked'] ?? null) ? $first['asked'] : null;
     }
 
     /** Records that the run moved a whole folder, when the run has a job, so its Undo moves it back whole. */

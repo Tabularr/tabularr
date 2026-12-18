@@ -59,7 +59,7 @@ final readonly class RenameUndoLauncher
      * The moves job `$jobId` recorded, oldest first, and the folders it made for them, or null when it
      * wrote none down.
      *
-     * @return Result<array{moves: list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}>, madeFolders: list<string>|null, movedFolders: list<array{old_path: string, new_path: string}>}>
+     * @return Result<array{moves: list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}>, madeFolders: list<string>|null, movedFolders: list<array{old_path: string, new_path: string}>, asked: bool|null}>
      */
     private function moves(int $jobId): Result
     {
@@ -74,6 +74,7 @@ final readonly class RenameUndoLauncher
                 'moves' => RenameMoveList::followingFolders(RenameMoveList::fromGroupValues($values->getValue()), RenameMoveList::foldersFromGroupValues($values->getValue())),
                 'madeFolders' => RenameMoveList::madeFoldersFromGroupValues($values->getValue()),
                 'movedFolders' => RenameMoveList::movedFoldersFromGroupValues($values->getValue()),
+                'asked' => RenameMoveList::askedConnectionsFromGroupValues($values->getValue()),
             ],
             'Rename moves loaded.',
             LogLevel::Debug,
@@ -103,7 +104,7 @@ final readonly class RenameUndoLauncher
         if ($movesResult->isFailure()) {
             return $movesResult;
         }
-        ['moves' => $moves, 'madeFolders' => $madeFolders, 'movedFolders' => $movedFolders] = $movesResult->getValue();
+        ['moves' => $moves, 'madeFolders' => $madeFolders, 'movedFolders' => $movedFolders, 'asked' => $asked] = $movesResult->getValue();
         // A task whose moves the batch writes down says which folders it made, none when it made
         // none, so its undo removes only those. A rename task's run says nothing of folders.
         if ($madeFolders === null && is_a(Cast::toString($this->taskRegistry->get($job->taskKey)->getClassName()), RecordsMovesForUndoInterface::class, true)) {
@@ -117,7 +118,7 @@ final readonly class RenameUndoLauncher
         }
 
         if (in_array($this->taskRegistry->get($job->taskKey)?->getClassName(), RenameMoveList::UNDONE_BY_A_MOVE, true)) {
-            return $this->launchMoveBack($job, $moves, $madeFolders ?? [], $movedFolders);
+            return $this->launchMoveBack($job, $moves, $madeFolders ?? [], $movedFolders, $asked);
         }
 
         // The sidecars later runs carried onto a video this job moved go back with it too, because
@@ -211,7 +212,7 @@ final readonly class RenameUndoLauncher
                 'undo_of'                => $jobId,
                 'preserve_subtitle_tags' => false,
                 'entries'                => $entries,
-            ] + ($madeFolders === null ? [] : [RenameMoveList::MADE_FOLDERS_KEY => $madeFolders]) + $this->choices($job),
+            ] + ($madeFolders === null ? [] : [RenameMoveList::MADE_FOLDERS_KEY => $madeFolders]) + $this->choices($job, $asked),
             'trigger_source' => 'manual',
         ])->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
@@ -237,9 +238,10 @@ final readonly class RenameUndoLauncher
      * @param list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}> $moves
      * @param list<string> $madeFolders
      * @param list<array{old_path: string, new_path: string}> $movedFolders
+     * @param ?bool $asked whether the run asked connections to rescan, or null when it wrote down nothing
      * @return Result<array<mixed>>
      */
-    private function launchMoveBack(TaskJob $job, array $moves, array $madeFolders, array $movedFolders): Result
+    private function launchMoveBack(TaskJob $job, array $moves, array $madeFolders, array $movedFolders, ?bool $asked): Result
     {
         // An undo puts back the exact earlier names, so the name limit is its only check here, and
         // the run itself asks every other question a move asks.
@@ -280,7 +282,7 @@ final readonly class RenameUndoLauncher
             'plan'           => [
                 'version'                   => 1,
                 'destination_dir'           => dirname($entries[0]['new_path']),
-                'ask_connections_to_rescan' => $this->choices($job)['ask_connections_to_rescan'],
+                'ask_connections_to_rescan' => $this->choices($job, $asked)['ask_connections_to_rescan'],
                 'take_sidecars'             => true,
                 'entries'                   => $entries,
                 'prune_roots'               => array_column($movedFolders, 'new_path'),
@@ -311,17 +313,19 @@ final readonly class RenameUndoLauncher
      *
      * @return array<string, bool>
      */
-    private function choices(TaskJob $job): array
+    private function choices(TaskJob $job, ?bool $asked = null): array
     {
         if ($job->taskKey === $this->taskRegistry->keyFor(RenameToEpisodeOrder::class)) {
             return [
-                'ask_connections_to_rescan' => Cast::toBool($job->options['ask_connections_to_rescan'] ?? false),
+                'ask_connections_to_rescan' => $asked ?? Cast::toBool($job->options['ask_connections_to_rescan'] ?? false),
                 'renumbers'                 => true,
                 'put_watch_history_back'    => Cast::toBool($job->options[RenameToEpisodeOrder::SAVE_WATCH_HISTORY] ?? true),
             ];
         }
-        // A run of Rename Files carries the choice in its plan, and a run of any other task in its options.
-        $choices = ['ask_connections_to_rescan' => Cast::toBool($job->plan['ask_connections_to_rescan'] ?? $job->options['ask_connections_to_rescan'] ?? false)];
+        // A run that wrote down whether it asked connections is followed, because a run that took the
+        // choice from its option tiers stores it nowhere else. An older run of Rename Files carries
+        // the choice in its plan, and of any other task in its options.
+        $choices = ['ask_connections_to_rescan' => $asked ?? Cast::toBool($job->plan['ask_connections_to_rescan'] ?? $job->options['ask_connections_to_rescan'] ?? false)];
 
         return Cast::toBool($job->plan['renumbers'] ?? false)
             ? $choices + ['renumbers' => true, 'put_watch_history_back' => Cast::toBool($job->plan['put_watch_history_back'] ?? false)]

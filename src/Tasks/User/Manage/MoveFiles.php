@@ -986,6 +986,15 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             && $linkTargets->libraryPathOf($target) !== null;
     }
 
+    /** A move asks connections to rescan as its plan says, which the dialog or the Undo set. */
+    #[\Override]
+    protected function askedConnectionsForUndo(): bool
+    {
+        $plan = $this->taskPlanRegistry->getPlan();
+
+        return $plan instanceof MovePlan && $plan->askConnections;
+    }
+
     /**
      * Writes down, for Undo, the folders the run made for a move, when the run has a job, and keeps
      * the run's list for {@see afterRun()}. An Undo makes folders too, the ones its files come back

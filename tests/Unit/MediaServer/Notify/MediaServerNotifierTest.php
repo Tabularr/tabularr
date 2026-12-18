@@ -2434,6 +2434,50 @@ final class MediaServerNotifierTest extends TestCase
     }
 
     /**
+     * Files Tabularr moves into another title's folder that held files before them, as the Undo of a
+     * move across libraries puts episodes back, reach Jellyfin and Emby through that folder when the
+     * server held the title at its last reading. A title folder that holds nothing but what arrived,
+     * such as a folder made for the move, is new to the server whatever the title rows say, because a
+     * title's row follows its folder, so it is reached through the whole library.
+     */
+    public function testFilesMovedIntoAnotherTitleFolderTheServerHoldsReachItThroughThatFolder(): void
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('into-held-title'));
+        foreach (['Movie A/x.mkv', 'Show B/Season 01/b1.mkv', 'Show B/Season 01/x.mkv', 'New C/y.mkv'] as $file) {
+            @mkdir(dirname($root . '/' . $file), 0777, true);
+            file_put_contents($root . '/' . $file, 'v');
+        }
+        $connection = static fn(string $id): Connection => new Connection(id: $id, name: ucfirst($id), type: $id, enabled: true, address: $id, port: 1, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '', pathMappings: [['remote' => '/srv/media', 'local' => $root]], scanRequests: \App\Connections\Registry\ScanRequests::All);
+        [$notifier, , $jellyfin] = $this->notifier(
+            [$connection('jellyfin'), $connection('emby')],
+            libraryPath: new LibraryPath($root, 'series', 1, null, false, ['jellyfin', 'emby']),
+            jellyfinFolders: ['/srv/media'],
+            held: [$root . '/Movie A' => 'series', $root . '/Show B' => 'series', $root . '/New C' => 'series'],
+        );
+        $told = new \ArrayObject();
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use ($told): Result {
+            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
+            $told->append([$baseUrl, array_column($updates, 'path')]);
+
+            return Result::success();
+        });
+
+        $notifier->beginRun();
+        $notifier->afterMoveOrRename([['kind' => 'file', 'oldPath' => $root . '/Movie A/z.mkv', 'newPath' => $root . '/Show B/Season 01/x.mkv']], true);
+        $notifier->endRun();
+        self::assertSame([
+            ['http://jellyfin', ['/srv/media/Movie A', '/srv/media/Show B/Season 01']],
+            ['http://emby', ['/srv/media/Movie A', '/srv/media/Show B/Season 01']],
+        ], $told->getArrayCopy(), 'The folder the file left and the season folder it reached, and no library scan of the library.');
+
+        $told->exchangeArray([]);
+        $notifier->beginRun();
+        $notifier->afterMoveOrRename([['kind' => 'file', 'oldPath' => $root . '/Movie A/y.mkv', 'newPath' => $root . '/New C/y.mkv']], true);
+        $notifier->endRun();
+        self::assertContains(['http://jellyfin', ['/srv/media']], $told->getArrayCopy(), 'A title folder that holds only what arrived is reached through the whole library.');
+    }
+
+    /**
      * A follow-up read that finds more titles than the cap waiting is a run of its own, so past 25
      * title folders Plex is sent one library scan of the section in place of the rest.
      */

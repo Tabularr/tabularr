@@ -272,7 +272,10 @@ final class RenameFilesTest extends TestCase
         self::assertSame('Already named ' . basename($shortened), $outcome->report?->summary);
     }
 
-    /** An undo restores the name exactly, so it is never fitted, and the transfer refuses a name past 255 bytes. */
+    /**
+     * An undo restores the name exactly, so it is never fitted, and a name past the limit a file
+     * name can hold is skipped with the name and its length, the file keeping the name it has.
+     */
     public function testAnUndoIsNeverFitted(): void
     {
         $src = $this->makeFile('old.mkv');
@@ -282,8 +285,8 @@ final class RenameFilesTest extends TestCase
 
         $result = $this->task()->processItem($this->taskRunFile($src));
 
-        self::assertTrue($result->isFailure());
-        self::assertSame('Could not rename the file', $result->getMessage());
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertStringStartsWith('Skipped: The name ' . self::longEpisodeName() . ' is ', $result->getMessage());
         self::assertFileExists($src);
     }
 
@@ -1225,7 +1228,7 @@ final class RenameFilesTest extends TestCase
             $this->titlePaths(),
             new FollowingSidecars(new SidecarFiles($guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting)),
             $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
-            $this->shortenedNames ?? self::createStub(\App\Library\Rename\ShortenedFileNameRepository::class),
+            $this->shortenedNames ?? self::shortenedNamesThatPutBack(),
         );
     }
 
@@ -2187,6 +2190,15 @@ final class RenameFilesTest extends TestCase
             self::assertSame(rtrim($reason, '.'), $taskSkip->reason);
             self::assertSame([], $taskSkip->details, 'The catch-all repeats the reason as a detail.');
         }
+    }
+
+    /** The record of shortened names, which an Undo hands on to each name it puts back. */
+    private static function shortenedNamesThatPutBack(): \App\Library\Rename\ShortenedFileNameRepository
+    {
+        $names = self::createStub(\App\Library\Rename\ShortenedFileNameRepository::class);
+        $names->method('putBack')->willReturn(\App\Core\Models\Result::success());
+
+        return $names;
     }
 }
 
