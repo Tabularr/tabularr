@@ -545,7 +545,7 @@ All notable changes to this project are documented here. The format follows
   Auto Tagging rule, and a Folder view count leave the file out of the rule and of its opposite, with
   a line under the path bar that says how many files wait, and an Auto Tagging rule's preview says
   how many of its unknown titles wait. A task works the value out on the spot. An Opus track's Bit
-  Rate Mode comes from its encoder options, and the fields that a read by a version older than
+  Rate Mode comes from its encoder options, in a Matroska file and in an Ogg file alike, and the fields that a read by a version older than
   0.1.0-beta kept under Misc, such as Bit Rate Maximum and Buffer Size, move to their own columns.
   On a library of 134,000 files the update spends about half a second on these values, where it
   spent about 1.6 seconds.
