@@ -397,6 +397,18 @@ final readonly class TaskJob
     }
 
     /**
+     * The paths a page lists as the run's scope. A real run on the files a dry run found lists
+     * none, because its targets are the dry run's folders, which only its path locks read, and its
+     * target summary names the files it takes.
+     *
+     * @return list<string>
+     */
+    public function listedTargetPaths(): array
+    {
+        return $this->foundByDryRun() > 0 ? [] : $this->targetPaths;
+    }
+
+    /**
      * The staged outputs a run replaces, from its options, as ids above zero.
      *
      * @param array<array-key, mixed> $options

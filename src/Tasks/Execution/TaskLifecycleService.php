@@ -131,6 +131,12 @@ class TaskLifecycleService
         if ($plan->isFailure()) {
             return $plan->log($this->resultHandler, __METHOD__);
         }
+        // A real run that names its dry run reads the dry run's list again, so a retry once the task
+        // history cleared that list is refused as the Run for Real button refuses it.
+        $kept = $this->dryRunListKept($job);
+        if ($kept->isFailureOrNoOp()) {
+            return $kept->log($this->resultHandler, __METHOD__);
+        }
 
         $launch = $this->taskHandler->launch([
             'preset_ids'      => [],
@@ -152,6 +158,28 @@ class TaskLifecycleService
         $this->reviewRetriedRun($jobId, $launch);
 
         return $launch;
+    }
+
+    /**
+     * Whether the dry run a real run names still keeps the list of files it found, or the refusal
+     * that says why it does not. A run that names no dry run passes.
+     *
+     * @return Result<mixed>
+     */
+    private function dryRunListKept(TaskJob $job): Result
+    {
+        if ($job->foundByDryRun() < 1 || $this->foundFiles === null) {
+            return Result::success();
+        }
+        $dryRun = $this->taskJobRepository->getById($job->foundByDryRun())->log($this->resultHandler, __METHOD__);
+        if ($dryRun->isFailure()) {
+            return Result::fileNotFoundFailure('Dry run #' . $job->foundByDryRun() . ', whose files this run took, is no longer in the task history.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        /** @var TaskJob $source */
+        $source = $dryRun->getValue();
+
+        return $this->foundFiles->countsFor($source, time());
     }
 
     /**

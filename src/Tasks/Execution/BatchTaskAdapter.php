@@ -299,26 +299,40 @@ final class BatchTaskAdapter implements ExecutableTask
         // below. Its targets are the dry run's scope, which only its path locks read.
         $foundByDryRun = $planSeeded ? 0 : TaskJob::foundByDryRunOf($runOptions);
         $pages = null;
-        if ($foundByDryRun > 0 && $this->taskFileHistory !== null) {
+        if ($foundByDryRun > 0) {
+            // Its targets name the dry run's whole scope, so a run that cannot read the found files
+            // fails here rather than walk that scope.
+            if ($this->taskFileHistory === null) {
+                return Result::dependencyFailure('The run cannot read the files dry run #' . $foundByDryRun . ' found, so it takes none.', LogLevel::Error)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
             $history = $this->taskFileHistory;
-            $pages = $this->namedFilePages(
-                static function (mixed $after) use ($history, $foundByDryRun): Result {
-                    $read = $history->foundFilePageOfDryRun($foundByDryRun, Cast::toInt($after), SettingsRegistry::TASK_NAMED_FILE_PAGE_PATHS);
-                    if ($read->isFailure()) {
-                        return $read;
-                    }
-                    $rows = $read->getValue();
-                    $last = $rows === [] ? null : $rows[count($rows) - 1]['seq'];
+            $readPage = static function (mixed $after) use ($history, $foundByDryRun): Result {
+                $read = $history->foundFilePageOfDryRun($foundByDryRun, Cast::toInt($after), SettingsRegistry::TASK_NAMED_FILE_PAGE_PATHS);
+                if ($read->isFailure()) {
+                    return $read;
+                }
+                $rows = $read->getValue();
+                $last = $rows === [] ? null : $rows[count($rows) - 1]['seq'];
 
-                    return Result::successWithArray([
-                        'paths' => array_values(array_filter(array_column($rows, 'path'), static fn(string $path): bool => $path !== '')),
-                        'next' => count($rows) < SettingsRegistry::TASK_NAMED_FILE_PAGE_PATHS ? null : $last,
-                    ]);
-                },
-                $definition,
-                $taskKey,
-                $tags,
-            );
+                return Result::successWithArray([
+                    'rows' => count($rows),
+                    'paths' => array_values(array_filter(array_column($rows, 'path'), static fn(string $path): bool => $path !== '')),
+                    'next' => count($rows) < SettingsRegistry::TASK_NAMED_FILE_PAGE_PATHS ? null : $last,
+                ]);
+            };
+            // The launch refuses a dry run that found no file, so a list with no row is one the task
+            // history cleared while the run waited.
+            $first = $readPage(0)->log($this->resultHandler, __METHOD__);
+            if ($first->isFailure()) {
+                return $first;
+            }
+            $firstPage = $first->getValue();
+            if (!is_array($firstPage) || ($firstPage['rows'] ?? 0) === 0) {
+                return Result::invalidArgumentFailure('The task history no longer keeps the files dry run #' . $foundByDryRun . ' found, so this run has none to take.', LogLevel::Notice)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            $pages = $this->namedFilePages($readPage, $definition, $taskKey, $tags);
             $targetPaths = [];
             $tags = null;
         }
