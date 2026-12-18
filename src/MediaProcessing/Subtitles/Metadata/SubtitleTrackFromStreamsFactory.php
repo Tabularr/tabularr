@@ -26,6 +26,9 @@ use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
  */
 class SubtitleTrackFromStreamsFactory
 {
+    /** The codec id a DVB stream's track takes, Matroska's, so every reader of a track names DVB one way. */
+    private const string DVB_CODEC = 'S_DVBSUB';
+
     public function __construct(
         private readonly TempPathProvider     $tempPaths,
         private readonly LoggerInterface      $logger,
@@ -40,8 +43,11 @@ class SubtitleTrackFromStreamsFactory
      * @param string $realPath The video, which names the temp files.
      * @param list<array<string, mixed>> $subtitleStreams ffprobe's subtitle streams, in order.
      * @param array<int, MediaInfoText> $textTracks The video's MediaInfo text tracks.
+     * @param bool $withDvb Whether a DVB stream is kept too, as a track whose codec id is
+     *     Matroska's `S_DVBSUB` and whose file is a transport stream, for the tasks that read
+     *     picture subtitles, which copy it with FFmpeg. No other task writes a DVB track.
      */
-    public function createCollection(string $realPath, array $subtitleStreams, array $textTracks = []): SubtitleTrackCollection
+    public function createCollection(string $realPath, array $subtitleStreams, array $textTracks = [], bool $withDvb = false): SubtitleTrackCollection
     {
         $byTrackId = [];
         foreach ($textTracks as $textTrack) {
@@ -58,6 +64,9 @@ class SubtitleTrackFromStreamsFactory
             $extension = $info !== null ? SubtitleFormat::resolveExtension($info->codecId ?? '', $info->format) : '';
             if ($extension === '') {
                 $extension = SubtitleFormat::resolveExtension(self::codecTag($stream), self::streamFormat($stream));
+            }
+            if ($extension === '' && $withDvb && self::isDvb($stream, $info)) {
+                [$codecId, $extension] = [self::DVB_CODEC, 'ts'];
             }
             if ($extension === '') {
                 $this->logger->verbose('Skipping subtitle stream ' . $index . ' with no format to write: codec=' . Cast::toString($stream['codec_name'] ?? 'none'));
@@ -105,6 +114,12 @@ class SubtitleTrackFromStreamsFactory
         $track->setSubtitleFile($this->taskRunFileFactory->createSubtitleFile($subtitlePath));
 
         return $track;
+    }
+
+    /** @param array<string, mixed> $stream */
+    private static function isDvb(array $stream, ?MediaInfoText $info): bool
+    {
+        return Cast::toString($stream['codec_name'] ?? '') === 'dvb_subtitle' || strtolower($info->format ?? '') === 'dvb subtitle';
     }
 
     /**

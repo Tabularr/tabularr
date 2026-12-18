@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Subtitles;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\DisplayUtils;
@@ -162,6 +163,46 @@ final class CoverBurnedInSubtitlesTest extends TestCase
         self::assertSame([], $this->tempFiles());
     }
 
+    /**
+     * The cover asks for room for the script it writes, a file of a few kilobytes, rather than for
+     * the subtitle it reads, in both the installed and the staged run.
+     */
+    public function testTheCoverAsksForRoomForTheScriptItWrites(): void
+    {
+        $sizes = [];
+        $tempPaths = new class ($this->dir . '/tmp', $sizes) extends OutputTempPathProvider {
+            /**
+             * @param list<?int> $sizes
+             * @noinspection PhpMissingParentConstructorInspection
+             */
+            public function __construct(private readonly string $directory, private array &$sizes) {}
+
+            #[\Override]
+            public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
+            {
+                $this->sizes[] = $outputBytes;
+
+                return Result::successWithString($this->directory . '/' . count($this->sizes) . '.' . $extension);
+            }
+
+            #[\Override]
+            public function recordWritten(string $path, string $sourcePath): void {}
+
+            #[\Override]
+            public function release(string $path): void {}
+        };
+
+        $first = $this->task(tempPaths: $tempPaths)->processItem(new TaskRunFile($this->dir . '/Episode.en.srt'));
+        self::assertTrue($first->isSuccess(), $first->getMessage());
+        $installed = (int) filesize($this->dir . '/Episode.en.ass');
+        unlink($this->dir . '/Episode.en.ass');
+        $staged = $this->task(master: ['finished_output' => 'always-wait'], tempPaths: $tempPaths)->processItem(new TaskRunFile($this->dir . '/Episode.en.srt'));
+        self::assertTrue($staged->isSuccess(), $staged->getMessage());
+
+        self::assertSame([$installed, $installed], $sizes);
+        self::assertGreaterThan(0, $installed);
+    }
+
     public function testAnEarlierCoverGoesToTheTrashAndAnUnchangedOneStays(): void
     {
         $earlier = (new CoverAssWriter())->write([new CoverEvent(0, 1_000, 'earlier')], new CoverBoxStyle(bottomMargin: 40))->getValue();
@@ -308,7 +349,7 @@ final class CoverBurnedInSubtitlesTest extends TestCase
      * @param array<string, mixed> $options
      * @param array<string, mixed> $master
      */
-    private function task(array $options = [], array $master = [], ?string $trashDir = null): CoverBurnedInSubtitles
+    private function task(array $options = [], array $master = [], ?string $trashDir = null, ?OutputTempPathProvider $tempPaths = null): CoverBurnedInSubtitles
     {
         $logger = self::createStub(LoggerInterface::class);
         $handler = new ResultHandler($logger);
@@ -318,7 +359,7 @@ final class CoverBurnedInSubtitlesTest extends TestCase
         $taskOptions = new TaskRunOptions();
         $taskOptions->initialize([...CoverBurnedInSubtitles::DEFAULTS, 'clean_first' => false, ...$options]);
         $transfer = FileTransferFactory::sameDevice();
-        $tempPaths = OutputTempPaths::under($this->dir . '/tmp');
+        $tempPaths ??= OutputTempPaths::under($this->dir . '/tmp');
         $trashPaths = new FlatTrashPathProvider(fn(): string => $trashDir ?? $this->dir . '/trash');
 
         return new CoverBurnedInSubtitles(

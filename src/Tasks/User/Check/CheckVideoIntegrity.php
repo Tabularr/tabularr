@@ -22,6 +22,7 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipsAudioFfmpegCannotDecode;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -121,6 +122,8 @@ use App\Tasks\Execution\TaskRunOptions;
 )]
 class CheckVideoIntegrity extends AbstractBatchProcessor
 {
+    use SkipsAudioFfmpegCannotDecode;
+
     /**
      * ffmpeg noise that says nothing about the file being broken.
      *
@@ -233,6 +236,10 @@ class CheckVideoIntegrity extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        $undecodable = self::undecodableAudioSkip($taskRunFile);
+        if ($undecodable !== null) {
+            return $undecodable;
+        }
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject(
                 (new ProcessOutcomeBuilder())->markWouldChange()->report(FileReport::summary('Would check video integrity'))->build(),
