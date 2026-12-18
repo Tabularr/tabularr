@@ -24,7 +24,7 @@ A title that nothing has happened to since Tabularr found it says so.
 
 | A line about | Says |
 |---|---|
-| The folder | That the folder was renamed or moved, with its old and new name, whether you, Sonarr, Radarr, or a task moved it |
+| The folder | That the folder was renamed or moved, with its old and new name. A folder Tabularr renamed or moved says *By Tabularr*, a task's renames and the moves it asked Sonarr or Radarr for included. A folder that you, Sonarr, Radarr, or Lidarr moved on its own says *Found by Library Scan*, with *View Log* for the scan that found it at its new place, and says that Sonarr, Radarr, or Lidarr lists the title at the new folder when it does |
 | A merge | That another title's files moved into this title's folder, so Tabularr made the two one title, as [below](#merges-and-split-apart) says |
 | A split | That a merge was undone, and which title it gave back |
 | A tag | Which tag was turned on or off, by you or by Tabularr for you, as a merge does. Tags that Sonarr, Radarr, or a media server sets are not listed, because Tabularr reads them again on every sync |
