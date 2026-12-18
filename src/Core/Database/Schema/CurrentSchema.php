@@ -2143,11 +2143,19 @@ SQL);
     ];
 
     /**
+     * The index on the key of a film's extras as `V154FilmExtraItems` made it, unique in its title,
+     * which that released step still calls. {@see CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX} is the index
+     * a database holds now.
+     */
+    public const string MEDIA_ITEMS_EXTRA_KEY_INDEX = "CREATE UNIQUE INDEX IF NOT EXISTS idx_media_items_extra_key
+        ON media_items(media_title_id, extra_key) WHERE kind = 'extra'";
+
+    /**
      * The index that finds the lines of a film's extras by the key, which a companion's key equals or
      * extends. It is not unique, because two copies of one extra are two lines with the extra's key,
      * and the key is unique on `media_title_extras`.
      */
-    public const string MEDIA_ITEMS_EXTRA_KEY_INDEX = "CREATE INDEX IF NOT EXISTS idx_media_items_extra_key
+    public const string CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX = "CREATE INDEX IF NOT EXISTS idx_media_items_extra_key
         ON media_items(media_title_id, extra_key) WHERE kind = 'extra'";
 
     /**
@@ -2176,7 +2184,7 @@ SQL);
     private function createMediaItemsIndexes(): void
     {
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_items_lookup ON media_items(media_title_id, part_number)');
-        $this->db->exec(self::MEDIA_ITEMS_EXTRA_KEY_INDEX);
+        $this->db->exec(self::CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX);
         $this->db->exec(self::MEDIA_ITEMS_TITLE_EXTRA_INDEX);
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_entry_items_title ON media_entry_items(media_title_id)');
     }

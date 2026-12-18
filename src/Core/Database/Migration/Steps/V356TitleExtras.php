@@ -25,8 +25,8 @@ use App\Core\Utils\Json;
  * docs/MEDIA_IDENTITY.md "Film extras" says.
  *
  * The unique index `idx_media_items_extra_key` let one item alone hold an extra, so it is made again
- * with the same name, columns, and condition, without its uniqueness, which the owner allowed by name
- * for this step. Each extra item becomes the extra's row, and {@see FileLineageSplit} then splits
+ * with the same name, columns, and condition, without its uniqueness, because two copies of one extra
+ * are two lines with the one key. Each extra item becomes the extra's row, and {@see FileLineageSplit} then splits
  * every extra item that held two physical files, as {@see V355FileLineages} split every other item,
  * the line of the newest live video keeping the item's ID, a side file staying on its video's line,
  * and a check going with every line whose video had its bytes. One transaction covers the data, so a
@@ -91,7 +91,7 @@ final class V356TitleExtras implements MigrationStep
         // The key's index loses only its uniqueness: the same name, columns, and condition.
         $statements = [
             'DROP INDEX IF EXISTS idx_media_items_extra_key',
-            CurrentSchema::MEDIA_ITEMS_EXTRA_KEY_INDEX,
+            CurrentSchema::CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX,
             "INSERT OR IGNORE INTO media_title_extras (media_title_id, extra_key, created_at, updated_at)
              SELECT media_title_id, extra_key, MIN(created_at), MAX(updated_at) FROM media_items
               WHERE kind = 'extra' GROUP BY media_title_id, extra_key ORDER BY MIN(id)",
