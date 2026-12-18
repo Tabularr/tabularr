@@ -262,13 +262,6 @@ final class BatchRunResultsTest extends TestCase
         self::assertSame(count(self::SHOWS) + count(self::EXTRAS), array_sum($reads->idReads), 'Each listed file is read once.');
     }
 
-    /** @return iterable<string, array{string}> How the run ends: Stop, or a worker that was killed, which the sweep of a dead worker ends as failed. */
-    public static function ends(): iterable
-    {
-        yield 'Stop' => ['canceled'];
-        yield 'a killed worker' => ['failed'];
-    }
-
     /**
      * Stop asked while the run lists its files ends the run before its list is whole, so its row
      * still says it is finding files, and the end of the run keeps none of the rows it wrote. A
