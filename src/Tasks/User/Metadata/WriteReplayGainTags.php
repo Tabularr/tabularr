@@ -32,6 +32,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsAudioFfmpegCannotDecode;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\StagedAdjustment;
@@ -78,6 +79,8 @@ use App\Tasks\Execution\TaskRunOptions;
 )]
 final class WriteReplayGainTags extends AbstractMusicTagTask
 {
+    use SkipsAudioFfmpegCannotDecode;
+
     #[SkipReason(when: 'Existing ReplayGain Tags is Skip, and the file already has a track gain, and an album gain when Write Album Gain is on.')]
     private const string ALREADY_TAGGED = 'The file already has ReplayGain tags';
 
@@ -194,6 +197,10 @@ final class WriteReplayGainTags extends AbstractMusicTagTask
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        $undecodable = self::undecodableAudioSkip($taskRunFile);
+        if ($undecodable !== null) {
+            return $undecodable;
+        }
         $tags = $this->musicTagsOf($taskRunFile);
         if ($tags instanceof TaskSkip) {
             return ItemResult::skipped($tags);

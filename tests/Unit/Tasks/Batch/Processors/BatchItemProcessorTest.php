@@ -58,6 +58,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\History\TaskRunHistory;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Logging\TaskLogRepository;
+use App\Tasks\Staging\StagedOutputHolder;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\Staging\StagingSkips;
 use App\Tasks\Staging\StagingSkipSet;
@@ -108,6 +109,8 @@ final class BatchItemProcessorTest extends TestCase
         $this->setProp($instance, 'jobId', 0);
         $this->setProp($instance, 'runHistoryIds', []);
         $this->setProp($instance, 'outputIsProcessed', false);
+        $this->setProp($instance, 'stagedOutputHolder', self::createStub(StagedOutputHolder::class));
+        $this->setProp($instance, 'taskRunHistory', self::createStub(TaskRunHistory::class));
 
         $method = new ReflectionMethod(BatchItemProcessor::class, 'countAndPersistOutcome');
         $method->invoke($instance, new TaskRunFile('/library/Show/S01E01.mkv'), $outcome);
@@ -1246,6 +1249,7 @@ final class BatchItemProcessorTest extends TestCase
         $this->setProp($instance, 'outputIsProcessed', false);
         $this->setProp($instance, 'taskRunHistory', $history);
         $this->setProp($instance, 'taskJobLifecycleRepository', $lifecycle);
+        $this->setProp($instance, 'stagedOutputHolder', self::createStub(StagedOutputHolder::class));
 
         $item = new TaskRunFile($source);
         $item->setItemDataValue('__originalPath', $source);

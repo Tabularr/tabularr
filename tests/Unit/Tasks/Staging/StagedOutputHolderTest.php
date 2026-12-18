@@ -347,7 +347,6 @@ final class StagedOutputHolderTest extends TestCase
         [, $source] = $this->stagedSplit();
         $old = $this->oldRow($source);
         $replacement = $this->createMock(StagedReplacement::class);
-        $replacement->method('replacesAny')->willReturn(true);
         $replacement->expects($this->once())->method('replacedFor')->with('split', 1)->willReturn($old);
         $replacement->expects($this->once())->method('retire')->with($old)->willReturn(Result::success('Replaced.'));
         $holder = $this->holder(self::createStub(StagedOutputRepository::class), self::createStub(StagedOutputNotifier::class), $replacement);
@@ -360,7 +359,6 @@ final class StagedOutputHolderTest extends TestCase
     public function testAnUnchangedFileLeavesTheStagedOutput(): void
     {
         $replacement = $this->createMock(StagedReplacement::class);
-        $replacement->method('replacesAny')->willReturn(true);
         $replacement->expects($this->never())->method('retire');
         $holder = $this->holder(self::createStub(StagedOutputRepository::class), self::createStub(StagedOutputNotifier::class), $replacement);
 

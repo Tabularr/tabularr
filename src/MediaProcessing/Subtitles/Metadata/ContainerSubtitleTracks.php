@@ -32,8 +32,11 @@ class ContainerSubtitleTracks
         private readonly ResultHandler                   $resultHandler,
     ) {}
 
-    /** @return Result<SubtitleTrackCollection> */
-    public function read(TaskRunFile $taskRunFile): Result
+    /**
+     * @param bool $withDvb Whether DVB tracks are kept, for the tasks that read picture subtitles.
+     * @return Result<SubtitleTrackCollection>
+     */
+    public function read(TaskRunFile $taskRunFile, bool $withDvb = false): Result
     {
         $path = $taskRunFile->getRealPath();
         $mediaInfo = $this->mediaInfoService->getMediaInfo($taskRunFile)->log($this->resultHandler, __METHOD__);
@@ -56,6 +59,6 @@ class ContainerSubtitleTracks
         /** @var list<array<string, mixed>> $subtitleStreams */
         $subtitleStreams = $streams->getValue();
 
-        return Result::successWithObject($this->factory->createCollection($path, $subtitleStreams, $record->textTracks));
+        return Result::successWithObject($this->factory->createCollection($path, $subtitleStreams, $record->textTracks, $withDvb));
     }
 }

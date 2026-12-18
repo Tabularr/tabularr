@@ -14,12 +14,11 @@ namespace App\Tools\Provisioning;
  * one of its bytes, so the hash proves the bytes have not changed since they were measured. Each
  * size is the size the repository's tree gives.
  *
- * English is a set of its own, because the Tesseract button installs it. The other set holds
- * each language that read at least as well as Spanish and French on the measured synthetic
- * subtitles, with the repair of the music note. Italian and Portuguese read fewer cues right than
- * French, Italian because Tesseract reads its word Io as lo, which is a word too, and Portuguese
- * because it reads a music note as many signs, so neither is offered. Arabic, which read one cue
- * in five right, is left out, and Chinese and Japanese wait until a user asks for them.
+ * English is a set of its own, because the Tesseract button installs it. The other set holds the
+ * languages measured on synthetic subtitles, Greek and Korean included though they read fewer cues
+ * right than the rest, because every file Tabularr reads waits for a person to check it. Arabic,
+ * which read one cue in five right, is left out, and Chinese and Japanese wait until a user asks
+ * for them.
  */
 final class OcrModelCatalog
 {
@@ -37,6 +36,8 @@ final class OcrModelCatalog
         'spa' => ['Spanish', 'e2c1ffdad8b30f26c45d4017a9183d3a7f9aa69e59918be4f88b126fac99ab2c', 13_570_187, OcrModelSet::OtherLanguages],
         'fra' => ['French', '907743d98915c91a3906dfbf6e48b97598346698fe53aaa797e1a064ffcac913', 3_972_885, OcrModelSet::OtherLanguages],
         'deu' => ['German', '8407331d6aa0229dc927685c01a7938fc5a641d1a9524f74838cdac599f0d06e', 8_628_461, OcrModelSet::OtherLanguages],
+        'ita' => ['Italian', '8df9c89176fb93f56bf4b2d4ede04c01c1f31d4b7697fbd76cc336df700f3f38', 8_863_635, OcrModelSet::OtherLanguages],
+        'por' => ['Portuguese', '711de9dbb8052067bd42f16b9119967f30bada80d57e2ef24f65d09f531adb04', 8_159_939, OcrModelSet::OtherLanguages],
         'nld' => ['Dutch', '92e7a1ad4bf8082e268de57c7823316ec024935702c6ed2a1e473b3a071aa733', 8_903_736, OcrModelSet::OtherLanguages],
         'swe' => ['Swedish', '360303308aa5d4a912ac3b3637691152b7532d9bd6e960639db1affb83db7ea9', 14_325_549, OcrModelSet::OtherLanguages],
         'pol' => ['Polish', 'e80cc4cefbdface06e9223f43f089556b9dcf104020fbc0a200f6863c57d4405', 11_978_867, OcrModelSet::OtherLanguages],
@@ -47,8 +48,8 @@ final class OcrModelCatalog
 
     /**
      * The Tesseract code of each language by its two-letter code, as a track's tag reads once
-     * normalized, for every language Tesseract has a model of that Tabularr names. Italian,
-     * Portuguese, Chinese, Japanese, and Arabic are here, so a track in one of them is named as a language Tabularr has
+     * normalized, for every language Tesseract has a model of that Tabularr names. Chinese,
+     * Japanese, and Arabic are here, so a track in one of them is named as a language Tabularr has
      * no model of rather than as an unknown one.
      *
      * @var array<string, string>
