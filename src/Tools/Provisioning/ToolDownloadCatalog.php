@@ -12,7 +12,10 @@ use App\Core\Platform\HostPlatform;
  * FFmpeg, MediaInfo, and MKVToolNix are pinned for Windows x64 only. dovi_tool and the speech
  * language model are pinned for every system Tabularr runs on, Windows x64, Linux on x86_64 and
  * arm64, and macOS, because no distribution or Homebrew core carries them, so
- * {@see self::offersOnThisHost()} answers per package.
+ * {@see self::offersOnThisHost()} answers per package. Tesseract is pinned for no system, because
+ * its project and the builds it links to publish Windows installers only, which the bundled 7-Zip
+ * cannot unpack and which Tabularr does not run, and every other system's own packages carry it.
+ * Its language models are pinned in {@see OcrModelCatalog}.
  *
  * The speech language model is sherpa-onnx's two programs, its voice activity detector and its
  * spoken language identification, with two models they read: Silero VAD, which finds the speech
@@ -74,12 +77,15 @@ class ToolDownloadCatalog
     }
 
     /**
-     * Whether this machine can install the package from this catalog: every package on
-     * Windows, and dovi_tool and the speech language model on Linux on x86_64 or arm64 and on
-     * macOS, where the package manager provides the others.
+     * Whether this machine can install the package from this catalog: every package but
+     * Tesseract on Windows, and dovi_tool and the speech language model on Linux on x86_64 or
+     * arm64 and on macOS, where the package manager provides the others.
      */
     public function offersOnThisHost(ToolPackage $package): bool
     {
+        if ($package === ToolPackage::Tesseract) {
+            return false;
+        }
         if ($this->platform->isWindows()) {
             return true;
         }
@@ -114,13 +120,27 @@ class ToolDownloadCatalog
     {
         $downloads = [];
         foreach (ToolPackage::cases() as $package) {
-            $downloads[$package->value] = $this->for($package);
+            $download = $this->find($package);
+            if ($download !== null) {
+                $downloads[$package->value] = $download;
+            }
         }
 
         return $downloads;
     }
 
+    /**
+     * The pinned artifact of a package Tabularr downloads. Tesseract is no such package, and asking
+     * for it is a programmer error, as an enum's from() with a wrong value is, so a caller that
+     * walks every package asks {@see self::find()}.
+     */
     public function for(ToolPackage $package): ToolDownload
+    {
+        return $this->find($package) ?? throw new \LogicException('Tabularr downloads no ' . $package->label() . ', so ToolDownloadCatalog::for() has no artifact of it; ask find().');
+    }
+
+    /** The pinned artifact of the package, or null for Tesseract, which no system downloads from here. */
+    public function find(ToolPackage $package): ?ToolDownload
     {
         return match ($package) {
             // GyanD/codexffmpeg is gyan.dev's own release repository, serving the same
@@ -177,6 +197,7 @@ class ToolDownloadCatalog
             ),
 
             ToolPackage::DoviTool => $this->doviTool(),
+            ToolPackage::Tesseract => null,
             ToolPackage::SpeechLanguageModel => $this->speechLanguageModel(),
         };
     }

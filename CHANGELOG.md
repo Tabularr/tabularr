@@ -64,6 +64,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Convert Embedded Picture Subtitles to SRT Files.** The task reads the PGS subtitle
+  tracks of a Blu-ray copy, and the VobSub subtitle tracks of a DVD copy in an MKV file, with
+  Tesseract and writes each as an SRT file beside the video, in English, Spanish, French, German,
+  Dutch, Swedish, Polish, Russian, Greek, and Korean. It repairs a music note that Tesseract read as
+  another sign in every language, and English text takes the repairs of a capital I that Fix
+  Subtitles makes and six more measured on real subtitles. Every file waits in Staged Files,
+  because Tesseract misreads some cues, and Open in Edit Subtitles on its row corrects it in the
+  Edit step before you accept it. The text has no italics, and a DVB track of a TV recording is
+  left with its reason.
+- **Settings — Tesseract and its language models are on Settings → Media Tools.** Install beside
+  Tesseract downloads its English model, and Install beside Other Subtitle Languages downloads the
+  models of the other nine languages, each at a pinned version whose checksum Tabularr checks. The
+  Debian and RPM packages recommend Tesseract, the Arch package lists it as optional, and the
+  container image includes it. On Windows and macOS the page says how to install it, and the
+  install guide of each system gives its command with the other media tools.
+- **Tasks — Set Languages of Undetermined Subtitle Tracks reads the language of a picture
+  subtitle.** Once Tesseract and its models are installed, a PGS track, and a VobSub track of an MKV
+  file, that is tagged undetermined is read on a sample of its cues and tagged by the rule a text
+  track is.
 - **Tasks — Set Languages of Undetermined Audio Tracks hears which language a track speaks, with
   the speech language model you install on Settings → Media Tools.** The model is sherpa-onnx with
   Silero VAD and OpenAI's Whisper, about 200 MB, and Tabularr installs it on Windows, Linux, and
@@ -429,6 +448,42 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A preset you add from Templates takes each later fix of its template while you leave it as
+  it is.** A column, filter, or style preset added from the Templates tab, and each starter preset,
+  now takes the template's new form when an update ships one, its new name included while the
+  preset still has the template's name. A preset you change in any way, its name or its description
+  included, keeps what you saved from then on, and so does a duplicate of a preset. The update finds
+  the copies you saved before it that still match a form their template had, and those follow too.
+- **UI — The path bar names a title's folder only when another title would read the same.** The last
+  part of the path bar shows the folder name rather than the title only when another title of the
+  same kind and the same year has that title, as two copies of one movie do. The movie Zodiac (2007)
+  reads "Zodiac", where it read "Zodiac (2007) {tmdb-1949}" because an album named Zodiac exists.
+- **Library — The Title History leads each line a run wrote to that run's log.** A merge that a library
+  scan makes after another app moved the files, such as Lidarr renaming an artist folder, says "Found
+  by Library Scan", and a folder that a task renamed or moved names the task, such as "By Rename Title
+  Folders to Match Media Manager", each with *View Log* for the run. Every other change Tabularr makes
+  during a run, a move of a media location included, names the run the same way. A line whose run was
+  deleted keeps its words and says Tabularr where it named the run.
+
+- **Tasks — Accept Staged Output's reasons on the Tasks page are clearer.** A refused Accept names
+  the Staged Files row and the first part of a join rather than "the row" and "part 1", and says
+  "a file that Accept moves" rather than "a file the install moves". When the trash could not take
+  a file, or a file could not be moved into place, the row now says that the Events page says why.
+- **UI — In the dark theme, the current page's wash in the top bar is teal.** It read as a blue
+  beside the teal wash of the Filters box, and now has the same teal. The light theme is unchanged.
+
+- **Tasks — A name Tabularr gave a preset, a system schedule, or a trigger follows its task's name.**
+  A preset saved without a name, such as "Preset - Sync Subtitle Files - 20261217-120000", a system
+  schedule, and a trigger that still has the name the trigger wizard offered, such as "Sonarr: Sync
+  Subtitle Files 2", now take the task's new name whenever an update renames the task, when
+  Tabularr starts. A preset without a name was left with the old name before. A name you typed is
+  never changed. A preset or a trigger in a settings file carries the same, so an import of the
+  file matches the one here that took the new name.
+- **Deploy — The .deb and the .rpm recommend bzip2, and the Arch package lists it as an optional
+  dependency.** The speech language model that Set Languages of Undetermined Audio Tracks can use
+  comes as a .tar.bz2, which a minimal Debian could not unpack. A normal install now brings bzip2,
+  and the report an install prints names it with the command that installs it when it did not
+  arrive, as on a system that installs no recommended packages.
 - **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel's RT Critics and
   RT Audience ratings drew their red logos on a dark red square, which the tomato and the popcorn
   were lost on. Both squares are now a neutral dark gray, as Trakt's is.
@@ -455,10 +510,14 @@ All notable changes to this project are documented here. The format follows
   page a system task, such as Library Scan, Save Posters, or Get Recent Changes from Managers and
   Servers, now writes what it did under its results bar in the same words as a user task, as "1 of
   12 titles changed", "32 posters saved", or "No changes needed", and while it runs toward a number
-  it knows, as "3 of 12 checked". The line under the task's name keeps only what the results do not
-  say, such as which connection did not answer, and no longer starts with "Completed". Notifications
-  and the Events page still read the whole sentence. Runs that finished before this update show as
-  they did.
+  it knows, as "3 of 12 checked", a count that moves with the run on a page left open. A Library
+  Scan counts the files its walk has checked there while the walk runs, and counts new files apart
+  once it ends, so a first scan reads "3,181 files added"
+  and a scan that finds both reads "3 of 3,181 files added; 5 changed". The line under the task's
+  name keeps only what the results do not say, such as which connection did not answer, and no
+  longer starts with "Completed". Notifications and the Events page still read the whole sentence,
+  and a run that has nothing more to say names its task there, as "'Measure Folder Sizes' finished:
+  7 data folders measured.". Runs that finished before this update show as they did.
 
 - **Library — Tabularr asks Plex only about the Plex libraries it reads.** A scan and Get Recent
   Changes from Managers and Servers asked Plex what changed in every Plex library, also in the
@@ -774,6 +833,58 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
+  server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
+  or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the
+  connection check sees it answer again, also while the task's schedule is turned off, so a new
+  folder its changes name no longer waits for the next Library Scan. The run's closing line then says
+  that Tabularr reads the server again once it answers, where it said that the next run asks it again
+  though no run came while the schedule was off. Two reads of one server that save where they read up
+  to at the same moment no longer write over each other, so a folder is no longer queued for a scan a
+  second time.
+- **Library — A folder that changes while a long Library Scan runs is never left unscanned.** The
+  folders that the folder watcher, Get Recent Changes from Managers and Servers, Sonarr, Radarr,
+  Lidarr, the API, and the scan buttons ask to scan behind a running scan now wait in one list of
+  folders that one waiting scan of each kind holds, and the running scan takes from it the folders
+  it walked. A folder asked for again in the same second as the running scan read the list could be
+  taken without its new change being read, and it now waits for the next scan. The update moves
+  every folder a waiting scan held, and the work earlier scans owed, into the new lists, so no
+  folder and no owed read is lost.
+- **Tasks — In Move to Trash, an NFO file that waited for its video goes to the trash when the video cannot.** When
+  the run holds an NFO file before its video, as it does for a video whose name starts with a lower case
+  letter after m or a letter outside English, and the video then could not be moved or was deleted by
+  another app before the run got to it, the NFO file now goes to the trash on its own, and you restore
+  it on its own. When the run reaches its time limit before the video, the NFO file's result says it
+  stayed in its folder, where it said that the file would go to the trash with the video.
+
+- **Tasks — A running task's counts move on a page left open.** The count under a running task's
+  results bar on its Active Now card, such as "3 of 10 processed", the bar's changed, failed, and
+  skipped parts, and the count beside the percent in the task monitor now move as the run works,
+  as a running system task's count already did. Before, they changed only when the card or the
+  monitor was drawn again.
+
+- **Tasks — The Changes panel of a staged output names a changed HDR format of the video.** A
+  staged Convert Dolby Vision Profile 7 to 8.1 or Remove Dolby Vision Layer output said its video was
+  unchanged, because the comparison read no HDR format. The panel now lists the video with its
+  format before and after, such as "Dolby Vision profile 7 → Dolby Vision profile 8.1" or "Dolby
+  Vision profile 8.1 → HDR10", for the staged output of every task.
+- **Tasks — Choosing new tracks for a staged file whose original another program changed replaces
+  the old output.** When Sonarr, Radarr, or another program had changed the original after a task
+  staged its output, a rerun such as Choose New Tracks staged a second output beside the first, so
+  Staged Files showed two rows for one file. The rerun now finds the row it replaces by the
+  original's path as well, and Staged Files keeps one row for the file.
+- **Tasks — Name Tracks from MediaInfo keeps the SDH, Commentary, and AD words of a track.** On a
+  system whose MediaInfo is older than 26.05, as most Linux distributions ship, every SDH subtitle
+  and commentary of an MKV lost its word, and a track that only its old title named as SDH, a
+  commentary, or an audio description lost it under any MediaInfo. The task reads an MKV's flags from
+  the file itself and keeps a role its old title names.
+- **Tasks — A run's closing sentence counts the outputs it staged.** A run that changed one file
+  and staged three read "Completed: 4 checked, 1 changed of 4.", and now reads "Completed: 4
+  checked, 1 changed, 3 staged of 4.".
+- **Tasks — A run that found one file says "1 match".** Check Files Against Checksums and every
+  finder that found one file read "1 matches" in the closing sentence.
+- **Tasks — Install External Tools writes dovi_tool with its small first letter.** A run that
+  installed it read "Dovi_tool 2.3.4 is new.", and now reads "dovi_tool 2.3.4 is new.".
 - **UI — Two rows of the top search that read the same name their library or their folder.** Two
   copies of one series or movie, such as a dub kept in another library beside the original, showed
   the same name, year, and IDs in the top search, so a person took them for one folder. Each such
@@ -783,6 +894,15 @@ All notable changes to this project are documented here. The format follows
   the last part of the path bar, so both copies read the same. The path bar now shows the folder's
   name for such a title, such as "The Office (US) (2005) (Spanish) {tvdb-73244}", and keeps the
   title's name for every other title.
+- **UI — Two rows of one name in the top search say where each is even when their IDs differ.** A
+  copy that Sonarr or Radarr does not list shows only the ID in its folder name, while the copy it
+  lists shows every ID, so the two rows of one series or movie were not taken as alike and neither
+  named its library or folder. Rows of one name now name their place whatever IDs they show, and a
+  name that differs only in letter case or accents, as a copy named by its folder can, counts as
+  the same name in the top search and in the path bar.
+- **Performance — The path bar of a title no longer reads every title's name.** Each fetch of the
+  Media Table opened on a title asked whether another title has its name by reading the names of
+  all titles, which took about 23 ms on a library of 70,000 titles, and now takes well under 1 ms.
 - **Library — An NFO file that Move to Trash meets before its video goes to the trash with the
   video.** On a library that lists NFO files, the Delete dialog's Folders mode hands Move to Trash
   each NFO file as a file of its own, and an NFO file that came before its video, such as
@@ -795,6 +915,15 @@ All notable changes to this project are documented here. The format follows
   moved it. Such a row now says "Found by Library Scan" with View Log for that scan, and adds
   "Sonarr lists the title at this folder." when Sonarr, Radarr, or Lidarr lists the title there,
   naming that app. A folder Tabularr renamed or moved itself still says "By Tabularr".
+- **Tasks — Look for New Orders counts the shows a media server does not hold.** When the server held
+  none or only some of the series a run asked about, the run's line said once "Plex does not hold this
+  series." however many it missed. It now says how many, as "Plex does not hold 2 of the 3 shows.".
+
+- **Tasks — Read Detailed MediaInfo with nothing to read says so.** A run that found no file waiting
+  for its Detailed MediaInfo showed "Completed: no files were found in the selected location." on the
+  Tasks page, as if a chosen folder were empty. It now shows "No file waits for its Detailed
+  MediaInfo.".
+
 - **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** PHP 8.6.1 and FrankenPHP 1.14.2,
   both released on December 17, 2026, fix 15 vulnerabilities in PHP and 13 in FrankenPHP, and Go
   1.27.5, which builds them, fixes 2 in its web server. Two of PHP's reach Tabularr: a web server
@@ -857,16 +986,31 @@ All notable changes to this project are documented here. The format follows
   Container off refreshes an MKV's statistics tags with mkvpropedit, which keeps the name of the
   program that wrote the file, so an MKV that FFmpeg, HandBrake, Tdarr, or Unmanic wrote was still
   taken as one that kept another file's tags, and its audio counted as video: a 5.57 Mbps stream
-  with a TrueHD track read 9.44 Mbps and was left off the list. Tabularr now reads with ffprobe which
-  program wrote the tags, when it reads a file's MediaInfo, and trusts the tags mkvpropedit or the
-  file's own program wrote. A file already in a library gets the same read in the background after
-  the update, a few files at a time and never while a library scan runs.
+  with a TrueHD track read 9.44 Mbps and was not listed by Find Low Bitrate for Resolution.
+  Tabularr now reads with ffprobe which program wrote the tags when it reads a file's MediaInfo,
+  and trusts the tags that mkvpropedit or the file's own program wrote. A file already in a library
+  gets the same read in the background after the update, never while a library scan runs.
+- **Tasks — Rebuild Track Size Metadata refreshes an MKV whose statistics tags another program
+  wrote.** An MKV that FFmpeg, HandBrake, Tdarr, or Unmanic made from another MKV keeps that file's
+  statistics tags, and the task left such a file alone whenever the copied track sizes happened to
+  add up to the file's size. The task now takes every MKV whose tags another program wrote as one
+  with wrong track sizes, so Find Low Bitrate for Resolution and the Bitrate column read its own
+  bitrate afterwards.
 - **UI — A season's or title's row in the task monitor keeps its library and its season whole.** A
   long series name was cut at the end of the row, so two seasons of one series in two libraries
   both read "… in Anime Shows Dual:…". The row now shortens the series name and always shows the
   library and the season, with the whole name in its tooltip as before. A task that finds mixed
   seasons, such as Find Mixed Release Groups, also dropped the library from those two rows, so they
   read alike, and now names it.
+- **UI — A season's or title's row in the task monitor shows its shortened series name right
+  before the library and the season.** A row too narrow for its name left a gap after the
+  ellipsis, as "Learned t… : Season 01", and now reads "Learned t…: Season 01".
+- **Library — A scan of new MKV files reads which program wrote their statistics tags as many
+  files at once as it reads MediaInfo.** On a computer with two cores, a scan of 400 new MKV files
+  that other programs wrote took 17 seconds while it read them one after another, against 7 seconds
+  without the read, and now takes 13. A file that ffprobe could not
+  read at that moment, such as one on a share that dropped out, is read again later rather than
+  taken as one whose tags name no program.
 - **Tasks — A task leaves an original alone while another task's new file made from it waits in
   Staged Files.** A second task could change the original, which left the waiting file with nothing
   to replace, and a rerun of the first task from Choose New Tracks or another adjustment then put a

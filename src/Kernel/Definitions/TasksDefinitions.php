@@ -76,6 +76,8 @@ final class TasksDefinitions
             // The worker stores its deadline as a reading of this clock and the backstop compares it.
             \App\Tasks\Execution\TaskDeadline::class => autowire()->constructorParameter('clock', get(\App\Core\Utils\AwakeClock::class)),
             \App\Tasks\Execution\RunWait::class => autowire(),
+            // The connection monitor hears no other observer of a connection that answers.
+            \App\Connections\Registry\ConnectionAnswerObserver::class => autowire(\App\Tasks\System\OwedRecentChangesReadLauncher::class),
             \App\Tasks\Execution\JobDeadlineDuty::class => autowire()->constructorParameter('clock', get(\App\Core\Utils\AwakeClock::class)),
             // The sanctioned container wrapper, on the NoServiceLocatorInjectionRule
             // allowlist. Autowiring cannot pick the implementation for the interface, so
@@ -100,6 +102,7 @@ final class TasksDefinitions
             // The library purge declares the per-file task history it deletes, and the task
             // history answers it.
             TaskFileHistoryPurge::class                       => get(TaskRunHistory::class),
+            \App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles::class => get(\App\Tasks\Staging\StagedSubtitleFiles::class),
             // The memory panel names the run each task worker holds, which the run rows answer.
             \App\Core\Diagnostics\TaskWorkerRuns::class       => get(\App\Tasks\Jobs\TaskWorkerRunNames::class),
             // Export Table View as CSV reads the media table's rows through a port the table answers.

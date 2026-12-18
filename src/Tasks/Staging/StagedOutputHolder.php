@@ -106,7 +106,7 @@ class StagedOutputHolder
 
         // The output this run replaces goes only now, when the new one exists, and stays when it
         // cannot go, because the database holds one staged output per file.
-        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId);
+        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId, $sourcePath);
         if ($replaced !== null) {
             $retired = $this->replacement->retire($replaced);
             if ($retired->isFailure()) {
@@ -180,7 +180,7 @@ class StagedOutputHolder
         // the database holds one staged output per file and the old one stays until the new one
         // is in place, when {@see replacedByInstall()} retires it. An install that fails then
         // leaves the person's waiting output and its row as they were.
-        if ($this->replacement->replacedFor($taskKey, $mediaFileId) !== null) {
+        if ($this->replacement->replacedFor($taskKey, $mediaFileId, $sourcePath) !== null) {
             return null;
         }
         $staged = $this->stagedOutputs->stage(
@@ -224,12 +224,12 @@ class StagedOutputHolder
      * that file rejected, because the new version took the place the staged one waited for. A
      * staged output that could not go stays in Staged Files, and the file's row says so.
      */
-    public function replacedByInstall(ProcessOutcome $outcome, ?int $mediaFileId, string $taskKey): ProcessOutcome
+    public function replacedByInstall(ProcessOutcome $outcome, ?int $mediaFileId, string $taskKey, ?string $sourcePath = null): ProcessOutcome
     {
         if ($outcome->isStaged() || !$outcome->changed || !$this->replacement->replacesAny()) {
             return $outcome;
         }
-        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId);
+        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId, $sourcePath);
         if ($replaced === null) {
             return $outcome;
         }

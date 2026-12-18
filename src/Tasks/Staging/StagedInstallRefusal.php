@@ -15,19 +15,19 @@ enum StagedInstallRefusal
     /** A file took a name the output goes to after the output was staged. */
     case NameTaken;
 
-    /** A file the install moves is no longer there. */
+    /** A file that Accept moves is no longer there. */
     case FileGone;
 
-    /** A file the install moves changed after the output was staged. */
+    /** A file that Accept moves changed after the output was staged. */
     case FileChanged;
 
     /** A subtitle file of the original was not cut with it, so no part would get it. */
     case SubtitlesNotCut;
 
-    /** The trash cannot take a file the install moves there. */
+    /** The trash could not take a file that Accept moves there. */
     case TrashRefused;
 
-    /** The row does not say where part 1 of a join goes. */
+    /** The Staged Files row does not say where the first part of a join goes. */
     case RowIncomplete;
 
     /** A file could not be moved into place, and every move was put back. */

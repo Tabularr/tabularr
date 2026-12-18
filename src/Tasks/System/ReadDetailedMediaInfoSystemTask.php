@@ -20,6 +20,7 @@ use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Jobs\ActiveLibraryScans;
@@ -70,7 +71,7 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
         return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** @return Result<TaskRunSummary|null> */
+    /** @return Result<TaskOutcome|null> */
     #[Override]
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
@@ -89,7 +90,11 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
                 ? 'No file in the chosen folders waits for its Detailed MediaInfo.'
                 : 'No file waits for its Detailed MediaInfo.';
 
-            return Result::successWithObject(new TaskRunSummary(0, 0, 0, 0, 0), $message)->withCategory(LogCategory::forClass(self::class));
+            // The run's own line, because an empty summary reads as the engine's line for a search
+            // that found nothing in a chosen folder. Nothing waiting is not news for the Events page.
+            $outcome = new SystemTaskOutcome($message, notable: false);
+
+            return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $reporter->emit('running', MediaInfoTaskProgress::FIRST_PERCENT, sprintf('Reading the Detailed MediaInfo of %s.', CountFormatter::withNoun($total, 'file', 'files')), null, 'info');
@@ -197,7 +202,7 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
         // results bar shows, so the line says only what else happened: a pause, the files left as
         // they are, and the shares that did not answer.
         $message = trim(($stopped === 'scan' ? 'Paused for a library scan. The next run goes on after the scan. ' : '')
-            . ($left === 0 ? '' : sprintf('%s left as %s.', $left === 1 ? 'One was' : CountFormatter::format($left) . ' were', $left === 1 ? 'it was' : 'they were')));
+            . ($left === 0 ? '' : ($left === 1 ? 'The other was left as it was.' : 'The others were left as they were.')));
         $silent = $shares->silentShareSentences();
         if ($silent !== []) {
             $message .= ' ' . implode(' ', $silent);

@@ -89,6 +89,44 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
         );
     }
 
+    /**
+     * A merge a library scan made says the scan found the move and opens that run's log, and a
+     * folder a task renamed names the task and opens its log, so every row a run wrote leads to the
+     * run. Once the runs are deleted, the rows keep their words and open no log.
+     */
+    public function testAMergeAScanMadeAndAFolderATaskRenamedLeadToTheirRuns(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES
+            (1, 'A', '/music/10cc (UK)/A (1973)', 'album', 'now', 'now'), (2, 'A', '/music/10cc/A (1973)', 'album', 'now', 'now')");
+        $this->exec("INSERT INTO jobs (id, task_key, status, created_at) VALUES (9, 'scan', 'completed', 'now'), (12, 'sync_title_folder_name', 'completed', 'now')");
+        $history = new TitleHistory($this->main, $this->logger, new SqliteRunnerFactory());
+        $runner = (new SqliteRunnerFactory())->createStatementRunner($this->main->getDb(), $this->logger);
+        self::assertTrue($history->record(TitleChangeCause::found(9), static fn(): Result => $runner->execute('UPDATE media_titles SET merged_into_id = 1 WHERE id = 2', [], 'merge'))->isSuccess());
+        $this->moveFolder(1, '/music/10cc (UK)/A', TitleChangeCause::task(12));
+
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('labelFor')->willReturnCallback(static fn(string $key): string => $key === 'scan' ? 'Library Scan' : 'Rename Title Folders to Match Media Manager');
+        $lines = fn(): array => array_map(static fn(array $line): array => [$line['sentence'] . ' ' . $line['who'], $line['log']], $this->presenter($registry)->model(1)->getValue()['lines']);
+
+        self::assertSame(
+            [
+                ['Folder renamed from “A (1973)” to “A”. By Rename Title Folders to Match Media Manager', 12],
+                ['Merged with the title that was at “/music/10cc/A (1973)”, because every file it still had moved here. Found by Library Scan', 9],
+            ],
+            $lines(),
+        );
+
+        $this->exec('DELETE FROM jobs');
+
+        self::assertSame(
+            [
+                ['Folder renamed from “A (1973)” to “A”. By Tabularr', 0],
+                ['Merged with the title that was at “/music/10cc/A (1973)”, because every file it still had moved here. Found by Tabularr', 0],
+            ],
+            $lines(),
+        );
+    }
+
     private function moveFolder(int $titleId, string $folder, ?TitleChangeCause $cause): void
     {
         $runner = (new SqliteRunnerFactory())->createStatementRunner($this->main->getDb(), $this->logger);

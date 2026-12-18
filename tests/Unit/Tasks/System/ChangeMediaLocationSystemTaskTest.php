@@ -16,6 +16,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\System\ChangeMediaLocationSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\SystemTaskLines;
 
 final class ChangeMediaLocationSystemTaskTest extends TestCase
 {
@@ -47,6 +48,7 @@ final class ChangeMediaLocationSystemTaskTest extends TestCase
             $this->context(['old_prefix' => '/srv/library/media/', 'new_prefix' => 'Z:\\']),
             self::createStub(TaskProgressReporter::class),
         ));
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('The location is now Z: instead of /srv/library/media.', $outcome->message);

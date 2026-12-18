@@ -329,10 +329,19 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
 
                     <div class="td-run-results">
                         <div class="td-tally">
-                            <span class="td-tally-summary"<?= ValueTitle::attribute($rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter)) ?>><?php foreach ($rowPresenter->resultSummaryLines($job, $resultSnapshots, $resultPresenter) as $summaryLine): ?><span class="td-summary-line"><?= ViewEscape::escape($summaryLine) ?></span><?php endforeach; ?></span>
+                            <span class="td-tally-summary"<?php if ($rowPresenter->liveTallyWord($job, $resultSnapshots) !== null): ?> data-live-tally="<?= ViewEscape::escape((string) $rowPresenter->liveTallyWord($job, $resultSnapshots)) ?>"<?php endif; ?><?= ValueTitle::attribute($rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter)) ?>><?php foreach ($rowPresenter->resultSummaryLines($job, $resultSnapshots, $resultPresenter) as $summaryLine): ?><span class="td-summary-line"><?= ViewEscape::escape($summaryLine) ?></span><?php endforeach; ?></span>
                         </div>
+                        <?php
+                        // A card whose bar the page draws again from each push has its bar from the
+                        // start, hidden until the run has counted something, so its first count has
+                        // a bar to fill. Its parts are the ones breakdown() gives a counting run.
+                        $liveBar = $rowPresenter->liveBar($job, $resultSnapshots);
+                        if ($liveBar !== null && $bars === []) {
+                            $bars = array_map(static fn(string $class): array => ['class' => $class, 'percent' => 0.0], ['td-breakdown-ok', 'td-breakdown-neutral', 'td-breakdown-fail', 'td-breakdown-skip']);
+                        }
+                        ?>
                         <?php if ($bars !== []): ?>
-                            <?= Progress::segments($bars, small: true) ?>
+                            <?= Progress::segments($bars, small: true, attributes: $liveBar !== null ? ['data-live-bar' => $liveBar, ...($barJob->resultTotal > 0 ? [] : ['hidden' => true])] : []) ?>
                         <?php endif; ?>
                     </div>
 

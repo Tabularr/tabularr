@@ -28,6 +28,7 @@ use App\MediaInfo\Parsing\MusicTagNormalizer;
 use App\MediaInfo\Services\FfprobeFallbackProber;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\Services\MediaInfoWriteBatch;
+use App\MediaInfo\Services\StatisticsWriterReader;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Files\FixedHeldFileProbe;
@@ -229,7 +230,46 @@ final class MediaInfoWritesTogetherTest extends TestCase
     }
 
     /** A service with two reads at once and a stand-in mediainfo that answers at once. */
-    private function service(MonotonicClock $clock, ?\Tests\Support\Realtime\RecordingMercurePublisher $publisher = null): MediaInfoService
+    /**
+     * A parallel run reads the writers of the statistics tags of
+     * its files together, as many at once as its MediaInfo reads, once their records are written,
+     * rather than one after another beside the reads, and stores each with its bitrate.
+     */
+    public function testAParallelRunReadsTheWritersOfItsFilesTogether(): void
+    {
+        $ids = $this->seedFiles(5);
+        $calls = [];
+        $writers = self::createStub(StatisticsWriterReader::class);
+        $writers->method('complete')->willReturnCallback(static function (\App\MediaInfo\Models\MediaInfoRecord $record) use (&$calls): \App\MediaInfo\Models\MediaInfoRecord {
+            $calls[] = 'one';
+
+            return $record;
+        });
+        $writers->method('readMany')->willReturnCallback(static function (array $paths, int $atOnce) use (&$calls): array {
+            $calls[] = [count($paths), $atOnce];
+
+            return array_map(static fn(): Result => Result::successWithString("mkvpropedit v92.0 ('Everglow') 64-bit"), $paths);
+        });
+        $copied = '{"creatingLibrary":{"name":"MediaInfoLib","version":"25.04"},"media":{"@ref":"x","track":['
+            . '{"@type":"General","VideoCount":"1","AudioCount":"1","Format":"Matroska","Duration":"60.000","OverallBitRate":"9229977","Encoded_Application":"HandBrake 1.9.2 2025022400"},'
+            . '{"@type":"Video","Format":"AVC","Width":"1920","Height":"1080","Duration":"60.000","BitRate":"5500000","StreamSize":"41250000"},'
+            . '{"@type":"Audio","Format":"DTS","BitRate":"3700000","BitRate_Mode":"VBR","StreamSize":"27750000"}]}}';
+
+        $stats = $this->service(new SettableMonotonicClock(), answer: $copied, writers: $writers)->populateForMediaFileIds($ids);
+
+        self::assertSame(5, $stats['refreshed']);
+        self::assertSame([[5, 2]], $calls, 'one read of the five files, two at once, and none alone');
+        $rows = $this->db->query('SELECT statistics_writer, bit_rate_figure, bit_rate_figure_source FROM mediainfo_video_tracks ORDER BY media_file_id');
+        self::assertNotFalse($rows);
+        $count = 0;
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            self::assertSame(["mkvpropedit v92.0 ('Everglow') 64-bit", 5_500_000, null], [$row['statistics_writer'], $row['bit_rate_figure'], $row['bit_rate_figure_source']]);
+            $count++;
+        }
+        self::assertSame(5, $count);
+    }
+
+    private function service(MonotonicClock $clock, ?\Tests\Support\Realtime\RecordingMercurePublisher $publisher = null, string $answer = self::ANSWER, ?StatisticsWriterReader $writers = null): MediaInfoService
     {
         $logger = self::createStub(LoggerInterface::class);
         $config = self::createStub(Config::class);
@@ -238,7 +278,7 @@ final class MediaInfoWritesTogetherTest extends TestCase
         $exclusions->method('current')->willReturn(ScanExclusionPolicy::none());
         $ffprobe = self::createStub(FfprobeFallbackProber::class);
         $ffprobe->method('probe')->willReturn(Result::runtimeFailure('no ffprobe here'));
-        $program = MediaInfoReadPoolFactory::php('echo ' . var_export(self::ANSWER, true) . ';');
+        $program = MediaInfoReadPoolFactory::php('echo ' . var_export($answer, true) . ';');
 
         return new MediaInfoService(
             $clock,
@@ -255,7 +295,7 @@ final class MediaInfoWritesTogetherTest extends TestCase
             new PathAnswerWait(new InProcessPathAnswerProbe(), $logger),
             new FixedHeldFileProbe(),
             $publisher ?? new \Tests\Support\Realtime\RecordingMercurePublisher(),
-            \Tests\Support\MediaInfo\StatisticsWriterReaders::off(self::createStub(\App\Core\Process\CommandRunner::class)),
+            $writers ?? \Tests\Support\MediaInfo\StatisticsWriterReaders::off(self::createStub(\App\Core\Process\CommandRunner::class)),
         );
     }
 

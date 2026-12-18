@@ -89,6 +89,7 @@ use App\Tasks\User\Rename\StripSpecialCharacters;
 use App\Tasks\User\Rename\SyncTitleFolderName;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ConvertAssToSrt;
+use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Tasks\User\Subtitles\ConvertVttToSrt;
 use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
@@ -182,6 +183,7 @@ final class TaskRegistryTest extends TestCase
             TaskKeys::of(\App\Tasks\System\CleanUpAfterUpgradesSystemTask::class) => ['upgrades_json' => 'text'],
             TaskKeys::of(\App\Tasks\System\ChangeMediaLocationSystemTask::class) => ['old_prefix' => 'text', 'new_prefix' => 'text', 'library_id' => 'number'],
             TaskKeys::of(RebuildTitleMetadataSystemTask::class) => ['owed_only' => 'checkbox'],
+            TaskKeys::of(\App\Tasks\System\RecentChangesSyncSystemTask::class) => ['only_connection' => 'text'],
             TaskKeys::of(\App\Tasks\System\MatcherCalibrationSystemTask::class) => ['level' => 'text', 'name_styles' => 'tag-input', 'scope' => 'text', 'sample_size' => 'number', 'seed' => 'text', 'provider' => 'text', 'rescore_run' => 'number'],
         ];
         $all = $this->registry->all();
@@ -470,6 +472,7 @@ final class TaskRegistryTest extends TestCase
         AcceptStagedOutput::class              => 'accepted',
         CleanSubtitleFiles::class            => 'cleaned',
         ConvertAssToSrt::class      => 'converted',
+        ConvertEmbeddedPictureSubtitlesToSrtFiles::class => 'converted',
         ConvertSubtitles::class          => 'converted',
         ConvertToMkv::class             => 'converted',
         ConvertToMp4::class             => 'converted',

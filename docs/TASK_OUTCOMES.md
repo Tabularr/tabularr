@@ -219,7 +219,11 @@ The task monitor lists a unit run's units, one row each, named by the series or 
 the show with its season. When a name runs longer than the row, the row shortens the folder's part
 and keeps whole what follows it, the library that tells two folders of one name apart and the
 season, because `ReportUnitGroup::nameParts()` splits the name where the unit's key says the folder
-ends, and the row's tooltip holds the whole name. The row's result line is the task's report for the unit, and the line
+ends, and the row's tooltip holds the whole name. A browser leaves up to a character's width
+empty after the ellipsis of a shortened text, so `app/task-monitor` gives the folder's
+part the width of the characters that fit and the ellipsis, up to its last character that is not a
+space, measured in the page's own pixels while the monitor still opens at a smaller scale, and the
+ellipsis runs into what follows, as "Learned t…: Season 01". The row's result line is the task's report for the unit, and the line
 under it counts the mix of its files, as "20 files: 19 renamed, 1 failed". A unit the task gave no
 report reads that count alone as its result line. The row is closed until the reader opens it, and it then lists its files, each with its
 own report. A search finds a unit by its own name or by its files' names. An action that picks

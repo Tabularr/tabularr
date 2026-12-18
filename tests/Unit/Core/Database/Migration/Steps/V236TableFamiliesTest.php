@@ -92,8 +92,9 @@ SQL);
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($fresh);
         (new CurrentSchema($main, new SchemaDdlOperations($main, $this->logger)))->create();
-        // A table a later step dropped, as the title tag state step dropped the queue of sends and
-        // V331 the moved title pairs, is no part of a fresh build, so only the tables a fresh build holds are compared.
+        // A table a later step dropped, as the title tag state step dropped the queue of sends, V331
+        // the moved title pairs, and V350 the owed merges, is no part of a fresh build, so only the
+        // tables a fresh build holds are compared.
         $built = [];
         $names = $fresh->query("SELECT name FROM sqlite_master WHERE type = 'table'");
         self::assertNotFalse($names);
@@ -102,7 +103,7 @@ SQL);
         }
         $named = [...array_values(V236TableFamilies::TABLES), ...array_keys(V236TableFamilies::COLUMNS)];
         $tables = array_values(array_intersect($named, $built));
-        self::assertSame(['tag_owed_pushes', 'media_title_move_pairs'], array_values(array_diff($named, $tables)), 'only the queue of sends and the moved title pairs are gone');
+        self::assertSame(['scan_owed_merges', 'tag_owed_pushes', 'media_title_move_pairs'], array_values(array_unique(array_diff($named, $tables))), 'only the owed merges, the queue of sends, and the moved title pairs are gone');
 
         self::assertSame(TableFamilyStepCheck::definitions($fresh, 'main', $tables), TableFamilyStepCheck::definitions($this->db, 'main', $tables));
         $fresh->close();

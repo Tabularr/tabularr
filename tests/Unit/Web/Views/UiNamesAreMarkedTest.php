@@ -222,7 +222,9 @@ final class UiNamesAreMarkedTest extends TestCase
         $list = UiNameList::fromRepository(self::REPOSITORY);
         $missing = [];
         foreach ((new SettingsSearchIndex(self::REPOSITORY . '/src/Web/Views'))->entries() as $entry) {
-            if (UiNameList::isName(UiNameList::normalize($entry->label)) && !$list->has($entry->label)) {
+            // A row titled with a media tool's own name, such as Tesseract on Settings → Media Tools,
+            // names another program, which the list holds apart from Tabularr's own names.
+            if (UiNameList::isName(UiNameList::normalize($entry->label)) && !$list->has($entry->label) && !$list->isOtherName($entry->label)) {
                 $missing[] = $entry->label;
             }
         }

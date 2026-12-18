@@ -61,8 +61,8 @@ On a new install the results can count fewer than the eight folders listed above
 
 ## Examples
 
-On a new install, the task ends with this line.
+On a new install, the {page:Tasks} shows "7 data folders measured" under the run's bar and nothing under the task's name, and the *Events* page reads this line.
 
-```text title="Closing line"
-7 data folders measured.
+```text title="Events page"
+'Measure Folder Sizes' finished: 7 data folders measured.
 ```

@@ -168,21 +168,11 @@ final class TaskPartialsControllerTest extends TestCase
             new \App\Web\Services\ExportedViewFiles($this->taskJobRepository, $this->taskRegistry, $this->resultHandler),
             $this->taskResults,
             $this->targetNotices,
-            $this->scanJoins(),
         );
     }
 
-    /** The queue the controller reads scan joins from, which holds none. */
-    private function scanJoins(): \App\Tasks\Jobs\TaskQueueRepository
-    {
-        $queue = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
-        $queue->method('scanJoins')->willReturn(Result::successWithArray([]));
-
-        return $queue;
-    }
-
     /**
-     * The reader the controller asks which queued watch scans a running scan takes in. It has
+     * The reader the controller asks which waiting scans a running scan takes in. It has
      * its own registry and stage reads, so a test that names no watch scan finds none.
      */
     private function runningScanIntake(): \App\Tasks\Jobs\RunningScanIntakeReader
@@ -190,10 +180,10 @@ final class TaskPartialsControllerTest extends TestCase
         $stages = self::createStub(TaskJobRepository::class);
         $stages->method('progressStages')->willReturn(Result::successWithObject(StageSnapshot::empty()));
 
-        $queue = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
-        $queue->method('watchIntakeReadAt')->willReturn(Result::successWithString(''));
+        $owed = self::createStub(\App\Tasks\Jobs\ScanFoldersOwedRepository::class);
+        $owed->method('lastWritesOf')->willReturn(Result::successWithArray([]));
 
-        return new \App\Tasks\Jobs\RunningScanIntakeReader(new TaskRegistry(), $stages, $this->libraryRepository(), $this->resultHandler, $queue);
+        return new \App\Tasks\Jobs\RunningScanIntakeReader(new TaskRegistry(), $stages, $this->libraryRepository(), $this->resultHandler, $owed);
     }
 
     private function libraryRepository(): \App\Library\Libraries\LibraryRepository
@@ -595,7 +585,7 @@ final class TaskPartialsControllerTest extends TestCase
     }
 
     /**
-     * A queued watch scan whose folders the running scan takes in keeps a card of its own, in the
+     * A waiting scan whose folders the running scan takes in keeps a card of its own, in the
      * sidebar and in the active cards alike, and the card names the scan it joins. The running
      * scan's card still says how many folders it takes in.
      */
@@ -609,6 +599,8 @@ final class TaskPartialsControllerTest extends TestCase
             'status' => 'queued',
             'trigger_source' => \App\Tasks\Jobs\TaskQueueRepository::WATCH_TRIGGER,
             'target_paths_json' => '["/media/library/A (2026)","/media/library/B (2025)","/media/library/C (2024)"]',
+            // A waiting scan's folders wait in the folders scans owe, which a job read shows as its target paths.
+            'options_json' => '{"' . TaskJob::OWED_FOLDERS_OPTION . '":true}',
         ]));
         $this->unfinishedByStatus(
             fn(?string $status): Result => Result::successWithArray(match ($status) {

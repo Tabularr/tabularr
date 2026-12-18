@@ -72,6 +72,7 @@ These rules hold for every change.
   - [No backward-compatibility code inside Tabularr](#no-backward-compatibility-code-inside-tabularr)
   - [Public contracts and their deprecation period](#public-contracts-and-their-deprecation-period)
 - [Schema changes](#schema-changes)
+  - [Template fixes are file changes](#template-fixes-are-file-changes)
 - [Follow the Happy Path](#follow-the-happy-path)
 - [Result Class (No Exceptions)](#result-class-no-exceptions)
 - [Casting `mixed` Values (PHPStan)](#casting-mixed-values-phpstan)
@@ -134,6 +135,7 @@ These rules hold for every change.
 - [Settings storage — one owner per key](#settings-storage--one-owner-per-key)
   - ["Automatic" settings — the app sizes it for this machine](#automatic-settings--the-app-sizes-it-for-this-machine)
 - [Task options — three tiers, one owner](#task-options--three-tiers-one-owner)
+  - [Renaming an option, a value, or a default](#renaming-an-option-a-value-or-a-default)
 - [Task identity](#task-identity)
   - [Task names](#task-names)
 - [Script tasks — the public set](#script-tasks--the-public-set)
@@ -168,6 +170,17 @@ migration rather than a branch. A reader that accepts two spellings of one value
 drains never sees it drain, because the branch teaches the old spelling and nothing stops the next
 writer producing it. Convert the rows in a `MigrationStep` and narrow every reader to one value in
 the same change.
+
+Saved task options and the names Tabularr makes from a task's name are the one exception, and
+they are read rather than converted. A step that rewrote them by name had to be written again for
+every rename and run on a database of every released version, and each one missed the rows whose
+shape it did not foresee. So an option declares each name, value, and default it had before, and
+`SavedTaskOptions` reads every saved set through those declarations when it is loaded, while a
+generated name stores the text around the task's label and takes the label the task has now. This
+is not a reader that waits for an old spelling to drain, because every writer stores the current
+names and the version of the options, and `TaskOptionHistoryTest` refuses an earlier name that an
+option has now. [Task options](#renaming-an-option-a-value-or-a-default) and
+[Task names](#task-names) give the rule.
 
 ### Public contracts and their deprecation period
 
@@ -261,6 +274,21 @@ A stored path changes in place in three cases, and each changes how the path is 
 rather than which file it names. V63 changed every separator to `/`, V123 repaired paths a
 trim had damaged, and `MediaLocationMover` moves every path under one location to another.
 A rename by a task or the file dialog still inserts a new row.
+
+### Template fixes are file changes
+
+A fix of a shipped column, filter, or style template is a change of its file under
+`web/assets/templates` and nothing else, never a schema step. Every copy of a template keeps a
+`TemplateRecord` of the template and of itself as it was saved, and `TemplateCopyFollow` gives a
+copy that nobody changed the template's present config, description, and name at the next start,
+so no step has to find the copies of a template by their name, by the template's ID, or by the text
+of an earlier form. A copy a person changed in any way, its name included, is theirs and stays as it
+is. A template's file name is its ID, which its copies keep, so a fix keeps the file's name, and a
+template under a new file name is a new template whose copies follow nothing. A step that changes
+the shape of every saved preset alike through a `PresetShapeChange` names no template and is no
+template fix. Enforced: `TemplateFixesShipAsFilesTest`, which fails a step after 349 that writes
+`ui_presets` and names a shipped template, a SHA-256, or the folder of the templates. See
+[PRESET_TEMPLATES.md "Copies follow their template"](PRESET_TEMPLATES.md#copies-follow-their-template).
 
 ## Follow the Happy Path
 
@@ -2122,7 +2150,11 @@ names no "Completed", because the status column says it. A count that only makes
 sentence, such as the marks of each account a watch history save counts, may stay in the line.
 A system task with nothing to count, such as a backup of one database, passes no count and is
 named with its reason in `SystemTaskCountsUnderTheBarTest`, which fails on a task that does
-neither, and on a line that repeats its bar.
+neither, and on a counting task whose own tests do not call
+`SystemTaskLines::assertLeavesTheCountToTheBar()` on the outcomes they build. That check passes a
+task's own name, a button or a choice a line names in title case, and a number that counts another
+thing, because none of them repeats the bar, and it names in its own list, with the reason, each
+sentence kept on purpose although it shares a word with the bar.
 
 ### Alert labels
 
@@ -2816,6 +2848,35 @@ These traps catch a new option:
   `en` covers `eng`, `en-US`, and `en-GB`, `en-US` covers only itself, and a blank tag reads
   as `und`.
 
+### Renaming an option, a value, or a default
+
+A saved set of options is never rewritten by a schema step. A preset, a schedule, a trigger, a run
+in the queue, a run in the history, the presets a run kept, the defaults a run recorded, a settings
+file, and a preset string all hold options under the names they were saved with, and
+`SavedTaskOptions` reads each one through what the option declares it was before, with the
+declaration words `TaskOptionHistory` names:
+
+- An option that takes a new name declares the old one in `earlier_keys`, as `SAME` when the value
+  carries over, `NONE` when it means nothing now, or `['on' => <value>, 'off' => <value>]` when a
+  switch becomes a choice, as Finished Output declares the Auto-accept Output switch.
+- An option that stops taking a value declares it in `earlier_values` with the value it reads as now.
+- An option whose default changes raises `TaskOptionHistory::VERSION` and declares the old default in
+  `earlier_defaults` with that version and with `FOLLOW` or `KEEP`. A value a person chose is never
+  changed. `FOLLOW` drops the old default from a set saved before the change, because the Run Task
+  panel saves every value it shows, so nobody chose it, and the set takes the new default. `KEEP`
+  gives the old default to a set saved before the change that leaves the option out, so a saved
+  preset or schedule goes on doing the work it did. A change that alters what a saved preset or
+  schedule does when it runs is the maintainer's decision, made with the case before it is written.
+
+A run that started or finished is read with `asRan()`, which applies the earlier names and values
+and no changed default, so the Task Monitor and the history show the values it ran with. Every
+writer stores the options under the current names with `options_version`, and an earlier name is
+never given to an option again. A schema step after 348 that names a stored option or a task name
+fails `SchemaStepsLeaveTaskNamesAndOptionsTest`, which also refuses an insert of saved options that
+saves no version, and `TaskOptionHistoryTest` holds every declaration to the options and values the
+option has. [TASK_ENGINE.md "Saved options across versions"](TASK_ENGINE.md#saved-options-across-versions)
+covers the reading.
+
 ---
 
 ## Task identity
@@ -2933,6 +2994,16 @@ several kinds sits in Edit, and Fix holds the fixes to a whole file.
 Enforced: `TaskNameVerbsTest` reads the table, and fails on a label that starts with no verb in
 it, on a verb no task uses, and on two labels that differ only in case or spacing. The names
 that are not verb phrases are on its list, each with its reason.
+
+A rename of a task changes its label and needs no schema step, because a name Tabularr made from
+the label stores the text around it rather than the label. A preset saved with no name is
+`Preset - <label> - <time>`, a schedule the scheduler seeds is `<label>`, and a trigger the wizard
+names is `<source>: <label>`, numbered from 2, and each row stores its kind and the text before and
+after the label in `name_kind`, `name_prefix`, and `name_suffix`. `GeneratedNameSync` writes the
+name with the label the task has now when the web server and the background runner start, and a
+name another row of the same task already holds stays until that name is free. A name a person gave
+stores no kind and is never changed, and editing a generated name makes it the person's. A schema
+step never renames a stored name, which `SchemaStepsLeaveTaskNamesAndOptionsTest` holds.
 
 A task does what its name says by default, and nothing more, so a person who reads its name on
 the Status page or the Task Dashboard knows what a run did without wondering which options were

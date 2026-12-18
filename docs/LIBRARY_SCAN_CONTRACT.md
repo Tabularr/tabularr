@@ -117,7 +117,7 @@ asked nothing more in the same scan, and the scan's closing line leads with one 
 each such connection once and says why, from the scan's own steps and from every lane, as
 [CONNECTIONS.md](CONNECTIONS.md) says of `ConnectionRunWatch`. That changes what the scan reports and
 leaves what it fills in as this section says. A fill that meets one leaves a record
-that it is still owed, such as a row in `runtime.metadataprovider_owed_fetches` or a media
+that it is still owed, such as a `provider-fetch` row of the owed work ledger or a media
 server's owed read or an owed media manager read. The next scan that asks the source and covers
 the record's title works the record, a scan over selected paths only the records of the titles in
 its paths, as [A scan over selected paths stays inside them](#a-scan-over-selected-paths-stays-inside-them)
@@ -418,7 +418,7 @@ The files wait in the same place a failed read leaves them, as live rows with no
 - The scan's MediaInfo step enters the title of each file it read in its changed-title ledger,
   which is what sends the media managers and the media servers there, and a task has no ledger.
   So the follow-up owes the next Library Scan a read of the music titles whose files it read, in
-  `runtime.scan_owed_title_reads` through `ScanOwedTitleReads`. The next Library Scan that reads
+  `scan-title-read` rows of the owed work ledger through `ScanOwedTitleReads`. The next Library Scan that reads
   the media managers or the media servers enters each owed title inside its folders in its
   ledger for audio files, every one when it covers every library, and ends the rows once it
   finished, keeping a row written again while it ran. A scan that stops partway leaves them for
@@ -427,8 +427,8 @@ The files wait in the same place a failed read leaves them, as live rows with no
 - A scan with the setting on again reads them through the ordinary gap-fill, because the
   predicate is still true for every one of them. This is the sanctioned absence-driven sweep
   below, and it costs nothing new.
-- A video the scan noted for the New Subtitles page has its listing owed in
-  `runtime.media_file_owed_track_listings` at the end of the scan, because the note lives only as
+- A video the scan noted for the New Subtitles page has its listing owed as a
+  `subtitle-track-listing` row of the owed work ledger at the end of the scan, because the note lives only as
   long as the scan, as it is for a read that failed.
 
 The scan's log says how many of the files it found or changed wait, in one line at info level.
@@ -538,13 +538,19 @@ whose tracks hold a stream size, because MediaInfo 26.10 and earlier name no suc
 Bitrate column and Find Low Bitrate for Resolution trust the tags only when that program is
 mkvpropedit or the program that wrote the file. `StatisticsWriterReader` reads it under the
 mediainfo command timeout and stores it in `mediainfo_video_tracks.statistics_writer`, an empty
-text when the file names none. Such files were 3% of the Matroska files of a lab library, and each
-read took 61 ms, so a scan of new files does it in the same pass rather than owe it.
+text when ffprobe lists the file's streams and none names a writer, and nothing when ffprobe gave
+no list, so the file is read again later. Such files were 3% of the Matroska files of a lab
+library, and each read took 61 ms, so a scan of new files does it in the same scan rather than
+owe it. A scan that reads several files at once collects these files while its MediaInfo reads
+run and reads their writers together once its records are written, as many at once as its
+MediaInfo reads, because one read after another beside the MediaInfo reads made a warm scan of
+the lab library 19% slower.
 
 A file a library held before the column existed is read in the background by the runner's
-`StatisticsWriterBackfillDuty`, newest files first, 2 seconds at a time, and never while a library
-scan runs. It finds them by the column being NULL, so it costs nothing once every file is read,
-and it rewrites only the bitrate figures and the MediaInfo hash, never the stored record.
+`StatisticsWriterBackfillDuty`, newest files first, as many at once as MediaInfo Workers allows,
+for 2 seconds of each pass, and never while a library scan runs. It finds them by the column
+being NULL, so it costs nothing once every file is read, and it rewrites only the bitrate figures
+and the MediaInfo hash, never the stored record.
 
 ## The mechanism: the changed-title ledger
 
@@ -1078,6 +1084,32 @@ library to a full walk again.
   but not in that source's scope, as [Which files make a title changed for a source](#which-files-make-a-title-changed-for-a-source)
   says.
 
+### The owed work ledger
+
+The ledger lives as long as one scan, so work done outside a scan, or a scan that stops, owes the
+next scan through a record. Four kinds of that record are rows of one table of the main database,
+`scan_owed_work_items`, which their writers append to and the scan and the background tasks drain. A row
+names a reason, a source where more than one drains it, a subject that is a title folder or an ID,
+a detail, the tries that failed, the time the next try may run, the time it was written, and the
+number of its write. Each write takes the next value of the sequence `scan_owed_sequences.scan_owed_work_items`
+in the same transaction, and a pass that read the rows ends only those still holding the number it
+read, so a row written again while the pass ran waits for the next one. `OwedWorkLedger` holds the
+sequence.
+
+| Reason | What is owed | Written by | Drained by |
+|---|---|---|---|
+| `scan-title-read` | A read of a title folder by every source, for its files of one category | `ScanOwedTitleReads` | The next Library Scan that reads the media managers or media servers |
+| `subtitle-track-listing` | A listing of a video's subtitle tracks for the New Subtitles page | `EmbeddedTrackChecks::oweListing()` | The gap fill that reads the video's MediaInfo |
+| `canonical-merge` | A merge of the canonical columns, by the scan whose merge did not commit | `ScanOwedMergeRepository` | The next scan, or Rebuild Canonical Metadata |
+| `provider-fetch` | An answer from a metadata provider connection for a title | `MetadataProviderOwedFetchRepository` | The provider pass of a scan or of a task |
+
+The owed records that name media items or entries, and the per-source read states that decide a
+rescan request to another app, keep tables of their own: `scan_owed_handovers`,
+`media_title_owed_merges`, `connection_owed_title_merges`, `mediamanager_owed_paths`,
+`mediamanager_owed_reads`, `mediaserver_owed_reads`, `media_owed_trash_records`,
+`media_file_owed_sidecar_moves`, `media_file_owed_speech_profiles`, and
+`connection_owed_file_dates`.
+
 ## A scan over selected paths stays inside them
 
 > A Scan & Update or a Library Scan over selected paths reads, from every media server, media
@@ -1262,8 +1294,8 @@ run, which asks a source again about what it already answered.
    in the folders that changed while it ran" below. A file whose folder is gone too counts as
    failed, because an unmounted share looks the same. So does a file under a folder the app's
    account cannot open, because it is there all the same, and the scan warns once for that folder.
-   A video the scan noted for the New Subtitles page whose read failed is owed in
-   `runtime.media_file_owed_track_listings`, and the gap fill that reads it later lists its
+   A video the scan noted for the New Subtitles page whose read failed is owed as a
+   `subtitle-track-listing` row of the owed work ledger, and the gap fill that reads it later lists its
    subtitle tracks. The owed row adds no read: it is taken only for a file the gap fill reads
    anyway, so a video whose MediaInfo an earlier scan filled in is never read again for it.
 2. The owed media manager reads, `runtime.mediamanager_owed_reads`, which `syncOwedTitles()`
@@ -1904,7 +1936,7 @@ finished, and one path comparison per such path and root.
 
 ### A scan reads what each media server says changed before it reads the server
 
-At the start of each media server phase of a plain scan, a scan of selected paths, and Scan & Update, the scan reads one part of the change feed of each server it asks, through the code and the cursor that Get Recent Changes from Managers and Servers uses, so a change is acted on once, whichever reads it first. A title the feed names joins that server's scope, and the item IDs the feed gives replace a stored ID the server no longer holds, so the title needs no name search. A movie folder that holds two release files gets both IDs, because Jellyfin and Emby list it as two movie items. Get Recent Changes from Managers and Servers reads the titles it names in the same way, by the IDs its changes gave. A folder the feed names that Tabularr does not hold is queued for a scan, also when it lies under the scan's own folders, because the feed is read after the walk, so such a folder arrived after the walk passed it. The first read that lists the change queues the folder at once, a scan that keeps the cursor included, and records the change in the cursor under `ConnectionChangeCursor::QUEUED_SCANS`, so no later read of the same changes, a scan's or a run's of Get Recent Changes from Managers and Servers, queues the folder again. Scans that read the same changes in a row, while a server does not answer for their titles or while the changes name a title outside their folders, therefore never queue one another, and a new folder never waits for a later read. A read asks the stored cursor whether an earlier read queued the folder at the moment it is about to queue, because a scan and a run can read the same server at once and the other read may have queued and taken in the same changes since this read began, so the cursor counts both the changes it records as queued and those a read took in. A change the server makes again to the same item carries a new key, so it queues the folder once more. The read that takes the changes drops them from the record when it saves the cursor. The scan a scan queues carries every item ID the feed gave the folder, as one Get Recent Changes from Managers and Servers queues does, so it fetches the folder's title by them, because the scan that queued it took the change and a search by the folder name finds nothing when the server names the title otherwise. A scan that runs its sources in lanes reads the feeds while the lanes run, and the progress line says "reading what the server says changed" in each server's part until its read answers. The read stops after about 30 seconds. When it stops before it reaches the present, or the server says it saved most of its items again, the scan concludes nothing from the feed and reads the server as the rest of this contract says. A feed read up to the present also tells the scan what the server does not hold yet, as the next section says.
+At the start of each media server phase of a plain scan, a scan of selected paths, and Scan & Update, the scan reads one part of the change feed of each server it asks, through the code and the cursor that Get Recent Changes from Managers and Servers uses, so a change is acted on once, whichever reads it first. A title the feed names joins that server's scope, and the item IDs the feed gives replace a stored ID the server no longer holds, so the title needs no name search. A movie folder that holds two release files gets both IDs, because Jellyfin and Emby list it as two movie items. Get Recent Changes from Managers and Servers reads the titles it names in the same way, by the IDs its changes gave. A folder the feed names that Tabularr does not hold is queued for a scan, also when it lies under the scan's own folders, because the feed is read after the walk, so such a folder arrived after the walk passed it. The first read that lists the change queues the folder at once, a scan that keeps the cursor included, and records the change in the cursor under `ConnectionChangeCursor::QUEUED_SCANS`, so no later read of the same changes, a scan's or a run's of Get Recent Changes from Managers and Servers, queues the folder again. Scans that read the same changes in a row, while a server does not answer for their titles or while the changes name a title outside their folders, therefore never queue one another, and a new folder never waits for a later read. A read asks the stored cursor whether an earlier read queued the folder at the moment it is about to queue, because a scan and a run can read the same server at once and the other read may have queued and taken in the same changes since this read began, so the cursor counts both the changes it records as queued and those a read took in. A change the server makes again to the same item carries a new key, so it queues the folder once more. The read that takes the changes drops them from the record when it saves the cursor. Each save of the cursor, the record of a queued folder, the cursor a read moves on, and the count of reads that ran out of time, reads the stored cursor and writes it back in one write transaction that `BEGIN IMMEDIATE` opens, through `ConnectionChangeCursorRepository::change()`, so another read's save waits for it and then adds to what it wrote, rather than being written over. A server that gives a scan's read or a run's read no answer, or that the connection monitor holds unavailable, is owed a read under the owed work ledger's reason `recent-changes-read` (`OwedRecentChangesReads`), because a change it did not list may name a new folder that no scan reads until a read comes. When the connection monitor's own check next sees the server answer, `OwedRecentChangesReadLauncher` starts one run of Get Recent Changes from Managers and Servers for that server alone, through the task's `only_connection` option, also while the task's schedule is off, and a read that saves the server's cursor settles the debt. The run sends the reads of recent changes a run sends and nothing else: no library scan and no metadata refresh. A server that answered with something Tabularr could not use is owed nothing, because the monitor sees it answer at once and a run every five minutes would read it no better. The scan a scan queues carries every item ID the feed gave the folder, as one Get Recent Changes from Managers and Servers queues does, so it fetches the folder's title by them, because the scan that queued it took the change and a search by the folder name finds nothing when the server names the title otherwise. A scan that runs its sources in lanes reads the feeds while the lanes run, and the progress line says "reading what the server says changed" in each server's part until its read answers. The read stops after about 30 seconds. When it stops before it reaches the present, or the server says it saved most of its items again, the scan concludes nothing from the feed and reads the server as the rest of this contract says. A feed read up to the present also tells the scan what the server does not hold yet, as the next section says.
 
 ### A file the feed does not name is not on the server yet
 
@@ -2062,9 +2094,9 @@ safety net for a canceled or crashed scan, and a plain scan works them as before
   filtered listing is so long that the walk goes to the full walk at once, because that, too,
   means the stored count no longer anchors a filtered walk.
 - A file the library holds no live row for, or still holds after the service removed it, queues a
-  plain targeted scan of its title folder through the `ChangeScanQueue` port. A queued watch scan
-  takes the folders in, and otherwise the scan is queued under the `recent-changes` trigger,
-  which a running full scan takes in as it takes in a watch scan. See
+  plain targeted scan of its title folder through the `ChangeScanQueue` port. The folders are added
+  to the waiting plain scan, or queue one under the `recent-changes` trigger, and a running full
+  scan takes them in as it takes in the watcher's. See
   [A full scan takes in the folders that changed while it ran](#a-full-scan-takes-in-the-folders-that-changed-while-it-ran).
   The scan carries every ID a media server's changes gave each folder, by connection, as the
   job option `feed_item_ids`, which a join adds to. This run takes the change, so the scan's own
@@ -2603,9 +2635,11 @@ after the walk indexed them, and Sonarr or Radarr has replaced a few by then.
 So at the end of its media info pass a run that does what a plain scan does walks those folders
 in its own process, through `ScanChangeAbsorber`:
 
-1. It reads the folders queued scans hold inside its scope, through the `QueuedWatchScans`
-   port, with `TaskQueueRepository::findQueuedWatchScanPaths()`. The read changes no job.
-   `TaskQueueRepository::isTakenInByARunningScan()` names the scans it reads, in the table below.
+1. It reads the folders waiting scans owe inside its scope, through the `QueuedWatchScans`
+   port, with `ScanFoldersOwedRepository::foldersWithin()`, which reads the rows of
+   `scan_owed_folders` and the number of the last write each one saw. The read changes no folder.
+   `ScanFoldersOwedRepository::isTakenInByARunningScan()` names the scans it reads, in the table
+   below.
 2. It adds the title folders of the files the media info pass counted gone, and of the files
    the walk listed and then found gone from their folders.
 3. It waits for the folders through `LibraryRootWait` and resolves them with
@@ -2619,10 +2653,10 @@ in its own process, through `ScanChangeAbsorber`:
    owed before then, so a file it could not read, and that has not changed since, waits for the
    next scan rather than being opened a second time, because a file that cannot be read is opened
    once per scan.
-5. `TaskQueueRepository::takeQueuedWatchScanPaths()` then takes the folders the walk covered
-   out of the watch scans, in one transaction. A watch scan left with no folder ends completed,
-   its line naming the running job, and one with a folder the walk did not cover keeps that
-   folder.
+5. `ScanFoldersOwedRepository::takeWalked()` then ends the rows the read found that the walk
+   covered, in one transaction. A waiting scan left with no folder ends completed in the same
+   transaction, its line naming the running job and its record naming the folders taken from it,
+   and one with a folder the walk did not cover keeps that folder.
 
 | A queued scan | Taken in | Because |
 |---|---|---|
@@ -2634,14 +2668,13 @@ in its own process, through `ScanChangeAbsorber`:
 | A scan of every library | No | It holds no folders to take over |
 
 A folder the walk did not cover is one the scope left out, such as a folder on a share that did
-not answer, or one holding a folder or file the walk could not open. It stays in its watch scan,
-which runs after the full scan, and the log says so. Nothing leaves a job before the walk
-returns, so a cancel or a crash during it leaves the watch scan queued too. A watch scan the
-watcher changed after the read keeps every folder, because its change may have come after the
-walk passed the folder. A repeat of a folder it already holds counts as a change, so
-`absorbPathsIntoQueuedWatchScan()` moves `updated_at` even then. The clock counts whole
-seconds, so a change in the second of the read counts as one, and the cost is a second walk of
-that folder.
+not answer, or one holding a folder or file the walk could not open. It stays owed to its waiting
+scan, which runs after the full scan, and the log says so. Nothing is ended before the walk
+returns, so a cancel or a crash during it leaves the waiting scan queued too. A folder written
+again after the read stays owed, because its change may have come after the walk passed it, and
+a folder added after the read was never read. Every write of a row takes the next number of a
+sequence that never goes back, and the take ends a row only while it still holds the number the
+read saw, so no clock is compared and no change made in the second of the read is lost.
 
 While the walk runs, the task monitor shows a row of its own named Changed Folders, after NFO
 files. `ChangedFolderProgress` reports the walk's files step on it, as in "walking 120 folders
@@ -2661,8 +2694,8 @@ after it enrich them as their own. In the parallel arrangement every one of them
 in both shapes, `ScanState::getTakenInTitlePaths()`, those the ledger held before the walk
 too, because the lanes may have read them before the walk changed their files. A title whose
 file Radarr replaced is usually one of those, so wave 2's media server pass is what reads the
-new file. A forced refresh does not take the queue, because a queued watch scan is a plain
-scan, and a force run does not do what it does.
+new file. A forced refresh does not take the queue, because a waiting scan of changed folders is a
+plain scan, and a force run does not do what it does.
 
 While the scan runs, the task dashboard's Active Now cards and the sidebar's task activity
 count the queued scans it will take in on the running scan's card, as in "3 folders changed
@@ -2675,10 +2708,10 @@ The queued run's task monitor names the running scan that walks its folders.
 `RunningScanIntakeReader` decides it as the absorber does: the running scan does what a plain
 scan does, its media info step has not ended, and every folder of the watch scan lies inside its
 scope. A watch scan with a folder outside, or one queued after media info ended, shows as it is,
-because it runs afterwards. So does one queued or changed after the absorber read the queue,
-because the take leaves it whole. The absorber keeps the time of its read in
-`runtime.scan_watch_intake_reads`, and the reader compares each watch scan's `updated_at` with
-it as the take does.
+because it runs afterwards. So does one written after the absorber read the folders, because the
+take leaves it that folder. The absorber keeps the number of the last write its read saw in the
+running job's option `owed_read_seq`, and the reader compares it with the last write to each
+waiting scan's folders, `ScanFoldersOwedRepository::lastWritesOf()`.
 
 The closing sentence says what became of a gone file: "3 files were replaced or removed before
 their media info was read; this scan indexed what replaced them." A file counted gone after the
@@ -3159,7 +3192,7 @@ Read Detailed MediaInfo gives each share the same budget for its whole run, in o
 counts toward its share's budget, and the share's folder is then waited for within what is
 left. A share whose budget runs out is given up: every other file under it is left as it is
 and counted as left, and the run ends with one warning per given-up share, "X stopped
-answering for 2 minutes, so the N files under it were left for the next run."
+answering for 2 minutes, so what is under it waits for the next run."
 
 ## A linked folder is walked under one path
 

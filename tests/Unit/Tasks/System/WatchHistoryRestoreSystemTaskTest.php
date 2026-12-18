@@ -27,6 +27,7 @@ use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\WatchHistoryRestoreSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Clock\UnbrokenTimes;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\StageRows;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\WatchHistoryDatabaseTest;
@@ -151,7 +152,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         $this->allowed = [ConnectionChange::WatchHistory];
         unset($this->server->names['2']);
 
-        self::assertSame('One account got its watch history back. Sam was not restored. The server no longer has this account. 1 mark restored.', $this->done([]));
+        self::assertSame('One account got its watch history back. Sam was left out. The server no longer has this account. 1 mark restored.', $this->done([]));
     }
 
     public function testASaveThatIsGoneIsRefused(): void
@@ -286,7 +287,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         self::assertSame(
             'One account got its watch history back. One is already so. One was played since the save and left alone. One was left alone, because the server holds more. '
             . 'One was left alone, because the change would reach a library the save does not hold. One was left out, because its file was not found or holds another episode. '
-            . 'One did not change, because the server did not take it. Sam and Lee were not restored. Gone. Kim was not restored. Another reason.',
+            . 'One did not change, because the server did not take it. Sam and Lee were left out. Gone. Kim was left out. Another reason.',
             WatchHistoryRestoreSystemTask::sentence($report, false),
         );
         self::assertSame('', WatchHistoryRestoreSystemTask::sentence(new WatchRestoreReport(), true));
@@ -302,7 +303,10 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         $task = new WatchHistoryRestoreSystemTask($this->servers(), new WatchHistoryStore($this->logger), $this->restorer(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->providerPrimary(), $this->reach());
         $context = new TaskExecutionContext(9, TaskKeys::of(WatchHistoryRestoreSystemTask::class), $options + ['save' => $this->save->name], [], null);
 
-        return $task->execute($context, $rows?->reporter() ?? self::createStub(TaskProgressReporter::class));
+        $checked = $task->execute($context, $rows?->reporter() ?? self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($checked);
+
+        return $checked;
     }
 
     private function providerPrimary(): ProviderPrimaryLibraries

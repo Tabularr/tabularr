@@ -27,6 +27,7 @@ use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\System\AskSubtitleManagerSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\ConnectionReaches;
+use Tests\Support\SystemTaskLines;
 
 /**
  * Ask the Subtitle Manager takes the requests the page wrote by their ids, says how they ended in
@@ -137,7 +138,10 @@ final class AskSubtitleManagerSystemTaskTest extends TestCase
             $runOptions,
         );
 
-        return $task->execute(new TaskExecutionContext(7, 'manual', [AskSubtitleManagerSystemTask::OPTION_REQUESTS => '3'], [], null), self::createStub(TaskProgressReporter::class));
+        $checked = $task->execute(new TaskExecutionContext(7, 'manual', [AskSubtitleManagerSystemTask::OPTION_REQUESTS => '3'], [], null), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($checked);
+
+        return $checked;
     }
 
     private function notRead(): ConnectionsNotRead

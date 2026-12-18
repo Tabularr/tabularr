@@ -1,6 +1,6 @@
 ---
 title: Install External Tools
-description: Install External Tools downloads FFmpeg, MediaInfo, or MKVToolNix into Tabularr's data folder on Windows, and dovi_tool and the speech language model on every system, at the version Tabularr was tested with.
+description: Install External Tools downloads FFmpeg, MediaInfo, or MKVToolNix into Tabularr's data folder on Windows, and dovi_tool, the speech language model, and Tesseract's language models on every system, at the version Tabularr was tested with.
 order: 57
 covers:
   - task:34c8eda0
@@ -13,7 +13,7 @@ help:
 
 ## When to use it
 
-It is the task behind a tool's *Install* button and *Install Everything Missing* on {page:Settings.Tools}. It installs FFmpeg, MediaInfo, and MKVToolNix only on Windows, because on Linux and in Docker the package manager provides them. It installs dovi_tool and the speech language model on every system, because no package manager carries them, and only {task:56e572fc} needs dovi_tool, and only {task:cf3a9da4} uses the speech language model.
+It is the task behind a tool's *Install* button and *Install Everything Missing* on {page:Settings.Tools}. It installs FFmpeg, MediaInfo, and MKVToolNix only on Windows, because on Linux and in Docker the package manager provides them. It installs dovi_tool and the speech language model on every system, because no package manager carries them, and only {task:56e572fc} needs dovi_tool, and only {task:cf3a9da4} uses the speech language model. It downloads Tesseract's language models on every system, and never Tesseract's program, which your system installs.
 
 ## What it does
 
@@ -44,7 +44,7 @@ It needs a network connection to the download, and a system the package installs
 
 ### Tool Package
 
-`ffmpeg`, `mediainfo`, `mkvtoolnix`, `dovi_tool`, or `speech_language_model`. The first three install on Windows only, and `dovi_tool` and `speech_language_model` on Windows, on Linux on an x86_64 or arm64 processor, and on macOS. Any other name refuses the run. Left empty, it covers FFmpeg, MediaInfo, and MKVToolNix and skips what is already there, as the next section says. dovi_tool and the speech language model install only by their names, because one task needs each.
+`ffmpeg`, `mediainfo`, `mkvtoolnix`, `dovi_tool`, `speech_language_model`, `tesseract`, or `tesseract-languages`. The first three install on Windows only, and `dovi_tool` and `speech_language_model` on Windows, on Linux on an x86_64 or arm64 processor, and on macOS. `tesseract` downloads Tesseract's English model and `tesseract-languages` the models of the other subtitle languages, on every system. Any other name refuses the run. Left empty, it covers FFmpeg, MediaInfo, and MKVToolNix and skips what is already there, as the next section says. dovi_tool, the speech language model, and the Tesseract models install only by their names, because only one or two tasks need each.
 
 ## What it skips
 
@@ -66,7 +66,7 @@ With no package named, a tool already on your system is left as it is, so the ru
 
 ### The speech language model needs bzip2 on Linux
 
-sherpa-onnx publishes its programs as a `.tar.bz2` archive, which the system's `tar` unpacks with the `bzip2` program. A minimal Linux, such as a cloud image, may lack it, and the install then says so. Install it with the package manager, such as `sudo apt install bzip2` on Debian and Ubuntu, and press *Install* again. macOS's `tar` and the bundled 7-Zip on Windows need nothing more.
+sherpa-onnx publishes its programs as a `.tar.bz2` archive, which the system's `tar` unpacks with the `bzip2` program. The `.deb` and the `.rpm` recommend bzip2, so a normal install brings it, and the report the install prints names it with its command when it did not arrive, as on a system that installs no recommended packages. The Arch package lists it among its optional dependencies, which Arch's own base system already includes. Without it, the install of the speech language model says so. Install it with the package manager, such as `sudo apt install bzip2` on Debian and Ubuntu, and press *Install* again. macOS's `tar` and the bundled 7-Zip on Windows need nothing more.
 
 ## Examples
 
@@ -78,4 +78,8 @@ Tabularr installs FFmpeg, MediaInfo, and MKVToolNix only on Windows. Install the
 
 ```text title="dovi_tool on Debian"
 dovi_tool 2.3.4 is new. 1 tool installed.
+```
+
+```text title="The other subtitle languages on Debian"
+Tool install completed: installed the Tesseract models of other subtitle languages 4.1.0.
 ```

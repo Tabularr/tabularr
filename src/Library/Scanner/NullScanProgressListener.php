@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Core\Progress\ProgressCount;
 use App\Library\Contracts\ScanProgressListener;
 use App\Library\ValueObjects\ScanPhase;
 use Override;
@@ -15,7 +16,7 @@ use Override;
 final class NullScanProgressListener implements ScanProgressListener
 {
     #[Override]
-    public function onScanProgress(ScanPhase $phase, int $percent, string $message): void
+    public function onScanProgress(ScanPhase $phase, int $percent, string $message, ?ProgressCount $checked = null): void
     {
         // Empty, because nothing is observing this scan.
     }

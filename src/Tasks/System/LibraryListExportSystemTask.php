@@ -76,9 +76,15 @@ final readonly class LibraryListExportSystemTask implements ExecutableTask
             return Result::runtimeFailure(ReaderMessage::of($result))->withCause($result)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $outcome = new SystemTaskOutcome(self::outcomeSentence($result->getValue(), $this->byteFormatter), count: SystemTaskCount::all($result->getValue()->titles, 'title', 'titles', 'listed'));
+        $outcome = self::outcome($result->getValue(), $this->byteFormatter);
 
         return Result::successWithObject($outcome, $outcome->terminalMessage())->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The outcome of a run that wrote `$export`: its line, and the titles listed as its count. */
+    public static function outcome(LibraryListExport $export, ByteFormatter $byteFormatter): SystemTaskOutcome
+    {
+        return new SystemTaskOutcome(self::outcomeSentence($export, $byteFormatter), count: SystemTaskCount::all($export->titles, 'title', 'titles', 'listed'));
     }
 
     /**

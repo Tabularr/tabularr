@@ -19,6 +19,7 @@ use App\Tasks\System\ExportAsCsvSystemTask;
 use App\Tasks\System\ViewExport\ViewCsvFile;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\FakeMediaViewRows;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -58,6 +59,7 @@ final class ExportAsCsvSystemTaskTest extends TestCase
     {
         $source = self::rows([['Title', 'Size'], ['Arrival', '2 GB'], ['Dune, Part Two', '=SUM(A1)']]);
         $result = $this->task($source)->execute($this->context('view=flat&sort=file.file_size&dir=desc'), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame('view=flat&sort=file.file_size&dir=desc', $source->askedFor);
@@ -84,6 +86,7 @@ final class ExportAsCsvSystemTaskTest extends TestCase
             $source = self::rows([['Title'], ['Arrival']]);
             $source->purged = $purged;
             $result = $this->task($source)->execute($this->context('view=flat'), self::createStub(TaskProgressReporter::class));
+            SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
             self::assertTrue($result->isSuccess(), $result->getMessage());
             self::assertStringContainsString(' B. ' . $sentence . ' Download it from', $result->getMessage());
@@ -99,6 +102,7 @@ final class ExportAsCsvSystemTaskTest extends TestCase
         });
 
         $result = $this->task(self::rows([['A'], ['1'], ['2'], ['3'], ['4']], blockSize: 2))->execute($this->context('view=flat'), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
 
@@ -116,6 +120,7 @@ final class ExportAsCsvSystemTaskTest extends TestCase
         $source = self::rows([['A'], ['1'], ['2'], ['3']], blockSize: 1);
 
         $result = $this->task($source)->execute($this->context('view=flat'), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertSame(1, $source->blocksWritten, 'the source stops at the first block the run refuses');
         self::assertFileDoesNotExist(ViewCsvFile::path(self::JOB_ID));
@@ -137,6 +142,7 @@ final class ExportAsCsvSystemTaskTest extends TestCase
         $source = self::rows([['A'], ['1'], ['2'], ['3']], blockSize: 1);
 
         $result = $this->task($source, $deadline)->execute($this->context('view=flat'), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertSame($deadline->stopReason(TimeLimit::PerRun), $result->getMessage());
@@ -150,6 +156,7 @@ final class ExportAsCsvSystemTaskTest extends TestCase
         $source->failure = 'The view could not be read: database is locked';
 
         $result = $this->task($source)->execute($this->context('view=flat'), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('database is locked', $result->getMessage());

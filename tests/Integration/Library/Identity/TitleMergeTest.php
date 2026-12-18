@@ -633,6 +633,33 @@ final class TitleMergeTest extends TestCase
     }
 
     /**
+     * Another app or a person moved the files, so the merge a library scan makes is found by that
+     * scan and names its run, as a folder the scan finds renamed does, and the split it makes when a
+     * file is back is the scan's own change and names its run too, so both rows lead to its log.
+     */
+    public function testTheMergeAndTheSplitALibraryScanMakesNameItsRun(): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1], live: false);
+        [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+        $this->db()->exec("INSERT INTO jobs (id, task_key, status, created_at) VALUES (42, 'scan', 'running', 'now'), (43, 'scan', 'running', 'now')");
+
+        putenv('TASK_JOB_ID=42');
+        try {
+            self::assertSucceeded($this->merges()->settle($oldFiles, [], self::NOW));
+            $this->file($this->itemsOf($old)[1] ?? $this->titleItem($old), $this->old . '/Lab Show - S01E01.mkv', true, 'back', self::NOW);
+            putenv('TASK_JOB_ID=43');
+            self::assertSucceeded($this->merges()->settle([], [], self::NOW));
+        } finally {
+            putenv('TASK_JOB_ID');
+        }
+
+        self::assertSame(
+            [[2, $new, TitleChangeCause::FOUND, 42], [3, $old, TitleChangeCause::FOUND, 42], [4, $new, TitleChangeCause::TABULARR, 43], [5, $old, TitleChangeCause::TABULARR, 43]],
+            array_map(static fn(array $row): array => array_map(RowCast::int(...), $row), $this->rows('SELECT action, media_title_id, actor, job_id FROM media_title_events WHERE action IN (2, 3, 4, 5) ORDER BY id')),
+        );
+    }
+
+    /**
      * A series with one episode item per number, each holding one file, and a Sonarr row. The
      * edge hash is the episode's, so a copy has the same content.
      *
@@ -714,6 +741,19 @@ final class TitleMergeTest extends TestCase
         }
 
         return $values;
+    }
+
+    /** @return list<list<mixed>> */
+    private function rows(string $sql): array
+    {
+        $result = $this->db()->query($sql);
+        self::assertNotFalse($result);
+        $rows = [];
+        while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
+            $rows[] = $row;
+        }
+
+        return $rows;
     }
 
     /** @param list<string> $listedAt The folders at which Sonarr lists the old title's series. */

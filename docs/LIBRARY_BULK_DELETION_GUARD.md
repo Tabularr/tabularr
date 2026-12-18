@@ -240,6 +240,11 @@ rather than the registry, because a worker's registry answers with what it read 
 The files are those that leave: a file under a path config.json names stays, whichever library
 names it.
 
+Neither answer is taken on a start that opens another data root's shared database copy, because Remove
+would write that copy's libraries and Keep would write this root's config.json from them, so
+`settleHeldRemoval()` refuses both first with the line every other refused save there shows, as
+`SharedCopyHold::refusesSaves()` decides. A worktree on the main root and every install take both.
+
 Every other write of the libraries is refused until then with `HeldLibraries::REFUSAL`, by
 `LibraryConfigSyncService::heldRefusal()`. `LibraryWriteOrigin` says what a write starts from.
 

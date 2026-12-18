@@ -14,6 +14,7 @@ use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\RecentChangesSyncSystemTask;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -90,7 +91,8 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
             $said[] = [$status, $message];
         });
 
-        $result = (new RecentChangesSyncSystemTask($sync, $deadline))->execute(self::createStub(TaskExecutionContext::class), $reporter);
+        $result = (new RecentChangesSyncSystemTask($sync, $deadline, ...self::options()))->execute(self::createStub(TaskExecutionContext::class), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertSame([['running', 'Reading the recent changes of Sonarr, connection 1 of 2.']], $said);
@@ -128,7 +130,7 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
             return new RecentChangesOutcome();
         });
 
-        self::assertTrue((new RecentChangesSyncSystemTask($sync, new TaskDeadline($clock)))->execute(self::createStub(TaskExecutionContext::class), $reporter)->isSuccess());
+        self::assertTrue((new RecentChangesSyncSystemTask($sync, new TaskDeadline($clock), ...self::options()))->execute(self::createStub(TaskExecutionContext::class), $reporter)->isSuccess());
 
         self::assertSame([
             'Worker started for Get Recent Changes from Managers and Servers.',
@@ -142,16 +144,43 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
     {
         $sync = self::createStub(RecentChangesSync::class);
         $sync->method('run')->willReturn($outcome);
-        $task = new RecentChangesSyncSystemTask($sync, new TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock(0.0)));
+        $task = new RecentChangesSyncSystemTask($sync, new TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock(0.0)), ...self::options());
         $context = self::createStub(TaskExecutionContext::class);
         self::assertTrue($task->validate($context)->isSuccess());
 
         $result = $task->execute($context, self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $closing = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $closing);
 
         return $closing;
+    }
+
+    /** A run the connection monitor starts for one connection owed a read reads that connection alone. */
+    public function testTheOnlyConnectionOptionReachesTheRead(): void
+    {
+        $sync = $this->createMock(RecentChangesSync::class);
+        $sync->expects(self::once())->method('run')
+            ->with(null, self::anything(), self::anything(), 'plex_main')
+            ->willReturn(new \App\Library\RecentChanges\RecentChangesOutcome(new \App\Connections\Registry\ConnectionsNotRead(new \App\Core\Utils\DateFormatter())));
+        $context = new TaskExecutionContext(1, \Tests\Support\Tasks\TaskKeys::of(RecentChangesSyncSystemTask::class), ['only_connection' => 'plex_main'], [], null);
+
+        $task = new RecentChangesSyncSystemTask($sync, new TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock(0.0)), ...self::options());
+
+        self::assertTrue($task->execute($context, self::createStub(TaskProgressReporter::class))->isSuccess());
+    }
+
+    /** @return array{\App\Tasks\Execution\TaskRunOptions, \App\Tasks\Execution\Support\TaskOptionApplier, \App\Core\Utils\ResultHandler} */
+    private static function options(): array
+    {
+        $options = new \App\Tasks\Execution\TaskRunOptions();
+
+        return [
+            $options,
+            new \App\Tasks\Execution\Support\TaskOptionApplier(new \App\Config\Cli\RunOptions([]), $options, self::createStub(\App\Library\Extensions\ExtensionGroupService::class)),
+            new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)),
+        ];
     }
 }

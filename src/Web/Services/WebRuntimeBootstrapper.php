@@ -36,6 +36,7 @@ use App\Realtime\Mercure\MercureSettings;
 use App\Tasks\Execution\TaskCatalogTable;
 use App\Tasks\Execution\TaskPresetBuiltInSync;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Naming\GeneratedNameSync;
 use App\Tasks\System\FetchOtherOrdersOwed;
 use App\Tasks\System\FindTrashFoldersLauncher;
 use App\Updates\UpdateService;
@@ -92,6 +93,7 @@ class WebRuntimeBootstrapper
         private readonly TaskCatalogTable              $taskCatalogTable,
         private readonly TaskKeyRoles                  $taskKeyRoles,
         private readonly TaskPresetBuiltInSync         $builtInPresets,
+        private readonly GeneratedNameSync             $generatedNames,
         private readonly KeyboardShortcutBindings      $keyboardShortcutBindings,
         private readonly HelpPages                     $helpPages,
         private readonly TopbarCounts                  $topbarCounts,
@@ -100,7 +102,7 @@ class WebRuntimeBootstrapper
         private readonly RecoveryAccountInstaller      $recoveryAccount,
         private readonly LoopbackRelay                 $loopbackRelay,
         private readonly StarterPresetSeeder           $starterPresets,
-        private readonly StarterPresetFollow           $starterPresetFollow,
+        private readonly TemplateCopyFollow            $templateCopyFollow,
         private readonly TrackTemplateCopyUpgrade      $trackTemplateCopies,
         private readonly StarterRuleCopyUpgrade        $starterRuleCopies,
         private readonly DesktopOpener                 $desktopOpener,
@@ -145,8 +147,8 @@ class WebRuntimeBootstrapper
         // A new install starts with a few templates saved as the user's own presets, once.
         $this->starterPresets->seedIfPending()->log($this->resultHandler, __METHOD__);
 
-        // A starter preset that nobody changed follows its template when this version ships another form of it.
-        $this->starterPresetFollow->follow()->log($this->resultHandler, __METHOD__);
+        // A copy of a template that nobody changed follows its template when this version ships another form of it.
+        $this->templateCopyFollow->follow()->log($this->resultHandler, __METHOD__);
 
         // A saved copy of a track template that nobody changed follows the template, once per
         // change of the templates.
@@ -159,8 +161,10 @@ class WebRuntimeBootstrapper
         // runtime.tasks follows the registry, so a query over jobs can read task labels.
         $this->taskCatalogTable->sync()->log($this->resultHandler, __METHOD__);
 
-        // The built-in task presets follow the tasks that declare them.
+        // The built-in task presets follow the tasks that declare them, and every name Tabularr
+        // made from a task's label follows the label.
         $this->builtInPresets->sync()->log($this->resultHandler, __METHOD__);
+        $this->generatedNames->sync()->log($this->resultHandler, __METHOD__);
 
         // Orphaned-job reconciliation belongs in beginRequest(), where it throttles
         // itself, rather than here. It self-heals workers that die without marking their
