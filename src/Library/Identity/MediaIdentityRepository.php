@@ -1470,7 +1470,7 @@ class MediaIdentityRepository
     private function extraLines(int $titleExtraId): Result
     {
         $lines = $this->sqliteStatementRunner->fetchColumnList(
-            'SELECT mi.id FROM media_items mi WHERE mi.media_title_extra_id = :extra ORDER BY mi.id',
+            'SELECT /* bulk-read-allow: the lines of one extra, one for each copy of a trailer or a featurette */ mi.id FROM media_items mi WHERE mi.media_title_extra_id = :extra ORDER BY mi.id',
             [':extra' => [$titleExtraId, SQLITE3_INTEGER]],
             'extraLines',
             LogCategory::forClass(self::class),
@@ -1985,13 +1985,14 @@ class MediaIdentityRepository
             $keyed = RowCast::int($row['keyed'] ?? null);
             if ($keyed < 1 && RowCast::int($row['shared'] ?? null) === 0) {
                 $outcome = 'rekeyed';
+                $rekeyed = $this->rekeyTitleExtra($extraId, $extraKey, $now);
 
-                return $this->rekeyTitleExtra($extraId, $extraKey, $now);
+                return $rekeyed->isFailure() ? Result::databaseFailure($rekeyed->getMessage()) : Result::success('The extra took the new key.', LogLevel::Debug);
             }
             if ($keyed < 1) {
                 $made = $this->findOrCreateTitleExtra($titleId, $extraKey, $now);
                 if ($made->isFailure()) {
-                    return $made;
+                    return Result::databaseFailure($made->getMessage());
                 }
                 $keyed = $made->getValue();
                 $outcome = 'own';
@@ -1999,12 +2000,14 @@ class MediaIdentityRepository
                 $outcome = 'joined';
             }
 
-            return $this->sqliteStatementRunner->execute(
+            $moved = $this->sqliteStatementRunner->execute(
                 'UPDATE media_items SET media_title_extra_id = :extra, extra_key = :extra_key, updated_at = :now WHERE id = :item',
                 [':extra' => [$keyed, SQLITE3_INTEGER], ':extra_key' => [$extraKey, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':item' => [$mediaItemId, SQLITE3_INTEGER]],
                 'followExtraKey move',
                 LogCategory::forClass(self::class),
             );
+
+            return $moved->isFailure() ? Result::databaseFailure($moved->getMessage()) : Result::success('The line moved to the extra of its key.', LogLevel::Debug);
         });
         if ($done->isFailure()) {
             return Result::databaseFailure($done->getMessage());

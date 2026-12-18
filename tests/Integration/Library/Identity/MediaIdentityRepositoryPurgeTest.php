@@ -229,7 +229,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
 
         self::assertTrue($purged->isSuccess(), $purged->getMessage());
         self::assertSame(2, $purged->getValue());
-        self::assertSame(['trailers/other'], array_map(static fn(array $row): string => (string) $row['extra_key'], $this->rows("SELECT extra_key FROM media_title_extras WHERE media_title_id = {$titleId}")));
+        self::assertSame(['trailers/other'], array_map(static fn(array $row): string => \App\Core\Utils\RowCast::string($row['extra_key'] ?? null), $this->rows("SELECT extra_key FROM media_title_extras WHERE media_title_id = {$titleId}")));
         self::assertSame([], $this->rows('PRAGMA foreign_key_check'));
     }
 
