@@ -109,6 +109,28 @@ final class TrashedWithMovesRecordedByTheRunTest extends LibraryMutationDatabase
         self::assertCount(3, $this->rows('SELECT id FROM media_owed_trash_records'));
     }
 
+    /**
+     * Delete Title releases the moves it held for a title once the title left its media manager,
+     * in its afterBatch, which ends before the batch records what it moved with another file, so
+     * the run records the NFO file it held as it records the rest.
+     */
+    public function testAHeldMoveIsRecordedByTheRunOnceTheTitleIsReleased(): void
+    {
+        $nfo = $this->library . '/Film (2020)/movie.nfo';
+        $copy = $this->trash . '/MoveToTrash/Film (2020)/movie.nfo.trashed';
+        file_put_contents($copy, 'nfo');
+        self::assertSucceeded($this->records->owe($copy, $nfo, $this->library . '/Film (2020)/Film (2020).mkv', new TrashRecordHint(role: TrashCopyRole::TRASHED_WITH, mediaFileId: 1, originalPath: $nfo, heldTitlePath: $this->library . '/Film (2020)', jobId: 7)));
+
+        self::assertSucceeded($this->records->releaseTitle(7, $this->library . '/Film (2020)'));
+        $this->recorder()->recordMovedHere();
+
+        self::assertSame(
+            [['media_file_id' => 1, 'role' => TrashCopyRole::TRASHED_WITH, 'trash_path' => $copy, 'job_id' => 7]],
+            $this->rows('SELECT media_file_id, role, trash_path, job_id FROM task_trash_copies'),
+        );
+        self::assertSame([], $this->rows('SELECT id FROM media_owed_trash_records'));
+    }
+
     /** The NFO file's move, made by this process for the run 7 as Move to Trash makes it, with its copy in the trash. */
     private function trashedWith(string $nfo): string
     {
