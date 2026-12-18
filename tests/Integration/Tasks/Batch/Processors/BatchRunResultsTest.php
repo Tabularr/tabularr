@@ -33,10 +33,14 @@ use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanStart;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
+use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
+use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
+use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
@@ -51,7 +55,9 @@ use App\Tasks\Batch\Processors\NarrowsInBuffers;
 use App\Tasks\Batch\Processors\RunList;
 use App\Tasks\Batch\Processors\StartsRunFromTitles;
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\SettledFile;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -91,7 +97,7 @@ final class BatchRunResultsTest extends TestCase
 
     private const int JOB = 9;
 
-    private const array SHOWS = [
+    public const array SHOWS = [
         'Alpha (2020)/Season 01/Alpha - S01E01.mkv',
         'Alpha (2020)/Season 01/Alpha - S01E02.mkv',
         'Alpha (2020)/Season 02/Alpha - S02E01.mkv',
@@ -186,7 +192,7 @@ final class BatchRunResultsTest extends TestCase
     /** @return iterable<string, array{class-string<RunResultsTask>, string, string}> */
     public static function steppedRuns(): iterable
     {
-        foreach ([RunResultsSidecarTask::class, RunResultsNarrowingTask::class, RunResultsOrderingTask::class, RunResultsStartTask::class] as $task) {
+        foreach ([RunResultsSidecarTask::class, RunResultsNarrowingTask::class, RunResultsOrderingTask::class, RunResultsStartTask::class, RunResultsProvidingTask::class] as $task) {
             foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON] as $mode) {
                 foreach (['every library on disk', 'folders around the library'] as $scope) {
                     yield substr(strrchr($task, '\\') ?: $task, 1) . ', ' . $mode . ', ' . $scope => [$task, $mode, $scope];
@@ -212,6 +218,7 @@ final class BatchRunResultsTest extends TestCase
         $options += ['batch_mode' => $mode, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
 
         $starts = in_array($class, [RunResultsNarrowingTask::class, RunResultsStartTask::class], true) ? 1 : 0;
+        RunResultsProvidingTask::$root = $this->shows;
         $whole = $this->runOnce($class, SearchMode::FILESYSTEM, $options, false);
         self::assertSame($starts, RunResultsTask::$begun, 'The run with the whole list starts the task once.');
         $seen = RunResultsStartTask::$seen;
@@ -224,7 +231,7 @@ final class BatchRunResultsTest extends TestCase
 
         self::assertSame($whole, $byPage);
         $subtitles = array_filter($this->rows(), static fn(string $row): bool => str_contains($row, '.en.srt'));
-        self::assertCount($class === RunResultsSidecarTask::class ? 0 : 2, $subtitles, 'A run that carries sidecars lists no subtitle of a video, and another run lists both.');
+        self::assertCount(in_array($class, [RunResultsSidecarTask::class, RunResultsProvidingTask::class], true) ? 0 : 2, $subtitles, 'A run that carries sidecars lists no subtitle of a video, a task that provides its files lists its own, and another run lists both.');
     }
 
     /** @return iterable<string, array{class-string<RunResultsTask>}> */
@@ -399,6 +406,27 @@ final class BatchRunResultsTest extends TestCase
     }
 
     /**
+     * A task that settles its own library files holds every file it hands over with its library
+     * record, so a working table would hold them a second time and save it nothing, and its run
+     * keeps the whole list even where a run could work a page at a time.
+     */
+    public function testATaskThatSettlesItsOwnLibraryFilesKeepsItsWholeList(): void
+    {
+        RunResultsSettlingTask::$root = $this->shows;
+        $options = ['batch_mode' => BatchMode::TITLE];
+        $whole = $this->runOnce(RunResultsSettlingTask::class, SearchMode::FILESYSTEM, $options, false);
+        $this->listOpened = 0;
+        $byPage = $this->runOnce(RunResultsSettlingTask::class, SearchMode::FILESYSTEM, $options, true);
+
+        self::assertSame(0, $this->listOpened, 'The run never opened its working table.');
+        self::assertSame($whole, $byPage);
+        self::assertNotSame([], $whole['rows']);
+    }
+
+    /** How many times a run of {@see runOnce()} opened its working table. */
+    private int $listOpened = 0;
+
+    /**
      * @param class-string<RunResultsTask> $class
      * @param array<string, mixed> $options
      * @return array<string, mixed>
@@ -419,13 +447,16 @@ final class BatchRunResultsTest extends TestCase
         );
         $container = $this->container;
         self::assertNotNull($container);
-        $list = $byPage ? $container->make(RunList::class, ['pageRows' => 3]) : null;
+        $list = $byPage ? new CountingRunList($this->service(MainDatabase::class), new SqliteRunnerFactory(), $this->logger, function (): void {
+            $this->listOpened++;
+        }) : null;
         $factory = $container->make(BatchProcessorFactory::class, [
             'groupCompletionTrackerFactory' => $tracker,
             'runList' => $list,
         ]);
         self::assertInstanceOf(BatchProcessorFactory::class, $factory);
         $listener = $this->service(WorkerBatchProgressListenerFactory::class)->create(self::createStub(TaskProgressReporter::class), self::JOB, 'run-results-test', null);
+        $opened = $this->listOpened;
         ob_start();
         try {
             $factory->create($task, $listener, listsGoneFiles: true)->run(self::JOB);
@@ -434,7 +465,7 @@ final class BatchRunResultsTest extends TestCase
         }
         $state = $this->service(ProcessState::class);
         $this->titles = $tracker->titles;
-        if ($list instanceof RunList) {
+        if ($list instanceof RunList && $this->listOpened > $opened) {
             self::assertSame($state->getTotalItems(), $list->count(), 'The run listed its files in the working table.');
         }
 
@@ -764,6 +795,74 @@ final class RunResultsStartTask extends RunResultsTask implements RunStartProces
             }
             array_push(self::$seen, ...$files);
         }
+    }
+}
+
+/**
+ * Provides the library's videos in an order of its own, the last first, with a file that is gone,
+ * and settles the files of one series itself, as an upload it could not place.
+ */
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]
+/** A working table of three rows a page that counts how often a run opens it. */
+final class CountingRunList extends RunList
+{
+    public function __construct(MainDatabase $mainDatabase, SqliteRunnerFactory $runnerFactory, LoggerInterface $logger, private readonly \Closure $onOpen)
+    {
+        parent::__construct($mainDatabase, $runnerFactory, $logger, 3);
+    }
+
+    #[\Override]
+    public function open(): Result
+    {
+        ($this->onOpen)();
+
+        return parent::open();
+    }
+}
+
+/**
+ * Provides the library's videos as a report of the library does, each settled as the library file
+ * it reads, as List Library File History settles them.
+ */
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]
+final class RunResultsSettlingTask extends RunResultsTask implements SettlesLibraryFilesInterface
+{
+    public static string $root = '';
+
+    public function provideFiles(BatchProgressListener $listener, ?FileMutationClaim $claim): array
+    {
+        return array_map(static fn(string $file): string => self::$root . '/' . $file, BatchRunResultsTest::SHOWS);
+    }
+
+    public function settledOutcome(string $path): ProcessOutcome
+    {
+        return new ProcessOutcome(ItemResolution::Evaluated, writeRunHistory: false);
+    }
+
+    public function settledFile(string $path): ?SettledFile
+    {
+        return null;
+    }
+}
+
+final class RunResultsProvidingTask extends RunResultsTask implements ProvidesOwnFilesInterface
+{
+    public static string $root = '';
+
+    public function provideFiles(BatchProgressListener $listener, ?FileMutationClaim $claim): array
+    {
+        $files = [];
+        foreach (array_reverse(BatchRunResultsTest::SHOWS) as $file) {
+            $files[] = self::$root . '/' . $file;
+        }
+        $files[] = self::$root . '/Gone (2000)/Gone.mkv';
+
+        return $files;
+    }
+
+    public function settledOutcome(string $path): ?ProcessOutcome
+    {
+        return str_contains($path, '/Beta (2019)/') ? ProcessOutcome::skipped()->withReport(FileReport::summary('Settled by the task')) : null;
     }
 }
 
