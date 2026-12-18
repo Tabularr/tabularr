@@ -17,7 +17,7 @@ use App\Core\Utils\RowCast;
 /**
  * The remote application a tag mapping reaches, which is the one connection it names.
  *
- * The `connections` row and the config.json record are two halves of one connection:
+ * The `connections` row and the registry's record are two views of one connection:
  * `tag_mappings.connection_id` names the row and the credential lives on the record,
  * with `config_key` joining them. The provider is the connection's own type.
  *

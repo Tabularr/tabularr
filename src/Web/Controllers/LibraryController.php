@@ -149,8 +149,8 @@ class LibraryController
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 500);
         }
 
-        // The database config_key stays in step with config.json on every boot and save,
-        // because LibraryRepository::upsertLibraryFromConfig() binds it to the config id,
+        // The database config_key is the library's id, which every save keeps,
+        // because LibraryRepository::upsertLibraryFromConfig() binds it to the saved id,
         // so it is rendered directly and needs no name-matching overlay.
         $libraries = $result->getValue();
         $libraries = $this->mergeConfigOnlyKeys($libraries);
@@ -406,7 +406,7 @@ class LibraryController
      *
      * The dialog has no field for the library's id. A new library takes its id from its name,
      * with a number added while another library or a work folder has it, and an edited library
-     * keeps its id, which only config.json changes. The answer names the id in
+     * keeps its id, which no dialog changes. The answer names the id in
      * {@see self::SAVED_KEY_HEADER}, so the page can select the library it saved.
      *
      * POST /settings/libraries/upsert
@@ -1455,10 +1455,10 @@ class LibraryController
      * Add the config-only library and path keys to the database-backed settings projection.
      *
      * The library tables do not store the keys in {@see Library::CONFIG_ONLY_KEYS} and
-     * {@see LibraryPath::CONFIG_ONLY_KEYS}, and config.json is the source of truth for each,
+     * {@see LibraryPath::CONFIG_ONLY_KEYS} in columns, and each row's `settings_json` is the store of each,
      * because the Media page, the watcher, the scan and
      * {@see \App\Library\Access\LibraryWriteAccess} read the same registry. Every library
-     * save rebuilds config.json from this projection, so a key missing here resets to its
+     * save rebuilds the stored settings from this projection, so a key missing here resets to its
      * default on every library or every path.
      *
      * @param array<int, array<string, mixed>> $libraries

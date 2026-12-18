@@ -106,7 +106,7 @@ Tabularr keeps your libraries and connections in its database, with everything y
 
 Tabularr reads the copy only into a new database, so a change you make in it by hand changes nothing. `config.json` holds only the settings of this machine, such as its folders, and a library or a connection you add to it by hand changes nothing either. Change them on {page:Settings.Libraries} and {page:Settings.Connections}.
 
-<!-- fold Why config.json no longer holds them -->
+<!-- fold Why does config.json no longer hold them? -->
 Tabularr 0.2.0-beta and earlier kept the libraries and connections in `config.json` as well as in the database. The first start after the update moves them into the database and writes `config.json` without them. If moving them would have taken more files out of the *Media Table* than {setting:library.bulk_delete_guard_percent} allows, Tabularr keeps the libraries its database held, saves `config.json` as it was in `config.before-one-store.json`, and {page:Settings.Status} says so. Check the libraries on {page:Settings.Libraries}, then delete that file, because it holds every API key.
 <!-- /fold -->
 

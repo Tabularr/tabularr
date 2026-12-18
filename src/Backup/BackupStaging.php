@@ -60,7 +60,7 @@ final readonly class BackupStaging
     /**
      * The JSON columns of tabularr.db that hold paths beyond
      * {@see MediaLocationMoveRepository::JSON_COLUMNS}, read for the byte as JSON writes it. The
-     * settings snapshot of a backup is one, because a restore writes its libraries into config.json.
+     * settings snapshot of a backup is one, because a restore writes its libraries into the tables.
      */
     public const array OTHER_JSON_PATH_COLUMNS = [
         ['jobs', 'target_paths_json'],

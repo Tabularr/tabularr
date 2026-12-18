@@ -39,7 +39,7 @@ namespace App\Connections\Jellyfin\Support;
  * ignored, and so does Emby. The fallback may be dropped once no pre-12 Jellyfin can be
  * pointed at this app, and nothing else has to change when it is.
  *
- * Sanitizing is required here. The token reaches this class from `config.json`, whose
+ * Sanitizing is required here. The token reaches this class from the stored connection, whose
  * `api_key` is editable through the connections form, so it is user input on a path that
  * builds raw HTTP headers. A CR or LF in it would inject additional headers, and a `"`
  * would break out of the quoted parameter. Both are stripped rather than escaped, because

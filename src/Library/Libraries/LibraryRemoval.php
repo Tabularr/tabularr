@@ -130,8 +130,8 @@ class LibraryRemoval
     }
 
     /**
-     * The libraries with their paths as the tables hold them, each with the keys only
-     * config.json holds, which a save writes back.
+     * The libraries with their paths as the tables hold them, each with the keys their rows keep
+     * in `settings_json`, which a save writes back.
      *
      * @return list<array<string, mixed>>
      */
@@ -143,8 +143,8 @@ class LibraryRemoval
     }
 
     /**
-     * Adds to each library and path the keys only config.json holds, so a save of the list the
-     * tables give keeps them.
+     * Adds to each library and path the keys its row keeps in `settings_json`, so a save of the
+     * list the tables give keeps them.
      *
      * @param array<int, array<string, mixed>> $libraries
      * @return array<int, array<string, mixed>>

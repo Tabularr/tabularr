@@ -566,7 +566,7 @@ class SubtitleDownloadRepository
     }
 
     /**
-     * The `connections.id` of the live connection with this config.json key, or 0 when no row
+     * The `connections.id` of the live connection with this connection key, or 0 when no row
      * has it yet.
      *
      * @return Result<int>

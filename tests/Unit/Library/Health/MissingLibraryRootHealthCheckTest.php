@@ -46,7 +46,7 @@ final class MissingLibraryRootHealthCheckTest extends TestCase
 
         self::assertSame([MissingLibraryRootHealthCheck::BLANK_KEY], array_map(static fn($issue): string => $issue->key, $issues));
         self::assertSame(
-            'Library path cannot be empty for library: films. Scans skip it, and what Tabularr indexed stays as it was. Correct the path on the Settings, Libraries page.',
+            'Library path cannot be empty for library: films. Scans skip it, and what Tabularr indexed stays as it was. Correct the path on the Settings → Libraries page.',
             $issues[0]->message,
         );
     }

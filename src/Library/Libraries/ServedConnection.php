@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Libraries;
 
 /**
- * A connection and the libraries it serves, named by their config.json keys.
+ * A connection and the libraries it serves, named by their keys.
  *
  * The keys say which connection it is across a restore, because a database built anew can give
  * one row id to another connection. The ids are this database's, and the fill records in

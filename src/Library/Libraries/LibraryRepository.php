@@ -34,12 +34,12 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 
 /**
- * The `libraries` and `library_paths` tables, the database projection of config.json's
- * `libraries` entries.
+ * The `libraries` and `library_paths` tables, the one store of the libraries, the work folders,
+ * and their paths.
  *
  * Its list reads return libraries alone unless the caller asks for work folders, so a reader
- * that was not taught about them treats a work folder as outside every library. The sync
- * writes and the removal pre-flight read every entry, because config.json names both kinds.
+ * that was not taught about them treats a work folder as outside every library. A save and the
+ * removal pre-flight read every entry, because a save of the libraries names both kinds.
  */
 class LibraryRepository
 {
@@ -368,8 +368,8 @@ class LibraryRepository
                     'title_depth'           => RowCast::int($row['title_depth'] ?? 1),
                     'connection_id'         => ($row['media_manager_connection_id'] ?? null) !== null ? RowCast::int($row['media_manager_connection_id']) : null,
                     'connection_config_key' => ($row['connection_config_key'] ?? null) !== null ? RowCast::string($row['connection_config_key']) : null,
-                    // Config KEYS, not row ids: this projection round-trips through
-                    // config.json, which is the binding's single store.
+                    // Connection KEYS, not row ids: the list goes back through a save and into the
+                    // copy of the libraries and the connections, which name a connection by its key.
                     'media_servers'         => self::splitConfigKeys($row['media_server_config_keys'] ?? null),
                 ];
             }
@@ -590,8 +590,8 @@ class LibraryRepository
      *
      * A path either source names is left out when a library that already exists still
      * configures it or a folder above it, because the sync keeps the files under it live. A
-     * path moved to another library is that case. A library the config adds does not count,
-     * so a config.json that gives every library a new id is still held and asked about.
+     * path moved to another library is that case. A library the save adds does not count,
+     * so a save or an import that gives every library a new id is still measured by the guard.
      *
      * They are matched as the write matches them: libraries on `config_key` and paths on
      * `strtolower(trim())`. A pre-flight that normalized differently would measure a
@@ -676,8 +676,8 @@ class LibraryRepository
         // A path a library that already exists still configures, itself or through a folder
         // above it, keeps its files, as LibraryConfigSyncService::purgeRemovedPaths() keeps
         // them, so it removes nothing. That is a path moved to another library. A library the
-        // config adds is no such case, because a config.json that renamed every library would
-        // otherwise pass unseen, so its paths still count and the held removal names them.
+        // save adds is no such case, because a save that renamed every library would otherwise
+        // pass unseen, so its paths still count and the guard measures them.
         foreach (array_keys($removed) as $path) {
             foreach ($libraries as $library) {
                 if (!isset($existing[trim($library->id)])) {
@@ -1292,11 +1292,10 @@ class LibraryRepository
     }
 
     /**
-     * Rewrites one path's `library_path_media_servers` rows to match config.json.
+     * Rewrites one path's `library_path_media_servers` rows to match the path's media servers.
      *
-     * This table is a PROJECTION, never a store: config.json owns the binding (see
-     * {@see \App\Config\Model\LibraryPath::$mediaServers}), and this mirrors
-     * it into a shape {@see \App\Library\Libraries\LibraryPathCache} can join on.
+     * This table is the store of the binding, which {@see \App\Config\Model\LibraryPath::$mediaServers}
+     * names by connection key, and {@see \App\Library\Libraries\LibraryPathCache} joins on it.
      * Delete-then-insert rather than a diff because the list is tiny and a full replace
      * cannot leave a stale row behind.
      *
@@ -1333,7 +1332,7 @@ class LibraryRepository
                 continue;
             }
             if ($connResult->getValue() === null) {
-                // LibraryRegistry names a connection config.json lost once, rather than per path.
+                // LibraryRegistry names a connection the store no longer holds once, rather than per path.
                 continue;
             }
             $insertResult = $this->sqliteStatementRunner->execute(

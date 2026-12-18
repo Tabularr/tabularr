@@ -23,7 +23,7 @@ use App\Web\Services\ConnectionRootFolderProbe;
 /**
  * HTTP boundary for the per-connection remote-to-local path mapping editor.
  *
- * It addresses connections by their config.json key throughout. See
+ * It addresses connections by their key throughout. See
  * {@see ConnectionPathMappingStore} for why the mirror's integer id is not identity.
  */
 final class ConnectionPathMappingController

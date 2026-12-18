@@ -898,7 +898,7 @@ class SettingsBundleService
      */
     private function applyGroups(array $payload, int $version, array $wanted, bool $isSealed, array &$summary, string &$group, ImportSwitchedOff $switchedOff, ?\Closure $importerRefusal, bool $overPlainHttp): Result
     {
-        // config.json comes first, because libraries and connections are what the
+        // The settings group comes first, because libraries and connections are what the
         // database-backed groups below are configured against, and a library row has to
         // exist before a setting that names one means anything.
         if (isset($wanted[self::GROUP_CONFIG]) && is_array($payload[self::GROUP_CONFIG] ?? null)) {

@@ -55,7 +55,7 @@ final class MissingLibraryRootHealthCheck implements HealthCheck
     /** The item for library paths Windows does not let the app open. */
     public const string REFUSED_KEY = 'library.refused_roots';
 
-    /** The item for library paths of config.json that name no folder. */
+    /** The item for library paths that name no folder. */
     public const string BLANK_KEY = 'library.blank_paths';
 
     public function __construct(
@@ -136,7 +136,7 @@ final class MissingLibraryRootHealthCheck implements HealthCheck
             severity   : HealthSeverity::Warning,
             title      : $count === 1 ? 'A library path names no folder' : CountFormatter::format($count) . ' libraries have a path that names no folder',
             message    : Library::blankPathRefusal(ListWords::firstAndMore($libraryIds)) . '. Scans skip '
-                . ($count === 1 ? 'it' : 'those paths') . ', and what Tabularr indexed stays as it was. Correct the path on the Settings, Libraries page.',
+                . ($count === 1 ? 'it' : 'those paths') . ', and what Tabularr indexed stays as it was. Correct the path on the Settings → Libraries page.',
             actionUrl  : '/settings/libraries',
             actionLabel: 'Review Library Paths',
         );

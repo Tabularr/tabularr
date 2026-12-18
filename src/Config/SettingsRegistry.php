@@ -1139,7 +1139,7 @@ final class SettingsRegistry
     public const int FOLDER_EVENTS_SCAN_GAP_SECONDS = 60;
 
     /**
-     * The episode notations a scan recognizes. Each library path in config.json picks one.
+     * The episode notations a scan recognizes. Each library path picks one.
      *
      * `strict` reads `SxxExx` and the configured range pattern alone.
      *

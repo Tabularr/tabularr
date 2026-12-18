@@ -26,7 +26,7 @@ final readonly class LibraryPath
     /** The keys of the metadata choices, beside `episode_order`. */
     public const array METADATA_KEYS = ['metadata_source', 'provider_language', 'certification_country', 'use_original_title'];
 
-    /** The keys of {@see toConfigArray()} that only config.json holds, because the library tables have no column for them. */
+    /** The keys of {@see toConfigArray()} that a path's row keeps in its `settings_json`, because the library tables have no column for them. */
     public const array CONFIG_ONLY_KEYS = ['inotify_enabled', 'read_only', 'episode_notations', 'title_folder_exceptions', 'episode_order', 'read_nfo', ...self::METADATA_KEYS];
 
     /**
@@ -45,7 +45,7 @@ final readonly class LibraryPath
      *        receives its scan requests. An empty list is None, and no media server touches
      *        the path.
      *
-     *        It lives in config.json beside `connection_id`, because it is the same kind of
+     *        It is stored beside `connection_id`, because it is the same kind of
      *        fact, naming which external services own this path. The
      *        `library_path_media_servers` table is a projection of this list, as
      *        `library_paths` is a projection of the paths themselves.
@@ -67,8 +67,8 @@ final readonly class LibraryPath
      *        `LibraryPath` is built in one place and doubled in dozens of tests, and a
      *        positional insert in the middle of that list is a silent reshuffle.
      * @param bool $readOnly whether the app may create, change, move or delete files under
-     *        this path. It is config.json state beside `inotify_enabled`, because it names how
-     *        the app may treat this path, and config.json is that fact's single store. An absent key is false, so an
+     *        this path. It is stored beside `inotify_enabled`, because it names how
+     *        the app may treat this path, and the path's row is that fact's single store. An absent key is false, so an
      *        existing config keeps meaning read and write.
      *
      *        The general "Library Access" setting wins over it, so this matters only while
@@ -78,20 +78,20 @@ final readonly class LibraryPath
      *        It is last and defaulted for the same reason `episodeNotations` is.
      * @param list<TitleFolderException> $titleFolderExceptions the folders directly under
      *        this path whose titles sit somewhere other than `titleDepth` says. It is
-     *        config.json state beside `read_only`, and {@see TitleFolderLayout} is its one
+     *        stored state beside `read_only`, and {@see TitleFolderLayout} is its one
      *        reader. It is last and defaulted for the same reason `episodeNotations` is.
      * @param string $episodeOrder the episode order a series under this path is numbered in when
      *        no person, media manager or media server names one: `aired`, `dvd` or `absolute`,
      *        or empty when the path chooses none and Aired applies.
-     *        A metadata provider fetches its episodes in it. It is config.json state beside
+     *        A metadata provider fetches its episodes in it. It is stored state beside
      *        `episode_notations`, read through
      *        {@see \App\Config\Registry\LibraryRegistry::getEpisodeOrderForPath()}, and last
      *        and defaulted for the same reason `episodeNotations` is.
-     * @param bool $readNfo whether a scan reads the NFO files under this path. It is config.json
+     * @param bool $readNfo whether a scan reads the NFO files under this path. It is stored
      *        state beside `read_only`, off when the key is absent. {@see readsNfo()} is its one
      *        reader. It is last and defaulted for the same reason `episodeNotations` is.
      * @param string $metadataSource the {@see MetadataSource} value that goes first for titles
-     *        under this path, or empty to follow Metadata Priority. It is config.json state beside
+     *        under this path, or empty to follow Metadata Priority. It is stored state beside
      *        `episode_order`, and {@see \App\Library\MetadataChoices\LibraryPathChoices} is the
      *        one reader of it and the two below. It is last and defaulted for the same reason
      *        `episodeNotations` is.

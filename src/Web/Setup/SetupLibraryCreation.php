@@ -118,7 +118,7 @@ class SetupLibraryCreation
     }
 
     /**
-     * The config.json entry of one posted library, and the path mapping each of its missing
+     * The stored entry of one posted library, and the path mapping each of its missing
      * folders asks for, added to `$mappings` by connection id.
      *
      * A posted library is `{name, default_view, paths: [{key, folder, local, media_type, manager,

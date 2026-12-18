@@ -13,7 +13,7 @@ final readonly class LibraryPathMetadataPanel
 {
     /**
      * @param list<ChoiceField> $fields
-     * @param array<string, string> $keys The config.json key each field is posted as, by part.
+     * @param array<string, string> $keys The stored key each field is posted as, by part.
      * @param bool|null $readsNfo Whether the path reads its NFO files, or null where its media type has none.
      * @param MetadataChoicesChanges $changes What a save would change, with no line where that is nothing.
      * @param bool $several Whether the fields are those of several selected paths.

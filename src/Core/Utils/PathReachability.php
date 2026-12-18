@@ -660,7 +660,7 @@ final class PathReachability
     /**
      * A Windows-shaped path on a machine that is not Windows.
      *
-     * A config.json written on Windows can run on Debian, with library paths spelled
+     * A database or a copy of the libraries written on Windows can run on Debian, with library paths spelled
      * `Z:/Videos/Anime` or `//RaiDrive-Administrator/media/…`. Reporting those as not on
      * disk is true and useless: the drive letter is not missing there, it is not a drive
      * letter there, and no amount of mounting will make it one.

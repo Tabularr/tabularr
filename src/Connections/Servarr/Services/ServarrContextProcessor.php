@@ -95,8 +95,8 @@ class ServarrContextProcessor
 
     /**
      * The library paths assigned to a usable connection of `$type`. It joins the database rows
-     * and the config.json paths {@see create()} resolves through, so a failed read of the rows,
-     * or an assignment they do not hold yet, leaves every path config.json names.
+     * and the library registry's paths {@see create()} resolves through, so a failed read of the rows,
+     * or an assignment they do not hold yet, leaves every path the registry names.
      *
      * @return list<string>
      */
@@ -200,7 +200,7 @@ class ServarrContextProcessor
     /**
      * The database's library path rows of the media managers, or none when they do not read.
      * The failure is logged, which makes it an Events row, and the callers keep every path
-     * config.json names, so a failed read narrows the paths to config.json rather than to none.
+     * the library registry names, so a failed read narrows the paths to the registry's rather than to none.
      *
      * @return list<MediaManagerPathConnection>
      */
@@ -213,7 +213,7 @@ class ServarrContextProcessor
 
     /**
      * Resolve connection data for a title path. Tries the database first, through library_paths
-     * to connections, then falls back to config.json. Returns the resolved connection settings
+     * to connections, then falls back to the library registry. Returns the resolved connection settings
      * together with the connections-table id, which the config value object cannot carry, or
      * null when the path maps to no connection.
      *
@@ -227,7 +227,7 @@ class ServarrContextProcessor
             return [$dbConnection->toConnection(), $dbConnection->id ?: null];
         }
 
-        // Fallback: config.json.
+        // Fallback: the library registry.
         $connection = $this->libraryRegistry->resolveConnectionForPath($titlePath);
         if ($connection === null) {
             return null;

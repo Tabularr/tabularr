@@ -145,6 +145,8 @@ final class LibrariesAndConnectionsStart
                 $removal->describe(),
                 LogText::path($this->keptAsidePath()),
             ), LogCategory::forClass(self::class));
+
+            return Result::success('The connections and the settings of the libraries moved from config.json into the database, which kept its own libraries.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::success('The libraries and the connections moved from config.json into the database.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));

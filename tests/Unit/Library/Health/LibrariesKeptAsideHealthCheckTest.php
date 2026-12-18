@@ -44,7 +44,7 @@ final class LibrariesKeptAsideHealthCheckTest extends TestCase
         self::assertSame('The update kept the libraries the database held', $issues[0]->title);
         self::assertSame(
             'The libraries in config.json would have taken 136,787 indexed files of 136,994 (99.8%) out of the Media Table, so Tabularr kept the libraries its database held. '
-            . 'Check them on the Settings, Libraries page. config.json as it was before the update is kept in /var/lib/tabularr/config.before-one-store.json.',
+            . 'Check them on the Settings → Libraries page. config.json as it was before the update is kept in /var/lib/tabularr/config.before-one-store.json.',
             $issues[0]->message,
         );
         self::assertSame('/settings/libraries', $issues[0]->actionUrl);

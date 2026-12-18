@@ -789,7 +789,7 @@ final class CurrentSchema
                 config_key TEXT,
                 name TEXT NOT NULL,
                 description TEXT,
-                -- library or work_folder, from the config.json entry's kind.
+                -- library or work_folder, the entry's kind.
                 kind TEXT NOT NULL DEFAULT 'library' CHECK (kind IN ('library', 'work_folder')),
                 deleted_at TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,

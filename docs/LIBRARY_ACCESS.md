@@ -274,8 +274,7 @@ user already has everything the process can do.
 3. An allowed target becomes a work folder before the job exists. `WorkFolderService`
    answers `foldersToCreate()` while the launch can still refuse and calls `create()` once
    nothing will, so a refused launch leaves no work folder behind. A dry run creates one too,
-   because every job file needs a `media_file_id`. While a removal of libraries is held, none is
-   created or removed, as [LIBRARY_BULK_DELETION_GUARD.md](LIBRARY_BULK_DELETION_GUARD.md#while-a-removal-is-held) says.
+   because every job file needs a `media_file_id`.
 4. A work folder is never scanned on a schedule, watched, write-probed, matched against
    Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby, or refreshed on a media server, and its
    disappearance raises no health row.

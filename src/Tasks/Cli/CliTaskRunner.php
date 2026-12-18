@@ -534,7 +534,7 @@ final class CliTaskRunner
             return Result::successWithArray([], '', LogLevel::Debug);
         }
 
-        // The check reads `library_paths`, which run() has synced from config.json.
+        // The check reads `library_paths`, the store of the library paths.
         // A work folder counts as inside with or without the flag, which only allows
         // creating one, as the setting does for the browser.
         $outside = $this->libraryPathGuard->pathsOutsideLibrary($targets, includeWorkFolders: true);

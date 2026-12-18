@@ -25,7 +25,7 @@ final class ConnectionRepository
 {
     /**
      * Joins a key and a type in the key of a row whose own key another service took. No
-     * config.json key holds it, because {@see \App\Config\Loading\ConfigNormalizer::sanitizeKey()} replaces it.
+     * connection key holds it, because {@see \App\Config\Loading\ConfigNormalizer::sanitizeKey()} replaces it.
      */
     public const string RETIRED_KEY_SEPARATOR = '@';
 

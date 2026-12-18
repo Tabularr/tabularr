@@ -151,8 +151,6 @@ final class LibraryDefinitions
             // FileTransfer and the task engine depend on the rule in App\Core\Files rather
             // than on App\Library. See docs/LIBRARY_ACCESS.md "The three layers".
             WritePolicy::class => get(LibraryWriteAccess::class),
-            // The config.json migrations name the projection port in App\Config, and the
-            // library sync service is what writes the tables.
             \App\Library\Restore\RestoreCompletionQueue::class => get(\App\Tasks\System\FinishRestoresLauncher::class),
             // Staged Files belong to the task engine, which answers for a file a restore would set aside.
             \App\Library\Restore\WaitingOutputs::class => get(\App\Tasks\Staging\WaitingOutputCheck::class),
@@ -248,7 +246,7 @@ final class LibraryDefinitions
                 return MigrationRunnerStartClaim::atDefaultPath();
             },
             // Bound from the data root like the migration records, because every process that
-            // moves the media location or syncs config.json opens the one record of a move.
+            // moves the media location or starts opens the one record of a move.
             MediaLocationMoveJournal::class  => function (): MediaLocationMoveJournal {
                 return MediaLocationMoveJournal::atDefaultPath();
             },

@@ -29,7 +29,7 @@ use App\Library\Libraries\LibraryRepository;
  * once nothing else will, so a refused launch leaves no work folder behind. The nesting rules
  * and the entry's shape are in docs/LIBRARY_ACCESS.md "Tasks outside libraries".
  *
- * It reads config.json through {@see LibraryRegistry} and nothing is memoized, because under
+ * It reads the stored work folders through {@see LibraryRegistry} and nothing is memoized, because under
  * FrankenPHP worker mode a work folder added since boot has to be visible to the next launch.
  */
 class WorkFolderService
@@ -85,7 +85,7 @@ class WorkFolderService
     }
 
     /**
-     * Writes a work folder for each of $folders into config.json and the tables.
+     * Writes a work folder for each of $folders into the tables.
      *
      * @param list<string> $folders what {@see foldersToCreate()} answered
      * @return Result<list<Library>> the work folders created
@@ -167,7 +167,7 @@ class WorkFolderService
     }
 
     /**
-     * The config.json entries for $folders, each with an id and a name no row holds.
+     * The stored entries for $folders, each with an id and a name no row holds.
      *
      * @param list<string> $folders
      * @return Result<list<array<string, mixed>>>
@@ -380,7 +380,7 @@ class WorkFolderService
     }
 
     /**
-     * The config.json entry of a new work folder. docs/LIBRARY_ACCESS.md "The entry" gives
+     * The stored entry of a new work folder. docs/LIBRARY_ACCESS.md "The entry" gives
      * each value its reason.
      *
      * @return array<string, mixed>

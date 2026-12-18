@@ -429,7 +429,7 @@ final class ConnectionsController
      *
      * POST /settings/connections/library-paths/add
      *
-     * Every checked path is written in one config.json save, so the step changes all of them or
+     * Every checked path is written in one save of the libraries, so the step changes all of them or
      * none. Skip posts nothing, which is how it leaves every path as it was.
      */
     public function addToLibraryPaths(Request $request): Response
@@ -683,7 +683,7 @@ final class ConnectionsController
 
         // This guard rejects the delete if any library path references this connection,
         // either as its Servarr manager or in its media servers. Without the second check
-        // the dangling key survives into config.json and every later library save fails
+        // the dangling key survives in the store and every later library save fails
         // with a raw ConfigNormalizer complaint about an unknown media_servers entry rather
         // than this actionable message.
         /** @var array{paths?: array<int, array{connection_config_key?: string, media_servers?: list<string>}>} $lib */
@@ -852,7 +852,7 @@ final class ConnectionsController
     }
 
     /**
-     * The fields of a type with a fixed internet base URL, set to what config.json stores for
+     * The fields of a type with a fixed internet base URL, set to what the store keeps for
      * it, because its dialog sends no address, port or path.
      *
      * The stored key is then released to an edit as it is to any connection whose address did
@@ -1074,7 +1074,7 @@ final class ConnectionsController
     }
 
     /**
-     * The connections in the config.json shape, keys included, for the upsert and delete
+     * The connections in the stored shape, keys included, for the upsert and delete
      * merge logic and the reveal route. A list the page or a partial prints passes through
      * {@see Connection::browserArrayOf()} first, so no stored key reaches the HTML.
      *
