@@ -89,7 +89,7 @@ class SchemaMigrator
      * The current main-database schema version. Every {@see migrate()} call compares it against
      * the header's `PRAGMA user_version`, and a header at or above it skips the whole block.
      */
-    public const int SCHEMA_VERSION = 347;
+    public const int SCHEMA_VERSION = 348;
 
     /**
      * The oldest `user_version` that can be brought current, which is the oldest install's
@@ -346,21 +346,21 @@ class SchemaMigrator
             new Steps\V248LibraryPathFirstScanStarts(),
             new Steps\V249MovePairsMatchedWhileAway(),
             new Steps\V250ScheduleCalendarDays(),
-            new Steps\V251TabularrDefaultLeavesFileTypeIcons(),
+            new Steps\RetiredTemplateCopyStep(251),
             new Steps\V252PostersView(),
             new Steps\V253SubtitleChecks(),
             new Steps\V254TaskCatalogNames(),
             new Steps\V255NewSubtitleStates(),
-            new Steps\V256TabularrDefaultReadableColors(),
+            new Steps\RetiredTemplateCopyStep(256),
             new Steps\V257ProviderDetailRows(),
             new Steps\V258NewSubtitleLanguages(),
             new Steps\V259MetadataProviderFacts(),
-            new Steps\V260TabularrDefaultStylesProviderFacts(),
+            new Steps\RetiredTemplateCopyStep(260),
             new Steps\V261MetadataProviderDetails(),
             new Steps\V262TagRowsThatAddNoGroups(),
-            new Steps\V263TabularrDefaultReadableMeters(),
+            new Steps\RetiredTemplateCopyStep(263),
             new Steps\V264NewSubtitleLanguagesBehindLabels(),
-            new Steps\V265TabularrDefaultLeavesTvdbRatingTmdb(),
+            new Steps\RetiredTemplateCopyStep(265),
             new Steps\V266PresetDescription(),
             new Steps\V267EmptyTagCatalogAnswers(),
             new Steps\V268SubtitleDownloads(),
@@ -370,9 +370,9 @@ class SchemaMigrator
             new Steps\V272ProviderCastBesideServerCast(),
             new Steps\V273SourceNumbers(),
             new Steps\V274TvdbTaskName(),
-            new Steps\V275ColumnTemplatesLeaveTitle(),
+            new Steps\RetiredTemplateCopyStep(275),
             new Steps\V276NewSubtitlesFollowTheirFiles(),
-            new Steps\V277TabularrDefaultBarsUnderNumber(),
+            new Steps\RetiredTemplateCopyStep(277),
             new Steps\V278DetailedMediaInfo(),
             new Steps\V279TableChangeCounts(),
             new Steps\V280FilterTableChangeCounts(),
@@ -443,6 +443,7 @@ class SchemaMigrator
             new Steps\V345FileChecksums(),
             new Steps\V346VideoBitrateFigures(),
             new Steps\V347StatisticsWriters(),
+            new Steps\V348TemplateCopiesFollowTheirTemplate(),
         ];
     }
 

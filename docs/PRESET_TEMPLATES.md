@@ -35,8 +35,11 @@ covers:
   - tests/Unit/Web/Config/ShippedPresetTemplatesTest.php
   - tests/Unit/Web/Config/TemplateFamilyCoverageTest.php
   - src/Web/Services/StarterPresetSeeder.php
-  - src/Web/Services/StarterPresetFollow.php
-  - src/MediaTable/Presets/StarterRecord.php
+  - src/Web/Services/TemplateCopyFollow.php
+  - src/MediaTable/Presets/TemplateRecord.php
+  - src/Core/Database/Migration/Steps/V348TemplateCopiesFollowTheirTemplate.php
+  - src/Core/Database/Migration/Steps/RetiredTemplateCopyStep.php
+  - tests/Unit/Core/Database/Migration/TemplateFixesShipAsFilesTest.php
   - src/MediaTable/Presets/StyleDisplay.php
   - src/MediaTable/Presets/PresetFile.php
   - src/MediaTable/Presets/PresetFileReader.php
@@ -88,41 +91,12 @@ the commercial name of the audio tracks in Audio Review, and TMDB's spoken langu
 fixed width on any other column. An Auto column needs no width for its header, because the table draws
 none narrower than its header.
 
-A column preset saved from one of the other templates while they still had the Title
-column, and never changed since, loses that column in schema step 275, and a changed or renamed copy
-keeps its columns. `ShippedTemplatesSayWhatTheyShowTest` holds every column template to columns the
-Columns menu offers, each once, to headers in title case that name what their column shows, and to
-widths that show the whole header, and every filter and style template to fields the builders offer.
-A column or filter preset saved from a template and never changed since takes the keys, labels,
-widths, rules, and description that template took in schema step 313, which tells such a copy by the
-SHA-256 of each form the template shipped in. A changed or renamed copy, a person's own preset with a
-template's name, and a starter that follows its template stay as they are. Schema step 314 does the
-same for the second round of fixes, with style presets too: the Jellyfin and Emby columns of Library
-Links, Metadata Compare, and Release Dates Compare, which go in after the Plex column each stands
-beside, the Rotten Tomatoes headers of People and Ratings, the Container header of Media Tracks and
-Video Tracks, the rules of Older Video Codecs and Released in the Last 5 Years, the neutral colors of
-Yes and No Marks and Yes and No Dots, and three new names. Schema step 315 does the same for the
-third round: new headers for `SE` and for a `#` over a track count, which step 332 shortens again,
-the percent columns of Series Completion, the name Video with Only AAC Audio for AAC Video, the 4K
-filters that ask for the resolution rather than a width, and gray for no on Proper and Repack. Schema step 318 does the same for Media Tracks, Video Tracks, Audio Tracks, and
-Subtitle Tracks, which show the audio and subtitle Format in place of the codec ID, no video Codec
-column, and the video ID headed ID, and takes the Video Tracks and Audio Tracks descriptions that
-named the codecs to ones that name the formats. Schema step 321 does the same for People and
-Ratings, Plex Details, Jellyfin Details, and Emby Details, whose rating columns say they are ratings,
-such as IMDb Rating for `IMDb` and Content Rating for the age rating headed `Rating`, in columns wide
-enough to show the whole header. Schema step 332 does the same for the 23 templates whose headers were
-much wider than their values. It gives them short headers in narrower columns, such as `S & E` over a
-season and an episode, `A:Tracks` over a count of audio tracks, and `RT Critics` over a Rotten Tomatoes
-score, because the header's tooltip holds the column's full name. The short forms are the tags
-`HeaderLabelResolver` writes: `V:`, `A:`, and `S:` for the video, audio, and subtitle tracks, and `MM`
-for Media Manager. The step also knows a copy under a name its template had before, such as Plex details.
-Schema step 333 sets every column to Auto except those that keep a fixed width, in the copies of the 31
-templates this changed, and gives three columns a shorter header: FPS Mode, `Track #`, and `Max Ch.`.
-Schema step 334 limits Commercial Name to 260 pixels in the copies of Audio Review, and TMDB Spoken
-Languages to 200 in those of Languages Overview, because Auto widened each one to 460.
+`ShippedTemplatesSayWhatTheyShowTest` holds every column template to columns the Columns menu offers,
+each once, to headers in title case that name what their column shows, and to widths that show the
+whole header, and every filter and style template to fields the builders offer. A fix of a template
+reaches the copies people saved of it through [Copies follow their template](#copies-follow-their-template).
 `ShippedTemplatesSayWhatTheyShowTest` refuses a header wider than 100 pixels that is more than twice as
-wide as its column's usual values, except the headers it lists. A copy takes a new name only while it
-has a name the template had and no other preset of its kind has the new one. The same test also holds a template that shows a media server column to the same column of every other media
+wide as its column's usual values, except the headers it lists. The same test also holds a template that shows a media server column to the same column of every other media
 server, except one that server never fills, holds a filter of the last days to a name that says
 how many, and holds a yes or no field with no good or bad answer to colors other than green and red. A filter template's `config` holds `rules`
 and `additional_files`, the default Also Show mode. A style template's `config` holds
@@ -914,40 +888,82 @@ A new install starts with eleven templates saved as ordinary presets, which
 - Tabularr Default is turned on, as the styles the table was last used with, so a new install's
   table shows shapes, flags, and colors before anyone opens *Styles*.
 - A column, filter, or style starter keeps its template's description, and its source is the
-  template's, of origin Included, as Import Template gives it. Its source also holds a
-  `StarterRecord` under `starter` in `source_json`: the template's ID, the fingerprint of the
-  template's config and description, and the fingerprint of the config and description it was
-  saved with. Only `PresetSource::stored()` reads the record, and only for origin Included, so
-  a preset file never carries it and a file that names one gives none.
-- A starter follows its template until the person changes it. `StarterPresetFollow` runs on
-  every web boot after the seeder and gives each starter whose template's fingerprint is new,
-  and whose stored config and description still have the fingerprint it was saved with, the
-  template's present config and description, and records both new fingerprints. A starter whose
-  config or description changed, whose source says it changed, or whose template is gone stays
-  as it is, and a copy made with *Duplicate* holds no record, so it never follows.
-- A starter preset with no record stays as it is, which is how a starter preset an older
-  version saved stays.
+  template's, of origin Included, as Import Template gives it, with the record every copy of a
+  template keeps, so it follows its template as [Copies follow their template](#copies-follow-their-template)
+  describes.
 - A starter preset is the user's own. Deleting it leaves it deleted, because the marker is
   spent, and Templates adds it again.
-- A later change to a template reaches a starter with no record, and a tracks starter, only
-  through a migration step, because such a preset is a plain copy. A migration step that changes
-  a starter with a record changes its fingerprint, so the starter stops following its template,
-  and such a step leaves those to `StarterPresetFollow`. A migration step carries a change to an install only where the saved preset is
-  still exactly what a new install saved, which it tells by the SHA-256 of the stored
-  `config_json` of each form the template shipped in, so a preset a person changed in any way
-  is never touched. V251 takes the File Type Icons rule, `fti`, out of an unchanged Tabularr
-  Default that way, and its test fixtures hold the three forms it knows. V256 then gives an
-  unchanged Tabularr Default the `contrast` number on its bars and the `warning-icon` and `info`
-  marks, from the three forms V251 leaves. V260 then adds the TMDB season's and episode's
-  `rating_tmdb` to the star rule, `rs_10`, and each provider's `production_countries` to the
-  country flag rule, `country_flags`, from the three forms V256 leaves. V263 then lights the
-  middle of the completion meter, `cm`, and the match score meter, `msm`, in `warning-icon` from
-  the three forms V260 leaves. V265 then takes TheTVDB's `rating_tmdb` out of the star rule,
-  because TheTVDB's Title group no longer offers it, from the three forms V263 leaves. V277 then
-  moves the six file size and bitrate bars under the number, with the number in the row's own
-  text color, from the three forms V265 leaves, and its test checks that the newest of them comes
-  out as exactly the text a new install saves. The test of each earlier step checks that its
-  forms come out as ones the next step knows.
+- A tracks starter is an Edit Tracks preset, which follows its template through
+  `TrackTemplateCopyUpgrade`, as [Track templates](#track-templates) describes.
+
+## Copies follow their template
+
+A copy of a column, filter, or style template that nobody changed takes the template's present form
+when a newer Tabularr ships a different one, so a fix of a template is a change of its file and
+nothing else, as CODING_STANDARDS "Template fixes are file changes" holds.
+
+- Every copy keeps a `TemplateRecord` under `template` in its `source_json`: the template's ID, the
+  fingerprint of the template's config, description, and name when the copy was saved, the
+  fingerprint of the copy's config, description, and name as it was saved, and the template's name
+  then. A starter preset gets it from `StarterPresetSeeder`, a copy that Import Template, Import
+  Selected, or a save of Customize makes gets it from `TemplateCopyFollow::noteCopy()` after the
+  save, and a copy an earlier version saved gets it from schema step 348.
+- A copy saved with a change, such as a Customize draft a person edited before the first save, keeps
+  no record, because it is the person's own from the start, and a copy made with *Duplicate* holds
+  none either.
+- Only `PresetSource::stored()` reads the record, and only for origin Included, so a preset file and
+  a settings file never carry it, and a file that names one gives none.
+- `TemplateCopyFollow::follow()` runs on every web boot after the starter seeder. A copy whose
+  template has a new fingerprint, whose source says nobody changed it, and whose stored config,
+  description, and name still have the fingerprint it was saved with takes the template's present
+  config and description through the save an import takes, and both fingerprints are recorded again.
+  A copy a person changed in any way, its name included, stays as it is, and so does one whose
+  template this version no longer ships. Whether a copy is hidden never changes.
+- A copy takes the template's new name only while it has the name the template had when it was saved
+  and no other preset of its kind has the new one. A copy saved under another name, such as Movie
+  Browser 2 beside a Movie Browser, keeps its name and follows the rest. A copy that kept its name
+  because the new one was taken keeps the template's earlier name in its record, so it takes the new
+  name at the template's next change once that name is free.
+- A template's file name is its ID. A template under a new file name is a new template, and the copies
+  of the old one follow nothing.
+
+### Copies saved before schema 348
+
+Schema step 348 gives a record to each saved copy that holds a form its template had: a name the
+template had, a description it shipped with, a config an install can hold of it after every earlier
+step, and a source, when it has one, that says it came from that template and nobody changed it. The
+step lists those forms by template. They come from the git history of `web/assets/templates`, each
+shipped form put through every later step that rewrites saved presets. A starter's record from before
+schema 348 is kept, in the new form, while the starter still holds what it was saved with and a name
+its template had, and is dropped otherwise. A copy at no form listed stays a plain preset, because it
+is one a person made or changed. The record's two fingerprints are those of the copy as it is, so a
+copy at its template's present form stays as it is, and every other one takes the present form at the
+next start.
+
+Steps 313 to 334 brought the fixes of their versions to the copies of the templates they changed. Each
+finds a copy by a name its template had and by the SHA-256 of each form an install saved, as
+`V313TemplateCopiesTakeTheirFixes::canonical()` writes the config, and leaves a starter preset with a
+record to the follow.
+
+| Step | What an unchanged copy takes |
+|---|---|
+| 313 | The Resolution column in Movie Browser and TV Episode Browser, headers in title case and wide enough to show, TVDB in the headers of the two compare templates, and the rules and descriptions of Large Audio Tracks, Mono or Stereo Only on 4K, Low Bitrate 1080p, DTS-HD Audio, Lossless Audio, Sidecar Subtitles, and Plex Title Mismatch |
+| 314 | The Jellyfin and Emby columns of Library Links, Metadata Compare, and Release Dates Compare, the Rotten Tomatoes and Container headers, the rules of Older Video Codecs and Released in the Last 5 Years, the neutral colors of Yes and No Marks and Yes and No Dots, and three new names |
+| 315 | New headers over seasons and episodes and over track counts, the percent columns of Series Completion, the name Video with Only AAC Audio, 4K filters that ask for the resolution, and gray for no on Proper and Repack |
+| 318 | The audio and subtitle Format of Media Tracks, Video Tracks, Audio Tracks, and Subtitle Tracks, in place of the codec ID, and descriptions that name formats |
+| 321 | Rating columns that say they are ratings in People and Ratings, Plex Details, Jellyfin Details, and Emby Details |
+| 332 | Short headers in narrower columns in 23 templates, such as `S & E` and `A:Tracks`, under a name the template had before too |
+| 333 | Auto widths in 31 templates, except the columns that keep a fixed width, and three shorter headers |
+| 334 | Commercial Name at 260 pixels in Audio Review and TMDB Spoken Languages at 200 in Languages Overview |
+
+These steps stay, because each rewrites a copy whose config is a form it knows even when a person
+changed its description or its source says it was changed, which the follow leaves as it is, and a
+database of every released version updates to the same presets as before. Their tests compare a copy
+with the template as schema 347 shipped it, which `tests/Fixtures/TemplateCopies/templates-at-v347.json`
+keeps, so a later fix of a template changes none of them. Steps 251, 256, 260, 263, 265, 275, and 277
+rewrote copies of Tabularr Default and of the column templates that only a build before 0.1.0-beta
+saved, and every released version's database is at schema 288 or later, so `RetiredTemplateCopyStep`
+stands in for them and changes nothing.
 
 ## Starter rules
 

@@ -429,6 +429,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A preset you add from Templates takes each later fix of its template while you leave it as
+  it is.** A column, filter, or style preset added from the Templates tab, and each starter preset,
+  now takes the template's new form when an update ships one, its new name included while the
+  preset still has the template's name. A preset you change in any way, its name or its description
+  included, keeps what you saved from then on, and so does a duplicate of a preset. The update finds
+  the copies you saved before it that still match a form their template had, and those follow too.
 - **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel's RT Critics and
   RT Audience ratings drew their red logos on a dark red square, which the tomato and the popcorn
   were lost on. Both squares are now a neutral dark gray, as Trakt's is.
