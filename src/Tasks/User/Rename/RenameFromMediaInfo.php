@@ -35,6 +35,7 @@ use App\MediaProcessing\Metadata\VersionTagEditor;
 use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -132,7 +133,7 @@ use App\Tasks\Execution\TaskRunOptions;
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
 )]
-class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidecarsInterface, UsesDetailedMediaInfoInterface
+class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidecarsInterface, UsesDetailedMediaInfoInterface, RecordsMovesForUndoInterface
 {
     /**
      * The audio tag names a track's codec, which a fast read gives as DTS for DTS-HD Master

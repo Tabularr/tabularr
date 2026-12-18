@@ -893,15 +893,16 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             ?>
                             <?php if ($undoCount > 0 || $undoPruned): ?>
                                 <?php $undoRefused = $undoCount > 0 && $rowPresenter->retryRefused($job->taskKey, $readOnlyNow, $writingTasks); ?>
-                                <button class="btn btn--icon<?= $undoCount > 0 && !$undoRefused ? '' : ' is-inert' ?>" type="button" data-row-action="undo-rename"
+                                <?php $undoLabel = RenameUndoButton::label($jobActions->undoMoves($job->id)); ?>
+                                <button class="btn btn--icon<?= $undoCount > 0 && !$undoRefused ? '' : ' is-inert' ?>" type="button" data-row-action="undo-rename" data-row-label="<?= ViewEscape::escape($undoLabel) ?>"
                                         <?= $undoCount > 0 && !$undoRefused ? '' : 'disabled' ?>
-                                        data-tooltip="<?= ViewEscape::escape($undoPruned ? RenameUndoButton::PRUNED_HINT : ($undoRefused ? 'Library Access is read only' : RenameUndoButton::LABEL)) ?>"
-                                        aria-label="<?= ViewEscape::escape(RenameUndoButton::LABEL) ?>"
+                                        data-tooltip="<?= ViewEscape::escape($undoPruned ? RenameUndoButton::PRUNED_HINT : ($undoRefused ? 'Library Access is read only' : $undoLabel)) ?>"
+                                        aria-label="<?= ViewEscape::escape($undoLabel) ?>"
                                         <?php if ($undoCount > 0 && !$undoRefused): ?>
                                         hx-post="/ui/tasks/<?= (int) $job->id ?>/undo-rename"
                                         hx-swap="none" hx-disabled-elt="this"
-                                        hx-confirm="<?= ViewEscape::escape(RenameUndoButton::question($undoCount)) ?>"
-                                        data-confirm-title="Undo Rename" data-confirm-ok="Undo Rename" data-confirm-cancel="Cancel"
+                                        hx-confirm="<?= ViewEscape::escape(RenameUndoButton::question($undoCount, $jobActions->undoMoves($job->id))) ?>"
+                                        data-confirm-title="<?= ViewEscape::escape($undoLabel) ?>" data-confirm-ok="<?= ViewEscape::escape($undoLabel) ?>" data-confirm-cancel="Cancel"
                                         <?php if ($jobActions->undoRenameDetail($job->id) !== ''): ?>data-confirm-detail="<?= ViewEscape::escape($jobActions->undoRenameDetail($job->id)) ?>"<?php endif; ?>
                                         data-hx-after-request="task-monitor.undo-renamed"
                                         <?php endif; ?>>

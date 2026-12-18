@@ -28,6 +28,7 @@ use App\MediaProcessing\Subtitles\Naming\SubtitleFileNameChoice;
 use App\MediaProcessing\Subtitles\Naming\SubtitleFileNamer;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\SearchMode;
@@ -88,7 +89,7 @@ use App\Tasks\Execution\TaskRunOptions;
     leavesDiscTreesWhole: true,
     hiddenSharedOptions : ['update_version_tag'],
 )]
-class SetLanguagesOfUndeterminedSubtitleFiles extends AbstractBatchProcessor implements RunStartProcessorInterface, RunCompletionProcessorInterface
+class SetLanguagesOfUndeterminedSubtitleFiles extends AbstractBatchProcessor implements RunStartProcessorInterface, RunCompletionProcessorInterface, RecordsMovesForUndoInterface
 {
     /** @var list<string> The text subtitle formats the language reader takes. A picture format such as sup has no text. */
     public const array DEFAULT_INCLUDE_EXTS = ['srt', 'ass', 'ssa', 'vtt'];

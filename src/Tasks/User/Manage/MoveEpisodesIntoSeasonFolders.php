@@ -32,6 +32,7 @@ use App\MediaManager\MediaManagerSeasonFolderSources;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -46,6 +47,7 @@ use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\User\Rename\RenameMoveList;
 
 /**
  * Moves an episode that sits loose in its series folder into the folder of its season, with its
@@ -65,6 +67,11 @@ use App\Tasks\Contracts\Triggerable;
  * Ask Connections to Rescan says: Sonarr rescans the series and each media server gets a library
  * scan of the series folder, never a metadata refresh. The folders the move adds and leaves get
  * new modified times from the move itself, so Plex reads the subtitles in them again.
+ *
+ * The batch writes each move down for Undo, and the run writes down the season folders it made, so
+ * the Undo on the Tasks page moves each episode and its sidecars back to the series folder, removes
+ * a season folder it leaves empty only when this run made it, and asks the connections for the same
+ * library scan of the series folder.
  *
  * @return Result<ProcessOutcome>
  */
@@ -91,7 +98,7 @@ use App\Tasks\Contracts\Triggerable;
     movesFiles   : true,
     connectionKinds: [MediaKind::Series],
 )]
-class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements CarriesSidecarsInterface, NarrowsFoundFilesInterface
+class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements CarriesSidecarsInterface, NarrowsFoundFilesInterface, RecordsMovesForUndoInterface
 {
     #[SkipReason(when: 'The episode is no longer loose in its series folder, as when it was moved after the run listed it.')]
     private const string NOT_LOOSE = 'The episode is already in a folder inside its series folder';
@@ -261,6 +268,9 @@ class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements Ca
                 return Result::fileSystemFailure('Could not move the episode')->withCause($moved);
             }
             $this->logger->info('Moved ' . LogText::path($realPath) . ' to ' . LogText::path($newPath), LogCategory::forClass(self::class));
+            // Undo removes the season folder it leaves empty only when this run made it. The batch
+            // writes down the move itself once the outcome returns.
+            RenameMoveList::recordMadeFolders($this->getResultRecorder(), $made->getValue());
             $followed = $this->followingSidecars->move($sidecars);
             $this->followingSidecars->followed($owed->getValue());
 

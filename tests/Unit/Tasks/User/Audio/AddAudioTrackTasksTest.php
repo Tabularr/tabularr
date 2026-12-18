@@ -279,9 +279,12 @@ final class AddAudioTrackTasksTest extends TestCase
         $mp3 = new MediaInfoAudio(streamOrder: 1, streamKindOrder: 0, format: 'MPEG Audio', formatProfile: 'Layer 3', duration: 100.0, channels: 2, samplingRate: 48000, language: 'en', default: true);
 
         $this->friendlyLabels = true;
-        self::assertSame('The main audio track is MP3, which this task does not add a track for', self::outcome($this->process(AddAc3TrackFromDtsOrTrueHd::class, [$mp3]))->report?->summary);
+        $named = self::outcome($this->process(AddAc3TrackFromDtsOrTrueHd::class, [$mp3]))->report;
         $this->friendlyLabels = false;
-        self::assertSame('The main audio track is MPEG Audio, which this task does not add a track for', self::outcome($this->process(AddAc3TrackFromDtsOrTrueHd::class, [$mp3]))->report?->summary);
+        $raw = self::outcome($this->process(AddAc3TrackFromDtsOrTrueHd::class, [$mp3]))->report;
+
+        self::assertSame('The main audio track is MP3, which this task does not add a track for', $named?->summary);
+        self::assertSame('The main audio track is MPEG Audio, which this task does not add a track for', $raw?->summary);
     }
 
     /** Choose New Tracks names each track by MediaInfo's format and lists the formats, so a page names them as the media table does. */

@@ -29,6 +29,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Naming\SubtitleFileNamer;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameConflict;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -84,7 +85,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     sharedOptions        : false,
     acceptedSharedOptions: ['check_file_use', 'ask_connections_to_rescan'],
 )]
-class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionProcessorInterface
+class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RecordsMovesForUndoInterface
 {
     use SkipsFilesOffThePlan;
     use RefusesPlannedLineChoices;

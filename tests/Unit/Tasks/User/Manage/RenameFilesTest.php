@@ -1282,6 +1282,34 @@ final class RenameFilesTest extends TestCase
         self::assertDirectoryDoesNotExist($this->tmp . '/Season 02');
     }
 
+    /**
+     * The undo of Move Episodes into Season Folders moves an episode back to its series folder and
+     * removes the season folder it leaves empty only when the undone run made that folder, because a
+     * folder that was there before the run stays.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function testAnUndoRemovesAFolderItLeavesEmptyOnlyWhenTheRunMadeIt(bool $runMadeIt): void
+    {
+        mkdir($this->tmp . '/Season 01');
+        $now = $this->tmp . '/Season 01/Show - S01E06.mkv';
+        file_put_contents($now, 'content');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'preserve_subtitle_tags' => false, 'made_folders' => $runMadeIt ? [$this->tmp . '/Season 01'] : [], 'entries' => [[
+            'media_file_id' => 1,
+            'path' => $now,
+            'new_name' => 'Show - S01E06.mkv',
+            'new_folder' => $this->tmp,
+        ]]], $now);
+        $task = $this->task();
+
+        $result = $task->processItem($this->taskRunFile($now));
+        $task->afterRun();
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('content', file_get_contents($this->tmp . '/Show - S01E06.mkv'));
+        self::assertSame(!$runMadeIt, is_dir($this->tmp . '/Season 01'));
+    }
+
     public function testAnUndoThatCannotSaveWatchHistoryRenamesNothing(): void
     {
         mkdir($this->tmp . '/Season 01');

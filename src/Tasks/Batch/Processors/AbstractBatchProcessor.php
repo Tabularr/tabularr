@@ -29,6 +29,7 @@ use App\Library\TitleTags\TitleTagRunEffect;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\ProvidesCommonServices;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Locking\FolderClaim;
@@ -38,16 +39,18 @@ use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Progress\NullBatchProgressListener;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
-use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Batch\Results\FileUseCheckReport;
 use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Batch\Results\ShortenedNameReport;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\Models\TimeLimit;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Results\TaskResultRecorder;
+use App\Tasks\User\Rename\RenameMoveList;
 use Throwable;
 
 #[ScriptTaskApi('The base class every batch task extends, which supplies dry run, claims, and reporting.')]
@@ -226,6 +229,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 $taskRunFile->setTransferProgressCallback($this->transferProgressCallback($taskRunFile->getRealPath()));
 
                 $processResult = $this->withNamedFormats($this->processItem($taskRunFile));
+                $this->recordMovesForUndo($taskRunFile, $processResult);
                 // A file that changed, or would change, logs its report as its one result
                 // line, the text the task monitor shows, and the processor's own success
                 // message drops to verbose.
@@ -425,6 +429,47 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * Writes down the moves of a file a task that takes {@see RecordsMovesForUndoInterface} changed,
+     * right after the task returns, so the run's Undo puts the file back: the move from the file's
+     * path to its {@see OutputKind::Move} output, or to a path its file was registered at anew
+     * after it left its own, and each sidecar that followed it. A sidecar renamed beside a file that
+     * kept its path is written down as a move of its own, because no move of a file takes it back.
+     * A dry run moves nothing and writes nothing.
+     *
+     * @param Result<mixed> $result
+     */
+    private function recordMovesForUndo(TaskRunFile $taskRunFile, Result $result): void
+    {
+        $outcome = $result->isSuccess() ? $result->getValue() : null;
+        if (!$this instanceof RecordsMovesForUndoInterface || !$outcome instanceof ProcessOutcome || !$outcome->changed) {
+            return;
+        }
+        $recorder = $this->getResultRecorder();
+        $oldPath = $taskRunFile->getRealPath();
+        $newPath = '';
+        foreach ($outcome->outputs as $output) {
+            $moved = $output->kind === OutputKind::Move
+                || ($output->kind === OutputKind::AddIndependent && !file_exists(WindowsLongPath::forPhp($oldPath)));
+            if ($moved && $output->path !== $oldPath) {
+                $newPath = $output->path;
+                if (!RenameMoveList::record($recorder, $oldPath, $newPath)) {
+                    $this->logger->warning('The move of ' . LogText::path($oldPath) . ' was not written down, so Undo does not put it back.', LogCategory::forClass(self::class));
+                }
+            }
+        }
+        foreach ($outcome->outputs as $output) {
+            if ($output->kind !== OutputKind::MoveAuxiliary || $output->fromPath === null || $output->fromPath === $output->path) {
+                continue;
+            }
+            if ($newPath === '') {
+                RenameMoveList::record($recorder, $output->fromPath, $output->path);
+            } else {
+                RenameMoveList::recordSidecar($recorder, $output->fromPath, $output->path, $newPath);
+            }
+        }
+    }
+
+    /**
      * The result with its message naming the formats its report lists as the media table names
      * them, TrueHD for MediaInfo's "MLP FBA", while the setting that turns those names on is on,
      * because the run's log is written once and reads as the task monitor does. A message that does
@@ -444,10 +489,11 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         if ($raw === $named || !str_contains($result->getMessage(), $raw)) {
             return $result;
         }
-        $renamed = Result::successWithObject($outcome, str_replace($raw, $named, $result->getMessage()), $result->getLogLevel());
         $category = $result->getCategory();
 
-        return $category === null ? $renamed : $renamed->withCategory($category);
+        return $category === null
+            ? Result::successWithObject($outcome, str_replace($raw, $named, $result->getMessage()), $result->getLogLevel())
+            : Result::successWithObject($outcome, str_replace($raw, $named, $result->getMessage()), $result->getLogLevel())->withCategory($category);
     }
 
     /** The reason a failed file names when a time limit stopped it, or null when none did. */
