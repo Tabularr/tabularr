@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V349FileLineages;
+use App\Core\Database\Migration\Steps\V350FileLineages;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V349FileLineages.php
+ * Mirrors: src/Core/Database/Migration/Steps/V350FileLineages.php
  *
  * 758-ONE-IDENTITY-LANDINGS-1-AND-2, landing 1: the step splits every item that held two physical
  * files into one item per file, the line of the newest live video keeping the item's ID, keeps a side
@@ -25,7 +25,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * with the episodes it was on in the link history, puts each check on every line whose video had its
  * bytes, and changes nothing on a second run.
  */
-final class V349FileLineagesTest extends TestCase
+final class V350FileLineagesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -219,8 +219,8 @@ final class V349FileLineagesTest extends TestCase
 
     private function apply(): bool
     {
-        $step = new V349FileLineages();
-        self::assertSame(349, $step->targetVersion());
+        $step = new V350FileLineages();
+        self::assertSame(350, $step->targetVersion());
 
         return $step->apply($this->db, new SchemaDdlOperations($this->main, self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class))->isSuccess();
     }
