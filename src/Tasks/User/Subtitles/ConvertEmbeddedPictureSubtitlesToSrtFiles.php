@@ -70,6 +70,7 @@ use App\Tools\Provisioning\OcrModelSet;
  * English text takes Fix Subtitles' repairs of a capital I and the repairs measured on real
  * subtitles, as {@see \App\MediaProcessing\Subtitles\Ocr\OcrRepairs} holds them. Measured on real
  * English Blu-ray subtitles of 87 titles, one to three cues in a hundred still need a correction,
+ * and on drawn subtitles of the other languages four to seven, with 16 in Korean and 29 in Greek,
  * so a person reads the file in Edit Subtitles before it is accepted. No reader marks italics, so
  * the SRT has none.
  *
@@ -131,8 +132,12 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
     /** @var list<string> Blank, so every language with a model is converted. */
     public const array DEFAULT_LANGUAGES = [];
 
-    /** Why every output waits, which the Staged Files page shows on its row. */
-    public const string WAITS = 'Tesseract read the text from pictures, and one to three cues in a hundred still need a correction, so the SRT file waits for you to check it in Edit Subtitles';
+    /**
+     * Why every output waits, which the Staged Files page shows on its row. It names no share of
+     * cues, because the share was measured on real subtitles of English alone and is larger in
+     * the other languages.
+     */
+    public const string WAITS = 'Tesseract read the text from pictures and misreads some cues, so the SRT file waits for you to check it in Edit Subtitles';
 
     #[SkipReason(when: 'The video has no picture subtitle track.')]
     private const string NO_PICTURES = 'The video has no picture subtitle track';

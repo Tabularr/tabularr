@@ -92,6 +92,16 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertSame(['Movie.en.srt holds 2 cues.'], self::lines($outcome));
     }
 
+    /**
+     * The reason on the Staged Files row stands for a file of every language the task reads, and
+     * a share of cues that still need a correction was measured on real subtitles of English alone,
+     * while drawn subtitles of the other languages needed more, up to 29 cues in a hundred in Greek.
+     */
+    public function testTheStagedReasonNamesNoShareMeasuredOnEnglishAlone(): void
+    {
+        self::assertDoesNotMatchRegularExpression('/\bin a hundred\b|\bpercent\b|%|\b(one|two|three|\d+) (to|or) (one|two|three|\d+)\b/i', ConvertEmbeddedPictureSubtitlesToSrtFiles::WAITS);
+    }
+
     public function testAVobSubTrackOfAnMkvWaitsAsAnSrtFileToo(): void
     {
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'eng', 'idx')]);
