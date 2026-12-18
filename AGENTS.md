@@ -56,6 +56,13 @@ for the reasoning.
   from the folder it left. A folder that Sonarr or Radarr renamed on their own is
   not Tabularr's to mend, so Tabularr sends at most a library scan of it, never a metadata refresh
   and never a changed folder time.
+- Correct a fault at its cause, not at its symptom. Where the cause is in a shared structure, such
+  as a table, a repository, a read path, or a pattern many callers copy, change that structure,
+  with the schema steps, tests, and docs it needs, rather than add a special case beside it.
+  Measure what the change costs before it lands, in time, in memory, and in what a page shows, and
+  bring a cost to the maintainer with its measured number. Make such a change as soon as the cause
+  is found, because every released version adds an update path the change must carry later. The
+  guide's "Correct the cause, not the symptom" gives the reasons and examples.
 - LF line endings, which `.gitattributes` holds.
 - Every comment, docblock and doc you write follows CODING_STANDARDS "Prose — comments,
   docblocks and docs", whose first rule is to be understandable: a developer who has not seen
