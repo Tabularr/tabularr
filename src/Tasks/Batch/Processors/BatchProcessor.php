@@ -29,6 +29,7 @@ use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
+use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -329,7 +330,8 @@ class BatchProcessor
     /**
      * Whether this run lists its files in the working table and works a page of whole batches at a
      * time, so it holds no list of the whole run: every run but one whose batch is every file,
-     * which asks for the whole list in one batch. The processor's steps over the found files, its
+     * which asks for the whole list in one batch, and one of a task that settles its own library
+     * files, which holds them all itself. The processor's steps over the found files, its
      * sidecars, its narrowing, and its order, are taken a buffer or a folder at a time, and one
      * that looks at the whole run before its first file reads the run's title folders one at a
      * time. A processor that provides its own files lists them in its own order, and a batch of a
@@ -341,6 +343,13 @@ class BatchProcessor
             return false;
         }
         $processor = $this->processorInterface;
+        // A task that settles its own library files, as List Library File History does, holds
+        // every file it hands over with its library record, so a working table would hold them a
+        // second time and save no memory, and it measured slower.
+        if ($processor instanceof SettlesLibraryFilesInterface) {
+            return false;
+        }
+
         return $this->effectiveMode(ReportUnits::of($processor)) !== BatchMode::ALL;
     }
 
