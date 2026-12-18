@@ -126,13 +126,13 @@ Your software app may call the download potentially unsafe or from a third party
 
 ### Install on a server
 
-On a minimal Debian 13 with no desktop, the install above adds about 420 packages and downloads about 390 MB. The packages Tabularr recommends include WebKitGTK, which draws the Tabularr window, and WebKitGTK brings most of a desktop's libraries with it. A server that nobody sits at needs none of them, so install Tabularr and its media tools without the recommended packages, which comes to about 210 packages and about 225 MB:
+On a minimal Debian 13 with no desktop, the install above adds about 420 packages and downloads about 390 MB. The packages Tabularr recommends include WebKitGTK, which draws the Tabularr window, and WebKitGTK brings most of a desktop's libraries with it. A server that nobody sits at needs none of them, so install Tabularr and its media tools without the recommended packages, which comes to about 200 packages and about 210 MB. The command names `bzip2` too, because it unpacks the speech language model that *Set Languages of Undetermined Audio Tracks* can use:
 
 <!-- repository -->
 
 ```console title="Terminal"
 $ sudo apt update
-$ sudo apt install --no-install-recommends tabularr ffmpeg mediainfo mkvtoolnix inotify-tools tesseract-ocr
+$ sudo apt install --no-install-recommends tabularr ffmpeg mediainfo mkvtoolnix inotify-tools bzip2 tesseract-ocr
 ```
 
 To install a downloaded file this way, write `./` and the whole file name in place of `tabularr`.
@@ -141,7 +141,7 @@ To install a downloaded file this way, write `./` and the whole file name in pla
 
 ```console title="Terminal"
 $ sudo apt update
-$ sudo apt install --no-install-recommends ./{file:deb} ffmpeg mediainfo mkvtoolnix inotify-tools tesseract-ocr
+$ sudo apt install --no-install-recommends ./{file:deb} ffmpeg mediainfo mkvtoolnix inotify-tools bzip2 tesseract-ocr
 ```
 
 <!-- /repository -->

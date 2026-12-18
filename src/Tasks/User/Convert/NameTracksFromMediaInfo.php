@@ -42,7 +42,10 @@ use App\Tasks\TrackEdit\Compiler\TrackCompiledStreamFactory;
 use App\Tasks\TrackEdit\Compiler\TrackTitleTransformer;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TitleFormat\TrackTitleTemplate;
+use App\Tasks\TrackEdit\TrackFlagEdit;
+use App\Tasks\TrackEdit\TrackFlagState;
 use App\Tasks\TrackEdit\TrackPropertyRecorder;
+use App\Tasks\TrackEdit\TrackRoleDetector;
 use App\Tasks\TrackEdit\TrackSnapshot;
 use App\Tasks\TrackEdit\TrackSnapshotService;
 
@@ -53,6 +56,12 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
  * The templates take the tokens Edit Tracks titles tracks with, resolved by the same
  * {@see TrackTitleTransformer}, so a template reads alike in both. A track whose template renders
  * nothing keeps its title, because an empty title tells a player less than the one it had.
+ *
+ * The words of {properties} come from the track's flags, which MediaInfo before 26.05 does not read
+ * from a Matroska file, so the flags of an MKV come from mkvmerge when MediaInfo left any unread. A
+ * commentary, an audio description, or an SDH subtitle that only its old title names keeps its word
+ * too, as Edit Tracks keeps it, because the new title would otherwise lose the one thing that says
+ * what the track is. The run writes titles alone and sets no flag.
  *
  * A Matroska file is edited where it stands by mkvpropedit, and its track properties are stored
  * first so File History can put them back. Every other container is copied by FFmpeg with its
@@ -134,6 +143,9 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
     public const string TRACKS_UNTITLED = 'untitled';
     public const string DEFAULT_TRACKS_TO_NAME = self::TRACKS_EVERY;
 
+    /** The flags whose words {properties} gives, which a title is rendered with as the file has them. */
+    private const array ROLE_FLAGS = ['forced', 'hearing_impaired', 'visual_impaired', 'commentary', 'original'];
+
     /** The tokens that read the format of an audio track, which a fast MediaInfo read can give wrong. */
     private const array AUDIO_FORMAT_TOKENS = ['codec', 'codec_full'];
 
@@ -154,6 +166,7 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
         private readonly MkvPropEditProcessor  $mkvPropEditProcessor,
         private readonly TrackPropertyRecorder $trackPropertyRecorder,
         private readonly TaskRunOptions        $taskRunOptions,
+        private readonly TrackRoleDetector     $roles,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -194,7 +207,14 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
             return Result::invalidMetadataFailure('Could not read the tracks from the MediaInfo')->withCause($snapshot);
         }
 
-        $updates = $this->titleUpdates($snapshot->getValue()->tracks);
+        $tracks = $snapshot->getValue()->tracks;
+        $inTheFile = $this->flagsInTheFile($taskRunFile, $tracks);
+        if ($inTheFile->isFailure()) {
+            return $inTheFile;
+        }
+        /** @var array<array-key, array<string, bool|string|null>> $fileFlags */
+        $fileFlags = $inTheFile->getValue();
+        $updates = $this->titleUpdates($tracks, $fileFlags);
         if ($updates === []) {
             return ItemResult::unchanged(TaskSkip::of(self::ALREADY_NAMED));
         }
@@ -242,25 +262,35 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
      * {@see FfmpegProcessor::updateTrackTitles()} reads.
      *
      * @param list<TrackSnapshot> $tracks
+     * @param array<array-key, array<string, bool|string|null>> $fileFlags The track properties mkvmerge read, keyed by {@see MkvPropEditProcessor::trackKey()}.
      * @return list<array{streamType: string, streamIndex: int, uniqueId: string, trackLabel: string, oldTitle: string, newTitle: string}>
      */
-    private function titleUpdates(array $tracks): array
+    private function titleUpdates(array $tracks, array $fileFlags): array
     {
         $untitledOnly = $this->taskRunOptions->get('tracks_to_name', self::DEFAULT_TRACKS_TO_NAME) === self::TRACKS_UNTITLED;
         $languageNames = $this->languageUtils->trackTitleNameMap();
         $updates = [];
         foreach ($tracks as $track) {
-            [$optionKey, $default, $streamType, $kindLabel] = match ($track->streamKind) {
-                StreamKind::Video => ['video_title_template', self::DEFAULT_VIDEO_TEMPLATE, 'v', 'Video'],
-                StreamKind::Audio => ['audio_title_template', self::DEFAULT_AUDIO_TEMPLATE, 'a', 'Audio'],
-                StreamKind::Text => ['subtitle_title_template', self::DEFAULT_SUBTITLE_TEMPLATE, 's', 'Subtitle'],
+            [$streamType, $kindLabel] = match ($track->streamKind) {
+                StreamKind::Video => ['v', 'Video'],
+                StreamKind::Audio => ['a', 'Audio'],
+                StreamKind::Text  => ['s', 'Subtitle'],
             };
-            $template = $this->template($optionKey, $default);
+            $template = $this->templateOf($track);
             if ($template === '' || ($untitledOnly && trim($track->title) !== '')) {
                 continue;
             }
             $stream = TrackCompiledStreamFactory::fromSnapshot($track);
             $stream->outputKindOrder = $track->streamKindOrder;
+            $inTheFile = $fileFlags[MkvPropEditProcessor::trackKey($track->uid, $track->streamOrder + 1)] ?? [];
+            foreach (self::ROLE_FLAGS as $flag) {
+                if ($track->flag($flag) === TrackFlagState::Unknown && ($inTheFile[$flag] ?? null) === true) {
+                    $stream->flags[$flag] = TrackFlagEdit::On;
+                }
+            }
+            foreach ($this->roles->flagsOfTitle($track->streamKind, $track->title) as $flag) {
+                $stream->flags[$flag] = TrackFlagEdit::On;
+            }
             $title = TrackTitleTemplate::render($template, $this->titleTransformer->tokenValues($stream, $languageNames));
             if ($title === '' || $title === $track->title) {
                 continue;
@@ -276,6 +306,38 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
         }
 
         return $updates;
+    }
+
+    /**
+     * The track properties of an MKV as mkvmerge reads them, when MediaInfo left a flag of a track the
+     * templates title unread, or none otherwise.
+     *
+     * @param list<TrackSnapshot> $tracks
+     * @return Result<array<array-key, array<string, bool|string|null>>>
+     */
+    private function flagsInTheFile(TaskRunFile $taskRunFile, array $tracks): Result
+    {
+        $unread = array_any($tracks, fn(TrackSnapshot $track): bool => $this->templateOf($track) !== ''
+            && array_any(self::ROLE_FLAGS, static fn(string $flag): bool => $track->flag($flag) === TrackFlagState::Unknown));
+        if (!$unread || !$this->isMatroska($taskRunFile)) {
+            return Result::successWithArray([]);
+        }
+        $read = $this->trackPropertyRecorder->read($taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Result::commandFailure('Could not read the track flags')->withCause($read);
+        }
+
+        return $read;
+    }
+
+    /** The template a track of this kind is titled with, or '' when its kind keeps its titles. */
+    private function templateOf(TrackSnapshot $track): string
+    {
+        return match ($track->streamKind) {
+            StreamKind::Video => $this->template('video_title_template', self::DEFAULT_VIDEO_TEMPLATE),
+            StreamKind::Audio => $this->template('audio_title_template', self::DEFAULT_AUDIO_TEMPLATE),
+            StreamKind::Text  => $this->template('subtitle_title_template', self::DEFAULT_SUBTITLE_TEMPLATE),
+        };
     }
 
     /** A template option as the run holds it, trimmed, so a template of spaces keeps the titles. */

@@ -66,7 +66,7 @@ With no package named, a tool already on your system is left as it is, so the ru
 
 ### The speech language model needs bzip2 on Linux
 
-sherpa-onnx publishes its programs as a `.tar.bz2` archive, which the system's `tar` unpacks with the `bzip2` program. A minimal Linux, such as a cloud image, may lack it, and the install then says so. Install it with the package manager, such as `sudo apt install bzip2` on Debian and Ubuntu, and press *Install* again. macOS's `tar` and the bundled 7-Zip on Windows need nothing more.
+sherpa-onnx publishes its programs as a `.tar.bz2` archive, which the system's `tar` unpacks with the `bzip2` program. The `.deb` and the `.rpm` recommend bzip2, so a normal install brings it, and the report the install prints names it with its command when it did not arrive, as on a system that installs no recommended packages. The Arch package lists it among its optional dependencies, which Arch's own base system already includes. Without it, the install of the speech language model says so. Install it with the package manager, such as `sudo apt install bzip2` on Debian and Ubuntu, and press *Install* again. macOS's `tar` and the bundled 7-Zip on Windows need nothing more.
 
 ## Examples
 
