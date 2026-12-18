@@ -487,6 +487,15 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel's RT Critics and
   RT Audience ratings drew their red logos on a dark red square, which the tomato and the popcorn
   were lost on. Both squares are now a neutral dark gray, as Trakt's is.
+- **Processing — Split Multi-Episode Files finds more cuts, at a nearly black screen or a scene
+  change during a silence.** Where a cut's search window holds no black screen and no chapter mark,
+  the task reads the window once more for a nearly black screen, such as a dark gray card or a black
+  screen with a logo, and then for a scene change during a moment of silence, which is how one
+  cartoon often hands over to the next. A cut found there is unsure, so the file's row says why it
+  is there and Wait When Unsure keeps the parts in Staged Files, and Adjust Cuts draws both kinds of
+  place as gray marks. The task skips this second read when the runtimes Tabularr stores for the
+  episodes add up to much more than the file runs, and the row says the file may hold fewer
+  episodes than its name gives.
 - **UI — The Filters and Libraries boxes of the media toolbar take a faint wash while they narrow
   the table.** Beside their highlight edge, they take a faint wash of the same color, the amount
   the top bar gives the current page, so a box that narrows the table reads as on. Styles and

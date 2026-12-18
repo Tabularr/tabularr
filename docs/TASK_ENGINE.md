@@ -1556,7 +1556,7 @@ and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolb
 
 | Task | Unsure of |
 |---|---|
-| Split Multi-Episode Files | A cut nothing confirms, or a cut whose black screen or chapter mark lies more than half the search window from where it was expected |
+| Split Multi-Episode Files | A cut nothing confirms, a cut at a nearly black screen or a scene change during a silence, or a cut whose black screen or chapter mark lies more than half the search window from where it was expected |
 | Join Video Parts | A part a fifth of the longest part or shorter |
 | Fix Audio Sync Delay | A delay only one of mkvmerge and MediaInfo reads |
 | Convert to MP4 | A subtitle left out, or an ASS or SSA subtitle kept without its styling |
