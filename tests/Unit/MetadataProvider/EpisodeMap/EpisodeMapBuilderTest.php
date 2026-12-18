@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MetadataProvider\EpisodeMap;
 
 use App\Config\AppSettingsRepository;
-use App\Core\Database\Migration\Steps\V354FileLineages;
+use App\Core\Database\Migration\Steps\V355FileLineages;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -842,7 +842,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $before = $this->filesRead();
         $items = RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_items'));
 
-        $step = new V354FileLineages();
+        $step = new V355FileLineages();
         self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess());
 
         self::assertSame($items + 5, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_items')), 'Each copy is a line of its own.');
