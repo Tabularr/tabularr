@@ -12,8 +12,8 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ChangeScanLauncher;
 use App\Tasks\Jobs\FirstScanHold;
+use App\Tasks\Jobs\ScanFoldersOwedRepository;
 use App\Tasks\Jobs\TaskJobRepository;
-use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -22,8 +22,8 @@ final class ChangeScanLauncherTest extends TestCase
 {
     public function testAQueuedWatchScanTakesTheFoldersIn(): void
     {
-        $queue = self::createStub(TaskQueueRepository::class);
-        $queue->method('absorbPathsIntoQueuedWatchScan')->willReturn(Result::successWithInt(31));
+        $queue = self::createStub(ScanFoldersOwedRepository::class);
+        $queue->method('addAutomaticFolders')->willReturn(Result::successWithInt(31));
         $handler = $this->createMock(TaskHandler::class);
         $handler->expects(self::never())->method('launch');
 
@@ -35,8 +35,8 @@ final class ChangeScanLauncherTest extends TestCase
 
     public function testOtherwiseAPlainScanIsLaunchedUnderTheRecentChangesTrigger(): void
     {
-        $queue = self::createStub(TaskQueueRepository::class);
-        $queue->method('absorbPathsIntoQueuedWatchScan')->willReturn(Result::successWithInt(0));
+        $queue = self::createStub(ScanFoldersOwedRepository::class);
+        $queue->method('addAutomaticFolders')->willReturn(Result::successWithInt(0));
         $handler = $this->createMock(TaskHandler::class);
         $handler->expects(self::once())->method('launch')->with([
             'task_key'       => TaskKeys::scan('scan'),
@@ -55,8 +55,8 @@ final class ChangeScanLauncherTest extends TestCase
      */
     public function testTheIdsAChangeGaveTheFoldersRideOnTheLaunchedScan(): void
     {
-        $queue = self::createStub(TaskQueueRepository::class);
-        $queue->method('absorbPathsIntoQueuedWatchScan')->willReturn(Result::successWithInt(0));
+        $queue = self::createStub(ScanFoldersOwedRepository::class);
+        $queue->method('addAutomaticFolders')->willReturn(Result::successWithInt(0));
         $handler = $this->createMock(TaskHandler::class);
         $handler->expects(self::once())->method('launch')->with([
             'task_key'       => TaskKeys::scan('scan'),
@@ -75,8 +75,8 @@ final class ChangeScanLauncherTest extends TestCase
     /** A queued watch scan that takes the folders in takes their ids with them. */
     public function testAQueuedWatchScanTakesTheIdsInWithTheFolders(): void
     {
-        $queue = $this->createMock(TaskQueueRepository::class);
-        $queue->expects(self::once())->method('absorbPathsIntoQueuedWatchScan')
+        $queue = $this->createMock(ScanFoldersOwedRepository::class);
+        $queue->expects(self::once())->method('addAutomaticFolders')
             ->with(['/media/Movies/Film'], 'recent-changes', [], ['emby_main' => ['/media/Movies/Film' => ['44']]])
             ->willReturn(Result::successWithInt(31));
 
@@ -88,8 +88,8 @@ final class ChangeScanLauncherTest extends TestCase
 
     public function testARefusedLaunchIsAFailure(): void
     {
-        $queue = self::createStub(TaskQueueRepository::class);
-        $queue->method('absorbPathsIntoQueuedWatchScan')->willReturn(Result::successWithInt(0));
+        $queue = self::createStub(ScanFoldersOwedRepository::class);
+        $queue->method('addAutomaticFolders')->willReturn(Result::successWithInt(0));
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturn(Result::invalidArgumentFailure('The path is outside every library.'));
 
@@ -99,7 +99,7 @@ final class ChangeScanLauncherTest extends TestCase
     /** A folder of a library whose first scan has not started is left for that scan. */
     public function testAFolderOfALibraryWhoseFirstScanHasNotStartedIsNotScanned(): void
     {
-        $launcher = $this->launcher(self::createStub(TaskQueueRepository::class), self::createStub(TaskHandler::class), [
+        $launcher = $this->launcher(self::createStub(ScanFoldersOwedRepository::class), self::createStub(TaskHandler::class), [
             ['library_id' => 2, 'name' => 'Series', 'path' => '/media/Series'],
         ]);
 
@@ -107,7 +107,7 @@ final class ChangeScanLauncherTest extends TestCase
     }
 
     /** @param list<array{library_id: int, name: string, path: string}> $notStarted */
-    private function launcher(TaskQueueRepository $queue, TaskHandler $handler, array $notStarted = []): ChangeScanLauncher
+    private function launcher(ScanFoldersOwedRepository $queue, TaskHandler $handler, array $notStarted = []): ChangeScanLauncher
     {
         $logger = self::createStub(LoggerInterface::class);
         $firstScans = self::createStub(LibraryFirstScans::class);

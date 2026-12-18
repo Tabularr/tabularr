@@ -6,7 +6,7 @@ namespace App\Tasks\Jobs;
 
 /**
  * A scan launch that adds its folders to a scan of the same kind waiting in the queue, for
- * {@see TaskQueueRepository::joinQueuedScan()}.
+ * {@see ScanFoldersOwedRepository::addToWaitingScan()}.
  *
  * The same kind is the same task key, presets, and options, and the same kind of start, a
  * person's or an automatic one. `$onlySource` keeps the launch to a job of its own trigger source,

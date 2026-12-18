@@ -102,7 +102,7 @@ class WebRuntimeBootstrapper
         private readonly RecoveryAccountInstaller      $recoveryAccount,
         private readonly LoopbackRelay                 $loopbackRelay,
         private readonly StarterPresetSeeder           $starterPresets,
-        private readonly StarterPresetFollow           $starterPresetFollow,
+        private readonly TemplateCopyFollow            $templateCopyFollow,
         private readonly TrackTemplateCopyUpgrade      $trackTemplateCopies,
         private readonly StarterRuleCopyUpgrade        $starterRuleCopies,
         private readonly DesktopOpener                 $desktopOpener,
@@ -147,8 +147,8 @@ class WebRuntimeBootstrapper
         // A new install starts with a few templates saved as the user's own presets, once.
         $this->starterPresets->seedIfPending()->log($this->resultHandler, __METHOD__);
 
-        // A starter preset that nobody changed follows its template when this version ships another form of it.
-        $this->starterPresetFollow->follow()->log($this->resultHandler, __METHOD__);
+        // A copy of a template that nobody changed follows its template when this version ships another form of it.
+        $this->templateCopyFollow->follow()->log($this->resultHandler, __METHOD__);
 
         // A saved copy of a track template that nobody changed follows the template, once per
         // change of the templates.

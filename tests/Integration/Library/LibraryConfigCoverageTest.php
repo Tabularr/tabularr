@@ -153,7 +153,7 @@ final class LibraryConfigCoverageTest extends TestCase
             FixedWritePolicy::readAndWrite(),
             new \App\Connections\Registry\MissingConnections($main, $this->logger, $factory, new \App\Connections\Registry\ConnectionDataPurges()),
             new HeldLibraries(new HeldConfigRemoval($this->settings, $handler), $config, new ConfigJsonStore($loader, $normalizer, $cache, $handler), $normalizer, $this->libraries, new MediaFileScopeRepository($main, $this->logger, $factory)),
-            new \App\Library\Merge\ScanOwedMergeRepository($main, $this->logger, $factory),
+            new \App\Library\Merge\ScanOwedMergeRepository($main, $this->logger, $factory, new \App\Library\Owed\OwedWorkLedger($main, $this->logger, $factory)),
             self::createStub(\App\Library\Exclusions\AppFolderPlaces::class),
             new \Tests\Support\Realtime\RecordingMercurePublisher(),
             // No marker in the test's folders, so the hold never applies.

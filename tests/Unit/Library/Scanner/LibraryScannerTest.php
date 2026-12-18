@@ -709,10 +709,10 @@ final class LibraryScannerTest extends TestCase
             static function (\App\Library\Scanner\ScanState $state) use ($owedTitlePath): \App\Library\Scanner\ScanOwedTitleTake {
                 $state->noteChangedTitlePath($owedTitlePath, \App\Library\Extensions\FileTypeService::CATEGORY_AUDIO);
 
-                return new \App\Library\Scanner\ScanOwedTitleTake([$owedTitlePath], '2026-12-01 10:00:00');
+                return new \App\Library\Scanner\ScanOwedTitleTake([$owedTitlePath], 7);
             },
         );
-        $owedTitles->expects(self::once())->method('settle')->with(new \App\Library\Scanner\ScanOwedTitleTake([$owedTitlePath], '2026-12-01 10:00:00'));
+        $owedTitles->expects(self::once())->method('settle')->with(new \App\Library\Scanner\ScanOwedTitleTake([$owedTitlePath], 7));
 
         $scanner = $this->assembleScanner(
             $runOptions,

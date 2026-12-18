@@ -18,12 +18,13 @@ use App\Tasks\Execution\TaskRegistry;
  * Finds which queued scans a running library scan takes in, from the active runs.
  *
  * A running scan takes in the queue when it does what a plain scan does and has not ended its
- * media info pass, which is where `ScanChangeAbsorber` reads the queue. It takes in a queued scan
- * {@see TaskQueueRepository::isTakenInByARunningScan()} accepts whose every folder lies inside
- * its own scope. A forced refresh, a scan past its media info pass, and a queued scan with a
- * folder outside the scope are left as they are, because that scan runs after the running one.
- * Once the scan has read the queue, a queued scan that changed since is left as well, because
- * the take keeps it whole.
+ * media info pass, which is where `ScanChangeAbsorber` reads the folders waiting scans owe. It
+ * takes in a waiting scan {@see ScanFoldersOwedRepository::isTakenInByARunningScan()} accepts
+ * whose every folder lies inside its own scope. A forced refresh, a scan past its media info
+ * pass, and a waiting scan with a folder outside the scope are left as they are, because that
+ * scan runs after the running one. Once the running scan has read the folders, a waiting scan
+ * with a folder written after the read is left as well, because the take keeps that folder for
+ * the waiting scan.
  */
 final readonly class RunningScanIntakeReader
 {
@@ -32,7 +33,7 @@ final readonly class RunningScanIntakeReader
         private TaskJobRepository   $taskJobRepository,
         private LibraryRepository   $libraryRepository,
         private ResultHandler       $resultHandler,
-        private TaskQueueRepository $taskQueueRepository,
+        private ScanFoldersOwedRepository $owedFolders,
     ) {}
 
     /** @param list<TaskJob> $activeJobs Every unfinished run, as the active list reads them. */
@@ -41,7 +42,7 @@ final readonly class RunningScanIntakeReader
         $scanKey = $this->taskRegistry->scanKeyFor('scan');
         $queued = array_values(array_filter(
             $activeJobs,
-            static fn(TaskJob $job): bool => TaskQueueRepository::isTakenInByARunningScan($job, $scanKey),
+            static fn(TaskJob $job): bool => ScanFoldersOwedRepository::isTakenInByARunningScan($job, $scanKey),
         ));
         if ($queued === [] || $scanKey === '') {
             return new RunningScanIntake();
@@ -52,12 +53,13 @@ final readonly class RunningScanIntakeReader
             if ($roots === null) {
                 continue;
             }
-            $readAt = $this->taskQueueRepository->watchIntakeReadAt($running->id)->log($this->resultHandler, __METHOD__);
+            $readSeq = $running->owedReadSeq();
+            $lastWrites = $readSeq === null ? null : $this->owedFolders->lastWritesOf(array_map(static fn(TaskJob $job): int => $job->id, $queued))->log($this->resultHandler, __METHOD__);
             $takenIn = [];
             foreach ($queued as $job) {
-                $changedSinceRead = $readAt->isSuccess() && $readAt->getValue() !== ''
-                    && TaskQueueRepository::changedSinceRead($job, $readAt->getValue());
-                if (!$changedSinceRead && self::allInside($job->targetPaths, $roots)) {
+                $writtenSinceRead = $readSeq !== null && $lastWrites !== null
+                    && ($lastWrites->isFailure() || ($lastWrites->getValue()[$job->id] ?? 0) > $readSeq);
+                if (!$writtenSinceRead && self::allInside($job->targetPaths, $roots)) {
                     $takenIn[$job->id] = [$running->id, count($job->targetPaths)];
                 }
             }

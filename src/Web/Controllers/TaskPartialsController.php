@@ -45,7 +45,6 @@ use App\Tasks\Jobs\StartTimeWait;
 use App\Tasks\Jobs\TaskHistorySummary;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
-use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Jobs\TaskRunScope;
 use App\Tasks\Jobs\WholeLibraryFolders;
 use App\Tasks\Logging\TaskLogRepository;
@@ -127,7 +126,6 @@ class TaskPartialsController
         private readonly ExportedViewFiles         $exportedViewFiles,
         private readonly TaskResultRepository      $taskResults,
         private readonly TaskTargetNotices         $targetNotices,
-        private readonly TaskQueueRepository       $taskQueueRepository,
         private readonly ?JobReportUnitRepository  $reportUnits = null,
         private readonly ?DryRunFoundFiles         $dryRunFoundFiles = null,
     ) {}
@@ -1442,7 +1440,7 @@ class TaskPartialsController
     /**
      * The sources of each unfinished scan that later launches joined, as {@see ScanSources::line()}
      * words them, keyed by job id. A running scan gets the sources of the queued scans it takes in.
-     * A scan one launch queued, and a failed read, have no line.
+     * A scan one launch queued has no line.
      *
      * @param list<TaskJob> $jobs
      * @return array<int, string>
@@ -1455,21 +1453,16 @@ class TaskPartialsController
                 $unfinished[$job->id] = $job;
             }
         }
-        $joins = $this->taskQueueRepository->scanJoins(array_keys($unfinished))
-            ->log($this->resultHandler, __METHOD__);
-        if ($joins->isFailure()) {
-            return [];
-        }
         $lines = [];
         foreach ($unfinished as $job) {
             $takenIn = $intake?->queuedJobsOf($job->id) ?? [];
             if ($takenIn === []) {
-                $line = ScanSources::line($job, $joins->getValue()[$job->id] ?? []);
+                $line = ScanSources::line($job, $job->scanRequests());
             } else {
                 $counts = [];
                 foreach ($takenIn as $queuedId) {
                     $queued = $unfinished[$queuedId] ?? null;
-                    foreach ($queued === null ? [] : ScanSources::counts($queued, $joins->getValue()[$queuedId] ?? []) as $source => $launches) {
+                    foreach ($queued === null ? [] : ScanSources::counts($queued, $queued->scanRequests()) as $source => $launches) {
                         $counts[$source] = ($counts[$source] ?? 0) + $launches;
                     }
                 }

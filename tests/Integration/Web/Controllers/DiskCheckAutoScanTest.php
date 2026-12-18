@@ -8,6 +8,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJobRepository;
 use App\Web\Controllers\MediaTableController;
 use App\Web\Http\Request;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -52,7 +53,7 @@ final class DiskCheckAutoScanTest extends ControllerDatabaseTest
         }
 
         $queued = [];
-        $rows = $this->db->query('SELECT target_paths_json FROM jobs WHERE trigger_source = \'auto-missing\' AND id > ' . $before . ' ORDER BY id');
+        $rows = $this->db->query('SELECT ' . TaskJobRepository::TARGET_PATHS_COLUMN . ' FROM jobs WHERE trigger_source = \'auto-missing\' AND id > ' . $before . ' ORDER BY id');
         self::assertNotFalse($rows);
         while (is_array($row = $rows->fetchArray(SQLITE3_ASSOC))) {
             $folders = json_decode(RowCast::string($row['target_paths_json']), true, 512, JSON_THROW_ON_ERROR);

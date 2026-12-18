@@ -16,7 +16,8 @@ use App\Core\Utils\MonotonicClock;
  * Probes one configured service per tick and records confirmed availability changes.
  * A full cycle covers every usable connection over five minutes. A lost connection's event
  * carries the failure its latest probe returned. A probe that passed hands the version the
- * service reported to {@see ServiceVersionObserver}.
+ * service reported to {@see ServiceVersionObserver}, and the connection to
+ * {@see ConnectionAnswerObserver}, which starts the work owed to a connection that answers again.
  */
 class ConnectionMonitoringDuty implements BackgroundDuty
 {
@@ -31,6 +32,7 @@ class ConnectionMonitoringDuty implements BackgroundDuty
         private readonly ConnectionHealthLedger $healthLedger,
         private readonly EventRecorder $eventRecorder,
         private readonly ServiceVersionObserver $versionObserver,
+        private readonly ConnectionAnswerObserver $answerObserver,
     ) {}
 
     public function name(): string
@@ -141,6 +143,10 @@ class ConnectionMonitoringDuty implements BackgroundDuty
                 EventType::ConnectionRestored,
                 sprintf('The connection to %s (%s) is back.', ConnectionTypeCatalog::label($connection->type), $connection->id),
             );
+        }
+
+        if ($failure === null) {
+            $this->answerObserver->answered($connection);
         }
 
         return Result::successWithBool($failure === null, $failure === null ? 'The connection answered.' : 'The connection did not answer.');

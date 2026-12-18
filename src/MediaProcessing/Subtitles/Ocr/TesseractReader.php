@@ -21,13 +21,18 @@ use App\Core\Utils\TempPathProvider;
  * Each cue is drawn on black with a 20-pixel margin and read with `--psm 6`, which reads the
  * picture as one block of lines, as the measurement of 2026-12-17 chose. The cues go to Tesseract
  * a batch at a time through a list file, so one process reads a hundred cues and the pictures
- * of only one batch are on disk at a time. Tesseract ends each cue's text with a form feed, which
- * is how the text is given back to each cue.
+ * of only one batch are on disk at a time. Tesseract writes a separator between the texts of two
+ * cues, which is how each text finds its cue. The separator is {@see self::PAGE_SEPARATOR} rather
+ * than Tesseract's own form feed, because the runner trims the output, and the PHP that Tabularr
+ * ships trims a form feed too, so a first or last cue that reads as empty would lose its place.
  */
 final class TesseractReader
 {
     /** How many cues one Tesseract process reads. */
     public const int BATCH = 100;
+
+    /** What Tesseract writes between the texts of two cues, which no text of a subtitle holds. */
+    public const string PAGE_SEPARATOR = 'TABULARR-CUE-END';
 
     public function __construct(
         private readonly ToolPathResolver $toolPaths,
@@ -93,7 +98,7 @@ final class TesseractReader
             return Result::fileSystemFailure('Could not write the list of pictures for Tesseract.')->withCategory(LogCategory::forClass(self::class));
         }
         $command = $this->toolPaths->commandLine(ExternalTool::Tesseract)
-            ->with($list, 'stdout', '--tessdata-dir', $modelFolder, '-l', $language, '--psm', '6');
+            ->with($list, 'stdout', '--tessdata-dir', $modelFolder, '-l', $language, '--psm', '6', '-c', 'page_separator=' . self::PAGE_SEPARATOR);
         $ran = $this->commandRunner->run($command, logDebug: false);
         $output = $this->commandRunner->stdout();
         $this->commandRunner->clearOutput();
@@ -103,7 +108,7 @@ final class TesseractReader
         if ($ran->isFailure()) {
             return Result::commandFailure('Tesseract could not read the cues')->withCause($ran)->withCategory(LogCategory::forClass(self::class));
         }
-        $pages = explode("\f", $output);
+        $pages = explode(self::PAGE_SEPARATOR, $output);
         if (count($pages) < count($batch)) {
             return Result::unexpectedValueFailure(sprintf('Tesseract gave back %d texts for %d cues.', count($pages), count($batch)))
                 ->withCategory(LogCategory::forClass(self::class));

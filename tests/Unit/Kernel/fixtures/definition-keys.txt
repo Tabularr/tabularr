@@ -44,6 +44,7 @@ App\Connections\Jellyfin\Probes\JellyfinFamilyPlaybackProbe
 App\Connections\Plex\Clients\PlexApiClient
 App\Connections\Plex\Probes\PlexPlaybackProbe
 App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient
+App\Connections\Registry\ConnectionAnswerObserver
 App\Connections\Registry\ConnectionDataPurge
 App\Connections\Registry\ConnectionLibraryFileCountsRegistry
 App\Connections\Registry\ConnectionMonitoringDuty

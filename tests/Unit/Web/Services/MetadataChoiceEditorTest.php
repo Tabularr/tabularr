@@ -34,6 +34,7 @@ use App\Library\MetadataChoices\MetadataChoicePart;
 use App\Library\MetadataChoices\MetadataChoicePatch;
 use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
 use App\MetadataProvider\EpisodeOrderChain;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
@@ -110,7 +111,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         $this->tmdb = new FakeMetadataProviderTitles();
         $this->root = $this->createTemporaryDirectory('metadata_choices_');
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
-        $this->exec('CREATE TABLE runtime.metadataprovider_owed_fetches (connection_id INTEGER, media_title_id INTEGER, owed_at TEXT, credits INTEGER, failures INTEGER DEFAULT 0, next_try_at TEXT, PRIMARY KEY (connection_id, media_title_id))');
+        \Tests\Support\OwedProviderFetchesView::create($this->db);
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'radarr-2', 'Radarr', 'radarr'), (3, 'themoviedb', 'TMDB', 'themoviedb'), (5, 'lidarr-5', 'Lidarr', 'lidarr')");
         $this->title(1, 'series', 'Show', 2020, '/tv/Show', 1, 'sonarr', 'TV-14');
         $this->title(2, 'movie', 'Film', 2021, '/movies/Film', 2, 'radarr', 'PG-13');
@@ -278,7 +279,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         $saved = $this->save([1, 2, 3], new MetadataChoicePatch([MetadataChoicePart::Language], null, 'es-MX'));
 
         self::assertSame([['folders' => ['/lib'], 'gates' => 'fetch-owed-themoviedb']], $this->launched, 'The pass fetches what is owed, and TMDB holds nothing of the third.');
-        self::assertSame([['connection_id' => 3, 'media_title_id' => 1], ['connection_id' => 3, 'media_title_id' => 2]], $this->rows('SELECT connection_id, media_title_id FROM "runtime"."metadataprovider_owed_fetches" ORDER BY 2'), 'What is asked is owed until it is answered.');
+        self::assertSame([['connection_id' => 3, 'media_title_id' => 1], ['connection_id' => 3, 'media_title_id' => 2]], $this->rows('SELECT connection_id, media_title_id FROM owed_provider_fetches ORDER BY 2'), 'What is asked is owed until it is answered.');
         self::assertSame('Metadata choices of 3 titles saved. TMDB is asked again in the background.', $saved->message);
         self::assertFalse($saved->artwork, 'A language moves no first source.');
     }
@@ -290,7 +291,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertTrue($saved->warns);
         self::assertStringContainsString('TMDB could not be asked again.', $saved->message);
         self::assertSame([['certification_country' => 'MX']], $this->rows('SELECT certification_country FROM media_title_metadata_choices'));
-        self::assertSame([['media_title_id' => 2]], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'), 'The next pass of any kind asks for it.');
+        self::assertSame([['media_title_id' => 2]], $this->rows('SELECT media_title_id FROM owed_provider_fetches'), 'The next pass of any kind asks for it.');
     }
 
     /** A row from before the app recorded what it was asked in is due, and only a change of what is asked fetches it. */
@@ -304,7 +305,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         $this->save([2], new MetadataChoicePatch([MetadataChoicePart::OriginalTitle], useOriginalTitle: true));
         self::assertSame([], $this->launched);
         $this->save([2], new MetadataChoicePatch([MetadataChoicePart::Language], null, 'ja'));
-        self::assertSame([['media_title_id' => 2]], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'));
+        self::assertSame([['media_title_id' => 2]], $this->rows('SELECT media_title_id FROM owed_provider_fetches'));
     }
 
     /** With no language of its own the title is Radarr's again, whatever the provider calls it. */
@@ -594,7 +595,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame([['first_source' => 'thetvdb']], $this->rows('SELECT first_source FROM media_title_metadata_choices'));
         self::assertSame('thetvdb|aired:', $this->editor()->dialog([1])->getValue()->fields[1]['value'], 'The dialog shows the order the card set.');
         self::assertSame(['fetch-owed-thetvdb', 'fetch-owed-themoviedb'], array_column($this->launched, 'gates'), 'Both providers whose order moved are asked again, as the dialog asks them.');
-        self::assertSame([['service' => 'themoviedb'], ['service' => 'thetvdb']], $this->rows('SELECT c.type AS service FROM "runtime"."metadataprovider_owed_fetches" o JOIN connections c ON c.id = o.connection_id ORDER BY c.type'));
+        self::assertSame([['service' => 'themoviedb'], ['service' => 'thetvdb']], $this->rows('SELECT c.type AS service FROM owed_provider_fetches o JOIN connections c ON c.id = o.connection_id ORDER BY c.type'));
 
         $undone = $card->undoUse(1, 'thetvdb', 'themoviedb|absolute:a1', 'themoviedb');
         self::assertSame('Undone. Tabularr numbers this series as it did before, and TVDB fetches its episodes again in the background.', $undone->getValue());
@@ -720,7 +721,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         $scans = new LibraryScanService($libraries, $affinity, $tasks, new ResultHandler($this->logger), $this->logger, new TaskRegistry());
         $connections = new ConnectionRepository($this->main, $this->factory, $this->logger, new MediaServerSweepRepository($this->main, $this->factory, $this->logger), new ConnectionDataClearRepository($this->main, $this->logger, $this->factory));
 
-        return new OwedProviderFetches($this->availability(), $connections, new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory), $scans);
+        return new OwedProviderFetches($this->availability(), $connections, new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)), $scans);
     }
 
     private function fields(): MetadataChoiceFields

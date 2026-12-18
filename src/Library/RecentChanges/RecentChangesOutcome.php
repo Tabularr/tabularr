@@ -23,6 +23,13 @@ final class RecentChangesOutcome
     public const string NOT_READ_ONE = 'the next run asks it again';
     public const string NOT_READ_MANY = 'the next run asks them again';
 
+    /** What the run does about connections it could not read once each is owed a read, which a run makes as soon as it answers again. */
+    public const string NOT_READ_OWED_ONE = 'Tabularr reads it again once it answers';
+    public const string NOT_READ_OWED_MANY = 'Tabularr reads them again once they answer';
+
+    /** Whether every connection the run could not read is owed a read, see {@see \App\Library\RecentChanges\OwedRecentChangesReads}. */
+    public bool $notReadOwed = false;
+
     public int $connections = 0;
     public int $changes = 0;
     public int $titlesRead = 0;
@@ -130,7 +137,9 @@ final class RecentChangesOutcome
     public function sentence(): string
     {
         $parts = [];
-        $notRead = $this->notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY);
+        $notRead = $this->notReadOwed
+            ? $this->notRead->sentences(self::NOT_READ_OWED_ONE, self::NOT_READ_OWED_MANY)
+            : $this->notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY);
         if ($notRead !== '') {
             $parts[] = $notRead;
         }
