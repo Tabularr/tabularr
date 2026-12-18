@@ -225,7 +225,15 @@ There are two feeders and no others.
   It also drops a part whose every word the cause after it repeats, and the request that a
   `ConnectionFailure::requestLine()` ends with, its method, its address, and the transfer
   library's or the service's words, so the row says each fact once and the request stays in the
-  log file.
+  log file. A row never sends its reader to the Events page, so `EventSentences` drops a sentence
+  such as "The Events page says why." that a Tasks page row shares with it. A failure in the words
+  of `FileTransfer` or `DirectoryMaker`, with its step name, such as "archive-original", and the
+  system call's message, such as "rename(): Operation not permitted", reads on the row as
+  `FileSystemFailureWords` says it: the folder or file it is about and what the file system did,
+  such as "The drive that holds the folder /srv/trash2/Movies is read-only.", from the kinds
+  `FileSystemErrorKind` reads in the messages of Linux, macOS, and Windows. A reason of no known
+  kind follows "The system said:" without the name of the call, and the log file keeps the engine's
+  words whole.
 - One cause chain is one row. `ResultHandler` gives each Result it logs at warning or error a key,
   and a Result that carries such a Result as its cause, through `withCause()`, names that key in the
   `EventChain` of its own line. `EventBuffer` then puts the new row in the place of the cause's: a
