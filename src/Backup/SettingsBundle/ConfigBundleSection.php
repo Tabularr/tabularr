@@ -28,6 +28,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathPresence;
+use App\Library\Libraries\LibraryEditLock;
 use App\Library\Services\LibrariesAndConnectionsSave;
 
 /**
@@ -100,6 +101,7 @@ class ConfigBundleSection
         private readonly LoggerInterface          $logger,
         private readonly LibraryPathPresence      $libraryPathPresence,
         private readonly ConnectionServingSave    $connectionServing,
+        private readonly LibraryEditLock          $libraryEditLock,
     ) {}
 
     // Export
@@ -410,11 +412,29 @@ class ConfigBundleSection
      * The check only asks whether each folder exists. It writes no test file, for the reason
      * {@see LibraryPathPresence} gives.
      *
+     * It holds the edit lock of the libraries from their read to their save, as an edit on the
+     * Settings → Libraries page does, so a library another page adds or changes in the same moment
+     * is not saved over.
+     *
      * @param array<int|string, mixed> $rows
      * @param list<string> $missingPaths Filled with the paths this machine does not have.
      * @return Result<int>
      */
     private function importLibraries(array $rows, array &$missingPaths): Result
+    {
+        return $this->libraryEditLock->hold(function () use ($rows, &$missingPaths): Result {
+            return $this->importLibrariesUnderLock($rows, $missingPaths);
+        });
+    }
+
+    /**
+     * {@see importLibraries()} once it holds the edit lock.
+     *
+     * @param array<int|string, mixed> $rows
+     * @param list<string> $missingPaths
+     * @return Result<int>
+     */
+    private function importLibrariesUnderLock(array $rows, array &$missingPaths): Result
     {
         $payload = [];
         $idsByName = [];
