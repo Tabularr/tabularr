@@ -81,7 +81,7 @@ class TitleMergeRepository
     ];
 
     /** The tables whose rows a merge can make on the kept title, children first. */
-    private const array IDENTITY_TABLES = ['media_items', 'media_entries', 'media_volumes'];
+    private const array IDENTITY_TABLES = ['media_items', 'media_title_extras', 'media_entries', 'media_volumes'];
 
     /** An item of `:title` among `:ids` that holds no file row and no subtitle check. */
     private const string EMPTY_MADE_ITEM = 'mi.media_title_id = :title AND mi.id IN (SELECT value FROM json_each(:ids))
@@ -472,7 +472,7 @@ class TitleMergeRepository
     }
 
     /**
-     * The items, episodes, and seasons of a title made since `$marks` was read. The merge reads
+     * The items, extras, episodes, and seasons of a title made since `$marks` was read. The merge reads
      * both inside its own write transaction, so the rows are the ones the merge made.
      *
      * @param array<string, int> $marks
@@ -498,9 +498,9 @@ class TitleMergeRepository
     }
 
     /**
-     * Deletes the items, episodes, and seasons a merge made on the kept title that nothing came to
-     * since, for a person's Split Apart. An item that holds a file row, a removed one included, or
-     * a subtitle check stays, and so does an episode or a season that an item, a media manager, a
+     * Deletes the items, extras, episodes, and seasons a merge made on the kept title that nothing
+     * came to since, for a person's Split Apart. An item that holds a file row, a removed one included,
+     * or a subtitle check stays, an extra that a line names stays, and so does an episode or a season that an item, a media manager, a
      * media server, an NFO file, a credit, or a match names, because a scan or a person put that
      * there. See docs/MEDIA_IDENTITY.md "A title whose folder moved merges by itself".
      *
@@ -515,6 +515,10 @@ class TitleMergeRepository
             'media_items' => [
                 'DELETE FROM media_entry_items WHERE media_item_id IN (SELECT mi.id FROM media_items mi WHERE ' . $item . ')',
                 'DELETE FROM media_items AS mi WHERE ' . $item,
+            ],
+            'media_title_extras' => [
+                'DELETE FROM media_title_extras AS e WHERE e.media_title_id = :title AND e.id IN (SELECT value FROM json_each(:ids))
+                    AND NOT EXISTS (SELECT 1 FROM media_items x WHERE x.media_title_extra_id = e.id)',
             ],
             'media_entries' => [
                 'DELETE FROM media_entries AS me WHERE me.media_title_id = :title AND me.id IN (SELECT value FROM json_each(:ids))

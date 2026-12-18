@@ -567,6 +567,13 @@ All notable changes to this project are documented here. The format follows
   start their own line, and their History lists the other copies under Other Files of Episode
   S01E02. A file that replaces another of its episode continues that file's line, and a subtitle
   stays with the copy whose name it starts with.
+- **Library — Two copies of a film's trailer or featurette have a line of versions each.** An
+  extra, such as `Trailers/Teaser.mkv`, could hold only one line, so a second copy in another
+  container, `Trailers/Teaser.mp4`, counted as a version of the first. Each copy now has its own
+  line of the one extra, and its History lists the other copy under Other Files of This Extra. A
+  copy renamed to another extra's name joins that extra, a copy renamed while the other copy stays
+  takes an extra of its new name, and a lone trailer renamed keeps its extra. The update gives each
+  copy its own line once.
 - **Performance — A filter on an episode field that most files match loads faster in Folder
   view.** A rule such as Episode Number is not empty read every episode link again for each folder
   of the page, in an order that made each read slower as later files of old episodes arrived. It
