@@ -234,7 +234,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
         if ($failures !== []) {
             $message = $failureLevel === LogLevel::Notice
                 ? implode(' ', $failures)
-                : 'Tool install finished with failures. ' . implode('; ', $failures) . '.';
+                : 'Tool install finished with failures. ' . self::sentences($failures);
             $reporter->emit('failed', 100, $message, null, 'error');
 
             if ($onlyInternet) {
@@ -385,5 +385,19 @@ class InstallExternalToolsSystemTask implements ExecutableTask
         }
 
         return $parts === [] ? '' : implode(', ', $parts) . '.';
+    }
+
+    /**
+     * Each failed package's text as a sentence of its own, so a failure that ends its sentence,
+     * as the one that asks for bzip2 does, gets no second period.
+     *
+     * @param list<string> $failures
+     */
+    private static function sentences(array $failures): string
+    {
+        return implode(' ', array_map(
+            static fn(string $failure): string => preg_match('/[.!?]$/', $failure) === 1 ? $failure : $failure . '.',
+            $failures,
+        ));
     }
 }
