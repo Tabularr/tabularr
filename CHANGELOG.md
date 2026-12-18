@@ -886,7 +886,7 @@ All notable changes to this project are documented here. The format follows
   Keep Tracks dialogs, the Changes panel, a skip that names the main track's format, and the run's
   log name a format as the media table and the task monitor do, such as TrueHD where MediaInfo says
   MLP FBA, while the setting that turns those names on is on.
-- **Events — A run's Started line says what it was started on.** It names a library, a title
+- **Tasks — A run's Started line on the Events page says what it was started on.** It names a library, a title
   folder, a folder, or a file with its count, as "Started 'Find Low Bitrate for Resolution' on 1
   library.", where it called every target of a task a file. A command-line run on files names the
   files.
