@@ -990,7 +990,7 @@ All notable changes to this project are documented here. The format follows
   script that imports a new series names a folder that is not made yet, and the import makes it. A
   destination outside every library is still refused, with "The destination folder is outside
   every library".
-- **Subtitles — French text read from pictures writes Il where Tesseract read two bars.** No line
+- **Processing — French text read from pictures writes Il where Tesseract read two bars.** No line
   of 400,000 typed French subtitle lines holds a bar, so two bars standing alone as a word are
   written Il.
 - **MediaInfo — An Opus track that opusenc encoded with no mode named has the Bit Rate Mode VBR.**
