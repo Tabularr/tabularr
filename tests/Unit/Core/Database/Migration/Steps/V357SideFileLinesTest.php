@@ -214,6 +214,29 @@ final class V357SideFileLinesTest extends TestCase
     }
 
     /**
+     * A subtitle in the `Subs` folder of an episode no episode was known for names the video in the
+     * folder above, and a track's cover beside its music file stays with the album, because a scan
+     * names a side file's video only in a series or a movie.
+     */
+    public function testASideFileInASubsFolderNamesItsVideoAndATracksCoverStaysWithTheAlbum(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (3, 'Album (2007)', '/music/Artist/Album (2007)', 'music', '" . self::THEN . "', '" . self::THEN . "')");
+        $this->item(12, 1, 'title');
+        $this->item(13, 1, 'dedicated');
+        $this->file(120, 12, '/tv/Show/Season 2001/Subs/Show - 2001-05-04.en.srt', 'f3', 2);
+        $this->file(130, 13, '/tv/Show/Season 2001/Show - 2001-05-04.mkv', 'f4', 100);
+        $this->item(30, 3, 'title');
+        $this->item(31, 3, 'dedicated');
+        $this->file(300, 30, '/music/Artist/Album (2007)/02 - Song.png', 'f5', 5);
+        $this->file(310, 31, '/music/Artist/Album (2007)/02 - Song.mp3', 'f6', 500);
+
+        self::assertTrue($this->apply());
+
+        self::assertSame([[13]], $this->rows('SELECT video_item_id FROM media_items WHERE id = ' . $this->itemOf(120)));
+        self::assertSame([[null]], $this->rows('SELECT video_item_id FROM media_items WHERE id = ' . $this->itemOf(300)), 'A track\'s cover stays with the album.');
+    }
+
+    /**
      * A subtitle on its title's item beside two copies of one video whose names are as long, one an
      * MKV and one an MP4 file, names neither, so it never goes with one copy by a guess.
      */

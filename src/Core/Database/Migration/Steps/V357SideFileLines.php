@@ -230,8 +230,10 @@ final class V357SideFileLines implements MigrationStep
 
     /**
      * Names the video of each side file's line that names none and links no episode, when a live
-     * video or audio file of the same title in the same folder has a name that, without its
-     * extension, starts the side file's name before a dot, the longest such name winning.
+     * video file of the same series or movie title, in the same folder or the folder above a `Subs`
+     * folder, has a name that, without its extension, starts the side file's name before a dot, the
+     * longest such name winning, as a scan names a side file's video. A track's cover beside its
+     * music file stays with the album, as a scan leaves it.
      *
      * The version before kept a side file of a video that no episode was known for, such as a
      * subtitle of an episode named by its air date, on its title's item rather than on its video's,
@@ -251,8 +253,10 @@ final class V357SideFileLines implements MigrationStep
             "SELECT /* bulk-read-allow: the side files no video or episode holds, each with the videos of its folder whose name starts its own */
                     s.id AS side_line, sf.filename AS side_name, v.id AS video_line, vf.filename AS video_name
                FROM media_items s
+               JOIN media_titles t ON t.id = s.media_title_id AND t.kind IN ('series', 'movie')
                JOIN media_files sf ON sf.media_item_id = s.id AND sf.deleted_at IS NULL
-               JOIN media_files vf ON vf.directory = sf.directory AND vf.deleted_at IS NULL AND vf.id <> sf.id
+               JOIN media_files vf ON vf.directory IN (sf.directory, CASE WHEN lower(substr(sf.directory, -5)) = '/subs' THEN substr(sf.directory, 1, length(sf.directory) - 5) END)
+                AND vf.deleted_at IS NULL AND vf.id <> sf.id
                 AND (vf.file_extension = '' OR lower(vf.file_extension) IN (" . self::MEDIA_EXTENSIONS . "))
                 AND substr(sf.filename, 1, length(" . self::VIDEO_STEM . ") + 1) = " . self::VIDEO_STEM . " || '.'
                JOIN media_items v ON v.id = vf.media_item_id AND v.media_title_id = s.media_title_id AND v.kind <> 'companion'

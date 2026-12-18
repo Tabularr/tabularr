@@ -89,8 +89,10 @@ and `dedicated` item a `media` line, runs `FileLineageSplit` again over every it
 files apart, and makes a line that holds side files alone a `companion` line. The version before
 kept a side file of a video that no episode held, as the subtitle of a video named by its air date,
 on its title's item, apart from its video's, so the step then gives each side file's line that names
-no video and links nothing the video of its title and folder whose name starts its own, the longest
-such name, and no video where two copies' names are as long. The batch of the split holds whole
+no video and links nothing the video of its series or movie title, in its folder or the folder above
+a `Subs` folder, whose name starts its own, the longest such name, as a scan names a side file's
+video, and no video where two copies' names are as long. A track's cover beside its music file stays
+with the album, as a scan leaves it. The batch of the split holds whole
 titles of about 4,000 items, so the step's memory stays the size of a batch on a library of any
 size.
 
