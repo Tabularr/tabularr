@@ -1,11 +1,11 @@
 /**
- * Mirrors: web/assets/js/app/task-monitor-unit-names.js
+ * Mirrors: web/assets/js/app/task-monitor.js
  *
  * The head of a season's or title's row name takes the width of the characters that fit
  * with the ellipsis, so the ellipsis ends where " in Anime Shows: Season 01" or ": Season 01" begins.
  */
 import {afterEach, describe, expect, it, vi} from "vitest";
-import {fitUnitName, fittedHeadWidth} from "../../web/assets/js/app/task-monitor-unit-names.js";
+import {fitUnitName, fittedHeadWidth} from "app/task-monitor";
 
 /** Each character 7 px wide but the narrow "i", 3 px, as a proportional font draws them. */
 function widths(text) {

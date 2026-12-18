@@ -236,7 +236,6 @@ import {initMetadataChoices} from "app/metadata-choices";
 import {initMetadataMatches} from "app/metadata-matches";
 import {initTitleEditModal} from "app/title-edit-modal";
 import {initTitleTagFit} from "app/title-tag-fit";
-import {initUnitNameFit} from "app/task-monitor-unit-names";
 import {toggleDetailShell} from "app/bootstrap";
 import {closePresetDropdown, onModalPresetChange, selectColumnPreset, selectFilterPreset, selectLibraryPreset, togglePresetDropdown} from "app/presets";
 import {clearSelection, getSelectedRowIds, getUnifiedSelection} from "app/row-selection";
@@ -272,6 +271,7 @@ import {installPageRestoreReload} from "app/page-restore";
 import {
     destroyTaskMonitorModal,
     initTaskMonitor,
+    initUnitNameFit,
     setPage as taskMonitorSetPage,
     setPageSize as taskMonitorSetPageSize,
 } from "app/task-monitor";
