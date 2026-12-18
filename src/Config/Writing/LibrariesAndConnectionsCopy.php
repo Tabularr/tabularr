@@ -95,7 +95,7 @@ final class LibrariesAndConnectionsCopy
 
     /**
      * The libraries and the connections the copy holds, or an empty array when there is no copy.
-     * A copy that does not read is a failure, so a new database never imports half of one.
+     * A copy Tabularr cannot read is a failure, so a new database never imports half of one.
      *
      * @return Result<array{}|array{connections: array<array-key, mixed>, libraries: list<mixed>}>
      */
@@ -112,7 +112,7 @@ final class LibrariesAndConnectionsCopy
         $document = Json::decodeValue(Json::withoutBom($text), $problem);
         if (!is_array($document) || !is_array($document['connections'] ?? null) || !is_array($document['libraries'] ?? null)) {
             return Result::invalidJsonFailure(sprintf(
-                'The copy of the libraries and the connections at %s does not read%s.',
+                'Tabularr cannot read the copy of the libraries and the connections at %s%s.',
                 LogText::path($path),
                 $problem === null ? '' : ': ' . $problem,
             ))->withCategory(LogCategory::forClass(self::class));
