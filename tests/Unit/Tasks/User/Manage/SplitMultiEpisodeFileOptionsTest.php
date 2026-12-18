@@ -111,7 +111,7 @@ final class SplitMultiEpisodeFileOptionsTest extends TestCase
                 namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
                 partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
             ),
-            \Tests\Support\SplitCutFinders::with(new BlackScreenDetector(
+            \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector(
                 $execCommand,
                 self::createStub(ResultHandler::class),
                 self::createStub(LoggerInterface::class),

@@ -173,7 +173,7 @@ final class SplitMultiEpisodeFileSearchQueryTest extends TestCase
                 namePolicy: FixedLongNameConfig::policy(),
                 partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
             ),
-            \Tests\Support\SplitCutFinders::with(new BlackScreenDetector($commands, $resultHandler, $logger, ToolPaths::offPath())),
+            \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector($commands, $resultHandler, $logger, ToolPaths::offPath())),
             $this->resolver($logger),
             new SplitSegmentNamer(),
             self::createStub(TrashPathProvider::class),

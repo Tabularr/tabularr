@@ -197,7 +197,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
             $resultHandler,
             $mediainfo,
             $splitter,
-            \Tests\Support\SplitCutFinders::with(new BlackScreenDetector($ffmpeg, $resultHandler, $logger, ToolPaths::offPath()), FfprobeChaptersFactory::at(...$chapters)),
+            \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector($ffmpeg, $resultHandler, $logger, ToolPaths::offPath()), FfprobeChaptersFactory::at(...$chapters)),
             $this->resolverStoring($name, $titles),
             new SplitSegmentNamer(),
             TrashPathProviderFactory::create($config, new \App\Core\Process\RuntimeProcessContext(), self::createStub(TitlePathResolver::class), new \App\Core\Utils\UniquePathBuilder(), new \App\Core\Utils\DirectoryMaker(), \Tests\Support\Files\FixedDirectoryWriteAccess::allWritable()),

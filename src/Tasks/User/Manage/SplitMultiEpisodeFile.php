@@ -278,8 +278,13 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         );
     }
 
-    /** Where the cut finder looks for each cut, as this run's options set it. */
-    private function cutSearch(): SplitCutSearch
+    /**
+     * Where the cut finder looks for each cut, as this run's options set it, with the runtime the
+     * library stores for each episode.
+     *
+     * @param list<float|null> $runtimes
+     */
+    private function cutSearch(array $runtimes): SplitCutSearch
     {
         return new SplitCutSearch(
             windowRatio: $this->floatOption('cut_search_window_ratio', self::DEFAULT_CUT_SEARCH_WINDOW_RATIO),
@@ -291,6 +296,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
                 $this->taskRunOptions->get('blackdetect_downscale_factor', self::DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR),
                 self::DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR,
             ),
+            episodeRuntimes: $runtimes,
         );
     }
 
@@ -454,7 +460,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $cutTimes = $plan->cuts;
         } else {
             $this->logger->verbose('Calculating multi-episode split...');
-            $plan = $this->cutFinder->find($filePath, $durationSeconds, $episodeCount, $this->cutSearch(), $options);
+            $plan = $this->cutFinder->find($filePath, $durationSeconds, $episodeCount, $this->cutSearch($found->runtimes), $options);
             // The task asks ffmpeg for whole seconds, rounded down, for a cut it found itself.
             $cutTimes = array_map(static fn(float $cut): float => floor($cut), $plan->cuts);
         }
@@ -483,12 +489,15 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $times = ListWords::joined(array_map(DurationFormatter::position(...), array_values($plan->unconfirmed)));
             $share = self::evenShare($episodeCount, count($plan->unconfirmed));
             if (!$this->allowsUnconfirmedCuts()) {
-                return ItemResult::skippedFile(
-                    TaskSkip::of(self::UNCONFIRMED_CUT, times: $times)
-                        ->withDetail(FileReportDetail::text(sprintf('Turn on Allow Unconfirmed Cuts to cut it at %s, or set the cuts yourself with %s.', $share, self::CHOOSE_CUTS)))
-                        ->withAdjustment($timeline + ['label' => self::CHOOSE_CUTS]),
-                    $filePath,
-                );
+                // The notes about the search, such as one that a search failed, follow the way to
+                // cut the file, because they say why nothing was found.
+                $skip = TaskSkip::of(self::UNCONFIRMED_CUT, times: $times)
+                    ->withDetail(FileReportDetail::text(sprintf('Turn on Allow Unconfirmed Cuts to cut it at %s, or set the cuts yourself with %s.', $share, self::CHOOSE_CUTS)));
+                foreach ($plan->notes as $note) {
+                    $skip = $skip->withDetail(FileReportDetail::text($note));
+                }
+
+                return ItemResult::skippedFile($skip->withAdjustment($timeline + ['label' => self::CHOOSE_CUTS]), $filePath);
             }
             $unconfirmedNote = sprintf(
                 'No black screen or chapter mark near %s, so the %s at %s.',
@@ -869,6 +878,8 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             windows: $hints['windows'] ?? [],
             blacks: $hints['blacks'] ?? [],
             chapters: $hints['chapters'] ?? [],
+            faint: $hints['faint'] ?? [],
+            scenes: $hints['scenes'] ?? [],
         );
     }
 

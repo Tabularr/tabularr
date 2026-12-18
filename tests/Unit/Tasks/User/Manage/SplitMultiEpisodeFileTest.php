@@ -120,7 +120,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
      * @param Result<MediaInfoRecord> $mediainfo
      * @param array<string, mixed> $options
      */
-    private function task(Result $mediainfo, bool $allowUnconfirmedCuts, bool $dryRun, ?TrashPathProvider $trashPaths = null, ?\App\MediaProcessing\Splitting\SplitEpisodeResolver $resolver = null, ?CommandRunner $ffmpeg = null, array $options = []): SplitMultiEpisodeFile
+    private function task(Result $mediainfo, bool $allowUnconfirmedCuts, bool $dryRun, ?TrashPathProvider $trashPaths = null, ?\App\MediaProcessing\Splitting\SplitEpisodeResolver $resolver = null, ?CommandRunner $ffmpeg = null, array $options = [], ?\App\MediaProcessing\Splitting\FaintCutDetector $faint = null): SplitMultiEpisodeFile
     {
         $config = self::createStub(Config::class);
         $masterOptions = self::createStub(RunOptions::class);
@@ -158,7 +158,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             $resultHandler,
             $mediainfoService,
             $splitter,
-            \Tests\Support\SplitCutFinders::with($detector),
+            \Tests\Support\SplitCutFinderFactory::with($detector, faint: $faint),
             $resolver ?? $this->resolverParsingFromTheFilename(),
             new SplitSegmentNamer(),
             $trashPaths ?? $this->trashPaths(),
@@ -237,6 +237,27 @@ final class SplitMultiEpisodeFileTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertTrue($result->isInvalidMetadataFailure(), 'no positive duration cannot be split');
+    }
+
+    /**
+     * A file left whole because nothing confirms a cut says too what the search could not use,
+     * here the search for nearly black screens, which failed.
+     */
+    public function testAFileLeftWholeSaysWhatTheSearchCouldNotUse(): void
+    {
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturn(Result::commandFailure('No such filter: scdet'));
+        $faint = new \App\MediaProcessing\Splitting\FaintCutDetector($runner, self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), ToolPaths::offPath());
+
+        $outcome = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: false, dryRun: true, faint: $faint)
+            ->processItem(new TaskRunFile(self::TWO_EP))->getValue();
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertNotNull($outcome->report);
+        self::assertSame(
+            ['Turn on Allow Unconfirmed Cuts to cut it at the exact half, or set the cuts yourself with Choose Where to Cut.', 'The search for nearly black screens and scene changes during a silence failed, so the cuts were looked for without it.'],
+            array_map(static fn($detail) => $detail->text, $outcome->report->details),
+        );
     }
 
     /**

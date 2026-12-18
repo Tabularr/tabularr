@@ -586,7 +586,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     {
         $this->plans = new \App\Tasks\Plans\TaskPlanRegistry();
         $plan = \App\Tasks\Plans\SplitCutsPlan::fromArray(['version' => 1, 'entries' => [
-            ['media_file_id' => 7, 'path' => $this->source, 'cuts_ms' => [1325400], 'episodes' => [1, 2], 'hints' => ['chapters' => [900.0]]],
+            ['media_file_id' => 7, 'path' => $this->source, 'cuts_ms' => [1325400], 'episodes' => [1, 2], 'hints' => ['chapters' => [900.0], 'faint' => [[950.0, 950.1]], 'scenes' => [960.5]]],
         ]])->getValue();
         $this->plans->initialize($plan, [$this->source => $plan->entries()[0]]);
 
@@ -596,6 +596,8 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertSame(1325.4, $outcome->stagedFiles[1]->startSeconds, 'FFmpeg is asked for the cut to the thousandth');
         self::assertSame([1325.4], $outcome->report?->adjustment['cuts'] ?? null);
         self::assertSame([900.0], $outcome->report->adjustment['chapters'] ?? null, 'the earlier candidates stay');
+        self::assertSame([[950.0, 950.1]], $outcome->report->adjustment['faint'] ?? null, 'the earlier nearly black screens stay');
+        self::assertSame([960.5], $outcome->report->adjustment['scenes'] ?? null, 'the earlier scene changes stay');
         self::assertContains('The file is cut where you set the cuts, at 22:05.4.', array_column(array_map(static fn($detail): array => ['text' => $detail->text], $outcome->report->details), 'text'));
     }
 
@@ -895,7 +897,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
             $resultHandler,
             $mediainfo,
             $splitter,
-            \Tests\Support\SplitCutFinders::with(new BlackScreenDetector($ffmpeg, $resultHandler, $logger, ToolPaths::offPath()), \Tests\Support\FfprobeChaptersFactory::at(...$chapters)),
+            \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector($ffmpeg, $resultHandler, $logger, ToolPaths::offPath()), \Tests\Support\FfprobeChaptersFactory::at(...$chapters)),
             $this->resolverParsingFromTheFilename(),
             new SplitSegmentNamer(),
             $trashPaths ?? \Tests\Support\TrashPathProviderFactory::create($config, new \App\Core\Process\RuntimeProcessContext(), self::createStub(TitlePathResolver::class), new \App\Core\Utils\UniquePathBuilder(), new \App\Core\Utils\DirectoryMaker(), \Tests\Support\Files\FixedDirectoryWriteAccess::allWritable()),

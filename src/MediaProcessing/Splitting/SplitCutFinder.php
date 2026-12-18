@@ -15,9 +15,13 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
  *
  * Each cut is expected at its share of the runtime, moved later by the expected opening, and
  * searched for in a window either side of that. The black screen whose middle is nearest the
- * expected cut is taken. Where the window holds none, the chapter mark nearest it is, and where
- * it holds neither, the cut falls at the exact share of the runtime, which nothing confirms.
- * blackdetect runs over each window alone, which is faster on a long file.
+ * expected cut is taken. Where the window holds none, the chapter mark nearest it is. Where it
+ * holds neither, a second FFmpeg run over the window looks for a nearly black screen and then for
+ * a scene change during a silence, and the one nearest the expected cut is taken and is unsure.
+ * Where that finds nothing too, the cut falls at the exact share of the runtime, which nothing
+ * confirms. The second run is skipped when the episodes' stored runtimes say the file holds fewer
+ * episodes than its name gives, because there a weak sign is most often a scene inside one
+ * episode. Each run reads one window alone, which is faster on a long file.
  *
  * Picking the black interval whose middle is nearest each expected break is ported from
  * ffmpeg-black-split, https://github.com/slhck/ffmpeg-black-split, MIT licensed,
@@ -33,6 +37,7 @@ final class SplitCutFinder
 
     public function __construct(
         private readonly BlackScreenDetector $blackScreenDetector,
+        private readonly FaintCutDetector $faintCutDetector,
         private readonly FfprobeClient $ffprobe,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
@@ -41,9 +46,10 @@ final class SplitCutFinder
     /**
      * The cuts of the file, with what doubts each one and what the Adjust Cuts dialog draws.
      *
-     * A chapter mark and a candidate far from its target are doubts, which the file's row names
-     * while the parts follow Finished Output. A cut at the exact share of the runtime is
-     * unconfirmed, and Allow Unconfirmed Cuts decides whether it is made.
+     * A chapter mark, a nearly black screen, a scene change during a silence, and a candidate far
+     * from its target are doubts, which the file's row names while the parts follow Finished
+     * Output. A cut at the exact share of the runtime is unconfirmed, and Allow Unconfirmed Cuts
+     * decides whether it is made.
      */
     public function find(string $filePath, float $durationSeconds, int $episodeCount, SplitCutSearch $search, SplitOptions $options): SplitCutPlan
     {
@@ -78,6 +84,11 @@ final class SplitCutFinder
         $windows = [];
         $blacks = [];
         $unsure = [];
+        $faint = [];
+        $scenes = [];
+        $notes = [];
+        $runtimesBeyond = $search->runtimesBeyond($durationSeconds, $episodeCount);
+        $faintFailed = false;
 
         foreach ($expectedCuts as $index => $target) {
             $rangeStart = max(0.0, $target - $window);
@@ -142,6 +153,37 @@ final class SplitCutFinder
                 continue;
             }
 
+            // Neither was found, so the weaker signs are read, unless the runtimes say the file
+            // holds fewer episodes or an earlier window's read failed, as it does for each window
+            // of a file when FFmpeg lacks a filter.
+            if ($runtimesBeyond === null && !$faintFailed) {
+                $read = $this->faintCutDetector
+                    ->detect($filePath, $rangeStart, $rangeEnd, $search->downscaleFactor, $options->debug)
+                    ->log($this->resultHandler, __METHOD__);
+                if ($read->isFailure()) {
+                    $faintFailed = true;
+                } else {
+                    $found = $read->getValue();
+                    array_push($faint, ...$found->blacks);
+                    array_push($scenes, ...$found->sceneChanges);
+                    $faintBlack = self::nearestInside(array_map(static fn(array $black): float => ($black[0] + $black[1]) / 2.0, $found->blacks), $target, $rangeStart, $rangeEnd);
+                    $scene = $faintBlack === null ? self::nearestInside($found->sceneChanges, $target, $rangeStart, $rangeEnd) : null;
+                    $weak = $faintBlack ?? $scene;
+                    if ($weak !== null) {
+                        $kind = $faintBlack !== null ? 'a nearly black screen' : 'a scene change during a silence';
+                        $selected[] = $weak;
+                        $doubts[$index] = sprintf(
+                            'No black screen or chapter mark near %s, so the cut is at the %s at %s.',
+                            DurationFormatter::position($fractions[$index]),
+                            substr($kind, 2),
+                            DurationFormatter::position($weak),
+                        );
+                        $unsure[$index] = sprintf('the cut at %s is at %s', DurationFormatter::position($weak), $kind);
+                        continue;
+                    }
+                }
+            }
+
             // No black-screen candidate or chapter mark was found for this expected cut, so it
             // falls back to the exact share of the runtime, which nothing confirms. Whether the
             // cut is made there is Allow Unconfirmed Cuts' decision, which the caller reads.
@@ -154,6 +196,17 @@ final class SplitCutFinder
                 $target,
                 $fraction,
             ));
+        }
+
+        if ($faintFailed) {
+            $notes[] = 'The search for nearly black screens and scene changes during a silence failed, so the cuts were looked for without it.';
+        }
+        if ($runtimesBeyond !== null && $unconfirmed !== []) {
+            $notes[] = sprintf(
+                'The file runs %s, but the runtimes of its episodes add up to %s, so it may hold fewer episodes than its name gives.',
+                DurationFormatter::position($durationSeconds),
+                DurationFormatter::position($runtimesBeyond),
+            );
         }
 
         sort($selected);
@@ -170,6 +223,9 @@ final class SplitCutFinder
             $windows,
             $blacks,
             $chapterStarts,
+            $faint,
+            $scenes,
+            $notes,
         );
     }
 
