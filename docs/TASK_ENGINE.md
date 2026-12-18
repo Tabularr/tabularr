@@ -208,10 +208,12 @@ closing sentence under its name.
 
 A batch run whose task takes the files the search finds works a page of whole titles at a time and
 holds no list of the whole run, so its memory does not grow with its scope.
-`BatchProcessor::runsByPage()` decides it: the processor provides none of its own files, finds no
-sources that moved, and has no `beforeRun()`, and the run's batches hold one file, a title, or a
-season. Every other run, and every run in batches of a folder or of every file, holds its whole list
-as before.
+`BatchProcessor::runsByPage()` decides it: the processor finds no sources that moved and settles
+no library files of its own, and the run's batches hold one file, a title, or a season. Every other
+run, and every run in batches of a folder or of every file, holds its whole list as before. A task
+that settles its own library files, through `SettlesLibraryFilesInterface`, as List Library File
+History and Add Titles Back to Media Manager do, already holds every file it hands over with its
+library record, so a working table would hold them a second time, save no memory, and take longer.
 
 Such a run keeps its files in `RunList`, temporary tables on the worker's own connection, which
 SQLite writes to a file of its own under the system's temporary folder and frees with the
@@ -219,7 +221,9 @@ connection, however the worker ends. It works in three passes, with the same fil
 order, rows, counts, and requests to other apps as a run with the whole list, which
 `BatchRunResultsTest` compares case by case:
 
-- The search. `BatchFileDiscoverer::listInto()` walks the run's scope with the walk's own rules and
+- The search. A processor that provides its own files, through `ProvidesOwnFilesInterface`, gives
+  them as before, and the run lists them as given, in the processor's order, with no step taken over
+  them, as `discover()` hands them over. Any other run's `BatchFileDiscoverer::listInto()` walks the run's scope with the walk's own rules and
   spellings and hands each accepted file to the working table as it meets it, and a database read
   reads the library on a read-only connection of its own (`LibraryListingReader`) one row at a
   time. A named folder inside another named folder is walked once, as its own root. The table
@@ -233,6 +237,14 @@ order, rows, counts, and requests to other apps as a run with the whole list, wh
   file is listed, through `RunList::reorder()`, a title folder or the folder that holds files that
   are titles of their own, such as a library's own folder, so the run holds that folder's files at
   most.
+- The run's start. A task that looks at the whole run before its first file, through
+  `RunStartProcessorInterface`, is given the run's title folders by `beforeRunOfTitles()`,
+  `RunList` over its `temp.run_titles`, each with its first file and its
+  count, in the order of its first file, and reads one title's files at a time. A run with the whole
+  list calls `beforeRun()` with it, which `StartsRunFromTitles` hands to the same method grouped by
+  title folder. Rename Title Folders from Template and Rename Title Folders to Match Media Manager
+  keep each title's new path for the clash check, and Rename Files to Episode Order plans each
+  series with the files of every title folder that holds one of its files.
 - The listing. The run numbers its files in that order with each one's title folder, names the
   season or title row of each a page of whole titles at a time, and writes the Task Monitor's list
   a few thousand files at a time. A row's place is the place of its first file, and rows that
@@ -386,6 +398,15 @@ holds only the video, so it moves the video's subtitles and other sidecars witho
 Tabularr learns of them only after Sonarr or Radarr has renamed the video, when
 `SidecarFiles::renameWith()` moves them, so they cannot be in the claim the run took before the
 rename, and a run that works on one of those files at that moment can find it renamed.
+
+A sidecar is named as its video in the letter case the folder compares names in. `FolderCase` asks the
+folder: one of its names in the other letter case opens the same file on NTFS, a default APFS volume, and
+an ext4 or F2FS folder with the casefold attribute, and nothing or another file where case counts. So
+`zodiac alone (2007).nfo` follows `ZODIAC ALONE (2007).MKV` in every rename and move task, in Move to
+Trash and Delete Title, and in Restore File Version there, while two files whose names differ only in case
+stay two files on a disk that tells case apart. A sidecar whose rename changes only its letter case is
+renamed through a temporary name where the disk keeps the old spelling, as `FileTransfer::rename()` does
+for any file.
 
 A run can end after the video moved and before its sidecars followed, because its worker was
 ended or the computer stopped, and the sidecars then keep the video's old name, which no video

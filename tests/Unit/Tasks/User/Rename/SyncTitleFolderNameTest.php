@@ -36,6 +36,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ListedRunTitles;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Processors\ReportUnitTracker;
 use App\Tasks\Batch\Results\FileReport;
@@ -75,6 +76,8 @@ final class SyncTitleFolderNameTest extends TestCase
 {
     use CreatesTemporaryDirectories;
     use HoldsFolderClaims;
+    /** Whether the run starts the task with its title folders, as a run by pages does, or with its whole list. */
+    private bool $byTitles = false;
 
     /** @var TitlePathResolver&MockObject */
     private TitlePathResolver $titlePathResolver;
@@ -909,6 +912,13 @@ final class SyncTitleFolderNameTest extends TestCase
     }
 
     /** Two titles of one run that the cut would give one name both keep their own, and each names the other. */
+    /** A run started with its title folders, as a run by pages starts it, reads the same names as the whole list. */
+    public function testARunStartedWithItsTitleFoldersReadsTheSameNames(): void
+    {
+        $this->byTitles = true;
+        $this->testTwoTitlesThatWouldGetOneNameAreBothLeft();
+    }
+
     public function testTwoTitlesThatWouldGetOneNameAreBothLeft(): void
     {
         $this->titlePathResolver->method('getTitlePath')->willReturnCallback(static fn(string $path): string => dirname($path));
@@ -922,9 +932,15 @@ final class SyncTitleFolderNameTest extends TestCase
         $task = $this->processor(options: ['shorten_long_titles' => true, 'most_title_characters' => 19]);
 
         $lines = [];
-        $task->beforeRun(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files), static function (string $line) use (&$lines): void {
+        $paths = array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files);
+        $report = static function (string $line) use (&$lines): void {
             $lines[] = $line;
-        });
+        };
+        if ($this->byTitles) {
+            $task->beforeRunOfTitles(ListedRunTitles::of($paths, static fn(string $path): string => dirname($path)), $report);
+        } else {
+            $task->beforeRun($paths, $report);
+        }
         self::assertSame('Reading the suggested folder name of title 1 of 3…', $lines[0] ?? null);
         self::assertCount(3, $lines, 'a person sees the run move while Sonarr and Radarr are asked');
         $reports = [];
