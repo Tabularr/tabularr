@@ -341,7 +341,7 @@ class RecentChangesSync
         if ($read->scanTitles === []) {
             return true;
         }
-        $known = $read->cursor->queued ?? [];
+        $known = $this->alreadyQueued($read);
         $folders = [];
         foreach ($read->scanTitles as $folder) {
             $changes = $read->scanTitleChanges[$folder] ?? [];
@@ -352,10 +352,10 @@ class RecentChangesSync
         $again = count($read->scanTitles) - count($folders);
         if ($again > 0) {
             $this->logger->verbose(sprintf(
-                'The recent changes of %s name %s whose scan an earlier read queued for the same changes, so this read queues %s again.',
+                'The recent changes of %s name %s whose scan an earlier read queued for the same changes, so this read %s again.',
                 LogText::name($read->connection->name),
                 CountFormatter::withNoun($again, 'folder', 'folders'),
-                $again === 1 ? 'it not' : 'none of them',
+                $again === 1 ? 'does not queue it' : 'queues none of them',
             ), LogCategory::forClass(self::class));
         }
         if ($folders === []) {
@@ -377,6 +377,28 @@ class RecentChangesSync
     }
 
     /**
+     * The keys of the changes whose folders a read of the connection queued already, as the stored
+     * cursor holds them when this read is about to queue: those it records as queued, and those a
+     * read took in since this read began, because every read queues its folders before it takes
+     * its changes. The cursor as this read found it at its start is not enough, because a scan and
+     * a run can read the same server at once, and a run's read lasts up to ten minutes, so the
+     * other read may have queued and taken the same changes meanwhile. A stored cursor that cannot
+     * be read leaves the record as this read found it.
+     *
+     * @return array<string, int|null>
+     */
+    private function alreadyQueued(RecentChangeRead $read): array
+    {
+        $found = $this->cursors->find($read->connection->id)->log($this->resultHandler, __METHOD__);
+        $stored = $found->isSuccess() ? $found->getValue() : null;
+        if ($stored === null) {
+            return $read->cursor->queued ?? [];
+        }
+
+        return $stored->queued + $stored->taken + array_fill_keys($stored->seen, null);
+    }
+
+    /**
      * Adds the changes whose folders a read queued to the stored cursor's record of them, and
      * changes nothing else in it, so a read that keeps the cursor still holds them for the next
      * read. False means the database did not take the write.
@@ -395,10 +417,11 @@ class RecentChangesSync
     }
 
     /**
-     * Saves a read's cursor, and answers whether the database took it. The record of queued
-     * changes it saves is the stored one as it is now, which another read may have added to since
-     * this read began, less the changes this read takes in and those stamped before the overlap
-     * the next read asks from, because no later read lists them again.
+     * Saves a read's cursor, and answers whether the database took it. Every save of a cursor goes
+     * through here, a read's that failed included. The record of queued changes it saves is the
+     * stored one as it is now, which another read may have added to since this read began, less the
+     * changes this read takes in and those stamped before the overlap the next read asks from,
+     * because no later read lists them again.
      *
      * @param list<string> $takenKeys the keys of the changes the cursor takes in
      */
@@ -732,7 +755,7 @@ class RecentChangesSync
             }
             if ($timedOut > 0) {
                 // A failure of another kind ends the row of reads that ran out of time.
-                $this->cursors->save($connection->id, $cursor)->log($this->resultHandler, __METHOD__);
+                $this->saveTaking($connection, $cursor, []);
             }
 
             return ConnectionFailure::of($page);
@@ -856,7 +879,7 @@ class RecentChangesSync
     {
         $limit = DurationFormatter::words(SettingsRegistry::RECENT_CHANGES_CONNECTION_READ_LIMIT_SECONDS);
         if ($count < SettingsRegistry::RECENT_CHANGES_TIMED_OUT_READS_BEFORE_MOVE) {
-            $this->cursors->save($connection->id, $cursor->withTimedOutReads($count))->log($this->resultHandler, __METHOD__);
+            $this->saveTaking($connection, $cursor->withTimedOutReads($count), []);
 
             return sprintf(
                 'The recent changes of %s took longer than %s to arrive, so the next run asks for them again, and if they take as long again, Tabularr reads its changes from an hour before that run on and leaves the earlier ones to the next library scan.',
@@ -865,8 +888,7 @@ class RecentChangesSync
             );
         }
 
-        $this->cursors->save($connection->id, new ConnectionChangeCursor($now - SettingsRegistry::RECENT_CHANGES_FIRST_READ_LOOKBACK_SECONDS, [], $cursor->state, $cursor->taken, $cursor->queued))
-            ->log($this->resultHandler, __METHOD__);
+        $this->saveTaking($connection, new ConnectionChangeCursor($now - SettingsRegistry::RECENT_CHANGES_FIRST_READ_LOOKBACK_SECONDS, [], $cursor->state, $cursor->taken), []);
         $this->logger->notice(sprintf(
             'The recent changes of %s took longer than %s to arrive in %d runs in a row, so they are read from an hour ago on.',
             LogText::name($connection->name),
