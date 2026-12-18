@@ -86,7 +86,13 @@ scan found before its video the video's line once the video is there, through
 The schema step V357 gives each side file a line of its own: it rebuilds `media_items` with the
 column `video_item_id`, every ID and the table's high-water mark kept, makes every `title`, `entry`,
 and `dedicated` item a `media` line, runs `FileLineageSplit` again over every item with the side
-files apart, and makes a line that holds side files alone a `companion` line.
+files apart, and makes a line that holds side files alone a `companion` line. The version before
+kept a side file of a video that no episode held, as the subtitle of a video named by its air date,
+on its title's item, apart from its video's, so the step then gives each side file's line that names
+no video and links nothing the video of its title and folder whose name starts its own, the longest
+such name, and no video where two copies' names are as long. The batch of the split holds whole
+titles of about 4,000 items, so the step's memory stays the size of a batch on a library of any
+size.
 
 ### Film extras
 
@@ -382,6 +388,12 @@ drops or puts at another position. The step writes one for each link a file left
 it renamed to another episode, which the scan closed as renamed or moved and wrote again in the same
 second with the same size and edge hash, and the file's line continues on the item of its new
 episode. The video and the side files renamed with it leave one row for each link.
+
+Two files of the same bytes renamed in the same second, as the same subtitle beside two episodes
+renamed with both, give each closed row two rows of the same size and edge hash. Of those, the row
+whose line holds the same episodes as the closed row's line continues it, a side file's line counting
+its video's, and where none or more than one does, neither continues it, so a file's History never
+lists another episode's files by their checksum alone.
 
 The History dialog of a file lists the file's own versions first and numbers only those, then
 under "Other Files of Episode S01E02", "Other Files of This Movie", or "Other Files of This Extra"

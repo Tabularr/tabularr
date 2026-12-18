@@ -76,8 +76,12 @@ final class FileLineageSplit
      */
     private const int KEEPS_ITEM = 0;
 
-    /** The titles read at once, so memory stays the size of a batch on a library of any size. */
-    private const int TITLES_PER_BATCH = 2000;
+    /**
+     * The items read at once, so memory stays the size of a batch on a library of any size. A batch
+     * holds whole titles, because a file's versions can sit on two items of one title, so a title of
+     * more items than this is a batch of its own.
+     */
+    private const int ITEMS_PER_BATCH = 4000;
 
     /** @var array<string, int> */
     private array $counts = [];
@@ -115,13 +119,39 @@ final class FileLineageSplit
         if ($titles->isFailure()) {
             return $titles;
         }
-        foreach (array_chunk($titles->getValue(), self::TITLES_PER_BATCH, true) as $batch) {
-            $done = $this->splitBatch(array_merge(...array_values($batch)), $across->getValue(), $now);
+        foreach (self::batches($titles->getValue()) as $batch) {
+            $done = $this->splitBatch($batch, $across->getValue(), $now);
             if ($done->isFailure()) {
                 return $done;
             }
         }
         return Result::successWithArray($this->counts, 'Each file has its own line of versions.', LogLevel::Debug);
+    }
+
+    /**
+     * The items of the titles in batches of whole titles, each of about {@see self::ITEMS_PER_BATCH}
+     * items, because a batch of titles counted by title reads every row of a library whose titles
+     * hold many episodes with side files beside them at once.
+     *
+     * @param array<int, list<int>> $titles Item IDs by title ID.
+     * @return list<list<int>>
+     */
+    private static function batches(array $titles): array
+    {
+        $batches = [];
+        $batch = [];
+        foreach ($titles as $items) {
+            if ($batch !== [] && count($batch) + count($items) > self::ITEMS_PER_BATCH) {
+                $batches[] = $batch;
+                $batch = [];
+            }
+            array_push($batch, ...$items);
+        }
+        if ($batch !== []) {
+            $batches[] = $batch;
+        }
+
+        return $batches;
     }
 
     /**

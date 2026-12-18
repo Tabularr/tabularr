@@ -31,7 +31,9 @@ use App\Core\Utils\RowCast;
  * name, columns, and condition. {@see FileLineageSplit} then runs again on every item with side files
  * apart, which splits what the writers of the version before met since its own split, and gives each
  * side file on an item with a video a line of its own that names the video whose name starts its own,
- * or no video where none does, so nothing goes with one copy of an episode by a guess. A line that
+ * or no video where none does, so nothing goes with one copy of an episode by a guess. A side file
+ * the version before kept on its title's item, apart from its video's, is given the video in its
+ * folder whose name starts its own the same way. A line that
  * holds no video or audio file at all becomes a `companion` line. A check stays on the line of the
  * video it was made on, and a new subtitle names the line of the video its file goes with, as both
  * did when the side file rode that line. One transaction covers it, so a failure changes nothing,
@@ -210,7 +212,91 @@ final class V357SideFileLines implements MigrationStep
                 return Result::databaseFailure('Could not make a trigger again: ' . $db->lastErrorMsg())->withCategory($category);
             }
         }
+        $given = $this->giveLoneSideFilesTheirVideos($runner);
+        if ($given->isFailure()) {
+            return $given;
+        }
 
-        return Result::successWithArray([...$split->getValue(), 'lines_of_side_files_alone' => $companions->getValue(), 'lines' => $after]);
+        return Result::successWithArray([
+            ...$split->getValue(),
+            'lines_of_side_files_alone' => $companions->getValue(),
+            'lone_side_files_given_their_video' => $given->getValue(),
+            'lines' => $after,
+        ]);
+    }
+
+    /**
+     * Names the video of each side file's line that names none and links no episode, when a live
+     * video or audio file of the same title in the same folder has a name that, without its
+     * extension, starts the side file's name before a dot, the longest such name winning.
+     *
+     * The version before kept a side file of a video that no episode was known for, such as a
+     * subtitle of an episode named by its air date, on its title's item rather than on its video's,
+     * so the split, which reads one item at a time, met the two apart. A scan of this version gives
+     * such a side file its video when it finds it, and this gives the side files of a library the
+     * version before scanned the same. Two lines whose videos' names are as long leave the side file
+     * naming none, so nothing goes with one copy of an episode by a guess. The trigger the update
+     * fires gives the side file's line the video's links, part, and extra, and moves its new
+     * subtitles and their checks to the video's line.
+     *
+     * @return Result<int> The lines of side files given their video.
+     */
+    private function giveLoneSideFilesTheirVideos(SqliteStatementRunner $runner): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $pairs = $runner->fetchAll(
+            "SELECT /* bulk-read-allow: the side files no video or episode holds, each with the videos of its folder */
+                    s.id AS side_line, sf.filename AS side_name, v.id AS video_line, vf.filename AS video_name
+               FROM media_items s
+               JOIN media_files sf ON sf.media_item_id = s.id AND sf.deleted_at IS NULL
+               JOIN media_files vf ON vf.directory = sf.directory AND vf.deleted_at IS NULL AND vf.id <> sf.id
+                AND (vf.file_extension = '' OR lower(vf.file_extension) IN (" . self::MEDIA_EXTENSIONS . "))
+               JOIN media_items v ON v.id = vf.media_item_id AND v.media_title_id = s.media_title_id AND v.kind <> 'companion'
+              WHERE s.kind = 'companion' AND s.video_item_id IS NULL
+                AND NOT EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = s.id)",
+            [],
+            'V357SideFileLines lone side files',
+            $category,
+        );
+        if ($pairs->isFailure()) {
+            return $pairs;
+        }
+        /** @var array<int, array{length: int, videos: array<int, true>}> $best */
+        $best = [];
+        foreach ($pairs->getValue() as $row) {
+            $sideName = RowCast::string($row['side_name'] ?? null);
+            $videoName = RowCast::string($row['video_name'] ?? null);
+            $dot = strrpos($videoName, '.');
+            $stem = $dot === false ? $videoName : substr($videoName, 0, $dot);
+            if ($stem === '' || !str_starts_with($sideName, $stem . '.')) {
+                continue;
+            }
+            $side = RowCast::int($row['side_line'] ?? null);
+            $video = RowCast::int($row['video_line'] ?? null);
+            $length = strlen($stem);
+            if (!isset($best[$side]) || $length > $best[$side]['length']) {
+                $best[$side] = ['length' => $length, 'videos' => [$video => true]];
+            } elseif ($length === $best[$side]['length']) {
+                $best[$side]['videos'][$video] = true;
+            }
+        }
+        $given = 0;
+        foreach ($best as $side => $named) {
+            if (count($named['videos']) !== 1) {
+                continue;
+            }
+            $pointed = $runner->execute(
+                'UPDATE media_items SET video_item_id = :video WHERE id = :side AND video_item_id IS NULL',
+                [':video' => [array_key_first($named['videos']), SQLITE3_INTEGER], ':side' => [$side, SQLITE3_INTEGER]],
+                'V357SideFileLines lone side file',
+                $category,
+            );
+            if ($pointed->isFailure()) {
+                return $pointed;
+            }
+            $given += $pointed->getValue();
+        }
+
+        return Result::successWithInt($given);
     }
 }

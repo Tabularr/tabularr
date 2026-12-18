@@ -87,8 +87,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: tier-3 feeder, the default of an option both Add Stereo AAC Track and Add AC3 Track from DTS or TrueHD declare in #[Task(defaults)], held on their shared base so the two cannot differ.',
         'Tasks/AudioTracks/AbstractAddAudioTrackTask.php::DEFAULT_TRACK_TITLE'
             => 'STAY: tier-3 feeder, the default of an option both Add Stereo AAC Track and Add AC3 Track from DTS or TrueHD declare in #[Task(defaults)], held on their shared base so the two cannot differ.',
-        'Core/Database/Migration/FileLineageSplit.php::TITLES_PER_BATCH'
-            => 'STAY: the titles a schema step that runs once reads at a time, measured with a peak of 190 MB on a 2-core, 2 GB machine, with no run of its own for a person to tune it on.',
+        'Core/Database/Migration/FileLineageSplit.php::ITEMS_PER_BATCH'
+            => 'STAY: the items a schema step that runs once reads at a time, in whole titles, with no run of its own for a person to tune it on.',
         'Core/Database/Migration/Steps/V304ShortenTitleFloor.php::OLD_DEFAULT'
             => 'STAY: the default a saved run held before schema step 304, a fact about databases written before it that the step reads, not a value anyone tunes.',
         'Core/Database/Migration/Steps/V304ShortenTitleFloor.php::NEW_DEFAULT'

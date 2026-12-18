@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\BeforeSideFileLines;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -30,21 +31,7 @@ final class V357SideFileLinesTest extends TestCase
 
     private const string THEN = '2026-12-01 10:00:00';
 
-    private const string LATER = '2026-12-05 10:00:00';
 
-    /** `media_items` as the version before this step held it. */
-    private const string ITEMS_BEFORE = "CREATE TABLE media_items_before (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                media_title_id INTEGER NOT NULL,
-                part_number INTEGER NOT NULL DEFAULT 1 CHECK (part_number > 0),
-                kind TEXT NOT NULL DEFAULT 'title' CHECK (kind IN ('title', 'entry', 'dedicated', 'extra')),
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                extra_key TEXT CHECK ((kind = 'extra') = (extra_key IS NOT NULL)),
-                media_title_extra_id INTEGER REFERENCES media_title_extras(id),
-                FOREIGN KEY(media_title_id) REFERENCES media_titles(id),
-                UNIQUE (id, media_title_id)
-            )";
 
     private MainDatabase $main;
 
@@ -59,7 +46,7 @@ final class V357SideFileLinesTest extends TestCase
         $this->main = new MainDatabase(new SystemMonotonicClock(), $config, $logger);
         $this->db = $this->main->getDb();
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
-        $this->asBeforeTheStep();
+        BeforeSideFileLines::main($this->db);
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Show', '/tv/Show', 'series', '" . self::THEN . "', '" . self::THEN . "')");
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'Film (2001)', '/movies/Film (2001)', 'movie', '" . self::THEN . "', '" . self::THEN . "')");
         $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (5, 1, 1, '" . self::THEN . "', '" . self::THEN . "')");
@@ -202,31 +189,49 @@ final class V357SideFileLinesTest extends TestCase
     }
 
     /**
-     * The shape the step meets: `media_items` as the version before held it, without the column of
-     * the video's line, with the kinds of that version, and with its triggers and indexes.
+     * A subtitle the version before kept on its title's item, apart from the item of its video that no
+     * episode was known for yet, names that video after the step, and follows it onto the episode
+     * that Sonarr's placement gives the video later.
      */
-    private function asBeforeTheStep(): void
+    public function testASideFileOnTheTitlesItemNamesTheVideoInItsFolderWhoseNameStartsItsOwn(): void
     {
-        $this->exec('PRAGMA foreign_keys = OFF');
-        $kept = [];
-        foreach ($this->rows("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND (sql LIKE '%media_items%' OR name = 'media_new_subtitles_follow_file')") as [$name, $sql]) {
-            $this->exec('DROP TRIGGER "' . $name . '"');
-            if (!str_contains((string) $name, 'side_file') && $name !== 'media_new_subtitles_follow_file') {
-                $kept[] = (string) $sql;
-            }
-        }
-        $this->exec(self::ITEMS_BEFORE);
-        $this->exec('DROP TABLE media_items');
-        $this->exec('ALTER TABLE media_items_before RENAME TO media_items');
-        $this->exec('CREATE INDEX idx_media_items_lookup ON media_items(media_title_id, part_number)');
-        $this->exec(CurrentSchema::CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX);
-        $this->exec(CurrentSchema::MEDIA_ITEMS_TITLE_EXTRA_INDEX);
-        $this->exec(CurrentSchema::newSubtitlesFollowFileTrigger());
-        foreach ($kept as $sql) {
-            $this->exec($sql);
-        }
-        $this->exec('PRAGMA foreign_keys = ON');
+        $this->item(12, 1, 'title');
+        $this->item(13, 1, 'dedicated');
+        $this->file(120, 12, '/tv/Show/Season 2001/Show - 2001-05-02.en.srt', 'd1', 2);
+        $this->file(121, 12, '/tv/Show/poster.jpg', 'd2', 3);
+        $this->file(130, 13, '/tv/Show/Season 2001/Show - 2001-05-02.mkv', 'd3', 100);
+
+        self::assertTrue($this->apply());
+
+        $line = $this->itemOf(120);
+        self::assertSame([[$line, 'companion', 13]], $this->rows("SELECT id, kind, video_item_id FROM media_items WHERE id = {$line}"));
+        $poster = $this->itemOf(121);
+        self::assertSame([[null]], $this->rows("SELECT video_item_id FROM media_items WHERE id = {$poster}"), 'A poster names no video.');
+
+        $this->link(13, 50);
+
+        self::assertSame([[50, 1]], $this->rows("SELECT media_entry_id, position FROM media_entry_items WHERE media_item_id = {$line}"));
     }
+
+    /**
+     * A subtitle on its title's item beside two copies of one video whose names are as long, one an
+     * MKV and one an MP4 file, names neither, so it never goes with one copy by a guess.
+     */
+    public function testASideFileOnTheTitlesItemBesideTwoCopiesOfItsVideoNamesNeither(): void
+    {
+        $this->item(12, 1, 'title');
+        $this->item(13, 1, 'dedicated');
+        $this->item(14, 1, 'dedicated');
+        $this->file(120, 12, '/tv/Show/Season 2001/Show - 2001-05-03.en.srt', 'e1', 2);
+        $this->file(130, 13, '/tv/Show/Season 2001/Show - 2001-05-03.mkv', 'e2', 100);
+        $this->file(140, 14, '/tv/Show/Season 2001/Show - 2001-05-03.mp4', 'e3', 200);
+
+        self::assertTrue($this->apply());
+
+        $line = $this->itemOf(120);
+        self::assertSame([[$line, 'companion', null]], $this->rows("SELECT id, kind, video_item_id FROM media_items WHERE id = {$line}"));
+    }
+
 
     private function apply(): bool
     {
