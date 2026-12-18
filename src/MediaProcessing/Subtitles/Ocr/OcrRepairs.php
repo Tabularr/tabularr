@@ -12,13 +12,14 @@ use App\MediaProcessing\Subtitles\Fixing\EnglishOcrPatterns;
  * English text takes Fix Subtitles' four repairs of a capital I, which {@see EnglishOcrPatterns}
  * holds for both, and the repairs measured on 5,256 cues of real English Blu-ray subtitles on
  * 2026-12-17. Italian text takes the repair of Io, which Tesseract reads as lo, French text the
- * repair of a speaker's star read as x, and Greek text is
- * made monotonic, because Tesseract writes polytonic marks modern Greek does not use. Text of every
- * language takes the repairs of the music note, because Tesseract has no music note in any model
- * and reads one as another sign whatever the language. Each repair was kept only where it changed
- * no cue that was already right on the cues it was tuned on, and the repairs added on 2026-12-18
- * also changed none of 200,000 written sentences of each of twenty languages, whole or wrapped
- * into two lines.
+ * repair of a speaker's star read as x, and Greek text is made monotonic, because Tesseract writes
+ * polytonic marks modern Greek does not use. Text of every language takes the repairs of the music
+ * note, because Tesseract has no music note in any model and reads one as another sign whatever the
+ * language. Each repair was kept only where it changed no cue that was already right on the cues
+ * it was tuned on. The repairs of the music note, of French, of a DVB dash, and of Ian also change
+ * no line of 400,000 typed subtitle lines of each of the twelve languages Tabularr installs a model
+ * for, whole or wrapped into two lines, apart from the Ian of English names that an earlier reading
+ * of a picture wrote as lan.
  */
 final class OcrRepairs
 {
