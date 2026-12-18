@@ -118,6 +118,9 @@ final class ScanState
     /** @var array<string, array<string, int>> Title folders files left => the title folders they went to => the files that went. */
     private array $moveDestinations = [];
 
+    /** @var array<int, true> The rows of the files this scan found moved in from another title folder, by their new id. */
+    private array $movedInFileIds = [];
+
     /**
      * The indexed files this scan matched while their storage listed nothing, by id, each with
      * the title folder of the new file that matched it.
@@ -716,14 +719,30 @@ final class ScanState
     /**
      * Records a folder a file left and where it went, without widening the changed-title ledger.
      * `$fileCategory` is the file's category as {@see noteChangedTitlePath()} takes it, and null
-     * counts the file as media.
+     * counts the file as media. `$newMediaFileId` is the row the file has in its new place, which
+     * {@see arrivedFileIds()} counts as arrived there.
      */
-    public function noteTitleMove(string $sourceTitlePath, string $titlePath, ?string $fileCategory = null): void
+    public function noteTitleMove(string $sourceTitlePath, string $titlePath, ?string $fileCategory = null, int $newMediaFileId = 0): void
     {
         if ($sourceTitlePath !== '') {
             $this->moveDestinations[$sourceTitlePath][$titlePath] = ($this->moveDestinations[$sourceTitlePath][$titlePath] ?? 0) + 1;
             $this->mediaLeft[$sourceTitlePath] = ($this->mediaLeft[$sourceTitlePath] ?? false) || !self::isSidecarCategory($fileCategory);
+            if ($newMediaFileId > 0) {
+                $this->movedInFileIds[$newMediaFileId] = true;
+            }
         }
+    }
+
+    /**
+     * The rows of the files that arrived in their folders during this scan: the files it added and
+     * the files it found moved in from another title folder. A row a scan renamed within its own
+     * title folder, or found again where it was, is not among them, because its folder held it before.
+     *
+     * @return array<int, true>
+     */
+    public function arrivedFileIds(): array
+    {
+        return $this->movedInFileIds + array_map(static fn(): true => true, array_filter($this->changedFileIds));
     }
 
     /**
@@ -978,6 +997,7 @@ final class ScanState
                 $this->moveDestinations[$source][$destination] = ($this->moveDestinations[$source][$destination] ?? 0) + $count;
             }
         }
+        $this->movedInFileIds += $delta->movedInFileIds;
         foreach ($delta->mediaLeft as $source => $isMedia) {
             $this->mediaLeft[$source] = ($this->mediaLeft[$source] ?? false) || $isMedia;
         }

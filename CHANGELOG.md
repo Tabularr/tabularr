@@ -951,6 +951,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — A library scan reaches a series that another program moved episodes into through
+  its own folder.** When a library scan finds files that another program moved into a title folder
+  that already held files, Jellyfin and Emby get a library scan of that title folder, as after a
+  task's own move, instead of a library scan of the whole library. A task that changes a file in
+  its own folder, such as Convert Dolby Vision Profile 7 to 8.1, sends Jellyfin and Emby that title
+  folder even when Tabularr has not yet read that the server holds the title, and Jellyfin still
+  reads a movie's folder through its whole library.
+- **Tasks — A split part that starts far from its cut says so.** When no keyframe lies within 15
+  seconds of a cut, the row of Split Multi-Episode Files says how far after the cut the part
+  starts and why, such as "Part 2 starts 24 seconds after its cut, on the first keyframe after it,
+  because no keyframe lies within 15 seconds of the cut."
 - **Tasks — The pictures that Tesseract reads have room in the temp folder, and Stop deletes them.**
   Convert Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks
   check the temp folder's free space for the pictures of the cues before Tesseract reads them, and
