@@ -1033,9 +1033,10 @@ All notable changes to this project are documented here. The format follows
   batch mode is `all`, which `--batch-mode all` on the command line or an API call sets, still
   holds every file at once, because it works them as one batch.
 - **Tasks — The tasks that make their own list of files work a few thousand files at a time.**
-  List Library File History, Add Titles Back to Media Manager, Rename Files,
-  Upload Files, Upload Subtitles, and Remove Empty Title Folders now keep the run's list in a
-  temporary file once the task made it, with the same files in the same order.
+  Rename Files, Upload Files, Upload Subtitles, and Remove Empty Title Folders now keep the run's
+  list in a temporary file once the task made it, with the same files in the same order. List
+  Library File History and Add Titles Back to Media Manager keep their whole list as before,
+  because each holds every file with its library record itself.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could
