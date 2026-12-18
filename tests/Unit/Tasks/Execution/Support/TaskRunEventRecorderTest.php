@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Execution\Support;
 use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Models\LogLevel;
+use App\Library\Paths\TitlePathResolver;
 use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -20,6 +21,8 @@ use PHPUnit\Framework\TestCase;
 /** Task events retain user actions and suppress idle background runs. */
 final class TaskRunEventRecorderTest extends TestCase
 {
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
+
     #[DataProvider('starts')]
     public function testStartEvents(string $trigger, int $count, bool $systemTask, ?string $expected): void
     {
@@ -33,7 +36,9 @@ final class TaskRunEventRecorderTest extends TestCase
         $definition->method('getLabel')->willReturn('Inspect files');
         $definition->method('isSystemTask')->willReturn($systemTask);
 
-        new TaskRunEventRecorder($events, self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class))->started(7, $trigger, $definition, $count);
+        // Paths that are not on disk, which keep the word the task's kind gives its targets.
+        $paths = array_map(static fn(int $n): string => '/gone/target-' . $n, $count === 0 ? [] : range(1, $count));
+        new TaskRunEventRecorder($events, self::createStub(TaskEndNotifier::class), self::createStub(TitlePathResolver::class))->started(7, $trigger, $definition, $paths);
     }
 
     /** @return iterable<string, array{string, int, bool, ?string}> */
@@ -53,6 +58,45 @@ final class TaskRunEventRecorderTest extends TestCase
         yield 'media manager' => ['sonarr', 1, false, null];
     }
 
+    /**
+     * A target on disk is named as it is, a file, a folder, a title folder, or a library, whatever
+     * kind of task runs on it, so a run over the Movies library no longer says it ran on 1 file.
+     *
+     * @param list<string> $targets the targets below the test's library, where "Movies" is a library root and "Movies/Film (2001)" a title folder
+     */
+    #[DataProvider('targetsOnDisk')]
+    public function testATargetOnDiskIsNamedAsItIs(array $targets, bool $systemTask, string $expected): void
+    {
+        $root = $this->createTemporaryDirectory('started-targets');
+        mkdir($root . '/Movies/Film (2001)/Extras', 0o777, true);
+        mkdir($root . '/Series', 0o777, true);
+        touch($root . '/Movies/Film (2001)/Film (2001).mkv');
+        touch($root . '/Movies/Film (2001)/Film (2001).en.srt');
+        $titlePaths = self::createStub(TitlePathResolver::class);
+        $titlePaths->method('isLibraryRoot')->willReturnCallback(static fn(string $path): bool => in_array(basename($path), ['Movies', 'Series'], true));
+        $titlePaths->method('isTitlePath')->willReturnCallback(static fn(string $path): bool => basename($path) === 'Film (2001)');
+        $events = $this->createMock(EventRecorder::class);
+        $events->expects($this->once())->method('record')->with(EventType::TaskStarted, $expected, 7);
+        $definition = self::createStub(TaskDefinition::class);
+        $definition->method('getLabel')->willReturn('Find Low Bitrate for Resolution');
+        $definition->method('isSystemTask')->willReturn($systemTask);
+
+        new TaskRunEventRecorder($events, self::createStub(TaskEndNotifier::class), $titlePaths)
+            ->started(7, 'manual', $definition, array_map(static fn(string $target): string => $root . '/' . $target, $targets));
+    }
+
+    /** @return iterable<string, array{list<string>, bool, string}> */
+    public static function targetsOnDisk(): iterable
+    {
+        yield 'a library' => [['Movies'], false, "Started 'Find Low Bitrate for Resolution' on 1 library."];
+        yield 'two libraries of a system task' => [['Movies', 'Series'], true, "Started 'Find Low Bitrate for Resolution' on 2 libraries."];
+        yield 'a title folder' => [['Movies/Film (2001)'], false, "Started 'Find Low Bitrate for Resolution' on 1 title folder."];
+        yield 'a folder' => [['Movies/Film (2001)/Extras'], false, "Started 'Find Low Bitrate for Resolution' on 1 folder."];
+        yield 'two files' => [['Movies/Film (2001)/Film (2001).mkv', 'Movies/Film (2001)/Film (2001).en.srt'], true, "Started 'Find Low Bitrate for Resolution' on 2 files."];
+        yield 'a library and two files' => [['Movies', 'Movies/Film (2001)/Film (2001).mkv', 'Movies/Film (2001)/Film (2001).en.srt'], false, "Started 'Find Low Bitrate for Resolution' on 1 library and 2 files."];
+        yield 'every kind' => [['Series', 'Movies/Film (2001)', 'Movies/Film (2001)/Extras', 'Movies/Film (2001)/Film (2001).mkv'], false, "Started 'Find Low Bitrate for Resolution' on 1 library, 1 title folder, 1 folder, and 1 file."];
+    }
+
     #[DataProvider('finishes')]
     public function testFinishEvents(string $trigger, string $status, string $message, ?TaskOutcome $outcome, LogLevel $level, ?EventType $type, ?string $sentence): void
     {
@@ -65,7 +109,7 @@ final class TaskRunEventRecorderTest extends TestCase
         $definition = self::createStub(TaskDefinition::class);
         $definition->method('getLabel')->willReturn('Inspect files');
 
-        new TaskRunEventRecorder($events, self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class))->finished(7, $trigger, $definition, $status, $message, $outcome, $level);
+        new TaskRunEventRecorder($events, self::createStub(TaskEndNotifier::class), self::createStub(TitlePathResolver::class))->finished(7, $trigger, $definition, $status, $message, $outcome, $level);
     }
 
     /** @return iterable<string, array{string, string, string, ?TaskOutcome, LogLevel, ?EventType, ?string}> */
@@ -143,6 +187,6 @@ final class TaskRunEventRecorderTest extends TestCase
         $definition->method('isSystemTask')->willReturn(true);
         $outcome = new SystemTaskOutcome('', count: SystemTaskCount::all(7, 'data folder', 'data folders', 'measured'));
 
-        new TaskRunEventRecorder(self::createStub(EventRecorder::class), $notifier)->finished(7, 'schedule', $definition, 'completed', $outcome->terminalMessage(), $outcome);
+        new TaskRunEventRecorder(self::createStub(EventRecorder::class), $notifier, self::createStub(TitlePathResolver::class))->finished(7, 'schedule', $definition, 'completed', $outcome->terminalMessage(), $outcome);
     }
 }

@@ -41,7 +41,9 @@ use App\Library\Rename\TemplateContext;
  * An explicit plan with `undo_of` set renames a job's files back, one entry per recorded
  * move. Its entries name the paths the rename gave the files, and a file found anywhere
  * else is skipped. An undo entry's `sidecars` list names the sidecars that go back with it, and
- * its `new_folder` the folder the file goes back to. An undo with `renumbers` set gives files
+ * its `new_folder` the folder the file goes back to. An undo's `made_folders` names the folders the
+ * undone run made, and the undo removes a folder a file leaves empty only when it is one of them, or
+ * any such folder when the plan names none. An undo with `renumbers` set gives files
  * other episode numbers, and `put_watch_history_back` has their watch history follow them.
  *
  * With `rename_sidecars` set, the worker renames each video's sidecars with it, except the
@@ -72,6 +74,8 @@ final readonly class RenamePlan implements PlanInterface
         public bool         $putWatchHistoryBack = false,
         /** @var array<string, array{template: string, label: string}> The template of each Naming Format that names a file, by its value. */
         public array        $namingFormats = [],
+        /** @var list<string>|null The folders the undone run made, which alone the undo removes when it leaves them empty, or null when the run did not say, whose undo removes any folder it leaves empty. */
+        public ?array       $madeFolders = null,
     ) {}
 
     /**
@@ -240,6 +244,9 @@ final readonly class RenamePlan implements PlanInterface
                 $undoes && Cast::toBool($raw['renumbers'] ?? false),
                 $undoes && Cast::toBool($raw['put_watch_history_back'] ?? false),
                 $namingFormats,
+                $undoes && is_array($raw['made_folders'] ?? null)
+                    ? array_values(array_filter(array_map(static fn(mixed $folder): string => Cast::toString($folder), $raw['made_folders']), static fn(string $folder): bool => $folder !== ''))
+                    : null,
             ),
             'Plan validated.',
             LogLevel::Debug,

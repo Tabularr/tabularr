@@ -13,7 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v351 to v352: the `libraries`, `library_paths`, and `connections` tables keep every setting of a
+ * v352 to v353: the `libraries`, `library_paths`, and `connections` tables keep every setting of a
  * library, a library path, and a connection, because the database is now their one store and
  * config.json keeps only the machine's wiring.
  *
@@ -26,7 +26,7 @@ use App\Core\Models\Result;
  * It also deletes the app settings in which the sync of config.json into the tables kept its state,
  * because nothing reads them once the database is the one store.
  */
-final class V352LibrariesAndConnectionsKeepTheirSettings implements MigrationStep
+final class V353LibrariesAndConnectionsKeepTheirSettings implements MigrationStep
 {
     public const array TABLES = ['libraries', 'library_paths', 'connections'];
 
@@ -52,7 +52,7 @@ final class V352LibrariesAndConnectionsKeepTheirSettings implements MigrationSte
 
     public function targetVersion(): int
     {
-        return 352;
+        return 353;
     }
 
     public function describe(): string

@@ -50,7 +50,7 @@ another. DATA_DIRECTORY.md covers the layout and the network filesystems the app
 | `SqliteConnection`, `SqliteStatement`, `SqliteResultSet` | The subset of the `SQLite3` API the app calls, on `Pdo\Sqlite` |
 | `MainDatabase` | Owns the shared main connection and reopens it in place |
 | `MainDatabasePermit` | Says whether this process may open the main database, and whether it may create the file, as [DATABASE_RESTORE.md](DATABASE_RESTORE.md#who-may-create-the-database) describes |
-| `SqliteStatementRunner` | Prepares, binds, runs, and fetches, and returns a `Result` whose debug line ends with how long the statement took, such as `loaded in 0.4 ms.` A statement that took `SettingsRegistry::SQLITE_SLOW_STATEMENT_MS` or longer also gets a debug line of the runner's own, which starts with `Slow statement:`, because a caller may leave the `Result` unlogged |
+| `SqliteStatementRunner` | Prepares, binds, runs, and fetches, and returns a `Result` whose debug line ends with how long the statement took, such as `loaded in 0.4 ms.` A statement that took `SettingsRegistry::SQLITE_SLOW_STATEMENT_MS` or longer also gets a debug line of the runner's own, which starts with `Slow statement:`, because a caller may leave the `Result` unlogged. It keeps up to `SettingsRegistry::SQLITE_STATEMENT_CACHE_MAX` prepared statements by their text, but not one that binds more than `SQLITE_STATEMENT_CACHE_MAX_BINDINGS` values, such as a write of a few hundred rows, because a kept statement holds its last values until it runs again and such statements come in a text for each length of list |
 | `SqliteBusyRetry`, `SqliteRetryPolicy` | Retry a busy or locked statement with backoff, and tell an answer that reports damage, which no retry mends, from one that reports a busy database. Error 15, the locking protocol error a reader in WAL mode gets when it cannot take a read lock, counts as locked, so it is tried again and words as busy if it still fails |
 | `SqliteTransactionRunner` | Runs a multi-statement write in one transaction |
 | `StaleReadSnapshot` | Tells a connection pinned to an old read snapshot from a contended database |
@@ -564,6 +564,14 @@ columns step 346 added, marks each Matroska file whose bitrate waits for the pro
 statistics tags, and watches the stamp and the mark in the journal of changed files, because a Folder
 view's count leaves out a file that waits. On a large library it took about a quarter of the time
 steps 341, 342, 344, and 346 took.
+
+`V352TrackAndStarterCopiesFollowTheirTemplate` adds `template_json` to `task_presets` and
+`tag_definitions` and gives each Edit Tracks preset and Auto Tagging rule that is still at a form one
+of the track templates or starter rules had the same record the copies of step 349 hold, so the copy
+follows its template from then on. A copy a person changed in any way, its name, Skip Processed Files,
+or a time limit included, stays the person's own. The step drops the two settings through which
+earlier versions upgraded their copies, and PRESET_TEMPLATES.md "Copies of track templates and starter
+rules" covers the rest.
 
 ### Change journal
 

@@ -19,6 +19,7 @@ use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -79,10 +80,11 @@ use App\Tasks\User\Manage\MovedAlong;
         LongNamesTaskOption::FIELD,
     ],
     mutatesFiles : true,
+    offersUndo   : true,
     hiddenSharedOptions: ['update_version_tag'],
     leavesDiscTreesWhole: true,
 )]
-class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSidecarsInterface
+class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSidecarsInterface, RecordsMovesForUndoInterface
 {
     #[SkipReason(when: 'The name holds no character the options replace or remove.')]
     private const string NOTHING_TO_REPLACE = 'The name has no character to replace';

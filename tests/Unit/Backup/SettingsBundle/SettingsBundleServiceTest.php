@@ -401,24 +401,24 @@ final class SettingsBundleServiceTest extends TestCase
     }
 
     /**
-     * How far an installation upgraded its copies of the starter Auto Tagging rules stays with
-     * it. Imported from an installation that upgraded less, the next start would upgrade again
-     * and put a copy that a person set back to an earlier form by hand on the present form.
+     * Whether an installation still owes its starter presets stays with it. Imported from another
+     * installation, a new one would never save its starter presets, or one that saved them would
+     * save them again beside the person's own.
      */
-    public function testTheStarterRuleCopiesVersionNeitherLeavesNorLands(): void
+    public function testTheStarterPresetsMarkerNeitherLeavesNorLands(): void
     {
-        $this->ok($this->appSettingsRepository->upsertRaw('title_tags.starter_copies_version', '3'));
+        $this->ok($this->appSettingsRepository->upsertRaw('media_table.starter_presets_pending', '1'));
         $this->ok($this->appSettingsRepository->upsertRaw('ui.bulk_rename_confirm_threshold', '50'));
 
         $keys = array_column($this->rows($this->export([SettingsBundleService::GROUP_SETTINGS]), 'settings'), 'key');
         self::assertSame(['ui.bulk_rename_confirm_threshold'], $keys);
 
         $summary = $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'settings' => [
-            ['key' => 'title_tags.starter_copies_version', 'value' => '1', 'value_type' => 'int', 'category' => 'ui'],
+            ['key' => 'media_table.starter_presets_pending', 'value' => '0', 'value_type' => 'bool', 'category' => 'ui'],
             ['key' => 'ui.bulk_rename_confirm_threshold', 'value' => '25', 'value_type' => 'int', 'category' => 'media'],
         ]]);
 
-        self::assertSame('3', $this->settingValue('title_tags.starter_copies_version'));
+        self::assertSame('1', $this->settingValue('media_table.starter_presets_pending'));
         self::assertSame(1, $summary['settings']);
         self::assertContains('1 run state marker was skipped, because each installation keeps its own.', $summary['skipped']);
     }

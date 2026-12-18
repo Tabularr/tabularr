@@ -108,11 +108,50 @@ class OwedTrashRecordSettler
             );
         }
 
+        return $this->recordMoved($record, $taskKey, $sourceGone, $library !== null);
+    }
+
+    /**
+     * Records a move the running process made and finished, such as a video's NFO file that went
+     * to the trash with the video, as {@see settle()} records the move of a run that ended, so the
+     * run that moved the file records it rather than leave it to Record Trash Moves. The process
+     * is the one that moved the file, so no part-made copy of an ended process is looked for and
+     * nothing is put back.
+     *
+     * @param string $taskKey The task of the run that moved the file, for a copy's record.
+     * @return Result<OwedTrashSettlement>
+     */
+    public function settleMovedHere(OwedTrashRecord $record, string $taskKey): Result
+    {
+        $recorded = $this->records->isRecorded($record->trashPath);
+        if ($recorded->isFailure()) {
+            return $recorded;
+        }
+        if ($recorded->getValue() === 1) {
+            return $this->dropped($record, OwedTrashSettlement::AlreadyRecorded);
+        }
+        if (!is_file(WindowsLongPath::forPhp($record->trashPath))) {
+            return $this->dropped($record, OwedTrashSettlement::NothingMoved);
+        }
+        $library = $this->libraries->findLibraryOrWorkFolderPathForPath($record->sourcePath);
+
+        return $this->recordMoved($record, $taskKey, !self::holdsAnything($record->sourcePath), $library !== null);
+    }
+
+    /**
+     * Records a copy found in the trash: the file's own row when the library lists the file at the
+     * place it left, with a file that went with another recorded as trashed with that file, and a
+     * copy of the file otherwise.
+     *
+     * @return Result<OwedTrashSettlement>
+     */
+    private function recordMoved(OwedTrashRecord $record, string $taskKey, bool $sourceGone, bool $inLibrary): Result
+    {
         $live = $this->records->liveFileAt($record->sourcePath);
         if ($live->isFailure()) {
             return $live;
         }
-        if ($sourceGone && $library !== null && $live->getValue() > 0) {
+        if ($sourceGone && $inLibrary && $live->getValue() > 0) {
             if ($record->role === TrashCopyRole::TRASHED_WITH && $record->mediaFileId > 0 && $record->mediaFileId !== $live->getValue()) {
                 return $this->recordTrashedWith($live->getValue(), $record, $taskKey);
             }

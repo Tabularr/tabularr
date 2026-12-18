@@ -51,13 +51,13 @@ final class SplitEpisodeResolverTest extends TestCase
     {
         $this->db = new SqliteConnection(':memory:');
         $this->db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY, media_title_id INTEGER, number INTEGER, name TEXT, created_at TEXT, updated_at TEXT)');
-        $this->db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER, absolute_number INTEGER, name TEXT, created_at TEXT, updated_at TEXT)');
+        $this->db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER, absolute_number INTEGER, name TEXT, duration REAL, created_at TEXT, updated_at TEXT)');
 
         // Season 4 holding episodes 7 and 8, which is what the chain says about the file below
         // and is deliberately nothing its name says.
         $this->db->exec('INSERT INTO media_volumes (id, media_title_id, number) VALUES (500, 9, 4)');
         $this->db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, name) VALUES (700, 500, 9, 7, 'Who: The Return?')");
-        $this->db->exec('UPDATE media_entries SET absolute_number = 31 WHERE id = 700');
+        $this->db->exec('UPDATE media_entries SET absolute_number = 31, duration = 1320 WHERE id = 700');
         $this->db->exec('INSERT INTO media_entries (id, media_volume_id, media_title_id, number) VALUES (701, 500, 9, 8)');
 
         // A volume stating no season, for the file whose season nothing names.
@@ -93,6 +93,19 @@ final class SplitEpisodeResolverTest extends TestCase
         self::assertSame(['', 'Who: The Return?'], $linked->titles);
         self::assertSame([null, 31], $linked->absoluteNumbers);
         self::assertSame([], $unlinked->titles);
+    }
+
+    /**
+     * Each episode carries the runtime the library stores for it, in seconds, which the cut search
+     * adds up to tell a file that holds fewer episodes than its name gives, and an entry with none
+     * stored, or a stored zero, carries null.
+     */
+    public function testEachEpisodeCarriesItsStoredRuntime(): void
+    {
+        $this->db->exec('UPDATE media_entries SET duration = 0 WHERE id = 702');
+
+        self::assertSame([null, 1320.0], $this->resolver()->episodesFor($this->fileOnEntries(self::NAME_SAYING_S01E01_E02, [701, 700]))->getValue()->runtimes);
+        self::assertSame([null], $this->resolver()->episodesFor($this->fileOnEntries(self::NAME_SAYING_S01E01_E02, [702]))->getValue()->runtimes);
     }
 
     /**

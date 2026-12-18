@@ -41,6 +41,7 @@ use App\Tasks\Execution\History\JobReportUnitRepository;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\ClosingRunUpdate;
 use App\Tasks\Execution\Support\StoppedRunEvent;
 use App\Tasks\Execution\Support\TaskEndNotifier;
@@ -389,59 +390,48 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         $stmt->bindValue(':result_columns_json', $columnsJson, $columnsJson === null ? SQLITE3_NULL : SQLITE3_TEXT);
         $stmt->bindValue(':result_snapshot_json', $snapshotJson, SQLITE3_TEXT);
 
-        $rollbackOutcome = null;
         $existingRealRunId = 0;
-        /** @var Result<int>|false $result */
-        $result = $this->transactionRunner->runImmediate(
-            function () use ($stmt, $payload, $realRunOfJobId, &$rollbackOutcome, &$existingRealRunId): Result|false {
-                // A dry run is run for real once. The read sits inside the write transaction, so
-                // two presses that both found no real run before their launch still make one.
-                if ($realRunOfJobId > 0) {
-                    $existing = $this->sqliteStatementRunner->fetchOne(
-                        'SELECT id FROM jobs WHERE real_run_of_job_id = :dry_run ORDER BY id DESC',
-                        [':dry_run' => [$realRunOfJobId, SQLITE3_INTEGER]],
-                        'createJob real run of',
-                        LogCategory::forClass(self::class),
-                    );
-                    if ($existing->isFailure()) {
-                        $rollbackOutcome = $existing;
-                        return false;
-                    }
-                    $existingRow = $existing->getValue();
-                    if (is_array($existingRow)) {
-                        $existingRealRunId = RowCast::int($existingRow['id'] ?? null);
-                        return false;
-                    }
-                }
-                $writeResult = $this->sqliteStatementRunner->executeWrite($stmt, 'TaskJobLifecycleRepository createJob');
-                if ($writeResult === false) {
-                    return false;
-                }
-                $writeResult->finalize();
-
-                $jobId = (int) $this->db->lastInsertRowID();
-                $snapshotResult = $this->insertPresetSnapshots(
-                    $jobId,
-                    $this->normalizePresetSnapshots($payload['preset_snapshots'] ?? null),
+        $create = function () use ($stmt, $payload, $realRunOfJobId, &$existingRealRunId): Result {
+            // A dry run is run for real once. The read sits inside the write transaction, so
+            // two presses that both found no real run before their launch still make one.
+            if ($realRunOfJobId > 0) {
+                $existing = $this->sqliteStatementRunner->fetchOne(
+                    'SELECT id FROM jobs WHERE real_run_of_job_id = :dry_run ORDER BY id DESC',
+                    [':dry_run' => [$realRunOfJobId, SQLITE3_INTEGER]],
+                    'createJob real run of',
+                    LogCategory::forClass(self::class),
                 );
-                if ($snapshotResult->isFailure()) {
-                    $rollbackOutcome = $snapshotResult;
-                    return false;
+                if ($existing->isFailure()) {
+                    return $existing;
                 }
-                return Result::successWithInt($jobId, 'Job and preset snapshots created.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-            },
-            'createJob',
-        );
-        if ($result === false && $existingRealRunId > 0) {
-            return Result::noOp(self::alreadyRunForReal($existingRealRunId, $realRunOfJobId), LogLevel::Notice)
-                ->withCategory(LogCategory::forClass(self::class));
-        }
-        if ($result === false) {
-            return $rollbackOutcome ?? Result::databaseFailure(
-                $this->formatDatabaseError($this->db->lastErrorCode(), $this->db->lastErrorMsg(), 'create job'),
+                $existingRow = $existing->getValue();
+                if (is_array($existingRow)) {
+                    $existingRealRunId = RowCast::int($existingRow['id'] ?? null);
+
+                    return Result::noOp(self::alreadyRunForReal($existingRealRunId, $realRunOfJobId), LogLevel::Notice)
+                        ->withCategory(LogCategory::forClass(self::class));
+                }
+            }
+            $writeResult = $this->sqliteStatementRunner->executeWrite($stmt, 'TaskJobLifecycleRepository createJob');
+            if ($writeResult === false) {
+                return Result::databaseFailure(
+                    $this->formatDatabaseError($this->db->lastErrorCode(), $this->db->lastErrorMsg(), 'create job'),
+                )->withCategory(LogCategory::forClass(self::class));
+            }
+            $writeResult->finalize();
+
+            $jobId = (int) $this->db->lastInsertRowID();
+            $snapshotResult = $this->insertPresetSnapshots(
+                $jobId,
+                $this->normalizePresetSnapshots($payload['preset_snapshots'] ?? null),
             );
-        }
-        if ($result->isFailure()) {
+            if ($snapshotResult->isFailure()) {
+                return $snapshotResult;
+            }
+            return Result::successWithInt($jobId, 'Job and preset snapshots created.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        };
+        $result = $this->inOwnOrOpenTransaction($create);
+        if ($result->isFailureOrNoOp()) {
             return $result;
         }
 
@@ -454,6 +444,37 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         ), LogCategory::forClass(self::class));
 
         return $result;
+    }
+
+    /**
+     * Runs `$create` in a write transaction of its own, or in a savepoint of the transaction the caller holds
+     * open, as a launch that finds or queues its waiting scan inside one write transaction does. A failure or
+     * a no-op writes nothing.
+     *
+     * @param \Closure(): Result<int> $create
+     * @return Result<int>
+     */
+    private function inOwnOrOpenTransaction(\Closure $create): Result
+    {
+        if ($this->db->inTransaction()) {
+            return $this->transactionRunner->runSavepoint($create, 'createJob');
+        }
+        $outcome = null;
+        $committed = $this->transactionRunner->runImmediate(
+            static function () use ($create, &$outcome): Result|false {
+                $outcome = $create();
+
+                return $outcome->isFailureOrNoOp() ? false : $outcome;
+            },
+            'createJob',
+        );
+        if ($committed instanceof Result) {
+            return $committed;
+        }
+
+        return $outcome !== null && $outcome->isFailureOrNoOp() ? $outcome : Result::databaseFailure(
+            $this->formatDatabaseError($this->db->lastErrorCode(), $this->db->lastErrorMsg(), 'create job'),
+        )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -532,9 +553,9 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     /**
      * Lists a run's discovered files as queued, in the order given, so the task monitor shows
      * them all before processing starts. A file with no media_files id yet is listed by its
-     * path, a `mediaFileId` of 0.
+     * path, a `mediaFileId` of 0, and a file with a `unitId` in that season or title row.
      *
-     * @param list<array{mediaFileId: int, path: string}> $files
+     * @param list<array{mediaFileId: int, path: string, unitId?: int}> $files
      * @return Result<int> How many files were added.
      */
     public function seedJobFiles(int $jobId, array $files): Result
@@ -930,6 +951,12 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     {
         $canceled = $terminalStatus === JobLifecycle::Canceled->value;
 
+        // A batch run that ended before its list of files was whole keeps none of it, because a
+        // count of files not reached that is only how far the listing got reads as the run's size.
+        if ($this->stillFindingFiles($jobId)) {
+            return $this->dropUnfinishedList($jobId);
+        }
+
         $swept = $this->jobListedFiles->resolveUnreached($jobId, $canceled ? JobListedFileRepository::CANCELED_REASON : null);
         // A season or title the run never reached, or left in flight, takes the state of its
         // files once they are swept, and the job counts its units again.
@@ -941,6 +968,49 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         }
 
         return $swept;
+    }
+
+    /**
+     * Whether the job's stored stage list says it had not finished finding its files. A read that
+     * fails answers false, so the run's rows are swept as before rather than removed.
+     */
+    private function stillFindingFiles(int $jobId): bool
+    {
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT progress_stages_json FROM "jobs" WHERE id = :id',
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'stillFindingFiles',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure() || !is_array($row->getValue())) {
+            return false;
+        }
+
+        $problem = null;
+
+        return BatchRunStages::stillFindingFiles(StageSnapshot::fromJson(Cast::toStringOrNull($row->getValue()['progress_stages_json'] ?? null), $problem));
+    }
+
+    /**
+     * Removes the file rows and the season or title rows of a run that ended while it was still
+     * listing its files, so it keeps none, as a run that ended before it listed any keeps none.
+     *
+     * @return Result<int> Payload: 0, because no file was swept.
+     */
+    private function dropUnfinishedList(int $jobId): Result
+    {
+        $dropped = $this->jobListedFiles->dropList($jobId);
+        if ($dropped->isFailure()) {
+            return $dropped;
+        }
+        if ($this->reportUnits !== null) {
+            $units = $this->reportUnits->dropUnits($jobId);
+            if ($units->isFailure()) {
+                $this->logger->warning(sprintf('Could not remove the season or title rows of task run #%d, which ended while it was finding files: %s', $jobId, $units->getMessage()), LogCategory::forClass(self::class));
+            }
+        }
+
+        return Result::successWithInt(0, 'The run ended while it was finding files, so it keeps no file rows.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1216,6 +1286,27 @@ class TaskJobLifecycleRepository implements JobCancelRequests
                 ':id'           => [$jobId, SQLITE3_INTEGER],
             ],
             'updateResultTotal',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Writes a running job's stage list and nothing else, at once, so the list on the job row
+     * says where the run is before the run goes on. A batch run writes it before it lists its
+     * files and again once the list is whole, and while it says Find Files the Task Monitor shows
+     * no rows and a run that ends there keeps none. A finished job's row is left alone.
+     *
+     * @return Result<int>
+     */
+    public function updateStages(int $jobId, string $stagesJson): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE "jobs" SET progress_stages_json = :stages, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND finished_at IS NULL',
+            [
+                ':stages' => [$stagesJson, SQLITE3_TEXT],
+                ':id'     => [$jobId, SQLITE3_INTEGER],
+            ],
+            'updateStages',
             LogCategory::forClass(self::class),
         );
     }

@@ -93,7 +93,9 @@ Automatic resolves through `FileSource::effective()` first, so it is Disk for a 
 started. The task's default still decides between its query and the plain listing whenever
 the library is read.
 
-`BatchFileDiscoverer::discover()` then sources the files, and these cases come before the mode:
+`BatchFileDiscoverer::discover()` then sources the files, or `listInto()` for a run that works a
+page of titles at a time, which keeps each file in the run's working table with the same rules
+and spellings, and these cases come before the mode:
 
 - A task implementing `NarrowsFoundFilesInterface` takes fewer files than were found, such as one
   for each title, and the run counts those alone. It sees the whole list before its first file. One that

@@ -1602,8 +1602,13 @@ final class CurrentSchema
         }
         $this->db->exec(self::DERIVATION_INDEX);
         $this->db->exec(self::WAITS_FOR_READ_INDEX);
+        // The record of the track template or the starter rule a saved copy follows. See
+        // V352TrackAndStarterCopiesFollowTheirTemplate.
+        foreach (['task_presets', 'tag_definitions'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'template_json', "TEXT NOT NULL DEFAULT ''");
+        }
         // Every setting of the libraries, their paths, and the connections, and their order. See
-        // V352LibrariesAndConnectionsKeepTheirSettings.
+        // V353LibrariesAndConnectionsKeepTheirSettings.
         foreach (['libraries', 'library_paths', 'connections'] as $table) {
             $this->ddl->addColumnIfMissing($table, 'settings_json', "TEXT NOT NULL DEFAULT '{}'");
             $this->ddl->addColumnIfMissing($table, 'position', 'INTEGER NOT NULL DEFAULT 0');

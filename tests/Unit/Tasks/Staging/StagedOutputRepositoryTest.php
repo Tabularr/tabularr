@@ -184,6 +184,21 @@ final class StagedOutputRepositoryTest extends TestCase
         self::assertSame([], $repository->taskKeysWaitingAt('/tv/other.mkv')->getValue());
     }
 
+    /** A run finds its own task's rows at a path, whichever file row each waits for, and no other task's. */
+    public function testATasksRowsAtAPathAreFoundByThePath(): void
+    {
+        $repository = $this->repository();
+        $mkv = TaskKeys::of(ConvertToMkv::class);
+        self::assertTrue($this->stageOne($repository, $mkv, 40)->isSuccess());
+        self::assertTrue($this->stageOne($repository, TaskKeys::of(SplitMultiEpisodeFile::class), 40)->isSuccess());
+
+        $rows = $repository->findWaitingAt($mkv, '/tv/source.mkv');
+
+        self::assertTrue($rows->isSuccess(), $rows->getMessage());
+        self::assertSame([[$mkv, 40]], array_map(static fn(StagedOutput $row): array => [$row->taskKey, $row->mediaFileId], $rows->getValue()));
+        self::assertSame([], $repository->findWaitingAt($mkv, '/tv/other.mkv')->getValue());
+    }
+
     public function testHeldPathKeysNameEveryStagedTempPathOnDisk(): void
     {
         $repository = $this->repository();

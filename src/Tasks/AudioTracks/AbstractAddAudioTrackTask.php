@@ -14,6 +14,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\AudioCodecFamily;
+use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -29,6 +30,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsAudioFfmpegCannotDecode;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Execution\ItemsAdjustment;
@@ -62,6 +64,8 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
  */
 abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
 {
+    use SkipsAudioFfmpegCannotDecode;
+
     /** No track of a file it does not add to is taken as the main one by a run. */
     public const bool DEFAULT_EVERY_LANGUAGE = false;
 
@@ -144,6 +148,10 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        $undecodable = self::undecodableAudioSkip($taskRunFile);
+        if ($undecodable !== null) {
+            return $undecodable;
+        }
         $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(static::class));
         $read = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
@@ -275,10 +283,25 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
             }
         }
         if (!$this->isSource($main)) {
-            return TaskSkip::of(self::MAIN_NOT_A_SOURCE, format: $main->format === '' ? 'in an unknown format' : $main->format);
+            return TaskSkip::of(self::MAIN_NOT_A_SOURCE, format: $main->format === '' ? 'in an unknown format' : $this->formatName($main));
         }
 
         return null;
+    }
+
+    /**
+     * The track's format as the media table names it while the setting that turns those names on is
+     * on, MP3 for MediaInfo's "MPEG Audio" of Layer 3, and MediaInfo's own format while it is off.
+     * A skip's sentence is stored once for every file it names, so it is named when the run writes it.
+     */
+    private function formatName(TrackSnapshot $track): string
+    {
+        if (!$this->config->settingBool('ui.mediainfo_friendly_labels')) {
+            return $track->format;
+        }
+        $format = TrackLabel::format($track);
+
+        return MediaInfoDisplayLabels::label($format['kind'], $format['format'], $format['profile'] === '' ? null : $format['profile']) ?? $track->format;
     }
 
     /** Whether two tracks share a language, which an undetermined track does with every track. */
@@ -446,11 +469,13 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
     private function adjustment(array $spoken, array $sources): array
     {
         $items = [];
+        $named = [];
         foreach ($spoken as $track) {
             if (!$this->isSource($track) || $this->isAdded($track)) {
                 continue;
             }
             $used = in_array($track, $sources, true);
+            $named[] = $track;
             $items[] = [
                 'id' => self::itemId($track),
                 'label' => ucfirst($this->addedNoun()) . ' from ' . TrackLabel::line($this->languageUtils, $track),
@@ -459,7 +484,7 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
             ];
         }
 
-        return ['kind' => StagedAdjustmentKind::ChooseItems->value, 'items' => $items, ItemsAdjustment::KEEPING_NONE_IS_ORIGINAL => true];
+        return ['kind' => StagedAdjustmentKind::ChooseItems->value, 'items' => $items, ItemsAdjustment::KEEPING_NONE_IS_ORIGINAL => true, ItemsAdjustment::FORMATS => TrackLabel::formats($named)];
     }
 
     /**
@@ -477,8 +502,9 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
             ];
         }
         $report = FileReport::summary($verb . ' ' . CountFormatter::withNoun(count($sources), $this->addedNoun(), $this->addedNouns()))
-            ->withDetail(FileReportDetail::tags($verb, $items, FileReportTagTone::Added));
+            ->withDetail(FileReportDetail::tags($verb, $items, FileReportTagTone::Added)->withFormats(TrackLabel::formats($sources)));
 
-        return $unsure === null ? $report : $report->withDetail(FileReportDetail::text('Tabularr is unsure of the main track, because ' . $unsure . '.'));
+        // Each main track the sentence names is one of the sources.
+        return $unsure === null ? $report : $report->withDetail(FileReportDetail::text('Tabularr is unsure of the main track, because ' . $unsure . '.')->withFormats(TrackLabel::formats($sources)));
     }
 }

@@ -4,17 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services;
 
-use App\Config\AppSettingsRepository;
 use App\Config\Config;
-use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\Steps\V352TrackAndStarterCopiesFollowTheirTemplate;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
@@ -25,14 +23,19 @@ use App\Library\TitleTags\TitleTagRuleRepository;
 use App\Library\TitleTags\TitleTagRuleService;
 use App\Web\Repositories\StarterRuleRepository;
 use App\Web\Services\RetiredStarterRuleForms;
+use App\Web\Services\StarterRuleCopyFollow;
 use App\Web\Services\StarterRuleCopyUpgrade;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 
 /**
- * A copy of a starter Auto Tagging rule that nobody changed takes the starter's present form
- * once, and a rule a person changed or made stays as they made it.
+ * A copy of a starter Auto Tagging rule that nobody changed takes the starter's present form through an
+ * update, and a rule a person changed or made stays as they made it. An update is what an install does:
+ * step 352 notes each copy at a form the install had not upgraded past, by the version it had reached,
+ * and the next start's {@see StarterRuleCopyFollow} gives each noted copy whose starter changed the
+ * present form. The forms each version shipped are the earlier forms {@see RetiredStarterRuleForms} lists,
+ * which the rules-file import still reads.
  */
 final class StarterRuleCopyUpgradeTest extends TestCase
 {
@@ -40,8 +43,8 @@ final class StarterRuleCopyUpgradeTest extends TestCase
 
     private SqliteConnection $db;
     private TitleTagRuleRepository $rules;
-    private AppSettingsRepository $settings;
-    private StarterRuleCopyUpgrade $upgrade;
+    private StarterRuleCopyFollow $follow;
+    private MainDatabase $main;
     private StarterRuleRepository $starters;
     /** @var array{name: string, description: string, assignment_mode: string, file_match_mode: string, file_extensions: string, conditions: list<array<string, mixed>>} */
     private array $starter;
@@ -59,8 +62,6 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
         $handler = new ResultHandler($logger);
         $factory = new SqliteRunnerFactory();
-        $cache = self::createStub(VersionedCache::class);
-        $cache->method('bump')->willReturn(Result::success());
         $config = self::createStub(Config::class);
         $config->method('getAppDir')->willReturn(dirname(__DIR__, 4));
         $starters = new StarterRuleRepository(new IncludedTagSets($config, $logger));
@@ -73,8 +74,8 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         $this->fourK = $fourK;
 
         $this->rules = new TitleTagRuleRepository($main, $logger, $factory, $handler);
-        $this->settings = new AppSettingsRepository($main, $logger, $factory, $cache, $handler);
-        $this->upgrade = new StarterRuleCopyUpgrade($this->settings, $this->rules, $starters, new MediaWriteTransaction($main, $logger, $factory), $handler, $logger);
+        $this->main = $main;
+        $this->follow = new StarterRuleCopyFollow($this->rules, $starters, new MediaWriteTransaction($main, $logger, $factory), $handler, $logger);
         self::assertTrue($this->db->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (7, 'needs-subs', 'Needs Subs', 'needs subs', '2026-11-29', '2026-11-29')"));
     }
 
@@ -84,9 +85,10 @@ final class StarterRuleCopyUpgradeTest extends TestCase
     }
 
     /**
-     * A copy of each earlier form, renamed or on, takes the present form with the video files and
-     * disc images the starter looks at, and keeps its name, switch, and tag. The forms before
-     * version 2 looked at every file, and the form of version 2 at the video files alone.
+     * A copy of each earlier form, on or off, takes the present form with the video files and disc
+     * images the starter looks at, and keeps its name, switch, and tag, while a renamed copy is the
+     * person's own. The forms before version 2 looked at every file, and the form of version 2 at the
+     * video files alone.
      */
     public function testAnUnchangedCopyOfEachEarlierFormTakesThePresentForm(): void
     {
@@ -95,19 +97,23 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         // A copy saved before Tabularr kept a rule's description holds none.
         $old = $this->save('No English Subtitles', $first, false, '');
         $renamed = $this->save('Subs Needed', $second, true, $second['description']);
+        $on = $this->save('No English Subtitles 4', $second, true, $second['description']);
         $anyFile = $this->save('No English Subtitles 2', $third, false, $third['description']);
         $videoOnly = $this->save('No English Subtitles 3', $fourth, false, $fourth['description']);
 
-        self::assertSame(4, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+        $before = $this->rule($renamed);
 
-        foreach ([[$old, 'No English Subtitles', false], [$renamed, 'Subs Needed', true], [$anyFile, 'No English Subtitles 2', false], [$videoOnly, 'No English Subtitles 3', false]] as [$id, $name, $enabled]) {
+        self::assertSame(4, $this->update(0));
+
+        self::assertEquals($before, $this->rule($renamed));
+        foreach ([[$old, 'No English Subtitles', false], [$on, 'No English Subtitles 4', true], [$anyFile, 'No English Subtitles 2', false], [$videoOnly, 'No English Subtitles 3', false]] as [$id, $name, $enabled]) {
             $rule = $this->rule($id);
             self::assertSame([$name, $enabled, [7]], [$rule->name, $rule->enabled, $rule->tagIds]);
             self::assertSame([$this->starter['description'], 'any_file', 'maintain', '@video, @disc'], [$rule->description, $rule->fileMatchMode, $rule->assignmentMode, $rule->fileExtensions]);
             self::assertSame(TitleTagRuleService::normalizeConditions($this->starter['conditions']), $rule->conditions);
         }
         // Only the rule that is on reconciles again.
-        self::assertSame([$renamed], array_map(Cast::toInt(...), $this->column("SELECT definition_id FROM tag_definition_titles WHERE kind = 'queued'")));
+        self::assertSame([$on], array_map(Cast::toInt(...), $this->column("SELECT definition_id FROM tag_definition_titles WHERE kind = 'queued'")));
     }
 
     /**
@@ -124,7 +130,7 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         $atmos = RetiredStarterRuleForms::forms()['atmos'][1];
         $atmosId = $this->save('Atmos', $atmos, false, $atmos['description']);
 
-        self::assertSame(3, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+        self::assertSame(3, $this->update(0));
 
         foreach ($ids as $id) {
             $rule = $this->rule($id);
@@ -148,11 +154,11 @@ final class StarterRuleCopyUpgradeTest extends TestCase
 
     /**
      * An unchanged copy of Wrong Plex Match, which looked only at Plex, looks at every media server
-     * after the update, and keeps its name, its switch, and its tag. A copy a person changed stays.
+     * after the update and takes the starter's present name, as a copy of a column template takes its
+     * template's, and keeps its switch and its tag. A copy a person changed stays.
      */
     public function testAnUnchangedWrongPlexMatchLooksAtEveryMediaServer(): void
     {
-        $this->assertSucceeded($this->settings->compareAndSetString(StarterRuleCopyUpgrade::SETTING_KEY, '', '3'));
         $plexOnly = RetiredStarterRuleForms::forms()['wrong-media-server-match'][1];
         $copy = $this->save('Wrong Plex Match', $plexOnly, true, $plexOnly['description']);
         $changed = $plexOnly;
@@ -160,11 +166,11 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         $edited = $this->save('Wrong Plex Match 2', $changed, false, $plexOnly['description']);
         $before = $this->rule($edited);
 
-        self::assertSame(1, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+        self::assertSame(1, $this->update(3));
 
         $rule = $this->rule($copy);
         $present = $this->present('Wrong Media Server Match');
-        self::assertSame(['Wrong Plex Match', true, [7]], [$rule->name, $rule->enabled, $rule->tagIds]);
+        self::assertSame(['Wrong Media Server Match', true, [7]], [$rule->name, $rule->enabled, $rule->tagIds]);
         self::assertSame(['plex_entry', 'jellyfin_entry', 'emby_entry'], array_column($rule->conditions, 'source'));
         self::assertSame(TitleTagRuleService::normalizeConditions($present['conditions']), $rule->conditions);
         self::assertSame($present['description'], $rule->description);
@@ -174,13 +180,11 @@ final class StarterRuleCopyUpgradeTest extends TestCase
     /** An install that took an earlier version upgrades the copies of the next ones once more. */
     public function testAnInstallOnAnEarlierVersionUpgradesAgain(): void
     {
-        $this->assertSucceeded($this->settings->compareAndSetString(StarterRuleCopyUpgrade::SETTING_KEY, '', '2'));
         $fourth = RetiredStarterRuleForms::forms()['no-english-subtitles'][3];
         $id = $this->save('No English Subtitles', $fourth, false, $fourth['description']);
 
-        self::assertSame(1, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+        self::assertSame(1, $this->update(2));
         self::assertSame('@video, @disc', $this->rule($id)->fileExtensions);
-        self::assertSame(StarterRuleCopyUpgrade::VERSION, Cast::toInt($this->assertSucceeded($this->settings->getByKey(StarterRuleCopyUpgrade::SETTING_KEY))['value'] ?? null));
     }
 
     /** The ids the rule dialog gives each condition do not make a copy a changed one. */
@@ -190,7 +194,7 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         $form['conditions'] = array_map(static fn(array $condition): array => ['id' => bin2hex(random_bytes(4))] + $condition, $form['conditions']);
         $id = $this->save('No English Subtitles', $form, false, $form['description']);
 
-        self::assertSame(1, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+        self::assertSame(1, $this->update(0));
         self::assertSame('any_file', $this->rule($id)->fileMatchMode);
     }
 
@@ -217,43 +221,40 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         ];
         $before = array_map(fn(int $id): TitleTagRule => $this->rule($id), $kept);
 
-        self::assertSame(0, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+        self::assertSame(0, $this->update(0));
 
         self::assertEquals($before, array_map(fn(int $id): TitleTagRule => $this->rule($id), $kept));
     }
 
-    /** The upgrade runs once per version, so a copy set back to an earlier form by hand stays. */
-    public function testTheUpgradeRunsOncePerVersion(): void
+    /** A rule a person sets to an earlier form by hand after the update stays, because it keeps no record. */
+    public function testARuleSetToAnEarlierFormAfterTheUpdateStays(): void
     {
-        $this->assertSucceeded($this->upgrade->upgradeIfPending());
-        self::assertSame(StarterRuleCopyUpgrade::VERSION, Cast::toInt($this->assertSucceeded($this->settings->getByKey(StarterRuleCopyUpgrade::SETTING_KEY))['value'] ?? null));
+        $this->update(0);
         $form = RetiredStarterRuleForms::forms()['no-english-subtitles'][1];
         $id = $this->save('No English Subtitles', $form, false, $form['description']);
 
-        self::assertSame(0, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+        self::assertSame(0, $this->assertSucceeded($this->follow->follow()));
         self::assertSame('no_file', $this->rule($id)->fileMatchMode);
     }
 
     /**
-     * A write that fails leaves the version where it was, so the next boot upgrades the copy, and
-     * an install that had no version yet is left with none in effect.
+     * A follow whose write fails leaves the copy and its record as they were, so the next start gives
+     * it the present form, on an install that had never upgraded its copies and on one at version 2.
      */
     #[DataProvider('versionsBeforeAFailure')]
-    public function testAnUpgradeWhoseWriteFailsIsTriedAgainAtTheNextBoot(?int $installed): void
+    public function testAFollowWhoseWriteFailsIsTriedAgainAtTheNextStart(?int $installed): void
     {
-        if ($installed !== null) {
-            $this->assertSucceeded($this->settings->upsertRaw(StarterRuleCopyUpgrade::SETTING_KEY, (string) $installed));
-        }
         $form = RetiredStarterRuleForms::forms()['4k'][1];
         $id = $this->save('4K', $form, false, $form['description']);
-        self::assertTrue($this->db->exec("CREATE TRIGGER refuse_rule_write BEFORE UPDATE ON tag_definitions BEGIN SELECT RAISE(ABORT, 'write refused'); END"));
+        $this->note($installed);
+        $before = $this->rule($id);
+        self::assertTrue($this->db->exec("CREATE TRIGGER refuse_rule_write BEFORE UPDATE OF config_json ON tag_definitions BEGIN SELECT RAISE(ABORT, 'write refused'); END"));
 
-        $failed = $this->upgrade->upgradeIfPending();
+        self::assertSame(0, $this->assertSucceeded($this->follow->follow()));
 
-        self::assertTrue($failed->isFailure(), 'An upgrade whose write failed answered success.');
-        self::assertSame($installed ?? 0, Cast::toInt($this->assertSucceeded($this->settings->getByKey(StarterRuleCopyUpgrade::SETTING_KEY))['value'] ?? 0));
+        self::assertEquals($before, $this->rule($id));
         self::assertTrue($this->db->exec('DROP TRIGGER refuse_rule_write'));
-        self::assertSame(1, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+        self::assertSame(1, $this->assertSucceeded($this->follow->follow()));
         self::assertSame('@video, @disc', $this->rule($id)->fileExtensions);
     }
 
@@ -264,17 +265,17 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         yield 'an install at version 2' => [2];
     }
 
-    /** A list of the rules that the database does not answer leaves the version where it was. */
-    public function testAnUpgradeWhoseListFailsIsTriedAgainAtTheNextBoot(): void
+    /** A follow whose list of the rules the database does not answer is tried again at the next start. */
+    public function testAFollowWhoseListFailsIsTriedAgainAtTheNextStart(): void
     {
         $form = RetiredStarterRuleForms::forms()['4k'][1];
         $id = $this->save('4K', $form, false, $form['description']);
+        $this->note(0);
         self::assertTrue($this->db->exec('ALTER TABLE tag_definitions RENAME TO unreadable_tag_definitions'));
 
-        self::assertTrue($this->upgrade->upgradeIfPending()->isFailure());
-        self::assertSame(0, Cast::toInt($this->assertSucceeded($this->settings->getByKey(StarterRuleCopyUpgrade::SETTING_KEY))['value'] ?? 0));
+        self::assertTrue($this->follow->follow()->isFailure());
         self::assertTrue($this->db->exec('ALTER TABLE unreadable_tag_definitions RENAME TO tag_definitions'));
-        self::assertSame(1, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+        self::assertSame(1, $this->assertSucceeded($this->follow->follow()));
         self::assertSame('@video, @disc', $this->rule($id)->fileExtensions);
     }
 
@@ -288,8 +289,8 @@ final class StarterRuleCopyUpgradeTest extends TestCase
 
     /**
      * Each of the twelve starters on an install that has reached a version and holds the form that
-     * version shipped, which `shipped-forms.json` keeps as the Starter Rules set held it then. A copy
-     * nobody changed takes the present form, with the description it was added with and with none,
+     * version shipped, which `shipped-forms.json` keeps as the Starter Rules set held it then, updated
+     * to this version. A copy nobody changed takes the present form, with the description it was added with and with none,
      * because a copy saved before Tabularr kept a rule's description has none. A copy a person changed
      * at that version stays exactly as they left it: one with another Assignment Mode at every version,
      * and from version 2, when a rule first named its files, one with its File Extensions emptied so it
@@ -298,9 +299,6 @@ final class StarterRuleCopyUpgradeTest extends TestCase
     #[DataProvider('installVersions')]
     public function testEachStarterAtEachVersionAnInstallCanHold(int $installed): void
     {
-        if ($installed > 0) {
-            $this->assertSucceeded($this->settings->compareAndSetString(StarterRuleCopyUpgrade::SETTING_KEY, '', (string) $installed));
-        }
         $shipped = self::shippedForms()[$installed];
         self::assertCount(12, $shipped);
         $unchanged = [];
@@ -337,7 +335,7 @@ final class StarterRuleCopyUpgradeTest extends TestCase
             default => 2,
         }, count($same));
 
-        self::assertSame(count($unchanged), $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+        self::assertSame(count($unchanged), $this->update($installed));
 
         foreach ($unchanged as [$id, $present]) {
             $rule = $this->rule($id);
@@ -346,7 +344,6 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         foreach ($before as $rule) {
             self::assertEquals($rule, $this->rule($rule->id), $rule->name . ' at version ' . $installed . ' stays as the person left it');
         }
-        self::assertSame(StarterRuleCopyUpgrade::VERSION, Cast::toInt($this->assertSucceeded($this->settings->getByKey(StarterRuleCopyUpgrade::SETTING_KEY))['value'] ?? null));
     }
 
     /**
@@ -466,6 +463,28 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         $this->assertSucceeded($this->rules->replaceOutputTags($id, [7]));
 
         return $id;
+    }
+
+    /**
+     * Updates an install that had upgraded its copies to `$installed`, null for one that never did, as
+     * step 352 and the next start do, and answers how many copies followed their starter.
+     */
+    private function update(?int $installed): int
+    {
+        $this->note($installed);
+
+        return $this->assertSucceeded($this->follow->follow());
+    }
+
+    /** Runs step 352 on an install that had upgraded its copies to `$installed`, null for one that never did. */
+    private function note(?int $installed): void
+    {
+        if ($installed !== null) {
+            self::assertTrue($this->db->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('title_tags.starter_copies_version', '$installed')"));
+        }
+        $logger = self::createStub(LoggerInterface::class);
+        $noted = (new V352TrackAndStarterCopiesFollowTheirTemplate())->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger);
+        self::assertTrue($noted->isSuccess(), $noted->getMessage());
     }
 
     private function rule(int $id): TitleTagRule

@@ -424,12 +424,6 @@ class SettingsBundleService
      *    skips the run it does.
      *  - `episode_orders.fetch_owed_retry_at`, when that run asks again the series that had no
      *    answer. Carried to another installation, that one waits for a run it does not owe.
-     *  - `track_presets.template_copies_version`, how far this installation upgraded its
-     *    unchanged copies of the track templates. Carried to another, that one skips the
-     *    upgrade of copies it has not upgraded.
-     *  - `title_tags.starter_copies_version`, how far this installation upgraded its
-     *    unchanged copies of the starter Auto Tagging rules. Carried to another, that one skips
-     *    the upgrade of copies it has not upgraded.
      *  - `app.install_id`, the name the NFO files of this installation carry. Carried to
      *    another, both take the other's files for their own.
      *  - `setup.saved_steps`, the Setup steps saved on this installation. Carried to another,
@@ -449,8 +443,6 @@ class SettingsBundleService
         'media_table.starter_presets_pending',
         'setup.saved_steps',
         'system.history_pruner_last_run',
-        'title_tags.starter_copies_version',
-        'track_presets.template_copies_version',
         'ui.column_presets',
         'ui.filter_presets',
     ];

@@ -133,8 +133,10 @@ class ScanOwedTitleReadRepository
         $ended = 0;
         foreach (array_chunk(array_values(array_unique($titlePaths)), 400) as $chunk) {
             $in = SqlFragment::inList('subject_path', $chunk, new SqlPlaceholderAllocator());
+            // A title read is written with no source and subject 0, which the query names so that the
+            // ledger's key seeks each title, where the reason alone would read every owed title read.
             $result = $this->runner->execute(
-                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND ' . $in->sql . ' AND written_seq <= :taken_seq',
+                "DELETE FROM scan_owed_work_items WHERE reason = :reason AND source = '' AND subject_id = 0 AND " . $in->sql . ' AND written_seq <= :taken_seq',
                 [...$in->bindings, ':reason' => [OwedWorkLedger::TITLE_READ, SQLITE3_TEXT], ':taken_seq' => [$takenSeq, SQLITE3_INTEGER]],
                 'settle scan title reads',
                 LogCategory::forClass(self::class),

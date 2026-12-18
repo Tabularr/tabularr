@@ -412,7 +412,7 @@ final class LibraryScanCliRunnerTest extends TestCase
         });
         $logger = self::createStub(LoggerInterface::class);
         $handler = new ResultHandler($logger);
-        $lifecycle = new TaskJobLifecycle($repository, $publisher, $handler, $logger, $registry, new TaskRunEventRecorder($recorder, self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class)), $this->live);
+        $lifecycle = new TaskJobLifecycle($repository, $publisher, $handler, $logger, $registry, new TaskRunEventRecorder($recorder, self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class)), $this->live);
 
         $scan = $this->createMock(LibraryScanRunner::class);
         $scanCall = $scan->expects($this->once())->method('run')->with(self::equalTo(ScanGates::scanAndUpdate()));

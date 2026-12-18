@@ -320,7 +320,8 @@ during the copy, so the caller asks with `removeAbandonedCopies()`, which remove
 copies the ledger names for that source in the `.tmp/` folder beside that destination. A copy
 whose process is alive stays, unless the caller names the process as one it knows to have ended,
 as a start mark tells. Reject of a staged output calls it for each file the install was sending to
-the trash, and `OwedTrashRecordSettler` calls it for each owed record it settles.
+the trash, and `OwedTrashRecordSettler` calls it for each owed record of an ended run it settles. A
+run recording the files it moved with another, whose copies are already in the trash, does not.
 
 Progress is reported only for a copy that has run `TRANSFER_PROGRESS_AFTER_SECONDS`, and then at
 most once every `TRANSFER_PROGRESS_MIN_INTERVAL_SECONDS`. A two-second copy reports nothing, and
@@ -360,9 +361,13 @@ needs anyway.
 - `forSource()` checks the free space of the chosen root against the source size plus
   `TEMP_FREE_SPACE_MARGIN_BYTES`, so a volume too small for the output fails before ffmpeg
   starts rather than after an hour of encoding. `forSources()` checks it against the sizes of
-  every file one output is made from. `forSource()` given `$sizedBy` checks it against those files
-  instead of the source, for a small output of a large source, as Convert Embedded Picture
-  Subtitles to SRT Files sizes the SRT file it reads from a video by the extracted picture track.
+  every file one output is made from. `forSource()` given `$outputBytes` checks it against that
+  size instead of the source's, for an output whose size is known before it is written, as the SRT
+  file of Convert Embedded Picture Subtitles to SRT Files and the ASS cover of Cover Burned-in
+  Subtitles are. An output whose estimate is under a hundredth of the margin needs only its own
+  size free, because a subtitle file cannot fill a disk, so it is written on a nearly full one. The
+  refusal gives each size as a person reads it, such as 299 KB, and names the margin and the
+  output's estimate.
 - A tool that names its own files beside an issued temp, as ffmpeg's segment muxer writes a split's
   segments and their list, writes names no `forSource()` handed out. `recordWritten()` records each
   of them against the source before the tool starts, so a stop or the next run on the file removes

@@ -100,7 +100,54 @@ final class WorkerBatchProgressListener implements BatchProgressListener
             $this->listNotWritten = ReaderMessage::of($listed);
             return;
         }
-        $freshCount = $listed->getValue();
+        // The run's row says the files were found before the first of them is worked on, so the
+        // list stays the run's whatever way the run ends.
+        $this->reporter->writeStages();
+        $this->announce($listed->getValue(), $eligibleFileCount, $scopeFileCount);
+    }
+
+    public function onListingStarted(): void
+    {
+        if ($this->jobId > 0) {
+            $this->reporter->writeStages();
+        }
+    }
+
+    public function onFilesListed(array $files): array
+    {
+        if ($this->jobId < 1 || $this->listNotWritten !== '') {
+            return [];
+        }
+        $listed = $this->discoveredFilesRecorder->recordListed($this->jobId, $files)->log($this->resultHandler, __METHOD__);
+        if ($listed->isFailure()) {
+            $this->listNotWritten = ReaderMessage::of($listed);
+            return [];
+        }
+
+        return $listed->getValue();
+    }
+
+    public function onListComplete(int $total, int $scopeFileCount, int $listed): void
+    {
+        if ($this->jobId < 1 || $this->listNotWritten !== '') {
+            return;
+        }
+        $eligibleFileCount = max($total, $listed);
+        $scopeFileCount = max($eligibleFileCount, $scopeFileCount);
+        $this->discoveredFilesRecorder->countDiscovered($this->jobId, $scopeFileCount, $eligibleFileCount);
+        $this->stages?->discovered();
+        $this->reporter->writeStages();
+        $this->announce($listed, $eligibleFileCount, $scopeFileCount);
+    }
+
+    public function useListedIds(array $ids): void
+    {
+        $this->seenPaths = $ids;
+    }
+
+    /** Announces the run's count once its list is written, which the progress card and the Task Monitor show. */
+    private function announce(int $freshCount, int $eligibleFileCount, int $scopeFileCount): void
+    {
         if ($freshCount < 1 && $scopeFileCount < 1) {
             return;
         }

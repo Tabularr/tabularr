@@ -56,6 +56,7 @@ final class NameTracksFromMediaInfoTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', self::remux());
 
         self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame([
             ['track' => '201', 'title' => 'English 5.1 DTS-HD MA'],
             ['track' => '202', 'title' => 'English 2.0 DD Commentary'],
@@ -107,8 +108,9 @@ final class NameTracksFromMediaInfoTest extends TestCase
     /** Every container but an MKV is copied by FFmpeg, which names each track by its stream order. */
     public function testAnMp4IsCopiedWithTheNewTitles(): void
     {
-        $this->runOn('Movie.mp4', self::remux(), ['subtitle_title_template' => '']);
+        $outcome = $this->runOn('Movie.mp4', self::remux(), ['subtitle_title_template' => '']);
 
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame([], $this->mkvTitles);
         self::assertSame([1, 2], array_column($this->ffmpegUpdates, 'streamIndex'));
         self::assertSame(['English 5.1 DTS-HD MA', 'English 2.0 DD Commentary'], array_column($this->ffmpegUpdates, 'newTitle'));
@@ -147,6 +149,33 @@ final class NameTracksFromMediaInfoTest extends TestCase
             ['track' => '202', 'title' => 'English 2.0 AC-3 Commentary'],
             ['track' => '203', 'title' => 'English 2.0 AC-3 AD'],
         ], $this->mkvTitles, 'the SDH subtitle keeps its title, and the commentary and the description keep their words');
+    }
+
+    /**
+     * A subtitle whose old title marks it forced, as "(forced)" or a signs track does, keeps Forced
+     * in the new title as the other roles keep their words, although the run sets no forced flag.
+     * Six such tracks on lab guest 1462 lost the word. A full track that names its signs is not forced.
+     */
+    public function testATitleThatMarksATrackForcedKeepsTheWord(): void
+    {
+        $record = new MediaInfoRecord(
+            general: new MediaInfoGeneral(mediainfoVersion: '26.05'),
+            textTracks: [
+                new MediaInfoText(streamOrder: 1, streamKindOrder: 0, uniqueId: '301', format: 'UTF-8', title: 'English (forced)', language: 'en'),
+                new MediaInfoText(streamOrder: 2, streamKindOrder: 1, uniqueId: '302', format: 'UTF-8', title: 'Signs', language: 'en'),
+                new MediaInfoText(streamOrder: 3, streamKindOrder: 2, uniqueId: '303', format: 'UTF-8', title: 'Full Subtitles with Signs', language: 'en'),
+                new MediaInfoText(streamOrder: 4, streamKindOrder: 3, uniqueId: '304', format: 'UTF-8', title: 'Forced SDH', language: 'en'),
+            ],
+        );
+
+        $this->runOn('Movie.mkv', $record);
+
+        self::assertSame([
+            ['track' => '301', 'title' => 'English Forced'],
+            ['track' => '302', 'title' => 'English Forced'],
+            ['track' => '303', 'title' => 'English'],
+            ['track' => '304', 'title' => 'English Forced SDH'],
+        ], $this->mkvTitles);
     }
 
     /**

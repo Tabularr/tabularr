@@ -101,6 +101,46 @@ final class ScanOwedTitleReadsTest extends TestCase
         self::assertSame(['/m/Movies/Heat (1995)'], $state->changedTitlePathsReading([FileTypeService::CATEGORY_SUBTITLE]));
     }
 
+    /**
+     * A scan that ends its owed title reads seeks each title by the ledger's whole key, as the table it
+     * replaced sought each by its path, rather than reading every owed title read once for each 400 titles.
+     */
+    public function testEndingTheReadsSeeksEachTitleByTheWholeKey(): void
+    {
+        $this->db->exec('BEGIN');
+        for ($title = 10; $title < 3010; $title++) {
+            $this->db->exec("INSERT INTO media_titles VALUES ($title, '/m/Series/Show $title')");
+        }
+        // The ledger holds the fetches metadata providers owe beside the title reads, one per title.
+        $this->db->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
+            INSERT INTO scan_owed_work_items (reason, source, subject_id, written_at, written_seq) SELECT 'provider-fetch', CAST(1 + i % 3 AS TEXT), i, '2026-12-18 00:00:00', 1 FROM n");
+        $this->db->exec('COMMIT');
+        $this->owed->owe(range(10, 3009), FileTypeService::CATEGORY_AUDIO);
+        $this->db->exec('ANALYZE');
+        $take = $this->owed->takeInto(new ScanState(), new ScanScope(directories: ['/m/Series/Show 10']));
+
+        [, $statements] = $this->db->recordingStatements(fn() => $this->owed->settle($take));
+
+        $deletes = array_values(array_filter($statements, static fn(string $sql): bool => str_starts_with(ltrim($sql), 'DELETE FROM scan_owed_work_items')));
+        self::assertNotSame([], $deletes);
+        foreach ($deletes as $delete) {
+            $plan = $this->plan($delete);
+            self::assertStringContainsString('subject_path=?', $plan, $plan);
+        }
+    }
+
+    private function plan(string $sql): string
+    {
+        $result = $this->db->query('EXPLAIN QUERY PLAN ' . $sql);
+        self::assertNotFalse($result);
+        $plan = '';
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $plan .= RowCast::string($row['detail'] ?? null) . "\n";
+        }
+
+        return $plan;
+    }
+
     public function testNothingOwedTakesNothing(): void
     {
         $state = new ScanState();

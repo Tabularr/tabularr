@@ -21,6 +21,7 @@ use App\Core\Utils\PerfTrace;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaFileScopeRepository;
+use App\Library\Files\TrashedWithMoves;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\FileUseVerdict;
 use App\Library\Paths\TitlePathResolver;
@@ -137,10 +138,11 @@ class BatchItemProcessor
     /**
      * Per-run identity map for the run's target directories
      * ({@see MediaFileScopeRepository::findLiveFilesByPathPrefix()}), keyed by file_path. One
-     * range scan replaces the per-file identity SELECT for every already-tracked file. Null
-     * when the run has no directory scope, the scope exceeds
-     * {@see SettingsRegistry::TASK_IDENTITY_PREFETCH_MAX_ROWS}, or the task writes no files,
-     * and the per-file {@see LiveFileRegistrar::register()} lookup then carries the run. That lookup is also
+     * range scan replaces the per-file identity SELECT for every already-tracked file. A run
+     * that works a page of titles at a time holds the rows of its page's files instead
+     * ({@see followPage()}). Null when the task writes no files, or, in a run that holds its
+     * whole list, when the run has no directory scope or the scope exceeds
+     * {@see SettingsRegistry::TASK_IDENTITY_PREFETCH_MAX_ROWS}, and the per-file {@see LiveFileRegistrar::register()} lookup then carries the run. That lookup is also
      * the fallback for a path missing from the map, such as a file created after the
      * snapshot or a row the identity JOINs exclude.
      *
@@ -148,6 +150,16 @@ class BatchItemProcessor
      */
     private ?array $scopeIdentityMap = null;
     private bool $scopeIdentityMapLoaded = false;
+
+    /**
+     * The listed file IDs of the page a run that works a page of titles at a time is on, keyed by
+     * path, or null in a run that holds its whole list. When set, the identity map holds the rows
+     * of these files alone, read when the page's first file asks, so the map is as large as a
+     * page however large the run's scope.
+     *
+     * @var array<string, int>|null
+     */
+    private ?array $pageIds = null;
 
     /**
      * How many times a run follows one file, so a file that something renames again and again is
@@ -235,6 +247,8 @@ class BatchItemProcessor
         ?ReportUnitTracker $unitTracker = null,
         /** Finds a file of the run that moved, or null for a processor built without one. */
         private readonly ?MovedFileFollower $movedFileFollower = null,
+        /** Records the files the batch moved to the trash with another file, or null for a processor built without it. */
+        private readonly ?TrashedWithMoves $trashedWithMoves = null,
     ) {
         $this->holdingShare = $holdingShare;
         $this->unitTracker = $unitTracker;
@@ -676,6 +690,10 @@ class BatchItemProcessor
         )];
         PerfTrace::add('reconcile', $perfMark);
         $this->recordPlacedFiles($mutationFacts, $taskRunFiles, $batchContext);
+        // A file the batch moved to the trash with another, such as a video's NFO file, has no
+        // output of its own, so it is recorded now that the files it went with are, rather than
+        // left for Record Trash Moves, which tells of a run that ended before it recorded it.
+        $this->trashedWithMoves?->recordMovedHere();
         $this->followSubtitleChecks($mutationFacts, $taskRunFiles);
 
         if ($this->processorInterface instanceof AcceptStagedOutput) {
@@ -959,6 +977,22 @@ class BatchItemProcessor
     {
         $this->runOrder = $files;
         $this->processedFiles?->follow($files);
+    }
+
+    /**
+     * Starts a page of a run that works a page of titles at a time: the page's files in the order
+     * the run works them, and the listed file ID of each, which the identity map of the page is
+     * read by.
+     *
+     * @param list<string> $files
+     * @param array<string, int> $ids listed media file ID by path
+     */
+    public function followPage(array $files, array $ids): void
+    {
+        $this->followRunOrder($files);
+        $this->pageIds = $ids;
+        $this->scopeIdentityMap = null;
+        $this->scopeIdentityMapLoaded = false;
     }
 
     /** The run's Skip Processed answers, made when the first file asks. */
@@ -1252,17 +1286,27 @@ class BatchItemProcessor
     /** @return array<string, array<string, mixed>>|null */
     private function loadScopeIdentityMap(): ?array
     {
-        $directories = $this->runOptions->getDirectories();
-        if ($directories === []) {
-            return null;
-        }
-
         // A task that writes no files, such as a Find task, looks each file up on its own. The
         // map cost it more than it saved: on a 95,244-file library Find Mixed Release Groups took
         // a 232.7 MB heap and 28.7 to 33.3 s with it, and 138.3 MB and 26.4 to 26.9 s without.
         if ($this->task !== null && !$this->task->writesFiles) {
             $this->logger->debug('Identity prefetch is skipped because the task writes no files.', LogCategory::forClass(self::class));
 
+            return null;
+        }
+
+        // A run that works a page at a time reads the rows of the page's own listed files, so the
+        // map needs no ceiling, and a file the run listed with no row is looked up on its own.
+        if ($this->pageIds !== null) {
+            $mapResult = $this->mediaFileScopeRepository
+                ->findLiveFilesByIds(array_values($this->pageIds))
+                ->log($this->resultHandler, __METHOD__);
+
+            return $mapResult->isFailure() ? null : $mapResult->getValue();
+        }
+
+        $directories = $this->runOptions->getDirectories();
+        if ($directories === []) {
             return null;
         }
 
@@ -1326,7 +1370,9 @@ class BatchItemProcessor
                 $this->jobId,
                 $this->taskRunHistory->currentTaskKey(),
             );
-        } elseif ($outcome->changed && $this->runOptions->getReplacedStagedIds() !== []) {
+        } elseif ($outcome->changed && $this->stagedOutputHolder->mayReplace($this->taskRunHistory->currentTaskKey())) {
+            // A run replaces the task's waiting row at this file's path whose original another
+            // program changed, as a rerun replaces the rows it names.
             $outcome = $this->stagedOutputHolder->replacedByInstall($outcome, $originalMediaFileId, $this->taskRunHistory->currentTaskKey(), $this->originalPathOf($taskRunFile));
         }
         $status = $outcome->resolution->value;

@@ -204,6 +204,49 @@ apart, as "3,181 files added" for a first scan or "3 of 3,181 files added; 5 cha
 system tasks counted stored no noun, so it reads as it did, "Completed" under its bar and its whole
 closing sentence under its name.
 
+### A run that works a page of titles at a time
+
+A batch run whose task takes the files as the search finds them works a page of whole titles at a
+time and holds no list of the whole run, so its memory does not grow with its scope.
+`BatchProcessor::runsByPage()` decides it: the processor provides none of its own files, narrows,
+orders, or settles none of the found files, carries no sidecars, finds no sources that moved, and
+has no `beforeRun()`, and the run's batches hold one file, a title, or a season. Every other run,
+and every run in batches of a folder or of every file, holds its whole list as before.
+
+Such a run keeps its files in `RunList`, temporary tables on the worker's own connection, which
+SQLite writes to a file of its own under the system's temporary folder and frees with the
+connection, however the worker ends. It works in three passes, with the same files, batches,
+order, rows, counts, and requests to other apps as a run with the whole list, which
+`BatchRunResultsTest` compares case by case:
+
+- The search. `BatchFileDiscoverer::listInto()` walks the run's scope with the walk's own rules and
+  spellings and hands each accepted file to the working table as it meets it, and a database read
+  reads the library on a read-only connection of its own (`LibraryListingReader`) one row at a
+  time. A named folder inside another named folder is walked once, as its own root. The table
+  gives the files back sorted byte by byte and each once, the order `sort()` gives the whole list,
+  with the named files that are gone after them.
+- The listing. The run numbers its files in that order with each one's title folder, names the
+  season or title row of each a page of whole titles at a time, and writes the Task Monitor's list
+  a few thousand files at a time. A row's place is the place of its first file, and rows that
+  share a name are named apart once all are written, as a run with the whole list names them.
+  Before the first row, `onListingStarted()` writes the run's stage list with Find Files still
+  on, and `onListComplete()` writes it done once the list is whole, with the counts and the
+  "Found N files" announcement. While Find Files is on, the Task Monitor shows no rows and
+  "Finding files", and a run that ends then, stopped, failed, or killed, keeps none of its rows:
+  `TaskJobLifecycleRepository::finalizeUnresolvedJobFiles()` removes its file rows and its season
+  or title rows, and its Task Monitor says the task was canceled, or stopped, while it was finding
+  files, so it has no file results. Stop is read between the listing's pages.
+- The work. The run reads a page of whole titles at a time in the order of each title's first
+  file, or of each season or title row's first file for a run that batches by them, or a page of
+  files in the list's order for batches of one file. A title takes its count from the whole list,
+  so a title whose files come apart in the list's order, such as the files outside every library
+  in two named folders, completes once, after its last file, which is when the run asks the media
+  manager and the media servers about it. Skip Processed Files reads the processed memory of each
+  page, and Stop is read between batches as before. A task that writes files reads the identity
+  rows of the page's own listed files through `MediaFileScopeRepository::findLiveFilesByIds()`
+  when the page's first file asks, where a run with the whole list reads the rows of its whole
+  scope, and only up to 100,000 files, so the rows it holds are a page's at any size.
+
 ## Launch
 
 `TaskHandler::launch()` is the one launch path for the browser, the API, a trigger, a
@@ -674,8 +717,8 @@ A system task reads no File List Source and passes none.
 
 A scan that has to wait adds its folders to a scan of the same kind already waiting, so a burst
 of imports, folder changes, and presses behind a running scan leaves one waiting scan.
-`TaskHandler::launch()` asks `ScanFoldersOwedRepository::addToWaitingScan()` after the two checks
-above, for every scan-family launch that names folders, whoever queued it. A first scan of 138,000
+`TaskHandler::launch()` asks `ScanFoldersOwedRepository::findOrQueueWaitingScan()` after the two
+checks above, for every scan-family launch that names folders, whoever queued it. A first scan of 138,000
 files runs for hours, and on 2026-11-25 production queued 125 Library Scans behind one, nearly
 all from Sonarr and Radarr import hooks.
 
@@ -692,9 +735,10 @@ value of the sequence `scan_owed_sequences.scan_owed_folders` in the same transa
 back, so a running scan tells a folder written after its read from one it read without comparing
 clocks. The table is in the main database and not in runtime.db because a lost row is a change no
 scan reads until a whole scan, and because the take ends a waiting job in the same transaction as
-its last rows, which SQLite makes atomic only inside one database file. Two launches that find no
-waiting scan at the same moment can still queue two waiting scans of one kind, and the next
-launch joins the older one.
+its last rows, which SQLite makes atomic only inside one database file. A launch that waits finds
+the waiting scan of its kind, or queues it and moves its folders into the table, inside one write
+transaction, `findOrQueueWaitingScan()`, so two launches that find no waiting scan at the same
+moment leave one, because the second waits for the first's transaction and then joins its scan.
 
 | A waiting scan joins a launch when | Because |
 |---|---|
@@ -1704,7 +1748,18 @@ The file menu's Edit, Episode Cuts shows only on a video whose split waits in St
 whose last run with a timeline skipped it. The menu asks `GET /ui/timeline/offered` when it opens,
 so the Media Table reads nothing for it. Split's report holds its timeline: the runtime, the cuts it sent FFmpeg, each cut's
 expected place and search window, every black stretch and chapter mark found, and the episodes a
-part may become. A skip because nothing confirms a cut carries the same timeline.
+part may become. A cut the task found is sent a thousandth of a second before the keyframe nearest
+it, which `SplitCutFinder::keyframeCuts()` reads within 15 seconds of the cut, because the stream
+copy starts a part on the first keyframe at or after the time sent, and the timeline carries that
+time so the dialog's keyframe line names the keyframe the part starts on. A cut a person set is
+sent as set. A skip because nothing confirms a cut carries the same timeline.
+
+`SplitCutSearch::episodesHeld()` says a file may hold fewer episodes than its name gives only when
+two things agree: the file runs less than 0.6 of the runtimes Tabularr stores for its episodes, and
+its length is about that of fewer episodes of the series, the median length of the series' files
+that hold one episode each, which `SeriesEpisodeLength` reads from the same season when it has at
+least three and otherwise from the whole series. Either alone named files that hold every episode
+their names give. The row then carries a sentence that says so, and the sentence changes no cut.
 
 `StagedRerun` runs a task again for staged files, for Run Again with Other Options on the Staged
 Files page and for Apply in the timeline dialog, `TimelineAdjustment`. It launches the task on the
@@ -1713,7 +1768,11 @@ originals with the options of the run that staged them, and names the rows in th
 through the "Output is waiting in Staged Files" skip, and `StagedReplacement` rejects each old row
 once the run has a new output for its file, whether the output waits or is installed at once,
 and writes "Replaced by the output of a later run" on the old run's row. A run that fails, is
-stopped, or skips the file leaves the old row as it was. A row with the reason
+stopped, or skips the file leaves the old row as it was. A run that names no row, from the Tasks
+page or a schedule, replaces the task's row at the file's path whose original's row has ended,
+because another program changed the original and the scan gave the file a new row, which the
+skip does not know, and `StagedOutputHolder::mayReplace()` asks this only for a task with an output
+waiting. A row with the reason
 `INSTALL_UNFINISHED` is the one exception: `StagedRerun` rejects it before the launch, which puts
 the original back from the trash, because the run reads the original. Apply hands Split its cuts,
 in milliseconds, and the episode of each part through the task's `planClass`, `SplitCutsPlan`.

@@ -14,7 +14,10 @@ use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
+use App\Library\Files\LibraryListingReader;
 use App\Library\Files\LiveFileSnapshotRepository;
 use App\Library\Libraries\LibraryFirstScans;
 use App\Library\Paths\MediaTypeClassifier;
@@ -65,6 +68,8 @@ class BatchFileDiscoverer
         private readonly FilterSqlCompiler          $filterSqlCompiler,
         private readonly LiveFileQuery              $liveFileQuery,
         private readonly LibraryFirstScans          $libraryFirstScans,
+        /** Reads a run's paths from the library database on a connection of its own, or null for a discoverer that only discovers. */
+        private readonly ?LibraryListingReader      $listingReader = null,
     ) {}
 
     /**
@@ -169,6 +174,102 @@ class BatchFileDiscoverer
         $this->fileSearch->clear();
 
         return $files;
+    }
+
+    /**
+     * Finds the run's files as {@see discover()} does, by the same walk or library read with the
+     * same rules and spellings, and keeps each in `$list` rather than in an array, so a run of any
+     * size holds none of them. The walk hands each accepted file on as it meets it, and the library
+     * read is read one row at a time on a connection of its own. `$list` gives them back sorted,
+     * each once, as discover() sorts them. It records the run's scope count on ProcessState and
+     * leaves the total to the caller, which counts the list.
+     *
+     * It is for a run whose processor takes its files as the search finds them: one that provides
+     * none of its own, narrows, orders, carries sidecars, or relocates none.
+     *
+     * @return Result<list<string>> The named files that are gone, which a run the worker starts
+     *         lists after its files as discover() does with `$listsGoneFiles`, or none.
+     */
+    public function listInto(ProcessorInterface $processor, string $effectiveSearchMode, RunList $list, bool $listsGoneFiles = false): Result
+    {
+        $this->logger->verbose("Searching for media files...");
+        $allocator = new SqlPlaceholderAllocator(self::FILTER_PLACEHOLDERS);
+        $prefilter = $this->compileFilter($allocator);
+        /** @var Result<null>|null $failure */
+        $failure = null;
+        $keep = static function (string $path, bool $accepted = true) use ($list, &$failure): void {
+            if ($failure !== null) {
+                return;
+            }
+            $kept = $list->found($path, $accepted);
+            if ($kept->isFailure()) {
+                $failure = $kept;
+            }
+        };
+
+        $missing = [];
+        if ($this->source($processor, $effectiveSearchMode, $prefilter) === SearchMode::FILESYSTEM) {
+            $this->fileSearch->searchInto($keep);
+            $forgot = $failure ?? $list->forget($this->fileSearch->takeUnopenedFolders());
+            if ($forgot->isFailure()) {
+                $this->fileSearch->clear();
+
+                return self::notKept($forgot);
+            }
+            $unseen = $this->fileSearch->getUnseenFiles();
+            $missing = $listsGoneFiles ? array_values($this->fileSearch->getMissingFiles()) : [];
+            $this->processState->setUnseenFiles(array_values(array_diff($unseen, $missing)));
+            $scope = $this->fileSearch->getScopeFileCount();
+        } else {
+            $this->spellFoldersAsStored();
+            $directories = $this->runOptions->getDirectories();
+            $queryScopeFileCount = $this->liveFileSnapshotRepository->getLiveFileCount($directories);
+            $query = $this->libraryQuery($processor, $effectiveSearchMode, $prefilter, $allocator);
+            $roots = [];
+            foreach ($directories as $directory) {
+                $roots[] = rtrim(PathNormalizer::onDiskKey($directory), '/') . '/';
+            }
+            $accept = $this->fileSearch->libraryPathsInto($keep);
+            $read = $this->listingReader === null
+                ? Result::databaseFailure('No reader of the library database was given.')
+                : $this->listingReader->eachPath($query, static function (string $path) use ($roots, $accept): void {
+                    if ($roots !== [] && !array_any($roots, static fn(string $root): bool => str_starts_with(PathNormalizer::onDiskKey($path), $root))) {
+                        return;
+                    }
+                    $accept($path);
+                });
+            if ($failure !== null) {
+                $this->fileSearch->clear();
+
+                return self::notKept($failure);
+            }
+            if ($read->isFailure()) {
+                $this->logger->error("The library database could not list the run's files: " . $read->getMessage(), LogCategory::forClass(self::class));
+            }
+            $counted = $list->scopeCount();
+            if ($counted->isFailure()) {
+                $this->fileSearch->clear();
+
+                return self::notKept($counted);
+            }
+            $scope = max($queryScopeFileCount, $counted->getValue());
+        }
+        $this->logger->verbose("Done searching for media files...");
+        $this->processState->setScopeFileCount($scope + count($missing));
+        $this->fileSearch->clear();
+
+        return Result::successWithArray($missing, 'Files found.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The failure of a working table that could not keep the run's files.
+     *
+     * @param Result<mixed> $failed
+     * @return Result<list<string>>
+     */
+    private static function notKept(Result $failed): Result
+    {
+        return Result::databaseFailure('Could not keep the run\'s files: ' . $failed->getMessage())->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

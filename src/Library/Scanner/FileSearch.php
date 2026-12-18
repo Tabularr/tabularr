@@ -175,6 +175,30 @@ class FileSearch
     private ?LinkedFolderTargets $linkTargets = null;
 
     /**
+     * Where a batch run's walk hands each file it accepts, in place of keeping it, or null for a
+     * walk that keeps its files. See {@see searchInto()}.
+     *
+     * @var (\Closure(string): void)|null
+     */
+    private ?\Closure $sink = null;
+
+    /**
+     * The on-disk keys of the folders the run names, while a walk hands its files on, so a named
+     * folder inside another named folder is walked once, as its own root. See {@see searchInto()}.
+     *
+     * @var array<string, true>
+     */
+    private array $rootKeys = [];
+
+    /**
+     * The folders the last walk that handed its files on failed to open, which it may have handed
+     * on as files. See {@see takeUnopenedFolders()}.
+     *
+     * @var list<string>
+     */
+    private array $unopenedFolders = [];
+
+    /**
      * The seconds the walk waited for each library path to answer, kept across the walks of one
      * scan's slices until {@see takeWaits()} reads them.
      *
@@ -289,6 +313,49 @@ class FileSearch
     }
 
     /**
+     * Walks the run's scope as {@see search()} does, with the same rules, in the same order, and
+     * keeping the same spelling of every path, and hands each file it accepts to `$onFile` as it
+     * meets it rather than keeping it, so the walk holds no list of the run's files. The paths come
+     * in the walk's order, so the caller sorts them, as search() sorts its list.
+     *
+     * The walk keeps the named files to leave out a file it meets again inside a named folder. A
+     * named folder inside another named folder is walked once, as its own root, and the walk of
+     * the outer folder passes it by, so its files come once whatever rule the outer walk would
+     * apply to the folder. The folders it failed to open are kept for
+     * {@see takeUnopenedFolders()}, because a folder whose stat failed can look like a file.
+     *
+     * @param \Closure(string): void $onFile
+     */
+    public function searchInto(\Closure $onFile): void
+    {
+        $this->sink = $onFile;
+        $this->rootKeys = [];
+        foreach ($this->resolveConfiguredScope()[0] as $directory) {
+            $this->rootKeys[rtrim(PathNormalizer::onDiskKey(PathNormalizer::normalize($directory)), '/')] = true;
+        }
+        try {
+            $this->search();
+        } finally {
+            $this->sink = null;
+            $this->rootKeys = [];
+        }
+    }
+
+    /**
+     * The folders the last {@see searchInto()} walk failed to open, which it may have handed on as
+     * files, so the caller takes them back. It forgets them.
+     *
+     * @return list<string>
+     */
+    public function takeUnopenedFolders(): array
+    {
+        $folders = $this->unopenedFolders;
+        $this->unopenedFolders = [];
+
+        return $folders;
+    }
+
+    /**
      * Walk one explicit scope instead of the configured one.
      *
      * The reconcile phase uses this to walk a library in bounded batches
@@ -378,8 +445,10 @@ class FileSearch
         $this->files = [];
         $seen = [];
         $this->scopeFileCount = 0;
+        $this->totalFiles = 0;
         $this->unseenFiles = [];
         $this->missingFiles = [];
+        $this->unopenedFolders = [];
         // Per walk, like the counters above. The reconcile phase calls searchScope() once
         // per slice and reads the results per slice, and a list that survived the reset
         // would re-report slice 1's unreadable directory against slice 9.
@@ -423,7 +492,7 @@ class FileSearch
                 $this->noteNfo($real, WindowsLongPath::forPhp($real), is_link(WindowsLongPath::forPhp($real)));
             }
             if ($filter->accepts($real)) {
-                $this->files[] = $real;
+                $this->keep($real);
             }
         }
 
@@ -445,10 +514,15 @@ class FileSearch
             $this->lastStep = null;
         }
 
-        $this->files = self::withoutUnopenedFolders($this->files, [...$this->unreadableDirectories, ...$this->failedOpens]);
+        if ($this->sink !== null) {
+            // The files were handed on, so the caller takes back the folders among them and sorts.
+            $this->unopenedFolders = array_values([...$this->unreadableDirectories, ...$this->failedOpens]);
+        } else {
+            $this->files = self::withoutUnopenedFolders($this->files, [...$this->unreadableDirectories, ...$this->failedOpens]);
+            sort($this->files);
+            $this->totalFiles = count($this->files);
+        }
         $this->failedOpens = [];
-        sort($this->files);
-        $this->totalFiles = count($this->files);
 
         // A final tick so the caller's line ends on the real figure rather than the last
         // multiple of the interval. A 12,499-file walk otherwise finishes reporting 12,000
@@ -619,6 +693,12 @@ class FileSearch
                         $iterator->pruneChildrenOf($walkPath);
                         continue;
                     }
+                    // A named folder inside this one is walked as its own root, so a walk that hands
+                    // its files on meets its files once.
+                    if ($this->rootKeys !== [] && isset($this->rootKeys[rtrim(PathNormalizer::onDiskKey($directory), '/')])) {
+                        $iterator->pruneChildrenOf($walkPath);
+                        continue;
+                    }
                     // A directory the mount is showing twice under two spellings. Asked before
                     // the descent, so the second spelling's files never enter the walk.
                     if ($this->isOneDirectorySeenTwice($walkPath, $foldedSiblings, $stored)) {
@@ -653,14 +733,18 @@ class FileSearch
                     continue;
                 }
 
-                $seen[$pathname] = true;
+                // A walk that hands its files on keeps only the named files, which are all it can
+                // meet twice, because a named folder inside a named one is walked once.
+                if ($this->sink === null) {
+                    $seen[$pathname] = true;
+                }
                 $this->scopeFileCount++;
                 $this->tickWalkProgress($onProgress);
                 if ($this->nfoPaths?->notes($pathname) === true && !$filter->hidesFile($pathname)) {
                     $this->noteNfo($pathname, $walkPath, $isLink);
                 }
                 if ($filter->accepts($pathname)) {
-                    $this->files[] = $pathname;
+                    $this->keep($pathname);
                 }
             }
             $this->notePause($this->takePause(), $this->reportUnopened($iterator, $stored));
@@ -1295,6 +1379,48 @@ class FileSearch
     }
 
     /**
+     * What {@see searchFromPaths()} does to each path of the library database, one path at a time,
+     * for a run that reads its paths as the read gives them and keeps none of them. The closure it
+     * gives takes each path and hands `$onPath` each path searchFromPaths() would count in the run's
+     * scope, in the spelling it would keep, with whether it is one of the run's files. The same path
+     * can come more than once, as a query that joins a file's tracks gives it, so the caller counts
+     * and lists each path once.
+     *
+     * @param \Closure(string, bool): void $onPath
+     * @return \Closure(string): void
+     */
+    public function libraryPathsInto(\Closure $onPath): \Closure
+    {
+        $this->files = [];
+        $this->scopeFileCount = 0;
+        $this->totalFiles = 0;
+        $this->unseenFiles = [];
+        $this->missingFiles = [];
+        $this->unreadableDirectories = [];
+        $this->collidedDirectories = [];
+        $this->collidedPrefixes = [];
+        $this->outputTempDirectories = [];
+        $this->resetLinks();
+        $libraries = $this->libraryRegistry->getLibrariesAndWorkFolders();
+        $filter = FileFilter::fromRunOptions($this->runOptions, $this->exclusionPolicyFactory->current(), $this->logger, $libraries);
+
+        return static function (string $path) use ($filter, $libraries, $onPath): void {
+            if (trim($path) === '') {
+                return;
+            }
+            if (!$filter->accepts($path)) {
+                $onPath($path, false);
+
+                return;
+            }
+            $real = self::canonicalFile($libraries, $path);
+            if ($real !== false) {
+                $onPath($real, $filter->accepts($real));
+            }
+        };
+    }
+
+    /**
      * The explicit files of the last walk that name no file this process can see, as they were
      * given. A folder above one that refuses this process reads the same as a file that is gone.
      *
@@ -1395,6 +1521,18 @@ class FileSearch
         return $this->danglingLinks;
     }
 
+    /** Keeps an accepted file, or hands it on in a walk that hands its files on, and counts it. */
+    private function keep(string $path): void
+    {
+        if ($this->sink === null) {
+            $this->files[] = $path;
+
+            return;
+        }
+        $this->totalFiles++;
+        ($this->sink)($path);
+    }
+
     /** Whether `$path` is a silent folder or inside one, decided from the strings alone. */
     private function insideSilentFolder(string $path): bool
     {
@@ -1441,6 +1579,7 @@ class FileSearch
         $this->collidedDirectories = [];
         $this->collidedPrefixes = [];
         $this->outputTempDirectories = [];
+        $this->unopenedFolders = [];
         $this->resetLinks();
     }
 }

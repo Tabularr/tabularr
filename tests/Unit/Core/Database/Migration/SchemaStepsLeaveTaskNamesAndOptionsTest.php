@@ -41,6 +41,16 @@ final class SchemaStepsLeaveTaskNamesAndOptionsTest extends TestCase
         'R121OwedWorkFromRuntime.php' => "It moves the counts of the runtime table scan_joins into scan_requests of each waiting scan, a record of who asked for the scan.",
     ];
 
+    /**
+     * The steps after the marking step that read a task's stored name or options and write neither, each
+     * with why. Such a step may name the columns of {@see COLUMNS}, but no `UPDATE` in it sets one.
+     *
+     * @var array<string, string>
+     */
+    private const array READ_ONLY = [
+        'V352TrackAndStarterCopiesFollowTheirTemplate.php' => "It reads each Edit Tracks preset's name and options to recognize an unchanged copy of a track template, and writes template_json alone.",
+    ];
+
     /** The columns that hold a task's stored name or a saved set of its options. */
     private const array COLUMNS = ['options_json', 'settings_json', 'preset_name', 'schedule_name', 'name_kind', 'name_prefix', 'name_suffix', 'options_version'];
 
@@ -65,6 +75,14 @@ final class SchemaStepsLeaveTaskNamesAndOptionsTest extends TestCase
                     continue;
                 }
                 $source = (string) file_get_contents($file);
+                if (isset(self::READ_ONLY[basename($file)])) {
+                    foreach (self::COLUMNS as $column) {
+                        if (preg_match('/\bUPDATE\b[^;]*?\bSET\b[^;]*\b' . $column . '\s*=/is', $source) === 1) {
+                            $offenders[] = basename($file) . ' writes ' . $column;
+                        }
+                    }
+                    continue;
+                }
                 foreach (self::COLUMNS as $column) {
                     if ($column === 'options_json' && isset(self::WRITE_ONLY_UNDECLARED_KEYS[basename($file)])) {
                         continue;

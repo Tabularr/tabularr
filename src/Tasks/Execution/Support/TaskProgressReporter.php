@@ -155,18 +155,9 @@ class TaskProgressReporter
         $isTerminal = JobLifecycle::tryFrom($normalizedStatus)?->isTerminal() ?? false;
         // The counts ride the push the row's write goes with, so a running card's results and the
         // task monitor's count move with the run rather than stay at what the page was drawn with.
-        if ($this->resultCounts !== null && $this->resultCounts->total > 0) {
-            $counts = $this->resultCounts;
-            $extra[TaskProgressEvent::RESULT_COUNTS] = [
-                'done'         => max(0, $counts->evaluated) + max(0, $counts->failed),
-                'whole'        => $counts->total,
-                'evaluated'    => max(0, $counts->evaluated),
-                'failed'       => max(0, $counts->failed),
-                'skipped'      => max(0, $counts->skipped),
-                'changed'      => max(0, $counts->changed),
-                'matched'      => max(0, $counts->matched),
-                'would_change' => max(0, $counts->wouldChange),
-            ];
+        $counts = $this->resultCounts?->progressCounts();
+        if ($counts !== null) {
+            $extra[TaskProgressEvent::RESULT_COUNTS] = $counts;
         }
         if ($this->currentMediaFileId !== null && !$isTerminal) {
             $extra['current_media_file_id'] = $this->currentMediaFileId;
@@ -330,6 +321,25 @@ class TaskProgressReporter
         $this->taskJobLifecycleRepository->writeCommittedLine($this->jobId, $percent, VisibleText::validUtf8($message))
             ->log($this->resultHandler, __METHOD__);
         $this->lastWrittenPercent = $percent;
+    }
+
+    /**
+     * Writes the run's stage list to its row at once, without a line or a publish, so the row
+     * says where the run is before the run goes on. A run with no stage list writes nothing.
+     */
+    public function writeStages(): void
+    {
+        $snapshot = $this->stageSnapshot();
+        if ($snapshot === null || $snapshot->isEmpty()) {
+            return;
+        }
+        $encoded = Json::encodeDisplayValue($snapshot->toArray());
+        if ($encoded === null) {
+            Result::invalidJsonFailure('Could not encode task progress stages for storage.')->log($this->resultHandler, __METHOD__);
+
+            return;
+        }
+        $this->taskJobLifecycleRepository->updateStages($this->jobId, $encoded)->log($this->resultHandler, __METHOD__);
     }
 
     /** Publishes the next stage transition even inside the normal progress interval. */

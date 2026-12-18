@@ -65,6 +65,8 @@ A task that is a single step, such as a database backup, has no list. Its monito
 
 The steps are known before the run starts, so they all show from the first second. A file list grows as the run reaches each file.
 
+A run that works file by file first finds its files, and until it has found them all, its monitor says *Finding files* where the list goes. A run canceled before it found them all lists no file, and its monitor says that the task was canceled while it was finding files, so it has no file results.
+
 A waiting run that another run holds back says which, as in "Waiting for Rebuild Title Metadata #6006 to finish.", and the line follows the queue, so it names the next run it waits for once that one ends.
 
 When *Monitor for Changes* queues a library scan while another scan of the same folders is running, the running scan takes those folders on and walks them before it finishes. Its monitor says so, as in "3 folders changed during the running scan. Task #41 walks them before it finishes, and this run then ends.", and the {page:Tasks} shows that line on the running scan's card rather than a second card. [Library Scan](../system-tasks/library-scan.md#a-change-made-during-a-long-scan-is-scanned-by-it) covers when a folder is left to the queued scan.
@@ -174,7 +176,7 @@ A run of {task:3b3ffe32} has a line above each series' files that says what the 
 
 A dry run of a rename highlights what changes in each name, as a real run does.
 
-A run that renamed files offers *Undo Rename* in its *Run Info* panel and on its row of the {page:Tasks}, also when the run was canceled or failed. It starts a {task:ee3206ea} run that gives each file its previous name back. It stays available as long as the run's file list is kept.
+A run that renamed files offers *Undo Rename* in its *Run Info* panel and on its row of the {page:Tasks}, also when the run was canceled or failed. It starts a {task:ee3206ea} run that gives each file its previous name back. A run of {task:1cd7fc9a} offers *Undo Move* instead, which moves each file back to the folder it came from. Either stays available as long as the run's file list is kept.
 
 A run that locked titles or summaries in Plex, Jellyfin, or Emby offers *Undo Lock* in the same places, which unlocks what that run locked. {task:20c92dd9} says what it leaves.
 

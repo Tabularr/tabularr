@@ -41,7 +41,7 @@ Season 0 goes to `Specials`, as Sonarr and Plex name it.
 
 ### Undo
 
-Nothing goes to [the trash](../tasks/trash.md), because a move keeps every file. The file's [File History](../tasks/file-history.md) shows the move. To move a file back, select it in the *Media Table* and use *Move to Folder…*.
+The run's row on the {page:Tasks} and its *Run Info* panel in [the task monitor](../tasks/task-monitor.md) offer *Undo Move*, which moves every episode and its sidecars back to the series folder. It removes a season folder it leaves empty only when this run made that folder, and with *Ask Connections to Rescan* on it asks the same library scan of the series folder as the run did. Nothing goes to [the trash](../tasks/trash.md), because a move keeps every file, and the file's [File History](../tasks/file-history.md) shows each move.
 
 ## What it needs
 

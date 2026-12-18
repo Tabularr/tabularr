@@ -134,12 +134,6 @@ final class SettingsRegistry
         // Set only by the fresh-database build, and cleared by the first web boot as it saves
         // the starter presets. See StarterPresetSeeder.
         'media_table.starter_presets_pending' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
-        // The version of the shipped track templates whose unchanged copies this install has
-        // upgraded, raised by the first web boot after a template changes. See TrackTemplateCopyUpgrade.
-        'track_presets.template_copies_version' => ['type' => 'int', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
-        // The version of the starter Auto Tagging rules whose unchanged copies this install has
-        // upgraded, raised by the first web boot after a starter changes. See StarterRuleCopyUpgrade.
-        'title_tags.starter_copies_version' => ['type' => 'int', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
         // The setup steps the person saved in Setup, by step name. A step's rail mark needs it.
         // See SetupSavedSteps.
         'setup.saved_steps' => ['type' => 'json', 'category' => 'ui', 'default' => '[]', 'store' => self::STORE_DB, 'internal' => true],
@@ -1421,6 +1415,13 @@ final class SettingsRegistry
     public const int SQLITE_STATEMENT_CACHE_MAX = 128;
 
     /**
+     * The most values a statement binds for a {@see \App\Core\Database\SqliteStatementRunner}
+     * to keep it, because a kept statement holds its last values, and a statement of more values,
+     * such as a write of a few hundred rows, comes in a text of its own for each length of list.
+     */
+    public const int SQLITE_STATEMENT_CACHE_MAX_BINDINGS = 64;
+
+    /**
      * How long a statement takes, in milliseconds, before
      * {@see \App\Core\Database\SqliteStatementRunner} logs a debug line for it by itself, so
      * a slow statement shows in the log even when its caller logs nothing. The container's
@@ -2145,7 +2146,8 @@ final class SettingsRegistry
     /**
      * Free space a task needs on top of the source file's size before it starts, since the
      * output is about the source's size. A task on a full disk then fails at once and says
-     * why, rather than after an hour of encoding.
+     * why, rather than after an hour of encoding. An output estimated under a hundredth of it
+     * keeps only its own size free, as {@see \App\Core\Files\OutputTempPathProvider} says.
      */
     public const int TEMP_FREE_SPACE_MARGIN_BYTES = 268435456;
 
@@ -5450,6 +5452,13 @@ final class SettingsRegistry
      * {@see self::TASK_PATH_RESOLVE_RANGE_MIN_PATHS} so each chunk uses the faster lookup.
      */
     public const int TASK_DISCOVERY_SEED_CHUNK_PATHS = 5_000;
+
+    /**
+     * The batches one read of a run's order gives back in {@see \App\Tasks\Batch\Processors\RunList},
+     * a batch being a title folder, a season or title row, or a named folder, so a page of a run
+     * that works a page of batches at a time is read in few reads.
+     */
+    public const int TASK_RUN_LIST_BATCHES_PER_READ = 500;
 
     /**
      * Listed files a Skip Processed run decides at a time
