@@ -93,12 +93,33 @@ final class OcrRepairsTest extends TestCase
         yield 'a line in capitals' => ["MI PIACE IL\nSOLLETICO AI PIEDI.", 'ita'];
         yield 'dashes around a question' => ["– Kto to? –\nTo twoja matka.", 'pol'];
         yield 'letters as names' => ['N Tom e Maria D. Silva', 'por'];
+        // Hard of hearing subtitles in German write a sound between asterisks, and lyrics in
+        // other languages too, so an asterisk the picture shows is not a note Tesseract misread.
+        yield 'a sound between asterisks' => ['* Das Telefon klingelt. *', 'deu'];
+        yield 'a sound of one word between asterisks' => ['- * Gelächter *', 'deu'];
+        yield 'a lyric a subtitle writes between asterisks' => ['* Howdja like to love me *', 'eng'];
+        yield 'a sign in capitals after an asterisk' => ["* PAGARAM COM O\nPRÓPRIO SANGUE", 'por'];
     }
 
     #[DataProvider('rightLinesOfOtherLanguages')]
     public function testALineThatOnlyLooksLikeALyricStays(string $text, string $language): void
     {
         self::assertSame($text, OcrRepairs::repair($text, $language));
+    }
+
+    /**
+     * Tesseract's Greek model reads a letter with a tonos as a polytonic letter, so Greek text loses
+     * the breathing marks and the iota subscript and keeps one tonos, and a polytonic mark read for
+     * an apostrophe becomes one. The letters of another script keep their accents.
+     */
+    public function testGreekReadInThePolytonicFormIsMadeMonotonic(): void
+    {
+        self::assertSame('Ο άνθρωπος ήταν εδώ.', OcrRepairs::repair('Ὁ ἄνθρωπος ἦταν ἐδώ.', 'ell'));
+        self::assertSame('Άννα, πού είσαι;', OcrRepairs::repair('Ἄννα, ποὺ εἶσαι;', 'ell'));
+        self::assertSame("σ' αγαπώ", OcrRepairs::repair('σ᾿ αγαπώ', 'ell'));
+        self::assertSame('Ναΐ, café.', OcrRepairs::repair('Ναΐ, café.', 'ell'));
+        self::assertSame('Ξέρεις τι ώρα είναι;', OcrRepairs::repair('Ξέρεις τι ώρα είναι;', 'ell'));
+        self::assertSame('Ὁ ἄνθρωπος', OcrRepairs::repair('Ὁ ἄνθρωπος', 'rus'), 'Only text read with the Greek model is changed.');
     }
 
     public function testItalianIoReadAsLoIsRepaired(): void

@@ -11,7 +11,8 @@ use App\MediaProcessing\Subtitles\Fixing\EnglishOcrPatterns;
  *
  * English text takes Fix Subtitles' four repairs of a capital I, which {@see EnglishOcrPatterns}
  * holds for both, and the repairs measured on 5,256 cues of real English Blu-ray subtitles on
- * 2026-12-17. Italian text takes the repair of Io, which Tesseract reads as lo. Text of every
+ * 2026-12-17. Italian text takes the repair of Io, which Tesseract reads as lo, and Greek text is
+ * made monotonic, because Tesseract writes polytonic marks modern Greek does not use. Text of every
  * language takes the repairs of the music note, because Tesseract has no music note in any model
  * and reads one as another sign whatever the language. Each repair was kept only where it changed
  * no cue that was already right on the cues it was tuned on, and the repairs added on 2026-12-18
@@ -27,14 +28,17 @@ final class OcrRepairs
      * starts with no note stays, because French closes a quote with it. A line that starts with one
      * of the other signs or letters Tesseract reads a note as, such as +, 0, N, X, or JS, before a
      * capital or a quote, and ends with another, such as », O, U, or QD, has both made notes,
-     * because a written line does not start and end that way.
+     * because a written line does not start and end that way. An asterisk is not one of those
+     * signs, because hard of hearing subtitles in German write a sound between two asterisks,
+     * such as the ringing of a telephone, and Tesseract read no note of the measured subtitles as
+     * an asterisk.
      *
      * @var array<non-empty-string, string>
      */
     public const array MUSIC_NOTE = [
         '/^(-?)\h?(?:J|>|»|D>)\h+(?=[\p{L}"\'“])/mu' => '$1♪ ',
         '/^(-?♪ .*?)\h+(?:J|>|»|D)$/mu' => '$1 ♪',
-        '/^(-?)\h?(?:JS|QD|>»|[+»>)(*,NXDÙJ03])\h+(?=[\p{Lu}"\'“])(.+?)\h+(?:QD|JS|\+»|7!|[+»>)(*NXDOUJ035])$/mu' => '$1♪ $2 ♪',
+        '/^(-?)\h?(?:JS|QD|>»|[+»>)(,NXDÙJ03])\h+(?=[\p{Lu}"\'“])(.+?)\h+(?:QD|JS|\+»|7!|[+»>)(NXDOUJ035])$/mu' => '$1♪ $2 ♪',
     ];
 
     /**
@@ -80,6 +84,9 @@ final class OcrRepairs
         if ($language === 'ita') {
             return self::apply($text, self::ITALIAN);
         }
+        if ($language === 'ell') {
+            return self::monotonicGreek($text);
+        }
         if ($language !== 'eng') {
             return $text;
         }
@@ -114,6 +121,34 @@ final class OcrRepairs
         '/(?<=\p{L})[\'’][Ll](?=[\s.,!?]|$)/mu' => '\'ll',
         '/(?<=\h)\|(?=\h|$)/mu' => 'I',
     ];
+
+    /**
+     * Greek text in the monotonic form modern Greek writes, because Tesseract's Greek model also
+     * knows the polytonic form and reads a letter with a tonos as one with breathing marks and other
+     * accents, such as ὁ for ο and Ἄ for Ά. Each Greek letter loses its smooth and rough breathing,
+     * its iota subscript, and any macron or breve, a grave or a circumflex becomes the tonos, and a
+     * letter keeps one tonos and its diaeresis. A polytonic mark standing alone, which Tesseract
+     * reads an apostrophe as, becomes the apostrophe. Letters of other scripts keep their accents.
+     */
+    private static function monotonicGreek(string $text): string
+    {
+        if (preg_match('/[\x{1F00}-\x{1FFF}\x{0300}\x{0313}\x{0314}\x{0342}\x{0345}\x{0374}\x{0384}]/u', $text) !== 1) {
+            return $text;
+        }
+        $text = strtr($text, ["\u{1FBD}" => "'", "\u{1FBF}" => "'", "\u{1FFE}" => "'"]);
+        $decomposed = \Normalizer::normalize($text, \Normalizer::FORM_D);
+        if (!is_string($decomposed)) {
+            return $text;
+        }
+        $mapped = preg_replace_callback('/(\p{Greek})(\p{Mn}+)/u', static function (array $match): string {
+            $marks = preg_replace(['/[\x{0313}\x{0314}\x{0345}\x{0304}\x{0306}]/u', '/[\x{0300}\x{0342}]/u'], ['', "\u{0301}"], $match[2]) ?? $match[2];
+
+            return $match[1] . (preg_replace('/\x{0301}+/u', "\u{0301}", $marks) ?? $marks);
+        }, $decomposed);
+        $composed = \Normalizer::normalize($mapped ?? $decomposed, \Normalizer::FORM_C);
+
+        return is_string($composed) ? $composed : $text;
+    }
 
     /** @param array<non-empty-string, string> $patterns */
     private static function apply(string $text, array $patterns): string
