@@ -31,11 +31,13 @@ use App\Core\Utils\RowCast;
  * a copy of the item's links with their positions, because it holds the same episodes. A film's
  * extra is left whole, because the unique index on its key lets one item hold it. While
  * `$sideFilesApart` is false, a side file such as a subtitle stays on the line of the video whose
- * name starts its own, or on the line that keeps the item, because the readers of a video's side
- * files still find them on the video's item.
+ * name, now or in an earlier version, starts its own, also when that video left the item they
+ * shared, or on the line that keeps the item, because the readers of a video's side files still
+ * find them on the video's item.
  *
  * A subtitle check goes with every line whose video had the bytes it was made on, and one that
- * matches none stays where it was. A new subtitle follows its file, which the caller has set the
+ * matches none stays where it was. Where a line holds the same check already, made by Tabularr, it
+ * takes the kind and time of a person's check. A new subtitle follows its file, which the caller has set the
  * trigger `media_new_subtitles_follow_file` aside for, because the trigger would move a check with
  * every subtitle row it names, also onto a line whose video never had the check's bytes. A second
  * run finds nothing to split and moves nothing.
@@ -61,6 +63,9 @@ final class FileLineageSplit
     /** @var array<string, int> */
     private array $counts = [];
 
+    /** @var array<string, array{int, int, string, string}> The link history to write, as the item a file came from, its line, and the span. */
+    private array $pendingHistory = [];
+
     /** @var array<string, bool> */
     private array $mediaExtensions;
 
@@ -81,7 +86,7 @@ final class FileLineageSplit
     {
         $this->counts = ['items_split' => 0, 'lines_made' => 0, 'rows_moved' => 0, 'by_event' => 0, 'by_path' => 0, 'by_time' => 0,
             'across_items' => 0, 'not_placed_for_certain' => 0, 'link_history_rows' => 0, 'links_copied' => 0, 'checks_copied' => 0,
-            'checks_moved' => 0, 'checks_unmatched' => 0, 'new_subtitles_followed' => 0];
+            'checks_moved' => 0, 'checks_unmatched' => 0, 'new_subtitles_followed' => 0, 'side_files_followed' => 0];
         $across = $this->acrossItems();
         if ($across->isFailure()) {
             return $across;
@@ -293,10 +298,11 @@ final class FileLineageSplit
      */
     private function placeLines(array $byId, array $components, array $items, string $now): Result
     {
-        // A physical file is homed on the item of its newest version, which is where the file is now.
+        // A physical file is homed on the item of its newest version, which is where the file is now,
+        // and a side file on the item of the video it shared an item with.
         $homed = [];
-        foreach ($components as $root => $ids) {
-            $homed[$byId[max($ids)]['item']][] = $root;
+        foreach ($this->homesOf($byId, $components) as $root => $home) {
+            $homed[$home][] = $root;
         }
         $statements = $this->statements;
         foreach ($homed as $home => $roots) {
@@ -335,7 +341,95 @@ final class FileLineageSplit
             }
         }
 
+        return $this->writeLinkHistory();
+    }
+
+    /**
+     * Writes the link history the batch's moves noted, one row for each link of each item a line
+     * took files from, and forgets it.
+     *
+     * @return Result<null>
+     */
+    private function writeLinkHistory(): Result
+    {
+        $spans = $this->pendingHistory;
+        $this->pendingHistory = [];
+        foreach ($spans as [$from, $target, $started, $ended]) {
+            $kept = $this->statements->keepLinksInHistory($from, $target, $started, $ended);
+            if ($kept->isFailure()) {
+                return $kept;
+            }
+            $this->counts['link_history_rows'] += $kept->getValue();
+        }
+
         return Result::success('Lines placed.', LogLevel::Debug);
+    }
+
+    /**
+     * The item each physical file is homed on: the item of its newest version, and for a side file
+     * whose video left the item they shared, as a video a scan found renamed to another episode
+     * does, the item that video is homed on, so the side file stays on its video's line.
+     *
+     * @param array<int, array{id: int, item: int, path: string, name: string, media: bool, ext: string, size: int, hash: ?string, created: string, deleted: ?string, reason: ?string}> $byId
+     * @param array<int, non-empty-list<int>> $components
+     * @return array<int, int> The home item of each root.
+     */
+    private function homesOf(array $byId, array $components): array
+    {
+        $homes = [];
+        $mediaOnItem = [];
+        foreach ($components as $root => $ids) {
+            $newest = $byId[max($ids)];
+            $homes[$root] = $newest['item'];
+            if ($newest['media']) {
+                foreach ($ids as $id) {
+                    $mediaOnItem[$byId[$id]['item']][$root] = true;
+                }
+            }
+        }
+        if ($this->sideFilesApart) {
+            return $homes;
+        }
+        foreach ($components as $root => $ids) {
+            $newest = $byId[max($ids)];
+            if ($newest['media']) {
+                continue;
+            }
+            $video = $this->videoNamed($newest['name'], $byId, $components, array_keys($mediaOnItem[$newest['item']] ?? []));
+            if ($video !== null && $homes[$video] !== $homes[$root]) {
+                $homes[$root] = $homes[$video];
+                $this->counts['side_files_followed']++;
+            }
+        }
+
+        return $homes;
+    }
+
+    /**
+     * Of the video roots, the one with a version whose name, without its extension, starts the side
+     * file's name before a dot, the longest such name winning, or null when none does.
+     *
+     * @param array<int, array{id: int, item: int, path: string, name: string, media: bool, ext: string, size: int, hash: ?string, created: string, deleted: ?string, reason: ?string}> $byId
+     * @param array<int, non-empty-list<int>> $components
+     * @param list<int> $videoRoots
+     */
+    private function videoNamed(string $sideName, array $byId, array $components, array $videoRoots): ?int
+    {
+        $best = null;
+        $bestLength = -1;
+        foreach ($videoRoots as $root) {
+            foreach ($components[$root] as $id) {
+                $name = $byId[$id]['name'];
+                $dot = strrpos($name, '.');
+                $stem = $dot === false ? $name : substr($name, 0, $dot);
+                if ($stem !== '' && str_starts_with($sideName, $stem . '.') && strlen($stem) > $bestLength) {
+                    $best = $root;
+                    $bestLength = strlen($stem);
+                }
+            }
+        }
+
+        return $best;
     }
 
     /**
@@ -344,9 +438,9 @@ final class FileLineageSplit
      *
      * The video or audio file whose newest version is live and newest keeps the item. Every other
      * such file is a line of its own. A side file is a line of its own while side files go apart,
-     * and otherwise joins the line of the video whose name starts its own, or the line that keeps
-     * the item. A film's extra was left out of the batch, and an item with no video or audio file
-     * keeps every side file.
+     * and otherwise joins the line of the video one of whose names starts its own, or the line that
+     * keeps the item. A film's extra was left out of the batch, and an item with no video or audio
+     * file keeps every side file.
      *
      * @param array<int, array{id: int, item: int, path: string, name: string, media: bool, ext: string, size: int, hash: ?string, created: string, deleted: ?string, reason: ?string}> $byId
      * @param array<int, non-empty-list<int>> $components
@@ -397,22 +491,10 @@ final class FileLineageSplit
      */
     private function videoLineOf(string $sideName, array $byId, array $components, array $targets, int $home): int
     {
-        $best = $home;
-        $bestLength = -1;
-        foreach ($targets as $root => $line) {
-            $video = $byId[max($components[$root])];
-            if (!$video['media']) {
-                continue;
-            }
-            $dot = strrpos($video['name'], '.');
-            $stem = $dot === false ? $video['name'] : substr($video['name'], 0, $dot);
-            if ($stem !== '' && str_starts_with($sideName, $stem . '.') && strlen($stem) > $bestLength) {
-                $best = $line;
-                $bestLength = strlen($stem);
-            }
-        }
+        $videos = array_values(array_filter(array_keys($targets), static fn(int $root): bool => $byId[max($components[$root])]['media']));
+        $video = $this->videoNamed($sideName, $byId, $components, $videos);
 
-        return $best;
+        return $video === null ? $home : $targets[$video];
     }
 
     /**
@@ -430,7 +512,7 @@ final class FileLineageSplit
     }
 
     /**
-     * Moves the rows of one physical file onto its line's item, and keeps in the link history the
+     * Moves the rows of one physical file onto its line's item, and notes for the link history the
      * episodes of each other item a row came from, with the time the file was on them.
      *
      * @param array<int, array{id: int, item: int, path: string, name: string, media: bool, ext: string, size: int, hash: ?string, created: string, deleted: ?string, reason: ?string}> $byId
@@ -454,14 +536,14 @@ final class FileLineageSplit
                 $cameFrom[$from][] = $id;
             }
         }
+        // Every file that came to the line from one item adds to one span of that item's links, so the
+        // video and the subtitles renamed with it leave one history row for each link.
         foreach ($cameFrom as $from => $fromIds) {
             $started = min(array_map(static fn(int $id): string => $byId[$id]['created'], $fromIds));
             $ended = max(array_map(static fn(int $id): string => (string) ($byId[$id]['deleted'] ?? $byId[$id]['created']), $fromIds));
-            $kept = $statements->keepLinksInHistory($from, $target, $started, $ended);
-            if ($kept->isFailure()) {
-                return $kept;
-            }
-            $this->counts['link_history_rows'] += $kept->getValue();
+            $key = $from . ':' . $target;
+            $span = $this->pendingHistory[$key] ?? [$from, $target, $started, $ended];
+            $this->pendingHistory[$key] = [$from, $target, min($span[2], $started), max($span[3], $ended)];
         }
 
         return Result::success('Rows moved.', LogLevel::Debug);

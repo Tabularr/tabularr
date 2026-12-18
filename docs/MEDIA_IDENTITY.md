@@ -311,25 +311,29 @@ left on the wrong title through `ScannedFilePipeline::applyRelink()`.
 
 An episode, a track, a film, or an extra is one identity however many files hold it, and each
 physical file has its own line of versions on an item of its own. A file of two episodes is one line
-that links two identities, and two copies of an episode are two lines that link one. The schema
-step that gives each file its own line runs `FileLineageSplit`, which splits every item that holds
-two physical files. It joins the rows of an item into physical files by, in this order, a `media_file_events` row from
-the old version to the new one, the same path, and a successor written in the second the old version
-closed with a reason that names a successor. A row whose successor cannot be told for certain ends
-its line and its successor starts one, so no row moves on a guess. The line that holds the newest
-live video or audio file keeps the item's ID, so every reference to the item stays, and every other
-line gets a new item with the same title, part, kind, and links. A side file stays on the line of the
-video whose name starts its own, because the readers of a video's side files find them on the
-video's item, and a film's extra stays whole, because the unique index on its key lets one item hold
-it. A subtitle check goes with every line whose video had the bytes it was made on, and a new
-subtitle follows its file.
+that links two identities, and two copies of an episode are two lines that link one. The schema step
+that gives each file its own line runs `FileLineageSplit`, which splits every item that holds two
+physical files. It joins the rows of an item into physical files by, in this order, a
+`media_file_events` row from the old version to the new one, the same path, and a successor written
+in the second the old version closed with a reason that names a successor. A row whose successor
+cannot be told for certain ends its line and its successor starts one, so no row moves on a guess.
+The line that holds the newest live video or audio file keeps the item's ID, so every reference to
+the item stays, and every other line gets a new item with the same title, part, kind, and links. A
+side file stays on the line of the video whose name, now or in an earlier version, starts its own,
+because the readers of a video's side files find them on the video's item, so a subtitle that went
+missing before its video was renamed to another episode still goes with the video. A film's extra
+stays whole, because the unique index on its key lets one item hold it. A subtitle check goes with
+every line whose video had the bytes it was made on, and where that line holds the same check
+already, made by Tabularr, it takes the kind of a person's check, because only the kind says a
+person made it. A new subtitle follows its file.
 
-`media_entry_item_history` keeps the episodes and tracks a line held before, with when it held them,
-so the History of a file renamed to another episode still lists the other files of the episode it
-left. `replaceItemEntryLinks()` writes a row for each link it drops, and the step writes one for each
-file a scan found renamed to another episode, which a scan closes as renamed or moved and writes
-again in the same second with the same size and edge hash, and which continues its line on the item
-of its new episode.
+`media_entry_item_history` keeps the episodes and tracks a line held before, at the positions it
+held them, with when it held them, so the History of a file renamed to another episode still lists
+the other files of the episode it left. `replaceItemEntryLinks()` writes a row for each link it
+drops or puts at another position. The step writes one for each link a file left when a scan found
+it renamed to another episode, which the scan closed as renamed or moved and wrote again in the same
+second with the same size and edge hash, and the file's line continues on the item of its new
+episode. The video and the side files renamed with it leave one row for each link.
 
 The History dialog of a file lists the file's own versions first and numbers only those, then
 under "Other Files of Episode S01E02", "Other Files of This Movie", or "Other Files of This Extra"

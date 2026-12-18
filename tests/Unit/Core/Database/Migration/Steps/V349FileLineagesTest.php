@@ -130,6 +130,45 @@ final class V349FileLineagesTest extends TestCase
         self::assertSame([[2, 1]], $this->links(10), 'The item the file left keeps its episode, as an item a file left always does.');
     }
 
+    public function testAVideoRenamedWithItsSubtitlesLeavesOneHistoryRowAndTakesItsMissingSubtitleAndItsMark(): void
+    {
+        // Rename Files took S01E02 to S01E03 with two of its subtitles, a third had gone missing,
+        // and the rename carried the person's check to the new item.
+        $this->item(10, 1, 'entry', [2]);
+        $this->item(11, 1, 'entry', [3]);
+        $this->file(100, 10, '/tv/Show/Show - S01E02 - Two.mkv', 'cc', 800, self::THEN, self::LATER, 'renamed');
+        $this->file(101, 10, '/tv/Show/Show - S01E02 - Two.en.srt', 'c1', 10, '2026-12-01 10:00:05', self::LATER, 'renamed');
+        $this->file(102, 10, '/tv/Show/Show - S01E02 - Two.en.sdh.srt', 'c2', 11, '2026-12-02 10:00:00', self::LATER, 'renamed');
+        $this->file(103, 10, '/tv/Show/Show - S01E02 - Two.fr.srt', 'c3', 12, self::THEN, '2026-12-04 10:00:00', 'missing');
+        $this->file(110, 11, '/tv/Show/Show - S01E03 - Two.mkv', 'cc', 800, self::LATER);
+        $this->file(111, 11, '/tv/Show/Show - S01E03 - Two.en.srt', 'c1', 10, self::LATER);
+        $this->file(112, 11, '/tv/Show/Show - S01E03 - Two.en.sdh.srt', 'c2', 11, self::LATER);
+        $this->check(1, 10, 'sub', 'cc', 800);
+        $this->check(2, 11, 'sub', 'cc', 800, 'carried');
+
+        self::assertTrue($this->apply());
+
+        self::assertSame([100 => 11, 101 => 11, 102 => 11, 103 => 11, 110 => 11, 111 => 11, 112 => 11], $this->itemsOf([100, 101, 102, 103, 110, 111, 112]));
+        self::assertSame([[2, 11, 1, self::THEN, self::LATER]], $this->history(), 'The video and the subtitles renamed with it leave one row for the episode they left.');
+        self::assertSame('marked', $this->db->querySingle('SELECT check_kind FROM media_subtitle_checks WHERE media_item_id = 11'), 'The check on the line says a person made it.');
+    }
+
+    public function testATwoEpisodeFileRenamedOneEpisodeOnKeepsTheOrderItHeldTheEpisodesIn(): void
+    {
+        foreach ([5, 6, 7] as $episode) {
+            $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$episode}, 1, 1, {$episode}, '" . self::THEN . "', '" . self::THEN . "')");
+        }
+        $this->item(12, 1, 'entry', [5, 6]);
+        $this->item(13, 1, 'entry', [6, 7]);
+        $this->file(120, 12, '/tv/Show/Show - S01E05-E06 - Pair.mkv', 'ee', 900, self::THEN, self::LATER, 'renamed');
+        $this->file(130, 13, '/tv/Show/Show - S01E06-E07 - Pair.mkv', 'ee', 900, self::LATER);
+
+        self::assertTrue($this->apply());
+
+        self::assertSame([120 => 13, 130 => 13], $this->itemsOf([120, 130]));
+        self::assertSame([[5, 13, 1, self::THEN, self::LATER], [6, 13, 2, self::THEN, self::LATER]], $this->history(), 'Episode 6 was second before and is first now, so the history keeps where it was.');
+    }
+
     public function testARenamedRowWithTwoCandidatesEndsItsLineAndAFilmExtraStaysWhole(): void
     {
         $this->item(10, 1, 'entry', [4]);
@@ -189,10 +228,10 @@ final class V349FileLineagesTest extends TestCase
             VALUES ({$id}, {$item}, '{$path}', '{$name}', '{$extension}', {$size}, 1, X'{$hash}', '{$created}', " . ($deleted === null ? 'NULL' : "'{$deleted}'") . ', ' . ($reason === null ? 'NULL' : "'{$reason}'") . ')');
     }
 
-    private function check(int $id, int $item, string $subtitle, string $videoHash, int $videoSize): void
+    private function check(int $id, int $item, string $subtitle, string $videoHash, int $videoSize, string $kind = 'marked'): void
     {
         $this->exec("INSERT INTO media_subtitle_checks (id, media_item_id, subtitle_kind, subtitle_hash, video_edge_hash, video_size, check_kind, checked_at)
-            VALUES ({$id}, {$item}, 'file', '{$subtitle}', X'{$videoHash}', {$videoSize}, 'marked', '" . self::THEN . "')");
+            VALUES ({$id}, {$item}, 'file', '{$subtitle}', X'{$videoHash}', {$videoSize}, '{$kind}', '" . self::THEN . "')");
     }
 
     private function newSubtitle(int $file, int $item, int $check): void
