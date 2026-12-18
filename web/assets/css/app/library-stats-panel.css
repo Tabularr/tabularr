@@ -338,7 +338,7 @@
    figures on the left, what was added in the last 30 days in the middle, and the band options
    button and Explore Library on the right, which opens the drawer under the line. The scope above the name and the shelf of
    posters are left out, and the Analyzing Libraries badge follows the figures while a run is
-   under way. */
+   under way. Below the Narrow breakpoint the recent part leaves the line too. */
 .media-panel-shell[data-band="slim"] .library-stats-rest {
     display: flex;
     align-items: center;
@@ -362,9 +362,10 @@
     height: auto;
 }
 
+/* The name gives way first, down to its first letters and its ellipsis, so it never leaves the line. */
 .media-panel-shell[data-band="slim"] .library-stats-name {
     flex: 0 1 auto;
-    min-width: 0;
+    min-width: 4em;
     font-size: var(--text-md);
 }
 
@@ -833,6 +834,13 @@ a.library-stats-bars__label:focus-visible {
    The shelf's head says Recently added and the count, and drops the days, so its link and
    Explore Library stay whole. */
 @media (width < 960px) {
+    /* The slim line leaves out Recently added, its count, and Show in Table, which the full band
+       and the drawer show, because the name, the figures, the Analyzing Libraries badge, the band
+       options button, and Explore Library fill a line this narrow. */
+    .media-panel-shell[data-band="slim"] :is(.library-stats-shelf__eyebrow, .library-stats-shelf__count) {
+        display: none;
+    }
+
     .library-stats-drawer {
         grid-template-rows: auto minmax(0, 1fr);
         grid-template-columns: minmax(0, 1fr);
