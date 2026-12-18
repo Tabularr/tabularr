@@ -296,7 +296,9 @@ class MediaDetailRepository
         }
 
         $fetchResult = $this->sqliteStatementRunner->fetchOne(
-            "SELECT mt.id, COALESCE(NULLIF(mt.title, ''), mt.artist, '') AS name, mt.title_path, mt.kind, mt.release_year
+            /* sql-identifier: the shown year is a literal ShownTitleIdentity builds from the provider catalog */
+            "SELECT mt.id, COALESCE(NULLIF(mt.title, ''), mt.artist, '') AS name, mt.title_path, mt.kind,
+                    " . ShownTitleIdentity::titleYearSql('mt') . " AS shown_year
                FROM media_titles mt
               WHERE mt.id = :id",
             [':id' => [$titleId, SQLITE3_INTEGER]],
@@ -318,7 +320,7 @@ class MediaDetailRepository
             $titleId,
             $name,
             RowCast::nullableString($row['kind'] ?? null),
-            RowCast::nullableInt($row['release_year'] ?? null),
+            RowCast::nullableInt($row['shown_year'] ?? null),
         );
         if ($shares->isFailure()) {
             return $shares;
@@ -335,25 +337,29 @@ class MediaDetailRepository
     /**
      * Whether a title other than `$titleId` of kind `$kind` and year `$year` has the name `$name`,
      * its title or, with no title, its artist, compared without letter case or accents, as the top
-     * search compares the names of its rows. Two titles with no kind or no year count as alike in
-     * that, because nothing tells them apart. A title of that name is found through the index of
-     * the titles' search names, which are the keys {@see TitleNormalizer} makes of the names and
-     * also hold the kind and the year, and one named by its artist through the index of the artists,
-     * so the check never reads every title.
+     * search compares the names of its rows. The year is the one a person sees, which
+     * {@see ShownTitleIdentity} reads, and two titles with no kind or no year count as alike in
+     * that, because nothing tells them apart. A title of that name and kind is found through the
+     * index of the titles' search names, which are the keys {@see TitleNormalizer} makes of the
+     * names, and one named by its artist through the index of the artists, so the check never reads
+     * every title and reads the year only of the few titles of that name.
      *
      * @return Result<bool>
      */
     private function sharesName(int $titleId, string $name, ?string $kind, ?int $year): Result
     {
         $found = $this->sqliteStatementRunner->fetchOne(
+            /* sql-identifier: the shown year is a literal ShownTitleIdentity builds from the provider catalog */
             "SELECT EXISTS (
-                        SELECT 1 FROM media_titles
-                         WHERE title_normalized = :normalized AND kind IS :kind AND release_year IS :year
-                           AND COALESCE(title, '') <> '' AND id <> :id
+                        SELECT 1 FROM media_titles other
+                         WHERE other.title_normalized = :normalized AND other.kind IS :kind
+                           AND COALESCE(other.title, '') <> '' AND other.id <> :id
+                           AND " . ShownTitleIdentity::titleYearSql('other') . " IS :year
                     ) OR EXISTS (
-                        SELECT 1 FROM media_titles
-                         WHERE artist = :name COLLATE NOCASE AND kind IS :kind AND release_year IS :year
-                           AND COALESCE(title, '') = '' AND id <> :id
+                        SELECT 1 FROM media_titles other
+                         WHERE other.artist = :name COLLATE NOCASE AND other.kind IS :kind
+                           AND COALESCE(other.title, '') = '' AND other.id <> :id
+                           AND " . ShownTitleIdentity::titleYearSql('other') . " IS :year
                     ) AS shares_name",
             [
                 ':normalized' => [TitleNormalizer::normalize($name), SQLITE3_TEXT],

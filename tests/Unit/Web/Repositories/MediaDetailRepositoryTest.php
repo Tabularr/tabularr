@@ -871,4 +871,25 @@ final class MediaDetailRepositoryTest extends TestCase
         self::assertSame('Heat (Original)', $this->successArray($this->repository->fetchTitlePlace(6))['crumb'] ?? null, 'Two titles with no year read alike.');
         self::assertSame('Heat', $this->successArray($this->repository->fetchTitlePlace(8))['crumb'] ?? null, 'A title with a year and one with none read apart.');
     }
+
+    /**
+     * The year compared is the one a person sees, so two titles with no year of their own whose
+     * provider matches give them two years read apart, and one whose match gives it the other's
+     * year reads alike.
+     */
+    public function testATitlePlaceComparesTheYearAPersonSees(): void
+    {
+        $now = '2026-12-18 00:00:00';
+        $this->seedTitle(1, 'Solaris', '/movies/Solaris (A)', ['kind' => 'movie', 'title_normalized' => 'solaris']);
+        $this->seedTitle(2, 'Solaris', '/movies/Solaris (B)', ['kind' => 'movie', 'title_normalized' => 'solaris']);
+        $this->seedTitle(3, 'Solaris', '/movies/Solaris (C)', ['kind' => 'movie', 'release_year' => 2002, 'title_normalized' => 'solaris']);
+        $this->seedConnection(3, 'TMDB', 'themoviedb');
+        self::assertTrue($this->db->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, match_source, year, fetched_at, created_at, updated_at)
+            VALUES (1, 3, 'themoviedb', '593', 'source_id', 'plex', 1972, '{$now}', '{$now}', '{$now}'),
+                   (2, 3, 'themoviedb', '2103', 'source_id', 'plex', 2002, '{$now}', '{$now}', '{$now}')"));
+
+        self::assertSame('Solaris', $this->successArray($this->repository->fetchTitlePlace(1))['crumb'] ?? null, 'Its match gives it 1972, which no other Solaris shows.');
+        self::assertSame('Solaris (B)', $this->successArray($this->repository->fetchTitlePlace(2))['crumb'] ?? null, 'Its match gives it 2002, the year of title 3.');
+        self::assertSame('Solaris (C)', $this->successArray($this->repository->fetchTitlePlace(3))['crumb'] ?? null);
+    }
 }
