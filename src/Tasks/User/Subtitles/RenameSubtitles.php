@@ -79,6 +79,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     category             : 'subtitles',
     defaults             : ['include_extensions' => [], 'skip_processed' => false],
     mutatesFiles         : true,
+    offersUndo           : true,
     leavesDiscTreesWhole : true,
     planClass            : SubtitleFilePlan::class,
     requiresPlan         : true,

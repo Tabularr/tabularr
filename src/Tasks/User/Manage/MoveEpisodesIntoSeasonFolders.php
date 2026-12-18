@@ -93,6 +93,7 @@ use App\Tasks\User\Rename\RenameMoveList;
     ],
     optionsSchema: [],
     mutatesFiles : true,
+    offersUndo   : true,
     hiddenSharedOptions: ['update_version_tag'],
     leavesDiscTreesWhole: true,
     movesFiles   : true,

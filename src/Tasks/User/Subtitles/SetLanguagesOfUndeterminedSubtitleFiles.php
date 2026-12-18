@@ -86,6 +86,7 @@ use App\Tasks\Execution\TaskRunOptions;
         ],
     ],
     mutatesFiles        : true,
+    offersUndo          : true,
     leavesDiscTreesWhole: true,
     hiddenSharedOptions : ['update_version_tag'],
 )]

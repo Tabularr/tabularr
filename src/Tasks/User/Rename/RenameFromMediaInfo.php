@@ -127,6 +127,7 @@ use App\Tasks\Execution\TaskRunOptions;
         LongNamesTaskOption::FIELD,
     ],
     mutatesFiles : true,
+    offersUndo   : true,
     leavesDiscTreesWhole: true,
     toolsFor: [
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],

@@ -80,6 +80,7 @@ use App\Tasks\User\Manage\MovedAlong;
         LongNamesTaskOption::FIELD,
     ],
     mutatesFiles : true,
+    offersUndo   : true,
     hiddenSharedOptions: ['update_version_tag'],
     leavesDiscTreesWhole: true,
 )]
