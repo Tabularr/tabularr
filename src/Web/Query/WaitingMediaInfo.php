@@ -98,18 +98,42 @@ final class WaitingMediaInfo
     }
 
     /**
-     * The statement that counts the live files that wait for `<group>.<field>`, which an index on the
-     * stamp and a partial index on the mark answer, or null for a field that never waits.
+     * The statement that counts the live files that wait for any of `$keys`, each `<group>.<field>`,
+     * or null when none of them ever waits. It adds two counts that share no file, those whose stamp
+     * is older and those that wait only for the read of the writer of their statistics tags, so each
+     * reads its own index, where one test that joined them with OR read every general row.
+     *
+     * @param list<string> $keys
      */
-    public static function countSql(string $group, string $field): ?string
+    public static function countSql(array $keys): ?string
     {
-        $wait = self::of($group, $field);
+        $wait = self::anyOf($keys);
         if ($wait === null) {
             return null;
         }
+        $live = 'SELECT COUNT(*) FROM mediainfo_general_tracks _wait JOIN media_files _wf ON _wf.id = _wait.media_file_id WHERE _wf.deleted_at IS NULL AND ';
+        $parts = [];
+        if ($wait['version'] > 0) {
+            $parts[] = '(' . $live . '_wait.derivation_version < ' . $wait['version'] . ')';
+        }
+        if ($wait['read']) {
+            $parts[] = '(' . $live . '_wait.waits_for_read = 1' . ($wait['version'] > 0 ? ' AND _wait.derivation_version >= ' . $wait['version'] : '') . ')';
+        }
 
-        return 'SELECT COUNT(*) FROM mediainfo_general_tracks _wait JOIN media_files _wf ON _wf.id = _wait.media_file_id
-                 WHERE _wf.deleted_at IS NULL AND ' . self::rowWaits('_wait', $wait);
+        return 'SELECT ' . implode(' + ', $parts);
+    }
+
+    /**
+     * Whether any file waits for any of `$keys`, which SQLite answers from the index of the stamp and
+     * the index of the mark, or null when none of them ever waits.
+     *
+     * @param list<string> $keys
+     */
+    public static function anyWaitsSql(array $keys): ?string
+    {
+        $wait = self::anyOf($keys);
+
+        return $wait === null ? null : 'NOT ' . self::noneWaitSql($wait);
     }
 
     /**
@@ -157,6 +181,27 @@ final class WaitingMediaInfo
             CountFormatter::withNoun($count, 'file', 'files'),
             $named,
         );
+    }
+
+    /**
+     * What a file waits for when it waits for any of `$keys`: a stamp below the latest version any of
+     * them needs, or the read of the writer of its statistics tags when one of them waits for it.
+     *
+     * @param list<string> $keys
+     * @return array{version: int, read: bool}|null
+     */
+    private static function anyOf(array $keys): ?array
+    {
+        $any = null;
+        foreach ($keys as $key) {
+            [$group, $field] = array_pad(explode('.', $key, 2), 2, '');
+            $wait = self::of($group, $field);
+            if ($wait !== null) {
+                $any = ['version' => max($any['version'] ?? 0, $wait['version']), 'read' => ($any['read'] ?? false) || $wait['read']];
+            }
+        }
+
+        return $any;
     }
 
     /** @param array{version: int, read: bool} $wait */

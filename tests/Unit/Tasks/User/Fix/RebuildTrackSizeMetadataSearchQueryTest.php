@@ -166,7 +166,7 @@ final class RebuildTrackSizeMetadataSearchQueryTest extends TestCase
     }
 
     /**
-     * 762 4, OPEN_PICKS 749 1 option A: an MKV that FFmpeg wrote from an MKV whose statistics tags
+     * 762 4: an MKV that FFmpeg wrote from an MKV whose statistics tags
      * mkvpropedit refreshed keeps those tags, writer and all, and its sizes add up with MediaInfo's
      * general remainder, as "PE FF High" of 749 on lab guest 1458 did. Its video's bitrate from the
      * tags lies far from the file's, the Bitrate column's file_far, so it is found and taken as one

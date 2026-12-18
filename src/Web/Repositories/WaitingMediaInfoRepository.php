@@ -42,27 +42,14 @@ class WaitingMediaInfoRepository
      */
     public function countWaiting(array $keys): Result
     {
-        $waits = WaitingMediaInfo::anyRowWaitsSql('_wait', $keys);
-        if ($waits === null) {
-            return Result::successWithInt(0);
+        $any = $this->anyWaits($keys);
+        if ($any->isFailure() || $any->getValue() !== true) {
+            return $any->isFailure() ? $any : Result::successWithInt(0);
         }
-        $any = $this->runner->fetchOne(
-            /* sql-identifier: WaitingMediaInfo::anyRowWaitsSql() builds the test from its own constants and integer versions */
-            'SELECT EXISTS (SELECT 1 FROM mediainfo_general_tracks _wait WHERE ' . $waits . ') AS any_waits',
-            [],
-            'anyWaiting',
-            LogCategory::forClass(self::class),
-        );
-        if ($any->isFailure()) {
-            return $any;
-        }
-        if (RowCast::int($any->getValue()['any_waits'] ?? null) === 0) {
-            return Result::successWithInt(0);
-        }
+        $count = WaitingMediaInfo::countSql($keys) ?? 'SELECT 0';
         $counted = $this->runner->fetchOne(
-            /* sql-identifier: WaitingMediaInfo::anyRowWaitsSql() builds the test from its own constants and integer versions */
-            'SELECT COUNT(*) AS waiting FROM mediainfo_general_tracks _wait JOIN media_files _wf ON _wf.id = _wait.media_file_id
-              WHERE _wf.deleted_at IS NULL AND ' . $waits,
+            /* sql-identifier: WaitingMediaInfo::countSql() builds the statement from its own constants and integer versions */
+            $count . ' AS waiting',
             [],
             'countWaiting',
             LogCategory::forClass(self::class),
@@ -72,6 +59,32 @@ class WaitingMediaInfoRepository
         }
 
         return Result::successWithInt(RowCast::int($counted->getValue()['waiting'] ?? null));
+    }
+
+    /**
+     * Whether any file waits for any of `$keys`, which two indexes answer at once.
+     *
+     * @param list<string> $keys
+     * @return Result<bool>
+     */
+    private function anyWaits(array $keys): Result
+    {
+        $any = WaitingMediaInfo::anyWaitsSql($keys);
+        if ($any === null) {
+            return Result::successWithBool(false);
+        }
+        $asked = $this->runner->fetchOne(
+            /* sql-identifier: WaitingMediaInfo::anyWaitsSql() builds the test from its own constants and integer versions */
+            'SELECT ' . $any . ' AS any_waits',
+            [],
+            'anyWaiting',
+            LogCategory::forClass(self::class),
+        );
+        if ($asked->isFailure()) {
+            return $asked;
+        }
+
+        return Result::successWithBool(RowCast::int($asked->getValue()['any_waits'] ?? null) === 1);
     }
 
     /**
@@ -94,8 +107,8 @@ class WaitingMediaInfoRepository
         if ($waiting === [] || $ids === []) {
             return Result::successWithArray([]);
         }
-        $any = $this->countWaiting($waiting);
-        if ($any->isFailure() || $any->getValue() === 0) {
+        $any = $this->anyWaits($waiting);
+        if ($any->isFailure() || $any->getValue() !== true) {
             return $any->isFailure() ? $any : Result::successWithArray([]);
         }
         $columns = [];

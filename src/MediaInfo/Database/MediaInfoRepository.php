@@ -1010,15 +1010,29 @@ class MediaInfoRepository
 
     /**
      * The files whose general row stamps a version of {@see MediaInfoDerivation} older than the present
-     * one, the newest first and each under `$below`, which an index on the stamp finds without reading
-     * the files that are current.
+     * one, the newest first and each under `$below`. The index on the stamp says whether any file
+     * waits, so a look that finds none reads no file's row.
      *
      * @return Result<list<int>>
      */
     public function filesWaitingForDerivation(int $limit, int $below = PHP_INT_MAX): Result
     {
+        // Whether any file waits is asked first, from the index of the stamp, so a look that finds
+        // none reads no other row.
+        $any = $this->runner->exists(
+            'SELECT 1 FROM mediainfo_general_tracks WHERE derivation_version < :version',
+            [':version' => [MediaInfoDerivation::VERSION, SQLITE3_INTEGER]],
+            'anyFileWaitingForDerivation',
+            LogCategory::forClass(self::class),
+        );
+        if ($any->isFailure() || $any->getValue() !== true) {
+            return $any->isFailure() ? $any : Result::successWithArray([]);
+        }
         $rows = $this->runner->fetchAll(
-            'SELECT media_file_id FROM mediainfo_general_tracks
+            // The files are read newest first in the order of their ids, because right after an update
+            // every file waits, and SQLite would otherwise read them through the stamp's index and sort
+            // every one below the last batch for each batch.
+            'SELECT media_file_id FROM mediainfo_general_tracks INDEXED BY idx_mediainfo_general_tracks_media_file_id
               WHERE derivation_version < :version AND media_file_id < :below
               ORDER BY media_file_id DESC LIMIT :limit',
             [

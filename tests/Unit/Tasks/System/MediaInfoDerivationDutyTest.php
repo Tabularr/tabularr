@@ -251,6 +251,7 @@ final class MediaInfoDerivationDutyTest extends TestCase
 
         $counts = $repository->storeDerived([['stored' => $stored, 'derived' => MediaInfoDerivation::again($stored)]]);
 
+        self::assertTrue($counts->isSuccess(), $counts->getMessage());
         self::assertSame(['stored' => 0, 'changed' => 0], $counts->getValue());
         self::assertSame([5.0, 0], [$this->db->querySingle('SELECT duration FROM mediainfo_general_tracks'), $this->db->querySingle('SELECT derivation_version FROM mediainfo_general_tracks')]);
     }
@@ -380,8 +381,12 @@ final class MediaInfoDerivationDutyTest extends TestCase
         self::assertIsString($json);
         $given = json_decode($json, true, 8, JSON_THROW_ON_ERROR);
         self::assertIsArray($given);
+        $values = [];
+        foreach ($given as $key => $value) {
+            $values[(string) $key] = $value;
+        }
 
-        return $given;
+        return $values;
     }
 
     /** @return array<string, list<array<string, mixed>>> every row of the MediaInfo tables but their times of writing */
@@ -405,6 +410,7 @@ final class MediaInfoDerivationDutyTest extends TestCase
      */
     private static function assertSucceededRecord(Result $result): MediaInfoRecord
     {
+        self::assertTrue($result->isSuccess(), $result->getMessage());
         $record = $result->getValue();
         self::assertInstanceOf(MediaInfoRecord::class, $record);
 

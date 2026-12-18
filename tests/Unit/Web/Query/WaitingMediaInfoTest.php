@@ -81,11 +81,11 @@ final class WaitingMediaInfoTest extends TestCase
         self::assertSame([1], $this->ids('g.duration > 600 AND ' . $leaveOut));
         self::assertSame([2], $this->ids('NOT (g.duration > 600) AND ' . $leaveOut));
         self::assertSame([1, 2, 3], $this->ids('g.format = \'Matroska\' AND ' . (WaitingMediaInfo::leaveOutSql('general', 'format') ?? '1')), 'A rule on the container leaves no file out.');
-        self::assertSame(1, $this->db->querySingle(WaitingMediaInfo::countSql('general', 'duration') ?? ''));
+        self::assertSame(1, $this->db->querySingle(WaitingMediaInfo::countSql(['general.duration']) ?? ''));
 
         $this->db->exec('UPDATE mediainfo_general_tracks SET derivation_version = ' . MediaInfoDerivation::VERSION);
         self::assertSame([1, 3], $this->ids('g.duration > 600 AND ' . $leaveOut), 'Once no file waits, the rule reads every stored value.');
-        self::assertSame(0, $this->db->querySingle(WaitingMediaInfo::countSql('general', 'duration') ?? ''));
+        self::assertSame(0, $this->db->querySingle(WaitingMediaInfo::countSql(['general.duration']) ?? ''));
     }
 
     public function testAFileThatWaitsForTheWriterOfItsTagsWaitsOnlyForTheBitrate(): void
@@ -95,7 +95,7 @@ final class WaitingMediaInfoTest extends TestCase
 
         self::assertSame([1], $this->ids('1 AND ' . (WaitingMediaInfo::leaveOutSql('video', 'bit_rate') ?? '1')));
         self::assertSame([1, 2], $this->ids('1 AND ' . (WaitingMediaInfo::leaveOutSql('general', 'duration') ?? '1')));
-        self::assertSame(1, $this->db->querySingle(WaitingMediaInfo::countSql('video', 'bit_rate') ?? ''));
+        self::assertSame(1, $this->db->querySingle(WaitingMediaInfo::countSql(['video.bit_rate']) ?? ''));
         self::assertSame('((g.derivation_version < 1 OR g.waits_for_read = 1))', WaitingMediaInfo::anyRowWaitsSql('g', ['general.format', 'video.bit_rate']));
         self::assertNull(WaitingMediaInfo::anyRowWaitsSql('g', ['general.format']));
     }
