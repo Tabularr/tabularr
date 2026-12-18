@@ -37,6 +37,25 @@ final readonly class MusicTagEdit
         return false;
     }
 
+    /**
+     * The most bytes the edit can add to a file, which the free space check keeps room for beside
+     * the file's own size: the cover a third larger again, because Ogg and Opus keep a picture as
+     * Base64, each field twice over, because ID3v2.3 writes text as UTF-16, with room for each
+     * format's frame header, and 64 KB for the headers and the end of a tag the edit grows.
+     */
+    public function mostBytesAdded(): int
+    {
+        $added = 65_536;
+        foreach ($this->set as $name => $value) {
+            $added += 2 * (strlen((string) $name) + strlen($value)) + 64;
+        }
+        if ($this->cover !== null) {
+            $added += intdiv(4 * strlen($this->cover->bytes) + 2, 3) + 2 * (strlen($this->cover->mime) + strlen($this->cover->description)) + 1_024;
+        }
+
+        return $added;
+    }
+
     /** Whether a picture is taken out, which a cover does to every picture shown as the cover. */
     public function dropsPicture(EmbeddedPicture $picture): bool
     {

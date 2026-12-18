@@ -55,6 +55,9 @@ final class AudioEmbedderProcessorTest extends TestCase
     /** @var list<list<string>> The same commands as argument vectors. */
     private array $argvs = [];
 
+    /** @var list<list<string>|null> The files each output asked the free space check to size it by. */
+    private array $sizedBy = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -69,7 +72,11 @@ final class AudioEmbedderProcessorTest extends TestCase
         $this->registry = $this->createMock(AudioTempFileRegistry::class);
 
         $tempPathProvider = self::createStub(OutputTempPathProvider::class);
-        $tempPathProvider->method('forSource')->willReturn(Result::successWithString($this->tempFile));
+        $tempPathProvider->method('forSource')->willReturnCallback(function (string $source, ?string $extension = null, ?array $sizedBy = null): Result {
+            $this->sizedBy[] = $sizedBy;
+
+            return Result::successWithString($this->tempFile);
+        });
 
         $this->processor = new AudioEmbedderProcessor(
             self::createStub(Config::class),
@@ -189,6 +196,21 @@ final class AudioEmbedderProcessorTest extends TestCase
     }
 
     /** Multiple tracks are appended in the order given, each with its own file. */
+    /**
+     * The output holds the video and every track added to it, so the free space check sizes it by
+     * all of them: a short video with a long track added would otherwise ask for its own size only.
+     */
+    public function testTheOutputIsSizedByTheVideoAndEveryAddedTrack(): void
+    {
+        $this->runSucceeds();
+        $first = $this->existingAudioFile('a.wav');
+        $second = $this->existingAudioFile('b.wav');
+
+        self::assertTrue($this->processor->embed($this->item(), [$this->track($first, id: 1), $this->track($second, id: 2)], [0, 1, 2])->isSuccess());
+
+        self::assertSame([[$this->sourcePath, $first, $second]], $this->sizedBy);
+    }
+
     public function testEveryTrackIsAppendedInOrder(): void
     {
         $this->runSucceeds();

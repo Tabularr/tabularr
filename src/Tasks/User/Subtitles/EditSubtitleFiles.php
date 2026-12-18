@@ -261,7 +261,7 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
      */
     private function stage(string $realPath, string $bytes, FileReport $report): Result
     {
-        $pathResult = $this->outputTempPathProvider->forSource($realPath)->log($this->resultHandler, __METHOD__);
+        $pathResult = $this->outputTempPathProvider->forSource($realPath, outputBytes: strlen($bytes))->log($this->resultHandler, __METHOD__);
         if ($pathResult->isFailure()) {
             return Result::fileSystemFailure('Could not stage the subtitle')->withCause($pathResult);
         }

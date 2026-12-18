@@ -41,6 +41,9 @@ final class EmbedCoverArtInMusicFilesTest extends ArtworkTest
     /** @var list<array{0: int, 1: int}> What the cover was prepared from, as its size, and the largest side asked for. */
     private array $prepared = [];
 
+    /** @var list<int|null> The output size each copy asked the free space check to keep room for. */
+    private array $asked = [];
+
     #[\Override]
     protected function setUp(): void
     {
@@ -62,6 +65,25 @@ final class EmbedCoverArtInMusicFilesTest extends ArtworkTest
         self::assertSame([MusicFixtures::jpeg()], $this->covers('01.flac'));
         self::assertSame([], $this->requests, 'No source is asked when the folder has the cover.');
         self::assertSame([[strlen(MusicFixtures::jpeg()), 1000]], $this->prepared);
+    }
+
+    /**
+     * The copy holds the file and the cover, so the free space check keeps room for both: a short
+     * music file with a large cover would otherwise ask for its own size only and fill a nearly
+     * full disk with a copy several times larger.
+     */
+    public function testTheCopyAsksForRoomForTheFileAndTheCover(): void
+    {
+        $this->album(MediaKind::Music);
+        $cover = MusicFixtures::jpeg() . str_repeat("\0", 3 * 1024 * 1024);
+        file_put_contents($this->title . '/cover.jpg', $cover);
+        $before = (int) filesize($this->title . '/01.flac');
+
+        self::assertTrue($this->embed('01.flac', ['largest_side' => 0])->changed);
+
+        self::assertCount(1, $this->asked);
+        self::assertGreaterThanOrEqual(strlen($cover) + $before, $this->asked[0] ?? 0);
+        self::assertGreaterThanOrEqual((int) filesize($this->title . '/01.flac'), $this->asked[0] ?? 0, 'The copy is no larger than the room asked for.');
     }
 
     public function testTheFolderImageIsFoundWhateverItsCase(): void
@@ -240,7 +262,11 @@ final class EmbedCoverArtInMusicFilesTest extends ArtworkTest
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(RunOptionsFactory::with($runOptions));
         $temps = self::createStub(OutputTempPathProvider::class);
-        $temps->method('forSource')->willReturnCallback(static fn(string $source): Result => Result::successWithString($source . '.tmp-out'));
+        $temps->method('forSource')->willReturnCallback(function (string $source, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result {
+            $this->asked[] = $outputBytes;
+
+            return Result::successWithString($source . '.tmp-out');
+        });
         $installer = self::createStub(FileInstaller::class);
         $installer->method('installNewVersion')->willReturnCallback(function (TaskRunFile $file, string $temp): Result {
             $this->installed[] = basename($file->getEffectivePath());

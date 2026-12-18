@@ -55,9 +55,14 @@ class AudioEmbedderProcessor
 
         $this->logger->echo('');
         $this->logger->verbose('Embedding all audio tracks...');
-        // mkvmerge writes Matroska whatever the source was.
+        // mkvmerge writes Matroska whatever the source was, and the output holds the video and
+        // every track added to it, so the free space check sizes it by all of them.
+        $sizedBy = [$taskRunFile->getRealPath()];
+        foreach ($tracks as $track) {
+            $sizedBy[] = $track->getAudioFile()->getRealPath();
+        }
         $tempResult = $this->outputTempPaths
-            ->forSource($taskRunFile->getRealPath(), 'mkv')
+            ->forSource($taskRunFile->getRealPath(), 'mkv', $sizedBy)
             ->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return Result::fileSystemFailure($tempResult->getMessage());

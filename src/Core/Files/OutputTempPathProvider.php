@@ -64,9 +64,13 @@ class OutputTempPathProvider
      * @param list<string>|null $sizedBy The files whose sizes together estimate the output's,
      *                                   when the source does not, as for a subtitle file read
      *                                   from a video's picture track, or null for the source.
-     * @param int|null $outputBytes The output's size, when the task knows it before it writes,
-     *                              as for a subtitle it has read or a script it has written,
-     *                              which takes the place of every other estimate.
+     * @param int|null $outputBytes The output's size, or the most it can be, when the task knows
+     *                              it before it writes, as for a subtitle it has read or a
+     *                              script it has written, which takes the place of every other
+     *                              estimate. A task whose output can be larger than its source,
+     *                              such as a music file with a cover added, gives it or sizes the
+     *                              output by every file it holds, because an estimate under a
+     *                              hundredth of the margin keeps no margin.
      * @return Result<string>
      */
     public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
