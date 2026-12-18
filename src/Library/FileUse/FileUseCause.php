@@ -6,6 +6,7 @@ namespace App\Library\FileUse;
 
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
+use App\Core\ScriptTaskApi;
 use App\Core\Utils\CountFormatter;
 
 /**
@@ -13,8 +14,11 @@ use App\Core\Utils\CountFormatter;
  *
  * `HardLink` is the Skip choice of `tasks.hard_link_policy` rather than a file use check, and
  * it defers a file whether or not the run checks file use. `DetailedMediaInfo` is no file use
- * check either: the file is free, and the task waits for the detailed read of it.
+ * check either: the file is free, and the task waits for the detailed read of it. `StatisticsWriter`
+ * is the same for the read of the program that wrote the file's statistics tags, which its bitrate
+ * waits for.
  */
+#[ScriptTaskApi('Why a run leaves a file out for later, which ProcessOutcome::deferred() takes.')]
 enum FileUseCause: string
 {
     case ProcessingQueue = 'processing_queue';
@@ -24,6 +28,7 @@ enum FileUseCause: string
     case RecentModification = 'recent_modification';
     case HardLink = 'hard_link';
     case DetailedMediaInfo = 'detailed_mediainfo';
+    case StatisticsWriter = 'statistics_writer';
     case Other = 'other';
 
     /** Name the evidence without claiming a writer that the check cannot identify. */
@@ -43,6 +48,7 @@ enum FileUseCause: string
             self::RecentModification => 'recently modified',
             self::HardLink => 'hard-linked',
             self::DetailedMediaInfo => 'waiting for Detailed MediaInfo',
+            self::StatisticsWriter => 'waiting for Tabularr to read which program wrote their statistics tags',
             self::Other => 'reported in use',
         };
     }
@@ -60,7 +66,7 @@ enum FileUseCause: string
             self::EncoderSibling => 'Check Encoder Output',
             self::ProcessingQueue => 'Encoder Queue Check',
             self::Playback => 'Check Media Server Playback',
-            self::HardLink, self::DetailedMediaInfo, self::Other => null,
+            self::HardLink, self::DetailedMediaInfo, self::StatisticsWriter, self::Other => null,
         };
     }
 

@@ -76,6 +76,49 @@ final class SystemTaskCountsUnderTheBarTest extends TestCase
     }
 
     /**
+     * Every system task that counts runs the repeat check in its own tests, on the outcomes those
+     * tests build, so a line that repeats a word or a number of its bar fails in the task's own
+     * test rather than only in the few lines this test holds. A task's own tests are the test
+     * files whose names start with the task's name without "SystemTask", as
+     * SavePostersSystemTaskTest and SavePostersDutyTest, or, for the library scan's summary,
+     * LibraryScanSummaryTest.
+     */
+    public function testEveryCountingSystemTaskRunsTheRepeatCheckInItsOwnTests(): void
+    {
+        $root = dirname(__DIR__, 4);
+        $tests = [];
+        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/tests', \FilesystemIterator::SKIP_DOTS));
+        foreach ($iterator as $file) {
+            if ($file instanceof \SplFileInfo && str_ends_with($file->getFilename(), 'Test.php')) {
+                $tests[$file->getFilename()][] = $file->getPathname();
+            }
+        }
+        $unchecked = [];
+        foreach (glob($root . '/src/Tasks/System/*.php') ?: [] as $file) {
+            $source = (string) file_get_contents($file);
+            $name = basename($file);
+            if (isset(self::NO_COUNT[$name]) || preg_match('/\bcount:|\bwords\s*:/', $source) !== 1) {
+                continue;
+            }
+            $base = (string) preg_replace('/SystemTask\.php$|\.php$/', '', $name);
+            $checked = false;
+            foreach ($tests as $testName => $paths) {
+                if (!str_starts_with($testName, $base)) {
+                    continue;
+                }
+                foreach ($paths as $path) {
+                    $checked = $checked || str_contains((string) file_get_contents($path), 'SystemTaskLines::assertLeavesTheCountToTheBar(');
+                }
+            }
+            if (!$checked) {
+                $unchecked[] = $name;
+            }
+        }
+
+        self::assertSame([], $unchecked, 'Each counting system task calls SystemTaskLines::assertLeavesTheCountToTheBar() in its own tests.');
+    }
+
+    /**
      * The lines develop wrote under a system task's name, beside the count each now passes to its
      * bar. Every one repeats the bar, which is why the counts moved.
      *
@@ -94,6 +137,32 @@ final class SystemTaskCountsUnderTheBarTest extends TestCase
     public function testTheCheckFindsTheCountInDevelopsLines(string $line, SystemTaskCount $count): void
     {
         self::assertNotSame([], SystemTaskLines::repeatedIn($line, $count), 'The check must find what "' . $line . '" repeats of "' . $count->sentence() . '".');
+    }
+
+    /**
+     * Lines that share a word or a number with their bar without repeating it: the task's own name,
+     * a button a person presses, and a number that counts another thing.
+     *
+     * @return iterable<string, array{string, SystemTaskCount}>
+     */
+    public static function linesThatRepeatNothing(): iterable
+    {
+        yield 'the task names itself' => ['Optimize Databases also deleted old cached rows.', SystemTaskCount::all(2, 'database', 'databases', 'compacted')];
+        yield 'a button' => ['An order it adds after that shows when you press Read Again from Plex.', SystemTaskCount::all(1, 'series', 'series', 'fetched again')];
+        yield 'a number of another thing' => ['1 file was purged during the run and left out.', SystemTaskCount::all(1, 'row', 'rows', 'saved')];
+        yield 'a connection that failed' => ['The request to TMDB failed.', SystemTaskCount::all(0, 'poster', 'posters', 'saved', 8)];
+    }
+
+    #[DataProvider('linesThatRepeatNothing')]
+    public function testTheCheckPassesWhatIsNoRepeat(string $line, SystemTaskCount $count): void
+    {
+        self::assertSame([], SystemTaskLines::repeatedIn($line, $count));
+    }
+
+    public function testTheCheckStillFindsACountOfTheBarsThing(): void
+    {
+        self::assertSame(['12'], SystemTaskLines::repeatedIn('All 12 checked.', new SystemTaskCount(1, 12, 'file', 'files', 'changed')));
+        self::assertSame(['posters'], SystemTaskLines::repeatedIn('The posters left load later.', new SystemTaskCount(2, 6, 'poster', 'posters', 'saved')));
     }
 
     /** @return iterable<string, array{SystemTaskOutcome}> */

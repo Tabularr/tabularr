@@ -302,6 +302,20 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A file in the output temp folder beside a video is a task's output that waits in Staged
+     * Files, which no scan reads, so a run that edits it registers no row for it and lists no
+     * subtitle on the New Subtitles page for a file that Accept moves away.
+     */
+    public function testAFileThatWaitsInTheOutputTempFolderIsNotRegistered(): void
+    {
+        $this->repo->expects(self::never())->method('findLiveFileByPath');
+        $this->writeTransaction->expects(self::never())->method('run');
+        $this->lifecycleRepo->expects(self::never())->method('insertMediaFile');
+
+        self::assertNull($this->makeRegistrar()->register('/lib/Movie (2026)/.tmp/Movie (2026).1fe26825.srt', '/lib/Movie (2026)'));
+    }
+
+    /**
      * A file whose row the database did not answer about is not registered, because a second
      * live row would list the path twice.
      */

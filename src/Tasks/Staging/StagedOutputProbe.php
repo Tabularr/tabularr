@@ -42,6 +42,7 @@ final readonly class StagedOutputProbe
                     format: $track->format,
                     width : $track->width,
                     height: $track->height,
+                    hdr   : PictureRangeName::of($track),
                 ),
                 $record->videoTracks,
             )),

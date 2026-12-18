@@ -112,6 +112,7 @@ final class ConnectionMonitorRefusedPortTest extends TestCase
             $ledger,
             self::createStub(EventRecorder::class),
             new SpyServiceVersionObserver(),
+            new \Tests\Support\Connections\SpyConnectionAnswerObserver(),
         );
 
         for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
@@ -171,6 +172,7 @@ final class ConnectionMonitorRefusedPortTest extends TestCase
             $ledger,
             self::createStub(EventRecorder::class),
             new SpyServiceVersionObserver(),
+            new \Tests\Support\Connections\SpyConnectionAnswerObserver(),
         );
         for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
             $failures = [];

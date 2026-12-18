@@ -61,8 +61,10 @@ states the binding rules, and `ProcessOutcomeEffectInvariantsRule` enforces them
   not hold, so a scan of a library whose files were all deleted reports a total of 0.
 - A staged outcome is evaluated with its outputs held for the user. It carries no other
   effect and no outputs, so nothing after an install runs for it.
-- A deferred outcome is a skip for a file another program holds, counted apart as
-  `result_deferred`.
+- A deferred outcome is a skip for a file another program holds, or for a file whose value
+  waits for a read Tabularr makes in the background, its Detailed MediaInfo or the program
+  that wrote its statistics tags, counted apart as `result_deferred`. FILE_USE.md names the
+  causes.
 
 The absence of an effect on an evaluated file is worded by the task's result profile, and
 its report says why. A file rejected before candidacy, by the include and exclude rules, has
@@ -83,7 +85,7 @@ reads.
 | `scope_file_count` | Files discovered before the input rules |
 | `result_total` | Candidate files |
 | `result_evaluated`, `result_skipped`, `result_failed` | The three resolutions |
-| `result_deferred` | The skipped files another program held |
+| `result_deferred` | The skipped files another program held, or whose value waited for a read Tabularr makes in the background |
 | `result_changed`, `result_matched`, `result_would_change` | The effects |
 
 A running batch writes its tally so far with each coalesced progress write, so a dashboard
@@ -219,7 +221,11 @@ The task monitor lists a unit run's units, one row each, named by the series or 
 the show with its season. When a name runs longer than the row, the row shortens the folder's part
 and keeps whole what follows it, the library that tells two folders of one name apart and the
 season, because `ReportUnitGroup::nameParts()` splits the name where the unit's key says the folder
-ends, and the row's tooltip holds the whole name. The row's result line is the task's report for the unit, and the line
+ends, and the row's tooltip holds the whole name. A browser leaves up to a character's width
+empty after the ellipsis of a shortened text, so `app/task-monitor` gives the folder's
+part the width of the characters that fit and the ellipsis, up to its last character that is not a
+space, measured in the page's own pixels while the monitor still opens at a smaller scale, and the
+ellipsis runs into what follows, as "Learned t…: Season 01". The row's result line is the task's report for the unit, and the line
 under it counts the mix of its files, as "20 files: 19 renamed, 1 failed". A unit the task gave no
 report reads that count alone as its result line. The row is closed until the reader opens it, and it then lists its files, each with its
 own report. A search finds a unit by its own name or by its files' names. An action that picks
@@ -466,7 +472,7 @@ icon, no icon color, no result color, or no line in the table below.
 | `waiting-in-staged` | `fa-box-open` | The run left the file because an earlier output still waits in Staged Files. | The same box, because the file waits on that page too. |
 | `unchanged` | `fa-check` | The task looked at the file, which needed nothing. | A gray bare check says the file is fine without a change, and stays quieter than a change made. |
 | `skipped` | `fa-forward` | The run passed over the file, for a reason such as an earlier run having done it already. | The forward arrow says the run moved past the file. |
-| `deferred` | `fa-hourglass-half` | The run put the file off, because another program was using it, and a retry can take it. | The hourglass says the file waits for a later try. |
+| `deferred` | `fa-hourglass-half` | The run put the file off, because another program was using it or a value of it waited for a read Tabularr makes in the background, and a retry can take it. | The hourglass says the file waits for a later try. |
 | `blocked` | `fa-road-barrier` | The task could not do its work on the file, for a reason the file or the setup holds. | The barrier says something stands in the way. |
 | `rejected` | `fa-xmark` | The run's output for the file was rejected in Staged Files, so the original stays. | The mark is Reject's own icon on the Staged Files page. |
 | `restored` | `fa-rotate-left` | The original that the run replaced was put back afterward. | The turning arrow is Restore's icon, and the row also says "Original restored". |

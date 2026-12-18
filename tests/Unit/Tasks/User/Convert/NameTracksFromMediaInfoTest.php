@@ -25,6 +25,7 @@ use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\TrackEdit\Compiler\TrackTitleTransformer;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
 use App\Tasks\TrackEdit\TrackPropertyRecorder;
+use App\Tasks\TrackEdit\TrackRoleDetector;
 use App\Tasks\TrackEdit\TrackSnapshotService;
 use App\Tasks\User\Convert\NameTracksFromMediaInfo;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -47,11 +48,15 @@ final class NameTracksFromMediaInfoTest extends TestCase
     /** @var list<array<array-key, mixed>> */
     private array $ffmpegUpdates = [];
 
+    /** @var array<array-key, array<string, bool|string|null>> The track properties mkvmerge reads from the file. */
+    private array $flagsInTheFile = [];
+
     public function testTheDefaultTemplatesTitleTheAudioAndSubtitleTracksAndLeaveTheVideo(): void
     {
         $outcome = $this->runOn('Movie.mkv', self::remux());
 
         self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame([
             ['track' => '201', 'title' => 'English 5.1 DTS-HD MA'],
             ['track' => '202', 'title' => 'English 2.0 DD Commentary'],
@@ -103,8 +108,9 @@ final class NameTracksFromMediaInfoTest extends TestCase
     /** Every container but an MKV is copied by FFmpeg, which names each track by its stream order. */
     public function testAnMp4IsCopiedWithTheNewTitles(): void
     {
-        $this->runOn('Movie.mp4', self::remux(), ['subtitle_title_template' => '']);
+        $outcome = $this->runOn('Movie.mp4', self::remux(), ['subtitle_title_template' => '']);
 
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame([], $this->mkvTitles);
         self::assertSame([1, 2], array_column($this->ffmpegUpdates, 'streamIndex'));
         self::assertSame(['English 5.1 DTS-HD MA', 'English 2.0 DD Commentary'], array_column($this->ffmpegUpdates, 'newTitle'));
@@ -117,6 +123,83 @@ final class NameTracksFromMediaInfoTest extends TestCase
         self::assertTrue($outcome->wouldChange);
         self::assertSame('Would title 3 tracks', $outcome->report?->summary);
         self::assertSame([], $this->mkvTitles);
+    }
+
+    /**
+     * A role that only the old title gives, such as an SDH subtitle or a commentary whose flag is
+     * not set, keeps its word in the new title, because the new title would otherwise lose the only
+     * thing that tells a person what the track is.
+     */
+    public function testARoleOnlyTheTitleGivesKeepsItsWord(): void
+    {
+        $record = new MediaInfoRecord(
+            general: new MediaInfoGeneral(mediainfoVersion: '26.05'),
+            audioTracks: [
+                new MediaInfoAudio(streamOrder: 1, streamKindOrder: 0, uniqueId: '201', format: 'AC-3', channels: 6, language: 'en', title: 'English'),
+                new MediaInfoAudio(streamOrder: 2, streamKindOrder: 1, uniqueId: '202', format: 'AC-3', channels: 2, language: 'en', title: "Director's Commentary"),
+                new MediaInfoAudio(streamOrder: 3, streamKindOrder: 2, uniqueId: '203', format: 'AC-3', channels: 2, language: 'en', title: 'Audio Description'),
+            ],
+            textTracks: [new MediaInfoText(streamOrder: 4, streamKindOrder: 0, uniqueId: '301', format: 'UTF-8', title: 'English SDH', language: 'en')],
+        );
+
+        $this->runOn('Movie.mkv', $record);
+
+        self::assertSame([
+            ['track' => '201', 'title' => 'English 5.1 AC-3'],
+            ['track' => '202', 'title' => 'English 2.0 AC-3 Commentary'],
+            ['track' => '203', 'title' => 'English 2.0 AC-3 AD'],
+        ], $this->mkvTitles, 'the SDH subtitle keeps its title, and the commentary and the description keep their words');
+    }
+
+    /**
+     * A subtitle whose old title marks it forced, as "(forced)" or a signs track does, keeps Forced
+     * in the new title as the other roles keep their words, although the run sets no forced flag.
+     * Six such tracks on lab guest 1462 lost the word. A full track that names its signs is not forced.
+     */
+    public function testATitleThatMarksATrackForcedKeepsTheWord(): void
+    {
+        $record = new MediaInfoRecord(
+            general: new MediaInfoGeneral(mediainfoVersion: '26.05'),
+            textTracks: [
+                new MediaInfoText(streamOrder: 1, streamKindOrder: 0, uniqueId: '301', format: 'UTF-8', title: 'English (forced)', language: 'en'),
+                new MediaInfoText(streamOrder: 2, streamKindOrder: 1, uniqueId: '302', format: 'UTF-8', title: 'Signs', language: 'en'),
+                new MediaInfoText(streamOrder: 3, streamKindOrder: 2, uniqueId: '303', format: 'UTF-8', title: 'Full Subtitles with Signs', language: 'en'),
+                new MediaInfoText(streamOrder: 4, streamKindOrder: 3, uniqueId: '304', format: 'UTF-8', title: 'Forced SDH', language: 'en'),
+            ],
+        );
+
+        $this->runOn('Movie.mkv', $record);
+
+        self::assertSame([
+            ['track' => '301', 'title' => 'English Forced'],
+            ['track' => '302', 'title' => 'English Forced'],
+            ['track' => '303', 'title' => 'English'],
+            ['track' => '304', 'title' => 'English Forced SDH'],
+        ], $this->mkvTitles);
+    }
+
+    /**
+     * MediaInfo before 26.05 reads no flag of a Matroska track, so the flags come from the file, and
+     * a flagged SDH subtitle and commentary keep their words under an older MediaInfo.
+     */
+    public function testAnOlderMediaInfoReadsTheFlagsFromTheFile(): void
+    {
+        $record = new MediaInfoRecord(
+            general: new MediaInfoGeneral(mediainfoVersion: '24.01'),
+            audioTracks: [new MediaInfoAudio(streamOrder: 1, streamKindOrder: 0, uniqueId: '202', format: 'AC-3', channels: 2, language: 'en', title: 'Bonus')],
+            textTracks: [new MediaInfoText(streamOrder: 2, streamKindOrder: 0, uniqueId: '301', format: 'UTF-8', title: 'English [GRP]', language: 'en')],
+        );
+        $this->flagsInTheFile = [
+            '202' => ['commentary' => true, 'hearing_impaired' => false],
+            '301' => ['commentary' => false, 'hearing_impaired' => true],
+        ];
+
+        $this->runOn('Movie.mkv', $record);
+
+        self::assertSame([
+            ['track' => '202', 'title' => 'English 2.0 AC-3 Commentary'],
+            ['track' => '301', 'title' => 'English SDH'],
+        ], $this->mkvTitles);
     }
 
     /** A fast read can name the core of a DTS-HD MA track alone, so a title that names the format waits for the detailed one. */
@@ -185,7 +268,7 @@ final class NameTracksFromMediaInfoTest extends TestCase
         });
         $ffmpeg->method('finalize')->willReturn(Result::success());
         $recorder = self::createStub(TrackPropertyRecorder::class);
-        $recorder->method('read')->willReturn(Result::successWithArray([]));
+        $recorder->method('read')->willReturnCallback(fn(): Result => Result::successWithArray($this->flagsInTheFile));
         $languageUtils = new LanguageUtils();
 
         return new NameTracksFromMediaInfo(
@@ -200,6 +283,7 @@ final class NameTracksFromMediaInfoTest extends TestCase
             $mkvPropEdit,
             $recorder,
             $taskOptions,
+            new TrackRoleDetector(),
         );
     }
 

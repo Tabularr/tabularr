@@ -44,6 +44,7 @@ App\Connections\Jellyfin\Probes\JellyfinFamilyPlaybackProbe
 App\Connections\Plex\Clients\PlexApiClient
 App\Connections\Plex\Probes\PlexPlaybackProbe
 App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient
+App\Connections\Registry\ConnectionAnswerObserver
 App\Connections\Registry\ConnectionDataPurge
 App\Connections\Registry\ConnectionLibraryFileCountsRegistry
 App\Connections\Registry\ConnectionMonitoringDuty
@@ -322,6 +323,7 @@ App\MediaProcessing\Subtitles\Embedding\SubtitleInsertionPlanFactory
 App\MediaProcessing\Subtitles\Fixing\SubFixerPipelineFactory
 App\MediaProcessing\Subtitles\Fixing\SubFixerRunner
 App\MediaProcessing\Subtitles\Formatting\SubtitleFormatter
+App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles
 App\MediaProcessing\Subtitles\Parsing\SubtitleParser
 App\MediaProcessing\Subtitles\Received\ReceivedSubtitleAnalysis
 App\MediaProcessing\Subtitles\Received\ReceivedSubtitleStaging

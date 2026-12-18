@@ -170,6 +170,22 @@ final class TrackFilterConditions
     }
 
     /**
+     * `$condition` that also holds `$fileCondition`, a test of the file alone. When the condition is
+     * one EXISTS over a track table, the test goes inside it, which matches the same files, because
+     * it reads no column of the track, and {@see joinAlternatives()} can then join the EXISTS with
+     * the other alternatives over the same tracks.
+     */
+    public static function alsoOfTheFile(SqlFragment $condition, string $fileCondition): SqlFragment
+    {
+        $over = self::trackTableOf($condition->sql);
+        if ($over === null) {
+            return new SqlFragment('(' . $condition->sql . ' AND ' . $fileCondition . ')', $condition->bindings);
+        }
+
+        return new SqlFragment($over[0] . '(' . $over[1] . ') AND ' . $fileCondition . ')', $condition->bindings);
+    }
+
+    /**
      * The start of the EXISTS a rule on a file's tracks of `$source` compiles to, up to the rule's
      * own condition, over the rows that are the source's tracks.
      */

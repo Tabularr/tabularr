@@ -32,6 +32,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Tests\Support\Connections\ConnectionReaches;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -88,6 +89,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         $reporter->expects(self::once())->method('emit')->with('running', 5, $message, null, 'info');
 
         $result = $this->task($service)->execute($this->context($type, $options), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
@@ -126,6 +128,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         ]);
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context($type), $this->reporter()));
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertSame(MediaServerService::from($type)->label() . ' lists 3 videos that match no file in the library. 3 files updated.', $outcome->terminalMessage());
         self::assertTrue($outcome->notable());
@@ -152,6 +155,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         $service->method('syncAll')->willThrowException(new RuntimeException('API 500'));
 
         $result = $this->task($service)->execute($this->context($type), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isRuntimeFailure());
         self::assertStringContainsString('API 500', $result->getMessage());
@@ -169,6 +173,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         $service->method('syncAll')->willReturn([]);
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context($type), $this->reporter()));
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertSame('No ' . MediaServerService::from($type)->label() . ' connection is enabled, so nothing was read.', $outcome->terminalMessage());
@@ -183,6 +188,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         $service->method('syncAll')->willReturn(['home-server' => $this->stats(titles: 2, groups: 1, files: 3, swept: 4)]);
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context('plex'), $this->reporter()));
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertSame('The sync also brought 3 files up to date. 2 titles updated.', $outcome->terminalMessage());
         self::assertTrue($outcome->notable());
@@ -196,6 +202,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         ]);
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context('jellyfin'), $this->reporter()));
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertSame('The sync also brought 41 files up to date. Jellyfin lists 2 videos that match no file in the library. 12 titles updated.', $outcome->terminalMessage());
@@ -207,6 +214,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         $service->method('syncAll')->willReturn(['jf-a' => $this->stats(titles: 1), 'jf-b' => $this->stats(titles: 2)]);
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context('jellyfin'), $this->reporter()));
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertSame('3 titles updated.', $outcome->terminalMessage());
     }
@@ -218,6 +226,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         $service->method('syncAll')->willReturn(['home-server' => new MediaServerSyncStats()]);
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context($type), $this->reporter()));
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertSame('No changes needed.', $outcome->terminalMessage());
         self::assertFalse($outcome->notable());
@@ -233,6 +242,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         $service->method('syncAll')->willReturn(['home' => $paused]);
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context($type), $this->reporter()));
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertSame(MediaServerService::from($type)->label() . ' sync read nothing. Home answers as another server.', $outcome->terminalMessage());
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
@@ -251,6 +261,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
             $this->emitted = [];
 
             $outcome = $this->outcomeOf($this->task($service)->execute($this->context($type), $this->reporter()));
+            SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
             self::assertSame('completed_with_errors', $outcome->terminalStatus());
             self::assertTrue($outcome->notable());
@@ -281,6 +292,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         $service->method('syncAll')->willReturn(['home' => $refused, 'remote' => $heldOut, 'third' => $this->stats(titles: 2)]);
 
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context('plex'), $this->reporter()));
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
         self::assertStringStartsWith(

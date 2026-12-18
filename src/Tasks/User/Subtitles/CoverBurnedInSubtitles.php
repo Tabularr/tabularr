@@ -351,7 +351,8 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
     }
 
     /**
-     * Writes the script to a temp file and holds it in Staged Files beside the subtitle: the script
+     * Writes the script to a temp file, which needs room for the script's own bytes, and holds it in
+     * Staged Files beside the subtitle: the script
      * with the cover at its name as it is now, or none when the name is free, and with Keep Original
      * Subtitle off the subtitle with the trash path Accept sends it to. Nothing in the folder changes.
      *
@@ -359,7 +360,7 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
      */
     private function stage(string $source, string $destination, string $script, bool $keepOriginal, FileReport $report): Result
     {
-        $path = $this->tempPaths->forSource($source, 'ass')->log($this->resultHandler, __METHOD__);
+        $path = $this->tempPaths->forSource($source, 'ass', outputBytes: strlen($script))->log($this->resultHandler, __METHOD__);
         if ($path->isFailure()) {
             return Result::fileSystemFailure('Could not write the cover')->withCause($path);
         }
@@ -392,7 +393,7 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
      */
     private function install(TaskRunFile $taskRunFile, string $source, string $destination, string $script): Result
     {
-        $path = $this->tempPaths->forSource($source, 'ass')->log($this->resultHandler, __METHOD__);
+        $path = $this->tempPaths->forSource($source, 'ass', outputBytes: strlen($script))->log($this->resultHandler, __METHOD__);
         if ($path->isFailure()) {
             return Result::fileSystemFailure('Could not write the cover')->withCause($path);
         }

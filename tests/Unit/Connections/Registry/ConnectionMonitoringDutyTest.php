@@ -41,6 +41,7 @@ final class ConnectionMonitoringDutyTest extends TestCase
     private SpyLogger $logger;
     private ResultHandler $handler;
     private SpyServiceVersionObserver $versionObserver;
+    private \Tests\Support\Connections\SpyConnectionAnswerObserver $answerObserver;
 
     protected function setUp(): void
     {
@@ -51,6 +52,7 @@ final class ConnectionMonitoringDutyTest extends TestCase
         $this->logger = new SpyLogger();
         $this->handler = new ResultHandler($this->logger);
         $this->versionObserver = new SpyServiceVersionObserver();
+        $this->answerObserver = new \Tests\Support\Connections\SpyConnectionAnswerObserver();
         $this->duty = new ConnectionMonitoringDuty(
             new \App\Core\Utils\SystemMonotonicClock(),
             $this->registry,
@@ -58,6 +60,7 @@ final class ConnectionMonitoringDutyTest extends TestCase
             $this->ledger,
             $this->recorder,
             $this->versionObserver,
+            $this->answerObserver,
         );
     }
 
@@ -80,6 +83,28 @@ final class ConnectionMonitoringDutyTest extends TestCase
         }
 
         self::assertSame([['radarr_main', '6.0.1']], $this->versionObserver->observed);
+    }
+
+    /** Each check that the connection answered is heard, so work owed to it starts, and a check it failed is not. */
+    public function testEachCheckThatAnsweredIsHeardAndAFailedOneIsNot(): void
+    {
+        $connection = $this->connection();
+        $this->registry->method('getEnabledConnections')->willReturn([$connection]);
+        $this->probe->method('supports')->willReturn(true);
+        $this->probe->expects(self::exactly(3))->method('test')->willReturnOnConsecutiveCalls(
+            Result::invalidArgumentFailure('Radarr unreachable: HTTP 500', LogLevel::Warning),
+            Result::successWithObject(new ConnectionTestPass('Connected to Radarr.')),
+            Result::successWithObject(new ConnectionTestPass('Connected to Radarr.')),
+        );
+        $this->ledger->method('pruneExcept')->willReturn(Result::successWithInt(0));
+        $this->ledger->method('observe')->willReturn(Result::successWithObject(ConnectionHealthTransition::None));
+
+        for ($tick = 0; $tick < 3; $tick++) {
+            (new ReflectionProperty($this->duty, 'lastTickAt'))->setValue($this->duty, null);
+            self::assertTrue($this->duty->tick()->isSuccess());
+        }
+
+        self::assertSame(['radarr_main', 'radarr_main'], $this->answerObserver->answered);
     }
 
     public function testConfirmedTransitionsRecordTheCuratedMessages(): void

@@ -7,10 +7,8 @@ namespace Tests\Integration\Tasks\User\Find;
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\SchemaMigrator;
-use App\Core\Database\Migration\Steps\V346VideoBitrateFigures;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\CacheSchema;
-use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
@@ -44,6 +42,7 @@ use App\Tasks\User\Find\FindTracksLongerThanVideo;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\ProvidesBatchLogPresenter;
+use Tests\Support\MediaInfo\WorksOutStoredMediaInfo;
 use Tests\Support\MigrationStates;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -243,12 +242,11 @@ final class FinderSearchQueryTest extends TestCase
         $this->seedFile('rate-two-pictures.mkv', general: ['overall_bit_rate' => 9_000_000], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 7_000_000, 'stream_order' => 0], ['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'stream_order' => 1]], audios: [['format' => 'AC-3', 'bit_rate' => 640_000]]);
         $this->seedFile('rate-small-low.mkv', videos: [['format' => 'AVC', 'width' => 640, 'height' => 360, 'frame_rate' => 25.0, 'bit_rate' => 300_000]]);
         // An ffmpeg encode that kept its mkvmerge source's statistics tags, as MediaInfo 24.01 read it.
-        $this->seedFile('rate-copied-low.mkv', general: ['format' => 'Matroska', 'encoded_application' => 'Lavf60.16.100', 'overall_bit_rate' => 2_117_488], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 9_000_000, 'stream_size' => 23_057_744]], audios: [['format' => 'AAC', 'bit_rate' => 448_000, 'stream_size' => 3_363_584]]);
+        $this->seedFile('rate-copied-low.mkv', general: ['format' => 'Matroska', 'encoded_application' => 'Lavf60.16.100', 'overall_bit_rate' => 2_117_488], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 9_000_000, 'stream_size' => 23_057_744, 'statistics_writer' => '']], audios: [['format' => 'AAC', 'bit_rate' => 448_000, 'stream_size' => 3_363_584]]);
         $this->seedFile('one-audio.mkv', audios: [['format' => 'AAC', 'language' => 'ja']]);
         $this->seedFile('silent.mkv', videos: [['format' => 'HEVC']]);
-        // Each video track's figure, as the step that added it stores it for a library read before it.
-        $logger = self::createStub(LoggerInterface::class);
-        self::assertTrue((new V346VideoBitrateFigures())->apply($this->db, new SchemaDdlOperations($this->mainDatabase, $logger), $logger)->isSuccess());
+        // Each video track's figure, as the background runner works it out for a library read before it.
+        WorksOutStoredMediaInfo::all($this->mainDatabase, self::createStub(LoggerInterface::class));
     }
 
     /**

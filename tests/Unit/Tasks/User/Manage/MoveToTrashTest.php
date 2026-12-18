@@ -30,12 +30,16 @@ use App\MediaManager\Models\TrashUnmonitorPlan;
 use App\MediaManager\TrashUnmonitorCoordinator;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\User\Manage\MoveToTrash;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Files\FixedDirectoryWriteAccess;
 use Tests\Support\FileTransferFactory;
@@ -185,7 +189,7 @@ final class MoveToTrashTest extends TestCase
 
     /** A processor over the library on disk, whose trash is the default one in each library. */
     /** @param array<string, mixed> $options the run's task options */
-    private function nfoProcessor(?RecordedTrashMoves $moves = null, ?TrashUnmonitorCoordinator $unmonitor = null, array $options = []): MoveToTrash
+    private function nfoProcessor(?RecordedTrashMoves $moves = null, ?TrashUnmonitorCoordinator $unmonitor = null, array $options = [], ?LibraryChangeBroadcaster $broadcaster = null): MoveToTrash
     {
         $this->trashDir = '';
         $config = $this->createConfigMock(false);
@@ -199,7 +203,7 @@ final class MoveToTrashTest extends TestCase
         $taskRunOptions = new TaskRunOptions();
         $taskRunOptions->initialize($options);
 
-        return new MoveToTrash($config, $logger, $resultHandler, $trashFileMover, self::createStub(LibraryChangeBroadcaster::class), $titlePathResolver, $unmonitor ?? self::createStub(TrashUnmonitorCoordinator::class), $taskRunOptions);
+        return new MoveToTrash($config, $logger, $resultHandler, $trashFileMover, $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class), $titlePathResolver, $unmonitor ?? self::createStub(TrashUnmonitorCoordinator::class), $taskRunOptions);
     }
 
     /**
@@ -307,6 +311,155 @@ final class MoveToTrashTest extends TestCase
         self::assertTrue($batch->getOutcome($files[1])?->isFailed());
         self::assertTrue($batch->getOutcome($files[0])?->changed);
         self::assertNotSame(TrashCopyRole::TRASHED_WITH, $moves->owed[$folder . '/.trash/MoveToTrash/Zodiac (2007)/movie.nfo.trashed']['hint']?->role);
+    }
+
+    /**
+     * An NFO item that waited for its video goes to the trash on its own when the video then fails
+     * to move, as one whose video is refused does, recorded as a file of its own so restoring it
+     * puts it back, and its row says it moved.
+     */
+    public function testAnNfoItemWhoseVideoFailsGoesOnItsOwn(): void
+    {
+        $folder = $this->moviesDir . '/Zodiac (2007)';
+        mkdir($folder, 0777, true);
+        foreach (['Zodiac (2007).mkv', 'movie.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $files = [new TaskRunFile($folder . '/movie.nfo'), new TaskRunFile($folder . '/Zodiac (2007).mkv')];
+        $files[0]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 81]);
+        $files[1]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 82]);
+        // The video leaves its folder just before its move, so the move fails.
+        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
+        $broadcaster->method('removingFile')->willReturnCallback(static function (string $path): void {
+            if (str_ends_with($path, '.mkv')) {
+                unlink($path);
+            }
+        });
+        $batch = new BatchContext($files);
+        $moves = new RecordedTrashMoves();
+
+        $this->nfoProcessor($moves, broadcaster: $broadcaster)->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($files[1])?->isFailed(), 'The video failed to move.');
+        $outcome = $batch->getOutcome($files[0]);
+        self::assertNotNull($outcome);
+        self::assertTrue($outcome->changed, 'movie.nfo went to the trash on its own.');
+        self::assertSame('Moved to the trash', $outcome->report?->summary);
+        self::assertFileDoesNotExist($folder . '/movie.nfo');
+        $hint = $moves->owed[$folder . '/.trash/MoveToTrash/Zodiac (2007)/movie.nfo.trashed']['hint'] ?? null;
+        self::assertInstanceOf(TrashRecordHint::class, $hint);
+        self::assertNotSame(TrashCopyRole::TRASHED_WITH, $hint->role, 'It is recorded as a file of its own, so restoring it puts it back.');
+        self::assertSame(81, $hint->mediaFileId);
+    }
+
+    /**
+     * The video claims the NFO files that wait for it, so a Block Move to Trash policy on the NFO
+     * file holds the video, and the NFO file takes the video's result and stays rather than going
+     * to the trash on its own.
+     */
+    public function testAProtectedNfoItemHoldsItsVideoAndStays(): void
+    {
+        $folder = $this->moviesDir . '/Zodiac (2007)';
+        mkdir($folder, 0777, true);
+        foreach (['Zodiac (2007).mkv', 'movie.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $files = [new TaskRunFile($folder . '/movie.nfo'), new TaskRunFile($folder . '/Zodiac (2007).mkv')];
+        $batch = new BatchContext($files);
+        $policies = new \Tests\Support\TitleTagPolicyFixture();
+        $policies->protect(\App\Core\Utils\PathNormalizer::normalize($folder . '/movie.nfo'), 'protect_destructive');
+        $batch->setTitleTagPolicies($policies->service);
+        $moves = new RecordedTrashMoves();
+
+        $this->nfoProcessor($moves)->processBatch($batch);
+
+        self::assertFileExists($folder . '/Zodiac (2007).mkv');
+        self::assertFileExists($folder . '/movie.nfo');
+        self::assertSame('Keep it', $batch->getOutcome($files[1])?->protectedBy);
+        self::assertSame('Keep it', $batch->getOutcome($files[0])?->protectedBy);
+        self::assertSame([], $moves->owed);
+    }
+
+    /**
+     * An NFO item whose video another app deleted before the video's turn, as Radarr deletes the
+     * file an upgrade replaces, goes to the trash on its own under the claim the video took for
+     * it, rather than stay with the deleted video's result.
+     */
+    public function testAnNfoItemWhoseVideoWasDeletedGoesOnItsOwn(): void
+    {
+        $folder = $this->moviesDir . '/Zodiac (2007)';
+        mkdir($folder, 0777, true);
+        foreach (['Zodiac (2007).mkv', 'movie.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $files = [new TaskRunFile($folder . '/movie.nfo'), new TaskRunFile($folder . '/Zodiac (2007).mkv')];
+        $files[0]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 81]);
+        $files[1]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 82]);
+        // The video is deleted as the run claims it, so the claim finds it gone.
+        $claimed = [];
+        $queue = self::createStub(TaskQueueRepository::class);
+        $queue->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $jobId, int $mediaFileId, ?string $path, array $along) use (&$claimed): Result {
+            $claimed[] = [$path, $along];
+            if ($path !== null && str_ends_with($path, '.mkv')) {
+                unlink($path);
+            }
+
+            return Result::successWithBool(true);
+        });
+        $queue->method('releaseFileClaim')->willReturn(Result::success());
+        $batch = new BatchContext($files);
+        $batch->setFileMutationClaim(new FileMutationClaim($queue, FileTransferFactory::silentLogger(), 82, new TaskDeadline(new SettableMonotonicClock())));
+        $moves = new RecordedTrashMoves();
+
+        $this->nfoProcessor($moves)->processBatch($batch);
+
+        self::assertSame([[$folder . '/Zodiac (2007).mkv', [$folder . '/movie.nfo']]], $claimed, 'The video claimed movie.nfo with itself.');
+        self::assertSame('Moved or deleted before the change started', $batch->getOutcome($files[1])?->report?->summary);
+        $outcome = $batch->getOutcome($files[0]);
+        self::assertNotNull($outcome);
+        self::assertTrue($outcome->changed, 'movie.nfo went to the trash on its own.');
+        self::assertSame('Moved to the trash', $outcome->report?->summary);
+        self::assertFileDoesNotExist($folder . '/movie.nfo');
+        $hint = $moves->owed[$folder . '/.trash/MoveToTrash/Zodiac (2007)/movie.nfo.trashed']['hint'] ?? null;
+        self::assertInstanceOf(TrashRecordHint::class, $hint);
+        self::assertSame(81, $hint->mediaFileId);
+    }
+
+    /**
+     * An NFO item that waited for its video stays in its folder when the run stops before it
+     * reaches the video, and its row says so rather than that it goes to the trash.
+     */
+    public function testAnNfoItemWhoseVideoTheRunNeverReachesSaysItStayed(): void
+    {
+        $folder = $this->moviesDir . '/Zodiac (2007)';
+        mkdir($folder, 0777, true);
+        foreach (['Zodiac (2007).mkv', 'movie.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $files = [new TaskRunFile($folder . '/movie.nfo'), new TaskRunFile($folder . '/Zodiac (2007).mkv')];
+        $batch = new BatchContext($files);
+        // Stop is asked once the first file is done.
+        $batch->setDeadline(new class (new \App\Core\Utils\SystemMonotonicClock()) extends \App\Tasks\Execution\TaskDeadline {
+            private int $asked = 0;
+
+            #[\Override]
+            public function stopAsked(): bool
+            {
+                return ++$this->asked > 1;
+            }
+        });
+        $moves = new RecordedTrashMoves();
+
+        $this->nfoProcessor($moves)->processBatch($batch);
+
+        self::assertFileExists($folder . '/movie.nfo');
+        self::assertFileExists($folder . '/Zodiac (2007).mkv');
+        self::assertNull($batch->getOutcome($files[1]), 'The video was not reached.');
+        $outcome = $batch->getOutcome($files[0]);
+        self::assertNotNull($outcome);
+        self::assertFalse($outcome->changed);
+        self::assertSame('Stayed in its folder, because the run stopped before it reached Zodiac (2007).mkv', $outcome->report?->summary);
+        self::assertSame([], $moves->owed);
     }
 
     public function testDoFileLevelProcessDoesNotMoveFileDuringDryRun(): void

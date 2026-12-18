@@ -296,6 +296,102 @@ describe('updateTaskActivityProgress()', () => {
         expect(window.htmx.trigger).not.toHaveBeenCalled();
     });
 
+    it('moves the count under the results bar of a running system card with the run', () => {
+        activeResults.innerHTML = `
+            <div id="td-active-job-42" class="td-run is-system td-is-running is-running" data-task-status="running">
+                <span class="td-progress-pct">10%</span>
+                <span class="td-detail-value is-log">Scanning files, step 1 of 11</span>
+                <div class="td-tally"><span class="td-tally-summary" data-live-tally="checked" data-title-value="0 of 3,181 checked"><span class="td-summary-line">0 of 3,181 checked</span></span></div>
+            </div>`;
+
+        updateTaskActivityProgress({
+            task_job_id: 42,
+            status: 'running',
+            percent: 12,
+            message: 'Scanning files, step 1 of 11',
+            result_counts: {done: 2550, whole: 3181},
+        });
+
+        expect(document.querySelector('#td-active-job-42 .td-summary-line')?.textContent).toBe('2,550 of 3,181 checked');
+        expect(window.htmx.trigger).not.toHaveBeenCalled();
+    });
+
+    it("writes a running user card's count and draws its bar again from each push", () => {
+        activeResults.innerHTML = `
+            <div id="td-active-job-44" class="td-run is-user td-is-running is-running" data-task-status="running">
+                <span class="td-progress-pct">0%</span>
+                <div class="td-run-results">
+                    <div class="td-tally"><span class="td-tally-summary" data-live-tally="processed"><span class="td-summary-line">Queued</span></span></div>
+                    <div class="progress progress--sm" data-live-bar="changed" hidden><div class="progress__segment td-breakdown-ok" style="width: 0%"></div><div class="progress__segment td-breakdown-neutral" style="width: 0%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 0%"></div></div>
+                </div>
+            </div>`;
+        const width = (part) => /** @type {HTMLElement | null} */ (document.querySelector(`#td-active-job-44 .td-breakdown-${part}`))?.style.width;
+
+        updateTaskActivityProgress({task_job_id: 44, status: 'running', percent: 20, message: 'x', result_counts: {done: 2, whole: 8, evaluated: 2, failed: 0, skipped: 0, changed: 1, matched: 0, would_change: 0}});
+        expect(document.querySelector('#td-active-job-44 .td-summary-line')?.textContent).toBe('2 of 8 processed');
+        expect(document.querySelector('#td-active-job-44 [data-live-bar]')?.hasAttribute('hidden')).toBe(false);
+        expect([width('ok'), width('neutral'), width('fail'), width('skip')]).toEqual(['12.5%', '12.5%', '0%', '0%']);
+
+        updateTaskActivityProgress({task_job_id: 44, status: 'running', percent: 60, message: 'x', result_counts: {done: 7, whole: 8, evaluated: 4, failed: 1, skipped: 2, changed: 3, matched: 0, would_change: 0}});
+        expect(document.querySelector('#td-active-job-44 .td-summary-line')?.textContent).toBe('7 of 8 processed');
+        expect([width('ok'), width('neutral'), width('fail'), width('skip')]).toEqual(['37.5%', '12.5%', '12.5%', '25%']);
+        expect(window.htmx.trigger).not.toHaveBeenCalled();
+    });
+
+    it('counts the failed files once, so the parts add up to the files settled', () => {
+        // The evaluated count leaves the failed files out: run #6 on guest 1477 checked 120 files,
+        // evaluated 118, changed 78, and failed 2, and its bar is 78 changed, 40 left as they were,
+        // and 2 failed, with no gap, as TaskDashboardRowPresenter::breakdown() draws it.
+        activeResults.innerHTML = `
+            <div id="td-active-job-47" class="td-run is-user td-is-running is-running" data-task-status="running">
+                <div class="td-tally"><span class="td-tally-summary" data-live-tally="processed"><span class="td-summary-line">0 of 120 processed</span></span></div>
+                <div class="progress progress--sm" data-live-bar="changed"><div class="progress__segment td-breakdown-ok" style="width: 0%"></div><div class="progress__segment td-breakdown-neutral" style="width: 0%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 0%"></div></div>
+            </div>`;
+        const width = (part) => /** @type {HTMLElement | null} */ (document.querySelector(`#td-active-job-47 .td-breakdown-${part}`))?.style.width;
+
+        updateTaskActivityProgress({task_job_id: 47, status: 'running', percent: 99, message: 'x', result_counts: {done: 120, whole: 120, evaluated: 118, failed: 2, skipped: 0, changed: 78, matched: 0, would_change: 0}});
+
+        expect([width('ok'), width('neutral'), width('fail'), width('skip')]).toEqual(['65%', '33.33%', '1.67%', '0%']);
+    });
+
+    it("draws a finder's found files and a dry run's would-change files as the bar's first part", () => {
+        activeResults.innerHTML = `
+            <div id="td-active-job-45" class="td-run is-user td-is-running is-running" data-task-status="running">
+                <div class="td-tally"><span class="td-tally-summary" data-live-tally="checked"><span class="td-summary-line">0 of 10 checked</span></span></div>
+                <div class="progress progress--sm" data-live-bar="matched"><div class="progress__segment td-breakdown-ok" style="width: 0%"></div><div class="progress__segment td-breakdown-neutral" style="width: 0%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 0%"></div></div>
+            </div>
+            <div id="td-active-job-46" class="td-run is-user td-is-running is-running" data-task-status="running">
+                <div class="td-tally"><span class="td-tally-summary" data-live-tally="processed"><span class="td-summary-line">0 of 10 processed</span></span></div>
+                <div class="progress progress--sm" data-live-bar="changed"><div class="progress__segment td-breakdown-ok" style="width: 0%"></div><div class="progress__segment td-breakdown-neutral" style="width: 0%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 0%"></div></div>
+            </div>`;
+        const counts = {done: 4, whole: 10, evaluated: 4, failed: 0, skipped: 0, changed: 0, matched: 1, would_change: 3};
+
+        updateTaskActivityProgress({task_job_id: 45, status: 'running', percent: 40, message: 'x', result_counts: counts});
+        updateTaskActivityProgress({task_job_id: 46, status: 'running', percent: 40, message: 'x', result_counts: counts});
+
+        const width = (id, part) => /** @type {HTMLElement | null} */ (document.querySelector(`#td-active-job-${id} .td-breakdown-${part}`))?.style.width;
+        expect([width(45, 'ok'), width(45, 'neutral')]).toEqual(['10%', '30%']);
+        expect([width(46, 'ok'), width(46, 'neutral')]).toEqual(['30%', '10%']);
+    });
+
+    it('leaves a count the server drew alone when the card names no word for it or the run has ended', () => {
+        activeResults.innerHTML = `
+            <div id="td-active-job-42" class="td-run td-is-running is-running" data-task-status="running">
+                <span class="td-progress-pct">10%</span>
+                <div class="td-tally"><span class="td-tally-summary"><span class="td-summary-line">3 of 40 files modified</span></span></div>
+            </div>
+            <div id="td-active-job-43" class="td-run is-system td-is-running is-running" data-task-status="running">
+                <span class="td-progress-pct">10%</span>
+                <div class="td-tally"><span class="td-tally-summary" data-live-tally="checked"><span class="td-summary-line">7 of 9 checked</span></span></div>
+            </div>`;
+
+        updateTaskActivityProgress({task_job_id: 42, status: 'running', percent: 50, message: 'x', result_counts: {done: 20, whole: 40}});
+        updateTaskActivityProgress({task_job_id: 43, status: 'completed', percent: 100, message: 'x', result_counts: {done: 9, whole: 9}});
+
+        expect(document.querySelector('#td-active-job-42 .td-summary-line')?.textContent).toBe('3 of 40 files modified');
+        expect(document.querySelector('#td-active-job-43 .td-summary-line')?.textContent).toBe('7 of 9 checked');
+    });
+
     it('sweeps the active card bar while the run is queued and fills it once it runs', () => {
         activeResults.innerHTML = `
             <div id="td-active-job-42" class="td-run td-is-running is-running" data-task-status="running">

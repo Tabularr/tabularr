@@ -62,6 +62,45 @@ final class TaskDashboardRowPresenter
     }
 
     /**
+     * The word a running card's count under its results bar ends in, as "checked" in "2,550 of 3,181
+     * checked" or "processed" in "20 of 40 processed", which the page writes again from each push
+     * of the run, or null for a run whose results only the server writes. A finished run's results
+     * say what it did, and a run that reports by season or title counts other things than the
+     * files a push counts, so neither is written by the page.
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
+     */
+    public function liveTallyWord(TaskJob $job, array $resultSnapshots): ?string
+    {
+        $snapshot = $this->snapshotForJob($job, $resultSnapshots);
+        if (!JobLifecycle::isUnfinishedStatus($job->status) || $job->reportUnit->groupsFiles() || $snapshot->wording->processed === '') {
+            return null;
+        }
+
+        return $snapshot->wording->processed;
+    }
+
+    /**
+     * Which count the first part of a running card's results bar shows, which the page reads to draw
+     * the bar again from each push of the run as {@see breakdown()} draws it: "matched" for a task
+     * that finds files, "changed" for one that changes them, its dry run's would-change files
+     * included, and "none" for one whose bar shows no such part. Null for a run whose bar only the
+     * server draws, as {@see liveTallyWord()} decides.
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
+     */
+    public function liveBar(TaskJob $job, array $resultSnapshots): ?string
+    {
+        if ($this->liveTallyWord($job, $resultSnapshots) === null) {
+            return null;
+        }
+
+        return match ($this->profileForJob($job, $resultSnapshots)) {
+            TaskResultProfile::Finder => 'matched',
+            TaskResultProfile::Metadata, TaskResultProfile::Mutation => 'changed',
+            TaskResultProfile::Inspection, TaskResultProfile::System => 'none',
+        };
+    }
+
+    /**
      * Splits the result summary into clauses for the narrow results column.
      * @param array<string, TaskResultSnapshot> $resultSnapshots
      * @return list<string>
@@ -138,9 +177,12 @@ final class TaskDashboardRowPresenter
         $positive = min($total, max(0, $positive));
         $failed = min($total - $positive, max(0, $fail));
         $skipped = min($total - $positive - $failed, max(0, $skip));
+        // The evaluated files leave the failed ones out, so the files checked and left as they
+        // were are the evaluated files less the changed or matched ones, and the parts add up to
+        // the files settled with no empty share where the failed files would be counted twice.
         $neutral = min(
             $total - $positive - $failed - $skipped,
-            max(0, $evaluated - $positive - $failed),
+            max(0, $evaluated - $positive),
         );
         $blockedSkipped = min($skipped, $blocked->skipped);
         $blockedUnchanged = min($neutral, $blocked->unchanged);

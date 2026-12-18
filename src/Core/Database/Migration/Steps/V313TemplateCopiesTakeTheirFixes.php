@@ -35,7 +35,7 @@ use App\Core\Utils\RowCast;
  * its config is one an install saved from a version of that template, because any other preset is one a
  * person made or changed, and a person's preset is theirs. Its description changes only when it is one
  * the template shipped with. A starter preset that holds a starter record is left to
- * {@see \App\Web\Services\StarterPresetFollow}, which gives it the template's present form on the next
+ * {@see \App\Web\Services\TemplateCopyFollow}, which gives it the template's present form on the next
  * boot, because a change here would make it stop following its template.
  *
  * A column preset takes only the changed keys, labels, and widths, so a copy of an earlier version keeps
@@ -993,7 +993,7 @@ final class V313TemplateCopiesTakeTheirFixes implements MigrationStep
         return $present;
     }
 
-    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\StarterPresetFollow} reads. */
+    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\TemplateCopyFollow} reads. */
     private static function isFollowingStarter(string $source): bool
     {
         $decoded = $source === '' ? null : Json::decodeValue($source, $problem);

@@ -26,6 +26,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -302,6 +303,9 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
             new FetchOtherOrdersOwed($settings),
         );
 
-        return $task->execute(new TaskExecutionContext(9, TaskKeys::of(FetchOtherOrdersSystemTask::class), [], [], null), $reporter);
+        $checked = $task->execute(new TaskExecutionContext(9, TaskKeys::of(FetchOtherOrdersSystemTask::class), [], [], null), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($checked);
+
+        return $checked;
     }
 }

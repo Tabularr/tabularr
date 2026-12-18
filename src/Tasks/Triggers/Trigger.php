@@ -6,6 +6,7 @@ namespace App\Tasks\Triggers;
 
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Utils\RowCast;
+use App\Tasks\Naming\GeneratedName;
 use JsonSerializable;
 
 /**
@@ -29,6 +30,12 @@ final readonly class Trigger implements JsonSerializable
     /** A script or another app, a POST carrying `targetPaths`. */
     public const string SOURCE_SCRIPT = 'script';
 
+    /** What the trigger wizard calls a script source a webhook from another app calls. */
+    public const string CUSTOM_WEBHOOK_LABEL = 'Custom Webhook';
+
+    /** What the trigger wizard calls a script source a command on this computer calls. */
+    public const string CUSTOM_COMMAND_LABEL = 'Custom Command';
+
     /** @param list<int> $presetIds */
     public function __construct(
         public int     $id,
@@ -44,6 +51,14 @@ final readonly class Trigger implements JsonSerializable
         public string  $uid = '',
         public ?string $retiredHookPath = null,
         public ?string $offReason = null,
+        /** The name the trigger wizard offered, which follows the task's label, or null for a name a person gave. */
+        public ?GeneratedName $generatedName = null,
+        /**
+         * The version of the task options the trigger was saved in, which a run of a trigger with
+         * no preset reads a default it kept from, or null for a query that does not read it. See
+         * {@see \App\Tasks\Execution\TaskOptionHistory}.
+         */
+        public ?int $optionsVersion = null,
     ) {}
 
     /**
@@ -66,6 +81,8 @@ final readonly class Trigger implements JsonSerializable
             uid: RowCast::string($row['uid'] ?? null),
             retiredHookPath: RowCast::nullableString($row['retired_hook_path'] ?? null),
             offReason: RowCast::nullableString($row['off_reason'] ?? null),
+            generatedName: GeneratedName::fromStored($row['name_kind'] ?? null, $row['name_prefix'] ?? null, $row['name_suffix'] ?? null),
+            optionsVersion: array_key_exists('options_version', $row) ? RowCast::int($row['options_version']) : null,
         );
     }
 
@@ -89,6 +106,17 @@ final readonly class Trigger implements JsonSerializable
     public static function sourceLabel(string $source): string
     {
         return $source === self::SOURCE_SCRIPT ? 'Script' : ConnectionTypeCatalog::label($source);
+    }
+
+    /**
+     * The names the trigger wizard gives a source, which begin the name it offers a trigger. A
+     * script source is a Custom Webhook or a Custom Command there.
+     *
+     * @return list<string>
+     */
+    public static function offeredSourceLabels(string $source): array
+    {
+        return $source === self::SOURCE_SCRIPT ? [self::CUSTOM_WEBHOOK_LABEL, self::CUSTOM_COMMAND_LABEL] : [self::sourceLabel($source)];
     }
 
     /** @return array<string, mixed> */

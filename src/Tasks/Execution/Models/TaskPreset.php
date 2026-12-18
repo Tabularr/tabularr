@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
+use App\Tasks\Naming\GeneratedName;
 use App\Tasks\TrackEdit\Recipe\TrackRecipeRemoval;
 use JsonSerializable;
 
@@ -36,7 +37,19 @@ final readonly class TaskPreset implements JsonSerializable
         public ?string $lastRunAt,
         public ?string $builtinKey = null,
         public ?string $uid = null,
+        /** The name Tabularr made from the task's label, or null for a name a person gave. */
+        public ?GeneratedName $generatedName = null,
     ) {}
+
+    /**
+     * The preset with its options read as this version names them.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function withOptions(array $options): self
+    {
+        return clone($this, ['options' => $options]);
+    }
 
     /** Whether a task declares this preset, so it is read-only. */
     public function isBuiltIn(): bool
@@ -74,6 +87,7 @@ final readonly class TaskPreset implements JsonSerializable
             lastRunAt    : isset($row['last_run_at']) ? RowCast::nullableString($row['last_run_at']) : null,
             builtinKey   : RowCast::nullableString($row['builtin_key'] ?? null),
             uid          : RowCast::nullableString($row['uid'] ?? null),
+            generatedName: GeneratedName::fromStored($row['name_kind'] ?? null, $row['name_prefix'] ?? null, $row['name_suffix'] ?? null),
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }

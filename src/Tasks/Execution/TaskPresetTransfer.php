@@ -7,7 +7,6 @@ namespace App\Tasks\Execution;
 use App\Core\Database\Migration\Steps\V238TaskOptionKeys;
 use App\Core\Database\Migration\Steps\V326TaskDefaultsMatchTheirNames;
 use App\Core\Database\Migration\Steps\V337SavedRunsWriteTheirLogFile;
-use App\Core\Database\Migration\Steps\V343FinishedOutputValues;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -21,6 +20,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\References\ReferenceDirectory;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskPresetImport;
+use App\Tasks\Naming\GeneratedName;
 use App\Tasks\TrackEdit\Recipe\TrackRecipeCodec;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
 use App\Tasks\User\Convert\EditTracks;
@@ -29,7 +29,8 @@ use App\Tasks\User\Convert\EditTracks;
  * Moves one task preset between installs as a JSON string.
  *
  * The string names its format, its version and its task key, and carries the preset's name,
- * description and options. An import checks the options with {@see TaskPresetOptionsValidator},
+ * description and options, with the version of the options they were saved in, which
+ * {@see SavedTaskOptions} reads them through. An import checks the options with {@see TaskPresetOptionsValidator},
  * lists and drops what does not fit, and passes the rest through {@see LaunchOptionSanitizer}
  * as a launch does. It always creates a user preset, under a free name. A library or a connection
  * travels by name through {@see TaskOptionReferences}, and an import that cannot find one is refused.
@@ -56,8 +57,9 @@ final class TaskPresetTransfer
     private const int OLD_LOG_FILE_VERSION = 3;
 
     /**
-     * The format from before Auto-accept Output became Finished Output. Its options are read as
-     * schema step V343 moved the stored ones, on as Install and off as Always Wait.
+     * The format from before Auto-accept Output became Finished Output, which reads as the next
+     * one does, because Finished Output declares `auto_accept` as its earlier name. See
+     * {@see TaskOptionHistory}.
      */
     private const int OLD_FINISHED_OUTPUT_VERSION = 4;
 
@@ -101,6 +103,7 @@ final class TaskPresetTransfer
             'task'        => $label !== '' ? $label : $preset->taskKey,
             'name'        => $preset->presetName,
             'description' => $preset->description ?? '',
+            'options_version' => TaskOptionHistory::VERSION,
             ...$portable,
             'options'     => $portable['options'] === [] ? new \stdClass() : $portable['options'],
         ]);
@@ -155,9 +158,10 @@ final class TaskPresetTransfer
         if ($version <= self::OLD_LOG_FILE_VERSION) {
             $options = V337SavedRunsWriteTheirLogFile::options($taskKey, Cast::toStringKeyedArray($options));
         }
-        if ($version <= self::OLD_FINISHED_OUTPUT_VERSION) {
-            $options = V343FinishedOutputValues::options(Cast::toStringKeyedArray($options));
-        }
+        // Every earlier name and value an option declares, and the defaults that changed since
+        // the version the string's options were saved in, which a string from before that
+        // version leaves out and reads as the first.
+        $options = SavedTaskOptions::forRun($definition, Cast::toStringKeyedArray($options), Cast::toInt($decoded['options_version'] ?? 0));
 
         $index = $this->references->index()->log($this->resultHandler, __METHOD__);
         if ($index->isFailure()) {
@@ -181,6 +185,10 @@ final class TaskPresetTransfer
         }
         [$kept, $optionProblems] = $checked->getValue();
 
+        // A name Tabularr made from the task's name, under the name the task has here or had before,
+        // is asked for with the task's name here, as a settings file's is, so the preview tells of
+        // a new name only when another preset holds this one.
+        $name = GeneratedName::ofPreset($name, GeneratedName::labelsOf($taskKey, $definition->getLabel()))?->draw($definition->getLabel()) ?? $name;
         $finalName = $this->taskPresetRepository->freeName($name, $taskKey)->log($this->resultHandler, __METHOD__);
         if ($finalName->isFailure()) {
             return $finalName;
@@ -205,7 +213,10 @@ final class TaskPresetTransfer
             return $read;
         }
         $preset = $read->getValue();
-        $created = $this->taskPresetRepository->createPreset($preset->finalName, $preset->taskKey, $preset->description, $preset->options)
+        // The saved name stays one Tabularr made only while no other preset held it, because a free
+        // name such as "Name (2)" is no longer that shape.
+        $generated = GeneratedName::ofPreset($preset->finalName, [$preset->taskLabel]);
+        $created = $this->taskPresetRepository->createPreset($preset->finalName, $preset->taskKey, $preset->description, $preset->options, $generated)
             ->log($this->resultHandler, __METHOD__);
         if ($created->isFailure()) {
             return $created;

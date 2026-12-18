@@ -29,7 +29,6 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationDatabaseSnapshot;
 use Tests\Support\MigrationFailureConnection;
 use Tests\Support\MigrationStates;
-use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -45,12 +44,11 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * under a template's name, and a starter preset that follows its template keep what they hold, a fresh
  * install has nothing to rewrite, and a second run changes nothing more.
  */
-#[ReadsFolders('web/assets/templates/column')]
 final class V332ShortHeadersOverShortValuesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    private const string TEMPLATES = __DIR__ . '/../../../../../../web/assets/templates/';
+    private const string AT_V347 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v347.json';
     private const string AT_V312 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v312.json';
     private const string AT_V320 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v320.json';
     private const string AT_V331 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v331.json';
@@ -291,7 +289,7 @@ final class V332ShortHeadersOverShortValuesTest extends TestCase
         return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
     }
 
-    /** @return array{name: string, description: string, config: array<array-key, mixed>} A template as v332 shipped it, from its fixture where step 333 changed it, or else the file. */
+    /** @return array{name: string, description: string, config: array<array-key, mixed>} A template as v332 shipped it, from its fixture where step 333 changed it, or else as v347 shipped it, which `templates-at-v347.json` keeps. */
     private static function present(string $id): array
     {
         $atV332 = self::fixture(self::AT_V332);
@@ -299,7 +297,9 @@ final class V332ShortHeadersOverShortValuesTest extends TestCase
             return $atV332[$id];
         }
 
-        /** @var array{name: string, description: string, config: array<array-key, mixed>} */
-        return json_decode((string) file_get_contents(self::TEMPLATES . $id . '.json'), true, 512, JSON_THROW_ON_ERROR);
+        /** @var array<string, array{name: string, description: string, config: array<array-key, mixed>}> $atV347 */
+        $atV347 = json_decode((string) file_get_contents(self::AT_V347), true, 512, JSON_THROW_ON_ERROR);
+
+        return $atV347[$id];
     }
 }

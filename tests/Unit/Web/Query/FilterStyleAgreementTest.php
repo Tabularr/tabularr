@@ -14,6 +14,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
 use App\Core\Utils\RowCast;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\MediaTable\Presets\UiPreset;
@@ -253,7 +254,7 @@ final class FilterStyleAgreementTest extends TestCase
             }
             self::fill('media_files', ['id' => $id, 'media_item_id' => $title !== null && (self::$titleMade[$title] ?? false) ? $title : null, 'file_path' => "/m/T{$id}/f{$id}.mkv", 'filename' => "f{$id}.mkv", 'library_id' => 1, 'deleted_at' => null]);
             if ($id % 5 !== 0) {
-                self::fill('mediainfo_general_tracks', ['media_file_id' => $id]);
+                self::fill('mediainfo_general_tracks', ['media_file_id' => $id, 'derivation_version' => MediaInfoDerivation::VERSION]);
             }
         }
     }

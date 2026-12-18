@@ -42,7 +42,7 @@ Its collaborators own each phase:
 | `FileChangeClassifier` | Checks the live path, size, and mtime fast path before restore, move, rename, and new-file decisions. An unchanged file of several episodes that an earlier scan put on its first episode alone is relinked onto every episode its name gives, which `EpisodeSpanCheck` decides. |
 | `EdgeHashFiller` and `EdgeHashFillPass` | Fill the empty edge hash of a file found unchanged. The pass belongs to one walk and stops reading from a share that stopped answering. |
 | `ScanEnrichmentRunner` | Runs the gated MediaInfo and remote metadata phases after reconciliation, and reads no MediaInfo under a path the scan found lost. One `SilentShareBudget` per MediaInfo phase limits each share's silence to the scan's budget. It leaves out of a scoped scan each media manager that `MediaManagerScanCoverage` finds its library paths are not assigned to and each media server that `MediaServerScanCoverage` finds its library paths do not name, runs each metadata provider as a lane beside the others that it tells when a source answers and that ends its process while it has nothing to do, merges the titles the media managers' and media servers' lanes wrote once those have exited while MediaInfo still reads, reads the media managers and media servers of wave 2 side by side, each source with a sizable pass in a lane of its own when at least two have one, and runs the scan's canonical merge at the end, after which it names the merged titles to `PosterSavesOwed`, whose posters Save Posters saves after the scan. A plain scan, a scan of selected paths, and Scan & Update first read what each media server says changed, through `ScanChangeFeedStep`, so the titles that server's feed names join its phase. |
-| `ScanChangeAbsorber` | Walks, at the end of a plain scan's MediaInfo pass, the folders that changed while the scan ran: those queued watch scans hold inside its scope and those of files gone before their MediaInfo was read, the walk's own included. What the walk changes joins the running scan's state, and only the folders it walked then leave their watch scans. `ChangedFolderProgress` shows the walk on the scan's Changed Folders row, and the walk reads only the NFO files it found new or changed. |
+| `ScanChangeAbsorber` | Walks, at the end of a plain scan's MediaInfo pass, the folders that changed while the scan ran: those the waiting scan owes inside its scope, as rows of `scan_owed_folders`, and those of files gone before their MediaInfo was read, the walk's own included. What the walk changes joins the running scan's state, and only the rows it walked then end. `ChangedFolderProgress` shows the walk on the scan's Changed Folders row, and the walk reads only the NFO files it found new or changed. |
 | `ScanMediaInfoSwitch` | Reads Read MediaInfo in Library Scans and, while it is off, hands every scan gates that leave the MediaInfo gap fill unread, so `ScanEnrichmentRunner` reads no file with MediaInfo, still walks the folders that changed during the scan, and owes the subtitle track listing of the videos it noted. A forced MediaInfo read and Read Missing MediaInfo are not scans and do not consult it. |
 | `ScanPlan` and `ScanProgressReporter` | Give each included phase a share of progress. A plain scan's shares are predicted seconds, which `ScanCostModel` sizes from the walk's `ScanWorkload`. The runner brackets the same phases the plan predicts; the task lifecycle owns 100 percent. |
 
@@ -91,7 +91,11 @@ column cannot hold, such as a `BufferSize` listing two numbers or a fraction in 
 column, stays in `misc` too. The
 file system dates in `MediaInfoJsonParser::IGNORE_MISC_FIELDS` are dropped, and the
 repository stores an empty `misc` as NULL. The parser keeps the source language and its
-normalized ISO-2 value; `und` becomes null. Both parsers hand the record to `LateClockLength`,
+normalized ISO-2 value; `und` becomes null. Both parsers hand the record to `MediaInfoDerivation`,
+which works out the values Tabularr derives from what MediaInfo gave, keeps MediaInfo's own value of
+each field it changed in `given_json`, and stamps the version of its rules on the general row, so a
+fix of a rule is a new version that `MediaInfoDerivationDuty` works out in the background, as
+[MEDIAINFO_READS.md](MEDIAINFO_READS.md#values-tabularr-works-out) says. Among its rules is `LateClockLength`,
 which takes the start of a clock that starts 0.5 seconds or more from 0 off the file's length and
 its subtitle tracks' lengths when the file's length holds that start and its longest video or audio
 track, as ffmpeg writes the length of an MKV cut out of a longer recording. A video or audio track
@@ -168,8 +172,11 @@ recovered MP3. Music tags are reshaped into the ID3 dialect and passed to
 
 ffprobe has one other use, which is no fallback: `StatisticsWriterReader` reads which program
 wrote the statistics tags of a Matroska file that mkvmerge did not mux and whose tracks hold a
-stream size, which `MediaInfoService` asks for before it stores such a record and which the
-background runner's `StatisticsWriterBackfillDuty` asks for of the files a library already held.
+stream size. `MediaInfoService` asks for it before it stores such a record, or for all of a run's
+such files together once a run that reads several files at once has written its records, and the
+background runner's `StatisticsWriterBackfillDuty` asks for it of the files a library already held.
+Rebuild Track Size Metadata takes a file whose stored writer is another program as one whose track
+sizes are wrong.
 `VideoBitrate` trusts the tags only when that program is mkvpropedit or the program that wrote the
 file, so a figure FFmpeg or HandBrake copied from another file is not read as the file's own.
 [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#the-program-that-wrote-a-matroska-files-statistics-tags)

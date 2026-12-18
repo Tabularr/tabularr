@@ -24,15 +24,17 @@ A title that nothing has happened to since Tabularr found it says so.
 
 | A line about | Says |
 |---|---|
-| The folder | That the folder was renamed or moved, with its old and new name. A folder Tabularr renamed or moved says *By Tabularr*, a task's renames and the moves it asked Sonarr or Radarr for included. A folder that you, Sonarr, Radarr, or Lidarr moved on its own says "Found by Library Scan", with *View Log* for the scan that found it at its new place, and says that Sonarr, Radarr, or Lidarr lists the title at the new folder when it does |
-| A merge | That another title's files moved into this title's folder, so Tabularr made the two one title, as [below](#merges-and-split-apart) says |
-| A split | That a merge was undone, and which title it gave back |
+| The folder | That the folder was renamed or moved, with its old and new name. A folder that a task renamed or moved names the task, such as "By Rename Title Folders to Match Media Manager", with *View Log* for its run, the moves it asked Sonarr, Radarr, or Lidarr for included. A folder that you, Sonarr, Radarr, or Lidarr moved on its own says "Found by Library Scan", with *View Log* for the scan that found it at its new place, and says that Sonarr, Radarr, or Lidarr lists the title at the new folder when it does. An album whose artist folder was renamed is found as a new title instead, and its history says it was merged with the title at the old folder |
+| A merge | That another title's files moved into this title's folder, so Tabularr made the two one title, as [below](#merges-and-split-apart) says. A merge that a scan made says "Found by Library Scan", with *View Log* for that scan |
+| A split | That a merge was undone, and which title it gave back. A split that a scan made, because files came back, says "By Library Scan", with *View Log* for that scan |
 | A tag | Which tag was turned on or off, by you or by Tabularr for you, as a merge does. Tags that Sonarr, Radarr, or a media server sets are not listed, because Tabularr reads them again on every sync |
 | A match | A match you confirmed or cleared, a provider you marked the title as not on, an episode order you set, or a title you hid from {page:Metadata Matches} |
 | A metadata choice | A first source, a provider language, or a certification country you chose in the title's metadata choices |
 | The folder name | That you kept the folder's name in {task:cdcdeb71}, or stopped keeping it, or that {task:180674e4} shortened it and keeps the shorter name, or that *Replace Special Characters* or *Shorten Long Titles* of a task that renames title folders gave the name |
 | An app tag link | That you hid an app tag on this title, or showed it again |
 | An episode | An episode you matched to a file by hand, or a match you cleared |
+
+A line whose run you deleted on the *Tasks* page keeps its words, says Tabularr where it named the run, and has no *View Log*.
 
 Changes to the title's files are not repeated here. *Show File Changes for This Title* lists them below, from the same *Events* list as the folder's [Folder History](file-history.md#events), with the files the title took over in a merge included.
 

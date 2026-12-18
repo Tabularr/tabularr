@@ -1,4 +1,4 @@
-import {countText, elapsed} from "app/count-formatter";
+import {countText, elapsed, formatCount} from "app/count-formatter";
 import {onMercureOpen} from "app/mercure-stream";
 import {appState} from "app/state";
 import {setValueTitle} from "app/value-title";
@@ -195,6 +195,9 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
             logLine.textContent = payload.message;
             setValueTitle(logLine, payload.message);
         }
+        if (WORKER_STATUSES.has(status)) {
+            showLiveTally(activeCard, payload.result_counts);
+        }
         // The note says how long ago the line changed, so an event that changes nothing on the
         // card leaves it as it is. Whether the run still works comes from the worker's pulse.
         if (cardLine(activeCard) !== before) {
@@ -248,7 +251,69 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
 }
 
 /**
- * What a card shows a person as its line: the status, the percent, and the log line.
+ * Writes a running card's count under its results bar from the counts the push carries, as "2,550
+ * of 3,181 checked" or "20 of 40 processed", in the word the server drew the card with, and draws
+ * the bar's parts again. A card the server drew with no word keeps the results it was drawn with,
+ * because only the server writes those.
+ *
+ * @param {HTMLElement} card
+ * @param {*} counts the push's `result_counts`, as `{done: 4, whole: 10, evaluated: 3, failed: 1,
+ *     skipped: 2, changed: 1, matched: 0, would_change: 0}`
+ */
+function showLiveTally(card, counts) {
+    const tally = /** @type {HTMLElement | null} */ (card.querySelector(".td-tally-summary[data-live-tally]"));
+    const line = tally?.querySelector(".td-summary-line");
+    if (!tally || !line || !counts || typeof counts !== "object") {
+        return;
+    }
+    const done = Number(counts.done);
+    const whole = Number(counts.whole);
+    if (!Number.isInteger(done) || !Number.isInteger(whole) || whole < 1 || done < 0) {
+        return;
+    }
+    const text = `${formatCount(Math.min(done, whole))} of ${formatCount(whole)} ${tally.dataset.liveTally}`;
+    line.textContent = text;
+    setValueTitle(tally, text);
+    showLiveBar(card, counts, whole);
+}
+
+/**
+ * Draws a running card's results bar again from the push's counts, with the parts and the rule of
+ * TaskDashboardRowPresenter::breakdown(): the matched or changed files first, as the bar's
+ * `data-live-bar` names, then the files checked and left as they were, the failed files, and the
+ * skipped files, each as a share of the whole. A card the server drew with no live bar keeps its bar.
+ *
+ * @param {HTMLElement} card
+ * @param {Record<string, *>} counts
+ * @param {number} whole
+ */
+function showLiveBar(card, counts, whole) {
+    const bar = /** @type {HTMLElement | null} */ (card.querySelector(".progress[data-live-bar]"));
+    if (!bar) {
+        return;
+    }
+    const count = (/** @type {string} */ name) => {
+        const value = Number(counts[name]);
+        return Number.isInteger(value) && value > 0 ? value : 0;
+    };
+    const positiveCount = {matched: count("matched"), changed: count("changed") + count("would_change")}[bar.dataset.liveBar || ""] ?? 0;
+    const positive = Math.min(whole, positiveCount);
+    const failed = Math.min(whole - positive, count("failed"));
+    const skipped = Math.min(whole - positive - failed, count("skipped"));
+    const neutral = Math.min(whole - positive - failed - skipped, Math.max(0, count("evaluated") - positive));
+    const parts = {ok: positive, neutral, fail: failed, skip: skipped};
+    for (const [part, n] of Object.entries(parts)) {
+        const segment = /** @type {HTMLElement | null} */ (bar.querySelector(`.td-breakdown-${part}`));
+        if (segment) {
+            segment.style.width = `${Number(((n / whole) * 100).toFixed(2))}%`;
+        }
+    }
+    bar.hidden = false;
+}
+
+/**
+ * What a card shows a person as its line: the status, the percent, the count under its results
+ * bar, and the log line.
  *
  * @param {HTMLElement} card
  * @returns {string}
@@ -257,6 +322,7 @@ function cardLine(card) {
     return [
         card.dataset.taskStatus || "",
         card.querySelector(".td-progress-pct")?.textContent || "",
+        card.querySelector(".td-tally-summary[data-live-tally]")?.textContent || "",
         card.querySelector(".td-detail-value.is-log")?.textContent || "",
     ].join("\n");
 }

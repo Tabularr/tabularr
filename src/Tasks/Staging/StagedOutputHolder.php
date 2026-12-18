@@ -106,7 +106,7 @@ class StagedOutputHolder
 
         // The output this run replaces goes only now, when the new one exists, and stays when it
         // cannot go, because the database holds one staged output per file.
-        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId);
+        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId, $sourcePath);
         if ($replaced !== null) {
             $retired = $this->replacement->retire($replaced);
             if ($retired->isFailure()) {
@@ -180,7 +180,7 @@ class StagedOutputHolder
         // the database holds one staged output per file and the old one stays until the new one
         // is in place, when {@see replacedByInstall()} retires it. An install that fails then
         // leaves the person's waiting output and its row as they were.
-        if ($this->replacement->replacedFor($taskKey, $mediaFileId) !== null) {
+        if ($this->replacement->replacedFor($taskKey, $mediaFileId, $sourcePath) !== null) {
             return null;
         }
         $staged = $this->stagedOutputs->stage(
@@ -220,16 +220,26 @@ class StagedOutputHolder
     }
 
     /**
+     * Whether a file this run installs at once may replace a staged output: the run names rows to
+     * replace, or an output of the task waits for some file, whose original another program may
+     * have changed. One cheap read, so a run of a task with nothing waiting asks nothing more.
+     */
+    public function mayReplace(string $taskKey): bool
+    {
+        return $this->replacement->replacesAny($taskKey);
+    }
+
+    /**
      * The outcome of a file a run installed at once, with the staged output the run replaces for
      * that file rejected, because the new version took the place the staged one waited for. A
      * staged output that could not go stays in Staged Files, and the file's row says so.
      */
-    public function replacedByInstall(ProcessOutcome $outcome, ?int $mediaFileId, string $taskKey): ProcessOutcome
+    public function replacedByInstall(ProcessOutcome $outcome, ?int $mediaFileId, string $taskKey, ?string $sourcePath = null): ProcessOutcome
     {
-        if ($outcome->isStaged() || !$outcome->changed || !$this->replacement->replacesAny()) {
+        if ($outcome->isStaged() || !$outcome->changed) {
             return $outcome;
         }
-        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId);
+        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId, $sourcePath);
         if ($replaced === null) {
             return $outcome;
         }

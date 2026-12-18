@@ -14,8 +14,9 @@ use App\Core\Utils\VisibleText;
  * whether it differs from the one it came from, because a license can ask for that, and the description,
  * category, and search words it came with, so that Export gives back what came in.
  *
- * It is a note. Nothing is asked with it, and the preset never updates itself. What a file says is
- * {@see PresetOrigin::File} whatever the file holds.
+ * It is a note. Nothing is asked with it, and the preset never updates itself, except a copy of a shipped
+ * template, whose {@see TemplateRecord} lets it follow its template while nobody changes it. What a file says
+ * is {@see PresetOrigin::File} whatever the file holds.
  *
  * @phpstan-type SourceWords array{description?: string, category?: string, words?: string}
  * @phpstan-type SourceArray array{id: string, author: string, license: string, number: int, changed: bool, description: string, category: string, words: string}
@@ -54,7 +55,7 @@ final readonly class PresetSource
         public string $description = '',
         public string $categoryName = '',
         public string $words = '',
-        public ?StarterRecord $starter = null,
+        public ?TemplateRecord $templateRecord = null,
     ) {}
 
     /** The source a file or a form says a preset has, or null for data that names no author. */
@@ -98,7 +99,7 @@ final readonly class PresetSource
 
         // Only a preset this install saved from a template follows it, so a source of another origin keeps no record.
         return $source?->origin === PresetOrigin::Included && is_array($data)
-            ? $source->withStarter(StarterRecord::fromStored($data[StarterRecord::KEY] ?? null))
+            ? $source->withTemplateRecord(TemplateRecord::fromStored($data[TemplateRecord::KEY] ?? null))
             : $source;
     }
 
@@ -133,10 +134,10 @@ final readonly class PresetSource
         ]);
     }
 
-    /** The same source with what a starter preset was saved with, or without it for null. */
-    public function withStarter(?StarterRecord $starter): self
+    /** The same source with what a copy of a template was saved with, or without it for null. */
+    public function withTemplateRecord(?TemplateRecord $record): self
     {
-        return clone($this, ['starter' => $starter]);
+        return clone($this, ['templateRecord' => $record]);
     }
 
     /** The same source, of a preset that was changed. */
@@ -167,10 +168,10 @@ final readonly class PresetSource
         return hash('sha256', Json::encodeDisplayValue(self::comparable($config)) ?? '');
     }
 
-    /** The stored text, with what a starter preset was saved with, which only the stored text holds. */
+    /** The stored text, with what a copy of a template was saved with, which only the stored text holds. */
     public function json(): string
     {
-        return Json::encodeValue($this->toArray() + ($this->starter === null ? [] : [StarterRecord::KEY => $this->starter->toArray()])) ?? '';
+        return Json::encodeValue($this->toArray() + ($this->templateRecord === null ? [] : [TemplateRecord::KEY => $this->templateRecord->toArray()])) ?? '';
     }
 
     /** @return array{id: string, author: string, license: string, number: int, changed: bool, description: string, category: string, words: string, origin: string} */

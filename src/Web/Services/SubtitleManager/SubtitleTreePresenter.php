@@ -111,7 +111,8 @@ final readonly class SubtitleTreePresenter
         $ids = [];
         foreach ($opened === [] && $openedTracks === [] ? [] : $inventory->videos as $video) {
             foreach ($video->sources as $source) {
-                if (!$source->isExternal()) {
+                // An embedded track, and a file that waits in Staged Files, are opened by their key.
+                if (!$source->isExternal() || $source->isWaiting()) {
                     if (isset($openedTracks[$source->key()])) {
                         $ids[$source->key()] ??= self::shortId($source);
                     }
@@ -196,6 +197,9 @@ final readonly class SubtitleTreePresenter
     private function statuses(SubtitleSource $source, ?float $runtimeSeconds, ?SubtitleSourceDetails $details): array
     {
         $statuses = [];
+        if ($source->isWaiting()) {
+            $statuses[] = ['kind' => 'waiting', 'label' => 'Waiting in Staged Files', 'title' => 'Tesseract read this file from pictures. Correct it in the Edit step, then accept it on the Staged Files page.'];
+        }
         if ($details !== null && $details->unreadable !== '') {
             $statuses[] = ['kind' => 'unreadable', 'label' => 'Unreadable', 'title' => $details->unreadable];
         }

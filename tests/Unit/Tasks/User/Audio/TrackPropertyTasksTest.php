@@ -26,6 +26,7 @@ use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\SpokenLanguage\HeardLanguage;
 use App\MediaProcessing\SpokenLanguage\SpokenLanguageListener;
+use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\TrackEdit\TrackEditApplier;
@@ -37,6 +38,7 @@ use App\Tasks\TrackEdit\TrackSourceMatcher;
 use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
 use App\Tasks\User\Audio\MarkCommentaryTracks;
 use App\Tasks\User\Audio\SetUndeterminedAudioLanguages;
+use App\Web\Presenters\ReportFormatNames;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Logging\SpyLogger;
@@ -163,8 +165,17 @@ final class TrackPropertyTasksTest extends TestCase
      */
     private function setLanguages(MediaInfoRecord $record, ?string $original, array $managerLanguages, array $options = [], bool $dry = false, string $name = 'Movie (2001).mkv', ?HeardLanguage $heard = null): Result
     {
+        return $this->setLanguagesTask($record, $original, $managerLanguages, $options, $dry, $heard, new SpyLogger())->processItem(self::file($name));
+    }
+
+    /**
+     * @param list<string> $managerLanguages
+     * @param array<string, mixed> $options
+     */
+    private function setLanguagesTask(MediaInfoRecord $record, ?string $original, array $managerLanguages, array $options, bool $dry, ?HeardLanguage $heard, SpyLogger $logger): SetUndeterminedAudioLanguages
+    {
         $this->set = [];
-        [$config, $logger] = self::config($dry);
+        [$config] = self::config($dry);
         $media = self::createStub(MediaInfoService::class);
         $media->method('getMediaInfoWithInMemoryFallback')->willReturn(Result::successWithObject($record));
         $utils = new LanguageUtils();
@@ -189,7 +200,7 @@ final class TrackPropertyTasksTest extends TestCase
             self::listener($heard),
         );
 
-        return $task->processItem(self::file($name));
+        return $task;
     }
 
     /** A speech language model that is not installed, or one that hears `$heard` in every track. */
@@ -218,6 +229,34 @@ final class TrackPropertyTasksTest extends TestCase
     private static function lines(ProcessOutcome $outcome): array
     {
         return array_values(array_filter(array_map(static fn($detail): string => $detail->text, $outcome->report->details ?? [])));
+    }
+
+    /**
+     * The task monitor names a track's format as the media table does, TrueHD for MediaInfo's
+     * "MLP FBA", in the row of the tracks a run marked and in the line of a track it left, while
+     * the stored report keeps MediaInfo's own format.
+     */
+    public function testTheMonitorNamesAMarkedTracksFormatAsTheMediaTableDoes(): void
+    {
+        $report = self::outcome($this->mark(self::record([
+            self::audio(1, 'en', 'English', default: true, format: 'MLP FBA'),
+            self::audio(2, 'en', "Director's Commentary", default: false, format: 'MLP FBA'),
+        ])))->report;
+        self::assertNotNull($report);
+
+        $shown = ReportFormatNames::shown($report, true);
+
+        self::assertSame("Audio 2, TrueHD, Director's Commentary", $shown->details[0]->items[0]['title']);
+        self::assertSame("Audio 2, MLP FBA, Director's Commentary", $report->details[0]->items[0]['title']);
+    }
+
+    /** A language a run set is named with the track's format as the media table names it. */
+    public function testTheMonitorNamesTheFormatOfATrackWhoseLanguageWasSet(): void
+    {
+        $report = self::outcome($this->setLanguages(self::record([self::audio(1, 'und', format: 'MLP FBA')]), 'Japanese', ['Japanese']))->report;
+        self::assertNotNull($report);
+
+        self::assertStringStartsWith('Audio 1, TrueHD.', ReportFormatNames::shown($report, true)->details[0]->items[0]['title']);
     }
 
     public function testACommentaryTrackBesideTheFilmsOwnIsMarkedWhereItStands(): void
@@ -446,5 +485,23 @@ final class TrackPropertyTasksTest extends TestCase
 
         self::assertTrue($outcome->wouldChange);
         self::assertSame('Would set the language of 1 audio track to French', $outcome->report?->summary);
+    }
+
+    /**
+     * A run without the speech language model says once, before its first file, that installing it
+     * confirms more tracks, however many batches the run makes of its files.
+     */
+    public function testARunWithoutTheModelSaysSoOnceForEveryBatch(): void
+    {
+        $logger = new SpyLogger();
+        $task = $this->setLanguagesTask(self::record([self::audio(1, 'und')]), 'English', [], [], false, null, $logger);
+        $beforeBatch = new \ReflectionMethod($task, 'beforeBatch');
+
+        $beforeBatch->invoke($task, new BatchContext([]));
+        $beforeBatch->invoke($task, new BatchContext([]));
+        $beforeBatch->invoke($task, new BatchContext([]));
+
+        $notes = array_filter($logger->entries, static fn(array $entry): bool => $entry['message'] === SetUndeterminedAudioLanguages::NO_MODEL_NOTE);
+        self::assertCount(1, $notes);
     }
 }

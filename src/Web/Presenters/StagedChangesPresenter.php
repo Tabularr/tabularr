@@ -214,13 +214,10 @@ final class StagedChangesPresenter
                 );
             }
 
-            $videoBefore = implode(', ', array_map(fn(StagedProbeTrack $track): string => $this->videoLabel($track, $friendlyLabels), $before->video));
-            $videoAfter = implode(', ', array_map(fn(StagedProbeTrack $track): string => $this->videoLabel($track, $friendlyLabels), $after->video));
-            $videoBeforeRaw = implode(', ', array_map(fn(StagedProbeTrack $track): string => $this->videoLabel($track, false), $before->video));
-            $videoAfterRaw = implode(', ', array_map(fn(StagedProbeTrack $track): string => $this->videoLabel($track, false), $after->video));
-            if ($videoBeforeRaw !== $videoAfterRaw) {
+            $videoRow = $this->videoRow($before->video, $after->video, $friendlyLabels);
+            if ($videoRow !== null) {
                 $videoSame = false;
-                $rows['video'] = self::line('Video', from: $videoBefore !== '' ? $videoBefore : 'None', to: $videoAfter !== '' ? $videoAfter : 'None');
+                $rows['video'] = $videoRow;
             }
 
             $audio = self::merge($audio, $this->trackDiff($before->audio, $after->audio, MediaInfoDisplayLabels::KIND_AUDIO, $friendlyLabels));
@@ -346,14 +343,54 @@ final class StagedChangesPresenter
         ], static fn(?string $part): bool => $part !== null && $part !== '')));
     }
 
-    private function videoLabel(StagedProbeTrack $track, bool $friendlyLabels): string
+    /**
+     * The Video row when the output's video differs from the original's, or null when it does
+     * not. A changed format or size names each track, with its HDR format where that changed
+     * too, and a changed HDR format alone names only the HDR formats, such as "Dolby Vision
+     * profile 7" to "Dolby Vision profile 8.1". HDR formats are compared only when every output
+     * track kept one, because a probe stored before the panel read them names none.
+     *
+     * @param list<StagedProbeTrack> $before
+     * @param list<StagedProbeTrack> $after
+     * @return ChangeRow|null
+     */
+    private function videoRow(array $before, array $after, bool $friendlyLabels): ?array
+    {
+        $hdrBefore = array_map(static fn(StagedProbeTrack $track): ?string => $track->hdr, $before);
+        $hdrAfter = array_map(static fn(StagedProbeTrack $track): ?string => $track->hdr, $after);
+        $hdrChanged = !in_array(null, $hdrBefore, true) && !in_array(null, $hdrAfter, true) && $hdrBefore !== $hdrAfter;
+
+        if ($this->videoLabels($before, false, false) !== $this->videoLabels($after, false, false)) {
+            $from = $this->videoLabels($before, $friendlyLabels, $hdrChanged);
+            $to = $this->videoLabels($after, $friendlyLabels, $hdrChanged);
+
+            return self::line('Video', from: $from !== '' ? $from : 'None', to: $to !== '' ? $to : 'None');
+        }
+        if ($hdrChanged) {
+            return self::line('Video', from: implode(', ', $hdrBefore), to: implode(', ', $hdrAfter));
+        }
+
+        return null;
+    }
+
+    /**
+     * The labels of video tracks, joined by commas.
+     *
+     * @param list<StagedProbeTrack> $tracks
+     */
+    private function videoLabels(array $tracks, bool $friendlyLabels, bool $withHdr): string
+    {
+        return implode(', ', array_map(fn(StagedProbeTrack $track): string => $this->videoLabel($track, $friendlyLabels, $withHdr), $tracks));
+    }
+
+    private function videoLabel(StagedProbeTrack $track, bool $friendlyLabels, bool $withHdr): string
     {
         $size = $track->width !== null && $track->height !== null ? $track->width . '×' . $track->height : '';
         $format = $friendlyLabels
             ? MediaInfoDisplayLabels::label(MediaInfoDisplayLabels::KIND_VIDEO, $track->format, $track->formatProfile)
             : $track->format;
 
-        return trim(($format ?? '') . ' ' . $size);
+        return trim(implode(' ', array_filter([$format ?? '', $size, $withHdr ? (string) $track->hdr : ''], static fn(string $part): bool => $part !== '')));
     }
 
     /**

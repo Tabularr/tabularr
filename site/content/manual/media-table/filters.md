@@ -96,6 +96,10 @@ A rule on a numbered track, on *Last*, or on *Same* is about that track, so a fi
 
 A field whose values are *Yes* and *No*, such as *Forced* or *Default* on a track, takes `≠` as well as `=`. *Forced* `≠` *Yes* finds a track that says *No* and a track that doesn't say, where *Forced* `=` *No* finds only the first.
 
+### A value Tabularr is working out again
+
+After an update, Tabularr works out some values of every file again by newer rules, in the background, newest files first: a file's length, frame count, and overall bitrate, the video's bitrate, a track's start, length, and *Language Normalized*, and whether an audio track has ReplayGain. Until it has worked out a file's value, a rule on that value matches neither the file nor its opposite, so the file shows under neither. A line under the path bar says how many files wait, such as "Tabularr is working out the Overall Bit Rate of 1,250 files again, so the filter leaves them out, because the value may change." The table shows such a value faded, and sorts it after every other value.
+
 ### Capital letters and spaces
 
 `=` and `≠` compare the text exactly, so "Alpha" does not find "ALPHA". The spaces before and after the value you type are left out, and the spaces in the stored value count. *contains*, *starts with*, and *ends with* make no difference between a capital and a small letter from A to Z. An accented letter, or a letter of another alphabet, finds only itself in the case you typed, so "é" does not find "É". A [style](styles.md) reads a value the same way.
@@ -271,7 +275,7 @@ A temporary filter from an edited link may not be a valid list of rules, and a p
 
 ## Search
 
-The search box in the top bar lists what it finds as you type, and narrows the table when you press Enter. Two results that read the same, such as two copies of one series, name their library, or their folder when one library holds both. A search looks in every library and leaves the current folder, unless *Search Only Current Library and Folder* is on, which keeps it in the library and the folder the {page:MediaTable} shows.
+The search box in the top bar lists what it finds as you type, and narrows the table when you press Enter. Two results of one name, such as two copies of one series, name their library, or their folder when one library holds both, even when one of them shows more IDs than the other. A search looks in every library and leaves the current folder, unless *Search Only Current Library and Folder* is on, which keeps it in the library and the folder the {page:MediaTable} shows.
 
 The list can find movies, series, albums, artists, people, episodes, tracks, and files, in that order. The button at the right end of the box chooses what the list includes. From the start it includes movies, series, albums, artists, and people, and you check *Episodes*, *Tracks*, or *Files* there to add them. A file is found by any part of its name, such as `2160p`, `S01E05`, a release group, or a number, and opens in the table with its media panel. One or two letters only find names that start with them.
 

@@ -75,6 +75,8 @@ A file skipped with a reason keeps its stored title.
 
 A media server usually shows the title its own metadata holds, so the stored title matters most in a player that opens the file itself, such as VLC.
 
+Turn on *Ask Connections to Rescan* for the run, so Plex, Jellyfin, and Emby read the file again without waiting for their own scan.
+
 ### A title with characters a file name cannot hold
 
 The stored title keeps characters a file name cannot, such as a colon or a question mark, so "Star Trek: Picard" stays as it is.

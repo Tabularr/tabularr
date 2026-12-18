@@ -17,6 +17,7 @@ use App\Tasks\System\MeasureFolderSizesSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\HeldPathAnswerProbe;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\TrashLocationsFactory;
 
@@ -42,6 +43,7 @@ final class MeasureFolderSizesSystemTaskTest extends TestCase
         $context = new TaskExecutionContext(5, TaskKeys::of(MeasureFolderSizesSystemTask::class), [], [], null);
         self::assertTrue($task->validate($context)->isSuccess());
         $result = $task->execute($context, $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertSame('MeasureFolderSizesSystemTask', $result->getCategory());
@@ -63,6 +65,7 @@ final class MeasureFolderSizesSystemTaskTest extends TestCase
             new TaskExecutionContext(5, TaskKeys::of(MeasureFolderSizesSystemTask::class), [], [], null),
             $reporter,
         );
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isRuntimeFailure());
         self::assertSame('Report write refused.', $result->getMessage());
@@ -82,6 +85,7 @@ final class MeasureFolderSizesSystemTaskTest extends TestCase
 
         $task = new MeasureFolderSizesSystemTask($meter, self::createStub(LoggerInterface::class), $this->trashRootWait('//nas/media/Trash', 1));
         $result = $task->execute(new TaskExecutionContext(5, TaskKeys::of(MeasureFolderSizesSystemTask::class), [], [], null), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         self::assertSame(['Measuring the data folders.', 'Waiting for //nas/media/Trash to answer, silent for 3 seconds.'], $lines);

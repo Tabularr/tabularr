@@ -22,11 +22,20 @@ use App\Core\Utils\CountFormatter;
  * is everything it checked, the failed ones included. A run whose part is its whole reads "32
  * posters saved", a run that changed nothing reads "12 connections checked" and "No changes
  * needed", and a run with nothing to check reads "No changes needed", as a user task's does.
+ *
+ * `added` is the share of the part that is new, which a library scan counts apart, so a first
+ * scan reads "3,181 files added" rather than "3,181 files changed", and a scan that finds new
+ * files and other changes reads "3 of 3,181 files added; 5 changed". The worker stores it in the
+ * run's `result_matched` column, which no system run used before, so a run stored without it
+ * reads as it did.
  */
 final readonly class SystemTaskCount
 {
     /** The clause of a run that changed nothing, which a user task's Metadata run writes too. */
     public const string NO_CHANGES = 'no changes needed';
+
+    /** What happened to the part a run counts as new, as "3,181 files added". */
+    public const string ADDED = 'added';
 
     /**
      * @param int $part What the run did to some of what it checked, in `$verb`.
@@ -36,6 +45,7 @@ final readonly class SystemTaskCount
      * @param string $verb What happened to the part, as "changed" or "saved".
      * @param int $failed The part of `$whole` the run could not do.
      * @param string $checked What happened to the whole, as "checked" or "read".
+     * @param int $added The share of `$part` that is new, as the files a library scan added.
      */
     public function __construct(
         public int $part,
@@ -45,6 +55,7 @@ final readonly class SystemTaskCount
         public string $verb,
         public int $failed = 0,
         public string $checked = TaskResultWording::DEFAULT_FINDER_PROCESSED,
+        public int $added = 0,
     ) {}
 
     /** A count whose part is its whole, as "32 posters saved". */
@@ -78,23 +89,30 @@ final readonly class SystemTaskCount
      */
     public function sentence(): string
     {
-        return self::sentenceOf(self::clauses($this->part, $this->storedWhole(), $this->failed, $this->wording()));
+        return self::sentenceOf(self::clauses($this->part, $this->storedWhole(), $this->failed, $this->wording(), $this->added));
     }
 
     /**
      * The clauses of a system task's count, from the run's stored counts and words, as
-     * ["1 of 12 titles changed", "2 failed"], each in lowercase where it starts with a word.
+     * ["1 of 12 titles changed", "2 failed"], each in lowercase where it starts with a word. A
+     * part with new items in it leads with them, as ["3 of 3,181 files added", "5 changed"].
      *
      * @return list<string>
      */
-    public static function clauses(int $part, int $whole, int $failed, TaskResultWording $wording): array
+    public static function clauses(int $part, int $whole, int $failed, TaskResultWording $wording, int $added = 0): array
     {
         $part = max(0, $part);
         $failed = max(0, $failed);
         $whole = max($whole, $part + $failed);
+        $added = min(max(0, $added), $part);
         $checked = $whole - $failed;
         $clauses = [];
-        if ($part > 0) {
+        if ($added > 0) {
+            $clauses[] = $wording->partOfWhole($added, $whole, self::ADDED);
+            if ($part > $added) {
+                $clauses[] = CountFormatter::format($part - $added) . ' ' . $wording->changed;
+            }
+        } elseif ($part > 0) {
             $clauses[] = $wording->partOfWhole($part, $whole, $wording->changed);
         } elseif ($checked > 0) {
             $clauses[] = $wording->itemsDone($checked, $wording->processed);

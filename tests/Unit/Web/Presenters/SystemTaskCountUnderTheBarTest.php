@@ -55,6 +55,22 @@ final class SystemTaskCountUnderTheBarTest extends TestCase
             ['2 connections failed'],
             '2 connections failed.',
         ];
+        // A library scan counts its new files apart from the files it changed in other ways.
+        yield 'new files read as added' => [
+            new SystemTaskCount(3181, 3181, 'file', 'files', 'changed', added: 3181),
+            ['3,181 files added'],
+            '3,181 files added.',
+        ];
+        yield 'a run that adds and changes reads both' => [
+            new SystemTaskCount(8, 3181, 'file', 'files', 'changed', added: 3),
+            ['3 of 3,181 files added', '5 changed'],
+            '3 of 3,181 files added; 5 changed.',
+        ];
+        yield 'a run that adds nothing reads as one that only changes' => [
+            new SystemTaskCount(5, 3181, 'file', 'files', 'changed', added: 0),
+            ['5 of 3,181 files changed'],
+            '5 of 3,181 files changed.',
+        ];
         yield 'one item reads in the singular' => [
             SystemTaskCount::all(1, 'poster', 'posters', 'saved'),
             ['1 poster saved'],
@@ -83,6 +99,15 @@ final class SystemTaskCountUnderTheBarTest extends TestCase
             'Plex did not answer, so the next run asks it again.',
             (new TaskResultPresenter())->lineWithoutCount($job, TaskResultProfile::System, $count->wording(), $outcome->terminalMessage()),
         );
+    }
+
+    public function testTheLineLeavesOutACountOfAddedFiles(): void
+    {
+        $count = new SystemTaskCount(8, 3181, 'file', 'files', 'changed', added: 3);
+        $outcome = new SystemTaskOutcome('Plex did not answer.', count: $count);
+
+        self::assertSame('Plex did not answer. 3 of 3,181 files added; 5 changed.', $outcome->terminalMessage());
+        self::assertSame('Plex did not answer.', (new TaskResultPresenter())->lineWithoutCount($this->finished($count, $outcome->terminalMessage()), TaskResultProfile::System, $count->wording(), $outcome->terminalMessage()));
     }
 
     public function testALineThatSaidOnlyTheCountGoesAway(): void
@@ -142,6 +167,7 @@ final class SystemTaskCountUnderTheBarTest extends TestCase
             'result_evaluated' => $whole - $count->failed,
             'result_failed'    => $count->failed,
             'result_changed'   => $count->part,
+            'result_matched'   => $count->added,
             'latest_log_line'  => $line,
         ]));
     }

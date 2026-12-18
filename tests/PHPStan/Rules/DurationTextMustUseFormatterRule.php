@@ -48,6 +48,7 @@ final class DurationTextMustUseFormatterRule implements Rule
         'App\MediaProcessing\Subtitles\Fixing\HeldCueSplice' => 'An SRT cue time.',
         'App\MediaProcessing\Subtitles\Formatting\AssFormattingPolicy' => 'An ASS cue time.',
         'App\MediaProcessing\Subtitles\Formatting\SrtFormattingPolicy' => 'An SRT cue time.',
+        'App\MediaProcessing\Subtitles\Ocr\PictureSubtitleOcr' => 'An SRT cue time.',
         'App\MediaProcessing\Subtitles\Timing\SubtitleRetimer' => 'The cue times of SRT, WebVTT, and ASS.',
         'App\MediaProcessing\Subtitles\Timing\VobSubCutter' => 'A VobSub index time, 00:01:02:345.',
         'App\MediaProcessing\Subtitles\Trimming\SubtitleLineTrimmer' => 'An ffmpeg time, 00:01:02.345.',

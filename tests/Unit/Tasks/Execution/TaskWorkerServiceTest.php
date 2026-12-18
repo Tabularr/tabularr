@@ -502,6 +502,7 @@ final class TaskWorkerServiceTest extends TestCase
             publisher: $this->publisherForRun ?? self::createStub(\App\Realtime\Mercure\MercurePublisher::class),
             sharedCounts: new \App\Core\Database\Changes\SharedCountRefresher(new \Tests\Support\Database\KeptSharedCounts(), []),
             runWait: $this->runWait ??= new \App\Tasks\Execution\RunWait(),
+            owedFolders: new \Tests\Support\Tasks\NoWaitingScans(),
         );
 
         // Exercise the private runSingleJob() through the public runJob() entry point

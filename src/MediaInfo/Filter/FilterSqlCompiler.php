@@ -9,6 +9,7 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\LanguageMatcher;
 use App\MediaInfo\DetailedMediaInfoField;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoText;
@@ -103,6 +104,10 @@ final class FilterSqlCompiler
      * MediaInfo is a fast read, because the stored value cannot tell such a file out, as a DTS
      * track a fast read did not open may be DTS-HD Master Audio. The run then judges the file by
      * its Detailed MediaInfo, or names it as a file that waits for it.
+     *
+     * A condition on a value Tabularr works out also keeps every file whose stored value an older
+     * version of the rules worked out, because the run works the value out again before it judges
+     * the file.
      */
     private function term(string $filter, SqlPlaceholderAllocator $allocator): ?SqlFragment
     {
@@ -111,11 +116,41 @@ final class FilterSqlCompiler
             return $part;
         }
         $condition = FilterCondition::parse(substr($filter, 10));
-        if ($condition->problem !== null || DetailedMediaInfoField::forFilterKey($condition->trackType, $condition->key) === null) {
+        if ($condition->problem !== null) {
+            return $part;
+        }
+        $waits = $this->waitsSql($condition);
+        if ($waits !== null) {
+            $part = self::wrap('(', $part, ' OR ' . $waits . ')');
+        }
+        if (DetailedMediaInfoField::forFilterKey($condition->trackType, $condition->key) === null) {
             return $part;
         }
 
         return self::wrap('(', $part, " OR EXISTS (SELECT 1 FROM mediainfo_general_tracks fast WHERE fast.media_file_id = mf.id AND fast.parse_speed = '0'))");
+    }
+
+    /**
+     * The test that the file waits for the value the condition reads, because its stored value was
+     * worked out by an older version of {@see MediaInfoDerivation}'s rules, or null for a value no
+     * rule works out. The run works such a file's value out before it judges it, so the stored value
+     * cannot tell it out. A language condition also reads the track's language code.
+     */
+    private function waitsSql(FilterCondition $condition): ?string
+    {
+        $table = self::TABLES[$condition->trackType] ?? null;
+        if ($table === null) {
+            return null;
+        }
+        foreach (MediaInfoFieldNames::forGroup(strtolower($condition->trackType)) as $field => $column) {
+            if (strcasecmp($field, $condition->key) !== 0) {
+                continue;
+            }
+
+            return MediaInfoDerivation::waitsSql($table, $column === 'language' ? 'language_normalized' : $column, 'mf.id');
+        }
+
+        return null;
     }
 
     /** What may pass one resolved filter by the stored values alone, or null when the evaluator alone can decide it. */

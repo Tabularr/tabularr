@@ -336,7 +336,7 @@ final class AcceptStagedOutputTest extends TestCase
         ];
         yield 'the file at the name is gone' => [
             false,
-            'A file the install moves is no longer there. Reject the output and run the task again.',
+            'A file that Accept moves is no longer there. Reject the output and run the task again.',
             'Show S01E01-E02.en.ass is no longer there.',
         ];
     }

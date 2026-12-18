@@ -177,7 +177,7 @@ Linux opens no path of 4,096 bytes or more. A scan that meets such a folder says
 
 ### A change made during a long scan is scanned by it
 
-A first scan of a large library can run for hours. A change *Monitor for Changes* notices in the meantime is queued as a scan of its own, which waits behind the running one. Until the running scan has read MediaInfo, the {page:Tasks} and the sidebar's *Task Activity* show the queued folders as a line on the running scan, such as "3 folders changed during the running scan", and the queued scan's monitor names the scan that walks them. When the running scan has read MediaInfo, it scans the queued folders inside its own folders, and the queued scan ends with "Scanned by the library scan that was already running, #N." A folder it could not open, such as one on a share that stopped answering, stays in the queued scan, which runs after it. A file Sonarr or Radarr replaced after the scan found it is scanned again the same way, and the closing line counts it apart from files that could not be read. The run's total counts the file once, because the total counts files rather than what happened to them.
+A first scan of a large library can run for hours. Each change *Monitor for Changes* notices in the meantime is added to one queued scan, which waits behind the running one. Until the running scan has read MediaInfo, the {page:Tasks} and the sidebar's *Task Activity* show the queued folders as a line on the running scan, such as "3 folders changed during the running scan", and the queued scan's monitor names the scan that walks them. When the running scan has read MediaInfo, it scans the queued folders inside its own folders, and the queued scan ends with "Scanned by the library scan that was already running, #N." A folder it could not open, such as one on a share that stopped answering, stays in the queued scan, which runs after it. A file Sonarr or Radarr replaced after the scan found it is scanned again the same way, and the closing line counts it apart from files that could not be read. The run's total counts the file once, because the total counts files rather than what happened to them.
 
 ### Some albums are not matched to Lidarr yet
 
@@ -238,9 +238,9 @@ On a library of four files. *Results* is what the {page:Tasks} shows under the r
 
 | What the run found | Results | Closing line |
 |---|---|---|
-| A first scan | 4 files changed | None |
+| A first scan | 4 files added | None |
 | Nothing new | "4 files checked" over "No changes needed" | None |
-| One new file and one renamed file | 2 of 5 files changed | None |
+| One new file and one renamed file | 1 of 5 files added; 1 changed | None |
 | A folder named in the run that is gone, with indexed files under it | The files it marked missing, as changed | 1 scanned folder is no longer on disk: `/lib/Series/Gone`. The files indexed under it were marked missing rather than left behind. Identity and history are kept, so putting it back restores them on the next scan. |
 | A folder named in the run that is gone, with its library path also gone | Completed | Nothing to scan. None of these paths could be opened: `/lib/Series/Gone`: The folder does not exist. The deepest part of that path that does exist is `/lib`, so everything below that is missing. That is usually a drive or network share that is not mounted here. No files were indexed and nothing was removed from the library. |
 | *Include All Libraries* with no library set up | Failed | Nothing to scan. No library folder is set up for this scan, so no file was indexed and nothing was removed. Add a library in *Settings → Libraries*, then scan again. |

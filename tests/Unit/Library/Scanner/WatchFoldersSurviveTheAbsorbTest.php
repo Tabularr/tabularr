@@ -22,7 +22,6 @@ use App\Library\Scanner\ScanState;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\QueuedWatchScanHandover;
-use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\HeldPathAnswerProbe;
 use Tests\Support\MigrationStates;
@@ -56,9 +55,10 @@ final class WatchFoldersSurviveTheAbsorbTest extends TestCase
         $this->folder = PathNormalizer::normalize($this->root . '/Show X');
         $this->migrate();
         $this->mainDatabase()->getDb()->exec(
-            'INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, updated_at) VALUES (40, '
-            . "'" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode([$this->folder]) . "', 'watch', '2026-11-15 03:00:00')",
+            'INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, options_json, updated_at) VALUES (40, '
+            . "'" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode([$this->folder]) . "', 'watch', '{\"scan_gates\":\"scan\"}', '2026-11-15 03:00:00')",
         );
+        self::assertTrue($this->owedFolders()->holdFoldersOf(40, 'watch')->isSuccess());
     }
 
     protected function tearDown(): void
@@ -127,7 +127,14 @@ final class WatchFoldersSurviveTheAbsorbTest extends TestCase
     {
         $db = $this->mainDatabase()->getDb();
         self::assertSame('queued', $db->querySingle('SELECT status FROM jobs WHERE id = 40'));
-        self::assertSame(json_encode([$this->folder]), $db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 40'));
+        self::assertSame([$this->folder], json_decode(\App\Core\Utils\Cast::toString($db->querySingle('SELECT ' . \App\Tasks\Jobs\TaskJobRepository::TARGET_PATHS_COLUMN . ' FROM jobs WHERE id = 40')), true));
+    }
+
+    private function owedFolders(): \App\Tasks\Jobs\ScanFoldersOwedRepository
+    {
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new \App\Tasks\Jobs\ScanFoldersOwedRepository($this->mainDatabase(), new SqliteRunnerFactory(), $logger, new TaskRegistry(), new ResultHandler($logger), new \App\Core\Files\SameFileOnDisk(null));
     }
 
     private function absorb(ScannedFilePipeline $pipeline, ?HeldPathAnswerProbe $probe = null): void
@@ -135,8 +142,7 @@ final class WatchFoldersSurviveTheAbsorbTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
         $mercure = self::createStub(MercurePublisher::class);
         $mercure->method('publishJobQueued')->willReturn(Result::success());
-        $queue = new TaskQueueRepository($this->mainDatabase(), new SqliteRunnerFactory(), $logger, new TaskRegistry(), resultHandler: new ResultHandler($logger), sameFile: new \App\Core\Files\SameFileOnDisk(null));
-        $handover = new QueuedWatchScanHandover($queue, $mercure, $logger, new ResultHandler($logger));
+        $handover = new QueuedWatchScanHandover($this->owedFolders(), $mercure, $logger, new ResultHandler($logger));
 
         $this->scanChangeAbsorber($handover, $pipeline, $this->root, null, $probe)
             ->absorb(new ScanState([]), [], new NullRowUpdatePublisher(), 7);

@@ -207,6 +207,12 @@ class QueuedJobGate
                     continue;
                 }
 
+                // A run that waited in the queue since an earlier version of the options starts
+                // with them as this version reads them, and its record keeps what it ran with.
+                if ($job->optionsVersion !== null && $job->optionsVersion < TaskOptionHistory::VERSION) {
+                    $this->taskQueueRepository->settleStartingOptions($job->id, $job->options)->log($this->resultHandler, __METHOD__);
+                }
+
                 $this->logger->debug(sprintf(
                     'Claimed queued job #%d for task %s (worker_pid=%d).',
                     $job->id,

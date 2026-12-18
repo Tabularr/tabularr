@@ -855,6 +855,7 @@ final class SettingsRegistry
         'tools.mkvextract_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         'tools.mkvpropedit_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         'tools.dovi_tool_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
+        'tools.tesseract_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         'tools.sherpa_onnx_vad_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         'tools.sherpa_onnx_language_id_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         // The folders a person at the server trusts to hold tools, as a JSON list. No page offers it.
@@ -2157,7 +2158,8 @@ final class SettingsRegistry
     /**
      * Free space a task needs on top of the source file's size before it starts, since the
      * output is about the source's size. A task on a full disk then fails at once and says
-     * why, rather than after an hour of encoding.
+     * why, rather than after an hour of encoding. An output estimated under a hundredth of it
+     * keeps only its own size free, as {@see \App\Core\Files\OutputTempPathProvider} says.
      */
     public const int TEMP_FREE_SPACE_MARGIN_BYTES = 268435456;
 
@@ -2676,6 +2678,8 @@ final class SettingsRegistry
     public const int SYSTEM_MEDIA_SERVER_SYNC_RUN_TIME_LIMIT_SECONDS = 7200;
     /** Get Recent Changes from Managers and Servers reads what changed since its last run, so an hour covers a large import. */
     public const int SYSTEM_RECENT_CHANGES_RUN_TIME_LIMIT_SECONDS = 3600;
+    /** The config key of the one connection a run of Get Recent Changes from Managers and Servers reads. Empty reads every connection. */
+    public const string SYSTEM_RECENT_CHANGES_ONLY_CONNECTION = '';
 
     /** Finish Restores updates one file through the connections that cover it. */
     public const int SYSTEM_FINISH_RESTORES_RUN_TIME_LIMIT_SECONDS = 120;

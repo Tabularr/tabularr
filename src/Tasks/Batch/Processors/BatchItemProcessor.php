@@ -1363,8 +1363,10 @@ class BatchItemProcessor
                 $this->jobId,
                 $this->taskRunHistory->currentTaskKey(),
             );
-        } elseif ($outcome->changed && $this->runOptions->getReplacedStagedIds() !== []) {
-            $outcome = $this->stagedOutputHolder->replacedByInstall($outcome, $originalMediaFileId, $this->taskRunHistory->currentTaskKey());
+        } elseif ($outcome->changed && $this->stagedOutputHolder->mayReplace($this->taskRunHistory->currentTaskKey())) {
+            // A run replaces the task's waiting row at this file's path whose original another
+            // program changed, as a rerun replaces the rows it names.
+            $outcome = $this->stagedOutputHolder->replacedByInstall($outcome, $originalMediaFileId, $this->taskRunHistory->currentTaskKey(), $this->originalPathOf($taskRunFile));
         }
         $status = $outcome->resolution->value;
         $reportJson = $this->withRowSubject($taskRunFile, $outcome->report)?->toJson();
@@ -1420,6 +1422,9 @@ class BatchItemProcessor
         }
         if ($outcome->wouldChange) {
             $this->processState->incrementTotalWouldChange();
+        }
+        if ($this->tabOf($outcome) === TaskMonitorTab::Staged) {
+            $this->processState->incrementTotalStaged();
         }
         if ($outcome->needsUpdate) {
             $this->processState->setCurrentTitleNeedsUpdate(true);

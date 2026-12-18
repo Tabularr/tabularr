@@ -360,7 +360,13 @@ needs anyway.
 - `forSource()` checks the free space of the chosen root against the source size plus
   `TEMP_FREE_SPACE_MARGIN_BYTES`, so a volume too small for the output fails before ffmpeg
   starts rather than after an hour of encoding. `forSources()` checks it against the sizes of
-  every file one output is made from.
+  every file one output is made from. `forSource()` given `$outputBytes` checks it against that
+  size instead of the source's, for an output whose size is known before it is written, as the SRT
+  file of Convert Embedded Picture Subtitles to SRT Files and the ASS cover of Cover Burned-in
+  Subtitles are. An output whose estimate is under a hundredth of the margin needs only its own
+  size free, because a subtitle file cannot fill a disk, so it is written on a nearly full one. The
+  refusal gives each size as a person reads it, such as 299 KB, and names the margin and the
+  output's estimate.
 - A tool that names its own files beside an issued temp, as ffmpeg's segment muxer writes a split's
   segments and their list, writes names no `forSource()` handed out. `recordWritten()` records each
   of them against the source before the tool starts, so a stop or the next run on the file removes
