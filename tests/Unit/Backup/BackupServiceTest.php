@@ -15,6 +15,7 @@ use App\Backup\BackupStep;
 use App\Backup\ConfigRestoreSection;
 use App\Backup\ConnectionServingSave;
 use App\Backup\Recovery\PreUpdateBackupName;
+use App\Backup\RestoredSettings;
 use App\Backup\RestoreLock;
 use App\Backup\RestoreOutcome;
 use App\Backup\RestoreReportService;
@@ -24,6 +25,7 @@ use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Core\AppVersion;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\DatabaseDamageMarker;
@@ -42,6 +44,7 @@ use App\Core\Files\DirectoryWriteAccess;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Lifecycle\PowerIntentFile;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
@@ -89,7 +92,7 @@ final class BackupServiceTest extends TestCase
     private string|false $previousConfigPath;
 
     /** A believable config.json snapshot: JSON, so restore treats it as a config file. */
-    private const string CONFIG_JSON = '{"global_config":{"db_dir":""},"connections":[]}';
+    private const string CONFIG_JSON = '{"schema_version":5,"global_config":{"db_dir":""}}';
 
     /**
      * Stubbed to "nothing to migrate" by default, so the ordinary restore tests do not
@@ -1505,8 +1508,11 @@ final class BackupServiceTest extends TestCase
         self::assertSame(['global_config' => ['trash_dir' => '/kept']], $written);
     }
 
-    /** It is today's say which connection permits what, and a config.json that is gone says nothing. */
-    public function testASnapshotThatBecomesTheConfigFilePermitsNothing(): void
+    /**
+     * The libraries and the connections of a snapshot from a version with two stores go into the
+     * database, so the config file it becomes holds none of them, and none of their permissions.
+     */
+    public function testASnapshotWithTwoStoresBecomesAConfigFileWithoutTheirBlocks(): void
     {
         $configPath = $this->liveDir . '/config.json';
         @unlink($configPath);
@@ -1516,7 +1522,7 @@ final class BackupServiceTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(
-            ['global_config' => ['trash_dir' => '/kept'], 'connections' => ['plex' => ['name' => 'Plex', 'type' => 'plex'], 'sonarr' => ['name' => 'Sonarr']]],
+            ['global_config' => ['trash_dir' => '/kept'], 'schema_version' => 5],
             json_decode((string) file_get_contents($configPath), true, 512, JSON_THROW_ON_ERROR),
         );
     }
@@ -2565,7 +2571,11 @@ final class BackupServiceTest extends TestCase
 
             // The next start, which is the process that runs the migration.
             SqliteFileSwap::applyPending($livePath);
-            self::assertSame($snapshot, file_get_contents(SqliteFileSwap::applicableConfigPath($livePath)));
+            $live = new SqliteConnection($livePath);
+            $waiting = json_decode(Cast::toString($live->querySingle("SELECT setting_value FROM app_settings WHERE setting_key = '" . RestoredSettings::KEY . "'")), true);
+            $live->close();
+            self::assertIsArray($waiting);
+            self::assertSame($snapshot, $waiting['snapshot'] ?? null, 'The settings wait in the restored database for the start that updates it.');
             self::assertFileExists(SqliteFileSwap::applicableReportPath($livePath));
             self::assertFileDoesNotExist(SqliteFileSwap::journalPath($livePath));
         } finally {
@@ -3308,14 +3318,10 @@ final class BackupServiceTest extends TestCase
     // ---------------------------------------------------------------------
 
     /**
-     * The gap reported in production: the database came back and the libraries did not, because
-     * libraries live in config.json and only the database is swapped.
-     *
-     * What is asserted here is the wiring and its ORDER. The snapshot reaches the config
-     * restorer, and only after the database has been swapped. Applying it earlier would
-     * write the `libraries` and `connections` tables into the file that is about to be
-     * thrown away. {@see \Tests\Unit\Backup\ConfigRestoreSectionTest} covers what
-     * applying it actually does.
+     * The settings of a backup reach the section only after the database has been swapped.
+     * Applying them earlier would write the `libraries` and `connections` tables into the file
+     * that is about to be thrown away. {@see \Tests\Integration\Backup\ConfigRestoreSectionTest}
+     * covers what applying them does.
      */
     public function testTheBackupsSettingsAreAppliedAfterTheDatabaseIsSwapped(): void
     {
@@ -3327,7 +3333,7 @@ final class BackupServiceTest extends TestCase
             ->method('apply')
             ->willReturnCallback(
                 /** @param list<string> $notes */
-                function (string $snapshot, array &$notes) use ($livePath, &$seenAtApplyTime): Result {
+                function (string $snapshot, array $before, array &$notes) use ($livePath, &$seenAtApplyTime): Result {
                     self::assertSame(self::CONFIG_JSON, $snapshot, 'the backup\'s own snapshot must be what is applied');
                     $seenAtApplyTime = substr((string) file_get_contents($livePath), 0, 15);
                     $notes[] = 'a note from the config restore';
@@ -3482,20 +3488,18 @@ final class BackupServiceTest extends TestCase
     }
 
     /**
-     * A backup that carried no settings keeps config.json, and with it what each connection
-     * serves, so the restore reads nothing and compares nothing. The restored `connections`
-     * table can list a connection config.json has switched off until the resync, and a compare
-     * would forget that connection's fill rows and queue an Update it refuses. The resync turns
-     * that connection off again, so the files it left waiting are dated and the titles merged.
+     * The restored tables are the connections now, whatever settings the backup carried, so a
+     * restore of a backup with no settings it can apply still compares what each connection
+     * served before it with what it serves after.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('snapshotsWithNoSettings')]
-    public function testARestoreOfABackupWithNoSettingsComparesNoConnection(string $snapshot): void
+    public function testARestoreOfABackupWithNoSettingsStillComparesTheConnections(string $snapshot): void
     {
         [$events, $liveBytesAtSwap, $serving] = $this->restoreRecordingTheServingBracket($snapshot);
 
         self::assertSame(['SQLite format 3'], $liveBytesAtSwap);
-        self::assertSame(['swapped', 'apply', 'waiting runs'], $events);
-        self::assertSame([], $serving->handedAfter);
+        self::assertSame(['before', 'swapped', 'apply', 'after'], $events);
+        self::assertEquals([RecordingConnectionServingSave::snapshot()], $serving->handedAfter);
     }
 
     /** @return array<string, array{string}> */
@@ -3781,26 +3785,6 @@ final class BackupServiceTest extends TestCase
     }
 
     /**
-     * A restore deferred to the next boot parks what each connection served before it beside
-     * the settings, so the boot that applies them compares against the outgoing database, as
-     * the restore in place does. A restore that carries no settings parks none and clears an
-     * older one.
-     */
-    public function testADeferredRestoreParksWhatEachConnectionServedBefore(): void
-    {
-        $livePath = $this->liveDir . '/live.db';
-        $defer = new \ReflectionMethod(BackupService::class, 'deferToNextBoot');
-        $service = $this->createService($this->backupDir, $livePath);
-
-        foreach (['[{"key":"plex"}]', 'null', ''] as $serving) {
-            file_put_contents($this->liveDir . '/incoming.db', 'restored database');
-            $defer->invoke($service, $this->liveDir . '/incoming.db', $livePath, '{"libraries":[]}', $serving, '');
-            $path = SqliteFileSwap::pendingServingPath($livePath);
-            self::assertSame($serving, is_file($path) ? file_get_contents($path) : '');
-        }
-    }
-
-    /**
      * The database is parked after everything that lands with it, so a boot that finds it finds
      * the whole restore. A park that is refused leaves nothing of it and keeps an older one.
      */
@@ -3810,30 +3794,28 @@ final class BackupServiceTest extends TestCase
         $defer = new \ReflectionMethod(BackupService::class, 'deferToNextBoot');
         $service = $this->createService($this->backupDir, $livePath);
         file_put_contents(SqliteFileSwap::pendingPath($livePath), 'an older parked database');
-        file_put_contents(SqliteFileSwap::pendingConfigPath($livePath), 'an older snapshot');
+        file_put_contents(SqliteFileSwap::pendingReportPath($livePath), 'an older report');
 
-        $refused = $defer->invoke($service, $this->liveDir . '/missing.db', $livePath, '{"libraries":[]}', '', '{"report":1}');
+        $refused = $defer->invoke($service, $this->liveDir . '/missing.db', $livePath, '{"report":1}');
 
         self::assertInstanceOf(Result::class, $refused);
         self::assertTrue($refused->isFailure());
         self::assertStringContainsString('An earlier restore still waits for the next start.', $refused->getMessage());
         self::assertSame(
-            ['an older parked database', 'an older snapshot', false],
+            ['an older parked database', 'an older report'],
             [
                 file_get_contents(SqliteFileSwap::pendingPath($livePath)),
-                file_get_contents(SqliteFileSwap::pendingConfigPath($livePath)),
-                is_file(SqliteFileSwap::pendingReportPath($livePath)),
+                file_get_contents(SqliteFileSwap::pendingReportPath($livePath)),
             ],
         );
         $refused->log(self::createStub(ResultHandler::class), __METHOD__);
 
         file_put_contents($this->liveDir . '/incoming.db', 'restored database');
-        $parked = $defer->invoke($service, $this->liveDir . '/incoming.db', $livePath, '{"libraries":[]}', '', '{"report":1}');
+        $parked = $defer->invoke($service, $this->liveDir . '/incoming.db', $livePath, '{"report":1}');
         self::assertInstanceOf(Result::class, $parked);
         $parked->log(self::createStub(ResultHandler::class), __METHOD__);
-        self::assertSame(['restored database', '{"libraries":[]}', '{"report":1}'], [
+        self::assertSame(['restored database', '{"report":1}'], [
             file_get_contents(SqliteFileSwap::pendingPath($livePath)),
-            file_get_contents(SqliteFileSwap::pendingConfigPath($livePath)),
             file_get_contents(SqliteFileSwap::pendingReportPath($livePath)),
         ]);
     }
@@ -3843,7 +3825,7 @@ final class BackupServiceTest extends TestCase
     {
         $livePath = $this->liveDir . '/live.db';
         file_put_contents(SqliteFileSwap::pendingPath($livePath), 'an older parked database');
-        file_put_contents(SqliteFileSwap::pendingConfigPath($livePath), 'its snapshot');
+        file_put_contents(SqliteFileSwap::pendingReportPath($livePath), 'its report');
 
         $this->restoreRecordingTheServingBracket(self::CONFIG_JSON);
 
@@ -4375,6 +4357,54 @@ final class BackupServiceTest extends TestCase
         return $backupFile;
     }
 
+    /**
+     * The settings a restore leaves waiting in the database it brings, applied by the configured
+     * section once that database is the live one, as {@see RestoredSettings::applyIfWaiting()} does
+     * at that point. {@see \Tests\Integration\Backup\RestoredSettingsTest} covers the real one.
+     */
+    private function restoredSettings(?string $livePath): RestoredSettings
+    {
+        $restored = self::createStub(RestoredSettings::class);
+        $restored->method('applyIfWaiting')->willReturnCallback(function () use ($livePath): Result {
+            $waiting = null;
+            if ($livePath !== null && is_file($livePath)) {
+                $db = new SqliteConnection($livePath);
+                try {
+                    $waiting = @$db->querySingle("SELECT setting_value FROM app_settings WHERE setting_key = '" . RestoredSettings::KEY . "' AND deleted_at IS NULL");
+                    @$db->exec("UPDATE app_settings SET deleted_at = CURRENT_TIMESTAMP WHERE setting_key = '" . RestoredSettings::KEY . "'");
+                } finally {
+                    $db->close();
+                }
+            }
+            if (!is_string($waiting) || $waiting === '') {
+                return Result::successWithArray([], 'No restored settings wait.', LogLevel::Debug);
+            }
+            $record = json_decode($waiting, true);
+            self::assertIsArray($record);
+            $notes = [];
+            $applied = $this->configRestoreSection->apply(Cast::toString($record['snapshot'] ?? ''), [], $notes);
+            $served = is_array($record['serving_before'] ?? null)
+                ? array_values(array_filter(array_map(\App\Library\Libraries\ServedConnection::fromArray(...), $record['serving_before'])))
+                : null;
+            $this->connectionServing->afterSave($served);
+
+            return Result::successWithArray([
+                'notes'   => $notes,
+                'summary' => $applied->isSuccess() ? $applied->getValue() : ['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0],
+            ], 'applied', LogLevel::Debug);
+        });
+
+        return $restored;
+    }
+
+    private function connectionRegistry(): ConnectionRegistry
+    {
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getConnections')->willReturn([]);
+
+        return $registry;
+    }
+
     private function stoppedBackups(MainDatabase $libraryDb): StoppedBackups
     {
         return new StoppedBackups($libraryDb, new SqliteRunnerFactory(), $this->runLock, self::createStub(LoggerInterface::class), new SqliteIntegrityCheck(new SqliteRunnerFactory(), self::createStub(LoggerInterface::class)), self::createStub(\App\Library\Scanner\Parallel\JobCancelRequests::class));
@@ -4395,7 +4425,7 @@ final class BackupServiceTest extends TestCase
     private static function makeItLookLikeOurDatabase(SqliteConnection $file): void
     {
         $file->exec('CREATE TABLE IF NOT EXISTS media_files (id INTEGER PRIMARY KEY, file_path TEXT)');
-        $file->exec('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
+        $file->exec('CREATE TABLE IF NOT EXISTS app_settings (id INTEGER PRIMARY KEY AUTOINCREMENT, setting_key TEXT NOT NULL, setting_value TEXT NOT NULL, deleted_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
         if ((int) $file->querySingle('PRAGMA user_version') === 0) {
             $file->exec('PRAGMA user_version = ' . SchemaMigrator::SCHEMA_VERSION);
         }
@@ -4488,7 +4518,7 @@ final class BackupServiceTest extends TestCase
             $this->pendingMigration,
             self::createStub(VersionedCache::class),
             new PowerIntentFile($this->liveDir . '/power-intent'),
-            $this->configRestoreSection,
+            $this->restoredSettings(null),
             $this->scheduleRealigner,
             $this->restoreReportService,
             FixedDirectoryWriteAccess::allWritable(),
@@ -4496,6 +4526,7 @@ final class BackupServiceTest extends TestCase
             new SqliteIntegrityCheck(new SqliteRunnerFactory(), self::createStub(LoggerInterface::class)),
             DatabaseDamageMarker::in($this->liveDir),
             $this->connectionServing,
+            $this->connectionRegistry(),
             RestoreLock::in($this->liveDir),
             self::probe(),
             $this->runningTasks(),
@@ -4551,7 +4582,7 @@ final class BackupServiceTest extends TestCase
             $this->pendingMigration,
             self::createStub(VersionedCache::class),
             new PowerIntentFile($this->liveDir . '/power-intent'),
-            $this->configRestoreSection,
+            $this->restoredSettings($livePath),
             $this->scheduleRealigner,
             $this->restoreReportService,
             $directoryWriteAccess ?? FixedDirectoryWriteAccess::allWritable(),
@@ -4559,6 +4590,7 @@ final class BackupServiceTest extends TestCase
             $integrityCheck ?? new SqliteIntegrityCheck(new SqliteRunnerFactory(), self::createStub(LoggerInterface::class)),
             DatabaseDamageMarker::in($this->liveDir),
             $this->connectionServing,
+            $this->connectionRegistry(),
             RestoreLock::in($this->liveDir),
             $probe ?? self::probe(),
             $this->runningTasks(),
@@ -4613,7 +4645,7 @@ final class BackupServiceTest extends TestCase
             $this->pendingMigration,
             self::createStub(VersionedCache::class),
             new PowerIntentFile($this->liveDir . '/power-intent'),
-            $this->configRestoreSection,
+            $this->restoredSettings($livePath),
             $this->scheduleRealigner,
             $this->restoreReportService,
             $directoryWriteAccess ?? FixedDirectoryWriteAccess::allWritable(),
@@ -4621,6 +4653,7 @@ final class BackupServiceTest extends TestCase
             new SqliteIntegrityCheck(new SqliteRunnerFactory(), self::createStub(LoggerInterface::class)),
             DatabaseDamageMarker::in($this->liveDir),
             $this->connectionServing,
+            $this->connectionRegistry(),
             RestoreLock::in($this->liveDir),
             self::probe(),
             $this->runningTasks(),
@@ -4668,7 +4701,7 @@ final class BackupServiceTest extends TestCase
             $this->pendingMigration,
             self::createStub(VersionedCache::class),
             new PowerIntentFile($this->liveDir . '/power-intent'),
-            $this->configRestoreSection,
+            $this->restoredSettings(null),
             $this->scheduleRealigner,
             $this->restoreReportService,
             FixedDirectoryWriteAccess::allWritable(),
@@ -4676,6 +4709,7 @@ final class BackupServiceTest extends TestCase
             new SqliteIntegrityCheck(new SqliteRunnerFactory(), self::createStub(LoggerInterface::class)),
             DatabaseDamageMarker::in($this->liveDir),
             $this->connectionServing,
+            $this->connectionRegistry(),
             RestoreLock::in($this->liveDir),
             self::probe(),
             $this->runningTasks(),

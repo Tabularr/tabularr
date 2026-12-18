@@ -470,8 +470,8 @@ final class ConfigNormalizer
             }
 
             // The media servers that serve this path. An empty list is None. An absent key is a
-            // path LibraryMediaServersMigration has not migrated, because its evidence read
-            // failed, and it reads its retired keys as they read before the migration.
+            // path from a version before `media_servers`, in a config.json or a bundle that is
+            // imported, and it reads its retired keys as they read in that version.
             $mediaServerIds = [];
             $rawMediaServerIds = array_key_exists('media_servers', $pathDefinition)
                 ? $pathDefinition['media_servers']
@@ -557,8 +557,7 @@ final class ConfigNormalizer
      * A work folder or a path that set `media_servers_disabled` has none. A path listing
      * `media_server_connection_ids` keeps the media servers among them that still exist. A
      * path with neither was Automatic, which every media server served, so it keeps every
-     * one. Reading such a path as None would stop every server syncing it until a restart
-     * retried {@see \App\Config\Migration\LibraryMediaServersMigration}.
+     * one, because reading such a path as None would stop every server syncing it.
      *
      * @param array<array-key, mixed> $pathDefinition
      * @param array<string, Connection> $connections

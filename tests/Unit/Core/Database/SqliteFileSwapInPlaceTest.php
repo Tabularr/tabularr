@@ -29,15 +29,11 @@ final class SqliteFileSwapInPlaceTest extends TestCase
     use CreatesTemporaryDirectories;
 
     private const array LANDING = [
-        SqliteFileSwap::APPLICABLE_CONFIG_SUFFIX  => 'settings',
-        SqliteFileSwap::APPLICABLE_SERVING_SUFFIX => 'serving',
-        SqliteFileSwap::APPLICABLE_REPORT_SUFFIX  => 'report',
+        SqliteFileSwap::APPLICABLE_REPORT_SUFFIX => 'report',
     ];
 
     private const array COMPANIONS = [
-        SqliteFileSwap::PENDING_CONFIG_SUFFIX  => 'settings',
-        SqliteFileSwap::PENDING_SERVING_SUFFIX => 'serving',
-        SqliteFileSwap::PENDING_REPORT_SUFFIX  => 'report',
+        SqliteFileSwap::PENDING_REPORT_SUFFIX => 'report',
     ];
 
     private string $live;
@@ -233,11 +229,11 @@ final class SqliteFileSwapInPlaceTest extends TestCase
         self::assertFileDoesNotExist(SqliteFileSwap::journalPath($this->live));
     }
 
-    /** An app that died after it wrote the restored database leaves the settings to the next start. */
-    public function testAnAppThatDiedWhileItAppliedTheSettingsLeavesThemToTheNextStart(): void
+    /** An app that died after it wrote the restored database leaves the report to the next start. */
+    public function testAnAppThatDiedWhileItAppliedTheRestoreLeavesTheReportToTheNextStart(): void
     {
         $this->outgoingWithACommittedWal();
-        ParkedCompanions::config($this->live, 'the settings of a restore parked earlier');
+        ParkedCompanions::report($this->live, 'the report of a restore parked earlier');
         $this->database(SqliteFileSwap::pendingPath($this->live), 'parked earlier');
         self::assertTrue(SqliteFileSwap::swapIntoPlace($this->incoming, $this->live, self::LANDING)->isSuccess());
         $opened = new SqliteConnection($this->live);
@@ -250,7 +246,7 @@ final class SqliteFileSwapInPlaceTest extends TestCase
 
         self::assertFileDoesNotExist(SqliteFileSwap::journalPath($this->live) . '.tmp');
         self::assertSame('written since', $this->value($this->live));
-        self::assertSame('settings', file_get_contents(SqliteFileSwap::applicableConfigPath($this->live)));
+        self::assertSame('report', file_get_contents(SqliteFileSwap::applicableReportPath($this->live)));
         self::assertSame([], glob($this->live . '.pending-restore*') ?: [], 'the restore parked earlier is superseded');
     }
 
@@ -271,7 +267,7 @@ final class SqliteFileSwapInPlaceTest extends TestCase
         self::assertSame('incoming', $this->value($this->live));
     }
 
-    /** A start beside an app that is still applying the settings settles nothing. */
+    /** A start beside an app that is still applying the restore settles nothing. */
     public function testAStartLeavesASwapInsideTheAppAlone(): void
     {
         $this->outgoingWithACommittedWal();
@@ -281,15 +277,15 @@ final class SqliteFileSwapInPlaceTest extends TestCase
             'echo \App\Core\Database\SqliteFileSwap::applyPending(' . var_export($this->live, true) . ') === null ? 1 : 0;',
         ));
         self::assertFileExists(SqliteFileSwap::journalPath($this->live));
-        self::assertFileDoesNotExist(SqliteFileSwap::applicableConfigPath($this->live));
+        self::assertFileDoesNotExist(SqliteFileSwap::applicableReportPath($this->live));
 
         SqliteFileSwap::finishInPlace($this->live);
         self::assertFileDoesNotExist(SqliteFileSwap::journalPath($this->live));
         self::assertNull(SqliteFileSwap::applyPending($this->live));
-        self::assertFileDoesNotExist(SqliteFileSwap::applicableConfigPath($this->live));
+        self::assertFileDoesNotExist(SqliteFileSwap::applicableReportPath($this->live));
     }
 
-    /** A journal nobody can remove applies the settings no second time. */
+    /** A journal nobody can remove shows the report no second time. */
     public function testAFinishedSwapWhoseJournalStaysAppliesNothingAtTheNextStart(): void
     {
         $this->outgoingWithACommittedWal();
@@ -299,7 +295,7 @@ final class SqliteFileSwapInPlaceTest extends TestCase
         SqliteSwapFaults::$unlinkPath = '';
 
         self::assertNull(SqliteFileSwap::applyPending($this->live));
-        self::assertFileDoesNotExist(SqliteFileSwap::applicableConfigPath($this->live));
+        self::assertFileDoesNotExist(SqliteFileSwap::applicableReportPath($this->live));
         self::assertFileDoesNotExist(SqliteFileSwap::journalPath($this->live));
     }
 
@@ -342,7 +338,6 @@ final class SqliteFileSwapInPlaceTest extends TestCase
     {
         yield 'the new database' => ['incoming'];
         yield 'the older database' => [SqliteFileSwap::PENDING_SUFFIX];
-        yield 'the older settings' => [SqliteFileSwap::PENDING_CONFIG_SUFFIX];
         yield 'the older report' => [SqliteFileSwap::PENDING_REPORT_SUFFIX];
     }
 
@@ -364,10 +359,9 @@ final class SqliteFileSwapInPlaceTest extends TestCase
     /** @return iterable<string, array{int, bool}> The renames before the death, and whether the new restore was parked. */
     public static function parkingDeaths(): iterable
     {
-        yield 'after the older settings moved' => [1, false];
-        yield 'after the older report moved' => [2, false];
-        yield 'after the older database moved' => [3, false];
-        yield 'after the new database was parked' => [4, true];
+        yield 'after the older report moved' => [1, false];
+        yield 'after the older database moved' => [2, false];
+        yield 'after the new database was parked' => [3, true];
     }
 
     /** A power cut while one restore replaces another leaves the next start one of them, whole. */
@@ -380,15 +374,9 @@ final class SqliteFileSwapInPlaceTest extends TestCase
 
         self::assertTrue(SqliteFileSwap::applyPending($this->live)?->isSuccess());
 
-        $serving = SqliteFileSwap::applicableServingPath($this->live);
         self::assertSame(
-            $parked ? ['incoming', 'settings', 'serving', 'report'] : ['older', 'older settings', false, 'older report'],
-            [
-                $this->value($this->live),
-                file_get_contents(SqliteFileSwap::applicableConfigPath($this->live)),
-                is_file($serving) ? file_get_contents($serving) : false,
-                file_get_contents(SqliteFileSwap::applicableReportPath($this->live)),
-            ],
+            $parked ? ['incoming', 'report'] : ['older', 'older report'],
+            [$this->value($this->live), file_get_contents(SqliteFileSwap::applicableReportPath($this->live))],
         );
         self::assertSame([], glob($this->live . '*' . SqliteFileSwap::OLDER_SUFFIX) ?: []);
     }
@@ -412,7 +400,6 @@ final class SqliteFileSwapInPlaceTest extends TestCase
     public static function stuckLeftovers(): iterable
     {
         yield 'the older database' => [SqliteFileSwap::PENDING_SUFFIX];
-        yield 'the older settings' => [SqliteFileSwap::PENDING_CONFIG_SUFFIX];
         yield 'the older report' => [SqliteFileSwap::PENDING_REPORT_SUFFIX];
     }
 
@@ -430,9 +417,8 @@ final class SqliteFileSwapInPlaceTest extends TestCase
         SqliteSwapFaults::$unlinkPath = '';
 
         self::assertTrue(SqliteFileSwap::applyPending($this->live)?->isSuccess());
-        self::assertSame(['incoming', 'settings', 'report'], [
+        self::assertSame(['incoming', 'report'], [
             $this->value($this->live),
-            file_get_contents(SqliteFileSwap::applicableConfigPath($this->live)),
             file_get_contents(SqliteFileSwap::applicableReportPath($this->live)),
         ]);
         self::assertSame([], glob($this->live . '*' . SqliteFileSwap::OLDER_SUFFIX) ?: []);
@@ -487,11 +473,11 @@ final class SqliteFileSwapInPlaceTest extends TestCase
     /** A companion that cannot be written is named, and the restore is parked all the same. */
     public function testACompanionThatCannotBeWrittenIsNamed(): void
     {
-        mkdir(SqliteFileSwap::pendingConfigPath($this->live));
+        mkdir(SqliteFileSwap::pendingReportPath($this->live));
 
         $parked = SqliteFileSwap::park($this->incoming, $this->live, self::COMPANIONS);
 
-        self::assertSame([SqliteFileSwap::PENDING_CONFIG_SUFFIX], $parked->isSuccess() ? $parked->getValue() : null);
+        self::assertSame([SqliteFileSwap::PENDING_REPORT_SUFFIX], $parked->isSuccess() ? $parked->getValue() : null);
         self::assertSame('incoming', $this->value(SqliteFileSwap::pendingPath($this->live)));
     }
 
@@ -535,7 +521,7 @@ final class SqliteFileSwapInPlaceTest extends TestCase
 
         self::assertTrue($landed?->isSuccess());
         self::assertSame(['1'], $answers);
-        self::assertSame(['older', 'older settings'], [$this->value($this->live), file_get_contents(SqliteFileSwap::applicableConfigPath($this->live))]);
+        self::assertSame(['older', 'older report'], [$this->value($this->live), file_get_contents(SqliteFileSwap::applicableReportPath($this->live))]);
     }
 
     /** A start that comes while a Cancel holds the lock lands nothing, and a Cancel after a death in the swap is refused. */
@@ -624,15 +610,12 @@ final class SqliteFileSwapInPlaceTest extends TestCase
     private function parkAnOlderRestore(): void
     {
         $this->database(SqliteFileSwap::pendingPath($this->live), 'older');
-        ParkedCompanions::config($this->live, 'older settings');
         ParkedCompanions::report($this->live, 'older report');
     }
 
     private function assertTheOlderRestoreWaits(): void
     {
         self::assertSame('older', $this->value(SqliteFileSwap::pendingPath($this->live)));
-        self::assertSame('older settings', file_get_contents(SqliteFileSwap::pendingConfigPath($this->live)));
-        self::assertFileDoesNotExist(SqliteFileSwap::pendingServingPath($this->live));
         self::assertSame('older report', file_get_contents(SqliteFileSwap::pendingReportPath($this->live)));
         self::assertSame([], glob($this->live . '*' . SqliteFileSwap::OLDER_SUFFIX) ?: []);
     }

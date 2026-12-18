@@ -52,7 +52,6 @@ use App\ImageCache\IconCacheStore;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Files\TrashLedgerCopies;
 use App\Library\Paths\TitlePathResolver;
-use App\Library\Services\LibraryConfigSyncService;
 use App\Library\TitleTags\TagSets\IncludedTagSets;
 use App\Library\TitleTags\TitleTagRuleRepository;
 use App\MediaTable\Presets\UiPresetRepository;
@@ -162,9 +161,6 @@ final class WebRuntimeBootstrapperTest extends TestCase
 
     /** @var Result<bool>|null */
     private ?Result $versionClaim = null;
-
-    /** @var Result<null>|null */
-    private ?Result $librarySync = null;
 
     /** @var array<string, string|false> */
     private array $originalMercure = [];
@@ -310,11 +306,6 @@ final class WebRuntimeBootstrapperTest extends TestCase
         // The copies of the starter rules are up to date too, so the boot upgrades none.
         $starterCopiesDone = self::createStub(AppSettingsRepository::class);
         $starterCopiesDone->method('getByKey')->willReturn(Result::successWithArray(['value' => StarterRuleCopyUpgrade::VERSION]));
-        $sync = self::createStub(LibraryConfigSyncService::class);
-        $sync->method('syncFromConfigIfNeeded')->willReturnCallback(function (): Result {
-            $this->bootCalls[] = ['sync'];
-            return $this->librarySync ?? Result::success();
-        });
         $presets = self::createStub(UiPresetRepository::class);
         $presets->method('listStarterPresets')->willReturn(Result::successWithArray([]));
         $presets->method('seedSystemPresetsIfMissing')->willReturnCallback(function (string $type): void {
@@ -387,7 +378,6 @@ final class WebRuntimeBootstrapperTest extends TestCase
         $this->bootstrapper = new WebRuntimeBootstrapper(
             $resultHandler,
             $this->logger,
-            $sync,
             $this->csrf,
             $presets,
             $views,
@@ -511,7 +501,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
 
         self::assertSame('https://request.test/hub', getenv()['MERCURE_HUB_URL'] ?? false);
         self::assertSame([
-            ['sync'], ['preset', 'rename'], ['read', 'app.last_seen_version'],
+            ['preset', 'rename'], ['read', 'app.last_seen_version'],
         ], $this->bootCalls);
         self::assertSame([[EventType::AppStarted, sprintf('Tabularr started (version %s).', AppVersion::full())]], $this->events);
         self::assertSame(1, $this->catalogSyncs, 'The task catalog table syncs once at boot, not per request.');
@@ -571,12 +561,11 @@ final class WebRuntimeBootstrapperTest extends TestCase
         $this->versionClaim = $claimFails
             ? Result::databaseFailure('Version claim failed')
             : Result::successWithBool($claimed);
-        $this->librarySync = Result::fileSystemFailure('Library sync failed');
         $this->console->setEnabled(false);
 
         $this->bootstrapper->bootstrap();
 
-        $calls = [['sync'], ['preset', 'rename'], ['read', 'app.last_seen_version']];
+        $calls = [['preset', 'rename'], ['read', 'app.last_seen_version']];
         if (!$readFails && $lastSeen !== AppVersion::full()) {
             $calls[] = ['claim', 'app.last_seen_version', $lastSeen, AppVersion::full()];
         }

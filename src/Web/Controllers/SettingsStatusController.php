@@ -13,11 +13,9 @@ use App\Core\AppVersion;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Diagnostics\DirectorySizeReport;
-use App\Core\Health\HealthIssue;
 use App\Core\Health\SystemHealthService;
 use App\Core\Logging\BootErrorLog;
 use App\Core\Logging\LogCategory;
-use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -28,7 +26,6 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
-use App\Library\Health\BulkDeletionGuardHealthCheck;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
 use App\Scheduling\Models\Schedule;
@@ -46,8 +43,6 @@ use App\Updates\UpdateService;
 use App\Updates\UpdateSettings;
 use App\Web\About\ProjectCredits;
 use App\Web\Config\Icon;
-use App\Web\Http\JsonResponseHeader;
-use App\Web\Http\QueuedReadEvent;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\StatusCallout;
@@ -55,7 +50,6 @@ use App\Web\Presenters\TaskLaunchNotice;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Security\CsrfService;
 use App\Web\Security\RelayedVisitors;
-use App\Web\Services\HeldLibrariesAnswers;
 use App\Web\Setup\SetupWebhookPortMove;
 use App\Web\Templating\ViewRenderer;
 
@@ -66,12 +60,11 @@ use App\Web\Templating\ViewRenderer;
  * OS, and the storage facts of the database path and size, the backup directory and the
  * latest backup.
  *
- * Everything except the health section is display-only. Five actions live here.
+ * Everything except the health section is display-only. Four actions live here.
  * {@see clearBootErrors()} resolves the boot-error log rather than dismissing it,
  * {@see dismissHealth()} acknowledges a dismissable occurrence, {@see cancelRestore()}
- * removes a restore that waits for the next start, {@see settleHeldLibraries()} ends a held
- * removal of libraries, and {@see updateSetupWebhooks()} moves the webhooks Setup added to the port
- * a person changed. Without a way to clear a
+ * removes a restore that waits for the next start, and {@see updateSetupWebhooks()} moves the
+ * webhooks Setup added to the port a person changed. Without a way to clear a
  * startup error, a fault fixed months ago keeps the topbar badge red forever, which is how
  * a badge stops being read.
  */
@@ -99,9 +92,7 @@ class SettingsStatusController
         private readonly FailedTaskAlertRuns       $alertRuns,
         private readonly TaskRegistry $taskRegistry,
         private readonly WaitingRestore $waitingRestore,
-        private readonly HeldLibrariesAnswers $heldLibraries,
         private readonly SetupWebhookPortMove $webhookPortMove,
-        private readonly LoggerInterface $logger,
         private readonly ScheduleRepository $schedules,
         private readonly RelayedVisitors $relayedVisitors = new RelayedVisitors(),
     ) {}
@@ -293,21 +284,6 @@ class SettingsStatusController
         $moved = $this->webhookPortMove->move()->log($this->resultHandler, __METHOD__);
 
         return Response::html($this->refreshedHealthSection(note: $moved));
-    }
-
-    /**
-     * POST /settings/status/held-libraries settles the hold the row showed, and swaps the health
-     * section back in with what became of it. A hold that changed since the page was drawn is shown
-     * again as it is now.
-     */
-    public function settleHeldLibraries(Request $request): Response
-    {
-        $answer = $this->heldLibraries->answer($request)->log($this->resultHandler, __METHOD__);
-        $queued = $answer->isSuccess() ? $answer->getValue() : [];
-        $response = Response::html($this->refreshedHealthSection(note: $answer));
-        $events = QueuedReadEvent::of('The libraries are settled', $queued, QueuedReadEvent::READ_LIBRARIES);
-
-        return $events === [] ? $response : JsonResponseHeader::apply($response, $events, $this->logger);
     }
 
     /**
@@ -625,7 +601,6 @@ class SettingsStatusController
             'csrfToken'     => $this->csrfService->ensureSessionToken(),
             'alertRunCounts' => $this->alertRunCounts($issues),
             'dismissOutcome' => $dismissOutcome,
-            'heldPanel'      => array_any($issues, static fn(HealthIssue $issue): bool => $issue->key === BulkDeletionGuardHealthCheck::KEY) ? $this->heldLibraries->panel() : null,
             'actionNote'     => $note === null ? '' : ReaderMessage::of($note),
             'actionFailed'   => $note?->isFailure() ?? false,
         ]);

@@ -56,6 +56,32 @@ final class BackgroundSupervisorTest extends TestCase
         self::assertTrue($this->supervisorWithLease($this->staleLease(), $launcher)->ensureRunning()->isSuccess());
     }
 
+    /**
+     * A data root with no shared-copy marker of its own, whose `db_dir` names a folder that holds
+     * one, opens another data root's copy, so it launches no runner, whatever the lease says, and
+     * only the copy's own data root runs one on the copy. The copy's own root launches one.
+     */
+    public function testARootThatOpensAnotherRootsCopyLaunchesNoRunner(): void
+    {
+        $copyFolder = $this->createTemporaryDirectory('shared-copy');
+        $ownRoot = $this->createTemporaryDirectory('own-root');
+        $otherRoot = $this->createTemporaryDirectory('other-root');
+        foreach ([$copyFolder, $ownRoot] as $folder) {
+            self::assertTrue(\App\Core\Database\Migration\SharedCopyGuard::writeMarker($folder, $ownRoot . '/checkout'));
+        }
+        $never = $this->createMock(BackgroundLauncher::class);
+        $never->expects(self::never())->method('launch');
+        $once = $this->createMock(BackgroundLauncher::class);
+        $once->expects(self::once())->method('launch')->willReturn(Result::successWithInt(7001, 'launched'));
+
+        $held = $this->supervisorWithLease($this->staleLease(), $never, new \App\Core\Database\Migration\OtherRootsCopy($otherRoot, $copyFolder . '/tabularr.db'))->ensureRunning(force: true);
+        $own = $this->supervisorWithLease($this->staleLease(), $once, new \App\Core\Database\Migration\OtherRootsCopy($ownRoot, $copyFolder . '/tabularr.db'))->ensureRunning(force: true);
+
+        self::assertTrue($held->isNoOp(), $held->getMessage());
+        self::assertSame('This data root opens another data root\'s shared database copy, so the background runner on the copy is that data root\'s.', $held->getMessage());
+        self::assertTrue($own->isSuccess(), $own->getMessage());
+    }
+
     public function testFreshLeaseDoesNotLaunch(): void
     {
         $launcher = $this->createMock(BackgroundLauncher::class);
@@ -707,6 +733,7 @@ final class BackgroundSupervisorTest extends TestCase
         ?\Closure $startMarkOf = null,
         ?\Closure $currentServer = null,
         ?LoggerInterface $logger = null,
+        ?\App\Core\Database\Migration\OtherRootsCopy $otherRootsCopy = null,
     ): BackgroundSupervisor {
         return new BackgroundSupervisor(
             new \App\Core\Utils\SystemMonotonicClock(),
@@ -718,6 +745,7 @@ final class BackgroundSupervisorTest extends TestCase
             $startMarkOf,
             $currentServer,
             new RunnerLaunchRecord($this->runtimeDir . '/runner-launch.json', $this->runtimeDir . '/background-runner.log'),
+            otherRootsCopy: $otherRootsCopy,
         );
     }
 
@@ -731,14 +759,14 @@ final class BackgroundSupervisorTest extends TestCase
         return new ProcessLeaseStatus('tok', $pid, (string) gethostname(), gmdate('Y-m-d H:i:s', time() - $secondsSinceHeartbeat));
     }
 
-    private function supervisorWithLease(ProcessLeaseStatus $status, BackgroundLauncher $launcher): BackgroundSupervisor
+    private function supervisorWithLease(ProcessLeaseStatus $status, BackgroundLauncher $launcher, ?\App\Core\Database\Migration\OtherRootsCopy $otherRootsCopy = null): BackgroundSupervisor
     {
         $lease = self::createStub(ProcessLeaseRepository::class);
         $lease->method('read')->willReturn(Result::successWithObject($status));
         $lease->method('claim')->willReturn(Result::successWithBool(true));
         $lease->method('release')->willReturn(Result::success('released'));
 
-        return $this->supervisorWith($lease, $launcher);
+        return $this->supervisorWith($lease, $launcher, otherRootsCopy: $otherRootsCopy);
     }
 
     private function staleLease(): ProcessLeaseStatus

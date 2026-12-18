@@ -106,17 +106,15 @@ final class SettingsRegistry
     private const array GENERAL_SETTINGS = [
         // Internal state has no settings editor.
         'config_sync.affinity_paths_hash' => ['type' => 'string', 'category' => 'config_sync', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
-        'config_sync.blocked_affected' => ['type' => 'int', 'category' => 'config_sync', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
-        'config_sync.blocked_live_total' => ['type' => 'int', 'category' => 'config_sync', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
-        'config_sync.blocked_at' => ['type' => 'string', 'category' => 'config_sync', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
-        'config_sync.claimed_until' => ['type' => 'int', 'category' => 'config_sync', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
-        'config_sync.config_json_hash' => ['type' => 'string', 'category' => 'config_sync', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
-        'config_sync.config_json_mtime' => ['type' => 'int', 'category' => 'config_sync', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
-        'config_sync.failed_hold' => ['type' => 'string', 'category' => 'config_sync', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
-        'config_sync.last_sync_direction' => ['type' => 'string', 'category' => 'config_sync', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
-        'config_sync.last_synced_at' => ['type' => 'string', 'category' => 'config_sync', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
         'config_sync.path_choices_hash' => ['type' => 'string', 'category' => 'config_sync', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
-        'config_sync.schema_version' => ['type' => 'int', 'category' => 'config_sync', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
+        'libraries.affinity_owed_paths' => ['type' => 'string', 'category' => 'library', 'default' => '[]', 'store' => self::STORE_DB, 'internal' => true],
+        'media_location.committed_move' => ['type' => 'string', 'category' => 'library', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
+        'one_store.kept_aside_affected' => ['type' => 'int', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
+        'one_store.kept_aside_at' => ['type' => 'string', 'category' => 'library', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
+        'one_store.kept_aside_file' => ['type' => 'string', 'category' => 'library', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
+        'one_store.kept_aside_live_total' => ['type' => 'int', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
+        'restore.waiting_settings' => ['type' => 'string', 'category' => 'backups', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
+        'restore.waiting_settings_claim' => ['type' => 'int', 'category' => 'backups', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
         // What the bulk-deletion guard remembers about recent scans. See MissingFilesGuardState.
         'library.missing_files_guard' => ['type' => 'json', 'category' => 'library', 'default' => '{}', 'store' => self::STORE_DB, 'internal' => true],
         'extensions.groups' => ['type' => 'json', 'category' => 'extensions', 'default' => '{}', 'store' => self::STORE_DB, 'internal' => true],
@@ -244,8 +242,7 @@ final class SettingsRegistry
         // playback, tags and media-server updates keep working. It overrides the access set
         // on each library path.
         //
-        // A new install starts read only. An install that predates the key is stamped "read
-        // and write" by {@see \App\Config\Migration\LibraryReadOnlyMigration}.
+        // A new install starts read only.
         //
         // Read it with Config::fileSettingBool(). settingBool() on a store=file key returns
         // this registry default whatever config.json says.
@@ -4468,22 +4465,6 @@ final class SettingsRegistry
      */
     public const int METADATA_PROVIDER_REVIEW_PAGE_ROWS = 25;
     public const array METADATA_PROVIDER_REVIEW_PAGE_SIZES = [10, 25, 50, 100];
-
-    /**
-     * How long one web worker's claim on the startup config.json check keeps the others
-     * waiting, in seconds. It matters only when a worker dies mid-check, since the claim is
-     * otherwise released when the check ends. See
-     * {@see \App\Library\Services\LibraryConfigSyncService}.
-     */
-    public const int CONFIG_SYNC_CLAIM_TTL_SECONDS = 120;
-
-    /**
-     * How long, in seconds, the unattended startup sync of a config.json waits after a sync of
-     * the same file failed on the database, so a damaged tabularr.db costs one failed attempt a
-     * minute rather than one on every request. See
-     * {@see \App\Library\Services\LibraryConfigSyncService::syncFromConfigIfNeeded()}.
-     */
-    public const int CONFIG_SYNC_FAILED_RETRY_SECONDS = 60;
 
     // Live updates (Mercure).
 

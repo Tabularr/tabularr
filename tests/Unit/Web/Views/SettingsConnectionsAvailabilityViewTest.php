@@ -7,10 +7,7 @@ namespace Tests\Unit\Web\Views;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionDataClear;
 use App\Connections\Registry\ConnectionDataClearReason;
-use App\Connections\Registry\ConnectionDataCount;
-use App\Connections\Registry\ConnectionDataKind;
 use App\Connections\Registry\ConnectionOutage;
-use App\Connections\Registry\MissingConnection;
 use App\Core\Utils\DateFormatter;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -96,41 +93,6 @@ final class SettingsConnectionsAvailabilityViewTest extends TestCase
         self::assertMatchesRegularExpression('/<button[^>]*data-connection-server-changed[^>]*><span class="badge badge--warning">Paused<\/span>/', $html);
         self::assertStringContainsString('data-connection-paused', $html);
         self::assertStringNotContainsString('data-connection-paused', $this->renderRow(true, [], ['server_changed' => ['other']]));
-    }
-
-    /** It is listed with what it holds, takes Add Again and Clear Data, and opens no edit. */
-    public function testAMissingConnectionIsListedWithWhatItHolds(): void
-    {
-        $lost = new Connection('old@plex', 'Old <Plex>', 'plex', true, '10.0.0.5', 32400, true, '', '', 'https://plex.test');
-        $html = $this->renderRow(true, [], ['missing' => [new MissingConnection(9, 'old@plex', $lost, [
-            new ConnectionDataCount(ConnectionDataKind::Titles, 1234), new ConnectionDataCount(ConnectionDataKind::Labels, 2), new ConnectionDataCount(ConnectionDataKind::Credits, 7),
-        ])]]);
-        $row = substr($html, (int) strpos($html, 'data-connection-missing'));
-
-        self::assertStringContainsString('data-connection-id="old@plex"', $row);
-        self::assertStringContainsString('data-conn-id="old"', $row);
-        self::assertStringContainsString('data-conn-port="32400"', $row);
-        self::assertStringContainsString('Old &lt;Plex&gt;', $row);
-        self::assertStringContainsString('Missing from config.json, so it is not used. Tabularr keeps what it supplied: 1,234 titles, 2 labels, and 7 cast and crew credits.', $row);
-        self::assertStringContainsString('<span class="badge badge--warning">Missing</span>', $row);
-        self::assertStringNotContainsString('connection-row-name', $row);
-        self::assertStringNotContainsString('data-connection-edit', $row);
-        $menu = html_entity_decode($row);
-        self::assertStringContainsString('"label":"Add Again"', $menu);
-        self::assertMatchesRegularExpression('/Clear Data[^}]*menu-item--danger/', $menu);
-        self::assertStringNotContainsString('Delete Connection', $menu);
-    }
-
-    /** A page with nothing but a missing connection lists it rather than saying there is none. */
-    public function testAPageWithOnlyAMissingConnectionListsIt(): void
-    {
-        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/connections/table.php', [
-            'connections' => [],
-            'connection_data_states' => ['missing' => [new MissingConnection(9, 'old', new Connection('old', 'Old', 'sonarr', true, '', 0, false, '', '', ''), [])]],
-        ]);
-
-        self::assertStringNotContainsString('No connection yet', $html);
-        self::assertStringContainsString('Missing from config.json, so it is not used.</td>', $html);
     }
 
     private function clear(string $key, ConnectionDataClearReason $reason): ConnectionDataClear

@@ -7,14 +7,13 @@ namespace App\Backup;
 use App\Backup\SettingsBundle\ConfigBundleSection;
 use App\Config\Config;
 use App\Config\ConfigSchema;
-use App\Config\Loading\ConfigNormalizer;
-use App\Config\Migration\LibraryMediaServersMigration;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\SettingsRegistry;
 use App\Config\Writing\ConfigJsonStore;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Core\AppVersion;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -29,23 +28,23 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Access\LibraryPathPresence;
+use App\Library\Services\LibrariesAndConnectionsImport;
 use App\Library\Services\LibraryConfigSyncService;
-use App\Library\Services\LibraryWriteOrigin;
 
 /**
- * Puts the user's half of a backup's config.json back: libraries, connections with their
- * API keys, the client mount map, and the few preferences that are not wiring.
+ * Puts back the part of a backup that its database does not hold: the portable preferences of its
+ * config.json, and, for a backup made by a version that kept the libraries and the connections in
+ * config.json too, the settings of theirs that only config.json held.
  *
- * Restoring the database alone is not restoring the installation. `media_files`,
- * `app_settings`, the identity chain and every preset live in `tabularr.db` and come
- * back with the swap, while libraries and connections live in config.json, so a
- * database-only restore hands the user their old library contents indexed against their
- * current library definitions. A restore of a six-day-old backup left the user with the
- * right rows, the wrong libraries and no way back to the old ones short of retyping them.
+ * The swap brings the backup's `libraries` and `connections` tables, which are the libraries and
+ * the connections the backup was made with. A version with two stores kept some of their settings
+ * in config.json alone, such as whether a path is watched or read only, a path's metadata choices,
+ * and a connection's path mappings, so its snapshot's blocks are imported into the restored tables,
+ * see {@see LibrariesAndConnectionsImport::merge()}. A backup made with one store carries them in
+ * its tables, and its snapshot has no blocks.
  *
- * Sonarr, Radarr and Plex all define a restore as the installation as it was, and so does
- * this. Every backup carries the whole config.json. See
- * {@see \App\Backup\SystemBackup::$configJson}.
+ * What the app may change in a service is today's say and never the backup's, whichever version
+ * made the backup, so each connection keeps the permissions it had before the restore.
  *
  * Machine wiring is not restored: `db_dir`, `log_dir`, `db_backup_dir`, `trash_dir`,
  * `temp_dir`, `transcode_dir`, `main_log_filename`, `tools.*`, `server.*`, `mercure_*` and
@@ -58,16 +57,10 @@ use App\Library\Services\LibraryWriteOrigin;
  *
  * This is not ConfigBundleSection. A bundle is a file people mail to each other, so it
  * strips every `api_key` and lands unknown connections disabled. A backup is the opposite,
- * a private local artifact that must come back whole, so the keys travel with it. Sonarr
- * and Radarr do the same, putting `config.xml` and its key inside every backup zip, and so
- * does Plex, with its database plus `Preferences.xml` and its token. The two classes share
- * the allowlist and the write path, and disagree about secrets.
+ * a private local artifact that must come back whole, so the keys travel with it.
  *
- * A restore replaces rather than merges. A library added after the backup was taken is gone
- * after a restore, and a connection deleted since is back. That is the contract, the state
- * it was in, and it is the one reading that keeps config.json coherent with the database it
- * was captured beside. The restored `media_files` rows were written against this library
- * set, so the two apply together.
+ * It runs once the restored database is the live one and its schema is current, see
+ * {@see RestoredSettings}.
  *
  * @phpstan-type RestoreSummary array{libraries:int, connections:int, global:int, keys:int}
  */
@@ -75,50 +68,95 @@ class ConfigRestoreSection
 {
     public function __construct(
         private readonly Config                   $config,
-        private readonly LibraryConfigSyncService $libraryConfigSyncService,
+        private readonly LibraryConfigSyncService $saves,
+        private readonly LibrariesAndConnectionsImport $import,
+        private readonly ConnectionRegistry       $connectionRegistry,
         private readonly ConfigJsonStore          $configJsonStore,
         private readonly ResultHandler            $resultHandler,
         private readonly LoggerInterface          $logger,
-        private readonly LibraryMediaServersMigration $libraryMediaServersMigration,
         private readonly LibraryPathPresence      $libraryPathPresence,
-        private readonly ConfigNormalizer         $configNormalizer,
     ) {}
 
     /**
-     * Apply a backup's config.json snapshot, and report what landed.
+     * Applies a backup's config.json snapshot to the restored database, and reports what landed.
      *
      * A newer config schema is refused before any setting is written. Other settings
      * failures are partial restore results because the database has already been swapped.
      * `$notes` carries both outcomes to the user.
      *
-     * The swap brought back the backup's `libraries` and `connections` tables, and config.json
-     * keeps whatever part of the snapshot was not applied: all of it for a backup with no
-     * settings, one that does not parse, and one from a newer version. So the tables are synced
-     * to it here rather than at the app's next start. Until then a Settings save, and the
-     * caller's own compare, reads what each connection serves from the backup's rows, which can
-     * list a connection config.json has switched off. It does nothing when both agree.
-     *
-     * It runs after the swap. {@see LibraryConfigSyncService::saveLibraries()} writes
-     * config.json and syncs the `libraries` table and media-file affinity. Run before the
-     * swap it writes those rows into the database that is about to be thrown away, and run
-     * against the restored one, config.json and the tables agree.
-     *
      * @param string $snapshot raw config.json bytes out of the backup
+     * @param array<string, Connection> $connectionsBefore the connections as they were before the restore, by id
      * @param list<string> $notes appended to; human-readable, surfaced to the user
      * @return Result<RestoreSummary>
      */
-    public function apply(string $snapshot, array &$notes): Result
+    public function apply(string $snapshot, array $connectionsBefore, array &$notes): Result
     {
-        $applied = $this->applySnapshot($snapshot, $notes);
-        $this->libraryConfigSyncService->syncFromConfigIfNeeded()->log($this->resultHandler, __METHOD__);
+        $empty = ['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0];
 
-        return $applied;
+        if (trim($snapshot) === '') {
+            // A hand-made copy of the database, or an archive old enough to predate config
+            // snapshots, brings its tables and nothing else.
+            $notes[] = 'This backup carried no copy of config.json, so the libraries and the connections are as its database holds them.';
+            $this->keepPermissions($connectionsBefore, $notes)->log($this->resultHandler, __METHOD__);
+
+            return $this->summarized($empty, 'No config snapshot in the backup.');
+        }
+
+        $document = Json::decodeValue(Json::withoutBom($snapshot), $jsonError);
+        if (!is_array($document)) {
+            $this->logger->error('The backup config snapshot is invalid: ' . ($jsonError ?? 'Expected an object.'), LogCategory::forClass(self::class));
+            // A restore does not guess at a damaged snapshot. The restore has already parked
+            // it beside the live config for a human.
+            $notes[] = 'This backup\'s copy of config.json is not valid JSON, so its preferences were not applied. A copy was saved next to the config file.';
+            $this->keepPermissions($connectionsBefore, $notes)->log($this->resultHandler, __METHOD__);
+
+            return $this->summarized($empty, 'Config snapshot is not JSON; left for manual recovery.');
+        }
+
+        $schema = self::schemaOf($document);
+        if ($schema !== null && $schema > ConfigSchema::VERSION) {
+            $message = 'The settings in the backup come from a newer version (config schema v' . $schema
+                . ', Tabularr supports up to v' . ConfigSchema::VERSION
+                . '), so its preferences were not applied. '
+                . 'Update Tabularr, then restore the backup again.';
+            $notes[] = $message;
+            $this->keepPermissions($connectionsBefore, $notes)->log($this->resultHandler, __METHOD__);
+
+            return Result::invalidArgumentFailure($message, LogLevel::Warning)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $summary = $empty;
+        $global = $this->applyGlobal($document, $notes);
+        if ($global->isSuccess()) {
+            $summary['global'] = $global->getValue();
+        }
+
+        if (!ConfigSchema::holdsLibrariesAndConnections($document)) {
+            $kept = $this->keepPermissions($connectionsBefore, $notes);
+            if ($kept->isSuccess()) {
+                $summary['connections'] = $kept->getValue();
+            }
+
+            return $this->summarized($summary, sprintf('Restored %s.', CountFormatter::withNoun($summary['global'], 'setting', 'settings')));
+        }
+
+        $imported = $this->importBlocks($document, $connectionsBefore, $notes);
+        if ($imported->isSuccess()) {
+            ['libraries' => $summary['libraries'], 'connections' => $summary['connections'], 'keys' => $summary['keys']] = $imported->getValue();
+        }
+
+        return $this->summarized($summary, sprintf(
+            'Restored %s, %s, and %s.',
+            CountFormatter::withNoun($summary['libraries'], 'library', 'libraries'),
+            CountFormatter::withNoun($summary['connections'], 'connection', 'connections'),
+            CountFormatter::withNoun($summary['global'], 'setting', 'settings'),
+        ));
     }
 
     /**
-     * Whether {@see apply()} has settings to apply from the snapshot. It has none from one that is
-     * blank, does not parse, or comes from a newer version, and then every connection stays as
-     * config.json has it.
+     * Whether a snapshot can be applied: one that is blank, does not parse, or comes from a newer
+     * version applies nothing.
      */
     public static function brings(string $snapshot): bool
     {
@@ -140,172 +178,142 @@ class ConfigRestoreSection
     }
 
     /**
+     * Gives each restored connection the permissions the connection of its id had before the
+     * restore, and none to a connection that was not here then, and saves the connections when
+     * that changes one. `$notes` names each connection whose boxes the backup had on and the
+     * restore leaves off.
+     *
+     * @param array<string, Connection> $connectionsBefore
      * @param list<string> $notes
-     * @return Result<RestoreSummary>
+     * @return Result<int> how many connections the restore brought
      */
-    private function applySnapshot(string $snapshot, array &$notes): Result
+    private function keepPermissions(array $connectionsBefore, array &$notes): Result
     {
-        $empty = ['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0];
-
-        if (trim($snapshot) === '') {
-            // This is a hand-made copy of the database, or an archive old enough to
-            // predate config snapshots. Restoring the data without the settings is the only
-            // possible outcome, and the user has to be told, or the libraries they are
-            // still looking at read as a bug.
-            $notes[] = 'This backup carried no settings snapshot, so the libraries and connections '
-                . 'configured on this machine were not changed.';
-
-            return $this->summarized($empty, 'No config snapshot in the backup.');
+        $restored = $this->connectionRegistry->getConnections();
+        $payload = [];
+        $unchecked = [];
+        $changed = false;
+        foreach ($restored as $connection) {
+            $row = $connection->toConfigArray();
+            $kept = ConnectionChange::keptBy($connectionsBefore[$connection->id] ?? null, $connection->toArray());
+            $had = array_map(static fn(ConnectionChange $change): string => $change->value, $connection->allowedChanges);
+            $off = array_values(array_filter($connection->allowedChanges, static fn(ConnectionChange $change): bool => !in_array($change->value, $kept, true)));
+            if ($off !== []) {
+                $unchecked[] = ($connection->name !== '' ? $connection->name : $connection->id) . ' (' . implode(', ', array_map(static fn(ConnectionChange $change): string => $change->label(), $off)) . ')';
+            }
+            $changed = $changed || $kept !== $had;
+            $payload[$connection->id] = [...$row, 'allowed_changes' => $kept];
         }
+        if ($changed) {
+            $saved = $this->saves->saveConnections($payload)->log($this->resultHandler, __METHOD__);
+            if ($saved->isFailure()) {
+                $notes[] = 'The permissions of the restored connections could not be set as they were before the restore: ' . ReaderMessage::of($saved);
 
-        $document = Json::decodeValue(Json::withoutBom($snapshot), $jsonError);
-        if (!is_array($document)) {
-            $this->logger->error('The backup config snapshot is invalid: ' . ($jsonError ?? 'Expected an object.'), LogCategory::forClass(self::class));
-            // A restore does not guess at a damaged snapshot. The caller has already parked
-            // it beside the live config for a human.
-            $notes[] = 'This backup\'s settings snapshot is not valid JSON, so its libraries and '
-                . 'connections were not applied. A copy was saved next to the config file.';
-
-            return $this->summarized($empty, 'Config snapshot is not JSON; left for manual recovery.');
+                return $saved;
+            }
         }
+        $this->notePermissions($unchecked, $notes);
 
-        $schema = self::schemaOf($document);
-        if ($schema !== null && $schema > ConfigSchema::VERSION) {
-            $message = 'The settings in the backup come from a newer version (config schema v' . $schema
-                . ', Tabularr supports up to v' . ConfigSchema::VERSION
-                . '), so its libraries, connections, and preferences were not applied. '
-                . 'Update Tabularr, then restore the backup again.';
-            $notes[] = $message;
-
-            return Result::invalidArgumentFailure($message, LogLevel::Warning)
-                ->withCategory(LogCategory::forClass(self::class));
-        }
-
-        $summary = $empty;
-
-        // Order is fixed here and does not follow the payload, for the same two reasons the
-        // bundle import fixes it: library paths are normalized and existence-checked
-        // against the mount map, so the map has to be in place first; and a library path
-        // may name a connection id, which normalizeLibraries() drops if the connection
-        // does not exist yet.
-        $synced = $this->libraryConfigSyncService->getSyncStatus();
-        $global = $this->applyGlobal($document, $notes);
-        if ($global->isSuccess()) {
-            $summary['global'] = $global->getValue();
-        }
-
-        $connections = $this->applyConnections($document, $notes);
-        if ($connections->isSuccess()) {
-            ['connections' => $summary['connections'], 'keys' => $summary['keys']] = $connections->getValue();
-        }
-
-        // The restored tables are the backup's, so this machine's config.json is never projected
-        // onto them before the backup's libraries follow. When none do, the sync at the end decides
-        // between the two as at any start.
-        $bringsLibraries = is_array($document['libraries'] ?? null) && $document['libraries'] !== [];
-        if ($bringsLibraries) {
-            $this->libraryConfigSyncService->stampConfigSignature('ui_to_file_to_db')->log($this->resultHandler, __METHOD__);
-        }
-        $libraries = $this->applyLibraries($document, $notes);
-        $applied = $libraries->isSuccess() ? $libraries->getValue() : null;
-        $summary['libraries'] = $applied ?? 0;
-        if ($applied === null) {
-            $this->libraryConfigSyncService->putBackConfigSignature($synced)->log($this->resultHandler, __METHOD__);
-        }
-
-        return $this->summarized($summary, sprintf(
-            'Restored %s, %s, and %s.',
-            CountFormatter::withNoun($summary['libraries'], 'library', 'libraries'),
-            CountFormatter::withNoun($summary['connections'], 'connection', 'connections'),
-            CountFormatter::withNoun($summary['global'], 'setting', 'settings'),
-        ));
+        return Result::successWithInt(count($restored), 'The connections keep their permissions.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * Restore the connections as the backup had them, API keys included.
+     * @param list<string> $unchecked
+     * @param list<string> $notes
+     */
+    private function notePermissions(array $unchecked, array &$notes): void
+    {
+        if ($unchecked !== []) {
+            $notes[] = 'These permissions stay off, although the backup had them on, because a restore keeps the permissions each connection has now: '
+                . implode('; ', $unchecked) . '. If ' . AppVersion::NAME . ' may make these changes,'
+                . ' turn them on in the connection\'s settings on the ' . SettingsPath::Connections->value . ' page.';
+        }
+    }
+
+    /**
+     * Imports the libraries and the connections of a snapshot from a version with two stores into
+     * the restored tables, with the connections' API keys and the permissions each had before the
+     * restore. A connection whose snapshot carries no usable API key is enabled only if it can work
+     * without one, because an enabled Servarr with no key is a health check that fails on every
+     * request until somebody notices.
      *
-     * See the class docblock for why that is right. The one thing still checked is whether
-     * each key is usable. A connection whose snapshot carries an empty key, or the
-     * template's `replace-me` placeholder, is enabled only if it can work. An enabled
-     * Servarr with no key is not a connection, it is a health check that fails on every
-     * request until somebody notices. A service that needs no key keeps its switch.
-     *
-     * What the app may change in a service is today's say and never the backup's, as a settings file's
-     * import has it, so a permission taken away stays away. `$notes` names each connection whose
-     * boxes the backup had on and the restore leaves off.
+     * The paths are not required to exist, because a restore routinely runs on a machine whose media
+     * is not mounted yet. A path that does not is named in `$notes`, and the check writes nothing
+     * into the folder, for the reason {@see LibraryPathPresence} gives.
      *
      * @param array<mixed> $document
+     * @param array<string, Connection> $connectionsBefore
      * @param list<string> $notes
-     * @return Result<array{connections:int, keys:int}>
+     * @return Result<array{libraries: int, connections: int, keys: int}>
      */
-    private function applyConnections(array $document, array &$notes): Result
+    private function importBlocks(array $document, array $connectionsBefore, array &$notes): Result
     {
-        if (!isset($document['connections']) || !is_array($document['connections'])) {
-            return Result::successWithArray(
-                ['connections' => 0, 'keys' => 0],
-                'No connections in the snapshot.',
-                LogLevel::Debug,
-            )->withCategory(LogCategory::forClass(self::class));
-        }
-
-        $payload = [];
+        $connections = [];
         $keys = 0;
         $keyless = [];
         $unchecked = [];
-        $now = $this->connectionsNow();
-        foreach ($document['connections'] as $key => $row) {
+        foreach (is_array($document['connections'] ?? null) ? $document['connections'] : [] as $key => $row) {
             if (!is_array($row)) {
                 continue;
             }
-            // config.json keys the map by connection id and does not repeat it inside the
-            // entry; ConfigNormalizer already reads the key as the id, so the row is passed
-            // through as-is apart from the two fields decided here.
             $id = trim(Cast::toString($row['id'] ?? (is_string($key) ? $key : '')));
             if ($id === '') {
                 continue;
             }
-
             $apiKey = Cast::toString($row['api_key'] ?? '');
             $usable = $apiKey !== '' && $apiKey !== Connection::PLACEHOLDER_API_KEY;
             $works = $usable || !Connection::typeRequiresApiKey(Cast::toString($row['type'] ?? ''));
             if ($usable) {
                 $keys++;
             }
+            $name = trim(Cast::toString($row['name'] ?? '')) !== '' ? Cast::toString($row['name']) : $id;
             if (!$works) {
-                $keyless[] = trim(Cast::toString($row['name'] ?? '')) !== ''
-                    ? Cast::toString($row['name'])
-                    : $id;
+                $keyless[] = $name;
             }
-
             $row = Cast::toStringKeyedArray($row);
             $had = ConnectionChange::listFrom($row['allowed_changes'] ?? null, strtolower(trim(Cast::toString($row['type'] ?? ''))));
-            $row['allowed_changes'] = ConnectionChange::keptBy($now[ConfigNormalizer::sanitizeKey($id)] ?? null, $row);
+            $row['allowed_changes'] = ConnectionChange::keptBy($connectionsBefore[\App\Config\Loading\ConfigNormalizer::sanitizeKey($id)] ?? null, $row);
             $off = array_filter($had, static fn(ConnectionChange $change): bool => !in_array($change->value, $row['allowed_changes'], true));
             if ($off !== []) {
-                $unchecked[] = (trim(Cast::toString($row['name'] ?? '')) ?: $id) . ' (' . implode(', ', array_map(static fn(ConnectionChange $change): string => $change->label(), $off)) . ')';
+                $unchecked[] = $name . ' (' . implode(', ', array_map(static fn(ConnectionChange $change): string => $change->label(), $off)) . ')';
             }
-
             $row['id'] = $id;
             $row['enabled'] = $works && (bool) ($row['enabled'] ?? false);
-            $payload[$id] = $row;
+            $connections[$id] = $row;
         }
 
-        if ($payload === []) {
-            return Result::successWithArray(
-                ['connections' => 0, 'keys' => 0],
-                'No usable connections in the snapshot.',
-                LogLevel::Debug,
-            )->withCategory(LogCategory::forClass(self::class));
+        $libraries = is_array($document['libraries'] ?? null) ? $document['libraries'] : [];
+        $missing = [];
+        $refused = [];
+        $libraryCount = 0;
+        foreach ($libraries as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $id = trim(Cast::toString($row['id'] ?? ''));
+            $name = trim(Cast::toString($row['name'] ?? ''));
+            if ($id === '' && $name === '') {
+                continue;
+            }
+            foreach (is_array($row['paths'] ?? null) ? $row['paths'] : [] as $path) {
+                $pathValue = is_array($path) ? trim(Cast::toString($path['path'] ?? '')) : '';
+                if (PathNormalizer::namesNoFolder($pathValue)) {
+                    $refused[Library::blankPathRefusal($id !== '' ? $id : $name)] = true;
+                } elseif (!$this->libraryPathPresence->exists($pathValue)) {
+                    $missing[$pathValue] = true;
+                }
+            }
+            if (strtolower(trim(Cast::toString($row['kind'] ?? ''))) !== LibraryKind::WorkFolder->value) {
+                $libraryCount++;
+            }
         }
 
-        $saved = $this->libraryConfigSyncService->saveConnections($payload)->log($this->resultHandler, __METHOD__);
-        if ($saved->isFailure()) {
-            $notes[] = 'The backup\'s connections could not be applied: ' . ReaderMessage::of($saved);
+        $merged = $this->import->merge(['connections' => $connections, 'libraries' => $libraries])->log($this->resultHandler, __METHOD__);
+        if ($merged->isFailure()) {
+            $notes[] = 'The settings of the backup\'s libraries and connections could not be applied: ' . ReaderMessage::of($merged);
 
-            return Result::invalidArgumentFailure(
-                'Connections could not be saved: ' . ReaderMessage::of($saved),
-                LogLevel::Warning,
-            )->withCause($saved)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure('The libraries and the connections could not be imported: ' . ReaderMessage::of($merged), LogLevel::Warning)
+                ->withCause($merged)->withCategory(LogCategory::forClass(self::class));
         }
 
         if ($keyless !== []) {
@@ -316,134 +324,9 @@ class ConfigRestoreSection
                     ? ' Enter the key on the ' . SettingsPath::Connections->value . ' page, then turn on the connection\'s Enabled switch.'
                     : ' Enter each key on the ' . SettingsPath::Connections->value . ' page, then turn on each connection\'s Enabled switch.');
         }
-        if ($unchecked !== []) {
-            $notes[] = 'These permissions stay off, although the backup had them on, because a restore keeps the permissions each connection has now: '
-                . implode('; ', $unchecked) . '. If ' . AppVersion::NAME . ' may make these changes,'
-                . ' turn them on in the connection\'s settings on the ' . SettingsPath::Connections->value . ' page.';
-        }
-
-        return Result::successWithArray(
-            ['connections' => count($payload), 'keys' => $keys],
-            'Restored ' . count($payload) . ' connection(s), ' . $keys . ' with an API key.',
-            LogLevel::Debug,
-        )->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * The connections config.json holds now, by id. It is read from the file, because a restore may have
-     * made the cached list another database's. A file that is missing or does not read holds none.
-     *
-     * @return array<string, Connection>
-     */
-    private function connectionsNow(): array
-    {
-        $document = $this->configJsonStore->read($this->config->getConfigJsonPath())->log($this->resultHandler, __METHOD__);
-        $stored = $document->isSuccess() ? $document->getValue()['connections'] ?? null : null;
-        $connections = $this->configNormalizer->normalizeConnections(is_array($stored) ? $stored : [])->log($this->resultHandler, __METHOD__);
-
-        return $connections->isSuccess() ? $connections->getValue() : [];
-    }
-
-    /**
-     * Restore the library definitions the backup was taken with.
-     *
-     * It uses `requirePathsExist: false`, unlike the Settings UI. A restore routinely runs
-     * on a box whose media is not mounted, such as a rebuilt server or a mount that has not
-     * come up yet, and refusing to restore the library set because a path is unreachable
-     * makes the feature useless for the case it exists for. An unresolvable path is
-     * reported instead. The check only asks whether each folder exists and writes nothing
-     * into it, for the reason {@see LibraryPathPresence} gives.
-     *
-     * Work folders are replaced with the backup's rather than merged. One created after the
-     * backup has no rows in the restored database, so keeping it would keep a folder the
-     * installation did not have. The count names libraries alone.
-     *
-     * A snapshot taken before `media_servers` is migrated first, against the restored
-     * database. The library save writes the key on every path, so the boot migration would
-     * never see these paths, and each would read as None.
-     *
-     * @param array<mixed> $document
-     * @param list<string> $notes
-     * @return Result<int|null> how many libraries were applied, or null when none followed
-     */
-    private function applyLibraries(array $document, array &$notes): Result
-    {
-        if (!isset($document['libraries']) || !is_array($document['libraries'])) {
-            return Result::successWithNullableInt(null, 'No libraries in the snapshot.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-        }
-
-        $migrated = $this->libraryMediaServersMigration->migrateRestoredLibraries(
-            $document['libraries'],
-            is_array($document['connections'] ?? null) ? $document['connections'] : [],
-        )->log($this->resultHandler, __METHOD__);
-        if ($migrated->isFailure()) {
-            $notes[] = 'The backup\'s libraries could not be applied: ' . ReaderMessage::of($migrated);
-
-            return Result::invalidArgumentFailure(
-                'Libraries could not be migrated: ' . ReaderMessage::of($migrated),
-                LogLevel::Warning,
-            )->withCause($migrated)->withCategory(LogCategory::forClass(self::class));
-        }
-
-        $payload = [];
-        $libraryCount = 0;
-        $missing = [];
-        $refused = [];
-        foreach ($migrated->getValue() as $row) {
-            if (!is_array($row)) {
-                continue;
-            }
-            $id = trim(Cast::toString($row['id'] ?? ''));
-            $name = trim(Cast::toString($row['name'] ?? ''));
-            if ($id === '' && $name === '') {
-                continue;
-            }
-
-            foreach (is_array($row['paths'] ?? null) ? $row['paths'] : [] as $path) {
-                if (!is_array($path)) {
-                    continue;
-                }
-                $pathValue = trim(Cast::toString($path['path'] ?? ''));
-                if (PathNormalizer::namesNoFolder($pathValue)) {
-                    $refused[Library::blankPathRefusal($id !== '' ? $id : $name)] = true;
-                    continue;
-                }
-                if (!$this->libraryPathPresence->exists($pathValue)) {
-                    $missing[$pathValue] = true;
-                }
-            }
-
-            $payload[] = $row;
-            if (strtolower(trim(Cast::toString($row['kind'] ?? ''))) !== LibraryKind::WorkFolder->value) {
-                $libraryCount++;
-            }
-        }
-
-        if ($payload === []) {
-            // An empty `libraries` array is a state a backup can hold, and restoring it
-            // means clearing them. It is indistinguishable here from a snapshot whose
-            // libraries were malformed, and clearing every library is not something to do
-            // on a guess. The database restore already succeeded, so the safe reading is to
-            // leave them and say so.
-            $notes[] = 'The backup listed no libraries, so the ones configured on this machine were kept.';
-
-            return Result::successWithNullableInt(null, 'Snapshot listed no libraries.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-        }
-
-        $saved = $this->libraryConfigSyncService
-            ->saveLibraries($payload, requirePathsExist: false, keepUnsubmittedWorkFolders: false, keepBlankPaths: true, origin: LibraryWriteOrigin::Settled)
-            ->log($this->resultHandler, __METHOD__);
-        if ($saved->isFailure()) {
-            $notes[] = 'The backup\'s libraries could not be applied: ' . ReaderMessage::of($saved);
-
-            return Result::invalidArgumentFailure(
-                'Libraries could not be saved: ' . ReaderMessage::of($saved),
-                LogLevel::Warning,
-            )->withCause($saved)->withCategory(LogCategory::forClass(self::class));
-        }
-
+        $this->notePermissions($unchecked, $notes);
         foreach (array_keys($refused) as $sentence) {
-            $notes[] = $sentence . '. What the backup holds of it is kept. Correct the path in config.json.';
+            $notes[] = $sentence . '. What the backup holds of it is kept. Correct the path on the ' . SettingsPath::Libraries->value . ' page.';
         }
         if ($missing !== []) {
             $names = array_keys($missing);
@@ -453,9 +336,9 @@ class ConfigRestoreSection
                 . '. Fix them in ' . SettingsPath::Libraries->value . ' before scanning.';
         }
 
-        return Result::successWithNullableInt(
-            $libraryCount,
-            'Restored ' . $libraryCount . ' library/libraries.',
+        return Result::successWithArray(
+            ['libraries' => $libraryCount, 'connections' => count($connections), 'keys' => $keys],
+            'The libraries and the connections of the snapshot were imported.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

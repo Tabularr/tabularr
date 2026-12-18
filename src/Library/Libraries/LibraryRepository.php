@@ -10,6 +10,7 @@ use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MetadataSource;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
@@ -744,7 +745,7 @@ class LibraryRepository
                 }
                 $movedRows = $movedResult->getValue();
 
-                foreach ($libraries as $library) {
+                foreach (array_values($libraries) as $position => $library) {
                     $configKey = trim($library->id);
                     $name = trim($library->name);
                     $description = trim($library->description);
@@ -763,6 +764,15 @@ class LibraryRepository
                     }
                     $libraryId = $upsertResult->getValue();
                     $activeLibraryIds[] = $libraryId;
+                    $settingsResult = $this->writeSettings('libraries', $libraryId, StoredLibrariesAndConnections::settingsJson(
+                        $library->toConfigArray(),
+                        StoredLibrariesAndConnections::LIBRARY_COLUMNS,
+                        $library->refusedPaths === [] ? [] : [StoredLibrariesAndConnections::REFUSED_PATHS => $library->refusedPaths],
+                    ), $position + 1);
+                    if ($settingsResult->isFailure()) {
+                        $syncFailure = LibrarySaveFailure::named($settingsResult, $name);
+                        return false;
+                    }
 
                     $pathsResult = $this->syncLibraryPathsFromConfig($libraryId, $name, $library->paths, $libraryPathDeletedPaths, $library->refusedPaths !== [], $movedRows);
                     if ($pathsResult->isFailure()) {
@@ -1402,11 +1412,12 @@ class LibraryRepository
         }
 
         $activePathIds = [];
-        foreach ($paths as $libraryPath) {
+        foreach (array_values($paths) as $position => $libraryPath) {
             $path = trim($libraryPath->path);
             if ($path === '') {
                 continue;
             }
+            $settings = StoredLibrariesAndConnections::settingsJson($libraryPath->toConfigArray(), StoredLibrariesAndConnections::PATH_COLUMNS);
 
             $mediaType = trim($libraryPath->mediaType);
             $titleDepth = $libraryPath->titleDepth;
@@ -1457,6 +1468,10 @@ class LibraryRepository
                     return LibrarySaveFailure::named($bindResult, $libraryName, $path);
                 }
 
+                $settingsResult = $this->writeSettings('library_paths', $movedRowId, $settings, $position + 1);
+                if ($settingsResult->isFailure()) {
+                    return LibrarySaveFailure::named($settingsResult, $libraryName, $path);
+                }
                 $activePathIds[] = $movedRowId;
                 continue;
             }
@@ -1491,6 +1506,10 @@ class LibraryRepository
                     return LibrarySaveFailure::named($bindResult, $libraryName, $path);
                 }
 
+                $settingsResult = $this->writeSettings('library_paths', RowCast::int($existingRow['id']), $settings, $position + 1);
+                if ($settingsResult->isFailure()) {
+                    return LibrarySaveFailure::named($settingsResult, $libraryName, $path);
+                }
                 $activePathIds[] = RowCast::int($existingRow['id']);
                 continue;
             }
@@ -1535,6 +1554,10 @@ class LibraryRepository
                 return LibrarySaveFailure::named($bindResult, $libraryName, $path);
             }
 
+            $settingsResult = $this->writeSettings('library_paths', $newPathId, $settings, $position + 1);
+            if ($settingsResult->isFailure()) {
+                return LibrarySaveFailure::named($settingsResult, $libraryName, $path);
+            }
             $activePathIds[] = $newPathId;
         }
 
@@ -1882,6 +1905,29 @@ class LibraryRepository
         }
 
         return [' AND ' . $alias . '.kind = :library_kind', [':library_kind' => [LibraryKind::Library->value, SQLITE3_TEXT]]];
+    }
+
+    /**
+     * Writes the settings a library or a library path keeps beside its columns, and its place in
+     * the list a person made, when either changed.
+     *
+     * @param 'libraries'|'library_paths' $table
+     * @return Result<int> how many rows changed
+     */
+    private function writeSettings(string $table, int $id, string $settings, int $position): Result
+    {
+        /* sql-identifier: the table is one of two literals the signature names */
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE ' . $table . ' SET settings_json = :settings, position = :position
+              WHERE id = :id AND (settings_json IS NOT :settings OR position IS NOT :position)',
+            [
+                ':id'       => [$id, SQLITE3_INTEGER],
+                ':settings' => [$settings, SQLITE3_TEXT],
+                ':position' => [$position, SQLITE3_INTEGER],
+            ],
+            'write the settings of a library or a library path',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

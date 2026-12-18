@@ -27,12 +27,13 @@ use App\Core\Utils\ResultHandler;
  *
  * It loads and decodes the file through {@see ConfigDocumentLoader}. It applies the schema
  * housekeeping every write needs, setting `schema_version` and dropping the legacy
- * `servarrs` key, the legacy `global_config` directory and connection keys, and the legacy
- * `path_mappings.windows_mounts` key. It validates the result through the shared
- * {@see ConfigNormalizer} before committing, so a serialization defect can never leave a
- * half-written config.json. It writes to disk, bumps
- * {@see CacheNamespace::CONFIG_GLOBAL} so every worker re-reads the file, and returns the
- * freshly normalized typed models so the caller can sync them to the database.
+ * `servarrs` key, the legacy `global_config` directory and connection keys, the legacy
+ * `path_mappings.windows_mounts` key, and the libraries and connections the database holds
+ * now. A config.json from a version that kept them keeps them and its own schema version
+ * until the start that follows the update moves them into the database. It validates the
+ * result through the shared {@see ConfigNormalizer} before committing, so a serialization
+ * defect can never leave a half-written config.json. It writes to disk and bumps
+ * {@see CacheNamespace::CONFIG_GLOBAL} so every worker re-reads the file.
  *
  * Being the one choke point for config.json writes is what makes the bump reliable. No
  * caller can write the file without invalidating every other worker's overlay.
@@ -59,7 +60,8 @@ final class ConfigJsonStore
 
     /**
      * Read config.json, apply `$edit`, validate, and persist, validating before the
-     * overwrite. It returns the normalized models produced from the written document.
+     * overwrite. It returns the normalized models of any libraries and connections the written
+     * document still names, which only a config.json from a version that kept them does.
      *
      * @param callable(array<string, mixed>): array<string, mixed> $edit transforms the decoded document
      * @return Result<array{connections: array<string, Connection>, libraries: list<Library>}>
@@ -120,7 +122,7 @@ final class ConfigJsonStore
         // next request, through ConfigSettingsHydrator into Config::refreshFromDocument,
         // rather than serving boot-time values. It is best-effort: it is logged and never
         // fails the write that already succeeded. A caller that also bumps its own
-        // namespace, for the connections or the libraries, double-bumps harmlessly, because
+        // namespace double-bumps harmlessly, because
         // versions are monotonic and cheap.
         $this->versionedCache->bump(CacheNamespace::CONFIG_GLOBAL)->log($this->resultHandler, __METHOD__);
 
@@ -191,7 +193,10 @@ final class ConfigJsonStore
      */
     private function withHousekeeping(array $document): array
     {
-        $document['schema_version'] = self::SCHEMA_VERSION;
+        if (!ConfigSchema::holdsLibrariesAndConnections($document)) {
+            $document['schema_version'] = self::SCHEMA_VERSION;
+            unset($document['libraries'], $document['connections']);
+        }
         unset($document['servarrs']);
         /** @var array<string, mixed> $globalConfig */
         $globalConfig = (array) ($document['global_config'] ?? []);
@@ -236,7 +241,7 @@ final class ConfigJsonStore
      *
      * `file_put_contents()` onto the live path truncates first, so a crash or a full disk
      * mid-write leaves a config.json that is neither the old one nor the new one, and this
-     * file is the only store for connections, libraries and their path mappings. Writing
+     * file is the only store of the machine's wiring and the settings it holds. Writing
      * beside it and renaming means a reader sees one document or the other and never half
      * of one. It is the same temp-then-rename shape as
      * {@see \App\Core\Lifecycle\PowerIntentFile}.

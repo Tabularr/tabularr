@@ -27,9 +27,9 @@ use App\Core\Utils\PathNormalizer;
  * meets a marker, web or command line, asks {@see refusal()} before anything opens the database,
  * and code from any other git checkout opens the copy at its own schema, brings an older copy up
  * only when every one of its steps is develop's, and never opens a copy newer than its code. Such
- * a start never syncs its own data root's config.json into the copy either, which
- * {@see SharedCopyHold} tells the sync, and on a data root with no marker of its own it refuses a
- * person's save of the connections or the libraries. A data root and a database folder without the marker,
+ * a start on a data root with no marker of its own, which names another root's copy, imports
+ * nothing of its own into the copy and starts no background runner, as {@see OtherRootsCopy} tells
+ * them. A data root and a database folder without the marker,
  * which are every install's, are never held, and neither is a program folder that is not a git
  * checkout, such as an installed app's that shares a root.
  */
@@ -72,6 +72,17 @@ final readonly class SharedCopyGuard
         $json = Json::encodeValue([self::MARKER_KEY => PathNormalizer::normalize($checkout)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
         return is_string($json) && file_put_contents(self::markerPath($folder), $json . "\n") !== false;
+    }
+
+    /**
+     * Whether a start on `$dataRoot` that opens the database at `$databasePath` opens another data
+     * root's shared copy: the database's folder holds the marker and the data root holds none. The
+     * main checkout's data root holds the marker as the copy's folder does, and an install holds it
+     * nowhere, so neither is such a start, whatever code runs.
+     */
+    public static function namesAnotherRootsCopy(string $dataRoot, string $databasePath): bool
+    {
+        return self::markerIn(dirname($databasePath)) !== null && self::markerIn($dataRoot) === null;
     }
 
     /**

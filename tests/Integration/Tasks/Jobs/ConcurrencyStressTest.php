@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Tasks\Jobs;
 
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Core\Database\SqliteConnection;
 use App\Core\Process\ProcessEnvironment;
 use PHPUnit\Framework\TestCase;
@@ -42,12 +43,13 @@ final class ConcurrencyStressTest extends TestCase
         $config['global_config']['db_dir'] = $this->root . '/databases';
         $config['global_config']['trash_dir'] = $this->root . '/trash';
         $config['global_config']['library_read_only'] = false;
-        $config['libraries'] = [[
+        file_put_contents($this->root . '/config.json', json_encode($config, JSON_THROW_ON_ERROR));
+        // The first start of the new database imports the library from the copy.
+        file_put_contents($this->root . '/' . LibrariesAndConnectionsCopy::FILE_NAME, json_encode(['format' => LibrariesAndConnectionsCopy::FORMAT, 'connections' => new \stdClass(), 'libraries' => [[
             'id' => 'subtitles',
             'name' => 'Subtitles',
             'paths' => [['path' => $this->root . '/media', 'media_type' => 'movie', 'inotify_enabled' => false, 'media_servers' => []]],
-        ]];
-        file_put_contents($this->root . '/config.json', json_encode($config, JSON_THROW_ON_ERROR));
+        ]]], JSON_THROW_ON_ERROR));
     }
 
     public function testWorkersOnOneDataRootNeverChangeOneFileAtOnceAndEndEveryJob(): void

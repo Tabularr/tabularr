@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Core\Database;
 
 use App\Config\SettingsRegistry;
+use App\Core\Logging\BootError;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 
 /**
  * Says whether a SQLite file can be used, before the app opens it for writing.
@@ -86,6 +88,45 @@ final readonly class DatabaseFileInspector
             }
 
             return $names === '' ? [] : explode("\n", Cast::toString($names));
+        } finally {
+            $db->close();
+        }
+    }
+
+    /**
+     * The folders of the libraries in use in the database at `$path`, for the checks a start makes
+     * before it opens the database, or null when there is no database to read them from or it
+     * cannot be read. A database a restore has parked to swap in is not read, because an open of
+     * the outgoing file can keep the swap from renaming it.
+     *
+     * @return list<string>|null
+     */
+    public static function libraryPathsOf(string $path): ?array
+    {
+        $size = @filesize($path);
+        if ($size === false || $size === 0 || is_file(SqliteFileSwap::pendingPath($path))) {
+            return null;
+        }
+        try {
+            $db = new SqliteConnection($path, SQLITE3_OPEN_READONLY);
+        } catch (\Exception $e) {
+            BootError::log(sprintf('This start skipped checking the library paths, because %s could not be read: %s', LogText::path($path), $e->getMessage()), 'boot', 'NOTICE');
+
+            return null;
+        }
+        try {
+            $db->busyTimeout(SettingsRegistry::DATABASE_STARTUP_BUSY_TIMEOUT_MS);
+            $encoded = @$db->querySingle(
+                "SELECT json_group_array(path) FROM (
+                    SELECT DISTINCT lp.path FROM library_paths lp JOIN libraries l ON l.id = lp.library_id
+                     WHERE lp.deleted_at IS NULL AND l.deleted_at IS NULL AND lp.path <> '' ORDER BY lp.path)",
+            );
+            $paths = is_string($encoded) ? Json::decodeValue($encoded, $problem) : null;
+            if (!is_array($paths)) {
+                return null;
+            }
+
+            return array_values(array_filter($paths, is_string(...)));
         } finally {
             $db->close();
         }

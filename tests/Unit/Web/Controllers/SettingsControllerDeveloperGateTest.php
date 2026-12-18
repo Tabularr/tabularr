@@ -91,7 +91,6 @@ final class SettingsControllerDeveloperGateTest extends TestCase
             new \App\Web\Services\RestoreReportDialog(
                 self::createStub(\App\Backup\RestoreReportService::class),
                 new \App\Core\Utils\ByteFormatter(),
-                self::createStub(\App\Web\Services\HeldLibrariesAnswers::class),
                 self::createStub(ViewRenderer::class),
             ),
             self::createStub(\App\Library\Files\LibraryFileCount::class),

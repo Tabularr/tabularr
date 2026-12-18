@@ -845,10 +845,10 @@ final class LibraryControllerEndpointsTest extends TestCase
             static function (array $libraries) use (&$saved): Result {
                 $saved = $libraries;
 
-                return Result::successWithArray(['affinity_paths' => ['/media/4K'], 'config_hash' => 'h1']);
+                return Result::successWithArray(['affinity_paths' => ['/media/4K']]);
             },
         );
-        $this->moveFollowUp->expects(self::once())->method('afterMove')->with([7, 8], ['/media/4K'], 'h1');
+        $this->moveFollowUp->expects(self::once())->method('afterMove')->with([7, 8], ['/media/4K']);
         $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
 
         $response = $this->controller->movePath($this->mockRequest([
@@ -1110,15 +1110,15 @@ final class LibraryControllerEndpointsTest extends TestCase
         $deferred = null;
         $this->syncService->expects(self::once())->method('saveLibraries')->willReturnCallback(
             static function (mixed ...$arguments) use (&$deferred): Result {
-                // The eighth argument is deferAffinity.
-                $deferred = $arguments[7] ?? null;
+                // The seventh argument is deferAffinity.
+                $deferred = $arguments[6] ?? null;
 
-                return Result::successWithArray(['affinity_paths' => ['/media/4K'], 'config_hash' => 'h1']);
+                return Result::successWithArray(['affinity_paths' => ['/media/4K']]);
             },
         );
         $moved = [];
-        $this->moveFollowUp->method('afterMove')->willReturnCallback(static function (array $libraryIds, array $paths, string $configHash) use (&$moved): void {
-            $moved[] = [$libraryIds, $paths, $configHash];
+        $this->moveFollowUp->method('afterMove')->willReturnCallback(static function (array $libraryIds, array $paths) use (&$moved): void {
+            $moved[] = [$libraryIds, $paths];
         });
         $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
 
@@ -1130,7 +1130,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         self::assertSame([], $moved, 'Nothing follows the move before the answer is sent.');
         self::assertCount(1, $response->afterSendWork());
         $response->afterSendWork()[0]();
-        self::assertSame([[[7, 8], ['/media/4K'], 'h1']], $moved);
+        self::assertSame([[[7, 8], ['/media/4K']]], $moved);
     }
 
     /** @return iterable<string, array{array<string, string>, int, string}> */
@@ -1159,19 +1159,6 @@ final class LibraryControllerEndpointsTest extends TestCase
         $this->moveFollowUp->expects(self::never())->method('afterMove');
 
         self::assertSame([$status, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => $error]], self::jsonSnapshot($this->controller->movePath($this->mockRequest($body))));
-    }
-
-    /** A move is refused while a removal of libraries is held, as every other change of the libraries is. */
-    public function testMovePathIsRefusedWhileARemovalIsHeld(): void
-    {
-        $this->librariesToMoveBetween();
-        $this->syncService->method('heldRefusal')->willReturn(Result::invalidArgumentFailure(\App\Library\Cleanup\HeldLibraries::REFUSAL, \App\Core\Models\LogLevel::Warning));
-        $this->syncService->expects(self::never())->method('saveLibraries');
-
-        self::assertSame(
-            [409, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => \App\Library\Cleanup\HeldLibraries::REFUSAL]],
-            self::jsonSnapshot($this->controller->movePath($this->mockRequest(['library_config_key' => 'movies', 'orig_path' => '/media/4K', 'target_library_config_key' => 'films']))),
-        );
     }
 
     /** A save the library rules refuse, as a path that overlaps a path of the other library is, answers with the rule's message and nothing follows. */

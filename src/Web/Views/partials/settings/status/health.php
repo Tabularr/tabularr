@@ -5,21 +5,18 @@ use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
-use App\Library\Health\BulkDeletionGuardHealthCheck;
 use App\Tasks\Execution\HealthDismissReview;
 use App\Web\Config\AppDestination;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
 use App\Web\Help\HelpDialog;
 use App\Web\Presenters\AppLink;
-use App\Web\Presenters\HeldLibrariesPanel;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
-use App\Web\Services\HeldLibrariesAnswers;
 
 /**
  * The Health section of Settings → Status, the island `#health`, which `data-live-morph` patches
@@ -50,7 +47,6 @@ use App\Web\Services\HeldLibrariesAnswers;
  *        dismiss button opens the dialog that offers to mark those runs reviewed.
  * @param array{choice: HealthDismissReview, count: int, remembered: bool, failed: bool}|null $dismissOutcome
  *        What the dismissal that rendered this section did to the runs of a task failure item.
- * @param HeldLibrariesPanel|null $heldPanel What the row of a held removal of libraries answers.
  * @param string $actionNote What another action that rendered this section did ('' = none).
  * @param bool $actionFailed Whether that action did nothing.
  *
@@ -76,7 +72,6 @@ $bootErrorTail = array_values(array_map(
 $bootErrorAt = Cast::toInt($bootErrorAt ?? 0);
 $dateFormatter = $dateFormatter ?? null;
 /** @var \App\Core\Utils\DateFormatter|null $dateFormatter */
-$heldPanel = ($heldPanel ?? null) instanceof HeldLibrariesPanel ? $heldPanel : null;
 $csrfToken = Cast::toString($csrfToken ?? '');
 $csrfHeaders = ViewEscape::jsonAttribute(['X-CSRF-Token' => $csrfToken]);
 /** @var array<string, int> $alertRunCounts */
@@ -188,9 +183,6 @@ if ($actionNote !== '') {
         <?php else: ?>
             <ul class="status-health-list">
                 <?php foreach ($issues as $issue): ?>
-                    <?php
-                    $held = $issue->key === BulkDeletionGuardHealthCheck::KEY ? $heldPanel : null;
-                    ?>
                     <li class="status-health-row <?= match ($issue->severity) { HealthSeverity::Reminder => 'status-health-row--reminder', HealthSeverity::NotChecked => 'status-health-row--not-checked', HealthSeverity::Warning => 'status-health-row--warning', HealthSeverity::Error => 'status-health-row--error' } ?><?= $issue->button?->running === true ? ' is-working' : '' ?>"
                         data-health-key="<?= ViewEscape::escape($issue->key) ?>">
                         <span class="status-health-icon" data-tooltip="<?= ViewEscape::escape($issue->severity->label()) ?>">
@@ -199,9 +191,6 @@ if ($actionNote !== '') {
                         <div class="status-health-text">
                             <strong class="status-health-title"><?= ViewEscape::name($issue->title) ?></strong>
                             <span class="status-health-message"><?= ViewEscape::escape($issue->message) ?></span>
-                            <?php if ($held !== null): ?>
-                                <span class="status-health-message"><?= ViewEscape::escape($held->removal !== null ? HeldLibrariesPanel::state($held->removal) : $held->problem) ?></span>
-                            <?php endif; ?>
                             <?php if ($issue->button !== null && $issue->button->workingNote !== ''): ?>
                                 <span class="status-health-message status-health-working" role="status"><?= ViewEscape::escape($issue->button->workingNote) ?></span>
                             <?php endif; ?>
@@ -209,7 +198,7 @@ if ($actionNote !== '') {
                                 <pre class="status-health-commands"><code><?= ViewEscape::escape(implode("\n", $issue->commands)) ?></code></pre>
                             <?php endif; ?>
                         </div>
-                        <?php if ($issue->hasAction() && $held === null): ?>
+                        <?php if ($issue->hasAction()): ?>
                             <?php
                             // An action on another site, such as a release's notes, opens in a new
                             // tab with the icon and the title that say so, because it leaves Tabularr.
@@ -228,16 +217,6 @@ if ($actionNote !== '') {
                                             class="<?= Icon::Forward->classes() ?>" aria-hidden="true"></i>
                                 </a>
                             <?php endif; ?>
-                        <?php endif; ?>
-                        <?php if ($held?->removal !== null): ?>
-                            <span class="status-health-action held-libraries-answers">
-                                <?php
-                                $heldRemoval = $held->removal;
-                                $heldUrl = HeldLibrariesAnswers::STATUS_URL;
-                                $heldTarget = '#health';
-                                include __DIR__ . '/../../held-libraries-answers.php';
-                                ?>
-                            </span>
                         <?php endif; ?>
                         <?php if ($issue->button !== null): ?>
                             <span class="status-health-action">

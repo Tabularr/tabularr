@@ -58,6 +58,30 @@ final class WindowsServiceLibraryGrantTest extends TestCase
         self::assertSame('', $this->call("(Get-TabularrLocalLibraryFolders '{$root}') -join '|'"));
     }
 
+    /**
+     * The libraries come from the copy Tabularr writes beside config.json, whatever config.json
+     * still holds, and the settings folders from config.json. While there is no copy yet, as after
+     * a version that kept the libraries in config.json, they come from config.json.
+     */
+    public function testTheLibraryFoldersComeFromTheCopyOnceThereIsOne(): void
+    {
+        $root = $this->listedRoot();
+        $movies = $root . DIRECTORY_SEPARATOR . 'Movies';
+        $shows = $root . DIRECTORY_SEPARATOR . 'Shows';
+        $trash = $root . DIRECTORY_SEPARATOR . 'Trash';
+        mkdir($movies);
+        mkdir($shows);
+        mkdir($trash);
+        $this->writeConfig($root, [['name' => 'Shows', 'paths' => [['path' => $shows]]]], ['trash_dir' => $trash]);
+        self::assertSame($shows . '|' . $trash, $this->call("(Get-TabularrLocalLibraryFolders '{$root}') -join '|'"));
+
+        file_put_contents($root . DIRECTORY_SEPARATOR . 'libraries-and-connections.json', json_encode([
+            'format' => 1, 'connections' => new \stdClass(), 'libraries' => [['name' => 'Movies', 'paths' => [['path' => $movies]]]],
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertSame($movies . '|' . $trash, $this->call("(Get-TabularrLocalLibraryFolders '{$root}') -join '|'"));
+    }
+
     /** A folder the service cannot change gets one inheritable Modify entry for it, and only once. */
     public function testAFolderThatRefusesTheAccountIsGrantedModifyOnce(): void
     {

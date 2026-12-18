@@ -1580,6 +1580,12 @@ final class CurrentSchema
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure_source', 'TEXT');
         // The program that wrote the statistics tags of each video's file. See V347StatisticsWriters.
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'statistics_writer', 'TEXT');
+        // Every setting of the libraries, their paths, and the connections, and their order. See
+        // V348LibrariesAndConnectionsKeepTheirSettings.
+        foreach (['libraries', 'library_paths', 'connections'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'settings_json', "TEXT NOT NULL DEFAULT '{}'");
+            $this->ddl->addColumnIfMissing($table, 'position', 'INTEGER NOT NULL DEFAULT 0');
+        }
     }
 
     /**

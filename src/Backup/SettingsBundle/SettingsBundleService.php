@@ -6,7 +6,6 @@ namespace App\Backup\SettingsBundle;
 
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
-use App\Config\Migration\LibraryMediaServersMigration;
 use App\Config\SettingsRegistry;
 use App\Config\SettingsStoreReader;
 use App\Core\Database\Migration\PresetShapes;
@@ -406,10 +405,8 @@ class SettingsBundleService
      *    one onto an installation that has not run that work skips the work permanently, on
      *    data that still needs it. This is the one entry here that can corrupt the
      *    receiving installation rather than clutter it.
-     *  - The config and database sync ledger, `config_sync.*`. `config_json_hash` and
-     *    `config_json_mtime` describe the source machine's config.json, and on the target
-     *    they are compared against a different file to decide whether a sync is due. See
-     *    {@see \App\Library\Services\LibraryConfigSyncService::syncFromConfigIfNeeded()}.
+     *  - The ledger of the library saves, `config_sync.*`, which describes the source
+     *    installation's library paths, so on the target it would skip work its own paths owe.
      *  - Run history, `system.history_pruner_last_run`, and the two dead pre-`ui_presets`
      *    table blobs `ui.column_presets` and `ui.filter_presets`, which no code reads and
      *    which carry a second, stale copy of every preset with the source installation's
@@ -545,7 +542,6 @@ class SettingsBundleService
         private readonly ResultHandler              $resultHandler,
         private readonly LoggerInterface            $logger,
         private readonly AutomaticScheduleInterval $automaticInterval,
-        private readonly LibraryMediaServersMigration $libraryMediaServersMigration,
         private readonly TriggerRepository          $triggerRepository,
         private readonly TaskRegistry               $taskRegistry,
         private readonly NotificationTargetBundleSection $notificationTargets,
@@ -902,19 +898,6 @@ class SettingsBundleService
             $group = self::GROUP_CONFIG;
             /** @var array<string, mixed> $configSection */
             $configSection = $payload[self::GROUP_CONFIG];
-            // An import restarts nothing, so the boot migration never sees a bundle from
-            // before `media_servers`. Its paths are migrated here, before the library save
-            // writes the key on every path. The bundle's connections are named too, because
-            // the import adds them before the libraries.
-            if (is_array($configSection['libraries'] ?? null)) {
-                $bundleConnections = is_array($configSection['connections'] ?? null) ? $configSection['connections'] : [];
-                $migrated = $this->libraryMediaServersMigration->migrateBundleLibraries($configSection['libraries'], $bundleConnections)
-                    ->log($this->resultHandler, __METHOD__);
-                if ($migrated->isFailure()) {
-                    return $migrated;
-                }
-                $configSection['libraries'] = $migrated->getValue();
-            }
             $config = $this->configBundleSection->import($configSection, $summary['skipped'], $summary['config'])
                 ->log($this->resultHandler, __METHOD__);
             if ($config->isFailure()) {

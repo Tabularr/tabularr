@@ -26,11 +26,8 @@ use App\Core\Process\ProcessSwitch;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DateFormatterFactory;
-use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
-use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Paths\TitlePathResolver;
-use App\Library\Services\LibraryConfigSyncService;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Realtime\Mercure\MercureSettings;
 use App\Tasks\Execution\TaskCatalogTable;
@@ -67,7 +64,6 @@ class WebRuntimeBootstrapper
     public function __construct(
         private readonly ResultHandler                 $resultHandler,
         private readonly Logger                        $logger,
-        private readonly LibraryConfigSyncService      $libraryConfigSyncService,
         private readonly CsrfService                   $csrfService,
         private readonly UiPresetRepository            $uiPresetRepository,
         private readonly ViewRenderer                  $viewRenderer,
@@ -104,7 +100,6 @@ class WebRuntimeBootstrapper
         private readonly TrackTemplateCopyUpgrade      $trackTemplateCopies,
         private readonly StarterRuleCopyUpgrade        $starterRuleCopies,
         private readonly DesktopOpener                 $desktopOpener,
-        private readonly MonotonicClock                $clock = new SystemMonotonicClock(),
         /** One "Tabularr started" row for each launch, which the container builds over the data root's runtime folder. */
         private readonly ?LaunchLatch                  $launches = null,
     ) {}
@@ -126,14 +121,6 @@ class WebRuntimeBootstrapper
         // The account chosen with Start New Database lands before the first sign-in check,
         // which runs after this boot in the same request.
         $this->recoveryAccount->install()->log($this->resultHandler, __METHOD__);
-
-        // A sync that runs writes config.json's libraries and connections into the database, which
-        // can take seconds on a large library, so its time is logged with the first page it delays.
-        $syncBegan = $this->clock->now();
-        $synced = $this->libraryConfigSyncService->syncFromConfigIfNeeded()->log($this->resultHandler, __METHOD__);
-        if (!$synced->isNoOp()) {
-            $this->logger->debug(sprintf('The sync of config.json took %d ms of this boot.', (int) round(($this->clock->now() - $syncBegan) * 1000)), LogCategory::forClass(self::class));
-        }
 
         // Seed the system presets. The seed is idempotent and safe against a worker-boot
         // race. See UiPresetRepository::seedSystemPresetsIfMissing().

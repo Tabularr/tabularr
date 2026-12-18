@@ -120,9 +120,6 @@ final class PageStaysInPlaceTest extends TestCase
         'web/assets/js/app/media-grid.js' => [
             ['window.location.assign(href)', 1, self::NAMED, 'A grid action that carries an address is a link.'],
         ],
-        'web/assets/js/app/held-libraries.js' => [
-            ['window.location.assign(HELD_LIBRARIES_URL)', 1, self::NAMED, 'The Open Status button of the toast about libraries on hold.'],
-        ],
         'web/assets/js/app/library-access.js' => [
             ['window.location.assign(LIBRARY_ACCESS_URL)', 1, self::NAMED, 'The Open Library Access button of the toast about a refusal opens the Library Access switch, as its name says.'],
         ],

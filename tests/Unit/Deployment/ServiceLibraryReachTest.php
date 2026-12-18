@@ -9,6 +9,7 @@ use App\Config\Model\LibraryPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Tests\Support\Process\RunsPowerShell;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -22,6 +23,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class ServiceLibraryReachTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use RunsPowerShell;
 
     private const string ISS = 'deploy/windows/installer/tabularr.iss';
     private const string RULE = 'deploy/windows/installer/service-reach.iss';
@@ -168,6 +170,33 @@ final class ServiceLibraryReachTest extends TestCase
             "if WizardSilent and ShapeIsService() and (ServiceReachList() <> '') then",
             $this->read(self::ISS),
         );
+    }
+
+    /**
+     * The lister reads the libraries from the copy Tabularr writes beside config.json, or from
+     * config.json while there is no copy yet, and a data root with neither lists nothing.
+     */
+    public function testTheListerReadsTheCopyOfTheLibraries(): void
+    {
+        $root = $this->createTemporaryDirectory('library-lister');
+        $report = $root . DIRECTORY_SEPARATOR . 'report.txt';
+        $list = function () use ($root, $report): array {
+            [$code, $errors] = $this->runPowerShellScript(self::LISTER, ['-DataDir', $root, '-Report', $report]);
+            self::assertSame(0, $code, $errors);
+
+            return array_values(array_filter(array_map('trim', file($report) ?: []), static fn(string $line): bool => $line !== '' && $line !== "\u{FEFF}"));
+        };
+        self::assertSame([], $list());
+
+        file_put_contents($root . DIRECTORY_SEPARATOR . 'config.json', json_encode([
+            'schema_version' => 4, 'global_config' => new \stdClass(), 'libraries' => [['id' => 'shows', 'name' => 'Shows', 'paths' => [['path' => 'X:/Shows']]]],
+        ], JSON_THROW_ON_ERROR));
+        self::assertSame(["\u{FEFF}Shows\tX:/Shows"], $list());
+
+        file_put_contents($root . DIRECTORY_SEPARATOR . 'libraries-and-connections.json', json_encode([
+            'format' => 1, 'connections' => new \stdClass(), 'libraries' => [['id' => 'movies', 'name' => 'Movies', 'paths' => [['path' => 'X:/Movies']]]],
+        ], JSON_THROW_ON_ERROR));
+        self::assertSame(["\u{FEFF}Movies\tX:/Movies"], $list());
     }
 
     /** setup.exe carries the lister, and the build keeps it in the staged installer folder. */

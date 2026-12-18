@@ -6,7 +6,11 @@ namespace App\Library\Libraries\Location;
 
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
+use App\Config\Loading\ConfigNormalizer;
 use App\Config\Writing\ConfigJsonStore;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
@@ -16,15 +20,12 @@ use App\Core\Files\AppFileBoundary;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
-use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\ResultHandler;
-use App\Library\Services\LibraryConfigSyncService;
-use App\Library\Services\LibraryWriteOrigin;
 
 /**
  * Moves every stored path from one media location to another in place, so a library that
@@ -32,10 +33,10 @@ use App\Library\Services\LibraryWriteOrigin;
  * its rows, ids and side tables and needs no rescan.
  *
  * {@see preview()} reads and refuses. {@see move()} repeats the preview, then rewrites the
- * database, the app settings and config.json in one transaction, so a failure anywhere leaves
- * both stores as they were. {@see MediaLocationMoveJournal} covers a process that dies
- * between the config.json write and the commit. docs/PATHS.md "Change Media Location" is the
- * design.
+ * database, which holds the libraries, the connections, and the app settings, and the folders
+ * and mounts in config.json in one transaction, so a failure anywhere leaves both as they
+ * were. {@see MediaLocationMoveJournal} covers a process that dies between the config.json
+ * write and the commit. docs/PATHS.md "Change Media Location" is the design.
  */
 class MediaLocationMover
 {
@@ -59,7 +60,8 @@ class MediaLocationMover
 
     private const int LISTED_CONFLICTS = 3;
 
-    private const string SYNC_DIRECTION = 'media_location_move';
+    /** The app setting that holds the ID of the last move whose transaction committed. */
+    public const string COMMITTED_KEY = 'media_location.committed_move';
 
     private readonly SqliteTransactionRunner $transactionRunner;
 
@@ -70,7 +72,9 @@ class MediaLocationMover
         private readonly AppSettingsRepository       $appSettingsRepository,
         private readonly ConfigJsonStore             $configJsonStore,
         private readonly Config                      $config,
-        private readonly LibraryConfigSyncService    $libraryConfigSyncService,
+        private readonly StoredLibrariesAndConnections $stored,
+        private readonly ConnectionRepository        $connectionRepository,
+        private readonly LibrariesAndConnectionsCopy $copy,
         private readonly VersionedCache              $versionedCache,
         private readonly ResultHandler               $resultHandler,
         private readonly LoggerInterface             $logger,
@@ -107,12 +111,6 @@ class MediaLocationMover
     public function preview(MediaLocationMove $move, int $sampleTotal = self::SAMPLE_TOTAL): Result
     {
         $refusals = [];
-        // A move marks config.json synced, so a removal in it that no start has met is held first.
-        $held = $this->libraryConfigSyncService->heldRefusal(LibraryWriteOrigin::ConfigFile);
-        if ($held !== null) {
-            $refusals[] = ReaderMessage::of($held);
-            $held->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
-        }
 
         $libraryPathsResult = $this->repository->libraryPaths()->log($this->resultHandler, __METHOD__);
         if ($libraryPathsResult->isFailure()) {
@@ -239,7 +237,7 @@ class MediaLocationMover
             $refusals[] = $boundary;
         }
 
-        $documentResult = $this->configJsonStore->read($this->config->getConfigJsonPath())->log($this->resultHandler, __METHOD__);
+        $documentResult = $this->settingsDocument();
         if ($documentResult->isFailure()) {
             return $documentResult;
         }
@@ -248,7 +246,7 @@ class MediaLocationMover
         $validResult = $this->configJsonStore->validate($configChanges->document)
             ->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
         if ($validResult->isFailure()) {
-            $refusals[] = sprintf('config.json would be refused after the move: %s', $validResult->getMessage());
+            $refusals[] = sprintf('The libraries and the connections would be refused after the move: %s', $validResult->getMessage());
         }
         $changes = $configChanges->changes;
         $tokensResult = $this->repository->movedTokenMappings($move)->log($this->resultHandler, __METHOD__);
@@ -273,8 +271,6 @@ class MediaLocationMover
      */
     public function move(MediaLocationMove $move, ?int $jobId = null): Result
     {
-        // The move stamps the config.json it writes, so an edit no sync has read is read first.
-        $this->libraryConfigSyncService->syncFromConfigIfNeeded()->log($this->resultHandler, __METHOD__);
         $previewResult = $this->preview($move);
         if ($previewResult->isFailure()) {
             return $previewResult;
@@ -292,13 +288,19 @@ class MediaLocationMover
         }
         $original = $originalResult->getValue();
 
-        $journalResult = $this->journal->begin($original)->log($this->resultHandler, __METHOD__);
+        $moveId = bin2hex(random_bytes(16));
+        $journalResult = $this->journal->begin($original, $moveId)->log($this->resultHandler, __METHOD__);
         if ($journalResult->isFailure()) {
             return $journalResult;
         }
 
         $configWritten = false;
-        $written = $this->transactionRunner->runSavepoint(function () use ($move, $jobId, $configPath, &$configWritten): Result {
+        $written = $this->transactionRunner->runSavepoint(function () use ($move, $jobId, $configPath, $moveId, &$configWritten): Result {
+            // The mappings are read against the library paths as they were, so they move first.
+            $mappingsResult = $this->moveConnectionMappings($move);
+            if ($mappingsResult->isFailure()) {
+                return $mappingsResult;
+            }
             $rowsResult = $this->repository->rewrite($move, $jobId)->log($this->resultHandler, __METHOD__);
             if ($rowsResult->isFailure()) {
                 return $rowsResult;
@@ -307,18 +309,18 @@ class MediaLocationMover
             if ($settingsResult->isFailure()) {
                 return $settingsResult;
             }
+            $committedResult = $this->appSettingsRepository->upsertRaw(self::COMMITTED_KEY, $moveId)->log($this->resultHandler, __METHOD__);
+            if ($committedResult->isFailure()) {
+                return $committedResult;
+            }
             $mutateResult = $this->configJsonStore->mutate(
                 $configPath,
-                static fn(array $document): array => MediaLocationConfigRewrite::apply($document, $move)->document,
+                static fn(array $document): array => self::withBlocksOf($document, MediaLocationConfigRewrite::apply($document, $move)->document),
             )->log($this->resultHandler, __METHOD__);
             if ($mutateResult->isFailure()) {
                 return $mutateResult;
             }
             $configWritten = true;
-            $stampResult = $this->libraryConfigSyncService->stampConfigSignature(self::SYNC_DIRECTION)->log($this->resultHandler, __METHOD__);
-            if ($stampResult->isFailure()) {
-                return $stampResult;
-            }
 
             return Result::successWithArray(
                 ['rows' => $rowsResult->getValue(), 'settings' => $settingsResult->getValue()],
@@ -337,6 +339,7 @@ class MediaLocationMover
         foreach ([CacheNamespace::LIBRARY_PATHS, CacheNamespace::LIBRARY_NAME_MAP, CacheNamespace::CONFIG_LIBRARIES, CacheNamespace::CONFIG_CONNECTIONS, CacheNamespace::DIRECTORY_WRITE_PROBES, CacheNamespace::STYLE_PRESETS] as $namespace) {
             $this->versionedCache->bump($namespace)->log($this->resultHandler, __METHOD__);
         }
+        $this->copy->write()->log($this->resultHandler, __METHOD__);
 
         $report = $written->getValue();
 
@@ -345,6 +348,117 @@ class MediaLocationMover
             sprintf('Moved the media location from %s to %s.', $move->oldPrefix, $move->newPrefix),
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Makes config.json agree with the database after a move that stopped before it finished,
+     * and answers whether a move is running now. A database that holds the move's ID
+     * committed it, and any other means the database still names the old location, so
+     * config.json goes back to what it was before the move.
+     *
+     * @return Result<bool>
+     */
+    public function settleInterrupted(): Result
+    {
+        return $this->journal->settleInterrupted(function (array $original, string $moveId): Result {
+            $committed = $this->appSettingsRepository->getByKey(self::COMMITTED_KEY)->log($this->resultHandler, __METHOD__);
+            if ($committed->isFailure()) {
+                return $committed;
+            }
+            if (($committed->getValue()['value'] ?? null) === $moveId) {
+                return Result::noOp('The interrupted media location move had committed.', LogLevel::Debug)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            $restored = $this->configJsonStore->mutate($this->config->getConfigJsonPath(), static fn(array $document): array => self::withBlocksOf($document, $original))
+                ->log($this->resultHandler, __METHOD__);
+            if ($restored->isFailure()) {
+                return $restored;
+            }
+            $this->logger->warning(
+                'A media location move stopped before its database changes were saved, so config.json was put back as it was before the move.',
+                LogCategory::forClass(self::class),
+            );
+
+            return Result::success('config.json restored after an interrupted media location move.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        });
+    }
+
+    /**
+     * config.json with the libraries and the connections the database holds in place of any it
+     * names, which is the document {@see MediaLocationConfigRewrite} moves.
+     *
+     * @return Result<array<string, mixed>>
+     */
+    private function settingsDocument(): Result
+    {
+        $documentResult = $this->configJsonStore->read($this->config->getConfigJsonPath())->log($this->resultHandler, __METHOD__);
+        if ($documentResult->isFailure()) {
+            return $documentResult;
+        }
+        $storedResult = $this->stored->document()->log($this->resultHandler, __METHOD__);
+        if ($storedResult->isFailure()) {
+            return $storedResult;
+        }
+
+        return Result::successWithArray(
+            array_merge($documentResult->getValue(), $storedResult->getValue()),
+            'Settings read for the move.',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Moves the path mappings of every connection the move changes, in the database.
+     *
+     * @return Result<int> how many connections changed
+     */
+    private function moveConnectionMappings(MediaLocationMove $move): Result
+    {
+        $documentResult = $this->settingsDocument();
+        if ($documentResult->isFailure()) {
+            return $documentResult;
+        }
+        $before = $documentResult->getValue();
+        $after = MediaLocationConfigRewrite::apply($before, $move)->document;
+        $changed = 0;
+        $previousConnections = is_array($before['connections'] ?? null) ? $before['connections'] : [];
+        foreach ((array) ($after['connections'] ?? []) as $key => $connection) {
+            $previous = $previousConnections[$key] ?? null;
+            $mappings = ConfigNormalizer::normalizePathMappings(is_array($connection) ? ($connection['path_mappings'] ?? []) : []);
+            if ($mappings === ConfigNormalizer::normalizePathMappings(is_array($previous) ? ($previous['path_mappings'] ?? []) : [])) {
+                continue;
+            }
+            $saved = $this->connectionRepository->replacePathMappings((string) $key, $mappings)->log($this->resultHandler, __METHOD__);
+            if ($saved->isFailure()) {
+                return $saved;
+            }
+            $changed++;
+        }
+
+        return Result::successWithInt($changed, 'Connection path mappings moved.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * `$edited` with the libraries and the connections `$document` names, and none it does not,
+     * because config.json holds them only until a start moves them into the database.
+     *
+     * @param array<string, mixed> $document
+     * @param array<string, mixed> $edited
+     * @return array<string, mixed>
+     */
+    private static function withBlocksOf(array $document, array $edited): array
+    {
+        foreach (['libraries', 'connections'] as $block) {
+            if (array_key_exists($block, $document)) {
+                $edited[$block] = $document[$block];
+            } else {
+                unset($edited[$block]);
+            }
+        }
+
+        return $edited;
     }
 
     /**
@@ -437,7 +551,7 @@ class MediaLocationMover
     /**
      * Writes config.json back as it was before a move whose database half then failed, so a
      * reported failure means nothing changed. False leaves the move's record for the next
-     * config sync to put it back.
+     * start to put it back.
      *
      * @param array<string, mixed> $original
      */
@@ -447,7 +561,7 @@ class MediaLocationMover
             ->log($this->resultHandler, __METHOD__);
         if ($restored->isFailure()) {
             $this->logger->error(sprintf(
-                'The media location move failed after config.json was written, and config.json could not be put back: %s. config.json names the new location and the database the old one until the next config sync puts it back.',
+                'The media location move failed after config.json was written, and config.json could not be put back: %s. config.json names the new location and the database the old one until the next start puts it back.',
                 $restored->getMessage(),
             ), LogCategory::forClass(self::class));
 

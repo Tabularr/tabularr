@@ -1,5 +1,5 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "global_config": {
     "log_dir": "",
     "db_dir": "",
@@ -63,7 +63,5 @@
   "path_mappings": {
     "client_filesystem": "windows",
     "client_mounts": {}
-  },
-  "connections": {},
-  "libraries": []
+  }
 }

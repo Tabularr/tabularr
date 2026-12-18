@@ -81,11 +81,6 @@ class WorkFolderService
 
             $folders[] = $folder;
         }
-        $held = $folders === [] ? null : $this->libraryConfigSyncService->heldRefusal(LibraryWriteOrigin::ConfigFile);
-        if ($held !== null) {
-            return $held;
-        }
-
         return Result::successWithArray(self::outermost($folders), '', LogLevel::Debug);
     }
 
@@ -236,25 +231,17 @@ class WorkFolderService
         if ($path === '') {
             return Result::invalidArgumentFailure('No work folder has the ID ' . $id . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
-        // Asked before the purge, which cannot be undone when the save after it is refused.
-        $held = $this->libraryConfigSyncService->heldRefusal(LibraryWriteOrigin::ConfigFile);
-
-        return $held ?? Result::successWithString($path, '', LogLevel::Debug);
+        return Result::successWithString($path, '', LogLevel::Debug);
     }
 
     /**
-     * Removes the work folder $id from config.json and the tables, once Purge Scanned Data has
+     * Removes the work folder $id from the tables, once Purge Scanned Data has
      * purged its rows. The files on disk stay.
      *
      * @return Result<null>
      */
     public function forget(string $id): Result
     {
-        $held = $this->libraryConfigSyncService->heldRefusal(LibraryWriteOrigin::ConfigFile);
-        if ($held !== null) {
-            return $held;
-        }
-
         return $this->libraryConfigSyncService->removeWorkFolder($id)->log($this->resultHandler, __METHOD__);
     }
 

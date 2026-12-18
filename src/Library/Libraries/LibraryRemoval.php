@@ -67,10 +67,6 @@ class LibraryRemoval
      */
     public function removeLibraryUnderLock(string $configKey): Result
     {
-        $held = $this->libraryConfigSyncService->heldRefusal();
-        if ($held !== null) {
-            return $held;
-        }
         $libraries = array_values(array_filter(
             $this->librariesToSave(),
             static fn(array $library): bool => self::configKeyOf($library) !== $configKey,
@@ -87,10 +83,6 @@ class LibraryRemoval
      */
     public function removePathUnderLock(string $libraryKey, string $path): Result
     {
-        $held = $this->libraryConfigSyncService->heldRefusal();
-        if ($held !== null) {
-            return $held;
-        }
         $libraries = $this->librariesToSave();
         $index = self::indexOf($libraries, $libraryKey);
         if ($index === null) {

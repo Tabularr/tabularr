@@ -349,11 +349,6 @@ final class ViewEchoScanner
         'RowMenu::pathsUrl' => \App\Web\Presenters\RowMenu::class,
         // The Posters view's footer escapes the counts and nouns it is given.
         'PostersSummary::html' => \App\Web\Presenters\PostersSummary::class,
-        // The message is escaped before its page is linked, which HeldLibrariesLinkTest pins.
-        'HeldLibrariesLink::html' => \App\Web\Presenters\HeldLibrariesLink::class,
-        // The held answers' sentence marks the two button names through OptionName::html() and
-        // escapes the words of each case, which HeldLibrariesSayWhichAnswerIsForWhatTest pins.
-        'HeldLibrariesPanel::choiceHtml' => \App\Web\Presenters\HeldLibrariesPanel::class,
         // A settings choice escapes its name, label, every value, choice name and effect, and
         // the rest is fixed radio, label and span markup.
         'SettingsChoice::html' => \App\Web\Presenters\SettingsChoice::class,

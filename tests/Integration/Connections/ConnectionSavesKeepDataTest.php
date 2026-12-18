@@ -7,28 +7,24 @@ namespace Tests\Integration\Connections;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionDataClear;
 use App\Connections\Registry\ConnectionDataClearReason;
-use App\Connections\Registry\ConnectionDataCount;
 use App\Connections\Registry\ConnectionRepository;
-use App\Connections\Registry\MissingConnection;
-use App\Connections\Registry\MissingConnections;
+use App\Connections\Registry\MissingConnectionSql;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
-use App\Core\Health\HealthIssue;
 use App\Core\Models\Result;
-use App\Core\Utils\ResultHandler;
+use App\Core\Utils\Cast;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\TitleTags\Sync\TagSyncScheduleStore;
-use App\Web\Services\MissingConnectionsHealthCheck;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\ClearsConnectionData;
-use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
-/** A connection config.json lost is not used and keeps its data until someone answers for it. */
-final class MissingConnectionsTest extends TestCase
+/**
+ * A save of the connections keeps the data of every connection it does not delete by name, and a
+ * key that another service takes keeps the data of the service that had it.
+ */
+final class ConnectionSavesKeepDataTest extends TestCase
 {
-    use AssertsNotChecked;
-
     use ClearsConnectionData;
     use CreatesMigratedJobDatabase;
 
@@ -63,65 +59,38 @@ final class MissingConnectionsTest extends TestCase
         $this->closeJobDatabase();
     }
 
-    public function testAConnectionGoneFromTheFileKeepsItsDataAndIsNotUsed(): void
+    /** A save that leaves a connection out leaves it as it is, because a connection leaves only by Delete Connection. */
+    public function testAConnectionLeftOutOfASaveStaysInUseWithItsData(): void
     {
         $this->sync([$this->connection(2), $this->connection(3), $this->connection(4)]);
 
         self::assertSame([], $this->owedClears($this->library, $this->logger), 'Nobody was asked.');
         self::assertCount(3, $this->rows('SELECT id FROM mediaserver_titles'));
         self::assertCount(2, $this->rows('SELECT id FROM media_title_people'));
-        self::assertSame(0, $this->repository()->getIdByConfigKey('plex_a')->getValue());
-        $missing = $this->listed();
-        self::assertSame([['plex_a', 'plex_a', 'Plex A', 'plex', 1234]], array_map(static fn(MissingConnection $found): array
-            => [$found->configKey, $found->originalKey(), $found->connection->name, $found->connection->type, $found->connection->port], $missing));
-        self::assertSame(['Titles' => 2, 'Credits' => 1], $this->counts($missing[0]));
-        self::assertSame('', $missing[0]->connection->apiKey, 'A page reads this list.');
+        self::assertSame(1, $this->repository()->getIdByConfigKey('plex_a')->getValue());
+        self::assertSame([], $this->missingKeys());
     }
 
-    /** A config.json with no connections at all takes none of their data, and one that holds nothing asks nothing. */
-    public function testAFileWithoutConnectionsKeepsTheDataOfEach(): void
+    /** A save of no connections at all deletes none of them. */
+    public function testASaveOfNoConnectionsKeepsEachOne(): void
     {
         $this->sync([]);
 
         self::assertSame([], $this->owedClears($this->library, $this->logger));
-        self::assertSame(['plex_a', 'plex_b'], $this->missingKeys());
-        self::assertCount(3, $this->rows('SELECT id FROM mediaserver_titles'));
-        self::assertSame([], $this->repository()->listConnections()->getValue());
-    }
-
-    public function testAddingItAgainKeepsItsDataAndWhatTheAppKnewOfIt(): void
-    {
-        $this->sync([$this->connection(2)]);
-        $this->sync([$this->connection(1), $this->connection(2)]);
-
         self::assertSame([], $this->missingKeys());
-        self::assertSame([], $this->owedClears($this->library, $this->logger));
-        self::assertSame(1, $this->repository()->getIdByConfigKey('plex_a')->getValue());
         self::assertCount(3, $this->rows('SELECT id FROM mediaserver_titles'));
-        self::assertSame(['{"plex.machine_identifier":"a"}'], $this->column('SELECT properties_json FROM connections WHERE id = 1'));
+        self::assertCount(4, $this->repository()->listConnections()->getValue());
     }
 
-    /** The same file synced again neither forgets the mark nor counts twice. */
-    public function testALaterSyncLeavesTheMark(): void
-    {
-        $this->sync([$this->connection(2)]);
-        $before = $this->column('SELECT properties_json FROM connections WHERE id = 1');
-        $this->write('DELETE FROM mediaserver_titles WHERE connection_id = 1');
-        $this->sync([$this->connection(2)]);
-
-        self::assertSame($before, $this->column('SELECT properties_json FROM connections WHERE id = 1'));
-        self::assertSame(['plex_a'], $this->missingKeys());
-    }
-
-    public function testAConnectionDeletedOnPurposeBesideAMissingOneIsTheOnlyOneCleared(): void
+    public function testAConnectionDeletedOnPurposeIsTheOnlyOneCleared(): void
     {
         $this->sync([$this->connection(3)], ['plex_b']);
 
         self::assertSame([[2, ConnectionDataClearReason::Deleted]], $this->owed());
-        self::assertSame(['plex_a'], $this->missingKeys());
+        self::assertSame(1, $this->repository()->getIdByConfigKey('plex_a')->getValue(), 'A connection the save left out stays.');
     }
 
-    /** A clear a real deletion owes goes on through a sync of a file without the connection. */
+    /** A clear a deletion owes goes on through a later save without the connection. */
     public function testAClearAlreadyOwedGoesOn(): void
     {
         $this->sync([$this->connection(2), $this->connection(3)], ['plex_a']);
@@ -129,54 +98,31 @@ final class MissingConnectionsTest extends TestCase
         $this->sync([$this->connection(2), $this->connection(3)]);
 
         self::assertSame([[1, ConnectionDataClearReason::Deleted]], $this->owed());
-        self::assertSame([], $this->missingKeys());
         self::assertTrue($this->runOwedClears($this->library, $this->logger)?->isSuccess());
         self::assertSame([2], $this->column('SELECT DISTINCT connection_id FROM mediaserver_titles'));
     }
 
-    /** Clear Data on a live connection that then goes missing is its answer already. */
-    public function testAConnectionWhoseClearIsOwedIsNotAskedAboutAgain(): void
-    {
-        self::assertTrue($this->clearRepository($this->library, $this->logger)->owe(1, ConnectionDataClearReason::Cleared)->isSuccess());
-        $this->sync([$this->connection(2)]);
-
-        self::assertSame([], $this->missingKeys());
-        self::assertSame([[1, ConnectionDataClearReason::Cleared]], $this->owed());
-    }
-
-    public function testClearDataAnswersForIt(): void
-    {
-        $this->sync([$this->connection(2)]);
-        self::assertTrue($this->clearRepository($this->library, $this->logger)->owe(1, ConnectionDataClearReason::Deleted)->isSuccess());
-        self::assertSame([], $this->missingKeys(), 'The answer is given once the clear is owed.');
-        self::assertTrue($this->runOwedClears($this->library, $this->logger)?->isSuccess());
-
-        self::assertSame([2], $this->column('SELECT DISTINCT connection_id FROM mediaserver_titles'));
-        self::assertSame(['{}'], $this->column('SELECT properties_json FROM connections WHERE id = 1'));
-        self::assertSame(['Ben'], $this->column('SELECT name FROM people'), 'Plex B holds the title of the cast that stays.');
-        self::assertSame([], $this->rows('PRAGMA foreign_key_check'));
-    }
-
-    /** Clearing one Plex leaves the cast of a title a missing Plex holds. */
+    /** Clearing one Plex leaves the cast of a title a Plex whose key another service took holds. */
     public function testClearingAnotherServerLeavesTheCastOfATitleTheMissingOneHolds(): void
     {
         $this->write("INSERT INTO people (name, created_at, updated_at) VALUES ('Gone From Plex', :now, :now)");
         $this->write("INSERT INTO media_title_people (media_title_id, person_id, role_kind, created_at, updated_at) SELECT 12, id, 'actor', :now, :now FROM people WHERE name = 'Gone From Plex'");
-        $this->sync([$this->connection(2)]);
+        $this->sync([new Connection('plex_a', 'Plex A', 'emby', true, 'fixture.invalid', 1234, false, '', 'key', ''), $this->connection(2)]);
+        self::assertSame(['plex_a@plex'], $this->missingKeys());
         self::assertTrue($this->clearRepository($this->library, $this->logger)->owe(2, ConnectionDataClearReason::Cleared)->isSuccess());
         self::assertTrue($this->runOwedClears($this->library, $this->logger)?->isSuccess());
 
         self::assertSame(['Ann', 'Ben', 'Gone From Plex'], $this->column('SELECT name FROM people ORDER BY name'));
     }
 
-    /** A missing manager still answered for the titles of its kind, so clearing another one keeps the answers. */
+    /** A manager whose key another service took still answered for the titles of its kind, so clearing another one keeps the answers. */
     public function testClearingAnotherManagerKeepsTheAnswersOfTheKind(): void
     {
         $this->write("INSERT INTO connections (id, config_key, name, type) VALUES (6, 'sonarr_b', 'Sonarr B', 'sonarr')");
         $this->write("INSERT INTO mediamanager_tags (connection_id, service, remote_tag_id, name) VALUES (3, 'sonarr', '1', 'kept')");
         $this->write('INSERT INTO mediamanager_title_absences (media_title_id, probed_at) VALUES (12, :now)');
-        $this->sync([new Connection('sonarr_b', 'Sonarr B', 'sonarr', true, 'fixture.invalid', 1234, false, '', 'key', '')]);
-        self::assertContains('sonarr', $this->missingKeys());
+        $this->sync([new Connection('sonarr', 'Sonarr', 'radarr', true, 'fixture.invalid', 1234, false, '', 'key', ''), new Connection('sonarr_b', 'Sonarr B', 'sonarr', true, 'fixture.invalid', 1234, false, '', 'key', '')]);
+        self::assertContains('sonarr@sonarr', $this->missingKeys());
         self::assertTrue($this->clearRepository($this->library, $this->logger)->owe(6, ConnectionDataClearReason::Cleared)->isSuccess());
         self::assertTrue($this->runOwedClears($this->library, $this->logger)?->isSuccess());
 
@@ -201,16 +147,14 @@ final class MissingConnectionsTest extends TestCase
         self::assertInstanceOf(MediaTitleOwedMergeRepository::class, $owed);
         self::assertTrue($owed->oweRecordedConnections()->isSuccess());
         self::assertSame([10, 11], $this->column('SELECT media_title_id FROM media_title_owed_merges ORDER BY media_title_id'), 'The missing Plex is out of use, so the titles it holds are merged without its rows.');
-        $missing = $this->listed();
-        self::assertSame(['plex_a@plex'], array_column($missing, 'configKey'));
-        self::assertSame('plex_a', $missing[0]->originalKey());
+        self::assertSame(['plex_a@plex'], $this->missingKeys());
         $jellyfin = $this->repository()->getIdByConfigKey('plex_a')->getValue();
         self::assertGreaterThan(4, $jellyfin, 'The new service has a row of its own.');
         self::assertSame(['plex_b'], $this->column('SELECT connection_config_key FROM runtime.connection_change_cursors'), 'The new service inherits no read position.');
 
         $this->sync([$this->connection(1), $this->connection(2)]);
         self::assertSame(1, $this->repository()->getIdByConfigKey('plex_a')->getValue());
-        self::assertSame([], $this->missingKeys(), 'The other service held nothing.');
+        self::assertSame(['plex_a@jellyfin'], $this->missingKeys(), 'The other service keeps its own row under the key it was given.');
         self::assertSame(['plex_a@jellyfin'], $this->column('SELECT config_key FROM connections WHERE id = ' . $jellyfin));
 
         $this->sync([$retyped, $this->connection(2)]);
@@ -225,7 +169,6 @@ final class MissingConnectionsTest extends TestCase
         $this->sync([new Connection('plex_a', 'Plex A', 'emby', true, 'fixture.invalid', 1234, false, '', 'key', ''), $this->connection(2)]);
 
         self::assertSame(['plex_a@plex'], $this->missingKeys());
-        self::assertSame(['Titles' => 2, 'Credits' => 1], $this->counts($this->listed()[0]));
         self::assertCount(3, $this->rows('SELECT id FROM mediaserver_titles'));
     }
 
@@ -238,90 +181,6 @@ final class MissingConnectionsTest extends TestCase
         self::assertSame([[1, ConnectionDataClearReason::Cleared]], $this->owed(), 'The row that stored the data is the one cleared.');
     }
 
-    /** A save that added a connection again and was taken back leaves it missing, not deleted. */
-    public function testASaveTakenBackLeavesItMissing(): void
-    {
-        $this->sync([$this->connection(2)]);
-        $this->sync([$this->connection(1), $this->connection(2)]);
-        $this->sync([$this->connection(2)], undoesDeletion: true);
-
-        self::assertSame(['plex_a'], $this->missingKeys());
-        self::assertSame([], $this->owedClears($this->library, $this->logger));
-    }
-
-    /** One deleted by name after it went missing is cleared as any deletion is. */
-    public function testDeletingAMissingConnectionClearsIt(): void
-    {
-        $this->sync([$this->connection(2)]);
-        $this->sync([$this->connection(2)], ['plex_a']);
-
-        self::assertSame([[1, ConnectionDataClearReason::Deleted]], $this->owed());
-        self::assertSame([], $this->missingKeys());
-    }
-
-    /** A retyped connection added again under a free key takes that key, and never one another row holds. */
-    public function testAMissingConnectionTakesAFreeKeyAlone(): void
-    {
-        $this->sync([new Connection('plex_a', 'Plex A', 'emby', true, 'fixture.invalid', 1234, false, '', 'key', ''), $this->connection(2)]);
-        $missing = $this->listed()[0];
-        self::assertFalse($this->missing()->takeKey($missing, 'plex_b')->getValue());
-        self::assertTrue($this->missing()->takeKey($missing, 'plex_c')->getValue());
-        $this->sync([new Connection('plex_c', 'Plex C', 'plex', true, 'fixture.invalid', 1234, false, '', 'key', ''), $this->connection(2)]);
-
-        self::assertSame(1, $this->repository()->getIdByConfigKey('plex_c')->getValue());
-        self::assertSame([1, 2], $this->column('SELECT DISTINCT connection_id FROM mediaserver_titles ORDER BY 1'));
-    }
-
-    /** A failed count leaves the mark, and the next sync counts. */
-    public function testAFailedCountKeepsTheMarkForTheNextSync(): void
-    {
-        self::assertTrue($this->repository()->syncFromConfig([$this->connection(2)])->isSuccess());
-        $this->db->exec('ALTER TABLE mediaserver_labels RENAME TO gone_labels');
-        self::assertTrue($this->missing()->settle([])->isFailure());
-        self::assertContains('plex_a', $this->missingKeys());
-        $this->db->exec('ALTER TABLE gone_labels RENAME TO mediaserver_labels');
-        self::assertTrue($this->missing()->settle([])->isSuccess());
-
-        self::assertSame(['Titles' => 2, 'Credits' => 1], $this->counts($this->listed()[0]));
-    }
-
-    public function testTheHealthIssueNamesEachConnectionAndWhatItHolds(): void
-    {
-        $check = new MissingConnectionsHealthCheck($this->missing(), new ResultHandler($this->logger));
-        self::assertSame([], $check->issues());
-        $this->sync([$this->connection(2)]);
-        $issue = $this->issue($check);
-        self::assertSame('A connection is missing from config.json', $issue->title);
-        self::assertSame(
-            'Tabularr does not use it and keeps its data: Plex A (Plex) with 2 titles.'
-            . ' Add it again to use that data, or choose Clear Data on the Connections page.',
-            $issue->message,
-        );
-        self::assertSame('/settings/connections', $issue->actionUrl);
-        self::assertFalse($issue->dismissable);
-
-        $this->sync([]);
-        $issue = $this->issue($check);
-        self::assertSame('2 connections are missing from config.json', $issue->title);
-        self::assertStringContainsString('Plex A (Plex) with 2 titles; Plex B (Plex) with 1 title', $issue->message);
-        self::assertStringContainsString('does not use them and keeps their data', $issue->message);
-
-        $this->write("UPDATE connections SET name = 'Plex' WHERE id = 2");
-        $this->write("UPDATE connections SET properties_json = json_set(properties_json, '$.\"config.missing\".counts', json('{\"Labels\":2,\"Nothing\":1}')) WHERE id = 2");
-        self::assertStringContainsString(': Plex with 2 labels; Plex A (Plex)', $this->issue($check)->message, 'It names what it holds besides titles, and a service it is named after once.');
-
-        $this->db->exec('ALTER TABLE connections RENAME TO gone_connections');
-        self::assertNotChecked($check->issues(), MissingConnectionsHealthCheck::KEY);
-    }
-
-    private function issue(MissingConnectionsHealthCheck $check): HealthIssue
-    {
-        $issues = $check->issues();
-        self::assertCount(1, $issues);
-
-        return $issues[0];
-    }
-
     /**
      * @param list<Connection> $connections
      * @param list<string> $deletedKeys
@@ -330,38 +189,13 @@ final class MissingConnectionsTest extends TestCase
     {
         $synced = $this->repository()->syncFromConfig($connections, $deletedKeys, $undoesDeletion);
         self::assertTrue($synced->isSuccess(), $synced->getMessage());
-        $settled = $this->missing()->settle($synced->getValue()['retyped_keys']);
-        self::assertTrue($settled->isSuccess(), $settled->getMessage());
         self::assertSame([], $this->rows('PRAGMA foreign_key_check'));
     }
 
-    private function missing(): MissingConnections
-    {
-        $missing = $this->clearContainer($this->library, $this->logger)->get(MissingConnections::class);
-        self::assertInstanceOf(MissingConnections::class, $missing);
-
-        return $missing;
-    }
-
-    /** @return list<MissingConnection> */
-    private function listed(): array
-    {
-        $listed = $this->missing()->list();
-        self::assertTrue($listed->isSuccess(), $listed->getMessage());
-
-        return $listed->getValue();
-    }
-
-    /** @return list<string> */
+    /** @return list<string> the keys of the rows another service's key took, which keep their data */
     private function missingKeys(): array
     {
-        return array_column($this->listed(), 'configKey');
-    }
-
-    /** @return array<string, int> */
-    private function counts(MissingConnection $missing): array
-    {
-        return array_column(array_map(static fn(ConnectionDataCount $count): array => ['kind' => $count->kind->name, 'count' => $count->count], $missing->counts), 'count', 'kind');
+        return array_map(Cast::toString(...), $this->column('SELECT config_key FROM connections c WHERE ' . MissingConnectionSql::isMissing('c') . ' ORDER BY config_key'));
     }
 
     /** @return list<array{int, ConnectionDataClearReason}> */

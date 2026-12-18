@@ -430,11 +430,6 @@ class LibraryController
             $this->logger->notice('upsertLibrary missing a name', LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'Enter a name for the library.'], 400);
         }
-        $held = $this->refusedWhileHeld();
-        if ($held !== null) {
-            return $held;
-        }
-
         $libraries = [];
         $libsResult = $this->libraryRepository->listLibrariesWithPaths();
         if ($libsResult->isSuccess()) {
@@ -508,11 +503,6 @@ class LibraryController
         if ($deleteId === '') {
             $this->logger->notice('deleteLibrary missing library ID', LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'Library ID is required.'], 400);
-        }
-        // Asked before the purge is queued, because a purge whose removal is refused cannot be undone.
-        $held = $this->refusedWhileHeld();
-        if ($held !== null) {
-            return $held;
         }
 
         if ($this->wantsPurge($request)) {
@@ -1479,19 +1469,6 @@ class LibraryController
         return $this->libraryRemoval->withConfigOnlyKeys($libraries);
     }
 
-    /** The answer to a change of the libraries while a removal is held, or null when it may go on. */
-    private function refusedWhileHeld(): ?Response
-    {
-        $held = $this->libraryConfigSyncService->heldRefusal();
-        if ($held === null) {
-            return null;
-        }
-        $held->asAnswer()->log($this->resultHandler, __METHOD__);
-        $this->logger->notice('A change of the libraries was refused while a removal of libraries is held', LogCategory::forClass(self::class));
-
-        return Response::json(['ok' => false, 'error' => ReaderMessage::of($held)], 409);
-    }
-
     /**
      * Whether this delete should destroy the scanned data too.
      *
@@ -1563,11 +1540,6 @@ class LibraryController
             $this->logger->notice('deletePath missing library key or path', LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'Library and path are required.'], 400);
         }
-        // Asked before the purge is queued, because a purge whose removal is refused cannot be undone.
-        $held = $this->refusedWhileHeld();
-        if ($held !== null) {
-            return $held;
-        }
 
         if ($this->wantsPurge($request)) {
             // The purge matches media_files rows on the stored path as written, not on the
@@ -1628,11 +1600,6 @@ class LibraryController
             $this->logger->notice('movePath named the library the path is in key=' . $libraryKey, LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'The path is already in that library. Choose another library.'], 400);
         }
-        $held = $this->refusedWhileHeld();
-        if ($held !== null) {
-            return $held;
-        }
-
         $libraries = [];
         $libsResult = $this->libraryRepository->listLibrariesWithPaths();
         if ($libsResult->isSuccess()) {
@@ -1687,7 +1654,6 @@ class LibraryController
         ], static fn(int $id): bool => $id > 0));
         $savedValue = $result->getValue();
         $affinityPaths = Cast::toStringList(is_array($savedValue) ? $savedValue['affinity_paths'] ?? [] : []);
-        $configHash = Cast::toString(is_array($savedValue) ? $savedValue['config_hash'] ?? '' : '');
         $this->logger->info(sprintf('Moved the library path "%s" from the library "%s" to the library "%s".', LogText::path($origPath), $libraryKey, $targetKey), LogCategory::forClass(self::class));
         $targetName = Cast::toString($libraries[$targetIndex]['name'] ?? '');
         $saved = sprintf('Moved the path "%s" to the library "%s"', $this->pathDisplay->display(Cast::toString($moved['path'] ?? $origPath)), $targetName !== '' ? $targetName : $targetKey);
@@ -1707,7 +1673,7 @@ class LibraryController
             Response::html($this->libraryListHtml($libraries)),
             $events !== [] ? $events : [QueuedReadEvent::NAME => ['message' => $saved . '.']],
             $this->logger,
-        )->afterSend(fn() => $this->libraryPathMoveFollowUp->afterMove($libraryIds, $affinityPaths, $configHash));
+        )->afterSend(fn() => $this->libraryPathMoveFollowUp->afterMove($libraryIds, $affinityPaths));
     }
 
     /**

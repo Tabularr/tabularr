@@ -241,14 +241,6 @@
     overflow-wrap: anywhere;
 }
 
-/* The two answers to a held removal of libraries, in Restore Complete and on Settings, Status. */
-.held-libraries-answers {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    align-items: center;
-}
-
 .report-notes {
     margin: 0;
     color: var(--text);

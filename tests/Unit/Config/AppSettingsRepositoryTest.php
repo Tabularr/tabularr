@@ -216,16 +216,16 @@ final class AppSettingsRepositoryTest extends TestCase
             ->with(CacheNamespace::APP_SETTINGS)
             ->willReturn(Result::successWithInt(1));
         $repo = $this->createRepository();
-        $this->seed($repo, 'config_sync.blocked_live_total', '5');
+        $this->seed($repo, 'one_store.kept_aside_live_total', '5');
         $this->db->exec("UPDATE app_settings SET deleted_at = CURRENT_TIMESTAMP");
-        self::assertSame([], $repo->getByKeys(['config_sync.blocked_live_total'])->getValue());
+        self::assertSame([], $repo->getByKeys(['one_store.kept_aside_live_total'])->getValue());
 
-        self::assertTrue($repo->upsertTogether(['config_sync.blocked_affected' => '7', 'config_sync.blocked_live_total' => '9', 'config_sync.blocked_at' => 'now'])->isSuccess());
+        self::assertTrue($repo->upsertTogether(['one_store.kept_aside_affected' => '7', 'one_store.kept_aside_live_total' => '9', 'one_store.kept_aside_at' => 'now'])->isSuccess());
 
-        $read = $repo->getByKeys(['config_sync.blocked_affected', 'config_sync.blocked_live_total', 'not-stored'])->getValue();
+        $read = $repo->getByKeys(['one_store.kept_aside_affected', 'one_store.kept_aside_live_total', 'not-stored'])->getValue();
         ksort($read);
-        self::assertSame(['config_sync.blocked_affected' => 7, 'config_sync.blocked_live_total' => 9], $read);
-        self::assertSame('now', $this->storedValueFor('config_sync.blocked_at'));
+        self::assertSame(['one_store.kept_aside_affected' => 7, 'one_store.kept_aside_live_total' => 9], $read);
+        self::assertSame('now', $this->storedValueFor('one_store.kept_aside_at'));
     }
 
     /** A value that is not text a JSON document can hold is refused rather than saved as nothing. */
@@ -285,19 +285,18 @@ final class AppSettingsRepositoryTest extends TestCase
     /**
      *  Of two callers arriving on an unclaimed key, exactly one wins.
      *
-     * This is the whole reason the method exists. Its caller.
-     * {@see \App\Library\Services\LibraryConfigSyncService::syncFromConfigIfNeeded()}. Used
-     * a read followed by an act, and every FrankenPHP worker boots in the same
-     * millisecond, so all of them read "not claimed" and all of them ran a 5.8s
-     * whole-table UPDATE at once. Only a single statement can settle that.
+     * This is the whole reason the method exists. A caller that read the key and then acted on it
+     * would let every FrankenPHP worker that boots in the same millisecond read "not claimed" and
+     * act at once, as the start that applies a restore's settings would, see
+     * {@see \App\Backup\RestoredSettings::applyIfWaiting()}. Only a single statement settles that.
      */
     public function testOnlyOneOfTwoSimultaneousClaimsWins(): void
     {
         $this->versionedCache->method('bump')->willReturn(Result::successWithInt(1));
         $repo = $this->createRepository();
 
-        $first = $repo->claimUntil('config_sync.claimed_until', 120);
-        $second = $repo->claimUntil('config_sync.claimed_until', 120);
+        $first = $repo->claimUntil('restore.waiting_settings_claim', 120);
+        $second = $repo->claimUntil('restore.waiting_settings_claim', 120);
 
         self::assertTrue($first->isSuccess());
         self::assertTrue($second->isSuccess());
@@ -376,11 +375,11 @@ final class AppSettingsRepositoryTest extends TestCase
         $this->versionedCache->method('bump')->willReturn(Result::successWithInt(1));
         $repo = $this->createRepository();
 
-        self::assertTrue($repo->claimUntil('config_sync.claimed_until', 120)->isSuccess());
+        self::assertTrue($repo->claimUntil('restore.waiting_settings_claim', 120)->isSuccess());
         $rows = $repo->listRaw()->getValue();
         self::assertIsArray($rows);
         self::assertIsArray($rows[0]);
-        self::assertSame('config_sync', $rows[0]['category']);
+        self::assertSame('backups', $rows[0]['category']);
     }
 
     /**

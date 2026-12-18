@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
-use App\Config\Config;
-use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
@@ -13,15 +11,13 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 
 /**
- * The single read API for the connections defined in config.json.
+ * The single read API for the connections, which the `connections` table holds.
  *
- * This owns everything that used to be a connection method on {@see Config}
- * (`getConnections`, `getConnection`, `getEnabledConnections`, `buildConnectionBaseUrl`,
- * `buildConnectionWebUrl`). Extracting it keeps Config focused and, crucially, fixes
- * cross-worker staleness: the normalized set is loaded
- * through {@see VersionedCache} keyed by {@see CacheNamespace::CONFIG_CONNECTIONS}, so a
- * `saveConnections()` in one FrankenPHP worker (which bumps that namespace) makes every other
- * worker reload on its next request instead of serving a boot-time snapshot forever.
+ * The normalized set is loaded through {@see VersionedCache} keyed by
+ * {@see CacheNamespace::CONFIG_CONNECTIONS}, so a save of the connections in one FrankenPHP worker,
+ * which bumps that namespace, makes every other worker read the table again on its next request
+ * instead of serving what it read at its start. {@see StoredLibrariesAndConnections} reads the
+ * rows in the shape {@see ConfigNormalizer} normalizes.
  *
  * Resolved as a shared (singleton) instance by the DI container; the cross-worker freshness
  * lives in the injected {@see VersionedCache} it delegates to, not in this object's own state.
@@ -29,8 +25,7 @@ use App\Core\Logging\LoggerInterface;
 class ConnectionRegistry
 {
     public function __construct(
-        private readonly Config               $config,
-        private readonly ConfigDocumentLoader $documentLoader,
+        private readonly StoredLibrariesAndConnections $stored,
         private readonly ConfigNormalizer     $normalizer,
         private readonly VersionedCache       $cache,
         private readonly LoggerInterface      $logger,
@@ -92,13 +87,13 @@ class ConnectionRegistry
     /** @return array<string, Connection> */
     private function load(): array
     {
-        $documentResult = $this->documentLoader->load($this->config->getConfigJsonPath());
-        if ($documentResult->isFailure()) {
-            $this->logger->error('Failed to load config document: ' . $documentResult->getMessage(), LogCategory::forClass(self::class));
+        $entries = $this->stored->connectionEntries();
+        if ($entries->isFailure()) {
+            $this->logger->error('Failed to read the connections: ' . $entries->getMessage(), LogCategory::forClass(self::class));
             return [];
         }
 
-        $connectionsResult = $this->normalizer->normalizeConnections((array) ($documentResult->getValue()['connections'] ?? []));
+        $connectionsResult = $this->normalizer->normalizeConnections($entries->getValue());
         if ($connectionsResult->isFailure()) {
             $this->logger->error('Failed to normalize connections: ' . $connectionsResult->getMessage(), LogCategory::forClass(self::class));
             return [];

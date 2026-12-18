@@ -284,14 +284,12 @@ final class DatabaseRecoveryTest extends TestCase
         $parked = SqliteFileSwap::pendingPath($this->databasePath);
         DatabaseFileFixtures::usable($parked);
         file_put_contents(SqliteFileSwap::pendingReportPath($this->databasePath), '{}');
-        file_put_contents(SqliteFileSwap::pendingServingPath($this->databasePath), '{}');
 
         $result = $this->recovery()->startNew();
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertFileDoesNotExist($parked);
         self::assertFileDoesNotExist(SqliteFileSwap::pendingReportPath($this->databasePath));
-        self::assertFileDoesNotExist(SqliteFileSwap::pendingServingPath($this->databasePath));
         self::assertCount(1, glob($parked . SqliteFileSwap::SET_ASIDE_INFIX . '*') ?: []);
         self::assertStringContainsString('A restore that was waiting for a restart was set aside at ' . $parked . SqliteFileSwap::SET_ASIDE_INFIX, $result->getValue());
     }

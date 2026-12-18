@@ -10,6 +10,11 @@ use App\Config\Config;
 use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Writing\ConfigJsonStore;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
+use App\Connections\Registry\ConnectionDataClearRepository;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\ConnectionTypeChangePurge;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\SchemaMigrator;
@@ -18,7 +23,6 @@ use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -31,7 +35,6 @@ use App\Library\Libraries\Location\MediaLocationMoveJournal;
 use App\Library\Libraries\Location\MediaLocationMover;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Libraries\Location\MediaLocationSettingChange;
-use App\Library\Services\LibraryConfigSyncService;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\MigrationStates;
@@ -78,12 +81,9 @@ final class MediaLocationMoverTest extends TestCase
 
     public function testMovesEveryStoreAndConfigJsonInPlace(): void
     {
-        $sync = $this->createMock(LibraryConfigSyncService::class);
-        $sync->method('syncFromConfigIfNeeded')->willReturn(Result::noOp('in step')->withCategory('test'));
-        $sync->expects(self::once())->method('stampConfigSignature')->willReturn(Result::success());
         $idsBefore = $this->column('SELECT id FROM media_files ORDER BY id');
 
-        $report = self::assertSucceeded($this->mover($sync)->move($this->move(self::OLD, $this->newRoot)));
+        $report = self::assertSucceeded($this->mover()->move($this->move(self::OLD, $this->newRoot)));
 
         $new = $this->newRoot;
         self::assertSame(3, $report['preview']->sampled);
@@ -116,10 +116,11 @@ final class MediaLocationMoverTest extends TestCase
             ['track_preset_builder.sample_file', $new . '/Music/Artist/01.mp3'],
         ], $this->rows("SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('path_nav_recent_paths', 'theme', 'track_preset_builder.sample_file') ORDER BY setting_key"));
 
+        self::assertSame(['[{"remote":"' . self::OLD . '","local":"' . $new . '"}]'], $this->column("SELECT json_extract(settings_json, '$.path_mappings') FROM connections WHERE config_key = 'sonarr_main'"));
         $config = Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
-        self::assertSame($new . '/Music', self::at($config, 'libraries', 0, 'paths', 0, 'path'));
-        self::assertSame([['remote' => self::OLD, 'local' => $new]], self::at($config, 'connections', 'sonarr_main', 'path_mappings'));
         self::assertSame(['X:' => '/srv/library/downloads'], self::at($config, 'path_mappings', 'client_mounts'));
+        self::assertArrayNotHasKey('libraries', $config, 'The database holds the libraries.');
+        self::assertNotSame('', $this->column("SELECT setting_value FROM app_settings WHERE setting_key = 'media_location.committed_move'")[0] ?? '', 'The move recorded its commit.');
     }
 
     /**
@@ -282,23 +283,6 @@ final class MediaLocationMoverTest extends TestCase
         self::assertSame([$new . ' already holds 1 file, 2 titles, and 1 library path in the index, such as ' . $new . '/Old, ' . $new . '/Music/A, ' . $new . '/Music/B, so the move would leave two rows for one file.'], $preview->refusals);
     }
 
-    /** The preview refuses a move whose config.json the run would fail to write. */
-    public function testPreviewRefusesAMoveThatLeavesConfigJsonInvalid(): void
-    {
-        $config = Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
-        self::assertIsArray($config['libraries']);
-        $config['libraries'][] = ['id' => 'staging', 'name' => 'Staging', 'paths' => [['path' => $this->newRoot, 'media_type' => 'movie', 'inotify_enabled' => false]]];
-        file_put_contents($this->configPath, (string) Json::encodeValue($config));
-
-        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $this->newRoot)));
-        $result = $this->mover()->move($this->move(self::OLD, $this->newRoot));
-
-        self::assertCount(1, $preview->refusals);
-        self::assertStringStartsWith('config.json would be refused after the move: ', $preview->refusals[0]);
-        self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertSame(self::OLD . '/Music/Artist/01.mp3', $this->column('SELECT file_path FROM media_files ORDER BY id')[0]);
-    }
-
     /** A queued job moves with the location, and a job that ran or a queued second move keeps it. */
     public function testQueuedJobsMoveAndASecondQueuedMoveKeepsItsLocation(): void
     {
@@ -342,7 +326,7 @@ final class MediaLocationMoverTest extends TestCase
     {
         $journalPath = $this->tempDir . '/media-location-move.json';
         $running = new MediaLocationMoveJournal($journalPath);
-        self::assertSucceeded($running->begin([]));
+        self::assertSucceeded($running->begin([], 'running'));
         try {
             $refused = $this->mover()->move($this->move(self::OLD, $this->newRoot));
         } finally {
@@ -380,22 +364,55 @@ final class MediaLocationMoverTest extends TestCase
         self::assertSame(self::OLD . '/Music/Artist/01.mp3', $this->column('SELECT file_path FROM media_files ORDER BY id')[0]);
     }
 
-    public function testAFailureAfterConfigJsonWasWrittenPutsBothStoresBack(): void
+    public function testAFailureBeforeTheCommitPutsBothStoresBack(): void
     {
         $before = Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
-        $sync = $this->createMock(LibraryConfigSyncService::class);
-        $sync->method('syncFromConfigIfNeeded')->willReturn(Result::noOp('in step')->withCategory('test'));
-        $sync->expects(self::once())->method('stampConfigSignature')->willReturn(Result::databaseFailure('stamp failed'));
+        // The database refuses the record of the commit, so the transaction is taken back.
+        $this->db->exec("CREATE TRIGGER refuse_commit_mark BEFORE INSERT ON app_settings WHEN NEW.setting_key = 'media_location.committed_move' BEGIN SELECT RAISE(ABORT, 'refused'); END");
 
-        $result = $this->mover($sync)->move($this->move(self::OLD, $this->newRoot));
+        $result = $this->mover()->move($this->move(self::OLD, $this->newRoot));
 
         self::assertTrue($result->isFailure());
         self::assertSame(self::OLD . '/Music/Artist/01.mp3', $this->column('SELECT file_path FROM media_files ORDER BY id')[0]);
         self::assertSame([self::OLD . '/Music/Artist'], $this->column('SELECT folder_path FROM runtime.mediamanager_artist_folders'));
-        $after = Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
-        self::assertSame($before['libraries'], $after['libraries']);
-        self::assertSame($before['path_mappings'], $after['path_mappings']);
+        self::assertSame(['1'], $this->column("SELECT json_extract(settings_json, '$.path_mappings') IS NULL FROM connections WHERE config_key = 'sonarr_main'"));
+        self::assertSame($before, Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath)));
         self::assertFileDoesNotExist($this->tempDir . '/media-location-move.json');
+    }
+
+    /** A move whose process stopped after config.json was written and before the commit has config.json put back at the next start. */
+    public function testTheNextStartPutsBackTheConfigJsonOfAMoveThatNeverCommitted(): void
+    {
+        $before = Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
+        $journal = new MediaLocationMoveJournal($this->tempDir . '/media-location-move.json');
+        self::assertTrue($journal->begin($before, 'never committed')->isSuccess());
+        $journal->end(keep: true);
+        $moved = $before;
+        $moved['path_mappings'] = ['client_mounts' => ['X:' => '/srv/library/downloads']] + (is_array($before['path_mappings'] ?? null) ? $before['path_mappings'] : []);
+        file_put_contents($this->configPath, Json::encodeValue($moved));
+
+        self::assertTrue($this->mover()->settleInterrupted()->isSuccess());
+
+        self::assertSame($before['path_mappings'], Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath))['path_mappings'] ?? null);
+    }
+
+    /** A move that committed before its process stopped keeps the config.json it wrote. */
+    public function testTheNextStartKeepsTheConfigJsonOfAMoveThatCommitted(): void
+    {
+        $before = Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
+        $journal = new MediaLocationMoveJournal($this->tempDir . '/media-location-move.json');
+        self::assertTrue($journal->begin($before, 'committed')->isSuccess());
+        $journal->end(keep: true);
+        $this->db->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('media_location.committed_move', 'committed')");
+        $moved = $before;
+        $moved['path_mappings'] = ['client_mounts' => ['X:' => '/srv/library/downloads']] + (is_array($before['path_mappings'] ?? null) ? $before['path_mappings'] : []);
+        file_put_contents($this->configPath, Json::encodeValue($moved));
+
+        self::assertTrue($this->mover()->settleInterrupted()->isSuccess());
+
+        $after = Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
+        self::assertIsArray($after['path_mappings'] ?? null);
+        self::assertSame(['X:' => '/srv/library/downloads'], $after['path_mappings']['client_mounts'] ?? null);
     }
 
     public function testWindowsHazardsCountLongPathsReservedNamesAndCasePairs(): void
@@ -473,10 +490,11 @@ final class MediaLocationMoverTest extends TestCase
         $this->db->exec("INSERT INTO runtime.directory_write_probes (path, kind, status, probed_at, probed_by) VALUES ('" . self::OLD . "/Music', 'library', 'writable', '2026-10-27 00:00:00', 'test'), ('/srv/elsewhere', 'library', 'writable', '2026-10-27 00:00:00', 'test')");
         $this->db->exec("INSERT INTO app_settings (setting_key, setting_value, created_at, updated_at) VALUES ('path_nav_recent_paths', '[{\"path\":\"" . self::OLD . "/Music/Artist\",\"at\":1}]', '2026-10-27', '2026-10-27'), ('track_preset_builder.sample_file', '" . self::OLD . "/Music/Artist/01.mp3', '2026-10-27', '2026-10-27'), ('theme', 'dark', '2026-10-27', '2026-10-27')");
 
+        $this->db->exec("INSERT INTO connections (id, config_key, name, type, enabled, address, port, api_key) VALUES (5, 'sonarr_main', 'Sonarr Main', 'sonarr', 1, 'sonarr.invalid', 8989, '')");
+        $this->db->exec("UPDATE library_paths SET media_manager_connection_id = 5, media_type = 'series' WHERE id = 1");
         file_put_contents($this->configPath, Json::encodeValue([
+            'schema_version' => 5,
             'global_config' => [],
-            'connections' => ['sonarr_main' => ['name' => 'Sonarr Main', 'type' => 'sonarr', 'enabled' => true, 'address' => 'sonarr.invalid', 'port' => 8989]],
-            'libraries' => [['id' => 'music', 'name' => 'Music', 'paths' => [['path' => self::OLD . '/Music', 'media_type' => 'series', 'connection_id' => 'sonarr_main', 'inotify_enabled' => false]]]],
             // The display mount's client side is the new root, so after the move it reads itself.
             'path_mappings' => ['client_mounts' => [$this->newRoot => self::OLD, 'X:' => '/srv/library/downloads'], 'client_filesystem' => 'windows'],
         ]));
@@ -545,16 +563,12 @@ final class MediaLocationMoverTest extends TestCase
         return new MediaLocationMoveRepository($this->main, $this->logger, new SqliteRunnerFactory());
     }
 
-    private function mover(?LibraryConfigSyncService $sync = null): MediaLocationMover
+    private function mover(): MediaLocationMover
     {
         $config = self::createStub(Config::class);
         $config->method('getConfigJsonPath')->willReturn($this->configPath);
         $handler = new ResultHandler($this->logger);
-        if ($sync === null) {
-            $sync = self::createStub(LibraryConfigSyncService::class);
-            $sync->method('syncFromConfigIfNeeded')->willReturn(Result::noOp('in step')->withCategory('test'));
-            $sync->method('stampConfigSignature')->willReturn(Result::success('stamped', LogLevel::Debug));
-        }
+        $stored = new StoredLibrariesAndConnections($this->main, new SqliteRunnerFactory(), $this->logger);
 
         return new MediaLocationMover(
             $this->repository(),
@@ -563,7 +577,9 @@ final class MediaLocationMoverTest extends TestCase
             new AppSettingsRepository($this->main, $this->logger, new SqliteRunnerFactory(), $this->cache, $handler),
             new ConfigJsonStore(new ConfigDocumentLoader(), new ConfigNormalizer(), $this->cache, $handler),
             $config,
-            $sync,
+            $stored,
+            new ConnectionRepository($this->main, new SqliteRunnerFactory(), $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(ConnectionDataClearRepository::class)),
+            new LibrariesAndConnectionsCopy($config, $stored, $this->logger),
             $this->cache,
             $handler,
             $this->logger,

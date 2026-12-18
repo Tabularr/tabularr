@@ -378,7 +378,7 @@ public sealed class TabularrDataFolder : IDisposable
 # files have names of Tabularr's alone.
 $TabularrDataKinds = @{
     root = @{
-        Files = 'config\.json(\.lock|\.\d+\.tmp)?|config\.restored-from-backup\.json|claim-code\.txt'
+        Files = 'config\.json(\.lock|\.\d+\.tmp)?|config\.restored-from-backup\.json|config\.before-one-store\.json|libraries-and-connections\.json(\.lock|\.\d+\.tmp)?|claim-code\.txt'
         Own = @{
             databases = 'database'; logs = 'log'; backups = 'backup'; 'library-lists' = 'lists'; exports = 'exports'
             'watch-history' = 'watched'

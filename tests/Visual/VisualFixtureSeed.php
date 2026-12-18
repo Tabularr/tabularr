@@ -183,9 +183,10 @@ final class VisualFixtureSeed
                 'client_filesystem' => 'windows',
                 'client_mounts'     => [VisualFixtureSeed::MEDIA_CLIENT_ROOT => $fixtureMediaRoot],
             ],
-            // Settings → Connections reads ConnectionRegistry, which reads config.json, and
-            // prepare-fixture.php writes these into the `connections` table through the same sync an
-            // install runs, so the pages that read the table, such as Title Tags, see them too. Addresses are
+            // prepare-fixture.php writes these into the copy of the libraries and the connections
+            // beside config.json, which the first start of the new database imports into the
+            // `connections` table, so Settings → Connections and the pages that read the table, such
+            // as Title Tags, see them. Addresses are
             // RFC5737 documentation IPs so that nothing here can resolve, let alone be contacted: the
             // page renders from configuration alone, and a fixture that could reach a real Sonarr would
             // be a fixture whose screenshot depends on whether that Sonarr is up.
@@ -216,28 +217,6 @@ final class VisualFixtureSeed
                     'address' => '192.0.2.12',
                     'port'    => 32400,
                     'api_key' => '0000000000000000000000000000feed',
-                ],
-            ],
-            // Declared here as well as seeded into the database below, and the two must describe the
-            // same library. config.json owns the library definitions; the pre-seeded
-            // config_sync.* signature is only meant to save the first request the work of a sync, not
-            // to hide a disagreement. When this list was empty, any sync that did run treated the
-            // seeded rows as removed and soft-deleted them. Matching `config_key` makes a sync an
-            // idempotent update of library 900 instead.
-            'libraries' => [
-                [
-                    'config_key'  => 'anime-shows',
-                    'name'        => 'Anime Shows',
-                    'description' => 'Deterministic browser-test library',
-                    'paths'       => [
-                        [
-                            'path'            => '/media/media/media/Series/ANIME',
-                            'media_type'      => 'series',
-                            'title_depth'     => 1,
-                            'inotify_enabled' => false,
-                            'media_servers'   => [],
-                        ],
-                    ],
                 ],
             ],
         ];
