@@ -64,6 +64,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Set Languages of Undetermined Audio Tracks hears which language a track speaks, with
+  the speech language model you install on Settings → Media Tools.** The model is sherpa-onnx with
+  Silero VAD and OpenAI's Whisper, about 200 MB, and Tabularr installs it on Windows, Linux, and
+  macOS only when you press its Install. The task then listens to the speech of each undetermined
+  track, never its opening music, and a language it hears confirms the track, the title's original
+  language or another, such as a dub's. A track where what it hears and the media manager, the
+  file name, or the track's title name different languages is left and listed with both. Without
+  the model the task works as before, and its run says once that installing it confirms more
+  tracks. The Docker image now carries bzip2, which unpacks the model's download.
+
 - **Tasks — Settings, Subtitles holds Strings to Keep and Strings to Remove for every subtitle
   clean.** A cue that holds a string you save there is kept, or removed, by every task that cleans
   subtitles and by the Clean step of Edit Subtitles, in every run, together with the strings the

@@ -47,9 +47,9 @@ final class DoviToolCatalogTest extends TestCase
             (new ToolDownloadCatalog($platform, $machine))->packagesOfferedOnThisHost(),
         );
 
-        self::assertSame(['ffmpeg', 'mediainfo', 'mkvtoolnix', 'dovi_tool'], $offered(HostPlatform::Windows, 'AMD64'));
-        self::assertSame(['dovi_tool'], $offered(HostPlatform::Linux, 'x86_64'));
-        self::assertSame(['dovi_tool'], $offered(HostPlatform::MacOs, 'x86_64'));
+        self::assertSame(['ffmpeg', 'mediainfo', 'mkvtoolnix', 'dovi_tool', 'speech_language_model'], $offered(HostPlatform::Windows, 'AMD64'));
+        self::assertSame(['dovi_tool', 'speech_language_model'], $offered(HostPlatform::Linux, 'x86_64'));
+        self::assertSame(['dovi_tool', 'speech_language_model'], $offered(HostPlatform::MacOs, 'x86_64'));
     }
 
     public function testAMachineWithNoBuildIsOfferedNothing(): void
