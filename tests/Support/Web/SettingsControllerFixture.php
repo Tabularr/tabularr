@@ -7,8 +7,13 @@ namespace Tests\Support\Web;
 use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Config\Loading\ConfigDocumentLoader;
+use App\Config\Loading\ConfigNormalizer;
 use App\Config\Loading\ConfigSettingsHydrator;
 use App\Config\Writing\ConfigJsonStore;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
@@ -20,6 +25,7 @@ use App\Core\Logging\Logger;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
 use App\Kernel\Bootstrap;
+use App\Library\Services\LibrariesAndConnectionsImport;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Services\WebRuntimeBootstrapper;
@@ -194,19 +200,76 @@ abstract class SettingsControllerFixture extends TestCase
     }
 
     /**
-     * Updates the fixture configuration and invalidates connection readers.
+     * Updates the fixture's settings, its libraries, and its connections, and has every reader
+     * read them again.
+     *
+     * The change sees config.json with the stored libraries and connections in its two blocks, as
+     * an older config.json held them, so a test spells a change of either the way it always did.
+     * What it returns for the two blocks goes to the database, which is their one store: the
+     * blocks are imported as an update imports them, and a connection the change dropped is
+     * deleted, as Delete Connection deletes it. config.json keeps the rest.
+     *
      * @param \Closure(array<string, mixed>): array<string, mixed> $change
      */
     protected function changeConfig(\Closure $change): void
     {
-        $result = $this->service(ConfigJsonStore::class)->mutate($this->root . '/config.json', $change)
-            ->log($this->service(ResultHandler::class), __METHOD__);
+        $handler = $this->service(ResultHandler::class);
+        $stored = $this->service(StoredLibrariesAndConnections::class)->document();
+        if ($stored->isFailure()) {
+            self::fail($stored->getMessage());
+        }
+        $before = $stored->getValue();
+        $blocks = $before;
+        $result = $this->service(ConfigJsonStore::class)->mutate($this->root . '/config.json', static function (array $document) use ($change, $before, &$blocks): array {
+            $changed = $change([...$document, 'connections' => $before['connections'], 'libraries' => $before['libraries']]);
+            $blocks = [
+                'connections' => is_array($changed['connections'] ?? null) ? $changed['connections'] : [],
+                'libraries'   => is_array($changed['libraries'] ?? null) ? $changed['libraries'] : [],
+            ];
+            unset($changed['connections'], $changed['libraries']);
+
+            return $changed;
+        })->log($handler, __METHOD__);
         if ($result->isFailure()) {
             self::fail($result->getMessage());
         }
-        $this->service(VersionedCache::class)->bump(CacheNamespace::CONFIG_CONNECTIONS)
-            ->log($this->service(ResultHandler::class), __METHOD__);
-        $this->service(ConfigSettingsHydrator::class)->hydrate($this->service(Config::class))
-            ->log($this->service(ResultHandler::class), __METHOD__);
+        if ($blocks !== $before) {
+            $this->storeBlocks($before, $blocks);
+        }
+        $this->service(VersionedCache::class)->bump(CacheNamespace::CONFIG_CONNECTIONS)->log($handler, __METHOD__);
+        $this->service(ConfigSettingsHydrator::class)->hydrate($this->service(Config::class))->log($handler, __METHOD__);
+    }
+
+    /**
+     * Makes the database hold these libraries and connections.
+     *
+     * @param array{connections: array<string, array<string, mixed>>, libraries: list<array<string, mixed>>} $before
+     * @param array{connections: array<array-key, mixed>, libraries: array<array-key, mixed>} $after
+     */
+    private function storeBlocks(array $before, array $after): void
+    {
+        $imported = $this->service(LibrariesAndConnectionsImport::class)->replace($after);
+        if ($imported->isFailure()) {
+            self::fail($imported->getMessage());
+        }
+        $normalized = $this->service(ConfigNormalizer::class)->normalizeConnections($after['connections']);
+        if ($normalized->isFailure()) {
+            self::fail($normalized->getMessage());
+        }
+        $gone = array_values(array_diff(array_map(strval(...), array_keys($before['connections'])), array_keys($normalized->getValue())));
+        if ($gone === []) {
+            return;
+        }
+        $kept = array_values(array_filter(
+            $this->service(ConnectionRegistry::class)->getConnections(),
+            static fn(Connection $connection): bool => !in_array($connection->id, $gone, true),
+        ));
+        $deleted = $this->service(ConnectionRepository::class)->syncFromConfig($kept, $gone);
+        if ($deleted->isFailure()) {
+            self::fail($deleted->getMessage());
+        }
+        foreach ([CacheNamespace::CONFIG_CONNECTIONS, CacheNamespace::CONFIG_LIBRARIES, CacheNamespace::LIBRARY_PATHS] as $namespace) {
+            $this->service(VersionedCache::class)->bump($namespace)->log($this->service(ResultHandler::class), __METHOD__);
+        }
     }
 }

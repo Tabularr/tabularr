@@ -12,6 +12,7 @@ use App\Library\Watch\WatchEventMapper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SQLite3;
+use Tests\Support\Library\ConfigJsonLibraries;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -567,6 +568,8 @@ final class ScanConvergencePropertyTest extends TestCase
             ['id' => 'movies', 'name' => 'Movies', 'paths' => [['path' => $this->movies, 'media_type' => 'movie', 'inotify_enabled' => false, 'media_servers' => []]]],
         ];
         file_put_contents($dataRoot . '/config.json', json_encode($config, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        // A new database imports its libraries and connections from the copy, not from config.json.
+        ConfigJsonLibraries::moveIntoTheCopy($dataRoot . '/config.json');
     }
 
     // The tree

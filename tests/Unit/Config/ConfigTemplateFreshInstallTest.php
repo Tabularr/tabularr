@@ -48,22 +48,14 @@ final class ConfigTemplateFreshInstallTest extends TestCase
         self::assertStringStartsNotWith("\xEF\xBB\xBF", $raw);
     }
 
-    public function testTheTemplatePrefillsNoConnections(): void
+    /**
+     * A fresh install starts with no library and no connection, and the template names neither,
+     * because the database is their one store and config.json keeps the machine's wiring alone.
+     */
+    public function testTheTemplateHoldsNoLibrariesOrConnections(): void
     {
-        self::assertArrayHasKey('connections', $this->document, 'The key must exist — an absent map and an empty one read the same, but the shape is documentation.');
-        self::assertIsArray($this->document['connections']);
-        self::assertSame(
-            [],
-            $this->document['connections'],
-            'A fresh install must start with no connections. Adding a placeholder here puts it on every new installation\'s Settings → Connections page.',
-        );
-    }
-
-    public function testTheTemplatePrefillsNoLibraries(): void
-    {
-        self::assertArrayHasKey('libraries', $this->document);
-        self::assertIsArray($this->document['libraries']);
-        self::assertSame([], $this->document['libraries'], 'A fresh install must start with no libraries — the user adds their own.');
+        self::assertArrayNotHasKey('connections', $this->document);
+        self::assertArrayNotHasKey('libraries', $this->document);
     }
 
     public function testTheTemplateShipsNoPlaceholderCredential(): void

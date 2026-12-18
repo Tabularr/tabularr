@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Connections\Registry;
 
 use App\Config\Config;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Connections\Registry\ConnectionHostLabels;
 use App\Core\Net\AddressRedactor;
 use PHPUnit\Framework\TestCase;
@@ -21,7 +22,7 @@ final class ConnectionHostLabelsTest extends TestCase
         $labels = ConnectionHostLabels::fromDocument((string) json_encode(['connections' => [
             'sonarr' => ['name' => 'Sonarr', 'type' => 'sonarr', 'address' => 'http://media.owner-family.net', 'port' => 8989],
             'plex'   => ['name' => 'Plex', 'type' => 'plex', 'address' => '192.168.1.4', 'web_url' => 'https://watch.owner-family.net'],
-        ]]), '/fixture/config.json');
+        ]]), '/fixture/libraries-and-connections.json');
 
         self::assertSame(
             'GET http://[Sonarr]:8989/api and https://[Plex]/web and http://192.168.1.4:32400/',
@@ -29,13 +30,13 @@ final class ConnectionHostLabelsTest extends TestCase
         );
     }
 
-    /** config.json may leave the port out, and the type's default port is what the client dials. */
+    /** A connection may leave the port out, and the type's default port is what the client dials. */
     public function testAMissingPortIsTheTypeDefault(): void
     {
         $labels = ConnectionHostLabels::fromDocument((string) json_encode(['connections' => [
             'radarr' => ['name' => 'Radarr', 'type' => 'radarr', 'address' => 'media.owner-family.net'],
             'sonarr' => ['name' => 'Sonarr', 'type' => 'sonarr', 'address' => 'media.owner-family.net'],
-        ]]), '/fixture/config.json');
+        ]]), '/fixture/libraries-and-connections.json');
 
         self::assertSame('[Radarr]:7878', $labels->labelFor('media.owner-family.net', 7878) . ':7878');
         self::assertSame('[Sonarr]', $labels->labelFor('media.owner-family.net', 8989));
@@ -43,21 +44,22 @@ final class ConnectionHostLabelsTest extends TestCase
 
     public function testAnUnreadableDocumentNamesNothing(): void
     {
-        self::assertSame('', ConnectionHostLabels::fromDocument('{not json', '/fixture/config.json')->pattern());
-        self::assertSame('', ConnectionHostLabels::fromDocument('{"connections":"none"}', '/fixture/config.json')->pattern());
+        self::assertSame('', ConnectionHostLabels::fromDocument('{not json', '/fixture/libraries-and-connections.json')->pattern());
+        self::assertSame('', ConnectionHostLabels::fromDocument('{"connections":"none"}', '/fixture/libraries-and-connections.json')->pattern());
     }
 
-    /** A renamed connection reaches the log lines once the file changes, without a restart. */
+    /** A renamed connection reaches the log lines once the copy beside config.json changes, without a restart. */
     public function testItRereadsTheFileWhenItChanges(): void
     {
-        $path = $this->createTemporaryDirectory('host-labels') . '/config.json';
+        $configPath = $this->createTemporaryDirectory('host-labels') . '/config.json';
+        $path = LibrariesAndConnectionsCopy::pathBeside($configPath);
         $write = static function (string $name) use ($path): void {
             file_put_contents($path, (string) json_encode(['connections' => [
                 'sonarr' => ['name' => $name, 'type' => 'sonarr', 'address' => 'media.owner-family.net', 'port' => 8989],
             ]]));
         };
         $config = self::createStub(Config::class);
-        $config->method('getConfigJsonPath')->willReturn($path);
+        $config->method('getConfigJsonPath')->willReturn($configPath);
         $source = new ConnectionHostLabels($config);
 
         $write('Sonarr');

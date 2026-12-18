@@ -124,7 +124,6 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
         $writes = $this->writesOf(fn(): Result => $this->service(LibraryConfigSyncService::class)->saveLibraries([]));
 
         self::assertConfirmListsTheWrites(RemovedLibraryData::cases(), $writes, [
-            'app_settings' => 'the settings store rewrites its own rows',
             'cache_versions' => 'a cache version',
             'libraries.updated_at' => 'a timestamp',
             'library_file_generations.generation' => 'a cache version',

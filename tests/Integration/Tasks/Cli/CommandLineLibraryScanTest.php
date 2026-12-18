@@ -9,6 +9,7 @@ use App\Core\Process\ProcessEnvironment;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ProcessUtils;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Library\ConfigJsonLibraries;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -20,7 +21,7 @@ final class CommandLineLibraryScanTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    public function testAScanOfEveryLibraryIndexesTheFilesConfigJsonNames(): void
+    public function testAScanOfEveryLibraryIndexesTheFilesOfItsLibraries(): void
     {
         $dataRoot = $this->createTemporaryDirectory('cli-scan-fresh-root');
         $mediaRoot = $this->createTemporaryDirectory('cli-scan-media');
@@ -148,6 +149,8 @@ final class CommandLineLibraryScanTest extends TestCase
         $config['global_config']['db_dir'] = $dataRoot . '/databases';
         $config['libraries'] = $libraries;
         file_put_contents($dataRoot . '/config.json', json_encode($config, JSON_THROW_ON_ERROR));
+        // A new database imports its libraries and connections from the copy, not from config.json.
+        ConfigJsonLibraries::moveIntoTheCopy($dataRoot . '/config.json');
     }
 
     /** @return array{int, string} */

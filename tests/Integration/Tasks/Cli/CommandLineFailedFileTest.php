@@ -7,6 +7,7 @@ namespace Tests\Integration\Tasks\Cli;
 use App\Core\Database\SqliteConnection;
 use App\Core\Process\ProcessEnvironment;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Library\ConfigJsonLibraries;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -46,6 +47,8 @@ final class CommandLineFailedFileTest extends TestCase
             'paths' => [['path' => $this->media, 'media_type' => 'movie', 'inotify_enabled' => false, 'media_servers' => []]],
         ]];
         file_put_contents($this->dataRoot . '/config.json', json_encode($config, JSON_THROW_ON_ERROR));
+        // A new database imports its libraries and connections from the copy, not from config.json.
+        ConfigJsonLibraries::moveIntoTheCopy($this->dataRoot . '/config.json');
     }
 
     protected function tearDown(): void
