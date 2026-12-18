@@ -924,6 +924,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — Turning Monitoring on or off in Setup and importing settings keep a library another
+  page adds at the same moment.** Each saves every library, and a library added on the Settings →
+  Libraries page in another tab while it ran could be left out of that save and deleted. Both now
+  wait for an edit of the libraries on another page to finish, as two edits on the Libraries page
+  already did.
 - **Tasks — An NFO file that goes to the trash with its video says so on its row.** In Move to
   Trash, an NFO file of the run that waits for its video reads "Moved to the trash with" and the
   video's file name, and a dry run reads "Would move to the trash with" it, as Delete Title's rows
