@@ -12,6 +12,8 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\RecentChanges\RecentChangesOutcome;
 use App\Library\RecentChanges\RecentChangesSync;
+use App\Scheduling\ScheduleRepository;
+use App\Scheduling\ScheduleSeeder;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
@@ -41,6 +43,7 @@ final class RecentChangesSyncSystemTask implements ExecutableTask
         private readonly TaskRunOptions $taskRunOptions,
         private readonly TaskOptionApplier $optionApplier,
         private readonly ResultHandler $resultHandler,
+        private readonly ScheduleRepository $schedules,
     ) {}
 
     /** @return Result<null> */
@@ -73,6 +76,7 @@ final class RecentChangesSyncSystemTask implements ExecutableTask
             },
             $only,
         );
+        $outcome->scheduleOff = $this->scheduleIsOff();
         $closing = new SystemTaskOutcome($outcome->sentence(), $outcome->didWork() || $outcome->hasErrors(), $outcome->hasErrors(), count: self::countOf($outcome));
         $message = $closing->terminalMessage();
         if ($outcome->stopped) {
@@ -84,6 +88,17 @@ final class RecentChangesSyncSystemTask implements ExecutableTask
             $message,
             $outcome->didWork() ? LogLevel::Verbose : LogLevel::Debug,
         );
+    }
+
+    /**
+     * Whether the schedule of the task is off, so that no run comes after this one. A schedule that cannot
+     * be read counts as on, which the line said before it read the schedule.
+     */
+    private function scheduleIsOff(): bool
+    {
+        $found = $this->schedules->getBySystemKey(ScheduleSeeder::RECENT_CHANGES)->log($this->resultHandler, __METHOD__);
+
+        return $found->isSuccess() && !$found->getValue()->enabled;
     }
 
     /**

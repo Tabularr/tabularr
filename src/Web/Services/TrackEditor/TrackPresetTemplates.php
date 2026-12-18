@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\TrackEdit\Recipe\TrackRecipeCodec;
@@ -33,6 +34,8 @@ final class TrackPresetTemplates
         private readonly TaskRegistry             $taskRegistry,
         private readonly TrackRecipeV2Parser      $recipeParser,
         private readonly LanguageCatalog          $languageCatalog,
+        private readonly TrackTemplateCopyFollow  $copies,
+        private readonly ResultHandler            $resultHandler,
     ) {}
 
     /**
@@ -46,7 +49,7 @@ final class TrackPresetTemplates
         if ($listed->isFailure()) {
             return $listed;
         }
-        $code = strtolower(trim($language));
+        $code = $this->languageOf($language);
         $entry = array_find($this->languageCatalog->baseLanguages(), static fn($candidate): bool => $candidate->value === $code);
         $templates = [];
         foreach ($listed->getValue() as $template) {
@@ -90,7 +93,8 @@ final class TrackPresetTemplates
 
     /**
      * Saves a template as an Edit Tracks preset of the reader's own, with its description, under
-     * the next free name.
+     * the next free name, and with a record of the template, so the preset follows it while nobody
+     * changes the preset.
      *
      * @return Result<array{preset_id: int, preset_name: string, description: string, removes_tracks: bool}>
      */
@@ -114,6 +118,8 @@ final class TrackPresetTemplates
         if ($created->isFailure()) {
             return $created;
         }
+        // A preset whose record could not be written is the person's own, which the log says.
+        $this->copies->noteCopy($id, $this->languageOf($language), $created->getValue())->log($this->resultHandler, __METHOD__);
 
         /** @var Result<array{preset_id: int, preset_name: string, description: string, removes_tracks: bool}> $result */
         $result = Result::successWithArray([
@@ -124,5 +130,13 @@ final class TrackPresetTemplates
         ], 'Track template imported.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
 
         return $result;
+    }
+
+    /** The language a template is written for: the one asked for when the catalog knows it, and English otherwise. */
+    private function languageOf(string $language): string
+    {
+        $code = strtolower(trim($language));
+
+        return array_any($this->languageCatalog->baseLanguages(), static fn($candidate): bool => $candidate->value === $code) ? $code : TrackTemplateLanguage::CODE;
     }
 }

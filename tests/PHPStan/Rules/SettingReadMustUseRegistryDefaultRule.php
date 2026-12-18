@@ -63,10 +63,6 @@ final class SettingReadMustUseRegistryDefaultRule implements Rule
         'App\\Web\\Services\\WebRuntimeBootstrapper',
         // The first boot of a new install reads the starter presets marker before its compare-and-set.
         'App\\Web\\Services\\StarterPresetSeeder',
-        // The first boot after a template change reads how far the copies were upgraded before its compare-and-set.
-        'App\\Web\\Services\\TrackEditor\\TrackTemplateCopyUpgrade',
-        // The first boot after a starter rule change reads how far its copies were upgraded the same way.
-        'App\\Web\\Services\\StarterRuleCopyUpgrade',
     ];
 
     /**

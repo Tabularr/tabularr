@@ -6,6 +6,7 @@ namespace App\Web\Services;
 
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UnicodeLower;
 use App\Library\TitleTags\Models\TitleTag;
 use App\Library\TitleTags\Models\TitleTagRule;
@@ -19,7 +20,8 @@ use App\Web\Repositories\StarterRuleRepository;
 /**
  * Adds a starter Auto Tagging rule. The rule arrives off, so nothing is tagged until a person
  * looks at its preview and turns it on. Its tag is the one here with the starter's name, brought
- * back when it is archived, or a new one with the starter's color and icon.
+ * back when it is archived, or a new one with the starter's color and icon. It keeps a record of
+ * the starter, so it follows the starter while nobody changes it.
  *
  * @phpstan-import-type StarterRule from StarterRuleRepository
  */
@@ -32,6 +34,8 @@ final readonly class StarterRuleInstaller
         private TitleTagRuleService $rules,
         private TitleTagRuleRepository $ruleRepository,
         private TitleTagRuleConditionValidator $validator,
+        private StarterRuleCopyFollow $copies,
+        private ResultHandler $resultHandler,
     ) {}
 
     /**
@@ -53,7 +57,7 @@ final readonly class StarterRuleInstaller
             return $name;
         }
 
-        return $this->rules->save(
+        $saved = $this->rules->save(
             null,
             $name->getValue(),
             false,
@@ -65,6 +69,21 @@ final readonly class StarterRuleInstaller
             fn(): Result => $this->tagFor($starter['tag']),
             $starter['description'],
         );
+        if ($saved->isSuccess()) {
+            $this->noteCopy($id, $saved->getValue()->id);
+        }
+
+        return $saved;
+    }
+
+    /**
+     * Gives a rule saved just now from a starter, by Add or by Start From in the rule dialog, a record of
+     * the starter when the save left it as the starter is. A rule whose record could not be written is the
+     * person's own, which the log says.
+     */
+    public function noteCopy(string $id, int $ruleId): void
+    {
+        $this->copies->noteCopy($id, $ruleId)->log($this->resultHandler, __METHOD__);
     }
 
     /**

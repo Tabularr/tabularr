@@ -1602,6 +1602,11 @@ final class CurrentSchema
         }
         $this->db->exec(self::DERIVATION_INDEX);
         $this->db->exec(self::WAITS_FOR_READ_INDEX);
+        // The record of the track template or the starter rule a saved copy follows. See
+        // V352TrackAndStarterCopiesFollowTheirTemplate.
+        foreach (['task_presets', 'tag_definitions'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'template_json', "TEXT NOT NULL DEFAULT ''");
+        }
     }
 
     /**
