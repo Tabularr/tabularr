@@ -824,4 +824,15 @@ final class TaskRunSummaryTest extends TestCase
         $summary = new TaskRunSummary(total: 10, evaluated: 7, failed: 0, skipped: 3, changed: 2, readOnly: 1, protectedBy: ['Keep it' => 2]);
         self::assertSame('Completed: 7 checked, 2 changed, 3 skipped (1 read only, 2 protected by "Keep it") of 10.', $summary->terminalMessage());
     }
+
+    /** A run's progress push carries no counts before the run knows its files, and never a negative one. */
+    public function testProgressCountsWaitForTheRunsFiles(): void
+    {
+        self::assertNull(new TaskRunSummary(total: 0, evaluated: 0, failed: 0, skipped: 0, changed: 0)->progressCounts(), 'no-files-yet');
+        self::assertSame(
+            ['done' => 0, 'whole' => 5, 'evaluated' => 0, 'failed' => 0, 'skipped' => 0, 'changed' => 0, 'matched' => 0, 'would_change' => 0],
+            new TaskRunSummary(total: 5, evaluated: -1, failed: -2, skipped: -3, changed: -4, matched: -5, wouldChange: -6)->progressCounts(),
+            'never-negative',
+        );
+    }
 }

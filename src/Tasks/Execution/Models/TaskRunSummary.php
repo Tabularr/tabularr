@@ -399,6 +399,32 @@ final readonly class TaskRunSummary implements TaskOutcome
         return $this->closingLead . ' ' . $sentence;
     }
 
+    /**
+     * The counts a running run's progress push carries, as
+     * {@see \App\Realtime\Mercure\Events\TaskProgressEvent::RESULT_COUNTS} describes them, or
+     * null before the run knows how many files it has, so every path that pushes a run's
+     * progress, a web run's and a command-line run's alike, sends the same counts.
+     *
+     * @return array{done: int, whole: int, evaluated: int, failed: int, skipped: int, changed: int, matched: int, would_change: int}|null
+     */
+    public function progressCounts(): ?array
+    {
+        if ($this->total <= 0) {
+            return null;
+        }
+
+        return [
+            'done'         => max(0, $this->evaluated) + max(0, $this->failed),
+            'whole'        => $this->total,
+            'evaluated'    => max(0, $this->evaluated),
+            'failed'       => max(0, $this->failed),
+            'skipped'      => max(0, $this->skipped),
+            'changed'      => max(0, $this->changed),
+            'matched'      => max(0, $this->matched),
+            'would_change' => max(0, $this->wouldChange),
+        ];
+    }
+
     /** {@see terminalMessage()} without the sentence that names the connections the run could not read. */
     public function countsMessage(): string
     {

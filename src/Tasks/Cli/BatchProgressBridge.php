@@ -458,6 +458,12 @@ final class BatchProgressBridge implements BatchProgressListener
         if ($inFlight !== null) {
             $extra['current_media_file_id'] = $inFlight;
         }
+        // The counts ride the push as they do on a web run's, so a running card's results and the
+        // task monitor's count move with a run started on the command line too.
+        $counts = $this->resultCounts?->progressCounts();
+        if ($counts !== null) {
+            $extra[TaskProgressEvent::RESULT_COUNTS] = $counts;
+        }
         $event = TaskProgressEvent::make(
             $this->taskJobId,
             'running',

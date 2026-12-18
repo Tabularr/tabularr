@@ -9,9 +9,11 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureEvent;
+use App\Realtime\Mercure\Events\TaskProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Progress\DiscoveredFilesRecorder;
 use App\Tasks\Cli\BatchProgressBridge;
+use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -179,6 +181,25 @@ final class BatchProgressBridgeCallbacksTest extends TestCase
                 [43, $this->payload(5, 'Found 1 file; 1 eligible for this task.', null, ['discovered_delta' => 1, 'discovered_total' => 1, 'scope_file_count' => 1, 'eligible_file_count' => 1], 43)],
             ],
         ], ['counts' => $this->observed['counts'], 'seeded' => $this->observed['seeded'], 'discovered' => $this->observed['discovered'], 'events' => $this->observed['events']], 'discovery-rows');
+    }
+
+    /**
+     * The counts the run has so far ride its progress push, as they do on a web run's, so a
+     * running card and the task monitor move with a run started on the command line.
+     */
+    public function testTheProgressPushCarriesTheRunCounts(): void
+    {
+        $this->bridge->register(42, 'test-task', ['/m']);
+        $this->bridge->onResultCounts(new TaskRunSummary(10, 3, 1, 2, 1, matched: 4, wouldChange: 5));
+        $this->bridge->onFileProgress('/m/a.mkv', 4, 10);
+        $published = $this->observed['events'][0] ?? null;
+        self::assertIsArray($published, 'pushed');
+        self::assertIsArray($published[1], 'payload');
+        self::assertSame(
+            ['done' => 4, 'whole' => 10, 'evaluated' => 3, 'failed' => 1, 'skipped' => 2, 'changed' => 1, 'matched' => 4, 'would_change' => 5],
+            $published[1][TaskProgressEvent::RESULT_COUNTS] ?? null,
+            'cli-result-counts',
+        );
     }
 
     /** An expired interval emits again and registration starts a fresh interval. */
