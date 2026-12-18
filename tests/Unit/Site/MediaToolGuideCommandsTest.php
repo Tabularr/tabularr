@@ -46,10 +46,12 @@ final class MediaToolGuideCommandsTest extends TestCase
             array_values(array_filter(explode("\n", $console[1]), static fn(string $line): bool => str_starts_with($line, '$ '))),
         );
 
+        // A Mac watches folders with fswatch and has bzip2 as part of macOS, so its page names
+        // neither inotify-tools nor bzip2, and Linux watches with inotify-tools.
         $packages = array_values(array_filter(
             HostPackage::cases(),
             static fn(HostPackage $package): bool => $distribution === HostDistribution::Homebrew
-                ? $package !== HostPackage::InotifyTools
+                ? $package !== HostPackage::InotifyTools && $package !== HostPackage::Bzip2
                 : $package !== HostPackage::Fswatch,
         ));
         $report = (new HostPackageManager($distribution, $block))->instruction($packages)->commands;

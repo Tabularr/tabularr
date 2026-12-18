@@ -136,7 +136,7 @@ final class OcrModelInstaller
                 $model->language,
             ))->withCause(Result::unexpectedValueFailure(sprintf(
                 'The SHA-256 of %s is %s, and the pinned one is %s.',
-                $model->fileName(),
+                LogText::name($model->fileName()),
                 is_string($actual) ? strtolower($actual) : 'unreadable',
                 $model->sha256,
             )))->withCategory(LogCategory::forClass(self::class));
