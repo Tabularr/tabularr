@@ -83,6 +83,10 @@ A video left with a reason keeps every title as it was.
 
 A track tagged `und` has no language name, so its title starts with the next token, such as "5.1 AAC". Set its language first with [Set Languages of Undetermined Subtitle Tracks](/manual/subtitle-tasks/set-languages-of-undetermined-subtitle-tracks) or in *Edit Tracks*.
 
+### A media server reads the titles at its next scan
+
+Turn on *Ask Connections to Rescan* for the run, so Plex, Jellyfin, and Emby read the new track titles without waiting for their own scan.
+
 ## Examples
 
 ### A Blu-ray remux

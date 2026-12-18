@@ -833,6 +833,31 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Find Duplicate Movie Files and Find Duplicate Episode Files leave out a release's
+  sample.** A short sample video in a title folder, which Remove Release Leftover Files counts as a
+  sample by the same rule, is no longer listed as a second copy of the film or episode, and its row
+  says that the file is a release's sample.
+- **Tasks — Name Tracks from MediaInfo keeps Forced on a track whose old title alone marked it
+  forced.** The new title keeps the word, so a player still shows the track as forced.
+- **Tasks — The task monitor names a track's format as the media table does.** A report shows
+  TrueHD and MP3 where it showed MediaInfo's own names, such as MLP FBA.
+- **Tasks — A run from the Tasks page or a schedule replaces the waiting output of a file another
+  program changed.** Staged Files then holds one row for the file, the new output, as a rerun from
+  Staged Files already did, and the older output goes to the trash.
+- **Tasks — The results bar of a run adds up to the whole run.** The part for files left as they
+  were no longer leaves a gap beside the failed files.
+- **Tasks — Name Tracks from MediaInfo, Set File Titles from Media Titles, and Set Languages of
+  Undetermined Subtitle Tracks ask the media servers to read a file they changed.** Each sends Plex,
+  Jellyfin, and Emby a library scan of the changed title's folder, as the other tasks that change a
+  file in place do, so the servers show the new titles and languages without waiting for their own
+  scan.
+- **Tasks — The task monitor names the rows of a task that works on folders as folders.** Its empty
+  tabs and its page size read "No folders in this tab" and "Folders Per Page" for Remove Empty Title
+  Folders, and "Title Folders Per Page" for a task that works on title folders.
+- **Tools — Installing the speech language model on a Linux system without bzip2 says to install
+  bzip2.** The message names the program to install and says to install the tool again, and tar's
+  own words go to the log.
+
 - **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
   server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
   or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the
