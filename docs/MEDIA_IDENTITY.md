@@ -765,7 +765,8 @@ the emptied-title hand-over do, and `TitleHistory::recordOn()` does the same on 
 own runner inside its transaction, which names Tabularr on the choices that Shorten Long Paths
 for Windows keeps, on the episode matches a rename carries to a file's new episodes, on
 the answers a provider fetch takes back when a series' record changes, on the match of an
-episode a purge removes, and on the folders a task moves. A provider choice row that holds no choice, as hiding a title and
+episode a purge removes, on the split of a title merged into one a purge deletes, and on the
+folders a task moves. A provider choice row that holds no choice, as hiding a title and
 showing it again leaves one, writes no row when it is added or deleted. SQLite refuses to drop or
 rename a column that a trigger names, so a schema step that drops or renames a column of a table
 the Title History reads drops the `title_history_` triggers first and creates them again from

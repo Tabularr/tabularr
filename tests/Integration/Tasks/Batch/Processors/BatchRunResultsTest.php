@@ -26,6 +26,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
+use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\LibraryScanner;
 use App\Library\ValueObjects\ScanGates;
@@ -52,6 +53,9 @@ use App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\User\Rename\MediaManagerRenameLauncher;
+
+use function DI\autowire;
+
 use DI\Container;
 use DI\ContainerBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -199,6 +203,30 @@ final class BatchRunResultsTest extends TestCase
     {
         yield 'Stop' => ['canceled'];
         yield 'a killed worker' => ['failed'];
+    }
+
+    /**
+     * A task that writes files reads the identity rows of each page's own files and never the
+     * rows of its whole scope, so the read is as large as a page, and it gives the results the
+     * run with the whole list gives, which reads the rows of its scope at once.
+     */
+    public function testAWritingTaskReadsTheIdentityRowsOfEachPageAlone(): void
+    {
+        $options = ['directories' => [$this->shows], 'batch_mode' => BatchMode::SINGLE, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+        $reads = $this->service(MediaFileScopeRepository::class);
+        self::assertInstanceOf(CountingScopeRepository::class, $reads);
+
+        $whole = $this->runOnce(RunResultsWritingTask::class, SearchMode::FILESYSTEM, $options, false);
+        self::assertSame([1, []], [$reads->prefixReads, $reads->idReads], 'The run with the whole list reads its scope once.');
+
+        $reads->prefixReads = 0;
+        $byPage = $this->runOnce(RunResultsWritingTask::class, SearchMode::FILESYSTEM, $options, true);
+
+        self::assertSame($whole, $byPage);
+        self::assertSame(0, $reads->prefixReads, 'The run by page never reads its whole scope.');
+        self::assertGreaterThan(1, count($reads->idReads), 'It reads a page at a time.');
+        self::assertLessThanOrEqual(7, max([0, ...$reads->idReads]), 'No read holds more than the largest title.');
+        self::assertSame(count(self::SHOWS), array_sum($reads->idReads), 'Each listed file is read once.');
     }
 
     /**
@@ -492,6 +520,7 @@ final class BatchRunResultsTest extends TestCase
             CacheSchema::class        => new CacheSchema($this->logger),
             LibraryRegistry::class    => FixedLibraryRegistry::withPaths([new LibraryPath($this->shows, 'series', 1, null, false)]),
             ConnectionRegistry::class => StubConnectionRegistry::empty(),
+            MediaFileScopeRepository::class => autowire(CountingScopeRepository::class),
         ]);
         $this->container = $builder->build();
         foreach (self::SHOWS as $file) {
@@ -595,6 +624,34 @@ final class RunResultsTitleTask extends RunResultsTask {}
 
 #[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false, reportUnit: ReportUnit::Season)]
 final class RunResultsSeasonTask extends RunResultsTask {}
+
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: true)]
+final class RunResultsWritingTask extends RunResultsTask {}
+
+/** Counts the identity prefetch reads a run makes: of a whole scope, and of a page's file IDs. */
+final class CountingScopeRepository extends MediaFileScopeRepository
+{
+    public int $prefixReads = 0;
+
+    /** @var list<int> The number of IDs each read of a page asked for. */
+    public array $idReads = [];
+
+    #[\Override]
+    public function findLiveFilesByPathPrefix(string $directory): Result
+    {
+        $this->prefixReads++;
+
+        return parent::findLiveFilesByPathPrefix($directory);
+    }
+
+    #[\Override]
+    public function findLiveFilesByIds(array $ids): Result
+    {
+        $this->idReads[] = count($ids);
+
+        return parent::findLiveFilesByIds($ids);
+    }
+}
 
 /** A working table that calls back once the run wrote the season or title rows of its first page. */
 final class StoppingRunList extends RunList

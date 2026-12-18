@@ -193,6 +193,42 @@ class OwedTrashRecords implements TrashMoveRecords
     }
 
     /**
+     * The rows of the moves this process made of files that went to the trash with another file,
+     * such as a video's NFO files, oldest first, leaving out a move a Delete Title run holds for
+     * its title until the title leaves its media manager. The table holds only moves no ledger
+     * records yet, so it is small and read whole.
+     *
+     * @return Result<list<OwedTrashRecord>>
+     */
+    public function movedWithHere(): Result
+    {
+        [$pid, $start] = $this->owner();
+        $fetched = $this->runner->fetchAll(
+            'SELECT ' . self::COLUMNS_OF_O . ", j.status AS run_status, COALESCE(j.task_key, '') AS run_task_key
+               FROM media_owed_trash_records o
+               LEFT JOIN jobs j ON j.id = o.job_id
+              WHERE o.role = :role AND o.owner_pid = :pid AND o.owner_start = :start AND o.held_title_path IS NULL
+              ORDER BY o.id",
+            [
+                ':role'  => [TrashCopyRole::TRASHED_WITH, SQLITE3_TEXT],
+                ':pid'   => [$pid, SQLITE3_INTEGER],
+                ':start' => [$start, SQLITE3_TEXT],
+            ],
+            'owed trash records moved with another file here',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+
+        return Result::successWithArray(
+            array_map(static fn(array $row): OwedTrashRecord => OwedTrashRecord::fromRow($row), $fetched->getValue()),
+            '',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The rows of moves made with the file `$mediaFileId`, oldest first, each with the status and
      * task of its run, as {@see after()} gives them.
      *

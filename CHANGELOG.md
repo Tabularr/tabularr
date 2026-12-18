@@ -64,6 +64,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — Split Multi-Episode Files can put a cut nothing confirms at a nearly black screen
+  or a scene change during a silence.** With the new advanced option Search for Weaker Signs on, a
+  cut whose search window holds no black screen and no chapter mark is sought once more at a nearly
+  black screen, such as a dark gray card or a black screen with a logo, and then at a scene change
+  during a moment of silence, which is how one cartoon often hands over to the next. The cut stays
+  unconfirmed, so Allow Unconfirmed Cuts still decides whether it is made, and Choose Where to Cut
+  and Adjust Cuts draw these places as gray marks. The option is off by default.
+- **Processing — Split Multi-Episode Files says when a file may hold fewer episodes than its name
+  gives.** When the file runs much shorter than the runtimes Tabularr stores for its episodes, and
+  also about as long as fewer of the series' files that hold one episode each, the file's row says
+  how many episodes it may hold. The sentence changes no cut.
 - **Tasks — Convert Embedded Picture Subtitles to SRT Files.** The task reads the PGS subtitle
   tracks of a Blu-ray copy, the VobSub subtitle tracks of a DVD copy, and the DVB subtitle tracks
   of a TV recording with Tesseract and writes each as an SRT file beside the video, in English,
@@ -875,6 +886,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run records the NFO files it moves to the trash with a video as it ends.** When Move
+  to Trash or Delete Title moved a video together with its NFO files, the run left the NFO files for
+  Record Trash Moves, and the Tasks page then said the run "ended before it recorded" them, although
+  it ended normally. The run now records them itself, so no
+  such notice follows, and Trash and Restore File Version list them and put them back with the video.
+- **Tasks — A task started from the command line moves its counts on the Tasks page as it runs.** Its
+  Active Now card and its task monitor stayed at the counts the page was drawn with until the page
+  was drawn again, because the run's progress did not carry its counts. They now move with each file,
+  as a task started from the Tasks page does.
+- **Library — The Title History row of a title that a purge splits apart names the purge's run.** When
+  a confirmed purge deleted a title that another title was merged into, the row that tells of the
+  split on the title that stays named no run. It now names the run, with View Log, as the purge's
+  other rows do.
+- **Processing — A part Split Multi-Episode Files cuts starts on the keyframe nearest the cut.**
+  The task asked FFmpeg to cut at the whole second before each cut it found, and a stream copy
+  starts a part on the first keyframe after that, which in a release with a keyframe every few
+  seconds started the part up to ten seconds into the next episode. It now reads the keyframes near
+  each cut and starts the part on the one nearest the cut, before or after it. A cut you set with
+  Adjust Cuts is sent as you set it.
 - **Tasks — Rebuild Track Size Metadata takes an MKV whose copied statistics tags name
   mkvpropedit.** FFmpeg, HandBrake, Tdarr, and Unmanic keep the tags of the file they encode, and
   when mkvpropedit wrote those tags the file looked as if its sizes were its own. Such an MKV, one
@@ -1017,6 +1047,9 @@ All notable changes to this project are documented here. The format follows
   staged.", as it already did for an original that changed after its output was staged, and the
   file's details in the run name the file, as in "A file took the name Show - S01E01.en.ass after
   the output was staged."
+- **Tasks — A task that changes files reads the library's records of a few thousand files at a
+  time.** It read the records of every file in its folders before its first file, up to 100,000
+  files, and now reads those of each few thousand files it works on as it reaches them.
 - **Tasks — The Find tasks and most other tasks no longer run out of memory on a library of
   millions of files.** A task held every file of its run in memory from the start, so Find Mixed
   Release Groups passed the task worker's memory limit at about 1.6 million files and Find Low

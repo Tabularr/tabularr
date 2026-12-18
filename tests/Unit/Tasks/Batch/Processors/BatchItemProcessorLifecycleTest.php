@@ -17,6 +17,7 @@ use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileScopeRepository;
+use App\Library\Files\TrashedWithMoves;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
@@ -134,6 +135,23 @@ final class BatchItemProcessorLifecycleTest extends TestCase
             ['claim', 9, 101, __FILE__], ['reconcile', 101], ['release', 9, 101, __FILE__],
             ['history', 'evaluated', 201, 101], ['emit', 'evaluated', 101], ['repopulate', [201]], ['notify', 9, ['content_replaced']], ['groupDone', true],
         ], $this->events);
+    }
+
+    /**
+     * A file a batch moved to the trash with another, such as a video's NFO file, has no output of
+     * its own, so the batch asks for it to be recorded once it recorded the file it went with, and
+     * the run that ends normally leaves it to no later task.
+     */
+    public function testTheBatchRecordsTheFilesItMovedWithAnotherAfterItsOwnFiles(): void
+    {
+        $this->processor('changed', recordsTrashedWith: true)->processBatchPaths([__FILE__], BatchMode::SINGLE, 'one file');
+
+        $reconciled = array_search(['reconcile', 101], $this->events, true);
+        $recorded = array_search(['trashedWith'], $this->events, true);
+        self::assertIsInt($reconciled);
+        self::assertIsInt($recorded, 'The batch asks for the files moved with another to be recorded.');
+        self::assertGreaterThan($reconciled, $recorded, 'It asks once the file they went with is recorded.');
+        self::assertCount(1, array_keys($this->events, ['trashedWith'], true));
     }
 
     /** An interrupted item releases its claim and leaves completion counts unchanged. */
@@ -285,6 +303,7 @@ final class BatchItemProcessorLifecycleTest extends TestCase
         ?TaskJobLifecycleRepository $lifecycle = null,
         ?TaskResultRecorder $recorder = null,
         ?\App\Core\Files\HoldingShare $holdingShare = null,
+        bool $recordsTrashedWith = false,
     ): BatchItemProcessor {
         $this->events = [];
         $this->state = new ProcessState();
@@ -411,7 +430,19 @@ final class BatchItemProcessorLifecycleTest extends TestCase
             $claim,
             $recorder,
             holdingShare: $holdingShare,
+            trashedWithMoves: $recordsTrashedWith ? $this->trashedWithMoves() : null,
         );
+    }
+
+    /** Records each time the batch asks for the files it moved to the trash with another to be recorded. */
+    private function trashedWithMoves(): TrashedWithMoves
+    {
+        $moves = self::createStub(TrashedWithMoves::class);
+        $moves->method('recordMovedHere')->willReturnCallback(function (): void {
+            $this->events[] = ['trashedWith'];
+        });
+
+        return $moves;
     }
 
     /**

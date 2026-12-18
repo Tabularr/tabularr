@@ -189,6 +189,7 @@ App\Library\FileUse\WriterHandoverRegistry
 App\Library\Files\MediaFileLifecycleRepository
 App\Library\Files\OwedTrashMovesOfFile
 App\Library\Files\TrashMoveRecords
+App\Library\Files\TrashedWithMoves
 App\Library\Health\LibraryWritabilityHealthCheck
 App\Library\Health\MissingLibraryRootHealthCheck
 App\Library\Health\OutsideLibraryFilesHealthCheck

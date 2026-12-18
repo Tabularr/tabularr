@@ -6,8 +6,8 @@ namespace App\Library\Files;
 
 /**
  * Records the moves into the trash that a run made with a file and that no ledger records yet,
- * as Record Trash Moves would a few seconds later, so a restore of the file right after the run
- * finds the NFO files that went with it.
+ * as Record Trash Moves would a few seconds later, so a restore of the file right after a run that
+ * was stopped before it recorded them finds the NFO files that went with it.
  */
 interface OwedTrashMovesOfFile
 {
