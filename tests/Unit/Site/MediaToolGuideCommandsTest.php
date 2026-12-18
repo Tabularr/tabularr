@@ -38,8 +38,12 @@ final class MediaToolGuideCommandsTest extends TestCase
     {
         $text = file_get_contents(self::GUIDES . '/' . $page);
         self::assertIsString($text);
-        self::assertSame(1, preg_match('/^## (?:Add|Install) the media tools$(.*?)(?=^## )/ms', $text, $section), "{$page} has a media tools section");
-        self::assertSame(1, preg_match('/```console title="' . preg_quote($block, '/') . '"\n(.*?)```/s', $section[1], $console), "{$page} has a {$block} block");
+        if (preg_match('/^## (?:Add|Install) the media tools$(.*?)(?=^## )/ms', $text, $section) !== 1) {
+            self::fail("{$page} has no media tools section");
+        }
+        if (preg_match('/```console title="' . preg_quote($block, '/') . '"\n(.*?)```/s', $section[1], $console) !== 1) {
+            self::fail("{$page} has no {$block} block");
+        }
 
         $commands = array_map(
             static fn(string $line): string => substr($line, 2),
