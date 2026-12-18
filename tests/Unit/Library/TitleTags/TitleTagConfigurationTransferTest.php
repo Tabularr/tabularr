@@ -839,7 +839,6 @@ final class TitleTagConfigurationTransferTest extends TestCase
             'tag_definition_tags' => [['definition_id' => 1, 'tag_id' => 1], ['definition_id' => 2, 'tag_id' => 1]],
         ]);
         [$target, $transfer] = $this->installation(self::TARGET_CONNECTIONS);
-        self::assertTrue($target->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('" . StarterRuleCopyUpgrade::SETTING_KEY . "', '" . StarterRuleCopyUpgrade::VERSION . "')"));
 
         $import = $transfer->import($file);
 
@@ -855,19 +854,19 @@ final class TitleTagConfigurationTransferTest extends TestCase
     }
 
     /**
-     * An export says how far its installation upgraded its copies, so a rule in it that reads as a
-     * form retired by then is one a person changed, and it arrives as the file holds it.
+     * An export says that the copies of its installation hold no form retired by the version of the
+     * starters it names, so a rule in it that reads as such a form is one a person changed, and it
+     * arrives as the file holds it.
      */
     public function testAFileFromAnUpgradedInstallationKeepsARuleThatReadsAsAnOlderForm(): void
     {
         [$db, $source] = $this->installation(self::SOURCE_CONNECTIONS);
-        self::assertTrue($db->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('" . StarterRuleCopyUpgrade::SETTING_KEY . "', '1')"));
         [$first] = RetiredStarterRuleForms::forms()['no-english-subtitles'];
         self::assertTrue($db->exec("INSERT INTO tag_definitions (id, kind, name, name_normalized, enabled, config_json, stats_json, created_at, updated_at)
             VALUES (1, 'rule', 'No English Subtitles', 'no english subtitles', 0, '" . SQLite3::escapeString(Cast::toString(Json::encodeValue(self::formConfig($first)))) . "', '{}', '" . self::NOW . "', '" . self::NOW . "')"));
         $export = $source->export();
         self::assertTrue($export->isSuccess(), $export->getMessage());
-        self::assertSame(1, $export->getValue()['starter_copies_version'] ?? null);
+        self::assertSame(StarterRuleCopyUpgrade::VERSION, $export->getValue()['starter_copies_version'] ?? null);
 
         [$target, $transfer] = $this->installation(self::TARGET_CONNECTIONS);
         $import = $transfer->import($export->getValue());

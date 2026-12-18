@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -11,6 +12,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Execution\ItemsAdjustment;
 use App\Tasks\Execution\TaskRegistry;
@@ -51,6 +53,7 @@ class StagedFilesPageController
         private readonly ResultHandler          $resultHandler,
         private readonly LoggerInterface        $logger,
         private readonly TaskRegistry           $taskRegistry,
+        private readonly Config                 $config,
     ) {}
 
     /** GET /staged, with `?job=` to open filtered to one run. */
@@ -135,7 +138,8 @@ class StagedFilesPageController
             return ['item' => '', 'items' => []];
         }
         $items = [];
-        foreach (ItemsAdjustment::itemsOf($row->report === null ? [] : $row->report->adjustment) as $item) {
+        // Each track is named as the media table names its format, as the row and the Choose Items dialog name it.
+        foreach (ItemsAdjustment::itemsOf($row->report === null ? [] : ReportFormatNames::shown($row->report, $this->config->settingBool('ui.mediainfo_friendly_labels'))->adjustment) as $item) {
             if (!$item['kept']) {
                 $items[] = ['id' => $item['id'], 'label' => $item['label']];
             }
@@ -187,6 +191,7 @@ class StagedFilesPageController
             $beingAccepted->isSuccess() ? $beingAccepted->getValue() : [],
             $query,
             $installing,
+            $this->config->settingBool('ui.mediainfo_friendly_labels'),
         );
     }
 }

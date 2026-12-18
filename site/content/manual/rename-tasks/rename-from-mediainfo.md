@@ -46,7 +46,7 @@ The task reads the file's media information and puts the right values into the t
 
 ### Undo
 
-The task keeps no list of its renames, so it has no *Undo Rename*. Each file's [File History](/manual/tasks/file-history) shows it as *Renamed*, with the old name on the version before, and the *Bulk Rename* dialog in *List* mode can give a name back. Nothing goes to [the trash](/manual/tasks/trash).
+The run's row on the {page:Tasks} and its *Run Info* panel in [the task monitor](/manual/tasks/task-monitor) offer *Undo Rename*, which gives every file and its sidecars their previous names back. Each file's [File History](/manual/tasks/file-history) shows it as *Renamed*, with the old name on the version before. Nothing goes to [the trash](/manual/tasks/trash).
 
 ## What it needs
 

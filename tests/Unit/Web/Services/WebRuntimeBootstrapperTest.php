@@ -97,12 +97,12 @@ use App\Web\Security\SessionAuthenticator;
 use App\Web\Services\IconAvailability;
 use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
 use App\Web\Services\StarterPresetSeeder;
-use App\Web\Services\StarterRuleCopyUpgrade;
+use App\Web\Services\StarterRuleCopyFollow;
 use App\Web\Services\TemplateCopyFollow;
 use App\Web\Services\ThemeDiscovery;
 use App\Web\Services\TopbarCounts;
 use App\Web\Services\TrackEditor\TrackPresetTemplates;
-use App\Web\Services\TrackEditor\TrackTemplateCopyUpgrade;
+use App\Web\Services\TrackEditor\TrackTemplateCopyFollow;
 use App\Web\Services\WebRuntimeBootstrapper;
 use App\Web\Templating\ViewRenderer;
 use App\Web\ValueCatalogs\LanguageCatalog;
@@ -305,12 +305,19 @@ final class WebRuntimeBootstrapperTest extends TestCase
         // An existing install has no starter presets marker.
         $starterMarker = self::createStub(AppSettingsRepository::class);
         $starterMarker->method('getByKey')->willReturn(Result::successWithArray([]));
-        // The copies of the track templates are up to date, so the boot upgrades none.
-        $copiesDone = self::createStub(AppSettingsRepository::class);
-        $copiesDone->method('getByKey')->willReturn(Result::successWithArray(['value' => TrackTemplateCopyUpgrade::VERSION]));
-        // The copies of the starter rules are up to date too, so the boot upgrades none.
-        $starterCopiesDone = self::createStub(AppSettingsRepository::class);
-        $starterCopiesDone->method('getByKey')->willReturn(Result::successWithArray(['value' => StarterRuleCopyUpgrade::VERSION]));
+        // No Edit Tracks preset is a copy of a track template, so the boot follows none.
+        $taskPresets = self::createStub(TaskPresetRepository::class);
+        $taskPresets->method('templateCopies')->willReturn(Result::successWithArray([]));
+        $trackCopies = new TrackTemplateCopyFollow(
+            $taskPresets,
+            new TaskRegistry(),
+            new PresetTemplateRepository($this->config, $this->logger),
+            new TrackRecipeV2Parser(new TrackLanguageNormalizer(new LanguageUtils()), new TrackCustomRuleParser()),
+            new LanguageCatalog(new LanguageUtils()),
+            self::createStub(MediaWriteTransaction::class),
+            $resultHandler,
+            $this->logger,
+        );
         $sync = self::createStub(LibraryConfigSyncService::class);
         $sync->method('syncFromConfigIfNeeded')->willReturnCallback(function (): Result {
             $this->bootCalls[] = ['sync'];
@@ -433,23 +440,15 @@ final class WebRuntimeBootstrapperTest extends TestCase
                     new TaskRegistry(),
                     new TrackRecipeV2Parser(new TrackLanguageNormalizer(new LanguageUtils()), new TrackCustomRuleParser()),
                     new LanguageCatalog(new LanguageUtils()),
+                    $trackCopies,
+                    $resultHandler,
                 ),
                 new TemplateCopyFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
                 $resultHandler,
             ),
             new TemplateCopyFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
-            new TrackTemplateCopyUpgrade(
-                $copiesDone,
-                self::createStub(TaskPresetRepository::class),
-                new TaskRegistry(),
-                new PresetTemplateRepository($this->config, $this->logger),
-                new TrackRecipeV2Parser(new TrackLanguageNormalizer(new LanguageUtils()), new TrackCustomRuleParser()),
-                new LanguageCatalog(new LanguageUtils()),
-                $resultHandler,
-                $this->logger,
-            ),
-            new StarterRuleCopyUpgrade(
-                $starterCopiesDone,
+            $trackCopies,
+            new StarterRuleCopyFollow(
                 new TitleTagRuleRepository(self::createStub(MainDatabase::class), $this->logger, new SqliteRunnerFactory(), $resultHandler),
                 new StarterRuleRepository(new IncludedTagSets($this->config, $this->logger)),
                 self::createStub(MediaWriteTransaction::class),
