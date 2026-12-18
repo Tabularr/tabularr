@@ -93,7 +93,7 @@ SQL);
         $main->method('getDb')->willReturn($fresh);
         (new CurrentSchema($main, new SchemaDdlOperations($main, $this->logger)))->create();
         // A table a later step dropped, as the title tag state step dropped the queue of sends, V331
-        // the moved title pairs, and V348 the owed merges, is no part of a fresh build, so only the
+        // the moved title pairs, and V349 the owed merges, is no part of a fresh build, so only the
         // tables a fresh build holds are compared.
         $built = [];
         $names = $fresh->query("SELECT name FROM sqlite_master WHERE type = 'table'");

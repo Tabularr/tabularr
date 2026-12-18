@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V348OwedWork;
+use App\Core\Database\Migration\Steps\V349OwedWork;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -15,14 +15,14 @@ use App\Core\Utils\Json;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V348OwedWork.php
+ * Mirrors: src/Core/Database/Migration/Steps/V349OwedWork.php
  *
  * An update loses no folder and no merge debt: every queued scan a launch could join hands its
  * folders to the folders scans owe, under its trigger source, and holds none of its own, while a
  * schedule's run, a retry, a Run for Real, a run with a plan, a scan of every library, a run that
  * is no scan, and a run that started keep theirs. Every merge debt becomes a row of the ledger.
  */
-final class V348OwedWorkTest extends TestCase
+final class V349OwedWorkTest extends TestCase
 {
     private SqliteConnection $db;
     private SchemaDdlOperations $ddl;
@@ -34,7 +34,7 @@ final class V348OwedWorkTest extends TestCase
         $main->method('getDb')->willReturn($this->db);
         $this->ddl = new SchemaDdlOperations($main, self::createStub(LoggerInterface::class));
         (new CurrentSchema($main, $this->ddl))->create();
-        // The database as version 347 left it.
+        // The database as version 348 left it.
         foreach (['scan_owed_folders', 'scan_owed_work_items', 'scan_owed_sequences'] as $table) {
             self::assertTrue($this->db->exec('DROP TABLE ' . $table));
         }
@@ -61,7 +61,7 @@ final class V348OwedWorkTest extends TestCase
         $this->job(15, 'queued', '["/media/Movies/F.mkv"]', '{}', 'sonarr');
         $this->job(16, 'running', '["/media/Movies/G"]', $scan, 'watch');
 
-        self::assertTrue((new V348OwedWork())->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class))->isSuccess());
+        self::assertTrue((new V349OwedWork())->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class))->isSuccess());
 
         self::assertSame([
             [1, '/media/Movies/One', 'watch'],
@@ -86,7 +86,7 @@ final class V348OwedWorkTest extends TestCase
     {
         self::assertTrue($this->db->exec("INSERT INTO scan_owed_merges (job_id, owed_at) VALUES (0, '2026-12-01 10:00:00'), (42, '2026-12-02 11:00:00')"));
 
-        self::assertTrue((new V348OwedWork())->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class))->isSuccess());
+        self::assertTrue((new V349OwedWork())->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class))->isSuccess());
 
         self::assertSame([
             ['canonical-merge', 0, '2026-12-01 10:00:00', 1],
@@ -99,7 +99,7 @@ final class V348OwedWorkTest extends TestCase
     public function testASecondRunChangesNothing(): void
     {
         $this->job(1, 'queued', '["/media/Movies/One"]', '{"scan_gates":"scan"}', 'watch');
-        $step = new V348OwedWork();
+        $step = new V349OwedWork();
         self::assertTrue($step->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class))->isSuccess());
 
         self::assertTrue($step->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class))->isSuccess());

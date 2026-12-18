@@ -1576,7 +1576,7 @@ final class CurrentSchema
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure_source', 'TEXT');
         // The program that wrote the statistics tags of each video's file. See V347StatisticsWriters.
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'statistics_writer', 'TEXT');
-        // The folders waiting scans owe and the ledger of the scan's other owed work. See V348OwedWork.
+        // The folders waiting scans owe and the ledger of the scan's other owed work. See V349OwedWork.
         foreach (self::owedWorkStatements() as $sql) {
             /* sql-identifier: owedWorkStatements() returns only literal DDL */
             $this->db->exec($sql);
