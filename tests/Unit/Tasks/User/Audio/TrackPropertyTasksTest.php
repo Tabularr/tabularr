@@ -26,6 +26,7 @@ use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\SpokenLanguage\HeardLanguage;
 use App\MediaProcessing\SpokenLanguage\SpokenLanguageListener;
+use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\TrackEdit\TrackEditApplier;
@@ -163,8 +164,17 @@ final class TrackPropertyTasksTest extends TestCase
      */
     private function setLanguages(MediaInfoRecord $record, ?string $original, array $managerLanguages, array $options = [], bool $dry = false, string $name = 'Movie (2001).mkv', ?HeardLanguage $heard = null): Result
     {
+        return $this->setLanguagesTask($record, $original, $managerLanguages, $options, $dry, $heard, new SpyLogger())->processItem(self::file($name));
+    }
+
+    /**
+     * @param list<string> $managerLanguages
+     * @param array<string, mixed> $options
+     */
+    private function setLanguagesTask(MediaInfoRecord $record, ?string $original, array $managerLanguages, array $options, bool $dry, ?HeardLanguage $heard, SpyLogger $logger): SetUndeterminedAudioLanguages
+    {
         $this->set = [];
-        [$config, $logger] = self::config($dry);
+        [$config] = self::config($dry);
         $media = self::createStub(MediaInfoService::class);
         $media->method('getMediaInfoWithInMemoryFallback')->willReturn(Result::successWithObject($record));
         $utils = new LanguageUtils();
@@ -189,7 +199,7 @@ final class TrackPropertyTasksTest extends TestCase
             self::listener($heard),
         );
 
-        return $task->processItem(self::file($name));
+        return $task;
     }
 
     /** A speech language model that is not installed, or one that hears `$heard` in every track. */
@@ -446,5 +456,23 @@ final class TrackPropertyTasksTest extends TestCase
 
         self::assertTrue($outcome->wouldChange);
         self::assertSame('Would set the language of 1 audio track to French', $outcome->report?->summary);
+    }
+
+    /**
+     * A run without the speech language model says once, before its first file, that installing it
+     * confirms more tracks, however many batches the run makes of its files.
+     */
+    public function testARunWithoutTheModelSaysSoOnceForEveryBatch(): void
+    {
+        $logger = new SpyLogger();
+        $task = $this->setLanguagesTask(self::record([self::audio(1, 'und')]), 'English', [], [], false, null, $logger);
+        $beforeBatch = new \ReflectionMethod($task, 'beforeBatch');
+
+        $beforeBatch->invoke($task, new BatchContext([]));
+        $beforeBatch->invoke($task, new BatchContext([]));
+        $beforeBatch->invoke($task, new BatchContext([]));
+
+        $notes = array_filter($logger->entries, static fn(array $entry): bool => $entry['message'] === SetUndeterminedAudioLanguages::NO_MODEL_NOTE);
+        self::assertCount(1, $notes);
     }
 }

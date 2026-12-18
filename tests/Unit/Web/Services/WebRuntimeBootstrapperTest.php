@@ -64,6 +64,7 @@ use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Naming\GeneratedNameSync;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\System\FetchOtherOrdersOwed;
 use App\Tasks\System\FindTrashFoldersLauncher;
@@ -95,9 +96,9 @@ use App\Web\Security\LoopbackRelay;
 use App\Web\Security\SessionAuthenticator;
 use App\Web\Services\IconAvailability;
 use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
-use App\Web\Services\StarterPresetFollow;
 use App\Web\Services\StarterPresetSeeder;
 use App\Web\Services\StarterRuleCopyUpgrade;
+use App\Web\Services\TemplateCopyFollow;
 use App\Web\Services\ThemeDiscovery;
 use App\Web\Services\TopbarCounts;
 use App\Web\Services\TrackEditor\TrackPresetTemplates;
@@ -316,7 +317,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
             return $this->librarySync ?? Result::success();
         });
         $presets = self::createStub(UiPresetRepository::class);
-        $presets->method('listStarterPresets')->willReturn(Result::successWithArray([]));
+        $presets->method('listTemplateCopies')->willReturn(Result::successWithArray([]));
         $presets->method('seedSystemPresetsIfMissing')->willReturnCallback(function (string $type): void {
             $this->bootCalls[] = ['preset', $type];
         });
@@ -364,6 +365,8 @@ final class WebRuntimeBootstrapperTest extends TestCase
 
             return Result::successWithInt(0);
         });
+        $generatedNames = self::createStub(GeneratedNameSync::class);
+        $generatedNames->method('sync')->willReturn(Result::successWithInt(0));
         $builtIns = self::createStub(TaskPresetBuiltInSync::class);
         $builtIns->method('sync')->willReturnCallback(function (): Result {
             $this->builtInSyncs++;
@@ -412,6 +415,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
             $catalog,
             $taskKeyRoles,
             $builtIns,
+            $generatedNames,
             $keyboardShortcutBindings,
             new HelpPages(sys_get_temp_dir() . '/no-help-pages-' . bin2hex(random_bytes(4))),
             $this->topbarCounts,
@@ -430,10 +434,10 @@ final class WebRuntimeBootstrapperTest extends TestCase
                     new TrackRecipeV2Parser(new TrackLanguageNormalizer(new LanguageUtils()), new TrackCustomRuleParser()),
                     new LanguageCatalog(new LanguageUtils()),
                 ),
-                new StarterPresetFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
+                new TemplateCopyFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
                 $resultHandler,
             ),
-            new StarterPresetFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
+            new TemplateCopyFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
             new TrackTemplateCopyUpgrade(
                 $copiesDone,
                 self::createStub(TaskPresetRepository::class),

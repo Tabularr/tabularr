@@ -17,6 +17,8 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\StoredJsonProblem;
 use App\Tasks\Execution\Models\RunSettingSource;
+use App\Tasks\Execution\SavedTaskOptions;
+use App\Tasks\Execution\TaskRegistry;
 
 /**
  * The option values a run took from a default, kept in `job_settings` so the task monitor
@@ -38,6 +40,7 @@ class JobSettingsRepository
         MainDatabase                  $mainDatabase,
         SqliteRunnerFactory              $sqliteRunnerFactory,
         private readonly LoggerInterface $logger,
+        private readonly TaskRegistry    $taskRegistry,
     ) {
         $this->db = $mainDatabase->getDb();
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner(
@@ -91,7 +94,7 @@ class JobSettingsRepository
     public function forJob(int $jobId): Result
     {
         $fetched = $this->sqliteStatementRunner->fetchOne(
-            'SELECT settings_json FROM job_settings WHERE job_id = :job_id',
+            'SELECT s.settings_json, j.task_key FROM job_settings s LEFT JOIN jobs j ON j.id = s.job_id WHERE s.job_id = :job_id',
             [':job_id' => [$jobId, SQLITE3_INTEGER]],
             'forJob',
             LogCategory::forClass(self::CATEGORY),
@@ -108,7 +111,9 @@ class JobSettingsRepository
             $this->logger->warning(StoredJsonProblem::row('job_settings', 'settings_json', $jobId, $jsonError ?? 'Expected an array or object.', 'no settings'), LogCategory::forClass(self::class));
             $stored = [];
         }
-        $stored = Cast::toStringKeyedArray($stored);
+        // A run records its defaults under the names its options had then, so they are read under
+        // the names they have now.
+        $stored = SavedTaskOptions::recordedDefaults($this->taskRegistry->get(Cast::toString($row['task_key'] ?? '')), Cast::toStringKeyedArray($stored));
         foreach ($stored as $key => $setting) {
             $source = is_array($setting) ? RunSettingSource::tryFrom(Cast::toString($setting['source'] ?? '')) : null;
             if ($source === null || !array_key_exists('value', $setting)) {

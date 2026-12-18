@@ -1645,6 +1645,8 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
                 updated_at TEXT
             )',
         );
+        // The Title History, which a folder write names its cause on. No trigger writes it here.
+        $db->exec('CREATE TABLE media_title_events (id INTEGER PRIMARY KEY, actor INTEGER NOT NULL DEFAULT 0, job_id INTEGER, part_of INTEGER)');
         // Servarr satellite: one row per (media_title, connection).
         $db->exec(
             'CREATE TABLE mediamanager_titles (

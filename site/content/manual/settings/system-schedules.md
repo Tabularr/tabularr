@@ -29,7 +29,7 @@ The work Tabularr does on its own, grouped into *Scans & Syncs*, *Maintenance*, 
 
 The menu at the end of a row changes its time, pauses or resumes it, or runs it now. A system schedule's name, task, and paths can't be changed, and it can't be deleted. The list keeps up by itself as tasks start and end, and redraws only what changed, so a menu you opened stays open. [Tabularr's own schedules](../../guides/tasks/schedules.md#tabularrs-own-schedules) lists each one with its time on a new install.
 
-Each is named after the task it runs. {task:8edff3d9} is the same schedule as the one on {page:Settings.Backups}, so a change on either page shows on both.
+Each is named after the task it runs, and takes the task's new name when an update of Tabularr renames the task. {task:8edff3d9} is the same schedule as the one on {page:Settings.Backups}, so a change on either page shows on both.
 
 Times follow {setting:general.timezone} on {page:Settings.General}. Changing it recalculates each schedule's next run in the new zone, as if you had saved the schedule.
 

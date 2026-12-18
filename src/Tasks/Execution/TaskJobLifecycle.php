@@ -152,6 +152,7 @@ final class TaskJobLifecycle
                 'evaluated' => $whole - max(0, $count->failed),
                 'failed'    => max(0, $count->failed),
                 'changed'   => max(0, $count->part),
+                'matched'   => max(0, $count->added),
             ])->log($this->resultHandler, __METHOD__);
             $this->taskJobLifecycleRepository->updateResultSnapshot($jobId, new TaskResultSnapshot(TaskResultProfile::System, $count->wording()))
                 ->log($this->resultHandler, __METHOD__);

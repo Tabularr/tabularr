@@ -53,6 +53,8 @@ use App\Web\Models\MediaTableRow;
 use App\Web\Presenters\DeclinedIdLinks;
 use App\Web\Presenters\GeneralSearchResultPresenter;
 use App\Web\Presenters\ProviderSourceFacts;
+use App\Web\Query\MediaTableOrdering;
+use App\Web\Query\WaitingMediaInfo;
 use App\Web\Repositories\DistinctFilterValueRepository;
 use App\Web\Repositories\FieldPopulationRepository;
 use App\Web\Repositories\FileHistoryRepository;
@@ -63,6 +65,7 @@ use App\Web\Repositories\MediaDetailRepository;
 use App\Web\Repositories\MediaManagerLookupRepository;
 use App\Web\Repositories\MediaSelectionTotals;
 use App\Web\Repositories\MediaTableRepository;
+use App\Web\Repositories\WaitingMediaInfoRepository;
 
 class MediaTableService
 {
@@ -108,6 +111,7 @@ class MediaTableService
         private readonly MetadataProviderGoneMatches $goneMatches,
         private readonly MetadataProviderDeclines $declines,
         private readonly ?NfoTitleSource $nfoTitleSource = null,
+        private readonly ?WaitingMediaInfoRepository $waitingMediaInfo = null,
     ) {}
 
     /**
@@ -170,6 +174,9 @@ class MediaTableService
             'filter_notice' => $filterNotice,
         ] = $tableResult->getValue();
 
+        $state->waitingSortSql = $this->waitingSortSql($state);
+        $waitingNotice = $this->waitingNotice($state);
+
         if ($this->titleCards->sortIsPending($state) || $this->folderValues->sortIsPending($state)) {
             return Result::successWithArray(['sort_pending' => true], 'The table waits for its sort.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
@@ -208,6 +215,7 @@ class MediaTableService
 
         [$mediaManagerTagMaps, $servarrCfMaps] = $timer->measure('servarr_maps', $this->mediaManagerMaps(...));
         $rows = $this->enrichRows($rows, $visibleColumnKeys, self::styleEvaluatorFrom($context), $mediaManagerTagMaps, $servarrCfMaps, $state, $timer);
+        $rows = $timer->measure('waiting_values', fn(): array => $this->markWaitingValues($rows, $visibleColumnKeys));
 
         $rowArrays = $timer->measure('assemble', function () use ($rows, $folderPlan, $titles): array {
             if ($titles !== null) {
@@ -288,6 +296,7 @@ class MediaTableService
             'work_folder_name'          => $this->workFolderName($state),
             ...self::notices($filterNotice, self::styleNotice(self::styleEvaluatorFrom($context), $visibleColumnKeys)),
             'column_notice'             => Cast::toString($context['column_preset_notice'] ?? ''),
+            'waiting_notice'            => $waitingNotice,
         ];
         $timer->stop();
 
@@ -647,6 +656,91 @@ class MediaTableService
     }
 
     /**
+     * The test that a file waits for the value the table sorts by, while any file of the library waits
+     * for it, so the order puts such files last, or null, which leaves the order as it is.
+     */
+    private function waitingSortSql(MediaQueryState $state): ?string
+    {
+        $key = MediaTableOrdering::sortedColumnKey($state->sort);
+        if ($key === null || $this->waitingMediaInfo === null) {
+            return null;
+        }
+        [$group, $field] = array_pad(explode('.', $key, 2), 2, '');
+        $waitsSql = WaitingMediaInfo::waitsSql($group, $field);
+        if ($waitsSql === null) {
+            return null;
+        }
+        $waiting = $this->waitingMediaInfo->anyWaits([$key])->log($this->resultHandler, __METHOD__);
+
+        return $waiting->isSuccess() && $waiting->getValue() === true ? $waitsSql : null;
+    }
+
+    /**
+     * The line that says how many files the filter leaves out because Tabularr is working out a value
+     * of theirs that one of its rules reads, or '' while none waits.
+     */
+    private function waitingNotice(MediaQueryState $state): string
+    {
+        if ($this->waitingMediaInfo === null) {
+            return '';
+        }
+        $keys = [];
+        foreach ($state->filterRules as $rule) {
+            $pairs = [[Cast::toString($rule['source'] ?? ''), Cast::toString($rule['field'] ?? '')]];
+            $other = $rule['compare_to'] ?? null;
+            if (is_array($other)) {
+                $pairs[] = [Cast::toString($other['source'] ?? ''), Cast::toString($other['field'] ?? '')];
+            }
+            foreach ($pairs as [$group, $field]) {
+                if (WaitingMediaInfo::of($group, $field) !== null) {
+                    $keys[$group . '.' . $field] = $group . '.' . $field;
+                }
+            }
+        }
+        if ($keys === []) {
+            return '';
+        }
+        $waiting = $this->waitingMediaInfo->countWaiting(array_values($keys))->log($this->resultHandler, __METHOD__);
+        if ($waiting->isFailure() || $waiting->getValue() === 0) {
+            return '';
+        }
+
+        return WaitingMediaInfo::filterNotice($waiting->getValue(), array_values($keys));
+    }
+
+    /**
+     * The rows with the column keys of each row whose value Tabularr is working out again, which the
+     * presenter shows faded.
+     *
+     * @param list<MediaTableRow> $rows
+     * @param list<string> $visibleColumnKeys
+     * @return list<MediaTableRow>
+     */
+    private function markWaitingValues(array $rows, array $visibleColumnKeys): array
+    {
+        $keys = array_values(array_filter($visibleColumnKeys, static function (string $key): bool {
+            [$group, $field] = array_pad(explode('.', $key, 2), 2, '');
+
+            return WaitingMediaInfo::of($group, $field) !== null;
+        }));
+        if ($rows === [] || $keys === [] || $this->waitingMediaInfo === null) {
+            return $rows;
+        }
+        $waiting = $this->waitingMediaInfo->waitingFields(array_map(static fn(MediaTableRow $row): int => $row->id, $rows), $keys)->log($this->resultHandler, __METHOD__);
+        if ($waiting->isFailure()) {
+            return $rows;
+        }
+        $byFile = $waiting->getValue();
+        foreach ($rows as $row) {
+            if (isset($byFile[$row->id])) {
+                $row->extra[WaitingMediaInfo::ROW_KEY] = $byFile[$row->id];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
      * The filter's notice and the styles' notice as the page shows them. When both name the same
      * media managers that cannot be used, the filter's sentence about them says what the styles
      * miss too, so the page names the managers once on one line, and the styles' notice keeps only
@@ -813,6 +907,8 @@ class MediaTableService
             'work_folder_name'          => $this->workFolderName($state),
             ...self::notices($filterRulesResult->getValue(), $state->showsTitles ? '' : self::styleNotice(self::styleEvaluatorFrom($context), Cast::toStringList($context['visible_column_keys'] ?? []))),
             'column_notice'             => Cast::toString($context['column_preset_notice'] ?? ''),
+            // The deferred page draws the line under the path bar from the shell, as the render does.
+            'waiting_notice'            => $withFilter ? $this->waitingNotice($state) : '',
         ], 'Media Table shell payload prepared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

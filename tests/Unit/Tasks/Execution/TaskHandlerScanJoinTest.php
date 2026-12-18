@@ -33,6 +33,7 @@ use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskToolPreflight;
 use App\Tasks\Execution\TaskWorkerLauncher;
+use App\Tasks\Jobs\ScanFoldersOwedRepository;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
@@ -65,6 +66,7 @@ final class TaskHandlerScanJoinTest extends TestCase
 
     private SqliteConnection $db;
     private TaskHandler $handler;
+    private MainDatabase $main;
 
     /** @var list<array{int, string}> Each run's event the open pages were sent, as its id and status. */
     private array $published = [];
@@ -75,6 +77,7 @@ final class TaskHandlerScanJoinTest extends TestCase
         self::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->db);
+        $this->main = $main;
         $logger = self::createStub(LoggerInterface::class);
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
         (new RuntimeSchema())->ensure($this->db);
@@ -119,6 +122,7 @@ final class TaskHandlerScanJoinTest extends TestCase
             FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer($logger),
             self::createStub(WorkFolderService::class),
+            new ScanFoldersOwedRepository($main, $factory, $logger, $registry, $results, new SameFileOnDisk(null)),
         );
 
         // The first scan after a purge, running for hours with this process as its worker.
@@ -382,19 +386,12 @@ final class TaskHandlerScanJoinTest extends TestCase
     /** @return list<string> */
     private function pathsOf(int $jobId): array
     {
-        return Cast::toStringList(json_decode(Cast::toString($this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = ' . $jobId)), true));
+        return Cast::toStringList(json_decode(Cast::toString($this->db->querySingle('SELECT ' . TaskJobRepository::TARGET_PATHS_COLUMN . ' FROM jobs WHERE id = ' . $jobId)), true));
     }
 
     /** @return array<string, int> */
     private function joinsOf(int $jobId): array
     {
-        $joins = [];
-        $rows = $this->db->query('SELECT source, launches FROM runtime.scan_joins WHERE job_id = ' . $jobId);
-        self::assertNotFalse($rows);
-        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
-            $joins[Cast::toString($row['source'])] = Cast::toInt($row['launches']);
-        }
-
-        return $joins;
+        return self::assertSucceeded((new TaskJobRepository(new SystemMonotonicClock(), $this->main, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class), new ResultHandler(self::createStub(LoggerInterface::class)), new TaskRegistry()))->getById($jobId))->scanRequests();
     }
 }

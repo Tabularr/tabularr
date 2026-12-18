@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Query;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\RowCast;
+use App\MediaInfo\MediaInfoDerivation;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\FolderGroupQueryBuilder;
 use App\Web\Query\MediaTableQueryBuilder;
@@ -41,7 +42,7 @@ final class FolderSliceRuleFormTest extends TestCase
         $this->db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title TEXT, kind TEXT, release_year INTEGER)');
         $this->db->exec('CREATE TABLE media_entry_items (media_entry_id INTEGER, media_item_id INTEGER, media_title_id INTEGER, position INTEGER)');
         $this->db->exec('CREATE TABLE mediainfo_audio_tracks (id INTEGER PRIMARY KEY, media_file_id INTEGER, language_normalized TEXT)');
-        $this->db->exec('CREATE TABLE mediainfo_general_tracks (media_file_id INTEGER, duration REAL, video_count INTEGER, audio_count INTEGER, text_count INTEGER, image_count INTEGER, menu_count INTEGER, other_count INTEGER)');
+        $this->db->exec('CREATE TABLE mediainfo_general_tracks (media_file_id INTEGER, duration REAL, video_count INTEGER, audio_count INTEGER, text_count INTEGER, image_count INTEGER, menu_count INTEGER, other_count INTEGER, derivation_version INTEGER NOT NULL DEFAULT ' . MediaInfoDerivation::VERSION . ', waits_for_read INTEGER NOT NULL DEFAULT 0)');
 
         $this->db->exec("INSERT INTO media_titles (id, title, kind) VALUES (1, 'Show', 'series'), (2, 'Film', 'movie')");
         $this->db->exec('INSERT INTO media_items (id, media_title_id, part_number) VALUES (1, 1, 1), (2, 1, 1), (3, 2, 1), (4, 2, 1)');

@@ -132,7 +132,7 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
         // The order is a list of every source, which the progress line above names, so the
         // closing line, which names at most three of a list, leaves it to Metadata Priority.
         // The titles changed are the run's count, which the results bar shows.
-        $outcome = new SystemTaskOutcome('Every title took its details again in the order of Metadata Priority.', $mergeResult->getValue() > 0, count: SystemTaskCount::all($mergeResult->getValue(), 'title', 'titles', 'changed'));
+        $outcome = new SystemTaskOutcome('The details were taken again in the order of Metadata Priority.', $mergeResult->getValue() > 0, count: SystemTaskCount::all($mergeResult->getValue(), 'title', 'titles', 'changed'));
         $message = $outcome->terminalMessage();
 
         $this->logger->debug($message, LogCategory::forClass(self::class));
@@ -167,7 +167,7 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
             $this->mercure->publishEvent(MercureTopics::titleTags(), TitleTagsChangedEvent::forCatalog())->log($this->resultHandler, __METHOD__);
         }
         // The titles merged are the run's count, which the results bar shows.
-        $outcome = new SystemTaskOutcome($repaid->getValue() === 0 ? '' : 'They had waited for a merge, which followed ' . $order . '.', $repaid->getValue() > 0, count: SystemTaskCount::all($repaid->getValue(), 'title', 'titles', 'merged again'));
+        $outcome = new SystemTaskOutcome($repaid->getValue() === 0 ? '' : 'The merge took the details in the order ' . $order . '.', $repaid->getValue() > 0, count: SystemTaskCount::all($repaid->getValue(), 'title', 'titles', 'merged again'));
 
         return Result::successWithObject($outcome, $outcome->terminalMessage(), $repaid->getValue() > 0 ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));

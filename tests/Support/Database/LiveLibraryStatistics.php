@@ -142,8 +142,11 @@ final class LiveLibraryStatistics
         ['mediainfo_audio_tracks', 'idx_mediainfo_audio_tracks_media_file_format', '715658 1 1'],
         ['mediainfo_audio_tracks', 'idx_mediainfo_audio_tracks_media_file_id', '715658 1'],
         ['mediainfo_audio_tracks', 'idx_mediainfo_audio_tracks_media_file_stream_order', '715658 1 1 1'],
+        // The stamp and the mark of 762's private copy once every file was worked out, 2026-12-17.
+        ['mediainfo_general_tracks', 'idx_mediainfo_general_tracks_derivation', '670204 670204 1'],
         ['mediainfo_general_tracks', 'idx_mediainfo_general_tracks_format', '670616 55885'],
         ['mediainfo_general_tracks', 'idx_mediainfo_general_tracks_media_file_id', '670616 1'],
+        ['mediainfo_general_tracks', 'idx_mediainfo_general_tracks_waits_for_read', '50199 1'],
         ['mediainfo_music_tags', 'idx_mediainfo_music_tags_media_file_id', '298565 1'],
         ['mediainfo_text_tracks', 'idx_mediainfo_text_tracks_format', '462678 46268'],
         ['mediainfo_text_tracks', 'idx_mediainfo_text_tracks_language_norm', '462678 8730'],

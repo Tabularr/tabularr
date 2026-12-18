@@ -47,7 +47,6 @@ use App\Tasks\Jobs\StartTimeWait;
 use App\Tasks\Jobs\TaskHistorySummary;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
-use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Jobs\TaskRunScope;
 use App\Tasks\Jobs\WholeLibraryFolders;
 use App\Tasks\Logging\TaskLogRepository;
@@ -128,7 +127,6 @@ class TaskPartialsController
         private readonly ExportedViewFiles         $exportedViewFiles,
         private readonly TaskResultRepository      $taskResults,
         private readonly TaskTargetNotices         $targetNotices,
-        private readonly TaskQueueRepository       $taskQueueRepository,
         private readonly ?JobReportUnitRepository  $reportUnits = null,
         private readonly ?DryRunFoundFiles         $dryRunFoundFiles = null,
     ) {}
@@ -1151,8 +1149,16 @@ class TaskPartialsController
         $byUnit = $reportUnits !== null && $job->reportUnit->groupsFiles();
         // A batch run writes its list while it is still finding files, and the list is shown once
         // it is whole, so a count that is only how far the listing got is never read as the run's.
-        $stagesResult = $this->taskJobRepository->progressStages($id)->log($this->resultHandler, __METHOD__);
-        $stages = $stagesResult->isSuccess() ? $stagesResult->getValue() : null;
+        // Only a running run that has not counted its files or started its work can still be
+        // finding them, because a run sent back to the queue starts again at none done, so the pull
+        // of a run that works its files reads no stage list, which the live updates keep current.
+        $unfinished = JobLifecycle::isUnfinishedStatus($job->status);
+        $sendsStages = !$unfinished || $request->getIntQuery('stages', 0) === 1;
+        $stages = null;
+        if ($sendsStages || $job->scopeFileCount < 1 || $job->percent < 1) {
+            $stagesResult = $this->taskJobRepository->progressStages($id)->log($this->resultHandler, __METHOD__);
+            $stages = $stagesResult->isSuccess() ? $stagesResult->getValue() : null;
+        }
         $findingFiles = $stages !== null && BatchRunStages::stillFindingFiles($stages);
         $followMediaFileId = !$byUnit && $request->getIntQuery('follow_live', 0) === 1 && JobLifecycle::isUnfinishedStatus($job->status)
             ? ($job->currentMediaFileId ?? 0)
@@ -1209,10 +1215,7 @@ class TaskPartialsController
         // rows the stage monitor updates live, unless the pull asks for the card, as the
         // browser's pull does while push is down and no live update reaches the card. The Run
         // card rides every pull with its retries.
-        $sideStages = null;
-        if (!JobLifecycle::isUnfinishedStatus($job->status) || $request->getIntQuery('stages', 0) === 1) {
-            $sideStages = $stages;
-        }
+        $sideStages = $sendsStages ? $stages : null;
 
         $renames = $this->seriesRenames($id, $job->taskKey);
         $realRunIds = $this->realRunIdsOf($job);
@@ -1453,7 +1456,7 @@ class TaskPartialsController
     /**
      * The sources of each unfinished scan that later launches joined, as {@see ScanSources::line()}
      * words them, keyed by job id. A running scan gets the sources of the queued scans it takes in.
-     * A scan one launch queued, and a failed read, have no line.
+     * A scan one launch queued has no line.
      *
      * @param list<TaskJob> $jobs
      * @return array<int, string>
@@ -1466,21 +1469,16 @@ class TaskPartialsController
                 $unfinished[$job->id] = $job;
             }
         }
-        $joins = $this->taskQueueRepository->scanJoins(array_keys($unfinished))
-            ->log($this->resultHandler, __METHOD__);
-        if ($joins->isFailure()) {
-            return [];
-        }
         $lines = [];
         foreach ($unfinished as $job) {
             $takenIn = $intake?->queuedJobsOf($job->id) ?? [];
             if ($takenIn === []) {
-                $line = ScanSources::line($job, $joins->getValue()[$job->id] ?? []);
+                $line = ScanSources::line($job, $job->scanRequests());
             } else {
                 $counts = [];
                 foreach ($takenIn as $queuedId) {
                     $queued = $unfinished[$queuedId] ?? null;
-                    foreach ($queued === null ? [] : ScanSources::counts($queued, $joins->getValue()[$queuedId] ?? []) as $source => $launches) {
+                    foreach ($queued === null ? [] : ScanSources::counts($queued, $queued->scanRequests()) as $source => $launches) {
                         $counts[$source] = ($counts[$source] ?? 0) + $launches;
                     }
                 }

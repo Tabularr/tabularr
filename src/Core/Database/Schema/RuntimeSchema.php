@@ -361,15 +361,7 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
-        foreach (self::scanWatchIntakeStatements() as $sql) {
-            /* sql-identifier: scanWatchIntakeStatements() returns only literal DDL */
-            $main->exec($sql);
-        }
 
-        foreach (self::scanJoinStatements() as $sql) {
-            /* sql-identifier: scanJoinStatements() returns only literal DDL */
-            $main->exec($sql);
-        }
 
         foreach (self::subtitleContentFactStatements() as $sql) {
             /* sql-identifier: subtitleContentFactStatements() returns only literal DDL */
@@ -391,10 +383,6 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
-        foreach (self::scanOwedTitleReadStatements() as $sql) {
-            /* sql-identifier: scanOwedTitleReadStatements() returns only literal DDL */
-            $main->exec($sql);
-        }
 
         foreach (self::subtitleDownloadAskStatements() as $sql) {
             /* sql-identifier: subtitleDownloadAskStatements() returns only literal DDL */
@@ -436,10 +424,6 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
-        foreach (self::owedTrackListingStatements() as $sql) {
-            /* sql-identifier: owedTrackListingStatements() returns only literal DDL */
-            $main->exec($sql);
-        }
 
         foreach (self::providerLaneStateStatements() as $sql) {
             /* sql-identifier: providerLaneStateStatements() returns only literal DDL */
@@ -471,10 +455,6 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
-        foreach (self::metadataProviderOwedFetchStatements() as $sql) {
-            /* sql-identifier: metadataProviderOwedFetchStatements() returns only literal DDL */
-            $main->exec($sql);
-        }
 
         foreach (self::mediaManagerOwedReadStatements() as $sql) {
             /* sql-identifier: mediaManagerOwedReadStatements() returns only literal DDL */
@@ -764,6 +744,9 @@ final class RuntimeSchema
      * with a failure, and `next_try_at` holds the row back until its next try. `credits` is 1
      * when the title lost the cast that kept its last fetch from asking for credits, so the
      * next pass fetches it with credits even when its stored answer is current.
+     *
+     * Only the runtime steps before R121 create it, and R121OwedWorkFromRuntime moves its rows into
+     * the main database and drops it, so a fresh runtime.db never has it.
      *
      * @return list<string>
      */
@@ -1159,6 +1142,9 @@ final class RuntimeSchema
      * scans, written when a scan reads the queue. The task list leaves a watch scan changed
      * since out of the scan's line, as the take leaves it whole.
      *
+     * Only the runtime steps before R121 create it, and R121OwedWorkFromRuntime moves its rows into
+     * the main database and drops it, so a fresh runtime.db never has it.
+     *
      * @return list<string>
      */
     public static function scanWatchIntakeStatements(): array
@@ -1175,6 +1161,9 @@ final class RuntimeSchema
      * `runtime.scan_joins`, how many launches of each trigger source joined a queued scan,
      * written when a launch adds its folders to a scan of the same kind. The task list names the
      * sources from it. A finished job's rows are forgotten at the next join.
+     *
+     * Only the runtime steps before R121 create it, and R121OwedWorkFromRuntime moves its rows into
+     * the main database and drops it, so a fresh runtime.db never has it.
      *
      * @return list<string>
      */
@@ -1247,6 +1236,9 @@ final class RuntimeSchema
      * `runtime.media_file_owed_track_listings`, the videos a scan noted for the New Subtitles
      * page whose MediaInfo it could not read, so their subtitle tracks are listed when a later
      * scan's gap fill reads it. `owed_at` is a database time.
+     *
+     * Only the runtime steps before R121 create it, and R121OwedWorkFromRuntime moves its rows into
+     * the main database and drops it, so a fresh runtime.db never has it.
      *
      * @return list<string>
      */
@@ -1333,6 +1325,9 @@ final class RuntimeSchema
      * that changed it, null when files of more than one category did, and when it was written.
      * The next Library Scan over a title enters it in its changed-title ledger and removes the
      * row once it finished.
+     *
+     * Only the runtime steps before R121 create it, and R121OwedWorkFromRuntime moves its rows into
+     * the main database and drops it, so a fresh runtime.db never has it.
      *
      * @return list<string>
      */

@@ -55,6 +55,7 @@ final class MediaTablePresetServiceTest extends TestCase
             \Tests\Support\References\ReferenceDirectories::holding([]),
             new FilterValueChoicesReader(new ShippedExtensionGroups(), self::createConfiguredStub(LibraryRepository::class, ['listLibraries' => Result::successWithArray([['id' => 3, 'name' => 'Movies']]), 'listLibrariesWithPaths' => Result::successWithArray([['id' => 3, 'name' => 'Movies', 'paths' => [['id' => 7, 'path' => '/media/Movies']]]])]), $resultHandler),
             self::createStub(\App\Web\Services\PresetSources::class),
+            new \App\Web\Services\TemplateCopyFollow($this->uiPresetRepository, new PresetTemplateRepository(self::createStub(Config::class), $logger), $resultHandler),
             $resultHandler,
             $logger,
             \Tests\Support\Config\FixedLibraryRegistry::withMusic(),

@@ -146,10 +146,10 @@ class ScanEnrichmentRunner
     private ChangedRows $changedRows;
 
     /**
-     * The earlier scans that died owing a canonical merge, as the moment each recorded it by job
-     * id, read at the start of the run. When there are any, this run's final merge covers the whole library and settles them.
+     * The earlier scans that died owing a canonical merge, as the number of the owed work ledger's
+     * write that recorded each, by job id, read at the start of the run. When there are any, this run's final merge covers the whole library and settles them.
      *
-     * @var array<int, string>
+     * @var array<int, int>
      */
     private array $abandonedOwedMerges = [];
 

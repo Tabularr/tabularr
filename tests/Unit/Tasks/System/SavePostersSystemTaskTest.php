@@ -34,6 +34,7 @@ use Tests\Support\Artwork\TinyImages;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\RunOptionsFactory;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -118,7 +119,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
 
         $outcome = $this->runTask();
 
-        self::assertSame('Save Posters stopped because the space Tabularr keeps for artwork is full, and only the 1,000 newest titles still get their posters saved then. The posters left load when a page first shows them.', $outcome->message);
+        self::assertSame('Save Posters stopped because the space Tabularr keeps for artwork is full, which then keeps pictures only for the 1,000 newest titles. The rest load when a page first shows them.', $outcome->message);
         self::assertSame('2 of 6 posters saved.', $outcome->count?->sentence());
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertSame([6, 5], $this->saved());
@@ -127,7 +128,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
 
         $this->owe([4]);
         $full = $this->runTask();
-        self::assertSame('Save Posters stopped because the space Tabularr keeps for artwork is full, and only the 1,000 newest titles still get their posters saved then. The poster left loads when a page first shows it.', $full->message);
+        self::assertSame('Save Posters stopped because the space Tabularr keeps for artwork is full, which then keeps pictures only for the 1,000 newest titles. The one left loads when a page first shows it.', $full->message);
         self::assertFalse($full->notable);
         self::assertSame([6, 5], $this->saved());
     }
@@ -159,7 +160,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
 
         $outcome = $this->runTask();
 
-        self::assertSame('To make room, Tabularr dropped 3 older pictures, which load again when a page shows them. Save Posters stopped because the space Tabularr keeps for artwork is full, and only the 1,000 newest titles still get their posters saved then. The poster left loads when a page first shows it.', $outcome->message);
+        self::assertSame('To make room, Tabularr dropped 3 older pictures, which load again when a page shows them. Save Posters stopped because the space Tabularr keeps for artwork is full, which then keeps pictures only for the 1,000 newest titles. The one left loads when a page first shows it.', $outcome->message);
         self::assertSame([40, 39, 38, 22, 21], $this->saved());
         self::assertNotNull($this->store->read('seen-today'));
         self::assertNull($this->store->read('seen-last-month'));
@@ -259,7 +260,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
         $outcome = $this->runTask();
 
         self::assertCount($most, $this->requests);
-        self::assertStringStartsWith('TMDB could not be read, so the posters it gives load when a page first shows them. ', $outcome->message);
+        self::assertStringStartsWith('TMDB could not be read, so its pictures load when a page first shows them. ', $outcome->message);
         self::assertStringEndsWith(' 8 posters failed.', $outcome->terminalMessage());
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
         self::assertSame([], $this->files());
@@ -279,7 +280,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
         $outcome = $this->runTask();
 
         self::assertSame(['https://image.tmdb.org/t/p/w500/poster-2.jpg'], $this->requests);
-        self::assertStringStartsWith('connection_1 was left out, so the posters it gives load when a page first shows them, because it has been unavailable since ', $outcome->message);
+        self::assertStringStartsWith('connection_1 was left out, so its pictures load when a page first shows them, because it has been unavailable since ', $outcome->message);
         self::assertStringEndsWith(' 1 of 2 posters saved; 1 failed.', $outcome->terminalMessage());
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
     }
@@ -295,7 +296,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
         $outcome = $this->runTask();
 
         self::assertCount(1, $this->requests);
-        self::assertSame('Save Posters stopped because the disk that holds the data of Tabularr is nearly full. The posters left load when a page first shows them.', $outcome->message);
+        self::assertSame('Save Posters stopped because the disk that holds the data of Tabularr is nearly full. The rest load when a page first shows them.', $outcome->message);
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
     }
 
@@ -348,6 +349,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
     private function runTask(): SystemTaskOutcome
     {
         $ran = $this->execute();
+        SystemTaskLines::assertLeavesTheCountToTheBar($ran);
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         $outcome = $ran->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
@@ -391,6 +393,9 @@ final class SavePostersSystemTaskTest extends ArtworkTest
             $this->cacheLimit,
         );
 
-        return $task->execute(new TaskExecutionContext(7, TaskKeys::of(SavePostersSystemTask::class), [], [], null), $reporter);
+        $checked = $task->execute(new TaskExecutionContext(7, TaskKeys::of(SavePostersSystemTask::class), [], [], null), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($checked);
+
+        return $checked;
     }
 }

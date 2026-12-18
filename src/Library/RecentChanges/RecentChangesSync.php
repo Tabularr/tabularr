@@ -67,6 +67,7 @@ class RecentChangesSync
         private readonly LoggerInterface $logger,
         private readonly MonotonicClock $clock,
         private readonly ConnectionReach $reach,
+        private readonly OwedRecentChangesReads $owedChangeReads,
         /**
          * The scan's run watch, so a scan's read of a server's changes asks no server the run may
          * not ask, and the scan's closing line names one it could not read. Optional for the
@@ -134,7 +135,7 @@ class RecentChangesSync
      * @param ?\Closure(): bool $mayGoOn
      * @param ?\Closure(string, bool=): void $progress
      */
-    public function run(?int $now = null, ?\Closure $mayGoOn = null, ?\Closure $progress = null): RecentChangesOutcome
+    public function run(?int $now = null, ?\Closure $mayGoOn = null, ?\Closure $progress = null, string $onlyConnection = ''): RecentChangesOutcome
     {
         $now ??= time();
         // The run opens the connections' run watch over its own list of the connections it could
@@ -142,18 +143,22 @@ class RecentChangesSync
         // not answer, or that the connection monitor holds, nothing more.
         $this->runWatch?->begin();
         try {
-            return $this->runOpen($now, $mayGoOn, $progress);
+            return $this->runOpen($now, $mayGoOn, $progress, $onlyConnection);
         } finally {
             $this->runWatch?->end();
         }
     }
 
-    private function runOpen(int $now, ?\Closure $mayGoOn, ?\Closure $progress): RecentChangesOutcome
+    private function runOpen(int $now, ?\Closure $mayGoOn, ?\Closure $progress, string $onlyConnection): RecentChangesOutcome
     {
         $outcome = new RecentChangesOutcome($this->runWatch?->notRead() ?? $this->reach->notRead());
+        $feeds = $this->feedConnections();
+        if ($onlyConnection !== '') {
+            $feeds = array_values(array_filter($feeds, static fn(Connection $connection): bool => $connection->id === $onlyConnection));
+        }
         // A connection the connection monitor holds unavailable is not asked, because the
         // request cannot succeed, and the run's message says since when and why.
-        $connections = $this->reach->askable($this->feedConnections(), $outcome->notRead);
+        $connections = $this->reach->askable($feeds, $outcome->notRead);
         foreach ($connections as $index => $connection) {
             if ($mayGoOn !== null && !$mayGoOn()) {
                 $outcome->stopped = true;
@@ -172,7 +177,11 @@ class RecentChangesSync
             }
         }
 
-        if (!$outcome->stopped) {
+        $this->oweUnread($feeds, $outcome);
+
+        // A run for one connection reads that connection's changes and the titles they name, and
+        // leaves the reads that are due of other connections to the next run or scan.
+        if (!$outcome->stopped && $onlyConnection === '') {
             $outcome->owedReads = $this->readOwedTitles($progress);
             // A file a media server has not listed waits on the server's next scan of its
             // library, and the run counts each scan the server made since, as a Library Scan
@@ -189,6 +198,29 @@ class RecentChangesSync
         }
 
         return $outcome;
+    }
+
+    /**
+     * Owes a read of each connection of the run that gave it no answer, asked and reaching nothing
+     * or left out because the connection monitor holds it unavailable, so a run reads it once the
+     * monitor sees it answer again, through {@see OwedRecentChangesReads}, and no folder its changes
+     * name waits for a run that does not come while the task's schedule is off. A connection that
+     * answered with something Tabularr could not use is owed nothing, because the monitor sees it
+     * answer at once, and a run for it every five minutes would read it no better.
+     *
+     * The run's closing line then says that Tabularr reads them again once they answer, when every
+     * connection it could not read is owed a read, and otherwise that the next run asks them again.
+     *
+     * @param list<Connection> $feeds
+     */
+    private function oweUnread(array $feeds, RecentChangesOutcome $outcome): void
+    {
+        $unread = array_values(array_filter($feeds, static fn(Connection $connection): bool => $outcome->notRead->didNotAnswer($connection->name !== '' ? $connection->name : $connection->id)));
+        if ($unread === []) {
+            return;
+        }
+        $owed = $this->owedChangeReads->owe(array_map(static fn(Connection $connection): string => $connection->id, $unread))->log($this->resultHandler, __METHOD__);
+        $outcome->notReadOwed = $owed->isSuccess() && $outcome->notRead->accountsNotRead() === 0 && count($unread) === $outcome->notRead->count();
     }
 
     /**
@@ -230,6 +262,8 @@ class RecentChangesSync
         // A server that did not answer earlier in the scan, or that the connection monitor holds
         // unavailable, is asked nothing, and the scan's closing line names it.
         if ($this->runWatch !== null && !$this->runWatch->mayAsk($connection->id)) {
+            $this->owedChangeReads->owe([$connection->id])->log($this->resultHandler, __METHOD__);
+
             return $nothing;
         }
         $began = $this->clock->now();
@@ -244,6 +278,10 @@ class RecentChangesSync
             $this->logger->notice('A scan read no recent change of ' . LogText::name($connection->name) . ': ' . $why, LogCategory::forClass(self::class));
             if (!is_string($read)) {
                 $this->runWatch?->notRead()?->failed($connection, $read);
+                // A server that gave no answer is read by a run once the monitor sees it answer again.
+                if ($read === null || !$read->answered()) {
+                    $this->owedChangeReads->owe([$connection->id])->log($this->resultHandler, __METHOD__);
+                }
             }
 
             return $nothing;
@@ -407,13 +445,12 @@ class RecentChangesSync
      */
     private function recordQueued(Connection $connection, array $keys): bool
     {
-        $found = $this->cursors->find($connection->id)->log($this->resultHandler, __METHOD__);
-        $stored = $found->isSuccess() ? $found->getValue() : null;
-        if ($stored === null) {
-            return false;
-        }
+        $saved = $this->cursors->change(
+            $connection->id,
+            static fn(?ConnectionChangeCursor $stored): ?ConnectionChangeCursor => $stored?->withQueued($stored->queued + $keys),
+        )->log($this->resultHandler, __METHOD__);
 
-        return $this->cursors->save($connection->id, $stored->withQueued($stored->queued + $keys))->log($this->resultHandler, __METHOD__)->isSuccess();
+        return $saved->isSuccess() && $saved->getValue();
     }
 
     /**
@@ -428,13 +465,22 @@ class RecentChangesSync
      */
     private function saveTaking(Connection $connection, ConnectionChangeCursor $cursor, array $takenKeys): bool
     {
-        $found = $this->cursors->find($connection->id)->log($this->resultHandler, __METHOD__);
-        $queued = $found->isSuccess() ? ($found->getValue()->queued ?? []) : $cursor->queued;
-        $queued = array_diff_key($queued, array_fill_keys($takenKeys, true));
         $oldest = $cursor->since - SettingsRegistry::RECENT_CHANGES_OVERLAP_SECONDS;
-        $queued = array_filter($queued, static fn(?int $stamp): bool => $stamp === null || $stamp >= $oldest);
+        $saved = $this->cursors->change(
+            $connection->id,
+            static function (?ConnectionChangeCursor $stored, bool $read) use ($cursor, $takenKeys, $oldest): ConnectionChangeCursor {
+                $queued = array_diff_key($read ? ($stored->queued ?? []) : $cursor->queued, array_fill_keys($takenKeys, true));
 
-        return $this->cursors->save($connection->id, $cursor->withQueued($queued))->log($this->resultHandler, __METHOD__)->isSuccess();
+                return $cursor->withQueued(array_filter($queued, static fn(?int $stamp): bool => $stamp === null || $stamp >= $oldest));
+            },
+        )->log($this->resultHandler, __METHOD__);
+        if (!$saved->isSuccess() || !$saved->getValue()) {
+            return false;
+        }
+        // The connection answered and its changes were read, so a read it was owed is made.
+        $this->owedChangeReads->settle($connection->id)->log($this->resultHandler, __METHOD__);
+
+        return true;
     }
 
     /**
@@ -914,9 +960,10 @@ class RecentChangesSync
      */
     private function saveTimedOutReads(Connection $connection, ConnectionChangeCursor $began, int $count): void
     {
-        $found = $this->cursors->find($connection->id)->log($this->resultHandler, __METHOD__);
-        $stored = $found->isSuccess() ? $found->getValue() : null;
-        $this->cursors->save($connection->id, ($stored ?? $began)->withTimedOutReads($count))->log($this->resultHandler, __METHOD__);
+        $this->cursors->change(
+            $connection->id,
+            static fn(?ConnectionChangeCursor $stored): ConnectionChangeCursor => ($stored ?? $began)->withTimedOutReads($count),
+        )->log($this->resultHandler, __METHOD__);
     }
 
     /**

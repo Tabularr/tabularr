@@ -36,7 +36,7 @@ final class StagedOutputProbeTest extends TestCase
         self::assertEquals(new StagedOutputProbe(
             'Matroska',
             2702.4,
-            [new StagedProbeTrack(format: 'AVC', width: 1280, height: 720)],
+            [new StagedProbeTrack(format: 'AVC', width: 1280, height: 720, hdr: 'SDR')],
             [
                 new StagedProbeTrack(format: 'AC-3', language: 'en', title: 'Main', channels: 6, default: true),
                 new StagedProbeTrack(format: 'MPEG Audio', language: 'de', channels: 2, formatProfile: 'Layer 3'),
@@ -50,7 +50,7 @@ final class StagedOutputProbeTest extends TestCase
         $probe = new StagedOutputProbe(
             'MPEG-4',
             61.0,
-            [new StagedProbeTrack(format: 'HEVC', width: 3840, height: 2160)],
+            [new StagedProbeTrack(format: 'HEVC', width: 3840, height: 2160, hdr: 'Dolby Vision profile 8.1')],
             [new StagedProbeTrack(format: 'MPEG Audio', language: 'ja', channels: 2, default: true, formatProfile: 'Layer 3')],
             [new StagedProbeTrack(format: 'UTF-8', language: 'en', title: 'Full', forced: false)],
         );
@@ -98,5 +98,17 @@ final class StagedOutputProbeTest extends TestCase
         self::assertFalse(StagedProbeTrack::fromArray(['default' => 1, 'forced' => 'true'])->forced);
         self::assertTrue(StagedProbeTrack::fromArray(['default' => true, 'forced' => true])->forced);
         self::assertEquals(new StagedOutputProbe(), StagedOutputProbe::fromArray([]));
+    }
+
+    public function testAVideoTrackKeepsItsHdrFormatAndAStoredTrackWithoutOneReadsAsNotRead(): void
+    {
+        $record = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
+            format: 'HEVC',
+            hdrFormat: 'SMPTE ST 2094 App 4 / SMPTE ST 2086',
+            hdrFormatCompatibility: 'HDR10+ Profile B / HDR10',
+        )]);
+
+        self::assertSame('HDR10+', StagedOutputProbe::fromRecord($record)->video[0]->hdr);
+        self::assertNull(StagedProbeTrack::fromArray(['format' => 'HEVC'])->hdr);
     }
 }

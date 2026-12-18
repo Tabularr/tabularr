@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution\Support;
 
+use App\Core\Progress\ProgressCount;
 use App\Library\ValueObjects\ScanPhase;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\Support\TaskScanProgressListenerFactory;
@@ -48,5 +49,20 @@ final class TaskScanProgressListenerTest extends TestCase
         self::assertNotSame($a, $b);
         $a->onScanProgress(ScanPhase::reconcile(), 5, 'First');
         $b->onScanProgress(ScanPhases::of('plex'), 10, 'Second');
+    }
+
+    /**
+     * The walk's count goes under the run's results bar, as "2,550 of 3,181 checked", so the line
+     * beside it leaves the count out. A step without such a count writes no count.
+     */
+    public function testTheWalksCountGoesToTheResultsBar(): void
+    {
+        $reporter = $this->createMock(TaskProgressReporter::class);
+        $reporter->expects($this->once())->method('systemCount')->with(2550, 3181);
+        $reporter->expects($this->exactly(2))->method('emit');
+        $listener = new TaskScanProgressListenerFactory()->create($reporter);
+
+        $listener->onScanProgress(ScanPhase::reconcile(), 9, 'Scanning files, step 1 of 10', new ProgressCount('', 2550, 3181, 'files'));
+        $listener->onScanProgress(ScanPhase::mediaInfo(), 40, 'Reading MediaInfo 5 of 10 files, step 3 of 10');
     }
 }

@@ -191,7 +191,19 @@ run works toward a whole it knows, as "3 of 12 checked", through
 `TaskProgressReporter::systemCount()`. The line under the task's name holds only what is not a
 count, as CODING_STANDARDS "A run's counts go under its results bar" says. The closing message the
 notifications, the Events page, the task monitor and the Active Now card read is that line
-followed by the count's sentence, so they still read a whole sentence. A run that finished before
+followed by the count's sentence, so they still read a whole sentence, and a run whose line is
+empty names its task first on the Events page and in its notifications, as "'Measure Folder Sizes'
+finished: 7 data folders measured.", as a library scan's run does. A library scan passes the walk's
+count of the files it checked to the bar while the walk runs, as "2,550 of 3,181 checked", so the
+walk's line says only "Scanning files" and its step. Each progress push of a run that holds a count,
+a user task's run or a system task's, carries its counts as `result_counts`. The Tasks page writes
+them under a running card whose results name their word in `data-live-tally` and draws its results
+bar again when the bar names its first part in `data-live-bar`, and the task monitor writes its
+count marked `data-live-counts`, so the counts move with the run on a page left open. A run that
+reports by season or title has no such mark, because a push counts its files. A library scan's
+finished count reads the new files
+apart, as "3,181 files added" for a first scan or "3 of 3,181 files added; 5 changed", from the
+`result_matched` column, which no other system run uses. A run that finished before
 system tasks counted stored no noun, so it reads as it did, "Completed" under its bar and its whole
 closing sentence under its name.
 
@@ -561,7 +573,7 @@ sends one while the run stays queued.
 A run whose start moves later goes the other way, and is announced the same way. A delayed launch
 that joins a waiting run, as Bazarr's folder webhook does for each file it writes into one folder,
 moves the run's start out through `TaskQueueRepository::deferQueuedJob()`, or through
-`joinQueuedScan()` for a scan, and a run whose start had come while it waited behind another run
+`ScanFoldersOwedRepository::addToWaitingScan()` for a scan, and a run whose start had come while it waited behind another run
 had a card, a chip, and a place in the top bar's count. `TaskHandler` sends a `queued` event with
 `start_moved` when that write moved the start, which `QueuedJobDeferral::Moved` and
 `JoinedScan::$startMoved` say, so Active Now and the chips read themselves again rather than change
@@ -667,7 +679,7 @@ not interchangeable:
 Both compare paths with `SameFileOnDisk`, so a launch collapses only into a job that names the same
 file on this host. Two names that differ only in case are two files on Linux. On Windows and macOS
 they are one file where the disk gives them one device and inode, or gives no answer, as
-[PATHS.md "Comparison keys"](PATHS.md#comparison-keys) says. The folders a queued watch scan takes in
+[PATHS.md "Comparison keys"](PATHS.md#comparison-keys) says. The folders a waiting scan takes in
 compare the same way. A job on a folder does not answer a launch for a file in it, because its run
 may leave that file out, and a job on a file does not answer a launch for the folder. The check that
 makes a launch wait, `hasActiveJobForPath()`, compares by one key for every spelling of a file on
@@ -725,10 +737,27 @@ A system task reads no File List Source and passes none.
 
 A scan that has to wait adds its folders to a scan of the same kind already waiting, so a burst
 of imports, folder changes, and presses behind a running scan leaves one waiting scan.
-`TaskHandler::launch()` asks `TaskQueueRepository::joinQueuedScan()` after the two checks above,
-for every scan-family launch that names folders, whoever queued it. A first scan of 138,000
+`TaskHandler::launch()` asks `ScanFoldersOwedRepository::addToWaitingScan()` after the two checks
+above, for every scan-family launch that names folders, whoever queued it. A first scan of 138,000
 files runs for hours, and on 2026-11-25 production queued 125 Library Scans behind one, nearly
 all from Sonarr and Radarr import hooks.
+
+The waiting scan holds no folders of its own. Each folder it owes is a row of the main database's
+table `scan_owed_folders`, which names the job, the folder, the source that asked for it, and the
+number of the write that last touched it. A launch that no waiting scan takes in queues its own
+scan, whose folders `holdFoldersOf()` then moves into the table and whose options it marks
+`owed_folders`, so the launches after it add theirs to it. `TaskJobRepository::JOB_COLUMNS` reads
+a marked job's rows as its target paths, so the task list, the queue, and every other reader see
+its folders. The worker that starts the job takes the rows into the job's own target paths,
+`takeForRun()`, so the run's record names what it scans, and a job whose every folder a running
+scan took meanwhile ends at its start with nothing to do. Every write of a row takes the next
+value of the sequence `scan_owed_sequences.scan_owed_folders` in the same transaction, which never goes
+back, so a running scan tells a folder written after its read from one it read without comparing
+clocks. The table is in the main database and not in runtime.db because a lost row is a change no
+scan reads until a whole scan, and because the take ends a waiting job in the same transaction as
+its last rows, which SQLite makes atomic only inside one database file. Two launches that find no
+waiting scan at the same moment can still queue two waiting scans of one kind, and the next
+launch joins the older one.
 
 | A waiting scan joins a launch when | Because |
 |---|---|
@@ -763,8 +792,8 @@ receipt names it. A scan button says "Added 3 folders to the scan already queued
 The job vouches for its files, as a [writer handover](FILE_USE.md#writer-handover), only while
 every launch in it did, and the join keeps its `queued_at`, so a join never vouches for a file
 nobody vouched for. A Library Scan reads no handover itself, because the file use probes are a
-batch task's. `runtime.scan_joins` counts the launches of each trigger source that joined a
-waiting scan, and the task list and the task monitor name them as its Sources.
+batch task's. The waiting scan's option `scan_requests` counts the launches of each trigger
+source that asked for it, and the task list and the task monitor name them as its Sources.
 
 ### The job row carries the gates
 
@@ -836,10 +865,13 @@ scan still walked are counted again with the new titles.
 | `canceled` | Stopped by the user | Yes |
 
 `TaskJobLifecycleRepository::markFinished()` writes a terminal state once, and the first
-terminal write wins. One job ends without a worker: a queued watch-triggered Library Scan whose
-folders a running Library Scan walked and then took, in `TaskQueueRepository::takeQueuedWatchScanPaths()`. It
-turns `completed` at 100 percent with the line "Scanned by job #N, the library scan that was
-running." and has no log of its own, because the running job's log holds the walk.
+terminal write wins. One job ends without a worker: a waiting Library Scan whose folders a
+running Library Scan walked and then took, in `ScanFoldersOwedRepository::takeWalked()`. It turns
+`completed` at 100 percent with the line "Scanned by the library scan that was already running,
+#N." and has no log of its own, because the running job's log holds the walk. A waiting scan
+whose last folder that take ended after its worker claimed it ends `completed` at its start, with
+the line "A library scan that was already running scanned every folder this scan was waiting
+for."
 [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) covers which folders it takes. Only `completed` and `completed_with_errors` write 100 percent, as
 `JobLifecycle::endsAtFullPercent()` says. A failed or canceled row keeps the percent it
 reached, and every event that closes it repeats that stored percent.
@@ -1451,6 +1483,31 @@ reads every option whichever tab is open. The frame around the preset and the fo
 a preset keeps, and the target sits outside it. `app/task-run-summary` writes the line that
 says what will run, from the schema and the collected values alone.
 
+### Saved options across versions
+
+A preset, a schedule, a trigger, a run, the presets a run kept, and the defaults a run recorded
+store their options under the names they were saved with, and each row records the version of
+the options in `options_version`, which is `TaskOptionHistory::VERSION` when it was written. No
+schema step rewrites them. `SavedTaskOptions` reads every one through what each option declares
+it was before, `earlier_keys`, `earlier_values`, and `earlier_defaults`, so a renamed option or
+value and a changed default reach every saved set when it is loaded:
+
+| Saved set | Read by | What applies |
+|---|---|---|
+| A preset | `TaskPresetRepository` when it reads the row | Earlier names, earlier values, and every default changed after its version |
+| A schedule's own options | `ScheduledTaskLauncher` when it launches the run | The same, and a kept default only for a schedule with no preset, because its presets hold the options it leaves out |
+| A trigger with no preset | `TriggerHookController` when it launches the run | The changed defaults of its version |
+| A run in the queue | `TaskJobRepository` and `TaskQueueRepository`, and `QueuedJobGate` writes the run's options at the current version when a worker claims it | The same as a preset |
+| A run that started or finished, the presets it kept, and the defaults it recorded | `asRan()` and `recordedDefaults()` | Earlier names and values only, so the Task Monitor shows the values it ran with |
+| Retry and Run for Real | `TaskLifecycleService::relaunchOptions()` | The source run's options with every default changed after its version |
+| A settings file and a preset string | `SettingsBundleService` and `TaskPresetTransfer` | The version the file gives, and the first version for a file that gives none |
+
+A changed default declares `FOLLOW` or `KEEP`. `FOLLOW` drops an old default that a set saved
+before the change holds, because the Run Task panel saves every value it shows, and `KEEP` gives
+the old default to a set saved before the change that leaves the option out. A value a person
+chose is never changed. `TaskOptionHistory::shown()` takes the declarations out of every schema
+the panel, the API, and a settings page read, so only `SavedTaskOptions` sees them.
+
 [CODING_STANDARDS "Task options"](CODING_STANDARDS.md#task-options--three-tiers-one-owner)
 holds the full rules, the add-an-option checklist, and the traps.
 
@@ -1468,6 +1525,7 @@ A preset is a named set of tier 4 options for one task, stored in `task_presets`
 | A built-in is read-only | `updatePreset()` and `deletePreset()` refuse it, and an import skips its name |
 | An imported string makes a user preset under a free name | `TaskPresetTransfer::import()` and `freeName()`, "Name" and then "Name (2)" |
 | Every preset has a portable ID that never changes | `task_presets.uid` and `idx_task_presets_uid`, written by `TaskPresetUid` on every insert |
+| A preset saved with no name is `Preset - <task> - <time>`, and the task's name in it follows a rename of the task | `GeneratedName::newPreset()`, `name_kind`, and `GeneratedNameSync` |
 
 Run Task, the Task Presets settings page, and the schedule dialog edit presets through the
 `/ui/tasks/presets/*` endpoints and `app/task-preset-dialog`, which mounts
@@ -1499,14 +1557,19 @@ description as a second line. A menu that lists presets of more than one task gr
 task. A built-in opens read-only, with Duplicate.
 
 `TaskPresetTransfer` moves one preset between installs as a JSON string with `format`
-`task-preset`, `version` 4, `task_key`, `task`, `name`, `description`, and `options`. Copy JSON
+`task-preset`, `version` 5, `task_key`, `task`, `name`, `description`, `options`, and
+`options_version`, which the import reads the options through as [Saved options across
+versions](#saved-options-across-versions) says. Copy JSON
 on the Task Presets settings page and in the preset editor exports it, and Import Preset reads it. An
 import refuses another format, a newer version, or a task key this install lacks. A version 1 string
 is read under the option keys schema step 238 renamed. A string older than version 3 comes from
 before seven tasks turned their extra work off by default, so each such option it leaves out arrives
 on, through `V326TaskDefaultsMatchTheirNames::options()`, as schema step V326 holds it in a stored preset. A string older than version 4 comes from before
 Write to Log File decided for a run, so a preset of one of the 15 tasks whose default was off arrives
-with the option on, through `V337SavedRunsWriteTheirLogFile::options()`. It lists and
+with the option on, through `V337SavedRunsWriteTheirLogFile::options()`. A string older than version
+5 holds the Auto-accept Output switch, which Finished Output reads as its earlier name. A name
+Tabularr made from the task's name, under the name the task has now or had before, is saved with the
+task's name here, and stays one Tabularr made unless another preset holds it. It lists and
 drops the options `TaskPresetOptionsValidator` refuses, and passes the rest through
 `LaunchOptionSanitizer`. A library, a connection, or a rename preset travels by name under
 `references`, through `TaskOptionReferences`. An import that finds none of what an option names is
@@ -1649,7 +1712,7 @@ and `StagedAdjustmentDeclarationTest` fails a list that names a kind twice or No
 |---|---|---|---|
 | `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes`, and `removes` | Split Multi-Episode Files, and Join Video Parts with `removes` | Moves, adds, or removes marks on the original's timeline, or with `removes` marks stretches of the output to cut out |
 | `ChooseItems` | `label`, `item`, `items`, `orders`, and `kept` and `left`, the lines an item whose box the person changed shows | Add AC3 Track from DTS or TrueHD, Add Stereo AAC Track, Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
-| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan |
+| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, Convert Embedded Picture Subtitles to SRT Files, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan. For Convert Embedded Picture Subtitles to SRT Files it opens the Edit step on the waiting SRT file beside its video, whose Apply writes the corrections into that file, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md) says |
 | `None` | `reason` | Every other stager | Run Again with Other Options only |
 
 The data an adjustment opens on travels in the file's report, `FileReport::$adjustment`, so a
@@ -2116,8 +2179,12 @@ characters with at least one letter, minted once and never changed, and it is th
 identity the database, the triggers, the API, and the real-time payloads carry. PHP code names
 a task by its class. People read its label. The handle is the label in kebab case, which
 `bin/run.php --run` takes and a log file is named after. A rename changes the label and the
-handle and nothing that is stored. Its schema step renames what the app named after the old
-label, and its runtime step gives old events the new handle. Its manual page moves to the new
+handle and nothing that is stored, and needs no schema step. A name Tabularr made from the label,
+a preset saved with no name, a schedule the scheduler seeds, or the name the trigger wizard
+offers, stores the text around the label with its kind in `name_kind`, `name_prefix`, and
+`name_suffix`, and `GeneratedNameSync` writes it with the new label when the web server and the
+background runner start, while a name a person gave stays as it is. Its runtime step gives old
+events the new handle. Its manual page moves to the new
 handle's address, and the old address answers as a page that does not exist, because
 Tabularr keeps no paths for old names.
 
@@ -2178,6 +2245,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Clean Subtitle Files](../site/content/manual/subtitle-tasks/clean-subtitle-files.md) | `clean-subtitle-files` | `4b48ea81` | `CleanSubtitleFiles` |
 | [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md) | `convert-dolby-vision-profile-7-to-8-1` | `56e572fc` | `ConvertDolbyVisionProfile7To81` |
 | [Convert Embedded ASS to SRT](../site/content/manual/subtitle-tasks/convert-embedded-ass-to-srt.md) | `convert-embedded-ass-to-srt` | `5ae46524` | `ConvertAssToSrt` |
+| [Convert Embedded Picture Subtitles to SRT Files](../site/content/manual/subtitle-tasks/convert-embedded-picture-subtitles-to-srt-files.md) | `convert-embedded-picture-subtitles-to-srt-files` | `38fe7369` | `ConvertEmbeddedPictureSubtitlesToSrtFiles` |
 | [Convert Embedded VTT to SRT](../site/content/manual/subtitle-tasks/convert-embedded-vtt-to-srt.md) | `convert-embedded-vtt-to-srt` | `4f522198` | `ConvertVttToSrt` |
 | [Convert Subtitle Files](../site/content/manual/subtitle-tasks/convert-subtitle-files.md) | `convert-subtitle-files` | `a5f62764` | `ConvertSubtitles` |
 | [Convert to MKV](../site/content/manual/convert-tasks/convert-to-mkv.md) | `convert-to-mkv` | `4c0462e8` | `ConvertToMkv` |

@@ -15,6 +15,7 @@ use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\RebuildMusicCreditsSystemTask;
 use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /** Checks music credit repairs through the manual system task against in-memory SQLite. */
@@ -154,6 +155,7 @@ final class RebuildMusicCreditsSystemTaskTest extends LibraryMutationDatabaseTes
             new TaskExecutionContext(1, TaskKeys::of(RebuildMusicCreditsSystemTask::class), [], [], null),
             self::createStub(TaskProgressReporter::class),
         );
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isFailure());
         self::assertSame('Run limit reached.', $result->getMessage());
         self::assertSame($snapshot, $this->snapshot());
@@ -280,7 +282,10 @@ final class RebuildMusicCreditsSystemTaskTest extends LibraryMutationDatabaseTes
         );
         $context = new TaskExecutionContext(1, TaskKeys::of(RebuildMusicCreditsSystemTask::class), ['all_music' => $all], [], null);
         self::assertSucceeded($task->validate($context));
-        return $task->execute($context, $reporter ?? self::createStub(TaskProgressReporter::class));
+        $checked = $task->execute($context, $reporter ?? self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($checked);
+
+        return $checked;
     }
 
     /** @return array<string, list<array<string, mixed>>> */

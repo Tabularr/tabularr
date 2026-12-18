@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 use App\Tasks\Jobs\ReviewSource;
@@ -74,6 +75,42 @@ final class TaskDashboardContentViewTest extends TestCase
         self::assertMatchesRegularExpression('/<span class="td-progress-elapsed">Joins Library Scan #5150<\/span>/', $watchCard);
         $runningCard = substr($html, (int) strpos($html, 'id="td-active-job-5150"'), (int) strpos($html, 'id="td-active-job-5151"') - (int) strpos($html, 'id="td-active-job-5150"'));
         self::assertStringNotContainsString('Joins', $runningCard);
+    }
+
+    /**
+     * A running card's count under its results bar names the word it counts in, and its bar names
+     * the count its first part shows, so the page moves "2,550 of 3,181 checked" and "20 of 40
+     * processed" and the bar's parts with each push of the run. A run that reports by season or
+     * title counts other things than the push's files, so its card keeps what the server drew.
+     */
+    public function testARunningCardNamesTheWordOfItsCountAndItsBarForThePage(): void
+    {
+        $scan = $this->createJob(5150, TaskKeys::scan('scan'), 'running', 12, 3181, 2550);
+        $move = $this->createJob(5151, TaskKeys::of(MoveFiles::class), 'running', 50, 40, 20);
+        $queued = $this->createJob(5152, TaskKeys::of(MoveFiles::class), 'queued', 0);
+        $seasons = $this->createJob(5153, TaskKeys::of(MoveFiles::class), 'running', 50, 40, 20, reportUnit: ReportUnit::Season);
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $html = $renderer->render('partials/task-dashboard-content.php', [
+            'jobs' => [],
+            'activeJobs' => [$scan, $move, $queued, $seasons],
+            'summary' => new TaskHistorySummary(['running' => 4]),
+            'resultSnapshots' => [TaskKeys::scan('scan') => TaskResultSnapshot::forProfile(TaskResultProfile::System)],
+        ]);
+
+        $card = static function (int $id) use ($html): string {
+            $start = (int) strpos($html, 'id="td-active-job-' . $id . '"');
+            $end = strpos($html, 'id="td-active-job-' . ($id + 1) . '"');
+
+            return substr($html, $start, $end === false ? null : $end - $start);
+        };
+        self::assertMatchesRegularExpression('/<span class="td-tally-summary" data-live-tally="checked"[^>]*><span class="td-summary-line">2,550 of 3,181 checked<\/span>/', $card(5150));
+        self::assertStringContainsString('<div class="progress progress--sm" data-live-bar="none">', $card(5150));
+        self::assertMatchesRegularExpression('/<span class="td-tally-summary" data-live-tally="processed"[^>]*><span class="td-summary-line">20 of 40 processed<\/span>/', $card(5151));
+        self::assertStringContainsString('<div class="progress progress--sm" data-live-bar="changed">', $card(5151));
+        // A run that has not counted yet has an empty bar, hidden until its first count arrives.
+        self::assertStringContainsString('<div class="progress progress--sm" data-live-bar="changed" hidden><div class="progress__segment td-breakdown-ok" style="width: 0%"></div>', $card(5152));
+        self::assertStringNotContainsString('data-live-tally', $card(5153));
+        self::assertStringNotContainsString('data-live-bar', $card(5153));
     }
 
     /**
@@ -1541,6 +1578,7 @@ final class TaskDashboardContentViewTest extends TestCase
         ?string $errorMessage = null,
         string $triggerSource = 'system',
         array $options = [],
+        ReportUnit $reportUnit = ReportUnit::File,
     ): TaskJob {
         return new TaskJob(
             id: $id,
@@ -1568,6 +1606,7 @@ final class TaskDashboardContentViewTest extends TestCase
             updatedAt: '2026-07-15T13:33:57Z',
             resultMatched: 0,
             resultWouldChange: 0,
+            reportUnit: $reportUnit,
         );
     }
 }
