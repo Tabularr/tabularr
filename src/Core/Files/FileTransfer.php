@@ -1108,6 +1108,47 @@ class FileTransfer
     }
 
     /**
+     * Whether the disk of `$destination` has room for a copy of every file of `$sources` together,
+     * such as a video and the subtitles that go with it, as {@see roomToCopy()} asks for one. A
+     * source whose size cannot be read counts nothing, because its copy then says what is wrong.
+     *
+     * @param list<string> $sources
+     * @return Result<null>
+     */
+    public function roomToCopyAll(array $sources, string $destination, string $what): Result
+    {
+        $bytes = 0;
+        foreach ($sources as $source) {
+            $phpSource = WindowsLongPath::forPhp($source);
+            $size = is_file($phpSource) ? @filesize($phpSource) : false;
+            $bytes += is_int($size) ? $size : 0;
+        }
+
+        return $this->outputRoom->check(dirname($destination), $bytes, $what);
+    }
+
+    /**
+     * Whether the disk of `$destination` has room for the files of `$sources` when {@see move()}
+     * puts them there, the first being the file that moves to `$destination` and the others the
+     * files that go with it, such as its subtitles. A move on one drive is a rename, which needs no
+     * room, and a move to another drive is a copy, which asks as {@see roomToCopyAll()} does. A
+     * drive that cannot be told is asked, because a refusal that names its folder is better than a
+     * disk filled part way.
+     *
+     * @param list<string> $sources
+     * @return Result<null>
+     */
+    public function roomToMove(array $sources, string $destination, string $what): Result
+    {
+        $source = $sources[0] ?? '';
+        if ($source === '' || is_link(WindowsLongPath::forPhp($source)) || $this->deviceIdentity->sameDevice($source, dirname($destination)) === true) {
+            return Result::success('The move is a rename.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->roomToCopyAll($sources, $destination, $what);
+    }
+
+    /**
      * Gives an existing file new contents the app produced. A file with one name is replaced
      * through {@see writeFile()}, so a process that ends part way leaves the old file whole. A
      * link, or a file with other names, is written where it stands by {@see rewriteInPlace()},

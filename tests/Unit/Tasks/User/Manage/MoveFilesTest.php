@@ -1013,6 +1013,41 @@ final class MoveFilesTest extends TestCase
         self::assertDirectoryDoesNotExist($destDir);
     }
 
+    /**
+     * A move to another drive is a copy, so it asks the destination's disk for the room of the
+     * video first, as every output asks, and a disk one byte short keeps the video where it is.
+     */
+    public function testAMoveToAnotherDriveWithoutRoomKeepsTheVideo(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+
+        $result = $this->task(transfer: FileTransferFactory::crossDeviceWithFreeSpace((float) (filesize($src) - 1)))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('a.mkv needs, so it was not written.', (string) $result->getCause()?->getMessage());
+        self::assertSame(['content', false], [file_get_contents($src), file_exists($dest . '/a.mkv')]);
+    }
+
+    /**
+     * The subtitle that follows the video to another drive asks for its room with the video, so a
+     * disk with room for the video alone moves neither, and the refusal counts both.
+     */
+    public function testAMoveToAnotherDriveCountsTheSubtitleThatFollowsTheVideo(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $subtitle = $this->makeFile('src/a.en.srt');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+
+        $result = $this->task(transfer: FileTransferFactory::crossDeviceWithFreeSpace((float) filesize($src)))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('a.mkv and of the file that goes with it needs, so it was not written.', (string) $result->getCause()?->getMessage());
+        self::assertSame([true, true, false, false], [file_exists($src), file_exists($subtitle), file_exists($dest . '/a.mkv'), file_exists($dest . '/a.en.srt')]);
+    }
+
     /** A cross-device move preserves bytes and modification time before removing the source. */
     public function testCrossDeviceMovePreservesTheFile(): void
     {

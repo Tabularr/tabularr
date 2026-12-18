@@ -235,7 +235,9 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
 
         $chosen = new SubtitleTrackCollection(array_map(static fn(array $entry): SubtitleTrack => $entry['track'], $planned));
         $taskRunFile->setItemDataValue('tracks', $chosen);
-        $extracted = $this->extractor->extract($taskRunFile, $chosen)->log($this->resultHandler, __METHOD__);
+        // The failure is returned with this as its cause and logged once, where the run logs what
+        // the task returns, so the Events page shows it once.
+        $extracted = $this->extractor->extract($taskRunFile, $chosen);
         if ($extracted->isFailure()) {
             return Result::dependencyFailure('Could not extract the picture subtitles')->withCause($extracted);
         }
@@ -245,7 +247,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
         foreach ($planned as $entry) {
             $track = $entry['track'];
             $this->logger->verbose('Reading ' . self::trackName($track) . ' with the ' . $entry['model']->language . ' model...', LogCategory::forClass(self::class));
-            $text = $this->ocr->read($track->getSubtitleFile()->getRealPath(), $entry['model'])->log($this->resultHandler, __METHOD__);
+            $text = $this->ocr->read($track->getSubtitleFile()->getRealPath(), $entry['model'], video: $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
             if ($text->isFailure()) {
                 return Result::commandFailure("Could not read a picture subtitle\n" . self::trackName($track))->withCause($text);
             }

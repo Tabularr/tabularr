@@ -433,6 +433,37 @@ final class CheckSubtitleLanguagesTest extends TestCase
         self::assertNotSame([], array_diff(scandir($trash) ?: [], ['.', '..']), 'the copy reached the trash');
     }
 
+    /**
+     * The copy of a flagged track is a courtesy, so a trash disk without the room an output needs
+     * leaves it unwritten, and the track is still flagged.
+     */
+    public function testAFullTrashDiskWritesNoCopyAndTheTrackIsStillFlagged(): void
+    {
+        $trash = $this->createTemporaryDirectory('mislabeled-full-trash');
+        $task = $this->task(['backup_to_trash' => true], [$this->track(3, 'eng', self::spanish())], trashDir: $trash, freeSpace: 10.0);
+        $item = new TaskRunFile($this->file('Movie.mkv'));
+        $batch = new BatchContext([$item]);
+
+        $task->processBatch($batch);
+
+        self::assertFlagged($batch->getOutcome($item), 'Track 3: Tagged English, but the text reads as Spanish');
+        self::assertNull($item->getItemDataValue('__trash_files'));
+        self::assertSame([], self::filesUnder($trash));
+    }
+
+    /** @return list<string> */
+    private static function filesUnder(string $folder): array
+    {
+        $files = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if ($file instanceof \SplFileInfo) {
+                $files[] = $file->getPathname();
+            }
+        }
+
+        return $files;
+    }
+
     /** @return iterable<string, array{array<string, bool>}> */
     public static function runsThatCopyNothing(): iterable
     {

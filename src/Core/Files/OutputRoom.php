@@ -69,10 +69,33 @@ class OutputRoom
         return 'the output of ' . LogText::path($path);
     }
 
+    /**
+     * "the copy of" a file, as the refusal names a copy a task writes elsewhere, with the number of
+     * files that go with it, such as a video's subtitles, when there are any.
+     */
+    public static function copyOf(string $path, int $alongside = 0): string
+    {
+        return 'the copy of ' . LogText::path($path) . match (true) {
+            $alongside === 1 => ' and of the file that goes with it',
+            $alongside > 1   => ' and of the ' . $alongside . ' files that go with it',
+            default          => '',
+        };
+    }
+
     /** The copy of an original that Tabularr keeps in the trash, as the refusal names it. */
     public static function trashCopyOf(string $path): string
     {
         return 'the copy of ' . LogText::path($path) . ' that Tabularr keeps in the trash';
+    }
+
+    /**
+     * The copy of a track of `$video` that Tabularr keeps in the trash, as the refusal names it,
+     * `$kind` being the kind of track, such as subtitle or audio. A track is copied from the file a
+     * run extracted it into, whose temporary name tells a person nothing, so the video is named.
+     */
+    public static function trashCopyOfTrack(string $kind, string $video): string
+    {
+        return 'the copy of ' . (preg_match('/^[aeiou]/i', $kind) === 1 ? 'an ' : 'a ') . $kind . ' track of ' . LogText::path($video) . ' that Tabularr keeps in the trash';
     }
 
     /**
@@ -88,7 +111,7 @@ class OutputRoom
         $size = new ByteFormatter();
 
         return $margin === 0
-            ? sprintf('The disk of %s has %s free, less than the %s %s needs, so it was not written.', LogText::path($folder), $size->formatStaged((int) $free), $size->formatStaged($needed), $what)
+            ? sprintf('The disk of %s has %s free, less than the %s %s needs, so it was not written.', LogText::path($folder), ...[...self::apart($size, (int) $free, $needed), $what])
             : sprintf(
                 'The disk of %s has %s free, and Tabularr keeps %s free beside each output it writes, so %s, about %s, was not written.',
                 LogText::path($folder),
@@ -97,6 +120,24 @@ class OutputRoom
                 $what,
                 $size->formatStaged($needed),
             );
+    }
+
+    /**
+     * The free space and the size as the sentence writes them: in whole units, or with two decimals
+     * when those round alike, or in bytes when the decimals match too, so a disk is never said to
+     * have less than the same figure.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private static function apart(ByteFormatter $size, int $free, int $needed): array
+    {
+        foreach ([$size->formatStaged(...), $size->format(...)] as $format) {
+            if ($format($free) !== $format($needed)) {
+                return [$format($free), $format($needed)];
+            }
+        }
+
+        return [number_format($free) . ' bytes', number_format($needed) . ' bytes'];
     }
 
     /** The folder, or the nearest folder above it that exists, such as a trash folder not made yet. */

@@ -378,7 +378,18 @@ needs anyway.
   Fix Subtitle Files, Edit Subtitle Files, the subtitle workflow, and `FileInstaller` keep. Convert
   Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks ask it
   for the temp folder's room by the track's stream size before they copy a VobSub or DVB track
-  there, and record the copy, so Stop removes it at once.
+  there, and record the copy, so Stop removes it at once. `TesseractReader` asks it for the folder
+  of cue pictures, an `ocr-*` folder of `temp_dir` sized by its largest batch, before it draws them,
+  and records the folder, so Stop deletes it at once too.
+- `roomToCopyAll()` asks for one copy of several files, as Copy Files copies a video with its
+  subtitles and NFO files and Upload Subtitles copies an upload, and `roomToMove()` asks for a move,
+  which needs no room when its first source is renamed on its own device and the room of a copy of
+  every source otherwise, as Move Files and Import Files move a video and what follows it. A copy a
+  task keeps in the trash only for a person to read, as Check Actual Subtitle Language keeps a
+  flagged track, is left out when the trash disk has no room, and the task goes on. A refusal names
+  such a copy by its video's track, through `OutputRoom::trashCopyOfTrack()`, rather than by the
+  temporary file it was extracted into, and gives the bytes where the free space and the size round
+  to the same figure.
 - A tool that names its own files beside an issued temp, as ffmpeg's segment muxer writes a split's
   segments and their list, writes names no `forSource()` handed out. `recordWritten()` records each
   of them against the source before the tool starts, so a stop or the next run on the file removes

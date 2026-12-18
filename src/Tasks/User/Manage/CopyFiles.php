@@ -7,6 +7,7 @@ namespace App\Tasks\User\Manage;
 use App\Config\Config;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\OutputRoom;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -16,6 +17,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
+use App\Library\Rename\SidecarMove;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
@@ -178,6 +180,15 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()
                 ->report(FollowingSidecars::reported(DestinationReport::of('Would copy', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), requestedPath: $requestedPath), 'Sidecars', $sidecars))->build());
+        }
+
+        // The video and the sidecars that go with it ask the destination's disk for their room
+        // together, as every output asks for its room, so a full disk copies none of them.
+        $sidecarSources = array_values(array_map(static fn(SidecarMove $move): string => $move->oldPath, $sidecars));
+        $room = $this->fileTransfer->roomToCopyAll([$realPath, ...$sidecarSources], $newPath, OutputRoom::copyOf($realPath, count($sidecarSources)))
+            ->log($this->resultHandler, __METHOD__);
+        if ($room->isFailure()) {
+            return Result::fileSystemFailure('Could not copy the file')->withCause($room)->withCategory(LogCategory::forClass(self::class));
         }
 
         $folder = $this->fileTransfer->createDirectory($destinationDir)->log($this->resultHandler, __METHOD__);

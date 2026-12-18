@@ -191,8 +191,9 @@ final class OcrRepairsTest extends TestCase
 
     /**
      * A French broadcaster marks a speaker with a star at the start of a line, which Tesseract
-     * reads as x or *x before the capital or the dialogue dash that follows, and the sign is
-     * written as the star.
+     * reads as x or *x before the letter or the dialogue dash that follows, and the sign is written
+     * as the star. No line of the 400,000 typed French lines starts with x before a letter, so a
+     * small letter after the x is the sign too.
      *
      * @return iterable<string, array{0: string, 1: string}>
      */
@@ -203,6 +204,8 @@ final class OcrRepairsTest extends TestCase
         yield 'a star and x before a dash' => ["*x- Pardon, j'ai compris.\n*x- J'y suis presque.", "*- Pardon, j'ai compris.\n*- J'y suis presque."];
         yield 'a second line' => ["*- Merde !\nx- Vous cramez de l'oxygène.", "*- Merde !\n*- Vous cramez de l'oxygène."];
         yield 'a star and x before a capital' => ['*x Houston ?', '* Houston ?'];
+        yield 'x before a small letter' => ['x la vitesse de la lumière.', '* la vitesse de la lumière.'];
+        yield 'a star and x before a small letter' => ["*x et toi ?", "* et toi ?"];
     }
 
     #[DataProvider('frenchSpeakerSigns')]
@@ -214,7 +217,6 @@ final class OcrRepairsTest extends TestCase
 
     public function testAFrenchLineThatStartsWithXOtherwiseStays(): void
     {
-        self::assertSame('x fois plus vite.', OcrRepairs::repair('x fois plus vite.', 'fra'));
         self::assertSame('X Men, le retour.', OcrRepairs::repair('X Men, le retour.', 'fra'));
         self::assertSame('x-Men, le film.', OcrRepairs::repair('x-Men, le film.', 'fra'));
         self::assertSame('*- Faites vite.', OcrRepairs::repair('*- Faites vite.', 'fra'));

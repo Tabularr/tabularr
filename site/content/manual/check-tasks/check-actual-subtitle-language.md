@@ -56,7 +56,7 @@ The default checks English and untagged subtitles, `en` and `und`. `und` covers 
 
 ### Copy Flagged to Trash
 
-The option is off by default and sits in the *Advanced* section. Turn it on to read a flagged embedded track: each one is also copied to the trash as a subtitle file of its own, which you can open in a text editor. No file in a library changes.
+The option is off by default and sits in the *Advanced* section. Turn it on to read a flagged embedded track: each one is also copied to the trash as a subtitle file of its own, which you can open in a text editor. No file in a library changes. When the trash's disk has no room for a copy, the track is listed all the same, and the {page:Settings.Events} says how much room the copy needs.
 
 ### Logged Cues Per Subtitle
 

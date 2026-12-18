@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Audio\Processors;
 
 use App\Core\Files\FileTransfer;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\ProducedFile;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LoggerInterface;
@@ -97,7 +98,10 @@ class AudioProcessor
                 $fixedTrashResult->log($this->resultHandler, __METHOD__);
             } else {
                 $fixedTrashFile = $fixedTrashResult->getValue();
-                $kept = $this->fileTransfer
+                // A trash disk without the room an output needs keeps no copy, and the fix goes on.
+                $kept = $this->fileTransfer->roomToCopy($audioFile->getRealPath(), $fixedTrashFile, OutputRoom::trashCopyOfTrack('audio', $taskRunFile->getRealPath()))
+                    ->log($this->resultHandler, __METHOD__);
+                $kept = $kept->isFailure() ? $kept : $this->fileTransfer
                     ->copy($audioFile->getRealPath(), $fixedTrashFile, TransferOptions::labeled('trash-fixed-audio'))
                     ->log($this->resultHandler, __METHOD__);
                 // Recorded so trash retention can reach it. A copy in no ledger is one
