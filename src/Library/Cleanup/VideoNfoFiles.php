@@ -59,6 +59,34 @@ final class VideoNfoFiles
     }
 
     /**
+     * The video among `$videoNames` that takes the NFO file `$nfoName` to the trash with it, when a
+     * run moves those videos of the folder in that order and each takes what {@see belongingTo()}
+     * gives it from what is left of `$folderNames`, the names of the files in the folder before the
+     * run. A `movie.nfo` goes with the last video of the folder to leave, so with none while a video
+     * of the folder stays. Null when no video of the run takes it.
+     *
+     * @param list<string> $videoNames
+     * @param list<string> $folderNames
+     */
+    public static function ownerIn(string $nfoName, array $videoNames, array $folderNames): ?string
+    {
+        $left = $folderNames;
+        foreach ($videoNames as $video) {
+            if (!in_array($video, $left, true)) {
+                continue;
+            }
+            $left = array_values(array_diff($left, [$video]));
+            $taken = self::belongingTo($video, $left);
+            if (in_array($nfoName, $taken, true)) {
+                return $video;
+            }
+            $left = array_values(array_diff($left, $taken));
+        }
+
+        return null;
+    }
+
+    /**
      * Whether the file is a video or a disc image, which the media managers, Jellyfin, and Emby
      * hold as an episode or a film, so it owns NFO files and keeps a folder's `movie.nfo` while it
      * stays.
@@ -80,10 +108,29 @@ final class VideoNfoFiles
     public static function besideMovedVideo(string $videoPath): Result
     {
         $folder = dirname(PathNormalizer::normalize($videoPath));
-        $entries = @FolderListing::scan(WindowsLongPath::forPhp($folder));
-        if ($entries === false) {
+        $names = self::namesIn($folder);
+        if ($names === null) {
             return Result::fileSystemFailure('The folder ' . LogText::path($folder) . ' could not be listed for the NFO files of ' . LogText::name(PathNormalizer::baseName($videoPath)) . '.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray(
+            array_map(static fn(string $name): string => PathNormalizer::join($folder, $name), self::belongingTo(PathNormalizer::baseName($videoPath), $names)),
+            '',
+            LogLevel::Debug,
+        );
+    }
+
+    /**
+     * The names of the files in the folder, without its folders, or null when it cannot be listed.
+     *
+     * @return list<string>|null
+     */
+    public static function namesIn(string $folder): ?array
+    {
+        $entries = @FolderListing::scan(WindowsLongPath::forPhp($folder));
+        if ($entries === false) {
+            return null;
         }
         $names = [];
         foreach ($entries as $entry) {
@@ -92,10 +139,6 @@ final class VideoNfoFiles
             }
         }
 
-        return Result::successWithArray(
-            array_map(static fn(string $name): string => PathNormalizer::join($folder, $name), self::belongingTo(PathNormalizer::baseName($videoPath), $names)),
-            '',
-            LogLevel::Debug,
-        );
+        return $names;
     }
 }

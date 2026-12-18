@@ -33,6 +33,7 @@ use App\Library\RecentChanges\ConnectionChangeFeed;
 use App\Library\RecentChanges\ConnectionChangeFeeds;
 use App\Library\RecentChanges\ConnectionChangePage;
 use App\Library\RecentChanges\ConnectionChangeQuery;
+use App\Library\RecentChanges\RecentChangesOutcome;
 use App\Library\RecentChanges\RecentChangesSync;
 use App\Library\RecentChanges\RecentChangeTargetRepository;
 use App\Library\RecentChanges\SavedLibraries;
@@ -2360,6 +2361,251 @@ final class RecentChangesSyncTest extends TestCase
         $this->answers[] = Result::successWithObject(new ConnectionChangePage([$laterFilm], self::NOW - 10, ['user' => 'u']));
         $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW + 10), false);
         self::assertSame([['/lib/New Film'], ['/lib/Later Film']], $queued, 'the change the run recorded is still recorded');
+    }
+
+    /**
+     * A run and a scan whose reads of the same server overlap, so both list a change before either
+     * queued its folder, queue the folder once, because the read that answers second asks the
+     * stored record whether the first queued it, rather than trusting the record as it stood when
+     * its own read began, which a run's read of up to ten minutes holds for that long.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('overlappingReaders')]
+    public function testARunAndAScanWhoseReadsOverlapQueueAFolderOnce(bool $scanAnswersFirst): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $newFilm = new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv']);
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+        $page = static fn(): Result => Result::successWithObject(new ConnectionChangePage([$newFilm], self::NOW - 40, ['user' => 'u']));
+        $this->answers = [$page(), $page()];
+        $scan = fn(): null => $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW), true);
+        $run = static fn(): RecentChangesOutcome => $sync->run(self::NOW);
+        // The reader that asks first answers second, because the other reader's whole read, its
+        // queue and its record included, happens while the first one's request is in flight.
+        $this->onQuery = function () use ($scanAnswersFirst, $scan, $run): void {
+            $this->onQuery = null;
+            $scanAnswersFirst ? $scan() : $run();
+        };
+
+        $scanAnswersFirst ? $run() : $scan();
+
+        self::assertSame([['/lib/New Film']], $queued);
+    }
+
+    /**
+     * A record that holds the most changes it keeps drops the oldest when a read records one more,
+     * and a later read that lists a dropped change queues its folder once more, records it again,
+     * and the read after it queues nothing, so a full record costs one more scan of a folder and
+     * never a scan at every read.
+     */
+    public function testAFullRecordDropsItsOldestChangeWhoseFolderTheNextReadQueuesOnceMore(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $full = [];
+        for ($index = 0; $index < ConnectionChangeCursor::QUEUED_SCANS_KEPT; $index++) {
+            $full['old:' . $index] = self::NOW - 100;
+        }
+        $statement = $this->db->prepare("UPDATE runtime.connection_change_cursors SET state_json = :state WHERE connection_config_key = 'plex_main'");
+        self::assertNotFalse($statement);
+        $statement->bindValue(':state', (string) json_encode([ConnectionChangeCursor::QUEUED_SCANS => (string) json_encode($full)]), SQLITE3_TEXT);
+        self::assertNotFalse($statement->execute());
+        $held = new ConnectionChange('a:e', self::NOW - 60, ['/lib/Held Show/S01E01.mkv']);
+        $oldest = new ConnectionChange('old:0', self::NOW - 100, ['/lib/Old Film/Film.mkv']);
+        $newFilm = new ConnectionChange('new:1', self::NOW - 40, ['/lib/New Film/Film.mkv']);
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+
+        foreach ([[$held, $oldest, $newFilm], [$held, $oldest, $newFilm], [$held, $oldest, $newFilm]] as $index => $changes) {
+            $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u']));
+            $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW + $index), false);
+        }
+
+        self::assertSame([['/lib/New Film'], ['/lib/Old Film']], $queued);
+        $found = (new ConnectionChangeCursorRepository($this->databaseOf(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory()))->find('plex_main')->getValue();
+        self::assertNotNull($found);
+        self::assertCount(ConnectionChangeCursor::QUEUED_SCANS_KEPT, $found->queued);
+        self::assertArrayHasKey('old:0', $found->queued);
+        self::assertArrayHasKey('new:1', $found->queued);
+    }
+
+    /**
+     * A server that answers nothing holds no folder another server's changes name: a run and a scan
+     * whose read of Plex runs out of time queue at once the folder Emby's changes name, with Emby's
+     * id, and the reads after them, while Plex still answers nothing, queue it no more.
+     */
+    public function testASilentServerHoldsNoFolderAnotherServersChangesName(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex'), self::connection('emby_main', 'emby')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $this->storeCursor(self::NOW - 900, [], 'emby_main');
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders, array $ids) use (&$queued): Result {
+            $queued[] = [$folders, $ids];
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $silent = static fn(): Result => Result::runtimeFailure('Operation timed out after 30001 milliseconds.')->withFailureReason(ConnectionFailure::NoAnswer);
+        $emby = static fn(): Result => Result::successWithObject(new ConnectionChangePage([
+            new ConnectionChange('7720:e', null, ['/lib/New Film/Film.mkv'], titleItemId: '7720'),
+        ], self::NOW - 30, ['user' => 'u']));
+        $sync = $this->sync();
+
+        $this->answers = [$silent(), $emby()];
+        $sync->run(self::NOW);
+        self::assertSame([[['/lib/New Film'], ['emby_main' => ['/lib/New Film' => ['7720']]]]], $queued, 'the run');
+
+        $this->answers = [$silent(), $emby(), $silent(), $emby()];
+        foreach ($this->connections as $connection) {
+            $sync->finishScanRead($sync->readForScan($connection, ScanFence::everyLibrary(), self::NOW + 60), false);
+        }
+        $sync->run(self::NOW + 120);
+        self::assertCount(1, $queued, 'the scan and the run after it');
+    }
+
+    /** The line about folders an earlier read queued says in a whole sentence that this read does not queue them again. */
+    public function testTheLineAboutFoldersAnEarlierReadQueuedIsAWholeSentence(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $this->scanQueue->method('queue')->willReturn(Result::successWithInt(81));
+        $held = new ConnectionChange('a:e', self::NOW - 60, ['/lib/Held Show/S01E01.mkv']);
+        $sync = $this->sync();
+
+        foreach ([[new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv'])], [new ConnectionChange('c:e', self::NOW - 30, ['/lib/Other Film/Film.mkv'])]] as $index => $new) {
+            foreach ([0, 1] as $again) {
+                $this->answers[] = Result::successWithObject(new ConnectionChangePage([$held, ...($index === 0 ? $new : [new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv']), ...$new])], self::NOW - 30, ['user' => 'u']));
+                $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW + $index * 2 + $again), false);
+            }
+        }
+
+        self::assertContains('The recent changes of Plex name 1 folder whose scan an earlier read queued for the same changes, so this read does not queue it again.', $this->verbose);
+        self::assertContains('The recent changes of Plex name 2 folders whose scan an earlier read queued for the same changes, so this read queues none of them again.', $this->verbose);
+    }
+
+    private function databaseOf(): MainDatabase
+    {
+        $database = self::createStub(MainDatabase::class);
+        $database->method('getDb')->willReturn($this->db);
+
+        return $database;
+    }
+
+    /**
+     * A run whose read of a server runs out of time, or fails after reads that ran out of time,
+     * saves the cursor without dropping a change a scan recorded while the run's request was in
+     * flight, so the next read does not queue that folder again.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('runsThatSaveAfterAFailedRead')]
+    public function testARunWhoseReadFailsKeepsWhatAScanRecordedMeanwhile(int $timedOutBefore, bool $timesOut): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        if ($timedOutBefore > 0) {
+            $this->db->exec("UPDATE runtime.connection_change_cursors SET state_json = '" . json_encode([ConnectionChangeCursor::TIMED_OUT_READS => (string) $timedOutBefore]) . "'");
+        }
+        $held = new ConnectionChange('a:e', self::NOW - 60, ['/lib/Held Show/S01E01.mkv']);
+        $newFilm = new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv']);
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+        $page = static fn(): Result => Result::successWithObject(new ConnectionChangePage([$held, $newFilm], self::NOW - 40, ['user' => 'u']));
+        // The scan's read, which keeps the cursor, happens while the run's request is in flight.
+        $this->answers = [$page(), $timesOut
+            ? Result::commandFailure('The answer took too long.')->withFailureReason(TransferFailure::TimeLimit)
+            : Result::runtimeFailure('Failed to connect')->withFailureReason(ConnectionFailure::Refused)];
+        $this->onQuery = function () use ($sync): void {
+            $this->onQuery = null;
+            $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW), false);
+        };
+        $sync->run(self::NOW + 5);
+
+        $this->answers = [$page()];
+        $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW + 10), false);
+
+        self::assertSame([['/lib/New Film']], $queued);
+    }
+
+    /**
+     * A run whose read runs out of time, or fails after reads that ran out of time, while a scan
+     * of the same server takes the changes in and saves the cursor, keeps the cursor where the
+     * scan saved it, so the next read does not list the change again and queue its folder a
+     * second time. A run that moves the cursor an hour back after reads that ran out of time in a
+     * row is left out, because that move reads the hour again by design.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('runsThatKeepTheCursorAfterAFailedRead')]
+    public function testARunWhoseReadFailsKeepsTheCursorAScanSavedMeanwhile(int $timedOutBefore, bool $timesOut): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        if ($timedOutBefore > 0) {
+            $this->db->exec("UPDATE runtime.connection_change_cursors SET state_json = '" . json_encode([ConnectionChangeCursor::TIMED_OUT_READS => (string) $timedOutBefore]) . "'");
+        }
+        $newFilm = new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv']);
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+        $page = static fn(): Result => Result::successWithObject(new ConnectionChangePage([$newFilm], self::NOW - 40, ['user' => 'u']));
+        // The scan's read, which takes the change and saves the cursor, happens while the run's
+        // request is in flight.
+        $this->answers = [$page(), $timesOut
+            ? Result::commandFailure('The answer took too long.')->withFailureReason(TransferFailure::TimeLimit)
+            : Result::runtimeFailure('Failed to connect')->withFailureReason(ConnectionFailure::Refused)];
+        $this->onQuery = function () use ($sync): void {
+            $this->onQuery = null;
+            $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW), true);
+        };
+        $sync->run(self::NOW + 5);
+        self::assertSame([['plex_main', self::NOW - 40, '["b:e"]']], $this->cursorRows(), 'the cursor stays where the scan saved it');
+
+        $this->answers = [$page()];
+        $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW + 10), true);
+
+        self::assertSame([['/lib/New Film']], $queued);
+    }
+
+    /** @return array<string, array{int, bool}> */
+    public static function runsThatKeepTheCursorAfterAFailedRead(): array
+    {
+        return [
+            'the first read that runs out of time' => [0, true],
+            'a read that fails after one that ran out of time' => [1, false],
+        ];
+    }
+
+    /** @return array<string, array{int, bool}> */
+    public static function runsThatSaveAfterAFailedRead(): array
+    {
+        return [
+            'the first read that runs out of time' => [0, true],
+            'the read that runs out of time again and moves the cursor' => [SettingsRegistry::RECENT_CHANGES_TIMED_OUT_READS_BEFORE_MOVE - 1, true],
+            'a read that fails after one that ran out of time' => [1, false],
+        ];
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function overlappingReaders(): array
+    {
+        return ['the scan answers first' => [true], 'the run answers first' => [false]];
     }
 
     /** A scan's line about what it read counts one folder and many folders in whole sentences. */

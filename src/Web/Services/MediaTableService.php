@@ -1576,7 +1576,14 @@ class MediaTableService
             static fn(int $id): bool => $id > 0,
         )));
 
-        return array_map(fn(GeneralSearchResult $item): array => $this->suggestionItem($item, $posters[$item->mediaTitleId ?? 0] ?? ''), $items);
+        $places = GeneralSearchResultPresenter::places($items);
+
+        return array_map(
+            fn(GeneralSearchResult $item, int $index): array => $this->suggestionItem($item, $posters[$item->mediaTitleId ?? 0] ?? '')
+                + ['place' => $places[$index] ?? null],
+            $items,
+            array_keys($items),
+        );
     }
 
     /**
@@ -1936,7 +1943,7 @@ class MediaTableService
      * The name and current folder of a title the Media Table is opened on, or an empty array
      * when no title has the id.
      *
-     * @return Result<array{id: int, name: string, path: string}|array{}>
+     * @return Result<array{id: int, name: string, path: string, crumb: string}|array{}>
      */
     public function fetchTitlePlace(int $titleId): Result
     {

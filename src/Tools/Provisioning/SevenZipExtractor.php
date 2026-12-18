@@ -55,6 +55,30 @@ final class SevenZipExtractor implements ArchiveExtractor
             return Result::fileNotFoundFailure("Archive to extract does not exist: " . LogText::path($archivePath));
         }
 
+        // A compressed tar is two archives to 7-Zip: the first pass leaves the tar beside the
+        // download, and the second unpacks the tar, which is then deleted.
+        if (preg_match('/\.tar\.(bz2|gz|xz)$/i', $archivePath) === 1) {
+            $tarFolder = dirname($archivePath);
+            $unpacked = $this->run($binary, $archivePath, $tarFolder);
+            if ($unpacked->isFailure()) {
+                return $unpacked;
+            }
+            $tar = $tarFolder . DIRECTORY_SEPARATOR . (string) preg_replace('/\.(bz2|gz|xz)$/i', '', basename($archivePath));
+            if (!is_file($tar)) {
+                return Result::fileNotFoundFailure('7-Zip left no tar where it unpacked ' . LogText::path($archivePath) . '.');
+            }
+            $extracted = $this->run($binary, $tar, $destinationDir);
+            @unlink($tar);
+
+            return $extracted;
+        }
+
+        return $this->run($binary, $archivePath, $destinationDir);
+    }
+
+    /** @return Result<null> */
+    private function run(string $binary, string $archivePath, string $destinationDir): Result
+    {
         // `x` keeps the archive's directory structure, where `e` would flatten it and
         // strand every DLL beside a binary that expects it one level up. `-y` answers the
         // overwrite prompt a non-interactive process would hang on. `-bso0 -bsp0` silence

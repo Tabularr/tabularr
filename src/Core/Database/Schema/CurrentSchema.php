@@ -1578,6 +1578,8 @@ final class CurrentSchema
         // The bitrate Tabularr reads for each video track and where it comes from. See V346VideoBitrateFigures.
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure', 'INTEGER');
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure_source', 'TEXT');
+        // The program that wrote the statistics tags of each video's file. See V347StatisticsWriters.
+        $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'statistics_writer', 'TEXT');
     }
 
     /**

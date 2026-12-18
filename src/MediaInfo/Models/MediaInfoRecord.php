@@ -93,6 +93,21 @@ final readonly class MediaInfoRecord
     }
 
     /**
+     * A copy whose video tracks carry `$writer` as the program that wrote the file's statistics tags,
+     * as ffprobe names it, or '' when no stream names one.
+     */
+    public function withStatisticsWriter(string $writer): self
+    {
+        return new self(
+            general    : $this->general,
+            videoTracks: array_map(static fn(MediaInfoVideo $video): MediaInfoVideo => $video->withStatisticsWriter($writer), $this->videoTracks),
+            audioTracks: $this->audioTracks,
+            textTracks : $this->textTracks,
+            music      : $this->music,
+        );
+    }
+
+    /**
      * An XXH3 hash of the full mediainfo record content, excluding the database-specific
      * metadata id, mediaFileId, sourceMtime and sourceSize.
      *

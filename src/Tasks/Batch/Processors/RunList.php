@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -44,9 +45,6 @@ class RunList
 
     /** Rows one read of a table gives back. */
     public const int PAGE_ROWS = 2_000;
-
-    /** Batch keys one read of the run's order gives back. */
-    private const int BATCHES_PER_READ = 500;
 
     private readonly SqliteStatementRunner $runner;
 
@@ -449,7 +447,7 @@ class RunList
         $next = null;
         while ($files < $minRows) {
             $read = $this->runner->fetchAll(
-                'SELECT first, batch_key, files FROM temp.run_batches WHERE first > :after ORDER BY first LIMIT ' . (self::BATCHES_PER_READ + 1),
+                'SELECT first, batch_key, files FROM temp.run_batches WHERE first > :after ORDER BY first LIMIT ' . (SettingsRegistry::TASK_RUN_LIST_BATCHES_PER_READ + 1),
                 [':after' => [$after, SQLITE3_INTEGER]],
                 'RunList batches',
                 LogCategory::forClass(self::class),
@@ -461,7 +459,7 @@ class RunList
             $next = null;
             foreach ($rows as $index => $row) {
                 $batch = ['first' => RowCast::int($row['first'] ?? 0), 'key' => RowCast::string($row['batch_key'] ?? ''), 'files' => RowCast::int($row['files'] ?? 0)];
-                if ($files >= $minRows || $index === self::BATCHES_PER_READ) {
+                if ($files >= $minRows || $index === SettingsRegistry::TASK_RUN_LIST_BATCHES_PER_READ) {
                     $next = $batch;
                     break;
                 }
@@ -469,7 +467,7 @@ class RunList
                 $files += $batch['files'];
                 $after = $batch['first'];
             }
-            if (count($rows) <= self::BATCHES_PER_READ) {
+            if (count($rows) <= SettingsRegistry::TASK_RUN_LIST_BATCHES_PER_READ) {
                 break;
             }
         }

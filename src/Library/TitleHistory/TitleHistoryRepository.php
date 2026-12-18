@@ -104,11 +104,11 @@ class TitleHistoryRepository
     }
 
     /**
-     * What the dialog says of each of these titles: its name, year, folder, when Tabularr found
+     * What the dialog says of each of these titles: its name, year, folder, kind, when Tabularr found
      * it, the title it is merged into, and whether it holds a live file.
      *
      * @param list<int> $titleIds
-     * @return Result<array<int, array{title: string, year: ?int, path: string, found_at: string, merged_into: ?int, live: bool}>>
+     * @return Result<array<int, array{title: string, year: ?int, path: string, kind: string, found_at: string, merged_into: ?int, live: bool}>>
      */
     public function titles(array $titleIds): Result
     {
@@ -118,7 +118,7 @@ class TitleHistoryRepository
         }
         $read = $this->runner->fetchAll(
             /* sql-identifier: the year is ShownTitleIdentity's code-built SQL, and the ids are a bound JSON list */
-            'SELECT t.id, t.title, ' . ShownTitleIdentity::titleYearSql('t') . ' AS release_year, t.title_path, t.created_at, t.merged_into_id,
+            'SELECT t.id, t.title, ' . ShownTitleIdentity::titleYearSql('t') . ' AS release_year, t.title_path, t.kind, t.created_at, t.merged_into_id,
                     EXISTS (SELECT 1 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
                              WHERE mi.media_title_id = t.id AND mf.deleted_at IS NULL) AS live
                FROM media_titles t WHERE t.id IN (SELECT value FROM json_each(:ids))',
@@ -136,6 +136,7 @@ class TitleHistoryRepository
                 'title'       => RowCast::string($row['title'] ?? null),
                 'year'        => $year !== null && $year > 0 ? $year : null,
                 'path'        => RowCast::string($row['title_path'] ?? null),
+                'kind'        => RowCast::string($row['kind'] ?? null),
                 'found_at'    => RowCast::string($row['created_at'] ?? null),
                 'merged_into' => RowCast::nullableInt($row['merged_into_id'] ?? null),
                 'live'        => RowCast::int($row['live'] ?? null) === 1,
