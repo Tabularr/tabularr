@@ -76,6 +76,18 @@ final class TemplateFixesShipAsFilesTest extends TestCase
         }
     }
 
+    /**
+     * A step that finds the copies of a template by the template's ID in their record or their source is a
+     * template fix too, which the test once passed.
+     */
+    public function testItRecognizesAStepThatFindsCopiesByTheirTemplatesId(): void
+    {
+        $names = self::shippedNames();
+
+        self::assertSame(['movie-browser'], self::templateRewrites("\$db->exec(\"UPDATE ui_presets SET config_json = '[]' WHERE json_extract(source_json, '\$.template.template') = 'movie-browser'\");", $names));
+        self::assertSame(['column/tv-episode-browser', 'tv-episode-browser'], self::templateRewrites("\$db->exec(\"UPDATE ui_presets SET config_json = '[]' WHERE source_json LIKE '%column/tv-episode-browser%'\");", $names));
+    }
+
     /** A step that writes no saved preset, or writes every one alike, is no template fix. */
     public function testAStepThatNamesNoTemplatePasses(): void
     {
@@ -87,8 +99,8 @@ final class TemplateFixesShipAsFilesTest extends TestCase
 
     /**
      * What in a step's source shows that it rewrites the copies of a template: a write to `ui_presets`
-     * together with a shipped template's name, or its kind and ID, as a string, a SHA-256, or the folder of
-     * the templates.
+     * together with a shipped template's name as a string, its kind and ID anywhere, its ID of two or more
+     * words inside a string, a SHA-256, or the folder of the templates.
      *
      * @param list<string> $names
      * @return list<string>
@@ -107,12 +119,40 @@ final class TemplateFixesShipAsFilesTest extends TestCase
         }
         foreach ($names as $name) {
             if (str_contains($source, "'" . $name . "'") || str_contains($source, '"' . $name . '"')
-                || str_contains($source, "'" . $name . '|') || str_contains($source, '|' . $name . "'")) {
+                || str_contains($source, "'" . $name . '|') || str_contains($source, '|' . $name . "'")
+                || (str_contains($name, '/') && str_contains($source, $name))) {
                 $found[] = $name;
             }
         }
+        foreach (self::shippedIds() as $id) {
+            if (preg_match('~[\'"%/]' . preg_quote($id, '~') . '[\'"%]~', $source) === 1) {
+                $found[] = $id;
+            }
+        }
 
-        return $found;
+        return array_values(array_unique($found));
+    }
+
+    /**
+     * Every shipped column, filter, and style template's ID of two or more words, such as `movie-browser`,
+     * which a step that finds the copies of a template by their record or their source names. An ID of one
+     * word, such as `movies`, is a word a step that names no template can hold, so it is left out.
+     *
+     * @return list<string>
+     */
+    private static function shippedIds(): array
+    {
+        $ids = [];
+        foreach (['column', 'filter', 'style'] as $kind) {
+            foreach (glob(self::TEMPLATES . $kind . '/*.json') ?: [] as $file) {
+                $id = basename($file, '.json');
+                if (str_contains($id, '-')) {
+                    $ids[] = $id;
+                }
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /**

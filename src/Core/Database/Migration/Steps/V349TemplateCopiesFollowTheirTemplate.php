@@ -1668,7 +1668,7 @@ final class V349TemplateCopiesFollowTheirTemplate implements MigrationStep
 
     public function describe(): string
     {
-        return 'Noting the template of each saved copy of a template that nobody changed';
+        return 'Noting which saved copies of templates nobody changed, so that each one follows its template';
     }
 
     /** @return Result<null> */

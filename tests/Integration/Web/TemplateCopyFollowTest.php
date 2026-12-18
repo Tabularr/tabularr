@@ -165,6 +165,19 @@ final class TemplateCopyFollowTest extends TestCase
         self::assertNotSame('A newer form.', $this->row('Music Browser')['description']);
     }
 
+    /** A copy whose template a later version no longer ships stays as it is, and keeps its record. */
+    public function testACopyOfATemplateNoLongerShippedStaysAsItIs(): void
+    {
+        $this->addFromTemplates('Movie Browser', 'movie-browser');
+        $before = $this->row('Movie Browser');
+        $newer = $this->newerTemplate(['description' => 'A newer form.'], []);
+        unlink($newer . '/web/assets/templates/column/movie-browser.json');
+
+        self::assertSame(0, $this->assertSucceeded($this->follow($newer)->follow()));
+
+        self::assertSame($before, $this->row('Movie Browser'));
+    }
+
     /** A renamed template gives its new name to an unchanged copy that has its earlier name. */
     public function testAnUnchangedCopyTakesTheTemplatesNewName(): void
     {
