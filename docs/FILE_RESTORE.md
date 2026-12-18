@@ -141,8 +141,11 @@ moves and writes nothing.
    Delete Title each of the title's NFO files as an item of the run, which goes to the trash with
    the file `TitleNfoFiles::ownerAmong()` chooses among the run's files, the same way. Each is a
    `task_trash_copies` row of role `trashed_with` with the file's `media_file_id` and its
-   `original_path`, which Record Trash Moves writes from the owed record once the run ended, a few
-   seconds later. That holds where the library lists the NFO file too: `OutputFileReconciler`
+   `original_path`, which the batch that moved it writes from the owed record through
+   `TrashedWithMoves` once it recorded its own files, so a run that ends normally leaves no such
+   move to Record Trash Moves. A move Delete Title holds for a title until the title leaves its
+   media manager waits for that release, and a run that stops first leaves the move to Record
+   Trash Moves, which writes the same row. That holds where the library lists the NFO file too: `OutputFileReconciler`
    soft-deletes the NFO file's own row with no trash entry when the item carries
    `OutputFileReconciler::TRASHED_WITH_ITEM`, and `OwedTrashRecordSettler` soft-deletes it the same
    way when the row is still live, so the Trash page lists the copy once, as trashed with its video,

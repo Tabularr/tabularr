@@ -14,6 +14,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Files\MediaFileScopeRepository;
+use App\Library\Files\TrashedWithMoves;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\FilmDiscTrees;
@@ -88,6 +89,7 @@ class BatchItemProcessorFactory
         private readonly LibraryRegistry          $libraryRegistry,
         private readonly ScanExclusionPolicyFactory $exclusionPolicyFactory,
         private readonly TaskPlanRegistry         $taskPlanRegistry,
+        private readonly TrashedWithMoves         $trashedWithMoves,
     ) {}
 
     /**
@@ -190,6 +192,7 @@ class BatchItemProcessorFactory
                 $attributes === [] ? null : $attributes[0]->newInstance(),
                 $jobId,
             ),
+            trashedWithMoves: $this->trashedWithMoves,
         );
     }
 }

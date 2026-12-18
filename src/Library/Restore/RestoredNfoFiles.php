@@ -30,8 +30,9 @@ use App\Library\Models\MediaFile;
  * the one in the trash, and one that stays is still listed in the trash and can be restored there.
  * It moves each copy itself, as {@see BackupCopyRestorer::restore()} does, because that restorer
  * restores versions through {@see FileRestoreService}, which calls this class. It first records
- * the owed moves of the file it restores, because the NFO files become copies only when Record
- * Trash Moves records them, a few seconds after the run that moved them ends. That holds on a
+ * the owed moves of the file it restores, because the NFO files of a run that was stopped before
+ * it recorded them become copies only when Record Trash Moves records them, a few seconds after
+ * that run ends. That holds on a
  * library that lists NFO files too, where each NFO file's own row left the library with it, so
  * the row of each NFO file that comes back is listed again.
  */
