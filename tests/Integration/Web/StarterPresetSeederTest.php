@@ -30,8 +30,8 @@ use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
 use App\Web\Repositories\PresetTemplateRepository;
 use App\Web\Services\IncludedPresets;
-use App\Web\Services\StarterPresetFollow;
 use App\Web\Services\StarterPresetSeeder;
+use App\Web\Services\TemplateCopyFollow;
 use App\Web\Services\TrackEditor\TrackPresetTemplates;
 use App\Web\ValueCatalogs\LanguageCatalog;
 use PHPUnit\Framework\TestCase;
@@ -89,7 +89,7 @@ final class StarterPresetSeederTest extends TestCase
                 new TrackRecipeV2Parser(new TrackLanguageNormalizer($languages), new TrackCustomRuleParser()),
                 new LanguageCatalog($languages),
             ),
-            new StarterPresetFollow($this->presets, $templates, $handler),
+            new TemplateCopyFollow($this->presets, $templates, $handler),
             $handler,
         );
     }
@@ -207,28 +207,27 @@ final class StarterPresetSeederTest extends TestCase
         $source = PresetSource::stored($row['source_json']);
         self::assertSame(PresetOrigin::Included, $source?->origin);
         self::assertSame(IncludedPresets::id('column', 'movie-browser'), $source->id);
-        self::assertSame('movie-browser', $source->starter?->template);
+        self::assertSame('movie-browser', $source->templateRecord?->template);
+        self::assertSame('Movie Browser', $source->templateRecord->templateName);
         self::assertSame(0, $this->assertSucceeded($this->follow(self::APP_DIR)->follow()), 'The shipped templates are the ones saved.');
     }
 
-    /** A starter preset nobody changed takes a newer template's config and description, and keeps its name. */
+    /** A starter preset nobody changed takes a newer template's config and description, under the template's name. */
     public function testAnUnchangedStarterPresetFollowsANewerTemplate(): void
     {
         $this->migrator->migrate();
         $this->assertSucceeded($this->seeder->seedIfPending());
-        $id = $this->row('column', 'Movie Browser')['id'];
-        $this->assertSucceeded($this->presets->saveColumnPreset('My Movies', $this->columns('Movie Browser'), $id));
         $newer = $this->newerTemplates();
 
         self::assertSame(1, $this->assertSucceeded($this->follow($newer)->follow()));
 
-        $row = $this->row('column', 'My Movies');
+        $row = $this->row('column', 'Movie Browser');
         self::assertSame('A newer form.', $row['description']);
         self::assertSame(['file.filename', 'file.file_size'], array_column(Cast::toList(json_decode($row['config_json'], true, flags: JSON_THROW_ON_ERROR)), 'key'));
         self::assertSame(0, $this->assertSucceeded($this->follow($newer)->follow()), 'A second boot changes nothing.');
     }
 
-    /** A starter preset a person changed, in its columns or its description, is theirs and stays as it is. */
+    /** A starter preset a person changed, in its columns, its description, or its name, is theirs and stays as it is. */
     public function testAChangedStarterPresetStaysAsItIs(): void
     {
         $this->migrator->migrate();
@@ -237,11 +236,13 @@ final class StarterPresetSeederTest extends TestCase
         $this->assertSucceeded($this->presets->saveColumnPreset('Movie Browser', array_slice($this->columns('Movie Browser'), 0, 3), $movies['id']));
         $episodes = $this->row('column', 'TV Episode Browser');
         $this->assertSucceeded($this->presets->saveColumnPreset('TV Episode Browser', $this->columns('TV Episode Browser'), $episodes['id'], description: 'Mine.'));
-        $changed = [$this->row('column', 'Movie Browser'), $this->row('column', 'TV Episode Browser')];
+        $tracks = $this->row('column', 'Media Tracks');
+        $this->assertSucceeded($this->presets->saveColumnPreset('My Tracks', $this->columns('Media Tracks'), $tracks['id']));
+        $changed = [$this->row('column', 'Movie Browser'), $this->row('column', 'TV Episode Browser'), $this->row('column', 'My Tracks')];
 
-        self::assertSame(0, $this->assertSucceeded($this->follow($this->newerTemplates())->follow()));
+        self::assertSame(0, $this->assertSucceeded($this->follow($this->newerTemplates(['movie-browser', 'tv-episode-browser', 'media-tracks']))->follow()));
 
-        self::assertSame($changed, [$this->row('column', 'Movie Browser'), $this->row('column', 'TV Episode Browser')]);
+        self::assertSame($changed, [$this->row('column', 'Movie Browser'), $this->row('column', 'TV Episode Browser'), $this->row('column', 'My Tracks')]);
     }
 
     /** A copy of a starter preset is the person's own, so only the starter follows its template. */
@@ -255,29 +256,35 @@ final class StarterPresetSeederTest extends TestCase
         self::assertSame(1, $this->assertSucceeded($this->follow($this->newerTemplates())->follow()));
 
         self::assertSame($copy, $this->row('column', 'Movie Browser (Copy)'));
-        self::assertNull(PresetSource::stored($copy['source_json'])?->starter);
+        self::assertNull(PresetSource::stored($copy['source_json'])?->templateRecord);
     }
 
     /** A record that a file or a form claims is never read, so only this install's own starter presets follow. */
     public function testASourceFromAFileCarriesNoRecord(): void
     {
-        $record = ['template' => 'movie-browser', 'template_fingerprint' => str_repeat('a', 64), 'saved_fingerprint' => str_repeat('b', 64)];
+        $record = ['template' => 'movie-browser', 'template_fingerprint' => str_repeat('a', 64), 'saved_fingerprint' => str_repeat('b', 64), 'template_name' => 'Movie Browser'];
 
-        self::assertNull(PresetSource::claimed(['author' => 'Someone', 'starter' => $record])?->starter);
-        self::assertNull(PresetSource::stored((string) json_encode(['author' => 'Someone', 'origin' => 'file', 'starter' => $record]))?->starter);
+        self::assertNull(PresetSource::claimed(['author' => 'Someone', 'template' => $record])?->templateRecord);
+        self::assertNull(PresetSource::stored((string) json_encode(['author' => 'Someone', 'origin' => 'file', 'template' => $record]))?->templateRecord);
+        self::assertNotNull(PresetSource::stored((string) json_encode(['id' => 'affc58e0', 'author' => 'Tabularr', 'origin' => 'included', 'template' => $record]))?->templateRecord);
     }
 
-    private function follow(string $appDir): StarterPresetFollow
+    private function follow(string $appDir): TemplateCopyFollow
     {
         $config = self::createStub(Config::class);
         $config->method('getAppDir')->willReturn($appDir);
         $logger = self::createStub(LoggerInterface::class);
 
-        return new StarterPresetFollow($this->presets, new PresetTemplateRepository($config, $logger), new ResultHandler($logger));
+        return new TemplateCopyFollow($this->presets, new PresetTemplateRepository($config, $logger), new ResultHandler($logger));
     }
 
-    /** An app folder whose Movie Browser template is a newer form, and whose other templates ship as they are. */
-    private function newerTemplates(): string
+    /**
+     * An app folder whose named column templates are a newer form, Movie Browser's alone by default, and
+     * whose other templates ship as they are.
+     *
+     * @param list<string> $newer
+     */
+    private function newerTemplates(array $newer = ['movie-browser']): string
     {
         $dir = $this->createTemporaryDirectory('newer-templates');
         foreach (['column', 'filter', 'style'] as $kind) {
@@ -286,11 +293,13 @@ final class StarterPresetSeederTest extends TestCase
                 copy($file, $dir . '/web/assets/templates/' . $kind . '/' . basename($file));
             }
         }
-        $path = $dir . '/web/assets/templates/column/movie-browser.json';
-        $template = Cast::toStringKeyedArray(json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR));
-        $template['description'] = 'A newer form.';
-        $template['config'] = [['key' => 'file.filename', 'pinned' => true], ['key' => 'file.file_size']];
-        file_put_contents($path, json_encode($template, JSON_THROW_ON_ERROR));
+        foreach ($newer as $id) {
+            $path = $dir . '/web/assets/templates/column/' . $id . '.json';
+            $template = Cast::toStringKeyedArray(json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR));
+            $template['description'] = 'A newer form.';
+            $template['config'] = [['key' => 'file.filename', 'pinned' => true], ['key' => 'file.file_size']];
+            file_put_contents($path, json_encode($template, JSON_THROW_ON_ERROR));
+        }
 
         return $dir;
     }

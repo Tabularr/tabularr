@@ -22,7 +22,6 @@ use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskToolPreflight;
 use App\Tasks\Execution\TaskWorkerLauncher;
-use App\Tasks\Jobs\JoinedScan;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -38,6 +37,7 @@ use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Tasks\NoWaitingScans;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\ToolAvailabilityFactory;
 
@@ -112,8 +112,6 @@ final class TaskHandlerScanQueueingTest extends TestCase
         );
         $this->queueRepo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         $this->queueRepo->method('findQueuedJobForPath')->willReturn(Result::successWithInt(0));
-        // No scan waits to be joined, which TaskHandlerScanJoinTest covers over real rows.
-        $this->queueRepo->method('joinQueuedScan')->willReturn(Result::successWithObject(new JoinedScan()));
         $this->repo->method('getById')->willReturn(Result::successWithObject(self::assertSucceeded(TaskJob::fromRow([
             'id'                => 900,
             'task_key'           => TaskKeys::scan('scan'),
@@ -151,6 +149,8 @@ final class TaskHandlerScanQueueingTest extends TestCase
             FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer(self::createStub(LoggerInterface::class)),
             self::createStub(WorkFolderService::class),
+            // No scan waits to be joined, which TaskHandlerScanJoinTest covers over real rows.
+            new NoWaitingScans(),
         );
     }
 

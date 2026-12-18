@@ -360,7 +360,9 @@ needs anyway.
 - `forSource()` checks the free space of the chosen root against the source size plus
   `TEMP_FREE_SPACE_MARGIN_BYTES`, so a volume too small for the output fails before ffmpeg
   starts rather than after an hour of encoding. `forSources()` checks it against the sizes of
-  every file one output is made from.
+  every file one output is made from. `forSource()` given `$sizedBy` checks it against those files
+  instead of the source, for a small output of a large source, as Convert Embedded Picture
+  Subtitles to SRT Files sizes the SRT file it reads from a video by the extracted picture track.
 - A tool that names its own files beside an issued temp, as ffmpeg's segment muxer writes a split's
   segments and their list, writes names no `forSource()` handed out. `recordWritten()` records each
   of them against the source before the tool starts, so a stop or the next run on the file removes

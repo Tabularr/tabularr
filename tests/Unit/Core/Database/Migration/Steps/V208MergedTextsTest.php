@@ -14,6 +14,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\Merge\ScanOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Housekeeping\NfoRowSweeper;
@@ -81,11 +82,13 @@ final class V208MergedTextsTest extends LibraryMutationDatabaseTest
 
         $this->apply();
         self::assertTrue((new V236TableFamilies())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess());
+        $moved = (new \App\Core\Database\Migration\Steps\V350OwedWork())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger);
+        self::assertTrue($moved->isSuccess(), $moved->getMessage());
 
         $settings = self::createStub(AppSettingsRepository::class);
         $settings->method('getByKey')->willReturn(Result::successWithArray([]));
         $precedence = new MetadataSourcePrecedence($settings, new ResultHandler($this->logger));
-        $debts = new ScanOwedMergeRepository($this->main, $this->logger, $this->factory);
+        $debts = new ScanOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $merge = new MetadataMergeService($this->main, $this->factory, $precedence, new ResultHandler($this->logger), $this->logger);
         $sweeper = self::createStub(NfoRowSweeper::class);
         $sweeper->method('run')->willReturn(Result::successWithInt(0));
@@ -98,7 +101,7 @@ final class V208MergedTextsTest extends LibraryMutationDatabaseTest
         self::assertSame([['summary_id' => 1, 'tagline' => 'One line.']], $this->rows('SELECT summary_id, tagline FROM media_title_details'));
         self::assertSame([['name' => 'Book One', 'summary_id' => 2]], $this->rows('SELECT name, summary_id FROM media_volumes'));
         self::assertSame([['name' => 'Pilot', 'summary_id' => 3]], $this->rows('SELECT name, summary_id FROM media_entries'));
-        self::assertSame([], $this->rows('SELECT job_id FROM scan_owed_merges'), 'The merge settles the debt, which the rename carried.');
+        self::assertSame([], $this->rows("SELECT subject_id FROM scan_owed_work_items WHERE reason = 'canonical-merge'"), 'The merge settles the debt, which the rename and V350 carried into the ledger.');
     }
 
     public function testAnEmptyLibraryOwesNothing(): void

@@ -17,73 +17,59 @@ use App\Tasks\Execution\Models\JobLifecycle;
 use Override;
 
 /**
- * Hands a running library scan the folders that queued watch scans hold, and takes the ones it
- * walked out of those jobs.
+ * Hands a running library scan the folders that waiting plain scans owe, and ends the ones it
+ * walked.
  *
- * {@see TaskQueueRepository::findQueuedWatchScanPaths()} reads them and
- * {@see TaskQueueRepository::takeQueuedWatchScanPaths()} takes them in one transaction once
- * the walk has returned. This tells each open dashboard about every job that ended because
- * nothing was left in it.
+ * {@see ScanFoldersOwedRepository::foldersWithin()} reads them and
+ * {@see ScanFoldersOwedRepository::takeWalked()} ends them in one transaction once the walk has
+ * returned. This tells each open dashboard about every waiting scan that ended because nothing
+ * was left in it.
  */
 final readonly class QueuedWatchScanHandover implements QueuedWatchScans
 {
     public function __construct(
-        private TaskQueueRepository $taskQueueRepository,
-        private MercurePublisher    $mercurePublisher,
-        private LoggerInterface     $logger,
-        private ResultHandler       $resultHandler,
+        private ScanFoldersOwedRepository $owedFolders,
+        private MercurePublisher          $mercurePublisher,
+        private LoggerInterface           $logger,
+        private ResultHandler             $resultHandler,
     ) {}
 
     /** @return Result<QueuedWatchFolders> */
     #[Override]
     public function foldersWithin(array $roots, int $byJobId): Result
     {
-        $read = $this->taskQueueRepository->findQueuedWatchScanPaths($roots)
-            ->log($this->resultHandler, __METHOD__);
-        if ($read->isFailure()) {
-            return $read;
-        }
-        // Only the task list reads the time, so a failed write changes no take.
-        $this->taskQueueRepository->recordWatchIntakeRead($byJobId, $read->getValue()['readAt'])
-            ->log($this->resultHandler, __METHOD__);
-
-        return Result::successWithObject(
-            new QueuedWatchFolders($read->getValue()['paths'], $read->getValue()['readAt'], $read->getValue()['files']),
-            'Read the queued watch-scan folders.',
-            LogLevel::Debug,
-        )->withCategory(LogCategory::forClass(self::class));
+        return $this->owedFolders->foldersWithin($roots, $byJobId)->log($this->resultHandler, __METHOD__);
     }
 
     /** @return Result<int> */
     #[Override]
     public function takeWalked(QueuedWatchFolders $read, array $walked, int $byJobId): Result
     {
-        $takeResult = $this->taskQueueRepository->takeQueuedWatchScanPaths($walked, $read->readAt, $byJobId)
-            ->log($this->resultHandler, __METHOD__);
+        $takeResult = $this->owedFolders->takeWalked($read, $walked, $byJobId)->log($this->resultHandler, __METHOD__);
         if ($takeResult->isFailure()) {
             return $takeResult;
         }
         $taken = $takeResult->getValue();
 
-        foreach ($taken['ended'] as $jobId) {
-            $this->mercurePublisher->publishJobQueued($jobId, $taken['taskKey'], JobLifecycle::Completed->value, 100)
+        foreach ($taken->endedJobIds as $jobId) {
+            $this->mercurePublisher->publishJobQueued($jobId, $taken->taskKey, JobLifecycle::Completed->value, 100)
                 ->log($this->resultHandler, __METHOD__);
         }
-        if ($taken['paths'] !== [] || $taken['changed'] !== []) {
+        if ($taken->folders !== [] || $taken->askedAgain > 0) {
             $this->logger->verbose(sprintf(
-                'The running library scan took %s it walked from queued watch scans, and %s ended with nothing left.%s',
-                CountFormatter::withNoun(count($taken['paths']), 'folder', 'folders'),
-                CountFormatter::withNoun(count($taken['ended']), 'job', 'jobs'),
-                $taken['changed'] === [] ? '' : sprintf(
-                    ' %s changed while it walked and %s every folder: #%s.',
-                    CountFormatter::withNoun(count($taken['changed']), 'job', 'jobs'),
-                    count($taken['changed']) === 1 ? 'keeps' : 'keep',
-                    implode(', #', $taken['changed']),
+                'The running library scan took %s it walked from the waiting scans, and %s ended with nothing left.%s',
+                CountFormatter::withNoun(count($taken->folders), 'folder', 'folders'),
+                CountFormatter::withNoun(count($taken->endedJobIds), 'waiting scan', 'waiting scans'),
+                $taken->askedAgain === 0 ? '' : sprintf(
+                    ' %s asked for again while it walked %s owed to %s waiting scan.',
+                    CountFormatter::withNoun($taken->askedAgain, 'folder', 'folders'),
+                    $taken->askedAgain === 1 ? 'stays' : 'stay',
+                    $taken->askedAgain === 1 ? 'its' : 'their',
                 ),
             ), LogCategory::forClass(self::class));
         }
 
-        return Result::successWithInt(count($taken['ended']), 'Took the walked watch-scan folders.', LogLevel::Debug)
+        return Result::successWithInt(count($taken->endedJobIds), 'Took the walked folders the waiting scans owed.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

@@ -271,6 +271,7 @@ import {installPageRestoreReload} from "app/page-restore";
 import {
     destroyTaskMonitorModal,
     initTaskMonitor,
+    initUnitNameFit,
     setPage as taskMonitorSetPage,
     setPageSize as taskMonitorSetPageSize,
 } from "app/task-monitor";
@@ -687,6 +688,7 @@ initTitleEditModal({refreshDetail: reloadDetailPanel});
 // The Automatic title tag lane, refit whenever its room changes. Registered for every page
 // for the same reason as the dialog wiring above.
 initTitleTagFit();
+initUnitNameFit();
 // Help tooltips and the pinned help popover. Delegated handlers alone, so they cover every
 // page and every element an HTMX swap brings in after this ran.
 initTooltips();

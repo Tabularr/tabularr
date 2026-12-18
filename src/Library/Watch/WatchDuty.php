@@ -38,6 +38,7 @@ use App\Nfo\Scan\NfoReadingPaths;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\FirstScanHold;
+use App\Tasks\Jobs\ScanFoldersOwedRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 
 /**
@@ -372,6 +373,7 @@ class WatchDuty implements BackgroundDuty
         private readonly FollowedLinkRecord         $followedLinkRecord,
         private readonly WatchScopeRecord           $scopeRecord,
         private readonly FirstScanHold              $firstScanHold,
+        private readonly ScanFoldersOwedRepository  $owedFolders,
     ) {}
 
     public function name(): string
@@ -1283,11 +1285,11 @@ class WatchDuty implements BackgroundDuty
         }
 
         $files = $this->filesEventsNamed($folders);
-        $absorb = $this->taskQueueRepository->absorbPathsIntoQueuedWatchScan($folders, watchedFiles: $files)
+        $absorb = $this->owedFolders->addAutomaticFolders($folders, watchedFiles: $files)
             ->log($this->resultHandler, __METHOD__);
         if ($absorb->isSuccess() && $absorb->getValue() > 0) {
             $this->logger->verbose(sprintf(
-                'Added %s to queued watch-triggered scan #%d.',
+                'Added %s to waiting library scan #%d.',
                 CountFormatter::withNoun(count($folders), 'folder', 'folders'),
                 $absorb->getValue(),
             ), LogCategory::forClass(self::class));
@@ -1488,8 +1490,8 @@ class WatchDuty implements BackgroundDuty
      * {@see \App\Tasks\Execution\Models\TaskDefinition::mutatesFiles()} is
      * scope-authoritative, so a system task answers false. A running library scan, whose scope
      * can be an entire library, therefore defers nothing, which is right on both counts: it
-     * writes no files, and the queue folds watch scans into a pending one through
-     * {@see \App\Tasks\Jobs\TaskQueueRepository::absorbPathsIntoQueuedWatchScan()}.
+     * writes no files, and the watcher's folders wait in the scan already queued through
+     * {@see \App\Tasks\Jobs\ScanFoldersOwedRepository::addAutomaticFolders()}.
      *
      * A failed lookup falls through to scanning, because the scan is idempotent and a wrongly
      * skipped one leaves the library stale.

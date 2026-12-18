@@ -44,6 +44,7 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         'd306d14d' => 'Clean Embedded Subtitles',
         '56e572fc' => 'Convert Dolby Vision Profile 7 to 8.1',
         '5ae46524' => 'Convert Embedded ASS to SRT',
+        '38fe7369' => 'Convert Embedded Picture Subtitles to SRT Files',
         '4f522198' => 'Convert Embedded VTT to SRT',
         '4c0462e8' => 'Convert to MKV',
         'e40c0c9c' => 'Convert to MP4',

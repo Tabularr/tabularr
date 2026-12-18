@@ -19,6 +19,7 @@ use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\System\CleanUpAfterUpgradesSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\SystemTaskLines;
 
 /** The queued worker consumes the recorded upgrade facts and propagates cleanup failures. */
 final class CleanUpAfterUpgradesSystemTaskTest extends TestCase
@@ -37,6 +38,7 @@ final class CleanUpAfterUpgradesSystemTaskTest extends TestCase
         $task = $this->task($cleanup);
         $this->assertSucceeded($task->validate($context));
         $result = $task->execute($context, self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         $this->assertSucceeded($result);
         self::assertNotNull($result->getValue());
         self::assertTrue($result->getValue()->notable());

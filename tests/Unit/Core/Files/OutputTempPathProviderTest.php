@@ -232,6 +232,27 @@ final class OutputTempPathProviderTest extends TestCase
         self::assertStringContainsString((string) SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES, $result->getMessage());
     }
 
+    /**
+     * A small output made from a large source, such as an SRT file read from a video's picture
+     * subtitle, needs room for the files that estimate it rather than for the video, and is still
+     * named and placed after the video.
+     */
+    public function testAnOutputSizedByOtherFilesNeedsRoomOnlyForThem(): void
+    {
+        $track = dirname($this->source) . '/track.sup';
+        file_put_contents($track, str_repeat('x', 100));
+        $margin = (float) SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES;
+
+        $refused = $this->provider(freeSpace: $margin + 99)->forSource($this->source, 'srt', [$track]);
+        $issued = $this->provider(freeSpace: $margin + 100)->forSource($this->source, 'srt', [$track]);
+        unlink($track);
+
+        self::assertTrue($refused->isFailure());
+        self::assertTrue($issued->isSuccess(), $issued->getMessage());
+        self::assertStringStartsWith('Movie.2020.', basename($issued->getValue()));
+        self::assertStringEndsWith('.srt', $issued->getValue());
+    }
+
     /** One output of several files needs room for them together, beside the first of them. */
     public function testAnOutputOfSeveralFilesNeedsRoomForAllOfThem(): void
     {

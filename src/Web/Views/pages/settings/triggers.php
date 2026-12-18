@@ -88,8 +88,8 @@ foreach ($webhookReaders->types() as $type) {
 }
 $bazarrLabel = TriggerSources::label(Trigger::SOURCE_BAZARR);
 $sourceOptions[] = ['value' => Trigger::SOURCE_BAZARR, 'label' => $bazarrLabel];
-$sourceOptions[] = ['value' => 'custom-webhook', 'label' => 'Custom Webhook'];
-$sourceOptions[] = ['value' => 'custom-command', 'label' => 'Custom Command'];
+$sourceOptions[] = ['value' => 'custom-webhook', 'label' => Trigger::CUSTOM_WEBHOOK_LABEL];
+$sourceOptions[] = ['value' => 'custom-command', 'label' => Trigger::CUSTOM_COMMAND_LABEL];
 
 $kindPickerId = 'wizard-kind-picker';
 $kindPickerLead = 'Choose what fires the trigger.';
@@ -124,8 +124,8 @@ $kindPickerKinds[] = [
     'title'    => 'Add Custom Trigger',
     'line'     => 'Start a task from any app or script that can send a web request or run a command.',
     'services' => [
-        ['value' => 'custom-webhook', 'label' => 'Custom Webhook', 'note' => 'Web request', 'logo' => '', 'icon' => Icon::CustomWebhookSource->classes()],
-        ['value' => 'custom-command', 'label' => 'Custom Command', 'note' => 'Shell command', 'logo' => '', 'icon' => Icon::CustomCommandSource->classes()],
+        ['value' => 'custom-webhook', 'label' => Trigger::CUSTOM_WEBHOOK_LABEL, 'note' => 'Web request', 'logo' => '', 'icon' => Icon::CustomWebhookSource->classes()],
+        ['value' => 'custom-command', 'label' => Trigger::CUSTOM_COMMAND_LABEL, 'note' => 'Shell command', 'logo' => '', 'icon' => Icon::CustomCommandSource->classes()],
     ],
 ];
 

@@ -13,6 +13,8 @@ use App\Core\Process\ProcessIdentity;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Execution\Models\SystemTaskCount;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 use App\Tasks\Execution\Models\TaskRunSummary;
@@ -74,6 +76,13 @@ final class TaskJobLifecycleTest extends TestCase
         self::assertSame('manual', $this->published[0]['trigger_source']);
     }
 
+    /** A system count's new items are stored with the run, so its bar reads them as added. */
+    public function testASystemCountStoresItsAddedItems(): void
+    {
+        $outcome = new SystemTaskOutcome('', count: new SystemTaskCount(8, 3181, 'file', 'files', 'changed', added: 3));
+        self::assertTrue($this->lifecycle()->finalize(9, TaskKeys::scan('scan'), [], TaskTerminalVerdict::fromOutcome($outcome), $outcome)->isSuccess());
+        self::assertSame([['total' => 3181, 'evaluated' => 3181, 'failed' => 0, 'changed' => 8, 'matched' => 3]], $this->counts);
+    }
 
     /** @var list<array{0: int, 1: string, 2: ?string}> */
     private array $finished = [];
@@ -209,6 +218,7 @@ final class TaskJobLifecycleTest extends TestCase
             $this->swept[] = [$jobId, $status];
             return Result::successWithInt(0, '', LogLevel::Debug);
         });
+        $repository->method('updateResultSnapshot')->willReturn(Result::successWithInt(1, '', LogLevel::Debug));
         $repository->method('updateResultCounts')->willReturnCallback(function (int $jobId, array $counts): Result {
             $this->counts[] = $counts;
             return Result::successWithInt(1, '', LogLevel::Debug);

@@ -25,7 +25,7 @@ The task adds up the sizes MediaInfo reports for the file and its tracks and com
 <!-- task:summary aaaae92c -->
 
 1. It reads the track sizes from MediaInfo, from the library or from the file itself, and the file's size from the disk.
-2. A file whose sizes add up to within *Stream Size Tolerance* of the file's size is left as it was. A file with no video size recorded always counts as wrong.
+2. A file whose sizes add up to within *Stream Size Tolerance* of the file's size is left as it was. A file with no video size recorded always counts as wrong, and so does an MKV whose statistics tags another program wrote, whatever its sizes add up to, because FFmpeg, HandBrake, Tdarr, and Unmanic keep the tags of the file they made it from. Tabularr reads which program wrote an MKV's tags with ffprobe when it reads the file's MediaInfo, and tags that mkvpropedit or the program that wrote the file wrote are the file's own. FFmpeg keeps the tags mkvpropedit wrote into a file it encodes, the name of mkvpropedit included, so an MKV that a program other than mkvmerge wrote counts as wrong as well when the video bitrate its tags give lies more than a tenth away from the file's overall bitrate less its audio.
 3. With *Rebuild File Container* off, the default, it skips a file that is not an MKV. On an MKV, mkvpropedit counts each track and writes its statistics into the file where it stands, and the task reads the sizes again to check them.
 4. With *Rebuild File Container* on, it remuxes the file in its own container. An MKV goes through mkvmerge first, and through FFmpeg when mkvmerge's result is still wrong. Any other file goes through FFmpeg. The first result whose sizes add up is installed.
 5. Unless *Finished Output* is *Always Wait*, a remuxed file takes the old one's place, and the old one goes to the trash.
@@ -44,7 +44,7 @@ An mkvpropedit repair keeps no copy. It changes the file at once, whatever *Fini
 
 An in-place repair needs {setting:tools.mkvpropedit_path}. A rebuild of an MKV needs {setting:tools.mkvmerge_path} and, when mkvmerge's result is still wrong, {setting:tools.ffmpeg_path}. A rebuild of any other file needs FFmpeg. The checks after a repair read the file with the MediaInfo program, so {setting:tools.mediainfo_path} has to work as well.
 
-A run on a library or a folder looks in the library database for files whose track sizes, as the last scan read them, fall outside *Stream Size Tolerance* of the file's size. A video copied in or changed since the last scan is found only by a run that reads the disk: one that names the file, one a trigger or an API call starts, or one with *File List Source* set to *Disk*.
+A run on a library or a folder looks in the library database for files whose track sizes, as the last scan read them, fall outside *Stream Size Tolerance* of the file's size, for MKV files whose statistics tags another program wrote, for MKV files that a program other than mkvmerge wrote whose video bitrate from their tags lies far from the file's, and for files whose video bitrate Tabularr is working out again after an update. A video copied in or changed since the last scan is found only by a run that reads the disk: one that names the file, one a trigger or an API call starts, or one with *File List Source* set to *Disk*.
 
 ## Options
 

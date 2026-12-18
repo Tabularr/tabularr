@@ -16,6 +16,7 @@ use App\Tasks\System\RereadMediaInfoSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 final class RereadMediaInfoSystemTaskTest extends TestCase
@@ -41,6 +42,7 @@ final class RereadMediaInfoSystemTaskTest extends TestCase
 
         $task = new RereadMediaInfoSystemTask(new \App\Core\Utils\SystemMonotonicClock(), $service, self::createStub(LoggerInterface::class), self::progressFactory());
         $result = $task->execute($this->context(), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         $this->assertTrue($result->isSuccess());
         $summary = $result->getValue();
@@ -82,6 +84,7 @@ final class RereadMediaInfoSystemTaskTest extends TestCase
 
         $task = new RereadMediaInfoSystemTask(new \App\Core\Utils\SystemMonotonicClock(), $service, self::createStub(LoggerInterface::class), self::progressFactory());
         $executeResult = $task->execute($this->context(), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($executeResult);
         $this->assertTrue($executeResult->isSuccess());
 
         // Read the reported percents once. `$runningPercents` is captured by reference by

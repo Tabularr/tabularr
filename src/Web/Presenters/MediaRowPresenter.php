@@ -26,6 +26,7 @@ use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Results\TaskResultState;
 use App\Web\Config\Icon;
 use App\Web\Query\TrackFilterConditions;
+use App\Web\Query\WaitingMediaInfo;
 use App\Web\Services\IconAvailability;
 use App\Web\Services\StyleEvaluator;
 
@@ -720,9 +721,10 @@ final class MediaRowPresenter
                 return '<span class="task-result-empty">' . $this->decorateResultValue('–', $columnKey, null, $mediaFileId) . '</span>';
             }
 
-            // A group-scope value is a shared aggregate, so the group label becomes a
-            // tooltip, reading "Show X, S02", and the user can tell which group it belongs
-            // to.
+            // A group-scope value is shared by the files of a group, so the group's label
+            // becomes a tooltip, as "Show X: Season 02", or "Show X in Anime Shows: Season 02"
+            // when two libraries hold a folder of that name, and the user can tell which
+            // group the value belongs to.
             $titleAttr = '';
             if ($scope === 'group') {
                 $groupLabel = Cast::toString($taskResult['group_label'] ?? '');
@@ -734,6 +736,18 @@ final class MediaRowPresenter
             return '<span class="task-result-value"' . $titleAttr . '>'
                 . $this->decorateResultValue($this->formatMultiEscaped($value, $type, 'auto'), $columnKey, $value, $mediaFileId)
                 . '</span>';
+        }
+
+        // A value Tabularr is working out again shows faded with a tooltip that says so, which takes
+        // the place of the tooltip that says where a bitrate comes from, because that may change too.
+        $waiting = $row[WaitingMediaInfo::ROW_KEY] ?? null;
+        if (is_array($waiting) && in_array($columnKey, $waiting, true)) {
+            $row[WaitingMediaInfo::ROW_KEY] = array_values(array_diff(Cast::toStringList($waiting), [$columnKey]));
+            $rowKey = Cast::toString($metadataByKey[$columnKey]['row_key'] ?? '');
+            unset($row[$rowKey . PageResolvedFields::WHY]);
+
+            return '<span class="media-row-waiting" data-tooltip="' . ViewEscape::escape(WaitingMediaInfo::TOOLTIP) . '">'
+                . $this->renderCellFromMetadata($columnKey, $row, $metadataByKey, $columnConfigByKey) . '</span>';
         }
 
         if (!isset($metadataByKey[$columnKey])) {

@@ -19,6 +19,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\System\MediaInfoSyncSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -339,7 +340,10 @@ final class MediaInfoSyncSystemTaskTest extends TestCase
         $runner->method('runWatched')->willReturnCallback($this->watch(...));
         $context = new TaskExecutionContext(7, TaskKeys::of(MediaInfoSyncSystemTask::class), $config, $targets, null);
 
-        return ['result' => (new MediaInfoSyncSystemTask($runner))->execute($context, $reporter),
+        $result = (new MediaInfoSyncSystemTask($runner))->execute($context, $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
+
+        return ['result' => $result,
             'emits' => $this->emits, 'argv' => $this->argv, 'timeout' => $this->timeout, 'stops' => $this->stops, 'cleared' => $this->cleared];
     }
 

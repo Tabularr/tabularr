@@ -138,6 +138,7 @@ final class MediaTableServicePayloadContractTest extends TestCase
             'filter_notice',
             'style_notice',
             'column_notice',
+            'waiting_notice',
         ], array_keys($rows));
     }
 

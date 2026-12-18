@@ -84,10 +84,11 @@ final class SlicedWalkCountTest extends ControllerDatabaseTest
             start: ScanStart::Person,
         );
 
+        // The walk hands its count to the run's results bar, beside its line.
         $totals = [];
-        foreach (array_column($listener->events, 2) as $line) {
-            if (preg_match('/Scanning files (\d+) of (\d+)/', $line, $match) === 1) {
-                $totals[] = (int) $match[2];
+        foreach ($listener->events as [$phase, , , $checked]) {
+            if ($phase === ScanPhase::reconcile() && $checked !== null) {
+                $totals[] = $checked->total;
             }
         }
         self::assertGreaterThan(900, $totals[0], 'The first slice counts the 900 files the media servers counted.');

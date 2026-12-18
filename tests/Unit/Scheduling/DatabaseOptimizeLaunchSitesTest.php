@@ -47,6 +47,7 @@ final class DatabaseOptimizeLaunchSitesTest extends TestCase
     private const array TASK_ALLOWLIST = [
         'src/Core/Database/Migration/Steps/V133TaskKeys.php',
         'src/Core/Database/Migration/Steps/V235TaskLabels.php',
+        'src/Core/Database/Migration/Steps/V348GeneratedNamesAndOptionVersions.php',
         'src/Scheduling/ScheduleSeeder.php',
         'src/Tasks/Execution/TaskRegistry.php',
         'src/Tasks/System/DatabaseOptimizeSystemTask.php',

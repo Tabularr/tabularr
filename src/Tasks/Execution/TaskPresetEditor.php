@@ -9,6 +9,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Naming\GeneratedName;
 
 /**
  * Creates and edits task presets for the Task Dashboard's preset dialogs and for
@@ -29,7 +30,8 @@ final class TaskPresetEditor
 
     /**
      * Stores a new preset of a task. A blank name becomes one built from the task's label
-     * and the time, and absent or empty options become the task's defaults.
+     * and the time, which follows the label when the task is renamed, and absent or empty
+     * options become the task's defaults.
      *
      * @param array<mixed>|null $rawOptions
      * @return Result<int> The new preset's row id.
@@ -42,8 +44,10 @@ final class TaskPresetEditor
             return $this->refusal('This task no longer exists.');
         }
         $presetName = trim($presetName);
+        $generated = null;
         if ($presetName === '') {
-            $presetName = 'Preset - ' . $definition->getLabel() . ' - ' . gmdate('Ymd-His');
+            $generated = GeneratedName::newPreset(time());
+            $presetName = $generated->draw($definition->getLabel());
         }
 
         /** @var array<string, mixed> $defaults */
@@ -55,7 +59,7 @@ final class TaskPresetEditor
         }
 
         return $this->taskPresetRepository
-            ->createPreset($presetName, $taskKey, $description, $resolved->options)
+            ->createPreset($presetName, $taskKey, $description, $resolved->options, $generated)
             ->log($this->resultHandler, __METHOD__);
     }
 
