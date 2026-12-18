@@ -477,8 +477,9 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
             ];
         }
         $report = FileReport::summary($verb . ' ' . CountFormatter::withNoun(count($sources), $this->addedNoun(), $this->addedNouns()))
-            ->withDetail(FileReportDetail::tags($verb, $items, FileReportTagTone::Added));
+            ->withDetail(FileReportDetail::tags($verb, $items, FileReportTagTone::Added)->withFormats(TrackLabel::formats($sources)));
 
-        return $unsure === null ? $report : $report->withDetail(FileReportDetail::text('Tabularr is unsure of the main track, because ' . $unsure . '.'));
+        // Each main track the sentence names is one of the sources.
+        return $unsure === null ? $report : $report->withDetail(FileReportDetail::text('Tabularr is unsure of the main track, because ' . $unsure . '.')->withFormats(TrackLabel::formats($sources)));
     }
 }
