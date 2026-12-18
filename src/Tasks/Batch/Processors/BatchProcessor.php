@@ -329,9 +329,9 @@ class BatchProcessor
      * time, so it holds no list of the whole run: a run whose processor takes the files the
      * search finds, and whose batches hold a file, a title, or a season. The processor's steps
      * over the found files, its sidecars, its narrowing, and its order, are taken a buffer or a
-     * folder at a time. A processor that provides its own files, takes the whole list before the
-     * first file, or finds files that moved, and a run in batches of a folder or of every file,
-     * hold the whole list as before.
+     * folder at a time, and one that looks at the whole run before its first file reads the run's
+     * title folders one at a time. A processor that provides its own files or finds files that
+     * moved, and a run in batches of a folder or of every file, hold the whole list as before.
      */
     private function runsByPage(): bool
     {
@@ -339,9 +339,7 @@ class BatchProcessor
             return false;
         }
         $processor = $this->processorInterface;
-        if ($processor instanceof ProvidesOwnFilesInterface
-            || $processor instanceof RunStartProcessorInterface
-            || $processor instanceof RelocatesSourcesInterface) {
+        if ($processor instanceof ProvidesOwnFilesInterface || $processor instanceof RelocatesSourcesInterface) {
             return false;
         }
 
@@ -523,6 +521,18 @@ class BatchProcessor
                 $unitTracker,
             );
             $itemProcessor->clearPriorResults();
+
+            // A task that looks at the whole run before its first file reads the run's title
+            // folders from the working table, one at a time.
+            if ($this->processorInterface instanceof RunStartProcessorInterface) {
+                $this->processorInterface->beforeRunOfTitles($list, $this->progressListener->onRunPreparing(...));
+                $unread = $list->titlesFailure();
+                if ($unread !== null) {
+                    $this->listNotWritten(ReaderMessage::of($unread));
+
+                    return;
+                }
+            }
 
             $perfMark = PerfTrace::mark();
             try {
