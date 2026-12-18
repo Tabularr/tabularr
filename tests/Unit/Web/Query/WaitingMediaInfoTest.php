@@ -103,11 +103,11 @@ final class WaitingMediaInfoTest extends TestCase
     public function testTheFiltersLineNamesTheFieldsByTheirColumnLabels(): void
     {
         self::assertSame(
-            'The filter leaves out 1 file whose Duration Tabularr is working out again, because the value may change.',
+            'Tabularr is working out the Duration of 1 file again, so the filter leaves it out, because the value may change.',
             WaitingMediaInfo::filterNotice(1, ['general.duration']),
         );
         self::assertSame(
-            'The filter leaves out 50,199 files whose Duration or Bit Rate Tabularr is working out again, because the value may change.',
+            'Tabularr is working out the Duration or Bit Rate of 50,199 files again, so the filter leaves them out, because the value may change.',
             WaitingMediaInfo::filterNotice(50_199, ['general.duration', 'video.bit_rate']),
         );
     }

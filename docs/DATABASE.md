@@ -538,7 +538,7 @@ is judged then. It changes no match, and every other series keeps its key. METAD
 
 Steps 341, 342, 344, and 346 worked out the stored lengths, starts, frame counts, and bitrate figures
 of every file again, each with its own copy of a rule of a MediaInfo read. They are retired, and
-`RetiredDerivationStep` keeps their numbers and changes nothing, because `V348MediaInfoDerivationVersions`
+`RetiredDerivationStep` keeps their numbers and changes nothing, because `V349MediaInfoDerivationVersions`
 lets the background runner work the values out by the rules a read uses, as MEDIAINFO_READS.md
 "Values Tabularr works out" says.
 
@@ -549,7 +549,7 @@ on and `always-wait` for off, so every stored value keeps what it did. Finished 
 because Retry and Run for Real start a new run with their options. A settings file or a preset file
 written before the step is read the same way. TASK_ENGINE.md "Staged output" has the option's rules.
 
-`V348MediaInfoDerivationVersions` gives `mediainfo_general_tracks` the stamp `derivation_version` and
+`V349MediaInfoDerivationVersions` gives `mediainfo_general_tracks` the stamp `derivation_version` and
 the mark `waits_for_read`, and each MediaInfo table `given_json`, which holds MediaInfo's own value of
 each field a rule changed. A database that came through step 346 holds the values of version 1 and is
 stamped 1. One of Tabularr 0.2.0-beta or earlier holds the values MediaInfo gave and is stamped 0, and

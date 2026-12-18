@@ -52,6 +52,9 @@ final class EditSubtitleFilesTest extends TestCase
 
     private RunOptions $runOptions;
 
+    /** @var list<\App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFile> The files that wait in Staged Files. */
+    private array $waiting = [];
+
     protected function setUp(): void
     {
         $this->tempDir = $this->createTemporaryDirectory('edit-subtitles') . '/edit-subtitles';
@@ -81,6 +84,30 @@ final class EditSubtitleFilesTest extends TestCase
         );
         self::assertNotNull($this->recordedBackupPath);
         self::assertStringEqualsFile($this->recordedBackupPath, self::SRT);
+    }
+
+    /**
+     * A file that waits in Staged Files, as Convert Embedded Picture Subtitles to SRT Files writes
+     * one, takes the person's cues where it stands, with no copy in the trash, and keeps waiting.
+     */
+    public function testAWaitingFileTakesTheCuesWhereItStandsWithNoTrashCopy(): void
+    {
+        $path = $this->subtitle();
+        $this->waiting = [new \App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFile(7, 12, $path, $this->tempDir . '/Movie.en.srt')];
+        $cues = $this->cuesOf($path);
+        $this->givenPlan($path, [$cues[0], [...$cues[1], 'text' => 'I was at the harbor.']]);
+
+        $result = $this->newTask()->processItem(new TaskRunFile($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->changed);
+        self::assertFalse($outcome->isStaged());
+        self::assertStringContainsString('I was at the harbor.', (string) file_get_contents($path));
+        self::assertNull($this->recordedBackupPath);
+        self::assertSame([], array_values(array_diff(scandir($this->trashDir) ?: [], ['.', '..'])));
+        self::assertSame('Wrote 2 cues as they were edited into the file that waits in Staged Files', $outcome->report?->summary);
     }
 
     public function testAListThatIsTheFilesOwnLeavesTheFileAsItIs(): void
@@ -196,6 +223,7 @@ final class EditSubtitleFilesTest extends TestCase
             $this->guardedTransfer(sys_get_temp_dir(), FileTransferFactory::sameDevice()),
             $staging,
             $this->unlinkedFileGuard(),
+            new \Tests\Support\Subtitles\WaitingFiles($this->waiting),
         );
     }
 }

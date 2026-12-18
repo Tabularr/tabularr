@@ -89,6 +89,7 @@ use App\Tasks\User\Rename\StripSpecialCharacters;
 use App\Tasks\User\Rename\SyncTitleFolderName;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ConvertAssToSrt;
+use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Tasks\User\Subtitles\ConvertVttToSrt;
 use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
@@ -470,6 +471,7 @@ final class TaskRegistryTest extends TestCase
         AcceptStagedOutput::class              => 'accepted',
         CleanSubtitleFiles::class            => 'cleaned',
         ConvertAssToSrt::class      => 'converted',
+        ConvertEmbeddedPictureSubtitlesToSrtFiles::class => 'converted',
         ConvertSubtitles::class          => 'converted',
         ConvertToMkv::class             => 'converted',
         ConvertToMp4::class             => 'converted',

@@ -158,7 +158,9 @@ final class WaitingMediaInfo
 
     /**
      * The line a Media Table filter shows while `$count` files wait for a field its rules read, which
-     * names the fields `$keys` give by their column labels.
+     * names the fields `$keys` give by their column labels. The count is of every live file that waits,
+     * which the index of the stamp gives at once, so the line says how many files wait rather than how
+     * many the filter would otherwise have shown.
      *
      * @param list<string> $keys
      */
@@ -177,9 +179,10 @@ final class WaitingMediaInfo
             : implode(', ', array_slice($labels, 0, -1)) . (count($labels) > 2 ? ',' : '') . ' or ' . $labels[count($labels) - 1];
 
         return sprintf(
-            'The filter leaves out %s whose %s Tabularr is working out again, because the value may change.',
-            CountFormatter::withNoun($count, 'file', 'files'),
+            'Tabularr is working out the %s of %s again, so the filter leaves %s out, because the value may change.',
             $named,
+            CountFormatter::withNoun($count, 'file', 'files'),
+            $count === 1 ? 'it' : 'them',
         );
     }
 

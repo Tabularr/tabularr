@@ -26,6 +26,9 @@ use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\StepStages;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
+use App\Tools\Provisioning\OcrModel;
+use App\Tools\Provisioning\OcrModelInstaller;
+use App\Tools\Provisioning\OcrModelSet;
 use App\Tools\Provisioning\ToolDownloadCatalog;
 use App\Tools\Provisioning\ToolInstaller;
 use App\Tools\Provisioning\ToolInventory;
@@ -33,7 +36,8 @@ use App\Tools\Provisioning\ToolPackage;
 use Override;
 
 /**
- * Downloads and installs one pinned external tool package, or every one of them.
+ * Downloads and installs one pinned external tool package, or every one of them, or a set of the
+ * Tesseract language models, which {@see OcrModelInstaller} downloads.
  *
  * This is the task behind the Install button on Settings, Media Tools. The same
  * {@see ToolInstaller} runs from `bin/install-tool.php` during setup.exe, and that is the
@@ -79,6 +83,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
         private readonly LoggerInterface     $logger,
         private readonly ResultHandler       $resultHandler,
         private readonly TaskDeadline $deadline,
+        private readonly OcrModelInstaller $ocrModels,
     ) {}
 
     /** @return Result<null> */
@@ -86,6 +91,9 @@ class InstallExternalToolsSystemTask implements ExecutableTask
     public function validate(TaskExecutionContext $context): Result
     {
         $requested = $this->requestedPackage($context);
+        if ($requested instanceof OcrModelSet) {
+            return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
         if ($requested === false) {
             return Result::invalidArgumentFailure(
                 'Unknown package: '
@@ -117,6 +125,9 @@ class InstallExternalToolsSystemTask implements ExecutableTask
         if ($requested === false) {
             return Result::invalidArgumentFailure('Unknown package.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
+        if ($requested instanceof OcrModelSet) {
+            return $this->installModels($requested, $reporter);
+        }
 
         $packages = $requested === null ? $this->inventory->mediaToolsInstalledOnThisHost() : [$requested];
         $this->logger->debug('execute: jobId=' . $context->getJobId()
@@ -139,7 +150,10 @@ class InstallExternalToolsSystemTask implements ExecutableTask
                 return $stopped;
             }
 
-            $download = $this->catalog->for($package);
+            $download = $this->catalog->find($package);
+            if ($download === null) {
+                continue;
+            }
             $base = (int) (($step / $total) * 100);
             $span = (int) (100 / $total);
             $step++;
@@ -245,19 +259,62 @@ class InstallExternalToolsSystemTask implements ExecutableTask
     }
 
     /**
+     * Downloads the Tesseract language models of one set, which is what the Tesseract button and
+     * the Other Subtitle Languages button install. Tesseract's program comes from the system on
+     * every platform, so the Tesseract button installs its English model alone.
+     *
+     * @return Result<TaskOutcome|null>
+     */
+    private function installModels(OcrModelSet $set, TaskProgressReporter $reporter): Result
+    {
+        $models = $this->ocrModels->models($set);
+        $bytes = array_sum(array_map(static fn(OcrModel $model): int => $model->bytes, $models));
+        $reporter->emit('running', 1, sprintf('Installing %s (%s)...', $set->downloadName(), $this->byteFormatter->format($bytes)), null, 'info');
+        $last = -1;
+        $result = $this->ocrModels->install($set, function (int $received, int $expected) use ($reporter, $set, &$last): void {
+            $percent = $expected > 0 ? (int) ($received / $expected * 100) : 0;
+            if ($percent <= $last) {
+                return;
+            }
+            $last = $percent;
+            $reporter->emit('running', min(99, max(1, $percent)), sprintf(
+                'Downloading %s: %s of %s.',
+                $set->downloadName(),
+                $this->byteFormatter->format($received),
+                $this->byteFormatter->format($expected),
+            ), null, 'debug');
+        })->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            $reporter->emit('failed', 100, FailedRunLine::of('The install of ' . $set->downloadName(), 'no model changed', 'Install External Tools', $result), null, 'error');
+
+            return $result;
+        }
+        $summary = $result->getStatus() === ResultStatus::NoOp
+            ? 'Tool install completed: ' . $set->downloadName() . ' already up to date.'
+            : 'Tool install completed: installed ' . $set->downloadName() . ' ' . \App\Tools\Provisioning\OcrModelCatalog::VERSION . '.';
+
+        return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The package this run asked for. It returns a case, null for "all", or false for a
-     * value that names nothing.
+     * value that names nothing. A set of Tesseract models is asked for by its own name, and
+     * `tesseract` names the English set, because Tabularr installs no program of Tesseract.
      *
      * It returns false rather than throwing or swallowing an error because a mistyped
      * package must fail the run loudly. Installing all three instead, with no word to the
      * caller, would be a 68 MB surprise, and installing none would report success over
      * work that never happened.
      */
-    private function requestedPackage(TaskExecutionContext $context): ToolPackage|false|null
+    private function requestedPackage(TaskExecutionContext $context): ToolPackage|OcrModelSet|false|null
     {
         $raw = trim(Cast::toString($context->getConfig()['package'] ?? self::ALL_PACKAGES));
         if ($raw === self::ALL_PACKAGES) {
             return null;
+        }
+        $set = OcrModelSet::tryFrom($raw);
+        if ($set !== null) {
+            return $set;
         }
 
         return ToolPackage::tryFrom($raw) ?? false;
@@ -307,7 +364,8 @@ class InstallExternalToolsSystemTask implements ExecutableTask
      * "Already up to date" is about a managed copy this app installed. "Already provided by
      * this system" is about one it deliberately did not touch. Folding the second into the
      * first would tell a user their managed install is current when there is no managed
-     * install at all.
+     * install at all. Each part starts with a tool's name, which keeps its own first letter, so
+     * dovi_tool stays dovi_tool at the start of the sentence.
      *
      * @param list<string> $installed
      * @param list<string> $skipped
@@ -326,6 +384,6 @@ class InstallExternalToolsSystemTask implements ExecutableTask
             $parts[] = ListWords::joined($systemProvided) . (count($systemProvided) === 1 ? ' comes' : ' come') . ' with this system';
         }
 
-        return $parts === [] ? '' : ucfirst(implode(', ', $parts)) . '.';
+        return $parts === [] ? '' : implode(', ', $parts) . '.';
     }
 }

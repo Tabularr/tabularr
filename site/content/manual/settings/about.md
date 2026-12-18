@@ -39,7 +39,7 @@ The first row is Tabularr's own license, the GNU Affero General Public License, 
 - the Windows extras
 - the list of common passwords Tabularr refuses
 - the desktop window's Rust crates
-- the FFmpeg, MKVToolNix, MediaInfo, and dovi_tool that the container image carries
+- the FFmpeg, MKVToolNix, MediaInfo, Tesseract, and dovi_tool that the container image carries
 
 When Tabularr downloads those media tools, or your system installs them, their license files are wherever they are installed.
 

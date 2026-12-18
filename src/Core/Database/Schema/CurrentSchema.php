@@ -1575,14 +1575,25 @@ final class CurrentSchema
         // Which VobSub files New Subtitles still reads the languages of. See V339VobSubLanguagesOwed.
         $this->ddl->addColumnIfMissing('media_new_subtitles', 'owes_languages', self::NEW_SUBTITLE_OWES_LANGUAGES);
         $this->db->exec(self::NEW_SUBTITLE_OWES_LANGUAGES_INDEX);
-        // The bitrate Tabularr reads for each video track and where it comes from. See V348MediaInfoDerivationVersions.
+        // The bitrate Tabularr reads for each video track and where it comes from. See V349MediaInfoDerivationVersions.
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure', 'INTEGER');
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure_source', 'TEXT');
         // The program that wrote the statistics tags of each video's file. See V347StatisticsWriters.
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'statistics_writer', 'TEXT');
+        // A name Tabularr made from a task's label, as what made it and the text around the
+        // label, and the version of the options each saved launch and run was written in. See
+        // V348GeneratedNamesAndOptionVersions.
+        foreach (['task_presets', 'schedules', 'triggers'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'name_kind', 'TEXT');
+            $this->ddl->addColumnIfMissing($table, 'name_prefix', "TEXT NOT NULL DEFAULT ''");
+            $this->ddl->addColumnIfMissing($table, 'name_suffix', "TEXT NOT NULL DEFAULT ''");
+        }
+        foreach (['task_presets', 'schedules', 'triggers', 'jobs', 'job_preset_snapshots'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'options_version', 'INTEGER NOT NULL DEFAULT 0');
+        }
         // The version of the rules that worked out each file's MediaInfo values, whether one of them
         // waits for a read MediaInfo does not make, and MediaInfo's own value of each field a rule
-        // changed. See V348MediaInfoDerivationVersions.
+        // changed. See V349MediaInfoDerivationVersions.
         $this->ddl->addColumnIfMissing('mediainfo_general_tracks', 'derivation_version', 'INTEGER NOT NULL DEFAULT 0');
         $this->ddl->addColumnIfMissing('mediainfo_general_tracks', 'waits_for_read', 'INTEGER NOT NULL DEFAULT 0');
         foreach (['mediainfo_general_tracks', 'mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks'] as $table) {

@@ -548,6 +548,18 @@ option on, through `V337SavedRunsWriteTheirLogFile::options()`, as that schema s
 stored ones, because off was their default rather than a person's choice. On every other task off was
 chosen, so it arrives as written. A file of format 20 or later arrives as written.
 
+A task preset, a schedule, and a trigger carry `options_version`, the version of the options they
+were saved in, and a row without it is of the first version. The import reads each preset's and
+schedule's options through what each option declares it was before, as every saved set is read, so a
+file from before Finished Output arrives with its Auto-accept Output switch as Install or Always
+Wait, and a file of any version arrives with the option names and defaults this version has, as
+TASK_ENGINE.md [Saved options across versions](TASK_ENGINE.md#saved-options-across-versions) says.
+A preset or a trigger whose name Tabularr made from its task's name carries `name_kind`,
+`name_prefix`, and `name_suffix`, and the import draws the name with the task's name here, so it
+matches the preset or trigger here that followed a rename of the task. A row without them is matched
+by its name, and one whose name has the exact shape of such a name with the task's name here is
+marked as one.
+
 ### What a file names
 
 A row ID is local to one installation, so no file holds one. A file holds what the row is, and an

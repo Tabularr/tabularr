@@ -74,10 +74,10 @@ The install ends with a report. It gives the command that starts the service, be
 
 ## Add the media tools
 
-FFmpeg, MediaInfo, and MKVToolNix do the work on your files, and `inotify-tools` lets Tabularr watch folders. They are optional dependencies, which `pacman` never installs on its own, so a new install has none of them. The install report gives one command that adds them all, above the command that starts the service:
+FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, and Tesseract reads picture subtitles as text. They are optional dependencies, which `pacman` never installs on its own, so a new install has none of them. The install report gives one command that adds them all, above the command that starts the service:
 
 ```console title="Terminal"
-$ sudo pacman -Syu --needed ffmpeg mediainfo mkvtoolnix-cli inotify-tools
+$ sudo pacman -Syu --needed ffmpeg mediainfo mkvtoolnix-cli inotify-tools tesseract
 ```
 
 Check that each tool answers with `ffmpeg -version`, `mediainfo --version`, and `mkvmerge --version`. Tabularr starts, scans, and shows your library without them, and a feature that needs a missing tool says which one. Later, {page:Settings.Status} warns about each missing tool, and {page:Settings.Tools} shows the same command.

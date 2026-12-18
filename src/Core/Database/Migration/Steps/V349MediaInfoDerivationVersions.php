@@ -14,7 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v347 to v348: each file's general MediaInfo row stamps the version of the rules that worked out the
+ * v348 to v349: each file's general MediaInfo row stamps the version of the rules that worked out the
  * values Tabularr works out rather than reads, and each MediaInfo row keeps MediaInfo's own value of
  * each field a rule changed, so a fix of a rule is a new version of
  * {@see \App\MediaInfo\MediaInfoDerivation} and needs no schema step.
@@ -33,7 +33,7 @@ use App\Core\Models\Result;
  * the mark are in the journal of changed files, because a Folder view's count leaves out the files
  * that wait. Everything runs in one transaction, so a step that failed partway leaves nothing behind.
  */
-final class V348MediaInfoDerivationVersions implements MigrationStep
+final class V349MediaInfoDerivationVersions implements MigrationStep
 {
     /** The version whose values a database that came through step 346 holds. */
     private const int VALUES_OF_STEP_346 = 1;
@@ -63,7 +63,7 @@ final class V348MediaInfoDerivationVersions implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 348;
+        return 349;
     }
 
     public function describe(): string

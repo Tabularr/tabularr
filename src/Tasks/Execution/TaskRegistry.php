@@ -2136,13 +2136,13 @@ class TaskRegistry implements TaskLabels
             '34c8eda0',
             \App\Tasks\System\InstallExternalToolsSystemTask::class,
             'Install External Tools',
-            'A pinned FFmpeg, MediaInfo, MKVToolNix, dovi_tool, or speech language model build is downloaded from its official source and installed in Tabularr\'s data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool and the speech language model on every system.',
+            'A pinned FFmpeg, MediaInfo, MKVToolNix, dovi_tool, or speech language model build, or a set of Tesseract language models, is downloaded from its official source and installed in Tabularr\'s data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool, the speech language model, and the Tesseract models on every system.',
             false,
             false,
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => 'package', 'type' => 'text', 'label' => 'Tool Package', 'description' => 'The named package is installed: ffmpeg, mediainfo, mkvtoolnix, dovi_tool, or speech_language_model. Empty installs each of the first three this system does not already provide.'],
+                ['key' => 'package', 'type' => 'text', 'label' => 'Tool Package', 'description' => 'The named package is installed: ffmpeg, mediainfo, mkvtoolnix, dovi_tool, speech_language_model, tesseract for the English model of Tesseract, or tesseract-languages for the models of the other subtitle languages. Empty installs each of the first three this system does not already provide.'],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             [
