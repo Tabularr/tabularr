@@ -39,6 +39,10 @@ final class ChildScopedPredicate
      * @param string $scope      A predicate that narrows the child rows themselves, `' AND …'` or ''.
      * @param string $predicate  The rule's own condition, already parenthesized where it needs to be.
      * @param array<string, array{0: float|int|string|null, 1: int}> $bindings
+     * @param string $keyOrder   The clause that reads the first table of `$from` in the order of its
+     *                           keys, such as `INDEXED BY <index>`, or '' where its own order is
+     *                           that order. Only the set form of a rule most rows match reads it,
+     *                           see {@see inSetFragment()}.
      */
     public function __construct(
         public readonly string $keyColumn,
@@ -47,6 +51,7 @@ final class ChildScopedPredicate
         public readonly string $scope,
         public readonly string $predicate,
         public readonly array $bindings,
+        public readonly string $keyOrder = '',
     ) {}
 
     /** The correlated form, evaluated once per candidate file. */
@@ -100,13 +105,18 @@ final class ChildScopedPredicate
      * order and the next one joined to it, where an index on the value would lead and jump across
      * the first table: on a large library an entry's name took four times as long that way. The
      * files are read in the statement's own order and looked up in the set, so a page stops at its
-     * last row rather than sorting every match.
+     * last row rather than sorting every match. The first table is read in the order of its keys
+     * where `$keyOrder` names one, because SQLite builds the set in the order the keys arrive and
+     * appends to it cheaply only while each key is above the last: links read in the order of their
+     * episodes, where every later file of an old episode has a higher item ID, made nearly every
+     * insert a search, 111 against 80 ms on a library of 699,287 files.
      */
     public function inSetFragment(bool $outside = false, bool $mostRows = false): SqlFragment
     {
         $column = 'mf.' . $this->keyColumn;
         if (!$outside && $mostRows) {
-            $from = preg_replace('/^(\w+ \w+)\s+JOIN /', '$1 CROSS JOIN ', $this->from, 1) ?? $this->from;
+            $keyOrder = $this->keyOrder === '' ? '' : ' ' . $this->keyOrder;
+            $from = preg_replace('/^(\w+ \w+)\s+JOIN /', '$1' . $keyOrder . ' CROSS JOIN ', $this->from, 1) ?? $this->from;
 
             return new SqlFragment('+' . $column . ' IN (' . $this->selectFrom($from) . ')', $this->bindings);
         }
