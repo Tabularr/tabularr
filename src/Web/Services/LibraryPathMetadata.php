@@ -31,7 +31,7 @@ use App\Web\ValueCatalogs\ProviderLocaleCatalog;
 
 /**
  * The Metadata fields of the path dialog: what they show, what a save would change, and what a save
- * does once config.json holds it.
+ * does once it is stored.
  *
  * A save merges every title in the background, as a change of Metadata Priority does, and owes each
  * provider the titles its answer is no longer right for, which the provider's owed pass then fetches.
@@ -52,7 +52,7 @@ readonly class LibraryPathMetadata
     ) {}
 
     /**
-     * The fields a request posts, by config.json key. A key it does not post is absent.
+     * The fields a request posts, by stored key. A key it does not post is absent.
      *
      * @param array<array-key, mixed> $body
      * @return Result<array<string, string|bool|null>>
@@ -354,7 +354,7 @@ readonly class LibraryPathMetadata
     }
 
     /**
-     * Merges the titles and asks the providers again, after config.json holds the choices. With no plan,
+     * Merges the titles and asks the providers again, after the choices are stored. With no plan,
      * the next scan pays the merge the save owes, and the daily refresh asks the providers.
      */
     public function saved(?LibraryPathMetadataPlan $plan): LibraryPathMetadataSaved
@@ -386,7 +386,7 @@ readonly class LibraryPathMetadata
     }
 
     /**
-     * What a save of several paths does once config.json holds it: the plans of every path as one, so the
+     * What a save of several paths does once it is stored: the plans of every path as one, so the
      * titles merge once and each provider is asked once. A path whose titles could not be read says so.
      *
      * @param list<LibraryPathMetadataPlan|null> $plans

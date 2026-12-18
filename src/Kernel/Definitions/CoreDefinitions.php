@@ -25,7 +25,6 @@ use App\Core\Database\MainConnection;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\MigrationCoordinator;
 use App\Core\Database\Migration\SchemaMigrator;
-use App\Core\Database\Migration\SharedCopyHold;
 use App\Core\Database\Migration\UpdateBackup;
 use App\Core\Database\PageCacheCeiling;
 use App\Core\Database\PendingSchemaMigration;
@@ -448,7 +447,8 @@ final class CoreDefinitions
                 self::resolve($container, MonotonicClock::class),
             )),
             BackgroundLauncher::class   => autowire(),
-            BackgroundSupervisor::class => autowire(),
+            // The supervisor launches no runner from a data root that opens another root's shared copy.
+            BackgroundSupervisor::class => autowire()->constructorParameter('otherRootsCopy', get(\App\Core\Database\Migration\OtherRootsCopy::class)),
             SchedulingDuty::class       => autowire(),
             WatchDuty::class            => autowire(),
             // The watcher counts its scope from a `find` child where it can watch at all,
@@ -542,11 +542,10 @@ final class CoreDefinitions
                     AppDataRoot::runtimeDir() . '/' . DatabaseEpoch::FILE_NAME,
                 );
             },
-            // Whether this code is held on the shared database copy it opens, from the data root,
-            // the program folder, and the database this process opens, which TABULARR_DB_PATH can name.
-            SharedCopyHold::class          => static fn(Container $container): SharedCopyHold => new SharedCopyHold(
+            // Whether this data root opens another data root's shared database copy, from the data
+            // root and the database this process opens, which TABULARR_DB_PATH can name.
+            \App\Core\Database\Migration\OtherRootsCopy::class => static fn(Container $container): \App\Core\Database\Migration\OtherRootsCopy => new \App\Core\Database\Migration\OtherRootsCopy(
                 AppDataRoot::resolve(),
-                AppDataRoot::programRoot(),
                 MainDatabase::pathFor(self::resolve($container, Config::class)),
             ),
             OpcacheStatusSource::class     => autowire(OpcacheStatusReader::class),
@@ -655,7 +654,6 @@ final class CoreDefinitions
                         self::resolve($container, \App\Tasks\Staging\StagedSizeHealthCheck::class),
                         self::resolve($container, ConnectionKeyHealthCheck::class),
                         self::resolve($container, ConnectionAvailabilityHealthCheck::class),
-                        self::resolve($container, \App\Web\Services\MissingConnectionsHealthCheck::class),
                         self::resolve($container, FailedTaskHealthCheck::class),
                         self::resolve($container, \App\Tasks\Triggers\RefusedTriggerHealthCheck::class),
                         self::resolve($container, InotifyToolsHealthCheck::class),
@@ -668,7 +666,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\Library\Health\LibraryWritabilityHealthCheck::class),
                         self::resolve($container, \App\Library\Health\MissingLibraryRootHealthCheck::class),
                         self::resolve($container, UnreachableRootHealthCheck::class),
-                        self::resolve($container, \App\Library\Health\BulkDeletionGuardHealthCheck::class),
+                        self::resolve($container, \App\Library\Health\LibrariesKeptAsideHealthCheck::class),
                         self::resolve($container, \App\Library\Health\AppFolderInLibraryHealthCheck::class),
                         self::resolve($container, \App\Library\Health\RefusedScanHealthCheck::class),
                         self::resolve($container, \App\Library\Health\OutsideLibraryFilesHealthCheck::class),

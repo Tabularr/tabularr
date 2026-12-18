@@ -108,15 +108,12 @@ Both front doors converge on the same runner and the same option applier.
 | Work | `BatchProcessor::run()`, then `processItem()` per file | The same |
 | End | `TaskJobLifecycle::finalize()` | `TaskJobLifecycle::recordTerminal()` in `TaskWorkerService` |
 
-The command line syncs `config.json`'s connections and libraries into the database before
-it checks or runs a task, as the web boot does. `CliTaskRunner` and `LibraryScanCliRunner`
-call `LibraryConfigSyncService::syncFromConfigIfNeeded()`, which does nothing when config.json
-has not changed since the last sync, so a data root the web app never opened still scans the
-libraries config.json names. A sync that runs bumps the caches built from config.json and the map
-from library path to connection, as a save of the connections does, and publishes
-`connections.changed`, so the running web workers and the background runner use a connection
-added to config.json by hand from their next request or pass, with no restart, and an open
-schedules list draws itself again.
+The command line reads the connections and the libraries from the database, their one store, as
+the web app does, so a task run from the command line checks and runs against the same libraries.
+The start of every process, the command line's included, imports config.json's libraries and
+connections once, on the update from a version that kept them there, and imports the copy of the
+libraries and the connections into a new database, see
+[DATA_DIRECTORY.md](DATA_DIRECTORY.md#the-copy-of-the-libraries-and-the-connections).
 
 `TaskJobLifecycle::openCliJob()` creates a command-line run as running, with its own process as the
 worker and its start time, in the write that creates the row. A drain claims only queued runs, so it
@@ -401,6 +398,15 @@ holds only the video, so it moves the video's subtitles and other sidecars witho
 Tabularr learns of them only after Sonarr or Radarr has renamed the video, when
 `SidecarFiles::renameWith()` moves them, so they cannot be in the claim the run took before the
 rename, and a run that works on one of those files at that moment can find it renamed.
+
+A sidecar is named as its video in the letter case the folder compares names in. `FolderCase` asks the
+folder: one of its names in the other letter case opens the same file on NTFS, a default APFS volume, and
+an ext4 or F2FS folder with the casefold attribute, and nothing or another file where case counts. So
+`zodiac alone (2007).nfo` follows `ZODIAC ALONE (2007).MKV` in every rename and move task, in Move to
+Trash and Delete Title, and in Restore File Version there, while two files whose names differ only in case
+stay two files on a disk that tells case apart. A sidecar whose rename changes only its letter case is
+renamed through a temporary name where the disk keeps the old spelling, as `FileTransfer::rename()` does
+for any file.
 
 A run can end after the video moved and before its sidecars followed, because its worker was
 ended or the computer stopped, and the sidecars then keep the video's old name, which no video
@@ -740,8 +746,8 @@ A system task reads no File List Source and passes none.
 
 A scan that has to wait adds its folders to a scan of the same kind already waiting, so a burst
 of imports, folder changes, and presses behind a running scan leaves one waiting scan.
-`TaskHandler::launch()` asks `ScanFoldersOwedRepository::addToWaitingScan()` after the two checks
-above, for every scan-family launch that names folders, whoever queued it. A first scan of 138,000
+`TaskHandler::launch()` asks `ScanFoldersOwedRepository::findOrQueueWaitingScan()` after the two
+checks above, for every scan-family launch that names folders, whoever queued it. A first scan of 138,000
 files runs for hours, and on 2026-11-25 production queued 125 Library Scans behind one, nearly
 all from Sonarr and Radarr import hooks.
 
@@ -758,9 +764,10 @@ value of the sequence `scan_owed_sequences.scan_owed_folders` in the same transa
 back, so a running scan tells a folder written after its read from one it read without comparing
 clocks. The table is in the main database and not in runtime.db because a lost row is a change no
 scan reads until a whole scan, and because the take ends a waiting job in the same transaction as
-its last rows, which SQLite makes atomic only inside one database file. Two launches that find no
-waiting scan at the same moment can still queue two waiting scans of one kind, and the next
-launch joins the older one.
+its last rows, which SQLite makes atomic only inside one database file. A launch that waits finds
+the waiting scan of its kind, or queues it and moves its folders into the table, inside one write
+transaction, `findOrQueueWaitingScan()`, so two launches that find no waiting scan at the same
+moment leave one, because the second waits for the first's transaction and then joins its scan.
 
 | A waiting scan joins a launch when | Because |
 |---|---|
@@ -1770,7 +1777,18 @@ The file menu's Edit, Episode Cuts shows only on a video whose split waits in St
 whose last run with a timeline skipped it. The menu asks `GET /ui/timeline/offered` when it opens,
 so the Media Table reads nothing for it. Split's report holds its timeline: the runtime, the cuts it sent FFmpeg, each cut's
 expected place and search window, every black stretch and chapter mark found, and the episodes a
-part may become. A skip because nothing confirms a cut carries the same timeline.
+part may become. A cut the task found is sent a thousandth of a second before the keyframe nearest
+it, which `SplitCutFinder::keyframeCuts()` reads within 15 seconds of the cut, because the stream
+copy starts a part on the first keyframe at or after the time sent, and the timeline carries that
+time so the dialog's keyframe line names the keyframe the part starts on. A cut a person set is
+sent as set. A skip because nothing confirms a cut carries the same timeline.
+
+`SplitCutSearch::episodesHeld()` says a file may hold fewer episodes than its name gives only when
+two things agree: the file runs less than 0.6 of the runtimes Tabularr stores for its episodes, and
+its length is about that of fewer episodes of the series, the median length of the series' files
+that hold one episode each, which `SeriesEpisodeLength` reads from the same season when it has at
+least three and otherwise from the whole series. Either alone named files that hold every episode
+their names give. The row then carries a sentence that says so, and the sentence changes no cut.
 
 `StagedRerun` runs a task again for staged files, for Run Again with Other Options on the Staged
 Files page and for Apply in the timeline dialog, `TimelineAdjustment`. It launches the task on the

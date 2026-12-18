@@ -16,7 +16,6 @@ use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ResultHandler;
 use App\Library\Services\LibraryConfigSyncService;
-use App\Library\Services\LibraryWriteOrigin;
 use App\Library\Watch\WatcherCapability;
 use App\Scheduling\Models\Schedule;
 use App\Scheduling\Models\ScheduleCadence;
@@ -353,7 +352,7 @@ final readonly class SetupSchedules
             $libraries[] = $entry;
         }
 
-        return $this->libraryConfigSyncService->saveLibraries($libraries, origin: LibraryWriteOrigin::ConfigFile)->asAnswer()->log($this->resultHandler, __METHOD__);
+        return $this->libraryConfigSyncService->saveLibraries($libraries)->asAnswer()->log($this->resultHandler, __METHOD__);
     }
 
     private function schedule(string $systemKey): ?Schedule

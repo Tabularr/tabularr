@@ -36,7 +36,7 @@ The task monitor's line says "Renamed to Show - S01E04.en.srt", with "The text r
 
 ### Undo
 
-The task never holds its output in *Staged Files*, because it renames a file where it stands and writes nothing new, and a language it is not sure of is never written. [File History](/manual/tasks/file-history) records each rename as *Renamed*, and offers no *Restore* for it, because the file is the same. Rename it back to undo the rename, in the *Label* step of *Edit Subtitles* or by hand. Nothing goes to [the trash](/manual/tasks/trash).
+The task never holds its output in *Staged Files*, because it renames a file where it stands and writes nothing new, and a language it is not sure of is never written. The run's row on the {page:Tasks} and its *Run Info* panel in [the task monitor](/manual/tasks/task-monitor) offer *Undo Rename*, which gives every subtitle its previous name back. [File History](/manual/tasks/file-history) records each rename as *Renamed*, and offers no *Restore* for it, because the file is the same. Nothing goes to [the trash](/manual/tasks/trash).
 
 ## What it needs
 

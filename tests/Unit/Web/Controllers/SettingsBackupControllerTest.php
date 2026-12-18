@@ -36,14 +36,12 @@ use App\Tasks\System\SupportLogsExportSystemTask;
 use App\Web\Controllers\SettingsBackupController;
 use App\Web\Http\Request;
 use App\Web\Models\DatabaseFileUsage;
-use App\Web\Presenters\HeldLibrariesPanel;
 use App\Web\Security\AuthPolicyFactory;
 use App\Web\Security\CommonPasswords;
 use App\Web\Security\CurrentPasswordCheck;
 use App\Web\Security\LoginRateLimiter;
 use App\Web\Security\PasswordHasher;
 use App\Web\Services\DatabaseStorageService;
-use App\Web\Services\HeldLibrariesAnswers;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -81,7 +79,6 @@ final class SettingsBackupControllerTest extends TestCase
     private DatabaseStorageService $databaseStorageService;
     /** @var MockObject&RestoreReportService */
     private RestoreReportService $restoreReportService;
-    private HeldLibrariesAnswers&\PHPUnit\Framework\MockObject\Stub $heldLibraries;
     /** @var MockObject&LibraryListArchive */
     private LibraryListArchive $libraryListArchive;
 
@@ -171,7 +168,6 @@ final class SettingsBackupControllerTest extends TestCase
             $knownBrowser,
             $users,
             new AuthPolicyFactory($config),
-            $this->heldLibraries = self::createStub(HeldLibrariesAnswers::class),
             new \App\Web\Security\DownloadTicket(\Tests\Support\UnusedTempPath::with('download-ticket-', '.key')),
             $supportFiles = new \App\Backup\SupportExport\SupportExportFiles($this->supportFolder = $this->createTemporaryDirectory('support-download')),
             new \App\Web\Services\SupportExportListing($supportFiles, $this->supportRuns(), new TaskRegistry(), $this->resultHandler),
@@ -1510,23 +1506,6 @@ final class SettingsBackupControllerTest extends TestCase
             ['list failure', 'empty', 'invalid', 'restore failure', 'success'],
             array_map(static fn(string $value): array => [$value], ['list failure', 'empty', 'invalid', 'restore failure', 'success']),
         );
-    }
-
-    /** An answer to a held removal says what became of it, shows the hold as it is now, and refreshes the badge. */
-    public function testAnAnswerToAHeldRemovalRedrawsItsSection(): void
-    {
-        $this->heldLibraries->method('answer')->willReturn(Result::invalidArgumentFailure('It changed.'));
-        $this->heldLibraries->method('panel')->willReturn($held = new HeldLibrariesPanel(null, 'It could not be read.'));
-        $seen = [];
-        $this->viewRenderer->method('render')->willReturnCallback(static function (string $template, array $data) use (&$seen): string {
-            $seen = [$template, $data];
-            return '<div></div>';
-        });
-
-        $response = $this->controller->restoreReportHeldPartial(new Request('POST', '/', body: ['answer' => 'remove', 'hold' => 'x']));
-
-        self::assertSame(['partials/restore-report-held.php', ['heldPanel' => $held, 'heldNote' => 'It changed.', 'heldFailed' => true]], $seen);
-        self::assertSame('{"health-may-have-changed":true}', $response->getHeaders()['HX-Trigger'] ?? '');
     }
 
     /** Dismissal clears the stored report and removes the modal markup. */

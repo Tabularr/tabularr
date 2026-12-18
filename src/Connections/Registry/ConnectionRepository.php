@@ -25,9 +25,16 @@ final class ConnectionRepository
 {
     /**
      * Joins a key and a type in the key of a row whose own key another service took. No
-     * config.json key holds it, because {@see \App\Config\Loading\ConfigNormalizer::sanitizeKey()} replaces it.
+     * connection key holds it, because {@see \App\Config\Loading\ConfigNormalizer::sanitizeKey()} replaces it.
      */
     public const string RETIRED_KEY_SEPARATOR = '@';
+
+    /** What the app remembers under a config key alone, which another service that takes the key must not inherit. */
+    private const array KEYED_READS = [
+        'DELETE FROM "runtime"."connection_change_cursors" WHERE connection_config_key = :config_key',
+        'DELETE FROM "runtime"."mediamanager_root_reads" WHERE connection_config_key = :config_key',
+        'DELETE FROM "runtime"."mediaserver_unmatched_syncs" WHERE connection_config_key = :config_key',
+    ];
 
     private const string SELECT_BY_KEY = "SELECT id, name, type, deleted_at,
             json_valid(properties_json) AND json_extract(properties_json, '" . MissingConnectionSql::PATH . "') IS NOT NULL AS is_missing
@@ -54,22 +61,24 @@ final class ConnectionRepository
     }
 
     /**
-     * Upserts connection rows from config, then soft-deletes any row no longer
-     * present in the config set. All writes run in one immediate transaction:
-     * a statement error anywhere rolls the whole batch back and is surfaced as
-     * the originating {@see Result} failure (never masked as success).
+     * Writes the connections, the one store of them, in one immediate transaction: a statement
+     * error anywhere rolls the whole batch back and is surfaced as the originating {@see Result}
+     * failure, never masked as success.
      *
-     * A connection named in `$deletedKeys` was deleted by a person who was told what goes, so it
-     * owes a clear of its data. Any other one that is gone is marked missing and keeps its data,
-     * see {@see MissingConnections}.
+     * Each connection keeps its row and its id, and its settings and its place in the list are
+     * written with it. A connection named in `$deletedKeys` was deleted by a person who was told
+     * what goes, so it owes a clear of its data. A connection that is neither in `$connections`
+     * nor in `$deletedKeys` is left as it is, because a connection leaves only by Delete
+     * Connection.
      *
-     * @param list<Connection> $connections Typed connections from ConnectionRegistry::getConnections()
+     * @param list<Connection> $connections in the order a person listed them
      * @param list<string> $deletedKeys the config keys someone chose to delete
      * @param bool $undoesDeletion Whether this takes back a deletion that did not happen, so a connection
      *        it brings back keeps its data rather than having the rest of it cleared.
      *
      * @return Result<array{synced_count: int, missing: list<string>, retyped_keys: list<string>}> the
-     *         names of the connections that went missing, and the keys that name another service now
+     *         names of the connections that went out of use because their key names another
+     *         service now, and those keys
      */
     public function syncFromConfig(array $connections, array $deletedKeys = [], bool $undoesDeletion = false): Result
     {
@@ -88,13 +97,13 @@ final class ConnectionRepository
                 $missing = [];
                 $retypedKeys = [];
 
-                foreach ($connections as $connection) {
+                foreach (array_values($connections) as $position => $connection) {
                     $configKey = trim($connection->id);
                     if ($configKey === '') {
                         continue;
                     }
 
-                    $upsertResult = $this->upsertConnection($connection, $configKey);
+                    $upsertResult = $this->upsertConnection($connection, $configKey, $position + 1);
                     if ($upsertResult->isFailure()) {
                         $syncFailure = $upsertResult;
                         return false;
@@ -121,11 +130,6 @@ final class ConnectionRepository
                     $syncFailure = $deletedResult;
                     return false;
                 }
-                $markResult = $this->markMissingConnections($activeIds);
-                if ($markResult->isFailure()) {
-                    $syncFailure = $markResult;
-                    return false;
-                }
                 $told = $this->tellUseChanges($inUseBefore->getValue());
                 if ($told->isFailure()) {
                     $syncFailure = $told;
@@ -134,11 +138,11 @@ final class ConnectionRepository
 
                 return [
                     'synced_count' => count($activeIds),
-                    'missing'      => [...$missing, ...$markResult->getValue()],
+                    'missing'      => $missing,
                     'retyped_keys' => $retypedKeys,
                 ];
             },
-            'ConnectionRepository syncFromConfig',
+            'ConnectionRepository save connections',
         );
 
         // A captured failure carries the real statement error (message + subtype);
@@ -150,11 +154,11 @@ final class ConnectionRepository
         // No captured failure and the transaction still aborted, so the begin or the
         // commit failed, or the runner exhausted its busy and locked retries.
         if (!is_array($synced)) {
-            return Result::databaseFailure('Failed syncing connections transaction.')->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('Failed saving the connections.')->withCategory(LogCategory::forClass(self::class));
         }
 
         /** @var array{synced_count: int, missing: list<string>, retyped_keys: list<string>} $synced */
-        return Result::successWithArray($synced, 'Connections synced from config.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($synced, 'Connections saved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -558,33 +562,34 @@ final class ConnectionRepository
         return Result::successWithArray($rows, 'Connections loaded.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** Returns the active database projection for failed-save compensation.
-     * @return Result<list<Connection>>
+    /**
+     * Replaces the path mappings of the connection under `$configKey` in one statement, so a
+     * save of the connection that commits meanwhile keeps every other setting it wrote.
+     *
+     * @param list<array{remote: string, local: string}> $mappings
+     * @return Result<bool> False when no connection that is in use has the key.
      */
-    public function snapshotConfig(): Result
+    public function replacePathMappings(string $configKey, array $mappings): Result
     {
-        $rowsResult = $this->listConnections();
-        if ($rowsResult->isFailure()) {
-            return $rowsResult;
+        $encoded = Json::encodeValue($mappings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($encoded === null) {
+            return Result::invalidJsonFailure('Failed encoding the path mappings.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $sql = $mappings === []
+            ? "UPDATE connections SET settings_json = json_remove(CASE WHEN json_valid(settings_json) THEN settings_json ELSE '{}' END, '$.path_mappings')
+                WHERE config_key = :config_key AND deleted_at IS NULL"
+            : "UPDATE connections SET settings_json = json_set(CASE WHEN json_valid(settings_json) THEN settings_json ELSE '{}' END, '$.path_mappings', json(:mappings))
+                WHERE config_key = :config_key AND deleted_at IS NULL";
+        $params = [':config_key' => [$configKey, SQLITE3_TEXT]];
+        if ($mappings !== []) {
+            $params[':mappings'] = [$encoded, SQLITE3_TEXT];
+        }
+        $updated = $this->sqliteStatementRunner->execute($sql, $params, __METHOD__);
+        if ($updated->isFailure()) {
+            return $updated;
         }
 
-        $connections = [];
-        foreach ($rowsResult->getValue() as $row) {
-            $connections[] = new Connection(
-                $row['config_key'],
-                $row['name'],
-                $row['type'],
-                $row['enabled'],
-                $row['address'],
-                $row['port'],
-                $row['ssl'],
-                $row['base_url'],
-                $row['api_key'],
-                $row['web_url'],
-            );
-        }
-
-        return Result::successWithArray($connections, 'Connection database snapshot captured.', LogLevel::Debug)
+        return Result::successWithBool($updated->getValue() > 0, 'Path mappings saved.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -599,8 +604,9 @@ final class ConnectionRepository
      *
      * @return Result<array{id: int, missing: string, retyped: bool}>
      */
-    private function upsertConnection(Connection $connection, string $configKey): Result
+    private function upsertConnection(Connection $connection, string $configKey, int $position): Result
     {
+        $settings = StoredLibrariesAndConnections::settingsJson($connection->toConfigArray(), StoredLibrariesAndConnections::CONNECTION_COLUMNS);
         $name = trim($connection->name);
         if ($name === '') {
             $name = $configKey;
@@ -652,6 +658,7 @@ final class ConnectionRepository
                 /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
                 'UPDATE connections SET name = :name, type = :type, enabled = :enabled, address = :address,
                      port = :port, ssl = :ssl, base_url = :base_url, api_key = :api_key, web_url = :web_url,
+                     settings_json = :settings_json, position = :position,
                      properties_json = CASE WHEN json_valid(properties_json) THEN json_remove(properties_json, :missing_path) ELSE properties_json END,
                      episodes_unread_since = CASE WHEN :enabled = 1 AND NOT ' . ConnectionInUseSql::row('connections') . ' THEN CURRENT_TIMESTAMP ELSE episodes_unread_since END,
                      deleted_at = NULL, updated_at = CURRENT_TIMESTAMP
@@ -668,6 +675,8 @@ final class ConnectionRepository
                     ':base_url' => [trim($connection->baseUrl), SQLITE3_TEXT],
                     ':api_key'  => [trim($connection->apiKey), SQLITE3_TEXT],
                     ':web_url'  => [trim($connection->webUrl), SQLITE3_TEXT],
+                    ':settings_json' => [$settings, SQLITE3_TEXT],
+                    ':position' => [$position, SQLITE3_INTEGER],
                 ],
                 'upsertConnection update',
                 LogCategory::forClass(self::class),
@@ -680,8 +689,8 @@ final class ConnectionRepository
         }
 
         $insertResult = $this->sqliteStatementRunner->execute(
-            'INSERT INTO connections (config_key, name, type, enabled, address, port, ssl, base_url, api_key, web_url, deleted_at, created_at, updated_at)
-             VALUES (:config_key, :name, :type, :enabled, :address, :port, :ssl, :base_url, :api_key, :web_url, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
+            'INSERT INTO connections (config_key, name, type, enabled, address, port, ssl, base_url, api_key, web_url, settings_json, position, deleted_at, created_at, updated_at)
+             VALUES (:config_key, :name, :type, :enabled, :address, :port, :ssl, :base_url, :api_key, :web_url, :settings_json, :position, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
             [
                 ':config_key' => [$configKey, SQLITE3_TEXT],
                 ':name'       => [$name, SQLITE3_TEXT],
@@ -693,6 +702,8 @@ final class ConnectionRepository
                 ':base_url'   => [trim($connection->baseUrl), SQLITE3_TEXT],
                 ':api_key'    => [trim($connection->apiKey), SQLITE3_TEXT],
                 ':web_url'    => [trim($connection->webUrl), SQLITE3_TEXT],
+                ':settings_json' => [$settings, SQLITE3_TEXT],
+                ':position'   => [$position, SQLITE3_INTEGER],
             ],
             'upsertConnection insert',
             LogCategory::forClass(self::class),
@@ -760,6 +771,15 @@ final class ConnectionRepository
                 return Result::databaseFailure($renamed->getMessage());
             }
         }
+        // What the app remembers under the key alone belonged to the other service, so the new
+        // one starts without it.
+        foreach (self::KEYED_READS as $sql) {
+            /* sql-identifier: each statement is a literal of this class, and its value is bound */
+            $forgotten = $this->sqliteStatementRunner->execute($sql, [':config_key' => [$configKey, SQLITE3_TEXT]], 'changeType reads', LogCategory::forClass(self::class));
+            if ($forgotten->isFailure()) {
+                return Result::databaseFailure($forgotten->getMessage());
+            }
+        }
         $this->logger->warning('Connection ' . $configKey . ' changed type ' . $fromType . ' -> ' . $toType
             . '. The data of the ' . $fromType . ' connection is kept until someone clears it.', LogCategory::forClass(self::class));
 
@@ -804,20 +824,6 @@ final class ConnectionRepository
 
         /** @var Result<null> */
         return Result::success('Connections deleted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Marks every live connection that is not in the active set missing. When the active set is
-     * empty, config has no connections, and every live row is marked.
-     *
-     * @param list<int> $activeIds
-     * @return Result<list<string>> their names
-     */
-    private function markMissingConnections(array $activeIds): Result
-    {
-        $gone = self::notIn($activeIds, new SqlPlaceholderAllocator());
-
-        return $this->markMissing(new SqlFragment('deleted_at IS NULL' . $gone->sql, $gone->bindings));
     }
 
     /**

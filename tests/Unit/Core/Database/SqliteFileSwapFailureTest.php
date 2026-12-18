@@ -63,17 +63,14 @@ final class SqliteFileSwapFailureTest extends TestCase
     public function testARefusedOutgoingMoveLeavesPendingDatabaseAndSnapshotsInert(): void
     {
         \rename($this->incoming, SqliteFileSwap::pendingPath($this->live));
-        ParkedCompanions::config($this->live, '{"libraries":[]}');
         ParkedCompanions::report($this->live, '{"rows":7}');
         SqliteSwapFaults::$refuseLink = true;
         SqliteSwapFaults::$renameFrom = $this->live;
         $result = SqliteFileSwap::applyPending($this->live);
-        self::assertSame([true, 'original', 'incoming', true, true, false, false], [
+        self::assertSame([true, 'original', 'incoming', true, false], [
             $result?->isFileSystemFailure(), $this->value($this->live),
             $this->value(SqliteFileSwap::pendingPath($this->live)),
-            is_file(SqliteFileSwap::pendingConfigPath($this->live)),
             is_file(SqliteFileSwap::pendingReportPath($this->live)),
-            is_file(SqliteFileSwap::applicableConfigPath($this->live)),
             is_file(SqliteFileSwap::applicableReportPath($this->live)),
         ]);
     }
@@ -139,9 +136,7 @@ final class SqliteFileSwapFailureTest extends TestCase
                 yield 'after the outgoing database moved' . $with => [3, $links, false];
             }
             yield 'after the restored database landed' . $with => [$landing, $links, true];
-            yield 'after the settings were promoted' . $with => [$landing + 1, $links, true];
-            yield 'after the connections were promoted' . $with => [$landing + 2, $links, true];
-            yield 'after the report was promoted' . $with => [$landing + 3, $links, true];
+            yield 'after the report was promoted' . $with => [$landing + 1, $links, true];
         }
     }
 
@@ -159,11 +154,9 @@ final class SqliteFileSwapFailureTest extends TestCase
 
         self::assertTrue($applied?->isSuccess());
         self::assertSame([
-            'incoming', 'settings', 'serving', 'report', [basename(SqliteFileSwap::applyLockPath($this->live))],
+            'incoming', 'report', [basename(SqliteFileSwap::applyLockPath($this->live))],
         ], [
             $this->value($this->live),
-            file_get_contents(SqliteFileSwap::applicableConfigPath($this->live)),
-            file_get_contents(SqliteFileSwap::applicableServingPath($this->live)),
             file_get_contents(SqliteFileSwap::applicableReportPath($this->live)),
             $this->leftovers(),
         ], $landed ? 'the swap had landed' : 'the swap had not landed');
@@ -186,9 +179,9 @@ final class SqliteFileSwapFailureTest extends TestCase
         $refused = SqliteFileSwap::applyPending($this->live);
 
         self::assertTrue($refused?->isFailure());
-        self::assertSame(['committed in the wal', 'settings', []], [
+        self::assertSame(['committed in the wal', 'report', []], [
             $this->value($this->live),
-            file_get_contents(SqliteFileSwap::pendingConfigPath($this->live)),
+            file_get_contents(SqliteFileSwap::pendingReportPath($this->live)),
             array_values(array_filter($this->leftovers(), static fn(string $name): bool => str_contains($name, '.swap-'))),
         ]);
     }
@@ -225,7 +218,7 @@ final class SqliteFileSwapFailureTest extends TestCase
 
         self::assertSame(['committed in the wal', false, []], [
             $this->value($this->live),
-            is_file(SqliteFileSwap::applicableConfigPath($this->live)),
+            is_file(SqliteFileSwap::applicableReportPath($this->live)),
             array_values(array_filter($this->leftovers(), static fn(string $name): bool => str_contains($name, '.swap-'))),
         ]);
     }
@@ -256,9 +249,9 @@ final class SqliteFileSwapFailureTest extends TestCase
         $applied = SqliteFileSwap::applyPending($this->live);
         $again = SqliteFileSwap::applyPending($this->live);
 
-        self::assertSame([true, null, 'incoming', 'settings'], [
+        self::assertSame([true, null, 'incoming', 'report'], [
             $applied?->isSuccess(), $again, $this->value($this->live),
-            file_get_contents(SqliteFileSwap::applicableConfigPath($this->live)),
+            file_get_contents(SqliteFileSwap::applicableReportPath($this->live)),
         ]);
         self::assertLessThan(60.0, (hrtime(true) - $started) / 1e9);
 
@@ -316,10 +309,8 @@ final class SqliteFileSwapFailureTest extends TestCase
 
         self::assertFalse(SqliteFileSwap::discardPending($this->live));
 
-        self::assertSame(['incoming', 'settings', 'serving', 'report'], [
+        self::assertSame(['incoming', 'report'], [
             $this->value(SqliteFileSwap::pendingPath($this->live)),
-            file_get_contents(SqliteFileSwap::pendingConfigPath($this->live)),
-            file_get_contents(SqliteFileSwap::pendingServingPath($this->live)),
             file_get_contents(SqliteFileSwap::pendingReportPath($this->live)),
         ]);
     }
@@ -341,8 +332,6 @@ final class SqliteFileSwapFailureTest extends TestCase
         \unlink($source);
 
         \rename($this->incoming, SqliteFileSwap::pendingPath($this->live));
-        ParkedCompanions::config($this->live, 'settings');
-        ParkedCompanions::serving($this->live, 'serving');
         ParkedCompanions::report($this->live, 'report');
     }
 
@@ -374,8 +363,6 @@ final class SqliteFileSwapFailureTest extends TestCase
     {
         $expected = [
             $this->live,
-            SqliteFileSwap::applicableConfigPath($this->live),
-            SqliteFileSwap::applicableServingPath($this->live),
             SqliteFileSwap::applicableReportPath($this->live),
             // The lock the staged file's restore holds, which stays for the next restore as the swap lock does.
             SqliteFileSwap::stagingLockPath($this->live),

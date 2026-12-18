@@ -4,43 +4,29 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Registry;
 
-use App\Config\Config;
-use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LoggerInterface;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Library\StoresLibrariesAndConnections;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class ConnectionRegistryTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use StoresLibrariesAndConnections;
 
     private string $tempDir;
-    private string $configPath;
 
     protected function setUp(): void
     {
         $this->tempDir = $this->createTemporaryDirectory('connreg');
-        $this->configPath = $this->tempDir . '/config.json';
     }
 
-    /**
- * @param array<string, mixed> $connections
- */
+    /** @param array<string, array<string, mixed>> $connections */
     private function buildRegistry(array $connections): ConnectionRegistry
     {
-        file_put_contents($this->configPath, json_encode([
-            'schema_version' => 2,
-            'global_config'  => [],
-            'connections'    => $connections,
-            'libraries'      => [],
-        ], JSON_THROW_ON_ERROR));
-
-        $config = self::createStub(Config::class);
-        $config->method('getConfigJsonPath')->willReturn($this->configPath);
-
         // Bypass the versioned cache: run the loader every time.
         $cache = self::createStub(VersionedCache::class);
         $cache->method('get')->willReturnCallback(
@@ -48,8 +34,7 @@ final class ConnectionRegistryTest extends TestCase
         );
 
         return new ConnectionRegistry(
-            $config,
-            new ConfigDocumentLoader(),
+            $this->storeLibrariesAndConnections($this->tempDir, $connections, []),
             new ConfigNormalizer(),
             $cache,
             self::createStub(LoggerInterface::class),

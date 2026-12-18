@@ -58,7 +58,7 @@ final class ConnectionTypeCatalog
     }
 
     /**
-     * The port a connection of this type listens on when its config.json entry names none,
+     * The port a connection of this type listens on when its settings name none,
      * or null for a type no module declares.
      */
     public static function defaultPort(string $type): ?int

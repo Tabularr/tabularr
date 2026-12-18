@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Registry;
 
 use App\Config\Config;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Core\Logging\BootError;
 use App\Core\Net\HostLabels;
 use App\Core\Net\HostLabelSource;
@@ -15,10 +16,12 @@ use App\Core\Utils\StoredJsonProblem;
 /**
  * Names each connection's public host after the connection, for the redacted log lines.
  *
- * It reads the `connections` section of config.json directly rather than through
- * {@see ConnectionRegistry}, because the logger calls it for every line and the registry's
- * cache reads the database and logs. The file is checked for a change at most once every
- * {@see self::RECHECK_SECONDS}, so a renamed connection reaches the logs within that time.
+ * It reads the connections from the copy of the libraries and the connections, see
+ * {@see LibrariesAndConnectionsCopy}, rather than through {@see ConnectionRegistry}, because the
+ * logger calls it for every line and the registry's cache reads the database and logs. Tabularr
+ * writes the copy after every change of a connection, and the file is checked for a change at
+ * most once every {@see self::RECHECK_SECONDS}, so a renamed connection reaches the logs within
+ * that time.
  */
 final class ConnectionHostLabels implements HostLabelSource
 {
@@ -40,7 +43,7 @@ final class ConnectionHostLabels implements HostLabelSource
         }
         $this->checkedAt = $now;
 
-        $path = $this->config->getConfigJsonPath();
+        $path = LibrariesAndConnectionsCopy::pathBeside($this->config->getConfigJsonPath());
         clearstatcache(true, $path);
         $modified = @filemtime($path);
         $fingerprint = $modified === false ? '' : $modified . ':' . (int) @filesize($path);
@@ -54,12 +57,12 @@ final class ConnectionHostLabels implements HostLabelSource
         return $this->labels;
     }
 
-    /** Builds the labels from a config.json document, or none when it does not parse. */
+    /** Builds the labels from the copy of the libraries and the connections, or none when it does not parse. */
     public static function fromDocument(string $json, string $path): HostLabels
     {
         $document = Json::decodeValue(Json::withoutBom($json), $jsonError);
         if ($jsonError !== null || !is_array($document)) {
-            BootError::log(StoredJsonProblem::file('Connection host labels config', $path, $jsonError ?? 'Expected an array or object.', 'no connection host labels'), 'json', 'WARNING');
+            BootError::log(StoredJsonProblem::file('Connection host labels copy', $path, $jsonError ?? 'Expected an array or object.', 'no connection host labels'), 'json', 'WARNING');
         }
         $definitions = is_array($document) ? ($document['connections'] ?? null) : null;
 
@@ -67,7 +70,7 @@ final class ConnectionHostLabels implements HostLabelSource
     }
 
     /**
-     * Builds the labels from connection definitions shaped like config.json's, which is also
+     * Builds the labels from connection definitions shaped like the copy's, which is also
      * the shape of a `connections` table row.
      *
      * @param array<mixed> $definitions

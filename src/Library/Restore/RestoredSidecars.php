@@ -130,7 +130,7 @@ class RestoredSidecars
             if ($listing->isFailure()) {
                 continue;
             }
-            foreach (SidecarFiles::sidecarNames($part->filename, [...$listing->getValue(), $originalName]) as $name) {
+            foreach (SidecarFiles::sidecarNames($part->filename, [...$listing->getValue(), $originalName], SidecarFiles::ignoresCase($folder, $listing->getValue())) as $name) {
                 $row = $this->mediaFileRepository->findLiveFileByPath(PathNormalizer::join($folder, $name));
                 if ($row->isFailure()) {
                     return $row;
@@ -216,7 +216,8 @@ class RestoredSidecars
                 $ids[] = $id;
             }
         }
-        foreach (SidecarFiles::sidecarNames($video->filename, array_map('strval', array_keys($beside))) as $name) {
+        $besideNames = array_map('strval', array_keys($beside));
+        foreach (SidecarFiles::sidecarNames($video->filename, $besideNames, SidecarFiles::ignoresCase(dirname($video->filePath), [$video->filename, ...$besideNames])) as $name) {
             foreach ($beside[$name] as $id) {
                 $ids[] = $id;
             }
@@ -244,7 +245,7 @@ class RestoredSidecars
         }
         foreach ($parts->getValue() as $partId => $partPath) {
             if (!PathNormalizer::sameFolder($partPath, $subtitle->filePath)
-                || SidecarFiles::sidecarNames(basename($partPath), [$subtitle->filename]) === []) {
+                || SidecarFiles::sidecarNames(basename($partPath), [$subtitle->filename], SidecarFiles::ignoresCase(dirname($partPath), [basename($partPath), $subtitle->filename])) === []) {
                 continue;
             }
             $joined = $this->joinedBesideASuccessorOf($partId, $partPath, $subtitle);

@@ -89,6 +89,36 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         }
     }
 
+    /**
+     * A title merged into one the purge deletes is a plain title again, and the Title History row
+     * that tells of the split names the purge's run, as the purge's other rows do, so it leads to
+     * that run's log.
+     */
+    public function testTheSplitOfATitleMergedIntoAPurgedOneNamesThePurgesRun(): void
+    {
+        $purge = $this->purgeRepository();
+        $keptId = $this->seedTitle('/lib/Purge Me');
+        $mergedId = $this->seedTitle('/lib/Merged');
+        $this->exec("INSERT INTO jobs (id, task_key, status) VALUES (71, 'purge', 'running')");
+        $this->exec("UPDATE media_titles SET merged_into_id = {$keptId} WHERE id = {$mergedId}");
+        $this->exec('DELETE FROM media_title_events');
+
+        putenv('TASK_JOB_ID=71');
+        try {
+            self::assertSame(1, $purge->deleteOrphanedMediaTitles([$keptId])->getValue());
+        } finally {
+            putenv('TASK_JOB_ID');
+        }
+
+        self::assertNull($this->db->querySingle("SELECT merged_into_id FROM media_titles WHERE id = {$mergedId}"));
+        $rows = [];
+        $read = $this->db->query("SELECT action, actor, job_id FROM media_title_events WHERE media_title_id = {$mergedId}");
+        while ($read !== false && is_array($row = $read->fetchArray(SQLITE3_NUM))) {
+            $rows[] = $row;
+        }
+        self::assertSame([[5, 0, 71]], $rows);
+    }
+
     /** A `.plexmatch` the app wrote is still in its folder, so its row outlives the title. */
     public function testTheRowOfAPlexmatchOutlivesItsTitle(): void
     {

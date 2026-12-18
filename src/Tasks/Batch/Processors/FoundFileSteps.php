@@ -22,7 +22,7 @@ use App\Tasks\Batch\Contracts\ProcessorInterface;
  */
 final class FoundFileSteps
 {
-    /** @var array<string, array<string, int>|null> */
+    /** @var array<string, array{stems: array<string, int>, ignoreCase: bool}|null> */
     private array $stemsByFolder = [];
 
     /** @param list<string> $leftOut from {@see StoppedSidecarMoves::leftOut()} */

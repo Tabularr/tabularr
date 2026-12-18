@@ -13,7 +13,7 @@ use App\Library\Libraries\LibraryRepository;
  * The view the Media page shows for a library selection, from the Default View each library
  * names in the Add Library and Edit Library dialogs.
  *
- * config.json holds each library's Default View, and the Media page's library menu names a
+ * The store holds each library's Default View, and the Media page's library menu names a
  * library by its id in the tables, so {@see byId()} joins the two by the library's config key.
  * `app/library-view` applies the same rule as {@see forSelection()} in the browser, with the
  * map the page carries.

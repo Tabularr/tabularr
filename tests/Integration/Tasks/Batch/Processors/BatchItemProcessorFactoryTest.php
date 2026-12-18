@@ -108,6 +108,7 @@ final class BatchItemProcessorFactoryTest extends TestCase
             self::createStub(\App\Config\Registry\LibraryRegistry::class),
             self::createStub(\App\Library\Exclusions\ScanExclusionPolicyFactory::class),
             new \App\Tasks\Plans\TaskPlanRegistry(),
+            self::createStub(\App\Library\Files\TrashedWithMoves::class),
         );
     }
 

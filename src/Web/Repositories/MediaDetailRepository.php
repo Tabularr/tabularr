@@ -284,8 +284,9 @@ class MediaDetailRepository
      * The crumb names the title, and names its folder instead when another title of the same kind
      * and year has the same name, because two copies of one series, such as a dub kept beside the
      * original, read the same in the path bar otherwise, while a movie and an album of one name, or
-     * two movies of one name from two years, read apart. {@see sharesName()} answers that through
-     * an index, because the table asks on every fetch.
+     * two movies of one name from two years, read apart. An album's crumb follows its artist's, so
+     * only another album of the same artist makes it name its folder. {@see sharesName()} and
+     * {@see albumSharesName()} answer that through an index, because the table asks on every fetch.
      *
      * @return Result<array{id: int, name: string, path: string, crumb: string}|array{}>
      */
@@ -297,7 +298,7 @@ class MediaDetailRepository
 
         $fetchResult = $this->sqliteStatementRunner->fetchOne(
             /* sql-identifier: the shown year is a literal ShownTitleIdentity builds from the provider catalog */
-            "SELECT mt.id, COALESCE(NULLIF(mt.title, ''), mt.artist, '') AS name, mt.title_path, mt.kind,
+            "SELECT mt.id, COALESCE(NULLIF(mt.title, ''), mt.artist, '') AS name, mt.title, mt.artist, mt.title_path, mt.kind,
                     " . ShownTitleIdentity::titleYearSql('mt') . " AS shown_year
                FROM media_titles mt
               WHERE mt.id = :id",
@@ -316,12 +317,14 @@ class MediaDetailRepository
         }
 
         $name = RowCast::string($row['name'] ?? null);
-        $shares = $name === '' ? Result::successWithBool(false) : $this->sharesName(
-            $titleId,
-            $name,
-            RowCast::nullableString($row['kind'] ?? null),
-            RowCast::nullableInt($row['shown_year'] ?? null),
-        );
+        $kind = RowCast::nullableString($row['kind'] ?? null);
+        $year = RowCast::nullableInt($row['shown_year'] ?? null);
+        $album = MediaKind::fromTitleKind($kind) === MediaKind::Music && RowCast::string($row['title'] ?? null) !== '';
+        $shares = match (true) {
+            $name === '' => Result::successWithBool(false),
+            $album       => $this->albumSharesName($titleId, $name, RowCast::string($row['artist'] ?? null), $kind, $year),
+            default      => $this->sharesName($titleId, $name, $kind, $year),
+        };
         if ($shares->isFailure()) {
             return $shares;
         }
@@ -387,6 +390,43 @@ class MediaDetailRepository
     {
         return MetadataProviderWinningRow::shownIdSql(ExternalIdScheme::Tvdb, 'mt.id', 'mt.tvdb_id') . ' AS tvdb_id, '
             . MetadataProviderWinningRow::shownIdSql(ExternalIdScheme::Tmdb, 'mt.id', 'mt.tmdb_id') . ' AS tmdb_id';
+    }
+
+    /**
+     * Whether an album other than `$titleId` of kind `$kind` and year `$year` has the name `$name`
+     * and the artist `$artist`, each compared without letter case or accents, as {@see sharesName()}
+     * compares the names of titles. The albums of that name are found through the index of the
+     * titles' search names, and only their artists are compared here, because the artist the path
+     * bar shows before the album already tells apart two albums of one name by two artists.
+     *
+     * @return Result<bool>
+     */
+    private function albumSharesName(int $titleId, string $name, string $artist, ?string $kind, ?int $year): Result
+    {
+        $found = $this->sqliteStatementRunner->fetchAll(
+            /* sql-identifier: the shown year is a literal ShownTitleIdentity builds from the provider catalog */
+            "SELECT other.artist FROM media_titles other
+              WHERE other.title_normalized = :normalized AND other.kind IS :kind
+                AND COALESCE(other.title, '') <> '' AND other.id <> :id
+                AND " . ShownTitleIdentity::titleYearSql('other') . ' IS :year',
+            [
+                ':normalized' => [TitleNormalizer::normalize($name), SQLITE3_TEXT],
+                ':kind'       => [$kind, $kind === null ? SQLITE3_NULL : SQLITE3_TEXT],
+                ':year'       => [$year, $year === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':id'         => [$titleId, SQLITE3_INTEGER],
+            ],
+            'albumSharesName',
+            LogCategory::forClass(self::class),
+        );
+        if ($found->isFailure()) {
+            return Result::databaseFailure($found->getMessage());
+        }
+        $key = TitleNormalizer::normalize($artist);
+
+        return Result::successWithBool(array_any(
+            $found->getValue(),
+            static fn(array $row): bool => TitleNormalizer::normalize(RowCast::string($row['artist'] ?? null)) === $key,
+        ));
     }
 
     /**

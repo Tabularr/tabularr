@@ -95,6 +95,177 @@ final class DvbSubReaderTest extends TestCase
         self::assertSame([[1000, 2000]], self::times($cues));
     }
 
+    /**
+     * A broadcaster sends the page again at each acquisition point, so a set tuned in late shows
+     * it, and each page sent starts its time out afresh: the cue shows until the clear page.
+     */
+    public function testAPageSentAgainShowsPastTheTimeOutOfTheFirst(): void
+    {
+        $stream = self::ts([
+            [90_000, self::picture(self::ROWS, 0, 0, timeout: 5)],
+            [450_000, self::picture(self::ROWS, 0, 0, timeout: 5)],
+            [810_000, self::picture(self::ROWS, 0, 0, timeout: 5)],
+            [1_170_000, self::clear()],
+        ]);
+
+        $cues = (new DvbSubReader())->read($stream);
+
+        self::assertIsArray($cues);
+        self::assertSame([[1000, 13000]], self::times($cues));
+    }
+
+    /**
+     * A page that changes only its color table, as a fade does, shows the same picture in other
+     * colors, so the cue goes on, and a color table that makes it all transparent ends it.
+     */
+    public function testAColorTableChangedDuringAPageContinuesTheCue(): void
+    {
+        $gray = [125, 128, 128, 0];
+        $fade = self::segment(0x10, self::pageComposition(10, [[1, 0, 0]]))
+            . self::segment(0x12, self::colorTable([[1, 0x80, $gray]]))
+            . self::segment(0x80, '');
+        $gone = self::segment(0x10, self::pageComposition(10, [[1, 0, 0]]))
+            . self::segment(0x12, self::colorTable([[1, 0x80, [0, 128, 128, 0]], [2, 0x80, [0, 128, 128, 0]]]))
+            . self::segment(0x80, '');
+        $stream = self::ts([
+            [90_000, self::picture(self::ROWS, 0, 0)],
+            [135_000, $fade],
+            [180_000, $gone],
+            [270_000, self::clear()],
+        ]);
+
+        $cues = (new DvbSubReader())->read($stream);
+
+        self::assertIsArray($cues);
+        self::assertSame([[1000, 2000]], self::times($cues));
+    }
+
+    /**
+     * A recording starts between two acquisition points, so its first pages name a color table
+     * the broadcaster sent before the recording began. They are drawn in the first table of that
+     * id the track sends, not in the gray of the default table, which Tesseract cannot read.
+     */
+    public function testAPageBeforeTheFirstColorTableIsDrawnInTheTableSentLater(): void
+    {
+        $rows = [[0, 0, 0, 0], [0, 3, 3, 0], [0, 3, 3, 0]];
+        $object = self::segment(0x13, self::object(1, [self::twoBitLine($rows[0]), self::twoBitLine($rows[2])], [self::twoBitLine($rows[1])]));
+        $region = self::segment(0x11, self::regionComposition(1, 4, 3, depth: 1, objects: [[1, 0, 0]]));
+        $update = self::segment(0x10, self::pageComposition(10, [[1, 0, 0]])) . $region . $object . self::segment(0x80, '');
+        $acquisition = self::segment(0x10, self::pageComposition(10, [[1, 0, 0]], state: 1)) . $region
+            . self::segment(0x12, self::colorTable([[3, 0x80, self::WHITE]])) . $object . self::segment(0x80, '');
+        $stream = self::ts([
+            [90_000, $update],
+            [180_000, $acquisition],
+            [270_000, self::clear()],
+        ]);
+
+        $cues = (new DvbSubReader())->read($stream);
+
+        self::assertIsArray($cues);
+        self::assertSame([[1000, 3000]], self::times($cues));
+        self::assertSame("\xFF\xFF\xFF\xFF", $cues[0]->gray());
+    }
+
+    /**
+     * A high definition page names its frame in a display definition, so a region wider than a
+     * standard definition frame, placed past its edge, is drawn.
+     */
+    public function testAHighDefinitionDisplayDefinitionKeepsAWideRegion(): void
+    {
+        $row = array_fill(0, 800, 1);
+        $sets = self::segment(0x14, self::displayDefinition(1920, 1080))
+            . self::segment(0x10, self::pageComposition(10, [[1, 1000, 1000]], state: 2))
+            . self::segment(0x11, self::regionComposition(1, 800, 2, depth: 1, objects: [[1, 0, 0]]))
+            . self::segment(0x12, self::colorTable([[1, 0x80, self::WHITE]]))
+            . self::segment(0x13, self::object(1, [self::twoBitLine($row)], [self::twoBitLine($row)]))
+            . self::segment(0x80, '');
+
+        $cues = (new DvbSubReader())->read(self::ts([[90_000, $sets], [180_000, self::clear()]]));
+
+        self::assertIsArray($cues);
+        self::assertCount(1, $cues);
+        self::assertSame([800, 2, 1000], [$cues[0]->width, $cues[0]->height, $cues[0]->top]);
+    }
+
+    /** One object placed in two regions, as a broadcaster places a line twice, is drawn in each. */
+    public function testAnObjectPlacedInSeveralRegionsIsDrawnInEach(): void
+    {
+        $sets = self::segment(0x10, self::pageComposition(10, [[1, 0, 100], [2, 0, 200]], state: 2))
+            . self::segment(0x11, self::regionComposition(1, 4, 2, depth: 1, objects: [[9, 0, 0]]))
+            . self::segment(0x11, self::regionComposition(2, 4, 2, depth: 1, objects: [[9, 0, 0]]))
+            . self::segment(0x12, self::colorTable([[1, 0x80, self::WHITE]]))
+            . self::segment(0x13, self::object(9, [self::twoBitLine([1, 1, 1, 1])], [self::twoBitLine([1, 1, 1, 1])]))
+            . self::segment(0x80, '');
+
+        $cues = (new DvbSubReader())->read(self::ts([[90_000, $sets], [180_000, self::clear()]]));
+
+        self::assertIsArray($cues);
+        self::assertCount(1, $cues);
+        self::assertSame([4, 102, 100], [$cues[0]->width, $cues[0]->height, $cues[0]->top]);
+        self::assertSame(str_repeat("\xFF", 8), substr($cues[0]->gray(), 0, 8));
+        self::assertSame(str_repeat("\xFF", 8), substr($cues[0]->gray(), -8));
+    }
+
+    /**
+     * The long runs of the 4-bit and 8-bit strings, as a broadcaster's encoder writes a wide line
+     * of one color: 4-bit runs of 4 to 7, 9 to 24, and 25 to 280 pixels of a color and of 3 to 9
+     * transparent ones, and 8-bit runs of 3 to 127 pixels of a color and 1 to 127 transparent ones.
+     */
+    public function testTheLongRunsOfFourAndEightBitStringsFillTheirPixels(): void
+    {
+        // 4-bit: 5 of code 15, 3 transparent, 20 of 15, 30 of 15, the end of the string.
+        $four = "\x11" . self::bitsToBytes(
+            '0000' . '1' . '0' . '01' . '1111'
+            . '0000' . '0' . '001'
+            . '0000' . '1' . '1' . '10' . '1011' . '1111'
+            . '0000' . '1' . '1' . '11' . '00000101' . '1111'
+            . '0000' . '0' . '000',
+        ) . "\xF0";
+        // 8-bit: 10 of code 200, 2 transparent, 4 of 200, the end of the string.
+        $eight = "\x12" . "\x00" . self::bitsToBytes('1' . '0001010') . "\xC8"
+            . "\x00" . self::bitsToBytes('0' . '0000010')
+            . "\x00" . self::bitsToBytes('1' . '0000100') . "\xC8"
+            . "\x00\x00" . "\xF0";
+        $sets = self::segment(0x10, self::pageComposition(10, [[1, 0, 0], [2, 0, 10]], state: 2))
+            . self::segment(0x11, self::regionComposition(1, 60, 1, depth: 2, objects: [[1, 0, 0]]))
+            . self::segment(0x11, self::regionComposition(2, 60, 1, depth: 3, objects: [[2, 0, 0]], table: 1))
+            . self::segment(0x12, self::colorTable([[15, 0x40, self::WHITE]]))
+            . self::segment(0x12, self::colorTable([[200, 0x20, self::WHITE]], id: 1))
+            . self::segment(0x13, self::object(1, [$four], []))
+            . self::segment(0x13, self::object(2, [$eight], []))
+            . self::segment(0x80, '');
+
+        $cues = (new DvbSubReader())->read(self::ts([[90_000, $sets], [180_000, self::clear()]]));
+
+        self::assertIsArray($cues);
+        self::assertCount(1, $cues);
+        self::assertSame([58, 11], [$cues[0]->width, $cues[0]->height]);
+        $gray = $cues[0]->gray();
+        self::assertSame(str_repeat("\xFF", 5) . str_repeat("\x00", 3) . str_repeat("\xFF", 50), substr($gray, 0, 58));
+        self::assertSame(str_repeat("\xFF", 10) . str_repeat("\x00", 2) . str_repeat("\xFF", 4), substr($gray, 10 * 58, 16));
+    }
+
+    /**
+     * A recording's clock is 33 bits of 90 kHz ticks and wraps after about 26.5 hours, so a cue that
+     * starts before the wrap and ends after it keeps its length.
+     */
+    public function testACueThatSpansTheClocksWrapKeepsItsLength(): void
+    {
+        $wrap = 1 << 33;
+        $stream = self::ts([
+            [$wrap - 90_000, self::picture(self::ROWS, 0, 0)],
+            [90_000, self::clear()],
+            [180_000, self::picture([[1, 1]], 0, 0)],
+            [270_000, self::clear()],
+        ]);
+
+        $cues = (new DvbSubReader())->read($stream);
+
+        self::assertIsArray($cues);
+        $start = intdiv($wrap - 90_000, 90);
+        self::assertSame([[$start, $start + 2000], [$start + 3000, $start + 4000]], self::times($cues));
+    }
+
     public function testFourAndEightBitPixelsAndTheMapOfTwoBitCodesAreDrawn(): void
     {
         // A 4-bit region: the 2-bit string's codes take the default map 0, 7, 8, 15, and the color
@@ -282,9 +453,9 @@ final class DvbSubReaderTest extends TestCase
     }
 
     /** @param list<array{0: int, 1: int, 2: int}> $objects */
-    private static function regionComposition(int $id, int $width, int $height, int $depth, array $objects): string
+    private static function regionComposition(int $id, int $width, int $height, int $depth, array $objects, int $table = 0): string
     {
-        $body = self::byte($id) . "\x00" . pack('n', $width) . pack('n', $height) . self::byte($depth << 2) . "\x00" . "\x00\x00";
+        $body = self::byte($id) . "\x00" . pack('n', $width) . pack('n', $height) . self::byte($depth << 2) . self::byte($table) . "\x00\x00";
         foreach ($objects as [$objectId, $x, $y]) {
             $body .= pack('n', $objectId) . self::byte($x >> 8) . self::byte($x & 0xFF) . self::byte($y >> 8) . self::byte($y & 0xFF);
         }
@@ -293,9 +464,9 @@ final class DvbSubReaderTest extends TestCase
     }
 
     /** @param list<array{0: int, 1: int, 2: array{0: int, 1: int, 2: int, 3: int}}> $entries */
-    private static function colorTable(array $entries): string
+    private static function colorTable(array $entries, int $id = 0): string
     {
-        $body = "\x00\x00";
+        $body = self::byte($id) . "\x00";
         foreach ($entries as [$entry, $depthFlag, [$y, $cr, $cb, $t]]) {
             $body .= self::byte($entry) . self::byte($depthFlag | 1) . self::byte($y) . self::byte($cr) . self::byte($cb) . self::byte($t);
         }

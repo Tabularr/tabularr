@@ -22,7 +22,7 @@ declare(strict_types=1);
  * @var bool $libraries_unread Whether the library paths could not be read, so the Bound To column cannot say what is bound.
  * @var list<MetadataSource> $metadata_precedence The effective metadata priority order, so a row can state its rank.
  * @var array<string, ConnectionOutage> $connection_outages Each connection the monitor holds unavailable, by id.
- * @var array{deleting?: list<ConnectionDataClear>, clearing?: array<string, ConnectionDataClear>, server_changed?: list<string>, missing?: list<MissingConnection>} $connection_data_states The connections whose data is being deleted, the ones that answer as another server, and the ones missing from config.json.
+ * @var array{deleting?: list<ConnectionDataClear>, clearing?: array<string, ConnectionDataClear>, server_changed?: list<string>} $connection_data_states The connections whose data is being deleted and the ones that answer as another server.
  * @var list<string> $rescan_types The media manager types that can rescan a whole library, which the row offers a library rescan for.
  *
  * @internal \App\Core\Utils\DateFormatter|null $dateFormatter is a template global.
@@ -39,7 +39,6 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\DetailsKept;
 use App\Connections\Registry\FolderWatchStatus;
-use App\Connections\Registry\MissingConnection;
 use App\Connections\Registry\ScanRequests;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -51,7 +50,6 @@ use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
-use App\Web\Presenters\ConnectionDataText;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\StateDot;
@@ -77,8 +75,8 @@ $priorityHref = AppLink::url(SettingsDestination::Metadata, 'metadata.source_pre
 $outages = is_array($connection_outages ?? null) ? $connection_outages : [];
 /** @var list<string> $rescanTypes */
 $rescanTypes = is_array($rescan_types ?? null) ? $rescan_types : [];
-/** @var array{deleting: list<ConnectionDataClear>, clearing: array<string, ConnectionDataClear>, server_changed: list<string>, missing: list<MissingConnection>} $dataStates */
-$dataStates = [...['deleting' => [], 'clearing' => [], 'server_changed' => [], 'missing' => []], ...(is_array($connection_data_states ?? null) ? $connection_data_states : [])];
+/** @var array{deleting: list<ConnectionDataClear>, clearing: array<string, ConnectionDataClear>, server_changed: list<string>} $dataStates */
+$dataStates = [...['deleting' => [], 'clearing' => [], 'server_changed' => []], ...(is_array($connection_data_states ?? null) ? $connection_data_states : [])];
 $dateFormatter = $dateFormatter ?? null;
 /** @var array<string, \App\Connections\Registry\FolderWatchStatus> $folder_watch_statuses */
 $folder_watch_statuses = $folder_watch_statuses ?? [];
@@ -170,26 +168,8 @@ foreach ($dataStates['deleting'] as $clear) {
         }
     }
 }
-/** The connections config.json lost, whose data waits for Add Again or Clear Data, by role. */
-$missingByRole = [];
-foreach ($dataStates['missing'] as $missing) {
-    foreach ($roles as $role => $spec) {
-        if (in_array($missing->connection->type, $spec['types'], true)) {
-            $missingByRole[$role][] = $missing;
-        }
-    }
-}
-$missingActions = ViewEscape::jsonAttribute([
-    'icon'          => Icon::MoreActions->classes(),
-    'closeOnSelect' => true,
-    'checkmark'     => false,
-    'options'       => [
-        ['value' => 'add-again', 'label' => 'Add Again', 'icon' => Icon::AddItem->classes()],
-        ['value' => 'clear-data', 'label' => 'Clear Data', 'optClass' => 'menu-item--danger', 'icon' => 'fa-solid fa-eraser', 'separator' => true],
-    ],
-]);
 ?>
-<?php if ($connections === [] && $deletingByRole === [] && $missingByRole === []): ?>
+<?php if ($connections === [] && $deletingByRole === []): ?>
     <p class="data-table-caption">No connection yet. Add one and bind it to a library path under <?= OptionName::html('Libraries') ?>.</p>
 <?php else: ?>
     <table class="data-table data-table--share data-table--lg data-table--inset data-table--grouped">
@@ -207,7 +187,7 @@ $missingActions = ViewEscape::jsonAttribute([
         </thead>
         <tbody>
         <?php foreach ($roles as $role => $spec):
-            if (($rowsByRole[$role] ?? []) === [] && ($deletingByRole[$role] ?? []) === [] && ($missingByRole[$role] ?? []) === []) {
+            if (($rowsByRole[$role] ?? []) === [] && ($deletingByRole[$role] ?? []) === []) {
                 continue;
             } ?>
             <?php // The group row spans the table, because it names the rows under it rather
@@ -404,42 +384,6 @@ $missingActions = ViewEscape::jsonAttribute([
                              data-tooltip="More actions for this connection"
                              data-connection-actions="<?= $actions ?>"></div>
                         <?php endif; ?>
-                    </td>
-                </tr>
-            <?php endforeach; ?>
-            <?php foreach ($missingByRole[$role] ?? [] as $missing):
-                $lost = $missing->connection;
-                $holds = (new ConnectionDataText($lost, $missing->counts))->holds();
-                ?>
-                <tr class="connection-row" data-connection-missing data-connection-id="<?= ViewEscape::escape($missing->configKey) ?>">
-                    <td class="connections-list-identity">
-                        <span class="connection-identity">
-                            <?= $mark($lost->type) ?>
-                            <span class="connection-identity-text">
-                                <span data-missing-name
-                                      data-conn-id="<?= ViewEscape::escape($missing->originalKey()) ?>"
-                                      data-conn-name="<?= ViewEscape::escape($lost->name) ?>"
-                                      data-conn-type="<?= ViewEscape::escape($lost->type) ?>"
-                                      data-conn-enabled="<?= $lost->enabled ? '1' : '0' ?>"
-                                      data-conn-address="<?= ViewEscape::escape($lost->address) ?>"
-                                      data-conn-port="<?= (int) $lost->port ?>"
-                                      data-conn-ssl="<?= $lost->ssl ? '1' : '0' ?>"
-                                      data-conn-base-url="<?= ViewEscape::escape($lost->baseUrl) ?>"
-                                      data-conn-web-url="<?= ViewEscape::escape($lost->webUrl) ?>"><?= ViewEscape::name($lost->name) ?></span>
-                                <span class="connection-identity-type"><?= ViewEscape::escape(ConnectionTypeCatalog::label($lost->type)) ?></span>
-                            </span>
-                        </span>
-                    </td>
-                    <td class="data-table__fill data-table__wrap data-table__muted">Missing from config.json, so it is not used.<?= $holds === '' ? '' : ' Tabularr keeps what it supplied: ' . ViewEscape::escape($holds) . '.' ?></td>
-                    <td class="settings-col-wide"></td>
-                    <td class="settings-col-wide"></td>
-                    <td class="settings-col-standard"></td>
-                    <td class="settings-col-wide"></td>
-                    <td class="data-table__fit"><?= Badge::html('Missing', BadgeTone::Warning) ?></td>
-                    <td class="data-table__actions">
-                        <div id="missing-connection-actions-<?= (int) $missing->connectionId ?>" class="connection-actions-combo"
-                             data-tooltip="More actions for this connection"
-                             data-connection-actions="<?= $missingActions ?>"></div>
                     </td>
                 </tr>
             <?php endforeach; ?>

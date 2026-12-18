@@ -64,7 +64,7 @@ final class WatchHistoryServers
         return Result::successWithArray($rows);
     }
 
-    /** The connection of this key in config.json, whether or not it can be asked now. */
+    /** The connection of this key, whether or not it can be asked now. */
     public function find(string $key): ?Connection
     {
         $connection = $this->connections->getConnection($key);

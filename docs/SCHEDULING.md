@@ -415,7 +415,10 @@ becomes a logged failure, and the loop continues.
   `PendingSchemaMigration::isPending()` answers after a reopen, because the migration runner is
   rebuilding the tables they read. A pass that ran no duty is followed by a pause of a second.
 
-`BackgroundSupervisor` starts a runner when the lease heartbeat is stale, its holder died,
+`BackgroundSupervisor` starts no runner on a data root that opens another data root's shared
+database copy, which `OtherRootsCopy` tells from the `shared-copy.json` markers, so only the copy's
+own data root runs its schedules, see [RUNNING_LOCALLY.md](RUNNING_LOCALLY.md). Otherwise it
+starts a runner when the lease heartbeat is stale, its holder died,
 the server its holder belongs to has ended, or the runner it started last ended while it started, as
 [PROCESS_LIFECYCLE.md "A runner that ends while it starts"](PROCESS_LIFECYCLE.md#a-runner-that-ends-while-it-starts)
 describes. A stale heartbeat whose holder still runs on this

@@ -278,7 +278,6 @@ final class SettingsBundleServiceVocabularyTest extends TestCase
             'the last started version'      => ['app.last_seen_version', true],
             'the missing files guard'       => ['library.missing_files_guard', true],
             'the starter presets marker'    => ['media_table.starter_presets_pending', true],
-            'the starter rule copies version' => ['title_tags.starter_copies_version', true],
 
             'the update feed url travels'   => ['updates.feed_url', false],
             'the accepted update feeds stay' => ['updates.state.accepted_feeds', true],

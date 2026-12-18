@@ -41,6 +41,7 @@ use App\Library\Artwork\ProviderArtworkSources;
 use App\Library\Artwork\TitleArtworkFactsReader;
 use App\Library\Artwork\TitleSourceOrder;
 use App\Library\Libraries\LibraryRepository;
+use App\Library\Services\LibrariesAndConnectionsImport;
 use App\Library\Services\LibraryConfigSyncService;
 use App\MediaTable\Presets\MediaControlRegistry;
 use App\Web\Controllers\MediaTableController;
@@ -61,6 +62,7 @@ use App\Web\Services\WebRuntimeBootstrapper;
 use DI\Container;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Library\ConfigJsonLibraries;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -142,7 +144,7 @@ final class MediaTableBehaviorTest extends TestCase
         $this->service(MainDatabasePermit::class)->allowNew();
         $this->db = $this->service(MainDatabase::class)->getDb();
         $this->service(SchemaMigrator::class)->migrate();
-        $this->value($this->service(LibraryConfigSyncService::class)->syncFromConfigIfNeeded());
+        $this->value($this->service(LibrariesAndConnectionsImport::class)->replace(ConfigJsonLibraries::of($this->service(Config::class))));
         $this->libraryId = (int) $this->db->querySingle("SELECT id FROM libraries WHERE config_key = 'one'");
         $this->otherLibraryId = (int) $this->db->querySingle("SELECT id FROM libraries WHERE config_key = 'two'");
         $this->seedFile('Alpha one.mkv', $this->library, $this->libraryId, 100);

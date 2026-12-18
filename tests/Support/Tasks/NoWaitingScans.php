@@ -25,6 +25,13 @@ final class NoWaitingScans extends ScanFoldersOwedRepository
         return Result::successWithObject(new JoinedScan(), 'No scan waits in this test.', LogLevel::Debug);
     }
 
+    public function findOrQueueWaitingScan(QueuedScanJoin $join, \Closure $queue): Result
+    {
+        $made = $queue();
+
+        return $made->isFailureOrNoOp() ? $made : Result::successWithObject(new JoinedScan($made->getValue(), queued: true), 'The scan keeps its own folders in this test.', LogLevel::Debug);
+    }
+
     public function addAutomaticFolders(array $paths, string $source = 'watch', array $watchedFiles = [], array $feedItemIds = []): Result
     {
         return Result::successWithInt(0, 'No scan waits in this test.', LogLevel::Debug);

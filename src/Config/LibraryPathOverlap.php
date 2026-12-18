@@ -10,7 +10,7 @@ use App\Core\Utils\UnicodeLower;
 
 /**
  * The sentence that refuses a library path because it overlaps another library path, which the
- * Add Library Path dialog, the save of the libraries, and the check of config.json all show.
+ * Add Library Path dialog, the save of the libraries, and the import of the libraries all show.
  *
  * It says which path holds which: a path inside another, a path that holds another, or the same
  * folder twice. The paths are kept apart from the words in a {@see PathMessage}, so the web

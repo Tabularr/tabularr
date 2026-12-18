@@ -29,21 +29,21 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathPresence;
 use App\Library\Services\LibraryConfigSyncService;
-use App\Library\Services\LibraryWriteOrigin;
 
 /**
- * The config.json half of a settings bundle: libraries, connections, the client mount
+ * The configuration half of a settings bundle: libraries, connections, the client mount
  * map, and the handful of `global_config` keys that are preferences rather than wiring.
  *
  * It exists because {@see SettingsBundleService} owns the bundle format and must not also
- * grow config.json knowledge. The read path goes through the registries and the write path
- * through {@see \App\Library\Services\LibraryConfigSyncService} and {@see ConfigJsonStore},
- * the existing single owners, so an imported config lands through the same validate, write,
- * sync and cache-bump sequence a Settings save uses.
+ * know where each setting is kept. The read path goes through the registries and the write
+ * path through {@see \App\Library\Services\LibraryConfigSyncService}, which saves the
+ * libraries and the connections in the database, and {@see ConfigJsonStore}, which writes
+ * config.json, so an imported configuration lands through the same checks, writes, and cache
+ * bumps a Settings save uses.
  *
  * This group is off by default. Everything else in a bundle is inert data, while this group
- * rewrites the file that decides which services the installation talks to and which
- * directories it indexes, so it is opt-in per export and per import.
+ * changes which services the installation talks to and which directories it indexes, so it
+ * is opt-in per export and per import.
  *
  * Four things never travel, at any setting.
  *
@@ -63,7 +63,7 @@ use App\Library\Services\LibraryWriteOrigin;
  *
  * It is not `final`, for the reason {@see SettingsBundleService} is not. That class's tests
  * double this boundary to exercise the bundle format without standing up config.json, the
- * two registries and LibraryConfigSyncService's fifteen collaborators. The behavior here is
+ * two registries and LibraryConfigSyncService's many collaborators. The behavior here is
  * covered directly by {@see \Tests\Unit\Backup\SettingsBundle\ConfigBundleSectionTest}.
  *
  * @phpstan-type ConfigSummary array{libraries:int, connections:int, global:int, missing_paths:list<string>, keys_needed:list<string>}
@@ -190,12 +190,6 @@ class ConfigBundleSection
             'missing_paths' => [],
             'keys_needed'   => [],
         ];
-
-        // Asked first, so an import that cannot change the libraries changes nothing.
-        $held = ($section['libraries'] ?? []) === [] ? null : $this->libraryConfigSyncService->heldRefusal(LibraryWriteOrigin::ConfigFile);
-        if ($held !== null) {
-            return $held;
-        }
 
         // Order matters twice over, so it is fixed here rather than following the payload.
         // The mount map goes first, because library paths are normalized and
@@ -488,7 +482,7 @@ class ConfigBundleSection
         }
 
         $saved = $this->libraryConfigSyncService
-            ->saveLibraries(array_values($payload), requirePathsExist: false, origin: LibraryWriteOrigin::ConfigFile)
+            ->saveLibraries(array_values($payload), requirePathsExist: false)
             ->log($this->resultHandler, __METHOD__);
         if ($saved->isFailure()) {
             return Result::invalidArgumentFailure(

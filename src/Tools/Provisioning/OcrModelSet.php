@@ -35,4 +35,13 @@ enum OcrModelSet: string
             self::OtherLanguages => 'the Tesseract models of other subtitle languages',
         };
     }
+
+    /** What an install says when every model of the set is there already, its verb agreeing with one model or several. */
+    public function alreadyInstalled(): string
+    {
+        return $this->downloadName() . match ($this) {
+            self::English => ' is already installed',
+            self::OtherLanguages => ' are already installed',
+        };
+    }
 }

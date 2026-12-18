@@ -14,7 +14,7 @@ final readonly class WatchHistorySave
 
     /**
      * @param string $name The save's folder name, which identifies it. '' before it is written.
-     * @param string $connectionKey The connection's key in config.json.
+     * @param string $connectionKey The connection's key.
      * @param int $savedAt When reading began, as a Unix time.
      * @param int $serverTime The server's clock then. A play or a rating after it is newer than the save.
      * @param string $reason Why it was made, such as the task that made it.

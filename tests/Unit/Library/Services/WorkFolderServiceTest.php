@@ -215,17 +215,6 @@ final class WorkFolderServiceTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
     }
 
-    public function testAHeldRemovalOfLibrariesRefusesTheRemovalBeforeAnyPurge(): void
-    {
-        $sync = self::createStub(LibraryConfigSyncService::class);
-        $sync->method('heldRefusal')->willReturn(Result::runtimeFailure('A removal of libraries is held.'));
-
-        $service = $this->service(entries: [self::workFolder('downloads', 'downloads', $this->root . '/downloads')], sync: $sync);
-
-        self::assertTrue($service->removalPath('downloads')->isFailure());
-        self::assertTrue($service->forget('downloads')->isFailure());
-    }
-
     public function testRemovingALibraryIdIsRefused(): void
     {
         $result = $this->service(

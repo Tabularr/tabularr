@@ -77,7 +77,7 @@ class ConnectionDataClearSystemTask implements ExecutableTask
             }
             $clear = $next[0];
             $seen[$clear->connectionId] = true;
-            // config.json is written after the database, so a deletion it has not taken may be taken back.
+            // A deletion that was taken back leaves the connection in the registry, so its clear is skipped.
             if ($clear->deleted && $this->connections->getConnection($clear->configKey) !== null) {
                 continue;
             }

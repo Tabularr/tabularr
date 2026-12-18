@@ -109,9 +109,7 @@ final class WaitingRestoreHealthCheckTest extends TestCase
         $incoming = $this->database . '.incoming';
         file_put_contents($incoming, 'the restored database');
         self::assertTrue(SqliteFileSwap::park($incoming, $this->database, [
-            SqliteFileSwap::PENDING_CONFIG_SUFFIX  => '{}',
-            SqliteFileSwap::PENDING_SERVING_SUFFIX => '',
-            SqliteFileSwap::PENDING_REPORT_SUFFIX  => $report,
+            SqliteFileSwap::PENDING_REPORT_SUFFIX => $report,
         ])->isSuccess());
     }
 }

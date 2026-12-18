@@ -45,7 +45,6 @@ final class SettingsPartialRoutes
         $router->post('/ui/settings/watch-history/{name}/delete', fn(Request $request): Response => $watchHistoryController->delete($request));
         $router->get('/partials/settings/database-size', fn(Request $request): Response => $settingsBackupController->databaseSizePartial($request));
         $router->post('/partials/settings/restore-report/dismiss', fn(Request $request): Response => $settingsBackupController->restoreReportDismissPartial($request));
-        $router->post('/partials/settings/restore-report/held-libraries', fn(Request $request): Response => $settingsBackupController->restoreReportHeldPartial($request));
         $router->post('/partials/settings/backup-restore/{id}', fn(Request $request): Response => $settingsBackupController->backupRestorePartial($request));
         $router->post('/partials/settings/database-optimize', fn(Request $request): Response => $settingsBackupController->databaseOptimizePartial($request));
 

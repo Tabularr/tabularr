@@ -28,6 +28,7 @@ use App\MediaProcessing\Subtitles\Naming\SubtitleFileNameChoice;
 use App\MediaProcessing\Subtitles\Naming\SubtitleFileNamer;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\RunTitles;
@@ -87,10 +88,11 @@ use App\Tasks\Execution\TaskRunOptions;
         ],
     ],
     mutatesFiles        : true,
+    offersUndo          : true,
     leavesDiscTreesWhole: true,
     hiddenSharedOptions : ['update_version_tag'],
 )]
-class SetLanguagesOfUndeterminedSubtitleFiles extends AbstractBatchProcessor implements RunStartProcessorInterface, RunCompletionProcessorInterface
+class SetLanguagesOfUndeterminedSubtitleFiles extends AbstractBatchProcessor implements RunStartProcessorInterface, RunCompletionProcessorInterface, RecordsMovesForUndoInterface
 {
     use StartsRunFromTitles;
 

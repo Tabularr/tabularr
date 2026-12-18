@@ -9,6 +9,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -60,6 +61,7 @@ class UiPresetRepository implements TitleTagReferenceStore
 
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $runner;
+    private readonly SqliteTransactionRunner $transactions;
 
     public function __construct(
         MainDatabase     $mainDatabase,
@@ -73,6 +75,7 @@ class UiPresetRepository implements TitleTagReferenceStore
             $this->logger,
             SqliteRetryPolicy::defaultWrite(),
         );
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
     }
 
     // -------------------------------------------------------------------------
@@ -364,6 +367,20 @@ class UiPresetRepository implements TitleTagReferenceStore
         }
 
         return Result::successWithArray($copies, 'Listed the copies of templates.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Runs `$work` in one write transaction that `BEGIN IMMEDIATE` opens, so that what it reads of a copy of a
+     * template is still what is stored when it writes, because a save of the same preset in another worker
+     * waits for it and then reads what it wrote. A failed `$work` writes nothing.
+     *
+     * @template T
+     * @param callable(): Result<T> $work
+     * @return Result<T>
+     */
+    public function inOneWrite(callable $work, string $context): Result
+    {
+        return $this->transactions->runSavepoint($work, $context);
     }
 
     /**
@@ -1577,7 +1594,7 @@ class UiPresetRepository implements TitleTagReferenceStore
 
         if ($numericId !== null) {
             $rowResult = $this->runner->fetchOne(
-                'SELECT is_system, config_json, source_json FROM ui_presets WHERE id = :id AND kind = :type',
+                'SELECT is_system, config_json, source_json, name, description FROM ui_presets WHERE id = :id AND kind = :type',
                 [':id' => [$numericId, SQLITE3_INTEGER], ':type' => [$type, SQLITE3_TEXT]],
                 'upsertPreset lookup',
                 LogCategory::forClass(self::class),
@@ -1589,7 +1606,7 @@ class UiPresetRepository implements TitleTagReferenceStore
             if ($row !== null && RowCast::int($row['is_system'] ?? 0) === 1 && self::systemPresetsFor($type) !== []) {
                 return Result::invalidArgumentFailure('Cannot save a built-in system preset.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
-            $kept = $source !== null && $source->replaces ? $source->of($configData) : PresetSource::stored(RowCast::string($row['source_json'] ?? null))?->after(PresetSource::fingerprint(Json::decodeArrayOrEmpty(RowCast::string($row['config_json'] ?? null))), $configData) ?? $source?->of($configData);
+            $kept = $source !== null && $source->replaces ? $source->of($configData) : self::sourceAfterSave($row, $name, $description, $configData) ?? $source?->of($configData);
 
             $stmt = $this->db->prepare(
                 "UPDATE ui_presets
@@ -1656,6 +1673,31 @@ class UiPresetRepository implements TitleTagReferenceStore
         $state['saved_preset_id'] = $savedId;
 
         return Result::successWithArray($state, ucfirst($type) . ' preset saved.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The stored source of a preset after a person's save. A save that changes the config marks it changed,
+     * and so does one that changes the name or the description of a copy of a template, because any change
+     * makes such a copy the person's own for good, and a change set back by hand later is still theirs.
+     *
+     * @param array<array-key, mixed>|null $row
+     * @param array<int|string, mixed> $configData
+     */
+    private static function sourceAfterSave(?array $row, string $name, ?string $description, array $configData): ?PresetSource
+    {
+        $stored = PresetSource::stored(RowCast::string($row['source_json'] ?? null));
+        if ($stored === null) {
+            return null;
+        }
+        $config = Json::decodeArrayOrEmpty(RowCast::string($row['config_json'] ?? null));
+        $after = $stored->after(PresetSource::fingerprint($config), $configData);
+        $storedName = RowCast::string($row['name'] ?? null);
+        $storedDescription = RowCast::string($row['description'] ?? null);
+        if ($stored->templateRecord === null || ($name === $storedName && ($description === null || $description === $storedDescription))) {
+            return $after;
+        }
+
+        return $after->changed();
     }
 
     /**

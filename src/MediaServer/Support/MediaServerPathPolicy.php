@@ -13,7 +13,7 @@ use App\Core\Utils\PathNormalizer;
  * A connection serves only the paths that name it. A path that names none is served by no
  * connection, so an empty list is None and never every server.
  *
- * config.json owns the list in {@see \App\Config\Model\LibraryPath::$mediaServers},
+ * The path's stored settings own the list in {@see \App\Config\Model\LibraryPath::$mediaServers},
  * `library_path_media_servers` is its projection, and
  * {@see \App\Library\Libraries\LibraryPathCache::getAll()} is where both surface.
  *

@@ -7,22 +7,19 @@ namespace Tests\Unit\Library\Services;
 use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
-use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MountMap;
 use App\Config\Registry\LibraryRegistry;
-use App\Config\Writing\ConfigJsonStore;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Connections\Registry\Connection;
-use App\Connections\Registry\ConnectionDataPurge;
-use App\Connections\Registry\ConnectionDataPurges;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
-use App\Connections\Registry\MissingConnections;
+use App\Connections\Registry\MissingConnectionSql;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Background\BackgroundSupervisor;
-use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\SchemaMigrator;
@@ -36,13 +33,9 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\ResultHandler;
-use App\Library\Cleanup\BulkDeletionGuard;
 use App\Library\Cleanup\LibraryPathDeletionCleaner;
 use App\Library\Exclusions\AppFolderPlaces;
-use App\Library\Files\DeleteReason;
-use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Libraries\LibraryRepository;
-use App\Library\Libraries\Location\MediaLocationMoveJournal;
 use App\Library\Merge\ScanOwedMergeRepository;
 use App\Library\Services\LibraryConfigSyncService;
 use App\MediaServer\MediaServerIdentityRefresh;
@@ -57,25 +50,13 @@ use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Covers {@see LibraryConfigSyncService}. The config.json ↔ database reconcile
- * orchestrator. Focus is the load-bearing behavior:
+ * Covers {@see LibraryConfigSyncService}, which saves the libraries and the connections into the
+ * database, their one store. The library repository is a mock, so a test reads what a save handed
+ * it, and the connection repository is real over a migrated temporary database, because it is
+ * final.
  *
- *   - {@see LibraryConfigSyncService::syncFromConfigIfNeeded()}: the file-signature
- *     short-circuit (no-op when the on-disk signature already matches the stored
- *     metadata), the `force` override, ordered sub-step failure propagation
- *     (connections to libraries to affinity to metadata), and. The durable-identity
- *     guard. That every removed library path is routed to the deletion cleaner
- *     with the correct {@see DeleteReason}.
- *   - {@see LibraryConfigSyncService::getSyncStatus()} setting mapping + defaults.
- *   - {@see LibraryConfigSyncService::verifyLibraryPath()} empty-vs-existing paths.
- *
- * `ConnectionRepository` and `MountMapResolver` are `final` (unmockable) so they are
- * built real. The repository over a migrated in-memory-style temp SQLite DB (its
- * `syncFromConfig([])` runs a genuine, succeeding transaction over an empty table),
- * the resolver over a mocked Config. `ConfigNormalizer`/`ConfigJsonStore` are `final`
- * too but unused by the exercised methods, so they are constructed cheaply and never
- * driven. Every remaining collaborator is a mock, so each test pins exactly which
- * sub-step ran.
+ *   - The saves of the libraries, the work folders, and the connections, and what each refuses.
+ *   - {@see LibraryConfigSyncService::verifyLibraryPath()} with empty and existing paths.
  */
 #[AllowMockObjectsWithoutExpectations]
 final class LibraryConfigSyncServiceTest extends TestCase
@@ -101,20 +82,12 @@ final class LibraryConfigSyncServiceTest extends TestCase
     private LibraryRegistry&Stub $libraryRegistry;
     private VersionedCache&Stub $versionedCache;
     private BackgroundSupervisor&Stub $backgroundSupervisor;
-    private MediaFileScopeRepository&MockObject $mediaFileRepository;
-    private BulkDeletionGuard $bulkDeletionGuard; // final. Built real over a Config stub
     private ?\App\Core\Events\EventRecorder $eventRecorder = null;
     private ?\Tests\Support\Realtime\RecordingMercurePublisher $publisher = null;
-    /** The hold a test sets on the shared database copy, or null for folders with no marker. */
-    private ?\App\Core\Database\Migration\SharedCopyHold $sharedCopyHold = null;
 
-    /** What the guard's pre-flight reports going away; empty is the steady state. */
-    /** @var list<string> */
-    private array $removedPaths = [];
+    /** @var list<list<Library>> the libraries each save handed the tables, in order */
+    private array $savedLibraries = [];
 
-    /** Live rows under {@see $removedPaths}, and live rows in the library. */
-    private int $affectedFiles = 0;
-    private int $liveFileTotal = 0;
     private ConnectionRepository $connectionRepository; // final. Built real
     /** The real connection repository's underlying database, so a test can break it on purpose. */
     private SqliteConnection $connectionRepositoryDb;
@@ -124,8 +97,6 @@ final class LibraryConfigSyncServiceTest extends TestCase
     /** @var array<string, string> the settings rows the service wrote, by key */
     private array $writtenSettings = [];
 
-    /** @var list<ConnectionDataPurge> what counts the data of a missing connection */
-    private array $dataPurges = [];
     /** @var Result<list<Library>>|null */
     private ?Result $librarySnapshot = null;
 
@@ -171,21 +142,6 @@ final class LibraryConfigSyncServiceTest extends TestCase
         $this->libraryRepository = $this->createMock(LibraryRepository::class);
         $this->libraryRepository->method('snapshotConfig')->willReturnCallback(fn(): Result => $this->librarySnapshot ?? Result::successWithArray([]));
         $this->libraryRepository->method('affinityInputs')->willReturnCallback(fn(): Result => array_shift($this->affinityInputs) ?? Result::successWithArray([]));
-        // The guard's pre-flight: nothing is being removed unless a test says so, which is
-        // what keeps every test written before the guard existed on its original path.
-        // Read through the three properties below rather than fixed values: a second
-        // `method()` call on the same mock does not replace the first, so a test that
-        // needs a different answer would otherwise have to rebuild the mock. And rebuild
-        // it after its own expectations were already set on the old one.
-        $this->libraryRepository->method('capturePathsForRemovedLibraries')
-            ->willReturnCallback(fn(): Result => Result::successWithArray($this->removedPaths, '', LogLevel::Debug));
-
-        $this->mediaFileRepository = $this->createMock(MediaFileScopeRepository::class);
-        $this->mediaFileRepository->method('countLiveFilesUnderPaths')
-            ->willReturnCallback(fn(): Result => Result::successWithInt($this->affectedFiles, '', LogLevel::Debug));
-        $this->mediaFileRepository->method('countLiveFiles')
-            ->willReturnCallback(fn(): Result => Result::successWithInt($this->liveFileTotal, '', LogLevel::Debug));
-        $this->bulkDeletionGuard = new BulkDeletionGuard($this->guardConfig(50));
         $this->deletionCleaner = $this->createMock(LibraryPathDeletionCleaner::class);
         $this->connectionRegistry = self::createStub(ConnectionRegistry::class);
         $this->connectionRegistry->method('getConnections')->willReturn([]);
@@ -208,598 +164,6 @@ final class LibraryConfigSyncServiceTest extends TestCase
             new MediaServerSweepRepository($database, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class)),
             new \App\Connections\Registry\ConnectionDataClearRepository($database, self::createStub(LoggerInterface::class), new SqliteRunnerFactory()),
         );
-    }
-
-    // syncFromConfigIfNeeded: signature short-circuit
-
-    public function testSyncFailsWhenConfigFileMissing(): void
-    {
-        $this->config = self::createStub(Config::class);
-        $this->config->method('getConfigJsonPath')->willReturn($this->tempDir . '/absent.json');
-        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
-
-        $result = $this->service()->syncFromConfigIfNeeded();
-
-        self::assertTrue($result->isFailure());
-    }
-
-    public function testSyncIsNoOpWhenStoredSignatureMatchesFile(): void
-    {
-        // Seed the stored metadata to exactly match the config file on disk.
-        $this->stubStoredSignature($this->configPath);
-        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
-        $this->deletionCleaner->expects(self::never())->method('softDeleteFilesForRemovedPath');
-
-        $result = $this->service()->syncFromConfigIfNeeded(); // force = false
-
-        self::assertTrue($result->isNoOp(), 'a matching signature must short-circuit to a no-op, not re-sync');
-    }
-
-    public function testForceBypassesTheNoOpAndSyncsSuccessfully(): void
-    {
-        // Even with a matching stored signature, force runs the full sync.
-        $this->stubStoredSignature($this->configPath);
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-
-        $result = $this->service()->syncFromConfigIfNeeded(force: true, direction: 'file_to_db');
-
-        self::assertTrue($result->isSuccess());
-        self::assertSame('file_to_db', $this->asArray($result->getValue())['direction']);
-    }
-
-    // what a sync tells the other workers
-
-    /**
-     * A sync of an edited config.json, such as the one bin/run.php runs after a connection was
-     * added by hand, has every web worker and the runner read the file again, as a save in the app
-     * does. The file's caches are bumped before the libraries are read, so a long-lived worker that
-     * cached them before the edit syncs what the file holds now. The path map, which joins the
-     * connections table, is bumped once that table is written, and every open page that says what a
-     * piece of work needs is told.
-     */
-    public function testASyncOfAnEditedConfigJsonHasEveryWorkerReadItAgain(): void
-    {
-        $steps = [];
-        $this->versionedCache = self::createStub(VersionedCache::class);
-        $this->versionedCache->method('bump')->willReturnCallback(static function (string $namespace) use (&$steps): Result {
-            $steps[] = 'bump ' . $namespace;
-
-            return Result::success('', LogLevel::Debug);
-        });
-        $this->libraryRegistry = self::createStub(LibraryRegistry::class);
-        $this->libraryRegistry->method('getLibrariesAndWorkFolders')->willReturnCallback(static function () use (&$steps): array {
-            $steps[] = 'read libraries';
-
-            return [];
-        });
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-        $this->publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
-
-        $result = $this->service()->syncFromConfigIfNeeded();
-
-        self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame([
-            'bump ' . CacheNamespace::CONFIG_GLOBAL,
-            'bump ' . CacheNamespace::CONFIG_CONNECTIONS,
-            'bump ' . CacheNamespace::CONFIG_LIBRARIES,
-            'read libraries',
-            'bump ' . CacheNamespace::LIBRARY_PATHS,
-        ], $steps);
-        self::assertSame([[\App\Realtime\Mercure\MercureTopics::tasks(), \App\Realtime\Mercure\MercureEvents::CONNECTIONS_CHANGED]], array_map(static fn(array $sent): array => [$sent['topic'], $sent['event']['event_type'] ?? ''], $this->publisher->events));
-    }
-
-    /** A config.json that no one edited since the last sync tells no worker anything. */
-    public function testASyncThatFindsNothingNewTellsNoWorker(): void
-    {
-        $this->stubStoredSignature($this->configPath);
-        $bumps = [];
-        $this->versionedCache = self::createStub(VersionedCache::class);
-        $this->versionedCache->method('bump')->willReturnCallback(static function (string $namespace) use (&$bumps): Result {
-            $bumps[] = $namespace;
-
-            return Result::success('', LogLevel::Debug);
-        });
-        $this->publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isNoOp());
-        self::assertSame([], $bumps);
-        self::assertSame([], $this->publisher->events);
-    }
-
-    // the cross-worker sync claim
-
-    /**
-     * A worker that loses the claim does none of the work.
-     *
-     * The signature guard above is a read followed by an act, and every FrankenPHP
-     * worker now runs this at boot. Within the same millisecond of every other. After
-     * any config.json change they all read "not synced" and all pass the guard together,
-     * so without the claim they all run the sync at once, including
-     * recomputeMediaFileLibraryAffinity(): a whole-table UPDATE measured at 5.8s on the
-     * live library, N of them piled onto one SQLite writer.
-     */
-    public function testAWorkerThatLosesTheSyncClaimDoesNoWork(): void
-    {
-        $this->appSettingsRepository = $this->createMock(AppSettingsRepository::class);
-        $this->appSettingsRepository->method('getByKey')
-            ->willReturn(Result::successWithArray([], '', LogLevel::Debug));
-        $this->appSettingsRepository->method('claimUntil')
-            ->willReturn(Result::successWithBool(false, '', LogLevel::Debug));
-
-        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
-        $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
-        $this->appSettingsRepository->expects(self::never())->method('upsertRaw');
-
-        $result = $this->service()->syncFromConfigIfNeeded();
-
-        self::assertTrue($result->isNoOp(), 'Losing the claim means another worker is doing it, not that anything failed.');
-    }
-
-    /**
-     * A worker that wins the claim only after another worker finished the same sync does none of
-     * the work again. Two web workers that boot after a hand edit both read "not synced" before
-     * either stamps the file's signature, and the second takes the claim the first released, so
-     * without a second look at the stamp it ran the whole sync again: the library affinity update a
-     * second time, every config cache bumped twice, and connections.changed sent twice.
-     */
-    public function testAWorkerThatWinsTheClaimAfterAnotherSyncedTheSameFileDoesNoWork(): void
-    {
-        $this->appSettingsRepository = $this->createMock(AppSettingsRepository::class);
-        $this->appSettingsRepository->method('getByKey')->willReturnCallback(fn(string $key): Result
-            => Result::successWithArray(isset($this->storedSettings[$key]) ? ['value' => $this->storedSettings[$key]] : [], '', LogLevel::Debug));
-        // The other worker stamps the signature of the same config.json and releases its claim
-        // between this worker's first read and its claim.
-        $this->appSettingsRepository->method('claimUntil')->willReturnCallback(function (): Result {
-            $this->storedSettings['config_sync.config_json_mtime'] = (string) filemtime($this->configPath);
-            $this->storedSettings['config_sync.config_json_hash'] = (string) sha1_file($this->configPath);
-
-            return Result::successWithBool(true, '', LogLevel::Debug);
-        });
-        $this->appSettingsRepository->expects(self::once())->method('releaseClaim')
-            ->willReturn(Result::successWithBool(true, '', LogLevel::Debug));
-        $this->appSettingsRepository->expects(self::never())->method('upsertRaw');
-        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
-        $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
-        $bumps = [];
-        $this->versionedCache = self::createStub(VersionedCache::class);
-        $this->versionedCache->method('bump')->willReturnCallback(static function (string $namespace) use (&$bumps): Result {
-            $bumps[] = $namespace;
-
-            return Result::success('', LogLevel::Debug);
-        });
-        $this->publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
-
-        $result = $this->service()->syncFromConfigIfNeeded();
-
-        self::assertTrue($result->isNoOp(), $result->getMessage());
-        self::assertSame([], $bumps, 'The other worker already had every worker read config.json again.');
-        self::assertSame([], $this->publisher->events, 'The other worker already told the open pages.');
-    }
-
-    /** The winner does the work, and hands the claim back when it is done. */
-    public function testTheWinnerSyncsAndThenReleasesTheClaim(): void
-    {
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-        $this->appSettingsRepository->expects(self::once())->method('releaseClaim')
-            ->willReturn(Result::successWithBool(true, '', LogLevel::Debug));
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isSuccess());
-    }
-
-    /**
-     * A sync that FAILED still releases the claim, so the next caller retries at once
-     * rather than waiting out a deadline that only exists to survive a crash.
-     */
-    public function testAFailedSyncStillReleasesTheClaim(): void
-    {
-        $this->libraryRepository->method('syncFromConfig')
-            ->willReturn(Result::databaseFailure('boom')->withCategory('LibraryRepository'));
-        $this->appSettingsRepository->expects(self::once())->method('releaseClaim')
-            ->willReturn(Result::successWithBool(true, '', LogLevel::Debug));
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isFailure());
-    }
-
-    /**
-     * A forced sync never claims. `force` means a person just saved settings and is
-     * waiting for the outcome; answering "another worker has it" would report success
-     * for a write that never happened.
-     */
-    public function testAForcedSyncDoesNotTakeTheClaim(): void
-    {
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-        $this->appSettingsRepository->expects(self::never())->method('claimUntil');
-        $this->appSettingsRepository->expects(self::never())->method('releaseClaim');
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded(force: true)->isSuccess());
-    }
-
-    // the hold after a failed sync
-
-    /**
-     * A sync that fails on the database is not tried again for a minute for the same
-     * config.json. Every web request of the built-in server boots once, and a damaged
-     * tabularr.db made each of them spend about two seconds on the library affinity update
-     * that failed, so the page that says to restore a backup answered late.
-     */
-    public function testASyncThatFailedOnTheDatabaseIsNotTriedAgainForAMinute(): void
-    {
-        $this->libraryRepository->expects(self::once())->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->expects(self::once())->method('recomputeMediaFileLibraryAffinity')
-            ->willReturn(Result::databaseFailure('database disk image is malformed')->withCategory('LibraryRepository'));
-
-        $first = $this->service()->syncFromConfigIfNeeded();
-        $this->storedSettings = $this->writtenSettings;
-        $second = $this->service()->syncFromConfigIfNeeded();
-
-        self::assertTrue($first->isFailure());
-        self::assertTrue($second->isNoOp(), $second->getMessage());
-        self::assertStringContainsString('failed', $second->getMessage());
-    }
-
-    /** The hold names the config.json that failed and ends a minute after the failure. */
-    public function testTheHoldEndsAMinuteAfterTheFailure(): void
-    {
-        $this->libraryRepository->method('syncFromConfig')
-            ->willReturn(Result::databaseFailure('database disk image is malformed')->withCategory('LibraryRepository'));
-        $before = time();
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isFailure());
-
-        $hold = $this->writtenSettings['config_sync.failed_hold'] ?? '';
-        self::assertMatchesRegularExpression('/^\d+:[0-9a-f]{40}$/', $hold);
-        [$until, $hash] = explode(':', $hold, 2);
-        self::assertSame(sha1_file($this->configPath), $hash);
-        self::assertGreaterThanOrEqual($before + 60, (int) $until);
-        self::assertLessThanOrEqual(time() + 60, (int) $until);
-    }
-
-    /** Once the minute is over, the next unattended sync tries again. */
-    public function testASyncIsTriedAgainOnceTheHoldIsOver(): void
-    {
-        $this->storedSettings['config_sync.failed_hold'] = (time() - 1) . ':' . sha1_file($this->configPath);
-        $this->libraryRepository->expects(self::once())->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isSuccess());
-    }
-
-    /**
-     * A hold never lasts longer than the minute it was written for. The clock that wrote it may
-     * have run ahead and been set right since, which leaves an end a year away, and the sync at
-     * startup would then never be tried again for this config.json.
-     */
-    public function testAHoldThatEndsLaterThanAMinuteFromNowHoldsNothing(): void
-    {
-        $this->storedSettings['config_sync.failed_hold'] = (time() + 365 * 86400) . ':' . sha1_file($this->configPath);
-        $this->libraryRepository->expects(self::once())->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isSuccess());
-    }
-
-    /** A config.json that changed since the failure is synced at once. */
-    public function testAChangedConfigIsSyncedDuringTheHold(): void
-    {
-        $this->storedSettings['config_sync.failed_hold'] = (time() + 60) . ':' . str_repeat('0', 40);
-        $this->libraryRepository->expects(self::once())->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isSuccess());
-    }
-
-    /** A person who saved settings waits for the outcome, so a forced sync is never held. */
-    public function testAForcedSyncIsNeverHeld(): void
-    {
-        $this->storedSettings['config_sync.failed_hold'] = (time() + 60) . ':' . sha1_file($this->configPath);
-        $this->libraryRepository->expects(self::once())->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded(force: true)->isSuccess());
-    }
-
-    /** Only a database failure holds the retry, because only that one keeps failing slowly. */
-    public function testAFailureThatIsNotTheDatabasesHoldsNothing(): void
-    {
-        $this->libraryRepository->method('syncFromConfig')
-            ->willReturn(Result::invalidArgumentFailure('a library has no path')->withCategory('LibraryRepository'));
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isFailure());
-        self::assertArrayNotHasKey('config_sync.failed_hold', $this->writtenSettings);
-    }
-
-    /**
-     * A forced sync that failed on the database holds the unattended ones too, because the
-     * same database fails them the same way, and the person who saved can still save again.
-     */
-    public function testAForcedSyncThatFailedOnTheDatabaseHoldsTheUnattendedOnes(): void
-    {
-        $this->libraryRepository->expects(self::once())->method('syncFromConfig')
-            ->willReturn(Result::databaseFailure('database disk image is malformed')->withCategory('LibraryRepository'));
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded(force: true)->isFailure());
-        $this->storedSettings = $this->writtenSettings;
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isNoOp());
-    }
-
-    // ordered failure propagation
-
-    public function testLibrarySyncFailureAbortsBeforeAffinityRecompute(): void
-    {
-        $this->libraryRepository->method('syncFromConfig')
-            ->willReturn(Result::databaseFailure('boom')->withCategory('LibraryRepository'));
-        $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
-
-        $result = $this->service()->syncFromConfigIfNeeded(force: true);
-
-        self::assertTrue($result->isFailure());
-        self::assertStringContainsString('boom', $result->getMessage());
-    }
-
-    public function testAffinityFailureAbortsBeforeMetadataPersist(): void
-    {
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')
-            ->willReturn(Result::databaseFailure('affinity failed')->withCategory('LibraryRepository'));
-
-        $result = $this->service()->syncFromConfigIfNeeded(force: true);
-
-        self::assertTrue($result->isFailure());
-        self::assertStringContainsString('affinity failed', $result->getMessage());
-        // persistSyncMetadata must not run once affinity failed, and the hold is all it wrote.
-        self::assertSame(['config_sync.failed_hold'], array_keys($this->writtenSettings));
-    }
-
-    // purgeRemovedPaths: the durable-identity guard
-
-    public function testRemovedPathsAreRoutedToTheCleanerWithTheCorrectReason(): void
-    {
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([
-            'removed_paths' => [
-                'library_path_deleted' => ['/media/movies/old'],
-                'library_deleted'      => ['/media/tv/gone'],
-            ],
-        ]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-
-        $matcher = self::exactly(2);
-        $seen = [];
-        $this->deletionCleaner->expects($matcher)->method('softDeleteFilesForRemovedPath')
-            ->willReturnCallback(function (string $path, string $now, string $reason) use (&$seen): Result {
-                $seen[$path] = $reason;
-                return Result::success();
-            });
-
-        $result = $this->service()->syncFromConfigIfNeeded(force: true);
-
-        self::assertTrue($result->isSuccess());
-        self::assertSame(DeleteReason::LIBRARY_PATH_DELETED, $seen['/media/movies/old'] ?? null);
-        self::assertSame(DeleteReason::LIBRARY_DELETED, $seen['/media/tv/gone'] ?? null);
-    }
-
-    // -- The bulk-deletion guard --------------------------------------------------
-
-    // Measured on a Debian 13 guest, 2026-09-06: a fresh install ships `libraries: []`,
-    // and booting it over a copy of a real library soft-deleted 136,787 of 136,994 live
-    // rows in about 35 seconds. The paths it removed did not exist on that machine at all
-    // - this reconciliation reads config.json and never looks at the filesystem, so there
-    // is nothing in its input that separates "the user removed these libraries" from
-    // "this config has never met this database".
-
-    // Three sides, because a guard checked only through its refusal is half tested: the
-    // sync it stops, the sync it lets through, and the explicit save it must never touch.
-
-    public function testAnUnattendedSyncThatWouldRemoveMostOfTheLibraryIsStoppedBeforeAnyWrite(): void
-    {
-        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
-        $this->deletionCleaner->expects(self::never())->method('softDeleteFilesForRemovedPath');
-
-        $result = $this->serviceRemoving(['/media/tv'], affected: 136787, liveTotal: 136994)
-            ->syncFromConfigIfNeeded();
-
-        self::assertTrue($result->isNoOp(), 'the boot pass ends on a no-op, not a failure it would retry as one');
-        self::assertStringContainsString('136,787', $result->getMessage());
-        self::assertStringContainsString('136,994', $result->getMessage());
-    }
-
-    /**
-     * The refusal must NOT persist the mtime+hash pair. That pair is the "already synced"
-     * guard, so writing it would mark a config that never applied as applied, and the next
-     * boot would skip the only check telling the user anything is wrong.
-     */
-    public function testAStoppedSyncDoesNotRecordTheConfigAsSynced(): void
-    {
-        $written = [];
-        $this->appSettingsRepository->method('upsertRaw')
-            ->willReturnCallback(function (string $key) use (&$written): Result {
-                $written[] = $key;
-                return Result::success('', LogLevel::Debug);
-            });
-        $together = [];
-        $this->appSettingsRepository->method('upsertTogether')
-            ->willReturnCallback(function (array $values) use (&$together): Result {
-                $together[] = $values;
-                return Result::success('', LogLevel::Debug);
-            });
-
-        $result = $this->serviceRemoving(['/media/tv'], affected: 136787, liveTotal: 136994)
-            ->syncFromConfigIfNeeded();
-
-        self::assertTrue($result->isNoOp());
-        self::assertNotContains('config_sync.config_json_hash', $written, 'a refused sync is not a completed one');
-        self::assertNotContains('config_sync.config_json_mtime', $written);
-        self::assertCount(1, $together, 'and the health check has nothing to read without this');
-        self::assertSame(['136787', '136994'], [$together[0]['config_sync.blocked_affected'] ?? null, $together[0]['config_sync.blocked_live_total'] ?? null]);
-        self::assertArrayHasKey('config_sync.blocked_at', $together[0]);
-    }
-
-    /**
-     * The control: removing one library of several is a routine edit and must go through
-     * untouched. On the reference library the largest single library is 63,415 of 136,994
-     * live files, which is the number the 50% default is chosen around.
-     */
-    public function testAnUnattendedSyncRemovingOneLargeLibraryIsNotStopped(): void
-    {
-        $this->libraryRepository->expects(self::once())->method('syncFromConfig')
-            ->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-
-        $result = $this->serviceRemoving(['/media/music'], affected: 63415, liveTotal: 136994)
-            ->syncFromConfigIfNeeded();
-
-        self::assertTrue($result->isSuccess(), '46% of the library is a removal the user may make unasked');
-    }
-
-    /**
-     * A forced sync is a person acting - they saved on Settings, Libraries, or answered
-     * the guard's own confirmation. Asking again would be asking a question already
-     * answered, and it is what makes the health issue's advice true.
-     */
-    public function testAnExplicitForcedSyncIsNeverStoppedHoweverMuchItRemoves(): void
-    {
-        $this->libraryRepository->expects(self::once())->method('syncFromConfig')
-            ->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-
-        $result = $this->serviceRemoving(['/media/tv'], affected: 136994, liveTotal: 136994)
-            ->syncFromConfigIfNeeded(force: true);
-
-        self::assertTrue($result->isSuccess());
-    }
-
-    /** With the guard off the pass proceeds, and pays for none of the counting. */
-    public function testADisabledGuardNeitherStopsTheSyncNorCountsTheLibrary(): void
-    {
-        $this->libraryRepository->expects(self::never())->method('capturePathsForRemovedLibraries');
-        $this->mediaFileRepository->expects(self::never())->method('countLiveFiles');
-        $this->libraryRepository->expects(self::once())->method('syncFromConfig')
-            ->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-
-        $this->bulkDeletionGuard = new BulkDeletionGuard($this->guardConfig(100));
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isSuccess());
-    }
-
-    /**
-     * A config that removes nothing is the steady state, and it must cost nothing beyond
-     * the pre-flight read - no counting, and no assessment.
-     */
-    public function testASyncThatRemovesNoPathsNeverCountsTheLibrary(): void
-    {
-        $this->mediaFileRepository->expects(self::never())->method('countLiveFiles');
-        $this->libraryRepository->expects(self::once())->method('syncFromConfig')
-            ->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isSuccess());
-    }
-
-    /**
-     * A guard that cannot read the paths going away refuses the sync. The sync it would
-     * otherwise wave through soft-deletes every file under those paths, and an unreadable
-     * `library_paths` is not evidence that the removal is small.
-     */
-    public function testAPathCaptureFailureStopsTheSync(): void
-    {
-        $this->libraryRepository = $this->createMock(LibraryRepository::class);
-        $this->libraryRepository->method('snapshotConfig')->willReturnCallback(fn(): Result => $this->librarySnapshot ?? Result::successWithArray([]));
-        $this->libraryRepository->method('capturePathsForRemovedLibraries')
-            ->willReturn(Result::databaseFailure('library_paths unreadable'));
-        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
-
-        $result = $this->service()->syncFromConfigIfNeeded();
-
-        self::assertTrue($result->isNoOp());
-        self::assertStringContainsString('could not be measured', $result->getMessage());
-    }
-
-    /** The same refusal when the counts behind the assessment cannot be taken. */
-    public function testACountFailureStopsTheSync(): void
-    {
-        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
-        $this->mediaFileRepository = $this->createMock(MediaFileScopeRepository::class);
-        $this->mediaFileRepository->method('countLiveFilesUnderPaths')
-            ->willReturn(Result::databaseFailure('count failed'));
-        $this->mediaFileRepository->method('countLiveFiles')
-            ->willReturn(Result::successWithInt(136994));
-        $this->removedPaths = ['/media/tv'];
-
-        $result = $this->service()->syncFromConfigIfNeeded();
-
-        self::assertTrue($result->isNoOp());
-        self::assertStringContainsString('could not be measured', $result->getMessage());
-    }
-
-    /** The refusal writes no blocked-removal counters, because there is no measurement. */
-    public function testAnUnmeasuredRefusalRecordsNoCounters(): void
-    {
-        $this->libraryRepository = $this->createMock(LibraryRepository::class);
-        $this->libraryRepository->method('snapshotConfig')->willReturnCallback(fn(): Result => $this->librarySnapshot ?? Result::successWithArray([]));
-        $this->libraryRepository->method('capturePathsForRemovedLibraries')
-            ->willReturn(Result::databaseFailure('library_paths unreadable'));
-        $this->appSettingsRepository->expects(self::never())->method('upsertRaw');
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isNoOp());
-    }
-
-    /**
-     * A service whose pre-flight reports $paths going away, carrying $affected of
-     * $liveTotal live rows. Sets the three properties setUp()'s callbacks read, so a test
-     * may put its own expectations on the mocks before calling this.
-     *
-     * @param list<string> $paths
-     */
-    private function serviceRemoving(array $paths, int $affected, int $liveTotal): LibraryConfigSyncService
-    {
-        $this->removedPaths = $paths;
-        $this->affectedFiles = $affected;
-        $this->liveFileTotal = $liveTotal;
-
-        return $this->service();
-    }
-
-    // getSyncStatus
-
-    public function testGetSyncStatusMapsEveryStoredSetting(): void
-    {
-        $this->appSettingsRepository = $this->createMock(AppSettingsRepository::class);
-        $this->appSettingsRepository->method('getByKey')->willReturnCallback(
-            fn(string $key): Result => Result::successWithArray(
-                ['value' => match ($key) {
-                    'config_sync.last_synced_at'      => '2026-07-18T00:00:00+00:00',
-                    'config_sync.last_sync_direction' => 'file_to_db',
-                    'config_sync.config_json_mtime'   => 111,
-                    'config_sync.config_json_hash'    => 'deadbeef',
-                    'config_sync.schema_version'      => 7,
-                    default                           => null,
-                }],
-                '',
-                LogLevel::Debug,
-            ),
-        );
-
-        $status = $this->service()->getSyncStatus();
-
-        self::assertSame('2026-07-18T00:00:00+00:00', $status['last_synced_at']);
-        self::assertSame('file_to_db', $status['last_sync_direction']);
-        self::assertSame(111, $status['config_json_mtime']);
-        self::assertSame('deadbeef', $status['config_json_hash']);
-        self::assertSame(7, $status['schema_version']);
-    }
-
-    public function testGetSyncStatusFallsBackToDefaultsWhenSettingsAreMissing(): void
-    {
-        // setUp already stubs getByKey to empty row to defaults.
-        $status = $this->service()->getSyncStatus();
-
-        self::assertSame(0, $status['config_json_mtime']);
-        self::assertSame('', $status['config_json_hash']);
-        self::assertSame(0, $status['schema_version']);
     }
 
     // verifyLibraryPath
@@ -887,7 +251,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
         $this->appFolderPlaces = $places;
         $scratch = $this->tempDir . '/scratch';
         mkdir($scratch);
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->recordLibrarySaves();
         $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
         $entry = [['id' => 'movies', 'name' => 'Movies', 'paths' => [['path' => $scratch, 'media_type' => 'movie']]]];
 
@@ -928,7 +292,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
         $present = $this->tempDir . '/movies';
         mkdir($present);
         $this->stubConfiguredLibraryPath('anime-shows', $missing);
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->recordLibrarySaves();
         $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
 
         $result = $this->service()->saveLibraries([
@@ -949,7 +313,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
         // requirePathsExist: false already skips the check wholesale (bundle/restore), so
         // the exemption must not be the thing doing the work there. Nothing to assert
         // about acknowledgment, only that the two do not interfere.
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->recordLibrarySaves();
         $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
 
         $result = $this->service()->saveLibraries([
@@ -1007,12 +371,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertInstanceOf(Library::class, $synced[0]);
         self::assertSame($kept ? [$refused] : [], $synced[0]->refusedPaths);
-        $written = $this->asArray(json_decode((string) file_get_contents($this->configPath), true));
-        $entry = $this->asArray($this->asArray($written['libraries'] ?? [])[0] ?? []);
-        self::assertSame(
-            [...$submitted, ...($kept ? [' /'] : [])],
-            array_column($this->asArray($entry['paths'] ?? []), 'path'),
-        );
+        self::assertSame($submitted, array_map(static fn(LibraryPath $path): string => $path->path, $synced[0]->paths));
     }
 
     /** @return iterable<string, array{0: list<string>, 1: list<string>, 2: bool}> */
@@ -1122,73 +481,6 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertSame([], $this->publisher->events);
     }
 
-    /**
-     * A data root with no marker of its own whose database is the shared copy, in a folder whose
-     * marker names another checkout, saves no connection and no library, because the save would
-     * write this root's connections and libraries into the copy the main checkout's data root
-     * owns. Neither the tables nor config.json change.
-     */
-    public function testASaveOnARootThatNamesAnotherRootsCopyIsRefused(): void
-    {
-        $this->sharedCopyHold = $this->holdOnTheCopy(rootMarked: false);
-        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
-        $before = (string) file_get_contents($this->configPath);
-
-        $connections = $this->service()->saveConnections([
-            'radarr-1' => ['type' => 'radarr', 'name' => 'Radarr', 'address' => 'radarr.test', 'port' => 7878],
-        ]);
-        $libraries = $this->service()->saveLibraries(['films' => ['name' => 'Films', 'paths' => []]], requirePathsExist: false);
-        $added = $this->service()->addWorkFolders([]);
-
-        self::assertTrue($connections->isFailure());
-        self::assertSame(LibraryConfigSyncService::SHARED_COPY_SAVE_REFUSAL, $connections->getMessage());
-        self::assertTrue($libraries->isFailure());
-        self::assertSame(LibraryConfigSyncService::SHARED_COPY_SAVE_REFUSAL, $libraries->getMessage());
-        self::assertTrue($added->isFailure());
-        self::assertSame(LibraryConfigSyncService::SHARED_COPY_SAVE_REFUSAL, $added->getMessage());
-        self::assertSame(0, $this->connectionRepositoryDb->querySingle('SELECT COUNT(*) FROM connections'));
-        self::assertSame($before, file_get_contents($this->configPath));
-    }
-
-    /**
-     * A worktree's preview on the main checkout's own data root, which holds the marker as the
-     * copy's folder does, saves as before, because that root's config.json and the copy belong
-     * together.
-     */
-    public function testASaveOnTheMainRootFromAWorktreeGoesOn(): void
-    {
-        $this->sharedCopyHold = $this->holdOnTheCopy(rootMarked: true);
-        self::assertTrue($this->sharedCopyHold->holdsThisCode());
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-
-        $connections = $this->service()->saveConnections([
-            'radarr-1' => ['type' => 'radarr', 'name' => 'Radarr', 'address' => 'radarr.test', 'port' => 7878],
-        ]);
-        $libraries = $this->service()->saveLibraries(['films' => ['name' => 'Films', 'paths' => []]], requirePathsExist: false);
-
-        self::assertTrue($connections->isSuccess(), $connections->getMessage());
-        self::assertTrue($libraries->isSuccess(), $libraries->getMessage());
-        self::assertSame(1, $this->connectionRepositoryDb->querySingle('SELECT COUNT(*) FROM connections'));
-    }
-
-    /**
-     * A hold of this test's checkout on a copy in a temp folder whose marker names another
-     * checkout, on the test's data root, which holds the same marker when `$rootMarked`.
-     */
-    private function holdOnTheCopy(bool $rootMarked): \App\Core\Database\Migration\SharedCopyHold
-    {
-        $copies = $this->createTemporaryDirectory('libconfsync-shared-databases');
-        $main = $this->createTemporaryDirectory('libconfsync-main');
-        self::assertTrue(\App\Core\Database\Migration\SharedCopyGuard::writeMarker($copies, $main));
-        if ($rootMarked) {
-            self::assertTrue(\App\Core\Database\Migration\SharedCopyGuard::writeMarker($this->tempDir, $main));
-        }
-        $checkout = dirname(__DIR__, 4);
-        self::assertFileExists($checkout . '/.git', 'The suite runs from a git checkout.');
-
-        return new \App\Core\Database\Migration\SharedCopyHold($this->tempDir, $checkout, $copies . '/tabularr.db');
-    }
-
     public function testAFailedConnectionSyncLeavesConfigJsonUntouched(): void
     {
         $before = file_get_contents($this->configPath);
@@ -1216,7 +508,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
             Result::successWithArray([['library_id' => 1, 'path' => '/media/Series/TV-MAIN']]),
             Result::successWithArray([['library_id' => 1, 'path' => '/media/Series/TV-MAIN']]),
         ];
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->recordLibrarySaves();
         $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
 
         $result = $this->service()->saveLibraries([
@@ -1236,7 +528,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
             Result::successWithArray([['library_id' => 1, 'path' => '/media/Series/TV-MAIN']]),
             Result::successWithArray([['library_id' => 1, 'path' => '/media/Series/TV-SHOWS']]),
         ];
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->recordLibrarySaves();
         $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
         $this->libraryRepository->expects(self::once())->method('recomputeMediaFileLibraryAffinityUnder')
             ->with(['/media/Series/TV-MAIN', '/media/Series/TV-SHOWS'])->willReturn(Result::success());
@@ -1255,7 +547,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
             Result::successWithArray([['library_id' => 1, 'path' => '/media/Series/TV-MAIN']]),
             Result::successWithArray([['library_id' => 2, 'path' => '/media/Series/TV-MAIN']]),
         ];
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->recordLibrarySaves();
         $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
         $this->libraryRepository->expects(self::once())->method('recomputeMediaFileLibraryAffinityUnder')
             ->with(['/media/Series/TV-MAIN'])->willReturn(Result::success());
@@ -1265,77 +557,12 @@ final class LibraryConfigSyncServiceTest extends TestCase
         ], requirePathsExist: false)->isSuccess());
     }
 
-    /**
-     * Move to Library answers before the files under the path are pointed at their new library,
-     * and a process that stops in between, as at a restart of the service, never runs that rewrite.
-     * The save leaves config.json unstamped, so the next start's sync points every file at its
-     * library, rather than leaving the moved files in the library they left.
-     */
-    public function testAStopBeforeTheFollowUpOfAMoveLeavesTheNextStartToPointTheFiles(): void
+    /** A follow-up whose rewrite failed leaves its paths owed, so the next start points the files. */
+    public function testAFollowUpWhoseRewriteFailedLeavesItsPathsOwed(): void
     {
-        $this->affinityInputs = [
-            Result::successWithArray([['library_id' => 1, 'path' => '/media/Series/TV-MAIN']]),
-            Result::successWithArray([['library_id' => 2, 'path' => '/media/Series/TV-MAIN']]),
-        ];
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinityUnder');
-        $this->libraryRepository->expects(self::once())->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
+        $this->libraryRepository->method('recomputeMediaFileLibraryAffinityUnder')->willReturn(Result::databaseFailure('database is locked')->withCategory('LibraryRepository'));
 
-        $saved = $this->service()->saveLibraries([
-            'films' => ['name' => 'Films', 'paths' => []],
-        ], requirePathsExist: false, deferAffinity: true);
-        // The process stops here, and the next one starts with what the save stored.
-        $this->storedSettings = $this->writtenSettings;
-        $next = $this->service()->syncFromConfigIfNeeded();
-
-        self::assertTrue($saved->isSuccess(), $saved->getMessage());
-        self::assertTrue($next->isSuccess() && !$next->isNoOp(), 'the next start syncs config.json again: ' . $next->getMessage());
-    }
-
-    /**
-     * The follow-up of a move points the files under the path at their library and then stamps
-     * config.json as synced, so the next start reads nothing again.
-     */
-    public function testTheFollowUpOfAMoveStampsTheSyncSoTheNextStartReadsNothingAgain(): void
-    {
-        $this->affinityInputs = [
-            Result::successWithArray([['library_id' => 1, 'path' => '/media/Series/TV-MAIN']]),
-            Result::successWithArray([['library_id' => 2, 'path' => '/media/Series/TV-MAIN']]),
-        ];
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
-        $this->libraryRepository->expects(self::once())->method('recomputeMediaFileLibraryAffinityUnder')
-            ->with(['/media/Series/TV-MAIN'])->willReturn(Result::success());
-
-        $service = $this->service();
-        $saved = $service->saveLibraries([
-            'films' => ['name' => 'Films', 'paths' => []],
-        ], requirePathsExist: false, deferAffinity: true);
-        $value = $saved->getValue();
-        self::assertIsArray($value);
-        $followed = $service->settleDeferredAffinity(Cast::toStringList($value['affinity_paths'] ?? []), Cast::toString($value['config_hash'] ?? ''));
-        $this->storedSettings = $this->writtenSettings;
-
-        self::assertTrue($followed->isSuccess(), $followed->getMessage());
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isNoOp());
-    }
-
-    /**
-     * A follow-up whose rewrite failed stamps nothing, so the next start points the files, and one
-     * that finds config.json changed by a save since leaves the stamp to that save.
-     */
-    public function testAFollowUpStampsOnlyAfterItsRewriteAndOnlyTheFileItsSaveWrote(): void
-    {
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinityUnder')->willReturnOnConsecutiveCalls(
-            Result::databaseFailure('database is locked')->withCategory('LibraryRepository'),
-            Result::success(),
-        );
-        $hash = (string) sha1_file($this->configPath);
-
-        self::assertTrue($this->service()->settleDeferredAffinity(['/media/Series/TV-MAIN'], $hash)->isFailure());
-        self::assertSame([], $this->writtenSettings);
-        file_put_contents($this->configPath, '{"libraries":{"films":{}},"connections":{}}');
-        self::assertTrue($this->service()->settleDeferredAffinity(['/media/Series/TV-MAIN'], $hash)->isNoOp());
+        self::assertTrue($this->service()->settleDeferredAffinity(['/media/Series/TV-MAIN'])->isFailure());
         self::assertSame([], $this->writtenSettings);
     }
 
@@ -1354,10 +581,10 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertSame('{"libraries":{},"connections":{}}', file_get_contents($this->configPath));
     }
 
-    /** The happy path still lands in both stores. */
-    public function testASuccessfulSaveWritesBothStores(): void
+    /** A save writes the tables, and then the copy of the libraries and the connections. */
+    public function testASuccessfulSaveWritesTheTablesAndTheCopy(): void
     {
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->recordLibrarySaves();
         $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
 
         $result = $this->service()->saveLibraries([
@@ -1365,8 +592,9 @@ final class LibraryConfigSyncServiceTest extends TestCase
         ], requirePathsExist: false);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        $written = $this->asArray(json_decode((string) file_get_contents($this->configPath), true));
-        self::assertStringContainsString('Films', json_encode($written['libraries'] ?? []) ?: '');
+        self::assertSame(['films'], array_map(static fn(Library $library): string => $library->id, $this->savedLibraries[0]));
+        self::assertFileExists($this->tempDir . '/' . LibrariesAndConnectionsCopy::FILE_NAME);
+        self::assertSame('{"libraries":{},"connections":{}}', file_get_contents($this->configPath), 'config.json keeps no libraries.');
     }
 
     // work folders: a save and a sync keep what config.json names
@@ -1394,9 +622,6 @@ final class LibraryConfigSyncServiceTest extends TestCase
             ['films:library', 'downloads:work_folder'],
             self::describeEntries($synced, static fn(Library $library): string => $library->id . ':' . $library->kind->value),
         );
-        $written = $this->asArray(json_decode((string) file_get_contents($this->configPath), true));
-        $entries = $this->asArray($written['libraries'] ?? []);
-        self::assertSame('work_folder', $this->asArray($entries[1] ?? [])['kind'] ?? null);
     }
 
     /** A backup restore replaces the work folders, so one the backup did not have is gone. */
@@ -1423,8 +648,6 @@ final class LibraryConfigSyncServiceTest extends TestCase
             ['films:library'],
             self::describeEntries($synced, static fn(Library $library): string => $library->id . ':' . $library->kind->value),
         );
-        $written = $this->asArray(json_decode((string) file_get_contents($this->configPath), true));
-        self::assertCount(1, $this->asArray($written['libraries'] ?? []));
     }
 
     /** A work folder submitted again as a work folder replaces the kept copy rather than doubling it. */
@@ -1474,47 +697,6 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertSame(1, $owed);
     }
 
-    /** A hand edit of config.json moves no save, so the sync that reads it owes the merge, once for each change. */
-    public function testASyncThatFindsMovedMetadataChoicesOwesAMerge(): void
-    {
-        $this->appSettingsRepository = $this->createMock(AppSettingsRepository::class);
-        $this->appSettingsRepository->method('getByKey')->willReturnCallback(fn(string $key): Result
-            => Result::successWithArray(isset($this->storedSettings[$key]) ? ['value' => $this->storedSettings[$key]] : [], '', LogLevel::Debug));
-        $this->appSettingsRepository->method('upsertRaw')->willReturnCallback(function (string $key, string $value): Result {
-            $this->storedSettings[$key] = $value;
-
-            return Result::success('', LogLevel::Debug);
-        });
-        $this->appSettingsRepository->method('softDeleteKeys')->willReturn(Result::successWithInt(0, '', LogLevel::Debug));
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-        $answers = [Result::databaseFailure('locked')];
-        $owed = 0;
-        $this->owedScanMerges = self::createStub(ScanOwedMergeRepository::class);
-        $this->owedScanMerges->method('record')->willReturnCallback(static function () use (&$owed, &$answers): Result {
-            $owed++;
-
-            return array_shift($answers) ?? Result::successWithInt(1);
-        });
-        $sync = function (string $source): void {
-            $this->libraryRegistry = self::createStub(LibraryRegistry::class);
-            $this->libraryRegistry->method('getLibrariesAndWorkFolders')->willReturn([
-                'films' => new Library('films', 'Films', '', [new LibraryPath('/films', 'movie', 1, null, false, metadataSource: $source)]),
-            ]);
-            self::assertTrue($this->service()->syncFromConfigIfNeeded(force: true)->isSuccess());
-        };
-
-        $sync('');
-        self::assertSame(0, $owed, 'A path with no choice owes nothing.');
-        $sync('themoviedb');
-        $sync('themoviedb');
-        self::assertSame(2, $owed, 'A debt that was refused is owed by the next sync.');
-        $sync('themoviedb');
-        self::assertSame(2, $owed);
-        $sync('');
-        self::assertSame(3, $owed, 'A choice taken back is a change.');
-    }
-
     /** A new library cannot take a work folder's id, which config.json keys entries by. */
     public function testASaveRefusesALibraryThatTakesAWorkFoldersId(): void
     {
@@ -1557,32 +739,11 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertStringContainsString('contains the work folder "Downloads"', $result->getMessage());
     }
 
-    /**
-     * The boot sync hands the database every config.json entry, so a work folder is neither
-     * soft-deleted nor measured by the bulk-deletion guard as a removal.
-     */
-    public function testTheBootSyncKeepsTheWorkFolders(): void
-    {
-        $this->stubWorkFolder();
-        $this->liveFileTotal = 100;
-        $this->libraryRepository->expects(self::once())->method('capturePathsForRemovedLibraries')
-            ->with(self::callback(static fn(array $models): bool => count($models) === 2))
-            ->willReturn(Result::successWithArray([], '', LogLevel::Debug));
-        $this->libraryRepository->expects(self::once())->method('syncFromConfig')
-            ->with(self::callback(static fn(array $models): bool => count($models) === 2 && $models[1] instanceof Library && $models[1]->isWorkFolder()))
-            ->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
-
-        $result = $this->service()->syncFromConfigIfNeeded();
-
-        self::assertTrue($result->isSuccess(), $result->getMessage());
-    }
-
     /** The Events page names a work folder as one, so it does not read as a new library. */
     public function testAddingAWorkFolderIsRecordedAsAWorkFolder(): void
     {
         mkdir($this->tempDir . '/downloads');
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->recordLibrarySaves();
         $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
         $recorder = $this->createMock(\App\Core\Events\EventRecorder::class);
         $recorder->expects(self::once())->method('record')
@@ -1627,8 +788,6 @@ final class LibraryConfigSyncServiceTest extends TestCase
             self::describeEntries($synced, static fn(Library $library): string => $library->id . ':' . $library->kind->value),
         );
         self::assertSame(['subs'], array_map(static fn(Library $library): string => $library->id, $result->getValue()));
-        $written = $this->asArray(json_decode((string) file_get_contents($this->configPath), true));
-        self::assertCount(3, $this->asArray($written['libraries'] ?? []));
     }
 
     /** The Libraries step adds several libraries in one save, keeps every entry, and starts the runner a watched path needs. */
@@ -1716,19 +875,10 @@ final class LibraryConfigSyncServiceTest extends TestCase
 
     // addMediaServerToPaths: the Library paths step of a new media server
 
-    /** Add names the server on exactly the checked paths, keeps every other list, and writes config.json once. */
+    /** Add names the server on exactly the checked paths, keeps every other list, and writes the tables once. */
     public function testAddingAMediaServerWritesExactlyTheCheckedPathsInOneWrite(): void
     {
         $this->stubMediaServerLibraries();
-        $writes = 0;
-        $this->versionedCache = self::createStub(VersionedCache::class);
-        $this->versionedCache->method('bump')->willReturnCallback(static function (string $namespace) use (&$writes): Result {
-            if ($namespace === CacheNamespace::CONFIG_GLOBAL) {
-                $writes++;
-            }
-
-            return Result::success('', LogLevel::Debug);
-        });
         $projected = [];
         $this->libraryRepository->expects(self::once())->method('syncFromConfig')->willReturnCallback(
             static function (array $models) use (&$projected): Result {
@@ -1743,13 +893,11 @@ final class LibraryConfigSyncServiceTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(['added' => 2], $result->getValue());
-        self::assertSame(1, $writes);
         $expected = [
             $this->tempDir . '/movies' => ['jellyfin_main', 'plex_new'],
             $this->tempDir . '/videos' => ['jellyfin_main'],
             $this->tempDir . '/series' => ['plex_new'],
         ];
-        self::assertSame($expected, $this->writtenMediaServers());
         $fromProjection = [];
         foreach ($projected as $library) {
             self::assertInstanceOf(Library::class, $library);
@@ -1791,95 +939,29 @@ final class LibraryConfigSyncServiceTest extends TestCase
 
     // A connection missing from config.json
 
-    /** The unattended sync stops using it and clears nothing, whatever the guard then says. */
-    public function testAnUnattendedSyncMarksAMissingConnectionBeforeTheGuardStopsTheLibraries(): void
-    {
-        $this->liveConnection('plex_main', 'plex');
-        $this->dataPurges = [$this->countingPurge()];
-        $result = $this->serviceRemoving(['/media/tv'], affected: 136787, liveTotal: 136994)->syncFromConfigIfNeeded();
-
-        self::assertTrue($result->isNoOp());
-        self::assertSame(['plex_main'], $this->missingKeys());
-        self::assertSame(0, $this->owedCount());
-    }
-
-    /** A save that drops a connection nobody chose to delete, as an import or a restore does, clears nothing. */
+    /** A save that leaves out a connection nobody chose to delete keeps it in use, and clears only the one it names. */
     public function testASaveClearsOnlyTheConnectionsItNames(): void
     {
         $this->liveConnection('plex_main', 'plex');
         $this->liveConnection('emby_main', 'emby');
-        $this->dataPurges = [$this->countingPurge()];
         $saved = $this->service()->saveConnections([], ['emby_main']);
 
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
-        self::assertSame(['plex_main'], $this->missingKeys());
+        self::assertSame([], $this->missingKeys());
+        self::assertSame(1, $this->connectionRepositoryDb->querySingle("SELECT COUNT(*) FROM connections WHERE config_key = 'plex_main' AND deleted_at IS NULL"));
         self::assertSame(1, $this->owedCount());
         self::assertSame('emby_main', $this->connectionRepositoryDb->querySingle('SELECT c.config_key FROM connection_data_clears d JOIN connections c ON c.id = d.connection_id'));
     }
 
-    /** A library save stamps config.json as synced, so it marks what an unsynced edit took out. */
-    public function testALibrarySaveMarksAConnectionAnUnsyncedEditTookOut(): void
+    /** A save of the libraries leaves the connections alone. */
+    public function testALibrarySaveLeavesTheConnectionsAlone(): void
     {
-        $this->storedSignature('another file');
         $this->liveConnection('plex_main', 'plex');
-        $this->dataPurges = [$this->countingPurge()];
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $saved = $this->service()->saveLibraries([], requirePathsExist: false);
-
-        self::assertTrue($saved->isSuccess(), $saved->getMessage());
-        self::assertSame(['plex_main'], $this->missingKeys());
-        self::assertSame(0, $this->owedCount());
-    }
-
-    /** A library save of the file the last sync read leaves the connections alone. */
-    public function testALibrarySaveOfASyncedFileSyncsNoConnection(): void
-    {
-        $this->storedSignature((string) sha1_file($this->configPath));
-        $this->liveConnection('plex_main', 'plex');
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->recordLibrarySaves();
         $saved = $this->service()->saveLibraries([], requirePathsExist: false);
 
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
         self::assertSame(1, $this->connectionRepositoryDb->querySingle('SELECT COUNT(*) FROM connections WHERE deleted_at IS NULL'));
-    }
-
-    /** A library save whose connection sync fails writes nothing. */
-    public function testALibrarySaveWhoseConnectionSyncFailsIsRefused(): void
-    {
-        $this->storedSignature('another file');
-        $before = file_get_contents($this->configPath);
-        $this->connectionRepositoryDb->exec('DROP TABLE connections');
-        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
-
-        self::assertTrue($this->service()->saveLibraries([], requirePathsExist: false)->isFailure());
-        self::assertSame($before, file_get_contents($this->configPath));
-    }
-
-    /** A library save the tables refuse puts the connections back. */
-    public function testARefusedLibrarySavePutsTheConnectionsBack(): void
-    {
-        $this->storedSignature('another file');
-        $this->liveConnection('plex_main', 'plex');
-        $this->dataPurges = [$this->countingPurge()];
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::databaseFailure('refused'));
-
-        self::assertTrue($this->service()->saveLibraries([], requirePathsExist: false)->isFailure());
-        self::assertSame([], $this->missingKeys());
-        self::assertSame(1, $this->connectionRepositoryDb->querySingle('SELECT COUNT(*) FROM connections WHERE deleted_at IS NULL'));
-        self::assertSame(0, $this->owedCount());
-    }
-
-    /** One entry that cannot be read is no reason to call every connection missing. */
-    public function testAConnectionsBlockThatCannotBeReadEndsTheSync(): void
-    {
-        file_put_contents($this->configPath, '{"libraries":{},"connections":{"plex_main":{"type":"plex","address":""}}}');
-        $this->liveConnection('plex_main', 'plex');
-        $this->dataPurges = [$this->countingPurge()];
-        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
-
-        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isFailure());
-        self::assertTrue($this->service()->saveLibraries([], requirePathsExist: false)->isFailure());
-        self::assertSame([], $this->missingKeys());
     }
 
     /** Deleting a connection a library path of config.json names is refused, projected or not. */
@@ -1897,147 +979,16 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertSame(0, $this->owedCount());
     }
 
-    /** A key that names another service now is projected by the next sync onto the paths that name it. */
-    public function testARetypedKeyALibraryPathNamesLeavesThePathForTheNextSync(): void
+    /** An import brings paths that name a connection the tables do not hold, as the document it came from did. */
+    public function testAnImportBringsPathsThatNameAConnectionTheTablesDoNotHold(): void
     {
-        $written = [];
-        $this->appSettingsRepository->method('upsertRaw')->willReturnCallback(static function (string $key) use (&$written): Result {
-            $written[] = $key;
-
-            return Result::success('', LogLevel::Debug);
-        });
-        $this->storedSignature((string) sha1_file($this->configPath));
-        $this->liveConnection('media', 'plex');
-        $this->connectionRegistry = self::createStub(ConnectionRegistry::class);
-        $this->connectionRegistry->method('getConnections')->willReturn([new Connection('media', 'media', 'plex', true, 'host', 1, false, '', '', '')]);
-        $this->libraryRegistry = self::createStub(LibraryRegistry::class);
-        $this->libraryRegistry->method('getLibrariesAndWorkFolders')->willReturn([
-            new Library('shows', 'Shows', '', [new LibraryPath($this->tempDir . '/series', 'series', 1, null, false, ['media'])]),
-        ]);
-        self::assertTrue($this->service()->saveConnections(['media' => ['type' => 'emby', 'name' => 'media', 'address' => 'host', 'port' => 1]])->isSuccess());
-
-        self::assertSame([], $written);
-    }
-
-    /** A library save reads the connections the file has, not what the worker read before the edit. */
-    public function testALibrarySaveReadsTheFilesConnections(): void
-    {
-        $this->storedSignature('another file');
-        $this->liveConnection('plex_main', 'plex');
-        $this->dataPurges = [$this->countingPurge()];
-        $this->connectionRegistry = self::createStub(ConnectionRegistry::class);
-        $this->connectionRegistry->method('getConnections')->willReturn([new Connection('plex_main', 'plex_main', 'plex', true, 'host', 1, false, '', '', '')]);
-        $bumped = [];
-        $this->versionedCache = self::createStub(VersionedCache::class);
-        $this->versionedCache->method('bump')->willReturnCallback(static function (string $namespace) use (&$bumped): Result {
-            $bumped[] = $namespace;
-
-            return Result::success('', LogLevel::Debug);
-        });
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        self::assertTrue($this->service()->saveLibraries([], requirePathsExist: false)->isSuccess());
-
-        self::assertSame(['plex_main'], $this->missingKeys());
-        self::assertSame(['config_connections', 'config_libraries'], array_slice($bumped, 0, 2));
-    }
-
-    /** A page sends back no connection it cannot show, so a save keeps the lost ones, and a manager that was chosen. */
-    public function testAPageSaveKeepsTheConnectionsAPathLost(): void
-    {
-        file_put_contents($this->configPath, '{"libraries":{},"connections":{"sonarr_new":{"type":"sonarr","name":"New","address":"host","port":8989},"emby_main":{"type":"emby","name":"Emby","address":"host","port":8096}}}');
-        mkdir($this->tempDir . '/series');
-        mkdir($this->tempDir . '/anime');
-        $stored = new Library('shows', 'Shows', '', [
-            new LibraryPath($this->tempDir . '/series', 'series', 1, 'sonarr_gone', false, ['emby_main', 'plex_gone']),
-            new LibraryPath($this->tempDir . '/anime', 'series', 1, 'sonarr_gone', false, ['plex_gone']),
-        ]);
-        $this->libraryRegistry = self::createStub(LibraryRegistry::class);
-        $this->libraryRegistry->method('getLibrariesAndWorkFolders')->willReturn([$stored]);
-        $this->libraryRegistry->method('getLibraries')->willReturn([$stored]);
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $saved = $this->service()->saveLibraries([['id' => 'shows', 'name' => 'Renamed', 'paths' => [
-            ['path' => $this->tempDir . '/series', 'media_type' => 'series', 'media_servers' => ['emby_main']],
-            ['path' => $this->tempDir . '/anime', 'media_type' => 'series', 'connection_config_key' => 'sonarr_new', 'media_servers' => []],
+        $this->recordLibrarySaves();
+        $saved = $this->service()->importLibraries([['id' => 'shows', 'name' => 'Shows', 'paths' => [
+            ['path' => $this->tempDir . '/away', 'media_type' => 'series', 'connection_id' => 'sonarr_gone', 'media_servers' => ['plex_gone']],
         ]]]);
 
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
-        self::assertSame([$this->tempDir . '/series' => ['emby_main', 'plex_gone'], $this->tempDir . '/anime' => ['plex_gone']], $this->writtenMediaServers());
-        $written = (string) file_get_contents($this->configPath);
-        self::assertSame(1, substr_count($written, '"sonarr_gone"'));
-        self::assertSame(1, substr_count($written, '"connection_id": "sonarr_new"'));
-    }
-
-    /** A restore and an import bring paths that name a connection this file does not have. */
-    public function testARestoreBringsPathsThatNameAMissingConnection(): void
-    {
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $saved = $this->service()->saveLibraries([['id' => 'shows', 'name' => 'Shows', 'paths' => [
-            ['path' => $this->tempDir . '/away', 'media_type' => 'series', 'connection_id' => 'sonarr_gone', 'media_servers' => ['plex_gone']],
-        ]]], requirePathsExist: false, keepUnsubmittedWorkFolders: false);
-
-        self::assertTrue($saved->isSuccess(), $saved->getMessage());
         self::assertSame([$this->tempDir . '/away' => ['plex_gone']], $this->writtenMediaServers());
-    }
-
-    /** Saving connections beside an edit no sync has applied leaves the edit for the next sync. */
-    public function testAConnectionSaveLeavesAnUnsyncedEditUnstamped(): void
-    {
-        $written = [];
-        $this->appSettingsRepository->method('upsertRaw')->willReturnCallback(static function (string $key) use (&$written): Result {
-            $written[] = $key;
-
-            return Result::success('', LogLevel::Debug);
-        });
-        $this->storedSignature('another file');
-        self::assertTrue($this->service()->saveConnections([])->isSuccess());
-        self::assertSame([], $written);
-
-        $this->storedSignature((string) sha1_file($this->configPath));
-        self::assertTrue($this->service()->saveConnections([])->isSuccess());
-        self::assertContains('config_sync.config_json_hash', $written);
-    }
-
-    /** A connection added under an id a library path names is projected by the next sync, so the file stays unstamped. */
-    public function testAddingAConnectionALibraryPathNamesLeavesThePathForTheNextSync(): void
-    {
-        $written = [];
-        $this->appSettingsRepository->method('upsertRaw')->willReturnCallback(static function (string $key) use (&$written): Result {
-            $written[] = $key;
-
-            return Result::success('', LogLevel::Debug);
-        });
-        $this->storedSignature((string) sha1_file($this->configPath));
-        $this->libraryRegistry = self::createStub(LibraryRegistry::class);
-        $this->libraryRegistry->method('getLibrariesAndWorkFolders')->willReturn([
-            new Library('shows', 'Shows', '', [new LibraryPath($this->tempDir . '/series', 'series', 1, 'sonarr_main', false, ['plex_main'])]),
-        ]);
-        $sonarr = ['type' => 'sonarr', 'name' => 'Sonarr', 'address' => 'sonarr.test', 'port' => 8989];
-        self::assertTrue($this->service()->saveConnections(['sonarr_main' => $sonarr])->isSuccess());
-        self::assertSame([], $written);
-
-        $this->storedSignature((string) sha1_file($this->configPath));
-        self::assertTrue($this->service()->saveConnections(['sonarr_other' => $sonarr])->isSuccess());
-        self::assertContains('config_sync.config_json_hash', $written, 'No path names this one.');
-    }
-
-    /** A library save keeps the connection config.json lost on the path that names it, and refuses it on a new one. */
-    public function testALibrarySaveKeepsAStoredPathsMissingConnection(): void
-    {
-        mkdir($this->tempDir . '/series');
-        mkdir($this->tempDir . '/more');
-        $stored = new Library('shows', 'Shows', '', [new LibraryPath($this->tempDir . '/series', 'series', 1, 'sonarr_main', false, ['plex_main'])]);
-        $this->libraryRegistry = self::createStub(LibraryRegistry::class);
-        $this->libraryRegistry->method('getLibrariesAndWorkFolders')->willReturn([$stored]);
-        $this->libraryRegistry->method('getLibraries')->willReturn([$stored]);
-        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $saved = $this->service()->saveLibraries([$stored->toConfigArray()]);
-        self::assertTrue($saved->isSuccess(), $saved->getMessage());
-        self::assertSame([$this->tempDir . '/series' => ['plex_main']], $this->writtenMediaServers());
-
-        $other = ['id' => 'more', 'name' => 'More', 'paths' => [['path' => $this->tempDir . '/more', 'media_type' => 'series', 'media_servers' => ['emby_gone']]]];
-        $refused = $this->service()->saveLibraries([$stored->toConfigArray(), $other]);
-        self::assertTrue($refused->isFailure());
-        self::assertSame('Unknown media_servers entry "emby_gone" in library more', $refused->getMessage());
     }
 
     private function liveConnection(string $key, string $type): void
@@ -2045,34 +996,22 @@ final class LibraryConfigSyncServiceTest extends TestCase
         $this->connectionRepositoryDb->exec("INSERT INTO connections (config_key, name, type) VALUES ('{$key}', '{$key}', '{$type}')");
     }
 
-    /** A purge that counts three titles of any connection. */
-    private function countingPurge(): ConnectionDataPurge
-    {
-        $purge = self::createStub(ConnectionDataPurge::class);
-        $purge->method('countData')->willReturn(Result::successWithArray([
-            new \App\Connections\Registry\ConnectionDataCount(\App\Connections\Registry\ConnectionDataKind::Titles, 3),
-        ]));
-
-        return $purge;
-    }
-
     /** @return list<string> */
     private function missingKeys(): array
     {
-        $listed = (new MissingConnections($this->connectionRepositoryMain, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), new ConnectionDataPurges()))->list();
-        self::assertTrue($listed->isSuccess(), $listed->getMessage());
+        $keys = [];
+        $rows = $this->connectionRepositoryDb->query('SELECT config_key FROM connections c WHERE ' . MissingConnectionSql::isMissing('c') . ' ORDER BY config_key');
+        self::assertNotFalse($rows);
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $keys[] = Cast::toString($row['config_key']);
+        }
 
-        return array_column($listed->getValue(), 'configKey');
+        return $keys;
     }
 
     private function owedCount(): int
     {
         return Cast::toInt($this->connectionRepositoryDb->querySingle('SELECT COUNT(*) FROM connection_data_clears'));
-    }
-
-    private function storedSignature(string $hash): void
-    {
-        $this->storedSettings['config_sync.config_json_hash'] = $hash;
     }
 
     /** Stubs config.json and both registries: Movies and Videos in Films, Series in Shows, and three connections. */
@@ -2114,19 +1053,27 @@ final class LibraryConfigSyncServiceTest extends TestCase
         $this->libraryRegistry->method('getLibrariesAndWorkFolders')->willReturn($libraries);
     }
 
+    /** Has the tables take every save of the libraries, and keeps what each save handed them. */
+    private function recordLibrarySaves(): void
+    {
+        $this->libraryRepository->method('syncFromConfig')->willReturnCallback(function (array $models): Result {
+            $this->savedLibraries[] = array_values(array_filter($models, static fn(mixed $model): bool => $model instanceof Library));
+
+            return Result::successWithArray([]);
+        });
+    }
+
     /**
-     * Each path config.json holds now, with the media servers it names.
+     * Each path the last save handed the tables, with the media servers it names.
      *
-     * @return array<string, mixed>
+     * @return array<string, list<string>>
      */
     private function writtenMediaServers(): array
     {
-        $written = $this->asArray(json_decode((string) file_get_contents($this->configPath), true));
         $servers = [];
-        foreach ($this->asArray($written['libraries'] ?? []) as $library) {
-            foreach ($this->asArray($this->asArray($library)['paths'] ?? []) as $path) {
-                $path = $this->asArray($path);
-                $servers[Cast::toString($path['path'] ?? '')] = $path['media_servers'] ?? null;
+        foreach ($this->savedLibraries[array_key_last($this->savedLibraries) ?? 0] ?? [] as $library) {
+            foreach ($library->paths as $path) {
+                $servers[$path->path] = $path->mediaServers;
             }
         }
 
@@ -2175,10 +1122,6 @@ final class LibraryConfigSyncServiceTest extends TestCase
 
     private function service(): LibraryConfigSyncService
     {
-        $held = self::createStub(\App\Library\Cleanup\HeldLibraries::class);
-        $held->method('isHeld')->willReturn(Result::successWithBool(false));
-        $held->method('isStale')->willReturn(Result::successWithBool(false));
-
         return new LibraryConfigSyncService(
             $this->config,
             $this->appSettingsRepository,
@@ -2188,12 +1131,6 @@ final class LibraryConfigSyncServiceTest extends TestCase
             self::createStub(ResultHandler::class),
             self::createStub(LoggerInterface::class),
             new ConfigNormalizer(),
-            new ConfigJsonStore(
-                new ConfigDocumentLoader(),
-                new ConfigNormalizer(),
-                $this->versionedCache,
-                self::createStub(ResultHandler::class),
-            ),
             $this->connectionRegistry,
             $this->libraryRegistry,
             $this->versionedCache,
@@ -2203,47 +1140,17 @@ final class LibraryConfigSyncServiceTest extends TestCase
             // has already committed, and no assertion here is about it.
             self::createStub(MediaServerIdentityRefresh::class),
             $this->eventRecorder ?? self::createStub(\App\Core\Events\EventRecorder::class),
-            $this->mediaFileRepository,
-            $this->bulkDeletionGuard,
             // Real, because verifyLibraryPath() is a measurement and a stub would make its
             // answer the test's own. The guard probes everything, so nothing here is skipped
             // for being slow.
             new \App\Core\Files\DirectoryWriteProbe(),
             ProbeGuardFactory::probesEverything(),
-            new MediaLocationMoveJournal($this->tempDir . '/media-location-move.json'),
             $this->writePolicy ?? FixedWritePolicy::readAndWrite(),
-            new MissingConnections($this->connectionRepositoryMain, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), new ConnectionDataPurges(...$this->dataPurges)),
-            $held,
             $this->owedScanMerges ?? self::createStub(ScanOwedMergeRepository::class),
             $this->appFolderPlaces ?? self::createStub(AppFolderPlaces::class),
             $this->publisher ?? new \Tests\Support\Realtime\RecordingMercurePublisher(),
-            // No marker in the test's folders unless a test sets a hold, so the hold never applies.
-            $this->sharedCopyHold ?? new \App\Core\Database\Migration\SharedCopyHold($this->tempDir, $this->tempDir, $this->tempDir . '/tabularr.db'),
+            new LibrariesAndConnectionsCopy($this->config, new StoredLibrariesAndConnections($this->connectionRepositoryMain, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class)),
         );
-    }
-
-    /** Stub getByKey so the stored config-signature metadata equals $path's real signature. */
-    private function stubStoredSignature(string $path): void
-    {
-        $hash = (string) sha1_file($path);
-        $mtime = (int) filemtime($path);
-
-        $this->appSettingsRepository = $this->createMock(AppSettingsRepository::class);
-        $this->appSettingsRepository->method('upsertRaw')->willReturn(Result::success('', LogLevel::Debug));
-        $this->appSettingsRepository->method('getByKey')->willReturnCallback(
-            fn(string $key): Result => Result::successWithArray(
-                ['value' => match ($key) {
-                    'config_sync.config_json_mtime' => $mtime,
-                    'config_sync.config_json_hash'  => $hash,
-                    default                         => '',
-                }],
-                '',
-                LogLevel::Debug,
-            ),
-        );
-        // Rebuilt from scratch above, so the base stubs from setUp() are gone with it.
-        $this->appSettingsRepository->method('softDeleteKeys')
-            ->willReturn(Result::successWithInt(0, '', LogLevel::Debug));
     }
 
     private function migratedDatabase(): MainDatabase
@@ -2271,12 +1178,4 @@ final class LibraryConfigSyncServiceTest extends TestCase
         return $value;
     }
 
-    /** A Config stub answering $percent for the bulk-deletion threshold and nothing else. */
-    private function guardConfig(int $percent): Config
-    {
-        $config = self::createStub(Config::class);
-        $config->method('settingInt')->willReturn($percent);
-
-        return $config;
-    }
 }

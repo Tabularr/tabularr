@@ -32,12 +32,14 @@ final class VideoNfoFiles
 
     /**
      * The names among `$folderNames`, the files in the folder of the video `$videoName` without
-     * the video, of the NFO files that belong to it, in folder order.
+     * the video, of the NFO files that belong to it, in folder order. `$ignoreCase` says that the
+     * folder ignores letter case, as {@see SidecarFiles::ignoresCase()} reads it, so an NFO file
+     * named for the video in other letters belongs to it.
      *
      * @param list<string> $folderNames
      * @return list<string>
      */
-    public static function belongingTo(string $videoName, array $folderNames): array
+    public static function belongingTo(string $videoName, array $folderNames, bool $ignoreCase = false): array
     {
         if (!self::isFilm($videoName)) {
             return [];
@@ -49,7 +51,7 @@ final class VideoNfoFiles
                 break;
             }
         }
-        $named = SidecarFiles::sidecarNames($videoName, $folderNames);
+        $named = SidecarFiles::sidecarNames($videoName, $folderNames, $ignoreCase);
 
         return array_values(array_filter(
             $folderNames,
@@ -63,12 +65,13 @@ final class VideoNfoFiles
      * run moves those videos of the folder in that order and each takes what {@see belongingTo()}
      * gives it from what is left of `$folderNames`, the names of the files in the folder before the
      * run. A `movie.nfo` goes with the last video of the folder to leave, so with none while a video
-     * of the folder stays. Null when no video of the run takes it.
+     * of the folder stays. Null when no video of the run takes it. `$ignoreCase` is as
+     * {@see belongingTo()} takes it.
      *
      * @param list<string> $videoNames
      * @param list<string> $folderNames
      */
-    public static function ownerIn(string $nfoName, array $videoNames, array $folderNames): ?string
+    public static function ownerIn(string $nfoName, array $videoNames, array $folderNames, bool $ignoreCase = false): ?string
     {
         $left = $folderNames;
         foreach ($videoNames as $video) {
@@ -76,7 +79,7 @@ final class VideoNfoFiles
                 continue;
             }
             $left = array_values(array_diff($left, [$video]));
-            $taken = self::belongingTo($video, $left);
+            $taken = self::belongingTo($video, $left, $ignoreCase);
             if (in_array($nfoName, $taken, true)) {
                 return $video;
             }
@@ -115,7 +118,7 @@ final class VideoNfoFiles
         }
 
         return Result::successWithArray(
-            array_map(static fn(string $name): string => PathNormalizer::join($folder, $name), self::belongingTo(PathNormalizer::baseName($videoPath), $names)),
+            array_map(static fn(string $name): string => PathNormalizer::join($folder, $name), self::belongingTo(PathNormalizer::baseName($videoPath), $names, SidecarFiles::ignoresCase($folder, $names))),
             '',
             LogLevel::Debug,
         );

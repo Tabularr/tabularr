@@ -13,11 +13,13 @@ use App\Core\Utils\ImportLimit;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
+use App\Library\Files\MediaWriteTransaction;
 use App\Library\Models\MediaFile;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaTable\Presets\PresetLimits;
+use App\MediaTable\Presets\TemplateRecord;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
@@ -48,6 +50,7 @@ use App\Web\Services\TrackEditor\TrackPresetResultService;
 use App\Web\Services\TrackEditor\TrackPresetSampleFiles;
 use App\Web\Services\TrackEditor\TrackPresetSuggestions;
 use App\Web\Services\TrackEditor\TrackPresetTemplates;
+use App\Web\Services\TrackEditor\TrackTemplateCopyFollow;
 use App\Web\Services\TrackEditor\TrackTemplateLanguage;
 use App\Web\Templating\ViewRenderer;
 use App\Web\ValueCatalogs\LanguageCatalog;
@@ -152,6 +155,17 @@ final class TrackPresetControllerTest extends TestCase
                 new TaskRegistry(),
                 $parser,
                 new LanguageCatalog(new LanguageUtils()),
+                new TrackTemplateCopyFollow(
+                    $this->repo,
+                    new TaskRegistry(),
+                    new PresetTemplateRepository($this->config, self::createStub(LoggerInterface::class)),
+                    $parser,
+                    new LanguageCatalog(new LanguageUtils()),
+                    self::createStub(MediaWriteTransaction::class),
+                    $resultHandler,
+                    self::createStub(LoggerInterface::class),
+                ),
+                $resultHandler,
             ),
         );
     }
@@ -807,6 +821,11 @@ final class TrackPresetControllerTest extends TestCase
                 self::callback(static fn(array $options): bool => in_array('de', TrackTemplateLanguage::languages(Cast::toStringKeyedArray($options['track_recipe'] ?? null)), true)),
             )
             ->willReturn(Result::successWithInt(77));
+        $this->repo->method('storedCopy')->willReturn(Result::successWithArray(['template_json' => '', 'name' => 'German First (2)', 'description' => 'German.', 'options' => []]));
+        // The preset keeps a record of the template, written for German, so it follows the template.
+        $this->repo->expects(self::once())->method('noteTemplateRecord')
+            ->with(77, self::callback(static fn(string $json): bool => TemplateRecord::fromJson($json)?->template === 'english-first' && TemplateRecord::fromJson($json)->language === 'de'))
+            ->willReturn(Result::success());
 
         $response = $this->controller()->importTemplate($this->post(['template' => 'english-first', 'language' => 'de']));
 

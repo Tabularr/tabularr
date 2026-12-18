@@ -3,12 +3,9 @@ covers:
   - setting:library.bulk_delete_guard_percent
   - src/Library/Cleanup/BulkDeletionAssessment.php
   - src/Library/Cleanup/BulkDeletionGuard.php
-  - src/Library/Cleanup/HeldAnswer.php
-  - src/Library/Cleanup/HeldConfigRemoval.php
-  - src/Library/Cleanup/HeldLibraries.php
-  - src/Library/Cleanup/HeldRemoval.php
-  - src/Library/Services/LibraryWriteOrigin.php
-  - src/Web/Services/HeldLibrariesAnswers.php
+  - src/Library/Services/LibrariesAndConnectionsImport.php
+  - src/Library/Services/LibrariesAndConnectionsStart.php
+  - src/Library/Services/LibrariesKeptAside.php
   - src/Library/Cleanup/MissingFilesGuard.php
   - src/Library/Cleanup/MissingFilesConfirmation.php
   - src/Library/Cleanup/MissingFilesGuardState.php
@@ -16,7 +13,7 @@ covers:
   - src/Library/Cleanup/MissingFilesJudgment.php
   - src/Library/Files/RecentlyMissingFileRepository.php
   - src/Library/ValueObjects/ScanStart.php
-  - src/Library/Health/BulkDeletionGuardHealthCheck.php
+  - src/Library/Health/LibrariesKeptAsideHealthCheck.php
   - src/Library/Health/RefusedScanHealthCheck.php
   - src/Library/Services/LibraryConfigSyncService.php
   - src/Library/Scanner/ScanScopeResolver.php
@@ -28,7 +25,8 @@ covers:
 
 An unattended pass that would soft-delete more than `library.bulk_delete_guard_percent` of the
 live library, half by default, stops before it writes, records what it would have done, and says so. Two passes can mark files gone with
-nobody present: the boot-time config sync and a scan's missing-file reconcile. Both are
+nobody present: the import of config.json's libraries at the first start after an update from a
+version that kept them there, and a scan's missing-file reconcile. Both are
 correct on the inputs they get, and both are destructive on inputs that are wrong in a way
 neither can recognize. This document is the reference for anyone changing a pass that
 soft-deletes library rows.
@@ -59,8 +57,9 @@ Nothing failed, nothing warned, and every page still rendered, over 200 rows ins
 136,000, which is also why every timing on that guest came back plausible and meaningless.
 
 `/media` on that machine was an empty directory. The paths the cleaner named had never
-existed there, and nothing in the code looked, because this reconciliation reads
-`config.json` and the `libraries` table and nothing else.
+existed there, and nothing in the code looked, because that reconciliation, which the sync of
+config.json into the tables ran at every start and the update's import of config.json still runs
+once, reads `config.json` and the `libraries` table and nothing else.
 
 ## Why filesystem checks cannot fix it
 
@@ -84,9 +83,9 @@ The fourth is a share that drops partway through a walk, measured on macOS 27 ov
 [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-root-that-goes-away-during-the-scan)
 says how its rows are kept.
 
-None of it reaches the config sync, which never asks the filesystem anything. Nothing in its
-input separates the user having removed these libraries from this config never having met
-this database, so the size of the removal is the signal.
+None of it reaches the update's import of config.json, which never asks the filesystem anything.
+Nothing in its input separates the user having removed these libraries from this config never
+having met this database, so the size of the removal is the signal.
 
 ## The rule
 
@@ -103,12 +102,12 @@ not need confirming, and on the reference library the largest single library is 
 line, because it takes 99.85%. The distance between 46 and 99.85 is what makes a fixed
 fraction work, and it is deliberately not tuned finer than that.
 
-For a sync from config.json, the files counted are those under the paths the config stops
-covering, which `LibraryRepository::capturePathsForRemovedLibraries()` lists. A path that a
+For the update's import of config.json, the files counted are those under the paths the config
+stops covering, which `LibraryRepository::capturePathsForRemovedLibraries()` lists. A path that a
 library already in the database still configures, itself or through a folder above it, is left
-out, because the sync keeps its files live, and that is a path moved to another library. A path
+out, because the import keeps its files live, and that is a path moved to another library. A path
 only a library the config adds configures still counts, so a config.json that gives every
-library a new ID is held and asked about, and the held removal then says that its files stay.
+library a new ID trips the guard, and the update keeps the libraries of the tables.
 
 `App\Library\Cleanup\BulkDeletionAssessment` is the arithmetic, over counts and no database.
 `BulkDeletionGuard` reads the threshold, and is the only thing that does.
@@ -205,83 +204,43 @@ together with the scan's own. An ordinary scan pays two index reads.
 
 | Pass | Guarded | Confirmation |
 |---|---|---|
-| Boot-time config sync (`syncFromConfigIfNeeded()`, `$force = false`) | yes | Remove Held Libraries or Keep Held Libraries, on Settings, Status and in Restore Complete |
-| A write that starts from config.json, as "While a removal is held" lists | yes | the same |
-| A save on the Libraries page | refused while a removal is held | the save is its own confirmation otherwise |
+| The import of config.json's libraries at the first start after an update from a version that kept them there | yes | none: the update keeps the tables' libraries and says so on Settings, Status |
+| A save on the Libraries page, and a restore's import of a backup's libraries, which adds and updates | no | the save is its own confirmation, and the restore is the person's |
 | An automatic scan's missing-file reconcile | yes, with the automatic scans before it | scan the libraries yourself, or raise the setting when that scan is refused too |
 | A person's scan's missing-file reconcile | yes, by its own files | raise the setting and scan again |
 | Purge Orphaned Files | not stopped, but the dialog states the share | the dialog's checkbox |
 
 A person who removes a library on the Libraries page has already stated the intent the guard
-exists to ask for, so no save there is measured.
+exists to ask for, so no save there is measured. The database is the one store of the libraries
+and the connections, so no other write of the libraries starts from a document nobody looked at.
 
-### While a removal is held
+### When the update's import trips it
 
-Settings, Libraries lists the libraries of the database, and config.json names others, as after a
-restore of a backup with no settings. Neither store is right by itself, so one answer ends the hold.
-`LibraryConfigSyncService::settleHeldRemoval()` makes both. `HeldAnswer::does()` says what each button does,
-which the buttons carry as their tooltip, and `HeldAnswer::when()` says when to press each one, which the
-help beside the two lists and `HeldLibrariesPanel::choiceHtml()` joins into the sentence Restore Complete
-shows with the two names marked. The Status row's message names the two buttons and leaves the cases to
-the help beside them: Remove when the libraries were taken out of config.json on purpose, and Keep when config.json
-is wrong, as it can be after a restore, which writes every library of the database in place of config.json's
-own, so a library that only config.json names leaves it.
+`LibrariesAndConnectionsStart::moveOutOfConfigJson()` imports the libraries and the connections of a
+config.json at config schema 4 or below once, through `LibrariesAndConnectionsImport::replace()`. When
+the libraries would take more files out of the Media Table than the guard allows, the import keeps
+every library and path the tables hold, and each path takes only the settings config.json gives the
+same path, which `settingsOnly()` applies. A path the tables hold and config.json does not name starts
+with Monitoring off and Access at Read Only, because the settings of a path other than those the
+tables have columns for lived only in config.json, so nothing says what a person chose for it, and a
+path that Tabularr neither watches nor writes to is the safe one to keep until a person looks. The
+connections are imported either way, because an import adds and updates connections and removes none.
 
-| Answer | The tables | config.json |
-|---|---|---|
-| Remove Held Libraries | Take config.json's libraries. The held ones and their files are soft-deleted, as a deleted library's are | Unchanged |
-| Keep Held Libraries | Unchanged | Takes the tables' libraries and work folders in place of its own. A path both name keeps the settings only config.json has. Any other path starts with Monitoring off, Access at Read Only, and the other settings at their defaults, and the answer names those paths. A library keeps the Default View of the library config.json gives its ID, or else of the one that holds one of its paths, and any other starts on Last Used |
+A start cannot wait for a person, so the update does not stop. It writes config.json as it was to
+`config.before-one-store.json` beside it, readable by its owner alone because it holds the API keys,
+writes config.json at schema 5 without the two blocks, and `LibrariesKeptAside` records the count, the
+live total, the file, and the time. `LibrariesKeptAsideHealthCheck` shows that record on Settings,
+Status as a warning a person may dismiss, which links to Settings, Libraries. Nothing asks the
+question again at a later start, because config.json at schema 5 holds no libraries to import.
 
-An answer names the state it was shown through `HeldRemoval::$fingerprint`, which covers the
-libraries of both stores and the files that leave. The service reads the state again under the claim
-a start's sync takes and refuses the answer when it differs, so an answer acts once. The guard's
-percentage plays no part, and neither answer needs a restart. `HeldLibraries` reads config.json itself
-rather than the registry, because a worker's registry answers with what it read before a hand edit.
-The files are those that leave: a file under a path config.json names stays, whichever library
-names it.
+### Two things the update deliberately does not do
 
-Neither answer is taken on a start that opens another data root's shared database copy, because Remove
-would write that copy's libraries and Keep would write this root's config.json from them, so
-`settleHeldRemoval()` refuses both first with the line every other refused save there shows, as
-`SharedCopyHold::refusesSaves()` decides. A worktree on the main root and every install take both.
-
-Every other write of the libraries is refused until then with `HeldLibraries::REFUSAL`, by
-`LibraryConfigSyncService::heldRefusal()`. `LibraryWriteOrigin` says what a write starts from.
-
-| Write | Starts from | What it would do |
-|---|---|---|
-| A work folder added or removed, libraries of guided setup, a media server added to paths, Monitoring in guided setup, a settings file's libraries | config.json | Remove the held libraries without asking |
-| A save, a removal, or a purge with a removal on the Libraries page | the tables | Take config.json's libraries out without naming them |
-| Change Media Location | both | Mark config.json as synced, so no start would look at it again. It syncs an edit no start has read first, so a removal in it is held as a start holds it |
-| A restore's libraries, and the two answers | neither | Allowed, because each writes both stores on purpose |
-
-A write that starts from config.json is measured even when no start has met the file, so a config.json
-replaced while the app runs is held there as a start holds it. A route that queues a purge with a
-removal asks before it queues the purge, and the purge's job asks again before its removal. A hold that config.json no longer makes refuses nothing, and the next start
-retires its record. `HeldLibraryWritesTest` runs each refused write, and `HeldRemovalSettlementTest`
-each answer.
-
-### Two things the refusal deliberately does not do
-
-- It does not persist the sync metadata. The `config.json` mtime and hash pair is the
-  already-synced guard, so writing it would mark a config that never applied as applied, and
-  the next boot would skip the only check telling the user anything is wrong. Left
-  unwritten, every boot re-assesses, so correcting `config.json` and restarting syncs it
-  with no state to clear by hand.
 - It does not half-apply the libraries. A config this far from the database is not one to partly
-  obey, because adding its libraries while refusing to remove the others would leave a state
-  neither the file nor the database describes.
-
-### The connections beside it
-
-The guard counts files and measures nothing of a connection. A sync reads the connections before
-the guard, and a refusal does not stop that half, because it removes nothing: a connection missing
-from `config.json` stops being used, and its data stays until someone chooses Clear Data or adds it
-again. Settings → Connections and a health issue name it. A `config.json` that lost just its
-connections still loads its libraries, whose paths go on naming them, so the guard has nothing to
-stop. CONNECTIONS.md
-[A connection missing from config.json](CONNECTIONS.md#a-connection-missing-from-configjson) lists
-every path that removes one.
+  obey, because adding its libraries while removing none of the others would leave a state that
+  neither the file nor the database describes, so the tables keep their libraries whole.
+- It does not keep config.json's blocks for another try. A second start would meet the same
+  config.json and the same answer, and the blocks are kept in `config.before-one-store.json` for a
+  person to read.
 
 ## The orphan purge, the last member of the family
 
@@ -364,29 +323,16 @@ day after any other. [VIRTUAL_SCROLL.md](VIRTUAL_SCROLL.md#files-on-disk) has it
 
 ## What is surfaced
 
-- The config sync writes a warning log line and raises `BulkDeletionGuardHealthCheck`, a
-  sticky issue in the topbar and on Settings, Status naming both counts and the share. One
-  statement writes the two counts and the time, and one query reads the counts, so the share is
-  always one the sync measured. The check never re-assesses, because it runs on the request path
-  and two `COUNT(*)` queries over `media_files` per page render is the topbar paying for an
-  answered question. A completed sync retires the rows, so fixing `config.json` clears it.
-  When a row does not read, `HeldLibraries` answers with a failure rather than no hold, so the
-  libraries stay on hold, the held panel says the hold could not be read, and the check shows
-  its Not checked row, because a hold read as no hold would let a scan remove what it held back.
-  `HeldConfigRemoval` reads a record that holds the count of files the removal affects but no
-  live total as a `HeldRecord` with no live total, so it holds the libraries as a whole record
-  does, and Settings, Status offers the same two answers for it, because the removal they act on
-  is measured again from `config.json` and the tables. Its row gives the count it has without a
-  share, and either answer ends the hold, because answering it retires the record.
-- A record whose removal `config.json` no longer makes holds nothing, and the held panel says that
-  the hold ends when Tabularr restarts. A start whose `config.json` matches the copy it last
-  synced skips the sync, so that start asks `HeldLibraries::isStale()` and retires such a record
-  itself, whole or without its live total.
+- The update's import writes a warning log line, which is an Events row, and records the count of
+  files, the live total, the file that keeps config.json, and the time in four settings rows.
+  `LibrariesKeptAsideHealthCheck` reads those rows, counts nothing, and shows them on Settings,
+  Status with the share, until a person dismisses the row. A record that does not read shows the
+  check's Not checked row.
 - A scan writes a warning log line, which is an Events row, and adds a clause to
   `ScanOutcomeSentence`, the one line a user reads on the job's history entry. It is first among
   the clauses, because it is the only one describing work the scan refused to do rather than work
   it could not do. It gives the scan's own count and the earlier one.
-- A refused scan raises `RefusedScanHealthCheck`, a sticky issue like the config sync's, whoever
+- A refused scan raises `RefusedScanHealthCheck`, a sticky issue in the topbar and on Settings, Status, whoever
   started the scan. It names the folders that hold the files, both counts, and both ways out, and
   several refused scans are one issue. It reads the one settings row the guard wrote, counts
   nothing, and leaves out a folder no library holds.
@@ -406,8 +352,8 @@ day after any other. [VIRTUAL_SCROLL.md](VIRTUAL_SCROLL.md#files-on-disk) has it
 
 ## What a rescan restores, and what it does not
 
-Measured end to end on the guest with the files untouched throughout: remove the library
-from `config.json`, boot, which marks all 12 rows `library_deleted` and takes
+Measured end to end on the guest with the files untouched throughout: remove the library,
+which marks all 12 rows `library_deleted` and takes
 `mediainfo_general_tracks` from 12 to 0, re-add the library and rescan.
 
 A rescan restores it in full. All 12 rows revived at their original `media_files.id`, at
@@ -423,7 +369,7 @@ Two things follow:
   file and is inserted as new, leaving the old row soft-deleted beside it. This is correct,
   and it is easy to mistake for a restore defect when reproducing by hand with recreated
   files.
-- Restoring `config.json` alone restores nothing. It revives `libraries` and
+- Adding the library again alone restores nothing. It revives `libraries` and
   `library_paths`, while `media_files` stay soft-deleted and the regenerable tables stay
   empty. Only a scan revives rows, and the regenerable data is re-derived rather than
   restored. For `mediainfo` that means re-probing every file, which on a 137k-file library

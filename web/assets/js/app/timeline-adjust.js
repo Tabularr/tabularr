@@ -51,7 +51,7 @@ const THEN_KEY = "tabularr.timeline-adjust.then";
  * @typedef {{number: number, title: string}} EpisodeChoice
  * @typedef {{source: string, staged_id?: number, job_id?: number, media_file_id?: number, title: string, task_label: string,
  *     mark: string, marks: string, adds: boolean, keyframes: boolean, duration: number, cuts: number[], expected: number[],
- *     windows: number[][], blacks: number[][], chapters: number[], season: number, parts: number[], episodes: EpisodeChoice[],
+ *     windows: number[][], blacks: number[][], chapters: number[], faint?: number[][], scenes?: number[], season: number, parts: number[], episodes: EpisodeChoice[],
  *     removes?: boolean, joins?: number[], file_name: string, play: {file_id: number, staged_id: number, index: number|null, ext: string}}} TimelineData
  */
 
@@ -298,7 +298,7 @@ function draw() {
     pickers = [];
     const lead = data.removes
         ? `The join copies the streams without re-encoding, so each stretch starts and ends on the first keyframe at or after its ${escapeHtml(data.mark)}. A blue line marks each join, where the next part starts.`
-        : `The split copies the streams without re-encoding, so a part starts on the first keyframe at or after its ${escapeHtml(data.mark)}. Black screens and chapter marks show where an episode may end.`;
+        : `The split copies the streams without re-encoding, so a part starts on the first keyframe at or after its ${escapeHtml(data.mark)}. Black screens and chapter marks show where an episode may end, and nearly black screens and scene changes during a silence show where it might.`;
     body.innerHTML = `<p class="tla-file">${nameHtml(data.file_name)}</p>`
         + `<p class="tla-lead">${lead}</p>`
         + overviewHtml(data)
@@ -414,8 +414,9 @@ function keysHtml(data) {
 }
 
 /**
- * The black screens and chapter marks between two times, each a button that moves the selected
- * cut to it: a black screen's middle, as the split cuts at, or a chapter mark's start.
+ * The black screens, chapter marks, nearly black screens, and scene changes during a silence
+ * between two times, each a button that moves the selected cut to it: a black screen's middle, as
+ * the split cuts at, a chapter mark's start, or the moment of a scene change.
  * @param {TimelineData} data
  * @param {number} from
  * @param {number} to
@@ -431,6 +432,22 @@ function candidatesHtml(data, from, to) {
         html += `<button type="button" class="tla-black" style="left: ${share(start, from, to)}; width: max(4px, calc(${share(end, from, to)} - ${share(start, from, to)}))"`
             + ` data-action="timeline.move" data-to="${middle}" data-tooltip="Black screen from ${escapeHtml(at(start))} to ${escapeHtml(at(end))}"`
             + ` aria-label="Move the ${escapeHtml(data.mark)} to the black screen at ${escapeHtml(at(middle))}"></button>`;
+    });
+    (data.faint ?? []).forEach(([start, end]) => {
+        if (end < from || start > to) {
+            return;
+        }
+        const middle = (start + end) / 2;
+        html += `<button type="button" class="tla-faint" style="left: ${share(start, from, to)}; width: max(4px, calc(${share(end, from, to)} - ${share(start, from, to)}))"`
+            + ` data-action="timeline.move" data-to="${middle}" data-tooltip="Nearly black screen from ${escapeHtml(at(start))} to ${escapeHtml(at(end))}"`
+            + ` aria-label="Move the ${escapeHtml(data.mark)} to the nearly black screen at ${escapeHtml(at(middle))}"></button>`;
+    });
+    (data.scenes ?? []).forEach((scene) => {
+        if (scene < from || scene > to) {
+            return;
+        }
+        html += `<button type="button" class="tla-scene" style="left: ${share(scene, from, to)}" data-action="timeline.move" data-to="${scene}"`
+            + ` data-tooltip="Scene change during a silence at ${escapeHtml(at(scene))}" aria-label="Move the ${escapeHtml(data.mark)} to the scene change at ${escapeHtml(at(scene))}"></button>`;
     });
     data.chapters.forEach((chapter) => {
         if (chapter < from || chapter > to) {

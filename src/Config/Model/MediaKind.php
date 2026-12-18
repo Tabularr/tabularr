@@ -9,7 +9,7 @@ use App\Core\ScriptTaskApi;
 /**
  * The three kinds of media the app knows: movies, series and music.
  *
- * The backing value is the library path's media type, the spelling config.json stores as
+ * The backing value is the library path's media type, the spelling the store keeps as
  * `media_type`. Every other spelling of a kind, and every rule that is data and differs by
  * kind, is a method here. A path with no kind has no case and is `null`.
  * See docs/MEDIA_KINDS.md.
@@ -21,7 +21,7 @@ enum MediaKind: string
     case Series = 'series';
     case Music = 'music';
 
-    /** The `media_type` config.json stores for a library path that has no kind. */
+    /** The `media_type` the store keeps for a library path that has no kind. */
     public const string UNKNOWN_PATH_TYPE = 'unknown';
 
     /**

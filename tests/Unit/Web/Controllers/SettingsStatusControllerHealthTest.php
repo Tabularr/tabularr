@@ -11,8 +11,6 @@ use App\Backup\WaitingRestoreHealthCheck;
 use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
-use App\Config\Model\Library;
-use App\Config\Model\LibraryPath;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFileSwap;
@@ -28,8 +26,6 @@ use App\Core\Models\Result;
 use App\Core\Notices\NoticeKind;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\ResultHandler;
-use App\Library\Cleanup\HeldRemoval;
-use App\Library\Health\BulkDeletionGuardHealthCheck;
 use App\Realtime\Mercure\MercureSettings;
 use App\Tasks\Execution\FailedTaskAlertRuns;
 use App\Tasks\Execution\FailedTaskHealthCheck;
@@ -50,9 +46,7 @@ use App\Updates\UpdateSigningKeys;
 use App\Updates\UpdateStateRepository;
 use App\Web\Controllers\SettingsStatusController;
 use App\Web\Http\Request;
-use App\Web\Presenters\HeldLibrariesPanel;
 use App\Web\Security\CsrfService;
-use App\Web\Services\HeldLibrariesAnswers;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryNoticeRepository;
@@ -322,29 +316,6 @@ final class SettingsStatusControllerHealthTest extends TestCase
         self::assertSame('current', file_get_contents($database));
     }
 
-    /** The row of a held removal names the libraries and offers both answers, each for the state it shows. */
-    public function testAHeldRemovalOffersBothAnswersAndRedrawsTheSection(): void
-    {
-        $library = static fn(string $id, string $name): Library => new Library($id, $name, '', [new LibraryPath('/media/' . $id, 'movie', 1, null, false)]);
-        $removal = new HeldRemoval([$library('films', 'Films')], [$library('kids', 'Kids')], 3, ['mtime' => 1, 'hash' => 'x']);
-        $held = self::createStub(HeldLibrariesAnswers::class);
-        $held->method('panel')->willReturn(new HeldLibrariesPanel($removal));
-        $held->method('answer')->willReturn(Result::invalidArgumentFailure('It changed.'));
-        $this->healthCheck->issues = [new HealthIssue(BulkDeletionGuardHealthCheck::KEY, HealthSeverity::Warning, 'On hold', 'msg', '/settings/status#health', 'Settle the Hold')];
-
-        $body = $this->controller(heldLibraries: $held)->settleHeldLibraries($this->request(['answer' => 'remove', 'hold' => 'old']))->getBody();
-
-        self::assertStringContainsString('It changed.', $body);
-        self::assertStringContainsString('On hold: Films, with 3', $body);
-        self::assertSame(2, substr_count($body, 'hx-post="/settings/status/held-libraries"'));
-        self::assertSame(2, substr_count($body, $removal->fingerprint));
-        self::assertStringNotContainsString('Settle the Hold', $body, 'The row is where the link leads.');
-        self::assertStringContainsString('id="topbar-health"', $body);
-
-        $this->healthCheck->issues = [];
-        self::assertStringNotContainsString('held-libraries', $this->controller(heldLibraries: $held)->clearBootErrors($this->request())->getBody());
-    }
-
     /** @param array<string, mixed> $body */
     private function request(array $body = []): Request
     {
@@ -371,7 +342,6 @@ final class SettingsStatusControllerHealthTest extends TestCase
         string $storedChoice = 'ask',
         ?AppSettingsRepository $alertSettings = null,
         ?WaitingRestore $waitingRestore = null,
-        ?HeldLibrariesAnswers $heldLibraries = null,
     ): SettingsStatusController {
         $logger = self::createStub(LoggerInterface::class);
         $resultHandler = new ResultHandler($logger);
@@ -425,9 +395,7 @@ final class SettingsStatusControllerHealthTest extends TestCase
             ),
             new TaskRegistry(),
             $waitingRestore ?? self::createStub(WaitingRestore::class),
-            $heldLibraries ?? self::createStub(HeldLibrariesAnswers::class),
             self::createStub(\App\Web\Setup\SetupWebhookPortMove::class),
-            $logger,
             $this->noSchedules(),
         );
     }

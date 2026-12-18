@@ -387,6 +387,7 @@ services:
                 - App\Core\Database\Migration\Steps\V343FinishedOutputValues
                 - App\Core\Database\Migration\Steps\V348GeneratedNamesAndOptionVersions
                 - App\Core\Database\Migration\Steps\V349TemplateCopiesFollowTheirTemplate
+                - App\Core\Database\Migration\Steps\V352TrackAndStarterCopiesFollowTheirTemplate
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
@@ -923,6 +924,7 @@ services:
                 # Write-temp-then-rename, for the app's own small documents. The rename is
                 # within one directory by construction, which is what makes the write atomic.
                 - App\Config\Writing\ConfigJsonStore
+                - App\Config\Writing\LibrariesAndConnectionsCopy
                 - App\Core\Lifecycle\PowerIntentFile
                 - App\Core\Background\RunnerLaunchRecord
                 - App\Core\Diagnostics\AppProcessTableCache
@@ -1056,6 +1058,7 @@ services:
                 - App\Config\Loading\ConfigDocumentLoader
                 - App\Config\Loading\DirectoryValidator
                 - App\Config\Writing\ConfigJsonStore
+                - App\Config\Writing\LibrariesAndConnectionsCopy
                 - App\Core\Background\BackgroundLauncher
                 - App\Core\Background\RunnerLaunchRecord
                 - App\Core\Background\RunnerStartupWait
@@ -1094,6 +1097,7 @@ services:
                 - App\Library\Libraries\Location\MediaLocationMoveJournal
                 - App\Library\Scanner\RefusedShareScans
                 - App\Library\Scanner\ScanWalkRecord
+                - App\Library\Services\LibrariesAndConnectionsStart
                 - App\MediaServer\Notify\RemovalLedgers
                 - App\MediaServer\NfoReads\NfoReadLedgers
                 - App\MediaTable\OnlinePresets\OnlinePresetListStore
@@ -1159,7 +1163,7 @@ services:
                 - App\Backup\LandingBackup
                 # The run folders where a backup is made, beside the database in the data root.
                 - App\Backup\BackupWorkingFolder
-                - App\Backup\PendingConfigRestore
+                - App\Backup\RestoredSettings
                 - App\Backup\RestoreReportService
                 - App\Backup\SupportExport\SupportExportService
                 - App\Backup\SupportExport\SupportLogExportService

@@ -13,7 +13,6 @@ declare(strict_types=1);
  */
 
 use App\Core\Database\MainDatabase;
-use App\Library\Services\LibraryConfigSyncService;
 use App\Tasks\Execution\QueuedJobGate;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
@@ -33,9 +32,8 @@ $queue = $container->get(TaskQueueRepository::class);
 $lifecycle = $container->get(TaskJobLifecycleRepository::class);
 $gate = $container->get(QueuedJobGate::class);
 $main = $container->get(MainDatabase::class);
-$sync = $container->get(LibraryConfigSyncService::class);
 if (!$registry instanceof TaskRegistry || !$queue instanceof TaskQueueRepository || !$lifecycle instanceof TaskJobLifecycleRepository
-    || !$gate instanceof QueuedJobGate || !$main instanceof MainDatabase || !$sync instanceof LibraryConfigSyncService) {
+    || !$gate instanceof QueuedJobGate || !$main instanceof MainDatabase) {
     fwrite(STDERR, "A service did not resolve\n");
     exit(2);
 }
@@ -57,9 +55,9 @@ foreach ([FixSubtitleFiles::class, CleanSubtitleFiles::class, RemoveAssTagsFromS
 $worker = new ConcurrencyStressWorker((string) getenv('TABULARR_DATA_DIR'), $main->getDb(), $queue, $lifecycle, $gate, $taskKeys, $snapshots);
 
 if (($arguments[0] ?? '') === 'seed') {
-    $seeded = $sync->syncFromConfigIfNeeded()->isFailure() ? null : $worker->seed((int) ($arguments[1] ?? 0), (int) ($arguments[2] ?? 0));
-    if ($seeded === null || $seeded->isFailure()) {
-        fwrite(STDERR, 'The seed failed: ' . ($seeded?->getMessage() ?? 'the libraries did not sync') . PHP_EOL);
+    $seeded = $worker->seed((int) ($arguments[1] ?? 0), (int) ($arguments[2] ?? 0));
+    if ($seeded->isFailure()) {
+        fwrite(STDERR, 'The seed failed: ' . $seeded->getMessage() . PHP_EOL);
         exit(1);
     }
     exit($seeded->getValue());

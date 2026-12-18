@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Backup;
+
+use App\Backup\ConfigRestoreSection;
+use App\Backup\RestoredSettings;
+use App\Config\AppSettingsRepository;
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Config\Loading\ConfigNormalizer;
+use App\Connections\Registry\Connection;
+use App\Core\Cache\VersionedCache;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteFileSwap;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SystemMonotonicClock;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Backup\RecordingConnectionServingSave;
+use Tests\Support\MigrationStates;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * The settings of a restored backup wait in the restored database and are applied once, when it is
+ * the live one, with each connection's permissions as they were before the restore.
+ */
+final class RestoredSettingsTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private string $tempDir = '';
+    private ?MainDatabase $mainDatabase = null;
+
+    /** @var list<string> */
+    private array $events = [];
+
+    protected function setUp(): void
+    {
+        $this->tempDir = $this->createTemporaryDirectory('restored-settings');
+        $this->migrate();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->mainDatabase?->getDb()->close();
+    }
+
+    public function testAStartWithNothingWaitingAppliesNothing(): void
+    {
+        $section = $this->createMock(ConfigRestoreSection::class);
+        $section->expects(self::never())->method('apply');
+
+        $applied = $this->restored($section)->applyIfWaiting();
+
+        self::assertTrue($applied->isSuccess(), $applied->getMessage());
+        self::assertSame([], $applied->getValue());
+        self::assertSame([], $this->events);
+    }
+
+    /** The settings are applied once, with the connections as they were before the restore, inside the first-fill bracket. */
+    public function testWaitingSettingsAreAppliedOnceWithTheConnectionsOfBefore(): void
+    {
+        $this->leaveWaiting('{"schema_version":4,"libraries":[]}', ['sonarr' => ['name' => 'Sonarr', 'type' => 'sonarr', 'address' => 'fixture.invalid', 'port' => 8989, 'api_key' => 'key', 'allowed_changes' => ['rename']]]);
+        $section = $this->createMock(ConfigRestoreSection::class);
+        $section->expects(self::once())->method('apply')->willReturnCallback(
+            /**
+             * @param array<string, Connection> $before
+             * @param list<string> $notes
+             */
+            function (string $snapshot, array $before, array &$notes): Result {
+                self::assertSame('{"schema_version":4,"libraries":[]}', $snapshot);
+                self::assertSame(['sonarr'], array_keys($before));
+                $sonarr = $before['sonarr'] ?? null;
+                self::assertInstanceOf(\App\Connections\Registry\Connection::class, $sonarr);
+                self::assertSame('Sonarr', $sonarr->name);
+                $this->events[] = 'apply';
+
+                return Result::successWithArray(['libraries' => 2, 'connections' => 1, 'global' => 0, 'keys' => 0], 'applied', LogLevel::Debug);
+            },
+        );
+        $serving = new RecordingConnectionServingSave($this->events);
+
+        $first = $this->restored($section, $serving)->applyIfWaiting();
+        $second = $this->restored($section, $serving)->applyIfWaiting();
+
+        self::assertTrue($first->isSuccess(), $first->getMessage());
+        self::assertSame(['libraries' => 2, 'connections' => 1, 'global' => 0, 'keys' => 0], $first->getValue()['summary'] ?? null);
+        self::assertTrue($second->isSuccess(), $second->getMessage());
+        self::assertSame([], $second->getValue(), 'They are applied once.');
+        self::assertSame(['apply', 'after'], $this->events);
+        self::assertEquals([RecordingConnectionServingSave::snapshot()], $serving->handedAfter, 'The connections are compared with what they served before the restore.');
+    }
+
+    /** What the settings left out is in the report that waits beside the database, once. */
+    public function testWhatTheSettingsLeftOutIsInTheReport(): void
+    {
+        $report = SqliteFileSwap::applicableReportPath($this->mainDatabase()->getDatabasePath());
+        file_put_contents($report, '{"backup_name":"b","notes":["before"]}');
+        foreach ([1, 2] as $restore) {
+            $this->leaveWaiting('{}', []);
+            $section = self::createStub(ConfigRestoreSection::class);
+            $section->method('apply')->willReturnCallback(
+                /** @param list<string> $notes */
+                static function (string $snapshot, array $before, array &$notes): Result {
+                    $notes[] = 'Not checked again: Plex.';
+
+                    return Result::successWithArray(['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0], 'applied', LogLevel::Debug);
+                },
+            );
+            self::assertNotSame([], $this->restored($section)->applyIfWaiting()->getValue(), 'restore ' . $restore);
+        }
+
+        self::assertSame('{"backup_name":"b","notes":["before","Not checked again: Plex."]}', file_get_contents($report));
+    }
+
+    /** A process that holds the claim applies them, so another start beside it applies nothing. */
+    public function testAStartBesideTheOneApplyingThemAppliesNothing(): void
+    {
+        $this->leaveWaiting('{}', []);
+        self::assertTrue($this->settings()->claimUntil('restore.waiting_settings_claim', 600)->getValue());
+        $section = $this->createMock(ConfigRestoreSection::class);
+        $section->expects(self::never())->method('apply');
+
+        self::assertSame([], $this->restored($section)->applyIfWaiting()->getValue());
+        $waiting = $this->settings()->getByKey(RestoredSettings::KEY);
+        self::assertTrue($waiting->isSuccess(), $waiting->getMessage());
+        self::assertNotSame('', \App\Core\Utils\Cast::toString($waiting->getValue()['value'] ?? ''), 'They still wait.');
+    }
+
+    /** A later restore's settings replace those an earlier one left. */
+    public function testALaterRestoreReplacesTheSettingsAnEarlierOneLeft(): void
+    {
+        $this->leaveWaiting('{"from":"the earlier restore"}', []);
+        $this->leaveWaiting('{"from":"the later restore"}', []);
+        $section = $this->createMock(ConfigRestoreSection::class);
+        $section->expects(self::once())->method('apply')->willReturnCallback(
+            static function (string $snapshot): Result {
+                self::assertSame('{"from":"the later restore"}', $snapshot);
+
+                return Result::successWithArray(['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0], 'applied', LogLevel::Debug);
+            },
+        );
+
+        self::assertNotSame([], $this->restored($section)->applyIfWaiting()->getValue());
+    }
+
+    /** @param array<string, array<string, mixed>> $connectionsBefore */
+    private function leaveWaiting(string $snapshot, array $connectionsBefore): void
+    {
+        $db = new SqliteConnection($this->mainDatabase()->getDatabasePath());
+        try {
+            self::assertTrue(RestoredSettings::leaveWaiting($db, $snapshot, $connectionsBefore, RecordingConnectionServingSave::snapshot()));
+        } finally {
+            $db->close();
+        }
+    }
+
+    private function restored(ConfigRestoreSection $section, ?RecordingConnectionServingSave $serving = null): RestoredSettings
+    {
+        return new RestoredSettings(
+            $this->settings(),
+            $section,
+            $serving ?? new RecordingConnectionServingSave($this->events),
+            new ConfigNormalizer(),
+            $this->mainDatabase(),
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+        );
+    }
+
+    private function settings(): AppSettingsRepository
+    {
+        $cache = self::createStub(VersionedCache::class);
+        $cache->method('bump')->willReturn(Result::successWithInt(1, 'bumped', LogLevel::Debug));
+
+        return new AppSettingsRepository($this->mainDatabase(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), $cache, self::createStub(ResultHandler::class));
+    }
+
+    private function mainDatabase(): MainDatabase
+    {
+        if ($this->mainDatabase === null) {
+            $config = self::createStub(Config::class);
+            $config->method('runOptions')->willReturn(self::createStub(RunOptions::class));
+            $config->method('getDbDir')->willReturn($this->tempDir);
+            $this->mainDatabase = new MainDatabase(new SystemMonotonicClock(), $config, self::createStub(LoggerInterface::class));
+        }
+
+        return $this->mainDatabase;
+    }
+
+    private function migrate(): void
+    {
+        $runtime = self::createStub(RuntimeDatabase::class);
+        $runtime->method('ensureAttached')->willReturn(Result::success('attached.', LogLevel::Debug));
+        $cache = self::createStub(CacheSchema::class);
+        $cache->method('ensure')->willReturn(Result::success('ensured.', LogLevel::Debug));
+
+        new SchemaMigrator(new SystemMonotonicClock(), $this->mainDatabase(), self::createStub(LoggerInterface::class), $runtime, $cache, MigrationStates::temporary(), MigrationStates::temporaryLock())->migrate();
+    }
+}

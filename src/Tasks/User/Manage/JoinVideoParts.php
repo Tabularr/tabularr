@@ -559,7 +559,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         if ($text->isFailure()) {
             return Result::parsingFailure('Could not join the subtitles')->withCause($text);
         }
-        $temp = $this->outputTemps->forSource($firstPart, $extension)->log($this->resultHandler, __METHOD__);
+        $temp = $this->outputTemps->forSource($firstPart, $extension, outputBytes: strlen($text->getValue()))->log($this->resultHandler, __METHOD__);
         if ($temp->isFailure()) {
             return Result::fileSystemFailure('Could not write the joined subtitle')->withCause($temp);
         }

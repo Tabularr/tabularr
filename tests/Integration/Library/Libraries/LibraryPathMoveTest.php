@@ -8,8 +8,6 @@ use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundSupervisor;
-use App\Core\Cache\CacheNamespace;
-use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\MigrationLock;
 use App\Core\Database\Migration\MigrationState;
@@ -25,8 +23,9 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
-use App\Library\Cleanup\HeldConfigRemoval;
 use App\Library\Libraries\LibraryRepository;
+use App\Library\Services\LibrariesAndConnectionsStart;
+use App\Library\Services\LibrariesKeptAside;
 use App\Library\Services\LibraryConfigSyncService;
 use App\MediaServer\MediaServerIdentityRefresh;
 use App\Web\Services\ConnectionFirstFill;
@@ -198,31 +197,25 @@ final class LibraryPathMoveTest extends TestCase
     }
 
     /**
-     * A config.json edited by hand that moves the path holding most of the files is applied at the
-     * next start, because the bulk deletion guard counts only what the config stops covering, and
-     * the moved path is still covered.
+     * An update from a version that kept the libraries in config.json, whose config.json moves the
+     * path holding most of the files, imports the move, because the bulk deletion guard counts only
+     * what the import stops covering, and the moved path is still covered.
      */
-    public function testAMoveMadeInConfigJsonIsNotHeldByTheBulkDeletionGuard(): void
+    public function testAMoveInTheConfigJsonOfAnUpdateIsNotKeptAsideByTheBulkDeletionGuard(): void
     {
         $before = $this->state();
         $this->writeConfig($this->entries(moved: true, targetFirst: false));
 
-        // A start reads config.json anew, and the cache of this container's registry stands in for
-        // the process a start replaces.
-        $cache = $this->container()->get(VersionedCache::class);
-        self::assertInstanceOf(VersionedCache::class, $cache);
-        self::assertTrue($cache->bump(CacheNamespace::CONFIG_LIBRARIES)->isSuccess());
-        // Unforced, as a start runs it, because only that pass is guarded.
-        $synced = $this->sync()->syncFromConfigIfNeeded();
+        $moved = $this->start()->moveOutOfConfigJson();
 
-        self::assertTrue($synced->isSuccess() && !$synced->isNoOp(), $synced->getMessage());
+        self::assertTrue($moved->isSuccess() && !$moved->isNoOp(), $moved->getMessage());
         self::assertSame($this->libraryId('films'), $this->state()['paths'][$this->moved]['library_id']);
         self::assertSame(
             $before['files'][$this->moved . '/Arrival (2016)/Arrival (2016).mkv']['media_item_id'],
             $this->state()['files'][$this->moved . '/Arrival (2016)/Arrival (2016).mkv']['media_item_id'],
         );
         self::assertSame(0, $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NOT NULL'));
-        self::assertNull($this->db()->querySingle("SELECT setting_value FROM app_settings WHERE setting_key = '" . HeldConfigRemoval::KEY_AFFECTED . "' AND deleted_at IS NULL"), 'No removal is held.');
+        self::assertNull($this->db()->querySingle("SELECT setting_value FROM app_settings WHERE setting_key = '" . LibrariesKeptAside::KEY_AFFECTED . "' AND deleted_at IS NULL"), 'The libraries were not kept aside.');
     }
 
     /**
@@ -494,9 +487,9 @@ final class LibraryPathMoveTest extends TestCase
         ]);
         $this->container = $builder->build();
 
-        // A start applies config.json, connections and libraries both, as a start does.
+        // The start after an update moves config.json's connections and libraries into the database.
         $this->writeConfig($this->entries(moved: false));
-        $synced = $this->sync()->syncFromConfigIfNeeded(true);
+        $synced = $this->start()->moveOutOfConfigJson();
         self::assertTrue($synced->isSuccess(), $synced->getMessage());
         $this->db()->exec("UPDATE library_paths SET first_scan_started_at = '" . self::FIRST_SCAN . "'");
         foreach ([$this->moved . '/Arrival (2016)/Arrival (2016).mkv', $this->moved . '/Dune (2021)/Dune (2021).mkv', $this->moved . '/Heat (1995)/Heat (1995).mkv',
@@ -564,6 +557,14 @@ final class LibraryPathMoveTest extends TestCase
         self::assertInstanceOf(LibraryConfigSyncService::class, $sync);
 
         return $sync;
+    }
+
+    private function start(): LibrariesAndConnectionsStart
+    {
+        $start = $this->container()->get(LibrariesAndConnectionsStart::class);
+        self::assertInstanceOf(LibrariesAndConnectionsStart::class, $start);
+
+        return $start;
     }
 
     private function container(): Container

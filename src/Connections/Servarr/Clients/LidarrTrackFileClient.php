@@ -17,7 +17,7 @@ use App\Connections\Servarr\Models\ServarrContext;
  * That join is exact string equality on the normalized path, so it is only as good as the
  * vocabulary both sides speak. Lidarr reports paths from its own machine, and this app
  * indexes the paths it can see. Where those differ, over a mapped drive, a share, or a
- * container bind mount, the connection's `path_mappings` rules in config.json translate
+ * container bind mount, the connection's `path_mappings` rules translate
  * between them ({@see \App\Config\Model\PathMapper}), and every route they name is
  * tried ({@see \App\MediaManager\Repositories\MediaManagerSatelliteRepository::findTitleIdAmongFilePaths()}).
  * Without that translation a mismatch makes every album fail to match rather than

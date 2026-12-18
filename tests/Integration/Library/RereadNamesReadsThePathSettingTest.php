@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Tests\Integration\Library;
 
 use App\Config\Config;
-use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MountMap;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
@@ -36,13 +36,14 @@ use App\Library\Services\UnparsedNameRereader;
 use App\Library\ValueObjects\LibraryScanOptions;
 use PHPUnit\Framework\TestCase;
 use SQLite3;
+use Tests\Support\Library\StoresLibrariesAndConnections;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Re-read Names asks the library path which notations it reads, and takes the season from the
  * folder above the file.
  *
- * Both collaborators are real here, over a real config.json: the registry that answers
+ * Both collaborators are real here, over a real store of the libraries: the registry that answers
  * `episode_notations` for a path, and the resolver that reads the season folder. The unit test
  * beside this one stubs both, so it proves the service's own logic and cannot prove that the
  * setting reaches it.
@@ -58,6 +59,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class RereadNamesReadsThePathSettingTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use StoresLibrariesAndConnections;
 
     private const string PATTERN = '/S(?P<season>\d{1,4})E(?P<start>\d{1,4})-E(?P<end>\d{1,4})/i';
 
@@ -97,12 +99,12 @@ final class RereadNamesReadsThePathSettingTest extends TestCase
         $this->seedTitle(1, $this->extendedPath . '/56 Days', 100, 200);
         $this->seedTitle(2, $this->strictPath . '/56 Days', 300, 400);
 
-        $this->writeConfig();
     }
 
     protected function tearDown(): void
     {
         $this->db->close();
+        $this->storedDb?->close();
         $this->removeTemporaryDirectories();
     }
 
@@ -174,22 +176,23 @@ final class RereadNamesReadsThePathSettingTest extends TestCase
         }
     }
 
-    /** A real config.json, because the registry reads the document rather than an array. */
-    private function writeConfig(): void
+    /** The two libraries as the store holds them, because the registry reads the store rather than an array. */
+    private function theTwoLibraries(): StoredLibrariesAndConnections
     {
-        file_put_contents($this->root . '/config.json', json_encode([
-            'global_config' => [],
-            'connections'   => [],
-            'libraries'     => [
-                ['id' => 'extended', 'name' => 'Extended', 'paths' => [
-                    ['path' => $this->extendedPath, 'media_type' => 'series', 'episode_notations' => 'extended'],
-                ]],
-                // No episode_notations key at all, which is how every upgraded install reads.
-                ['id' => 'strict', 'name' => 'Strict', 'paths' => [
-                    ['path' => $this->strictPath, 'media_type' => 'series'],
-                ]],
-            ],
-        ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
+        $folder = $this->root . '/store';
+        if (!is_dir($folder)) {
+            mkdir($folder);
+        }
+
+        return $this->storeLibrariesAndConnections($folder, [], [
+            ['id' => 'extended', 'name' => 'Extended', 'paths' => [
+                ['path' => $this->extendedPath, 'media_type' => 'series', 'episode_notations' => 'extended'],
+            ]],
+            // No episode_notations key at all, which is how every upgraded install reads.
+            ['id' => 'strict', 'name' => 'Strict', 'paths' => [
+                ['path' => $this->strictPath, 'media_type' => 'series'],
+            ]],
+        ]);
     }
 
     private function rereader(): UnparsedNameRereader
@@ -202,7 +205,6 @@ final class RereadNamesReadsThePathSettingTest extends TestCase
         $identity = new MediaIdentityRepository($libraryDb, $logger, $runnerFactory);
 
         $config = self::createStub(Config::class);
-        $config->method('getConfigJsonPath')->willReturn($this->root . '/config.json');
         $config->method('getMountMap')->willReturn(new MountMap([]));
 
         $cache = self::createStub(VersionedCache::class);
@@ -210,15 +212,15 @@ final class RereadNamesReadsThePathSettingTest extends TestCase
             static fn(string $namespace, string $key, callable $loader): mixed => $loader(),
         );
 
-        $loader = new ConfigDocumentLoader();
+        $stored = $this->theTwoLibraries();
         $normalizer = new ConfigNormalizer();
         $mountMapResolver = new MountMapResolver($config, $logger);
         $libraryRegistry = new LibraryRegistry(
             $config,
-            $loader,
+            $stored,
             $normalizer,
             $cache,
-            new ConnectionRegistry($config, $loader, $normalizer, $cache, $logger),
+            new ConnectionRegistry($stored, $normalizer, $cache, $logger),
             $logger,
             $mountMapResolver,
         );

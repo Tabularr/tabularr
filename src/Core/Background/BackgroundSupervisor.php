@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Background;
 
 use App\Config\SettingsRegistry;
+use App\Core\Database\Migration\OtherRootsCopy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -45,6 +46,9 @@ use App\Core\Utils\ResultHandler;
  */
 class BackgroundSupervisor
 {
+    /** What a data root that opens another data root's shared database copy answers instead of launching a runner. */
+    public const string OTHER_ROOTS_COPY_SUMMARY = 'This data root opens another data root\'s shared database copy, so the background runner on the copy is that data root\'s.';
+
     /**
      * How a silent outcome is described to a caller that reports one anyway, which today is
      * the startup banner.
@@ -123,6 +127,7 @@ class BackgroundSupervisor
         private readonly ?\Closure              $currentServer = null,
         private readonly RunnerLaunchRecord     $launchRecord = new RunnerLaunchRecord(),
         private readonly ?\Closure              $processIsAliveBySpawning = null,
+        private readonly ?OtherRootsCopy        $otherRootsCopy = null,
     ) {}
 
     /**
@@ -182,6 +187,13 @@ class BackgroundSupervisor
             return Result::noOp()->withCategory(LogCategory::forClass(self::class));
         }
         $this->lastCheckAt = $now;
+
+        // A data root that opens another data root's shared database copy launches no runner, so
+        // the copy's own data root is the one whose runner writes its heartbeat and runs its
+        // schedules. After the throttle, so the steady state pays nothing for the two file checks.
+        if ($this->otherRootsCopy?->applies() === true) {
+            return Result::noOp(self::OTHER_ROOTS_COPY_SUMMARY, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
 
         $leaseResult = $this->leaseRepository->read(LeaseRole::Background)->log($this->resultHandler, __METHOD__);
         if ($leaseResult->isFailure()) {

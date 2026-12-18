@@ -235,6 +235,27 @@ final class WriteReplayGainTagsTest extends TestCase
         self::assertSame([], $this->measured);
     }
 
+    /**
+     * TAK 1.0 writes codec type 0, which FFmpeg refuses as not yet implemented, so such a TAK file is
+     * skipped with that reason before the meter is asked, while a file TAK 2 wrote, codec type 2, is
+     * measured. The headers are those of the TAK 1.0 and 2.2 samples of samples.ffmpeg.org.
+     */
+    public function testATakFileOfTheFirstTakIsSkippedAndOneOfTakTwoIsMeasured(): void
+    {
+        $streamInfo = static fn(string $firstByte): string => 'tBaK' . "\x01\x0D\x00\x00" . $firstByte . "\x14\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+        file_put_contents($this->album . '/04.tak', $streamInfo("\x80") . "\x02\x7D\x02\x00" . str_repeat("\0", 700));
+        file_put_contents($this->album . '/05.tak', $streamInfo("\x82") . "\x07\x0B\x00\x00" . str_repeat("\0", 700));
+
+        $old = $this->runTask('04.tak');
+
+        self::assertTrue($old->isSkipped());
+        self::assertSame('FFmpeg cannot decode TAK audio that TAK 1 wrote', $old->report?->summary);
+        self::assertSame([], $this->measured);
+        self::assertFalse(\App\MediaProcessing\Audio\TakStreamInfo::ffmpegCannotDecode($this->album . '/05.tak'));
+        self::assertSame(2, \App\MediaProcessing\Audio\TakStreamInfo::codecType($this->album . '/05.tak'));
+        self::assertNull(\App\MediaProcessing\Audio\TakStreamInfo::codecType($this->album . '/03.missing.tak'));
+    }
+
     /** Every task that decodes a file's audio with FFmpeg skips an OptimFROG file for the same reason. */
     public function testEveryTaskThatDecodesAudioSkipsAnOptimFrogFile(): void
     {

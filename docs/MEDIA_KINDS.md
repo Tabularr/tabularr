@@ -37,7 +37,7 @@ one is chosen, so no folder becomes Other by mistake.
 
 | Method | What it spells or decides | Movie | Series | Music |
 |---|---|---|---|---|
-| `value`, `fromPathType()` | `library_paths.media_type` and config.json `media_type` | `movie` | `series` | `music` |
+| `value`, `fromPathType()` | `library_paths.media_type`, and `media_type` in the copy of the libraries and the connections | `movie` | `series` | `music` |
 | `titleKind()`, `fromTitleKind()` | `media_titles.kind`, `mediaserver_titles.library_type`, and the global search's title type | `movie` | `series` | `album` |
 | `entrySearchType()`, `fromEntrySearchType()` | The global search's type for one entry | none | `episode` | `track` |
 | `grain()` | The levels a file's identity is measured at, a `MediaKindGrain` | `Title` | `VolumeAndEntry` | `VolumeAndEntry` |

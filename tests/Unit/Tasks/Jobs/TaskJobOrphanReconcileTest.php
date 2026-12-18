@@ -193,6 +193,7 @@ final class TaskJobOrphanReconcileTest extends TestCase
             new TaskRunEventRecorder(
                 new EventRecorder($this->eventBuffer, $config, new AddressRedactor()),
                 self::createStub(TaskEndNotifier::class),
+                self::createStub(\App\Library\Paths\TitlePathResolver::class),
             ),
             $events,
             new ResultHandler($logger),

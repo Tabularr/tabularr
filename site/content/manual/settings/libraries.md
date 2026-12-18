@@ -138,7 +138,7 @@ In the dialog for several paths, *What Changes* appears once a metadata field yo
 
 A title that neither provider has in the language keeps the name your other sources give it, and so does an episode they only number, such as `Folge 3`.
 
-A settings file you import brings its paths' choices with it, and so does a change you make in `config.json` yourself, once Tabularr has restarted. The next scan updates the titles, and the daily {task:2522e26c} run asks the providers again.
+A settings file you import brings its paths' choices with it. The next scan updates the titles, and the daily {task:2522e26c} run asks the providers again.
 
 ### NFO files
 
@@ -205,9 +205,9 @@ A folder outside every library that a task ran on shows here, with its file coun
 
 ## Pitfalls
 
-### Every change is refused after a restore
+### A library added to config.json by hand does not appear
 
-While [libraries are on hold](backups.md#libraries-on-hold) after a restore, this page shows the backup's libraries and refuses every change, with a link to where you choose which libraries stay.
+Tabularr keeps your libraries in its database, and this page is where you add, change, and remove them. After every change, Tabularr writes a copy of them to `libraries-and-connections.json` in its data folder, which only a new database reads. A library you add to that file or to `config.json` by hand changes nothing, so add it here. [Where the libraries and connections are kept](backups.md#where-the-libraries-and-connections-are-kept) says more.
 
 ### A path in Tabularr's own folders is refused
 

@@ -7,22 +7,18 @@ namespace App\Library\Services;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Config\Loading\ConfigNormalizer;
-use App\Config\Migration\LibraryProjection;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
-use App\Config\SettingsRegistry;
-use App\Config\Writing\ConfigJsonStore;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionRole;
-use App\Connections\Registry\MissingConnections;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
-use App\Core\Database\Migration\SharedCopyHold;
 use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Files\AppFileBoundary;
@@ -35,29 +31,17 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
-use App\Core\Models\MessageAudience;
-use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
-use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
-use App\Core\Utils\ListWords;
+use App\Core\Utils\Json;
 use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Core\Utils\SettingsPath;
-use App\Library\Cleanup\BulkDeletionAssessment;
-use App\Library\Cleanup\BulkDeletionGuard;
-use App\Library\Cleanup\HeldAnswer;
-use App\Library\Cleanup\HeldConfigRemoval;
-use App\Library\Cleanup\HeldLibraries;
-use App\Library\Cleanup\HeldRemoval;
 use App\Library\Cleanup\LibraryPathDeletionCleaner;
 use App\Library\Exclusions\AppFolderPlaces;
 use App\Library\Files\DeleteReason;
-use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Libraries\LibraryRepository;
-use App\Library\Libraries\Location\MediaLocationMoveJournal;
 use App\Library\Merge\ScanOwedMergeRepository;
 use App\Library\MetadataChoices\LibraryPathChoices;
 use App\MediaServer\MediaServerIdentityRefresh;
@@ -65,34 +49,25 @@ use App\Realtime\Mercure\Events\ConnectionsChangedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 
-class LibraryConfigSyncService implements LibraryProjection
+/**
+ * Saves the libraries and the connections, whose one store is the database.
+ *
+ * Every save writes the tables in one transaction, then has every worker read them again, and
+ * then writes the copy of them, {@see LibrariesAndConnectionsCopy}, which a new database imports
+ * and the Windows installer reads. Nothing reads config.json for them, so a save never waits for
+ * a file or puts the tables back after one.
+ */
+class LibraryConfigSyncService
 {
-    private const string KEY_LAST_SYNCED_AT = 'config_sync.last_synced_at';
-    private const string KEY_LAST_SYNC_DIRECTION = 'config_sync.last_sync_direction';
-    private const string KEY_FILE_MTIME = 'config_sync.config_json_mtime';
-    private const string KEY_FILE_HASH = 'config_sync.config_json_hash';
-    private const string KEY_SCHEMA_VERSION = 'config_sync.schema_version';
-
-    /** The library paths' metadata choices the last save or sync saw, as {@see choicesHash()} gives them. */
+    /** The library paths' metadata choices the last save saw, as {@see choicesHash()} gives them. */
     private const string KEY_PATH_CHOICES = 'config_sync.path_choices_hash';
 
-    /** Key holding the deadline of the worker currently running the sync. */
-    private const string KEY_SYNC_CLAIM = 'config_sync.claimed_until';
     /**
-     * When the unattended sync of a config.json that failed on the database is tried again,
-     * stored as `<unix time>:<sha1 of that config.json>`.
+     * The library paths whose files a save left to its caller to point at their libraries, as
+     * a JSON list, until {@see settleDeferredAffinity()} has done it. A start settles what a
+     * process that stopped in between left, see {@see settleOwedAffinity()}.
      */
-    private const string KEY_FAILED_HOLD = 'config_sync.failed_hold';
-
-    /** How many of the folders Keep left read only its answer names. */
-    private const int KEPT_FOLDERS_NAMED = 5;
-
-    /**
-     * The refusal of a save of the connections or the libraries on a data root that names another
-     * root's shared database copy, as {@see SharedCopyHold::refusesSaves()} decides it.
-     */
-    public const string SHARED_COPY_SAVE_REFUSAL = 'Nothing was saved, because this data root uses the shared database copy of another data root. '
-        . 'To change the connections or the libraries, use a private data root that holds its own copy of the database.';
+    public const string KEY_AFFINITY_OWED = 'libraries.affinity_owed_paths';
 
     public function __construct(
         private readonly Config                     $config,
@@ -103,7 +78,6 @@ class LibraryConfigSyncService implements LibraryProjection
         private readonly ResultHandler              $resultHandler,
         private readonly LoggerInterface            $logger,
         private readonly ConfigNormalizer           $configNormalizer,
-        private readonly ConfigJsonStore            $configJsonStore,
         private readonly ConnectionRegistry         $connectionRegistry,
         private readonly LibraryRegistry            $libraryRegistry,
         private readonly VersionedCache             $versionedCache,
@@ -111,401 +85,21 @@ class LibraryConfigSyncService implements LibraryProjection
         private readonly BackgroundSupervisor       $backgroundSupervisor,
         private readonly MediaServerIdentityRefresh $mediaServerIdentityRefresher,
         private readonly EventRecorder              $eventRecorder,
-        private readonly MediaFileScopeRepository   $mediaFileScopeRepository,
-        private readonly BulkDeletionGuard          $bulkDeletionGuard,
         private readonly DirectoryWriteProbe        $directoryWriteProbe,
         private readonly UnreachableRootGuard       $unreachableRootGuard,
-        private readonly MediaLocationMoveJournal   $mediaLocationMoveJournal,
         private readonly WritePolicy                $writePolicy,
-        private readonly MissingConnections         $missingConnections,
-        private readonly HeldLibraries              $heldLibraries,
-        private readonly ScanOwedMergeRepository $scanOwedMerges,
+        private readonly ScanOwedMergeRepository    $scanOwedMerges,
         private readonly AppFolderPlaces            $appFolderPlaces,
         private readonly MercurePublisher           $publisher,
-        private readonly SharedCopyHold             $sharedCopyHold,
+        private readonly LibrariesAndConnectionsCopy $copy,
     ) {}
 
     /**
-     * Sync config.json into the database when its signature says it changed.
+     * Saves the connections.
      *
-     * The work is claimed rather than merely guarded. The mtime and hash guard below is a
-     * read followed by an act, and every FrankenPHP worker in the pool runs it at the same
-     * instant, because the boot pass in
-     * {@see \App\Web\WebKernel::warmRuntimeBootstrap()} makes them near-simultaneous. So
-     * after any config.json change every worker reads "not synced", passes the guard
-     * together, and they all run the sync at once. That is not a duplicated no-op, because
-     * it includes
-     * {@see \App\Library\Libraries\LibraryRepository::recomputeMediaFileLibraryAffinity()},
-     * a whole-table UPDATE measured at 5.8 s on the reference library, so N workers pile N of
-     * them onto one SQLite writer at the worst moment.
-     *
-     * {@see AppSettingsRepository::claimUntil()} settles it in the one place they share.
-     * One worker wins and does the work, and the rest return a no-op and read the result
-     * the winner committed.
-     *
-     * A forced sync skips the claim. `$force` means a person saved settings and is waiting
-     * for the outcome, and answering that someone else is doing it reports success for a
-     * write that never happened.
-     *
-     * A sync that failed on the database holds the unattended syncs of the same config.json
-     * for {@see SettingsRegistry::CONFIG_SYNC_FAILED_RETRY_SECONDS}. A damaged tabularr.db
-     * fails the sync the same way each time, and the built-in server boots on every request,
-     * so without the hold each request spent about two seconds on a library affinity update
-     * that failed again, and the page that says to restore a backup answered that late. A
-     * changed config.json and a forced sync are never held.
-     *
-     * Code held on the shared database copy, as {@see SharedCopyHold} says, never syncs, forced or
-     * not, because its data root's config.json is not the one the copy's libraries and connections
-     * come from. Another data root that names the copy's folder in `db_dir` would otherwise write
-     * its own connections over the main checkout's.
-     *
-     * @return Result<mixed>
-     */
-    public function syncFromConfigIfNeeded(bool $force = false, string $direction = 'file_to_db'): Result
-    {
-        if ($this->sharedCopyHold->holdsThisCode()) {
-            return Result::noOp(sprintf(
-                'This config.json is not synced into the shared database copy %s, because this worktree\'s code is held on that copy, '
-                . 'and the copy takes its libraries and connections only from the main checkout\'s data root.',
-                LogText::path($this->sharedCopyHold->databasePath()),
-            ), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-        }
-
-        // A media location move rewrites config.json before its commit, so config.json is
-        // read only once no move is in flight and none was left half done.
-        $moveResult = $this->mediaLocationMoveJournal
-            ->settleInterrupted(fn(array $original): Result => $this->settleInterruptedMove($original))
-            ->log($this->resultHandler, __METHOD__);
-        if ($moveResult->isFailure()) {
-            return $moveResult;
-        }
-        if ($moveResult->getValue()) {
-            return Result::noOp('A media location move is running, so config.json is synced after it.', LogLevel::Debug)
-                ->withCategory(LogCategory::forClass(self::class));
-        }
-
-        $signatureResult = $this->getFileSignature($this->config->getConfigJsonPath());
-        if ($signatureResult->isFailure()) {
-            return $signatureResult;
-        }
-
-        $signature = $signatureResult->getValue();
-        /** @var array{config_json_mtime: int, config_json_hash: string} $status */
-        $status = $this->getSyncStatus();
-
-        /** @var array{mtime: int, hash: string} $signature */
-        if (!$force && self::isStamped($status, $signature)) {
-            $this->retireStaleHold();
-
-            return Result::noOp('Config file and database sync metadata already match.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-        }
-
-        if (!$force) {
-            $held = $this->failedSyncHold((string) $signature['hash']);
-            if ($held !== null) {
-                return $held;
-            }
-            $claim = $this->appSettingsRepository->claimUntil(
-                self::KEY_SYNC_CLAIM,
-                SettingsRegistry::CONFIG_SYNC_CLAIM_TTL_SECONDS,
-            )->log($this->resultHandler, __METHOD__);
-            if ($claim->isFailure()) {
-                return $claim;
-            }
-            if (!$claim->getValue()) {
-                return Result::noOp('Another worker is syncing config.json.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-            }
-        }
-
-        try {
-            // Another worker may have synced this same config.json between the read above and
-            // this claim, because the claim is free again once that sync ends. Two web workers
-            // that start after a hand edit do that about 9 ms apart, and the second then ran
-            // the whole sync again: the library affinity update, every cache bump, and the
-            // connections.changed event a second time. The stamp is read again under the claim.
-            if (!$force && self::isStamped($this->getSyncStatus(), $signature)) {
-                return Result::noOp('Another worker has synced this config.json.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-            }
-            // A forced sync is a person acting, having saved settings or answered the
-            // guard's own confirmation. Either way the intent the guard exists to ask for
-            // is given, so only the unattended pass is guarded.
-            $synced = $this->runSync($signature, $direction, guarded: !$force);
-            if ($synced->isDatabaseFailure()) {
-                $this->holdFailedSync((string) $signature['hash']);
-            }
-
-            return $synced;
-        } finally {
-            // The claim is released whatever happened, so a failed sync is retried by the
-            // next caller rather than after the claim's crash-guard deadline. Only a
-            // process that dies mid-sync leaves the deadline to do that job.
-            if (!$force) {
-                $this->appSettingsRepository->releaseClaim(self::KEY_SYNC_CLAIM)
-                    ->log($this->resultHandler, __METHOD__);
-            }
-        }
-    }
-
-    /**
-     * Whether the sync status names this signature of config.json, so its contents are already in
-     * the database.
-     *
-     * @param array<string, mixed> $status
-     * @param array{mtime: int, hash: string} $signature
-     */
-    private static function isStamped(array $status, array $signature): bool
-    {
-        return Cast::toInt($status['config_json_mtime'] ?? 0) === (int) $signature['mtime']
-            && Cast::toString($status['config_json_hash'] ?? '') === (string) $signature['hash'];
-    }
-
-    /**
-     * The no-op that answers an unattended sync while the hold of a sync that failed on the
-     * database for this config.json lasts, or null when there is no such hold.
-     *
-     * @return Result<mixed>|null
-     */
-    private function failedSyncHold(string $hash): ?Result
-    {
-        $stored = Cast::toString($this->getSettingValue(self::KEY_FAILED_HOLD, ''));
-        [$until, $heldHash] = array_pad(explode(':', $stored, 2), 2, '');
-        $until = (int) $until;
-        // An end farther away than a hold lasts was written by a clock that ran ahead and was
-        // set right since, so it holds nothing, or the sync would wait until the clock got there.
-        if ($heldHash !== $hash || $until <= time() || $until > time() + SettingsRegistry::CONFIG_SYNC_FAILED_RETRY_SECONDS) {
-            return null;
-        }
-
-        return Result::noOp(sprintf(
-            'The last sync of this config.json failed on the database, so Tabularr tries it again in %d seconds.',
-            $until - time(),
-        ), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /** Holds the unattended syncs of this config.json after a sync of it failed on the database. */
-    private function holdFailedSync(string $hash): void
-    {
-        $until = time() + SettingsRegistry::CONFIG_SYNC_FAILED_RETRY_SECONDS;
-        $this->appSettingsRepository->upsertRaw(self::KEY_FAILED_HOLD, $until . ':' . $hash)
-            ->log($this->resultHandler, __METHOD__);
-    }
-
-    /**
-     * Makes config.json agree with the database after a media location move that stopped
-     * before it finished. The move stamps the signature of the config.json it wrote inside its
-     * transaction, so a stored hash that matches the file means the move committed. Any other
-     * hash means the database still names the old location, and config.json goes back to
-     * `$original`.
-     *
-     * @param array<string, mixed> $original
-     * @return Result<mixed>
-     */
-    private function settleInterruptedMove(array $original): Result
-    {
-        $configPath = $this->config->getConfigJsonPath();
-        $signatureResult = $this->getFileSignature($configPath);
-        if ($signatureResult->isFailure()) {
-            return $signatureResult;
-        }
-        $storedHash = Cast::toString($this->getSyncStatus()['config_json_hash'] ?? '');
-        if ($storedHash === Cast::toString($signatureResult->getValue()['hash'] ?? '')) {
-            return Result::noOp('The interrupted media location move had committed.', LogLevel::Debug)
-                ->withCategory(LogCategory::forClass(self::class));
-        }
-
-        $restored = $this->configJsonStore->mutate($configPath, static fn(array $document): array => $original)
-            ->log($this->resultHandler, __METHOD__);
-        if ($restored->isFailure()) {
-            return $restored;
-        }
-        $this->logger->warning(
-            'A media location move stopped before its database changes were saved, so config.json was put back as it was before the move.',
-            LogCategory::forClass(self::class),
-        );
-
-        return Result::success('config.json restored after an interrupted media location move.', LogLevel::Debug)
-            ->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * The unattended sync, so the bulk removal guard still decides a config.json that would
-     * retire paths.
-     *
-     * @return Result<mixed>
-     */
-    public function projectLibrariesFromConfig(): Result
-    {
-        return $this->syncFromConfigIfNeeded();
-    }
-
-    /**
-     * The sync itself, once this caller has established it is the one to do it.
-     *
-     * @param array{mtime: int, hash: string} $signature
-     * @param list<Library>|null $libraries the entries of config.json, or null to read them
-     * @return Result<mixed>
-     */
-    private function runSync(array $signature, string $direction, bool $guarded = false, ?array $libraries = null): Result
-    {
-        // config.json changed since the last sync, or a person asked for one, so every cache built
-        // from the file is read again, as a save in the app has it read again. A hand edit synced
-        // by bin/run.php then reaches the web workers and the runner on their next request or pass
-        // rather than at their next restart. The bump comes before the libraries are read, so a
-        // long-lived worker that cached the file before the edit syncs what the file holds now.
-        foreach ([CacheNamespace::CONFIG_GLOBAL, CacheNamespace::CONFIG_CONNECTIONS, CacheNamespace::CONFIG_LIBRARIES] as $namespace) {
-            $this->versionedCache->bump($namespace)->log($this->resultHandler, __METHOD__);
-        }
-
-        // Work folders are config.json entries too, and an entry left out here is soft-deleted.
-        $libraries ??= $this->libraryRegistry->getLibrariesAndWorkFolders();
-
-        // The connections come before the guard, because nothing of them is lost: one that is
-        // missing from config.json stops being used and keeps its data. A config.json that lost
-        // everything is refused below, and Settings must name the missing connections then too.
-        // A block that cannot be read names no connection, so it is refused rather than synced.
-        $connections = $this->fileConnections();
-        if ($connections->isFailure()) {
-            return $connections;
-        }
-        $connectionSyncResult = $this->syncConnections(array_values($connections->getValue()));
-        if ($connectionSyncResult->isFailure()) {
-            return $connectionSyncResult;
-        }
-        // The map from library path to connection joins the table just written, so it is read
-        // again only now, as after a save of the connections. Each open page that says what a
-        // piece of work needs reads it again too.
-        $this->versionedCache->bump(CacheNamespace::LIBRARY_PATHS)->log($this->resultHandler, __METHOD__);
-        $this->publisher->publishEvent(MercureTopics::tasks(), new ConnectionsChangedEvent())->log($this->resultHandler, __METHOD__);
-        $this->reportLostReferences($libraries, $connections->getValue());
-
-        // This runs before any library is written. The reconciliation reads config.json and
-        // nothing else, never the filesystem, so a config.json that does not know about
-        // this database looks the same as a config.json that means it. On a 138,000-row
-        // copy the first shape soft-deleted 136,000 rows in about 7 seconds with nothing logged
-        // above INFO, and the paths it removed did not exist on that machine. No signal in
-        // the input separates the two, which is why the size of the removal is the
-        // signal.
-        if ($guarded) {
-            $assessmentResult = $this->assessConfiguredRemoval($libraries);
-            if ($assessmentResult->isFailure()) {
-                return $this->refuseUnmeasuredRemoval($assessmentResult->getMessage());
-            }
-
-            $assessment = $assessmentResult->getValue();
-            if ($assessment !== null && $assessment->trips()) {
-                return $this->refuseBulkRemoval($assessment);
-            }
-        }
-
-        $syncResult = $this->libraryRepository->syncFromConfig($libraries);
-        if ($syncResult->isFailure()) {
-            return $syncResult;
-        }
-
-        $this->purgeRemovedPaths($syncResult);
-
-        $affinityResult = $this->libraryRepository->recomputeMediaFileLibraryAffinity()
-            ->log($this->resultHandler, __METHOD__);
-        if ($affinityResult->isFailure()) {
-            return $affinityResult;
-        }
-
-        $metaResult = $this->persistSyncMetadata($signature, $direction);
-        if ($metaResult->isFailure()) {
-            return $metaResult;
-        }
-        $this->oweMergeOfMovedChoices($libraries);
-
-        // The sync completed, so whatever the guard refused earlier is settled: either the
-        // config was fixed or the user confirmed it. Clearing here rather than in the
-        // health check keeps that check a pure reader.
-        $this->clearBlockedRemoval();
-
-        return Result::successWithArray([
-            'signature' => $signature,
-            'direction' => $direction,
-        ], 'Config synced to database.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Syncs the connections table, says which connections went missing, and counts what each of
-     * those holds. Only the keys in `$deletedKeys` owe a clear of their data.
-     *
-     * @param list<Connection> $connections
-     * @param list<string> $deletedKeys
-     * @return Result<array{synced_count: int, missing: list<string>, retyped_keys: list<string>}>
-     */
-    private function syncConnections(array $connections, array $deletedKeys = [], bool $undoesDeletion = false): Result
-    {
-        $synced = $this->connectionRepository->syncFromConfig($connections, $deletedKeys, $undoesDeletion);
-        if ($synced->isFailure()) {
-            return $synced;
-        }
-        ['missing' => $missing, 'retyped_keys' => $retypedKeys] = $synced->getValue();
-        // The sync is committed, and the next one counts what this one could not.
-        $this->missingConnections->settle($retypedKeys)->log($this->resultHandler, __METHOD__);
-        if ($missing !== [] && !$undoesDeletion) {
-            $this->logger->warning(sprintf(
-                'Missing from config.json: %s. Tabularr stopped using %s and cleared nothing. ' . SettingsPath::Connections->value . ' can clear the data or add the connection again.',
-                ListWords::joined($missing),
-                count($missing) === 1 ? 'the connection' : 'these connections',
-            ), LogCategory::forClass(self::class));
-        }
-
-        return $synced;
-    }
-
-    /**
-     * The connections config.json has now, read from the file. The registry answers with none when
-     * one entry cannot be read, and with what an earlier read found until its cache is bumped.
-     *
-     * @return Result<array<string, Connection>>
-     */
-    private function fileConnections(): Result
-    {
-        $document = $this->configJsonStore->read($this->config->getConfigJsonPath());
-
-        return $document->isFailure() ? $document : $this->configNormalizer->normalizeConnections((array) ($document->getValue()['connections'] ?? []));
-    }
-
-    /**
-     * Names the connections a library path names and config.json does not have, which serve no
-     * path until they are added again.
-     *
-     * @param list<Library> $libraries
-     * @param array<string, Connection> $connections
-     */
-    private function reportLostReferences(array $libraries, array $connections): void
-    {
-        $lost = [];
-        foreach ($libraries as $library) {
-            foreach ($library->connectionIds() as $id) {
-                if (!isset($connections[$id])) {
-                    $lost[$id] = true;
-                }
-            }
-        }
-        if ($lost !== []) {
-            $this->logger->info('Library paths name connections config.json does not have: ' . implode(', ', array_keys($lost)) . '.', LogCategory::forClass(self::class));
-        }
-    }
-
-    /** Whether config.json holds an edit no sync has applied, which a save must leave for the next sync. */
-    private function hasUnsyncedEdit(string $configPath): bool
-    {
-        $signature = $this->getFileSignature($configPath);
-        $stored = Cast::toString($this->getSyncStatus()['config_json_hash'] ?? '');
-
-        return $stored !== '' && $signature->isSuccess() && $stored !== Cast::toString($signature->getValue()['hash'] ?? '');
-    }
-
-    /**
-     * Save connections to config.json and sync them to the connections table only. It does
-     * not touch libraries or paths, and it does not recompute media file affinity.
-     *
-     * A connection that is gone from `$connections` keeps its data and is reported as missing,
-     * unless `$deletedKeys` names it: an import, a restored backup, or a config.json that lost it
-     * never asked anyone.
+     * `$connections` is the list a person sees, in its order. A connection that is gone from it
+     * keeps its row and its data, unless `$deletedKeys` names it, because a connection leaves
+     * only by Delete Connection, which tells the person what goes.
      *
      * @param array<int|string, mixed> $connections
      * @param list<string> $deletedKeys the connections someone chose to delete, with their data
@@ -513,108 +107,48 @@ class LibraryConfigSyncService implements LibraryProjection
      */
     public function saveConnections(array $connections, array $deletedKeys = []): Result
     {
-        $sharedCopy = $this->sharedCopySaveRefusal();
-        if ($sharedCopy !== null) {
-            return $sharedCopy;
-        }
-
-        $configPath = $this->config->getConfigJsonPath();
-        $documentResult = $this->configJsonStore->read($configPath)->log($this->resultHandler, __METHOD__);
-        if ($documentResult->isFailure()) {
-            return $documentResult;
-        }
-
-        $databaseBeforeResult = $this->connectionRepository->snapshotConfig()->log($this->resultHandler, __METHOD__);
-        if ($databaseBeforeResult->isFailure()) {
-            return $databaseBeforeResult;
-        }
-        $databaseBefore = $databaseBeforeResult->getValue();
-
         // Snapshot before the write, so the event can name what was added or removed
         // rather than announcing that a form was submitted.
         $before = [];
         foreach ($this->connectionRegistry->getConnections() as $existing) {
             $before[$existing->id] = $existing;
         }
-        $named = $this->storedConnectionIds();
-        if (array_intersect($deletedKeys, $named) !== []) {
+        if (array_intersect($deletedKeys, $this->namedConnectionIds()) !== []) {
             return Result::invalidArgumentFailure('This connection is still assigned to one or more library paths. Remove those assignments first.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        // Normalize the incoming payload first. That rejects bad input early and produces
-        // the typed models to serialize into the document and sync to the database.
+        // Normalizing first rejects bad input before anything is written.
         $connectionsResult = $this->configNormalizer->normalizeConnections($connections);
         if ($connectionsResult->isFailure()) {
             return $connectionsResult;
         }
         $connectionModels = $connectionsResult->getValue();
 
-        // The database half runs first, and config.json only if it succeeded. See
-        // {@see restoreDatabaseAfterFailedConfigWrite()} for why this order. syncFromConfig()
-        // is one transaction, so a failure here changes nothing anywhere and config.json is
-        // still the file the user had.
-        $unsynced = $this->hasUnsyncedEdit($configPath);
-        $connectionSyncResult = $this->syncConnections(array_values($connectionModels), $deletedKeys);
-        if ($connectionSyncResult->isFailure()) {
-            return $connectionSyncResult;
+        $saved = $this->connectionRepository->syncFromConfig(array_values($connectionModels), $deletedKeys);
+        if ($saved->isFailure()) {
+            return $saved;
         }
-        // A connection that takes an id a library path already names serves that path only once
-        // the next sync projects it.
-        $taken = [...array_keys(array_diff_key($connectionModels, $before)), ...$connectionSyncResult->getValue()['retyped_keys']];
-        $unsynced = $unsynced || array_intersect($taken, $named) !== [];
-
-        // The store owns the read, edit, validate and write cycle. Libraries are
-        // untouched.
-        $mutateResult = $this->configJsonStore->mutate(
-            $configPath,
-            function (array $document) use ($connectionModels): array {
-                $document['connections'] = $this->connectionsToConfigArray($connectionModels);
-                return $document;
-            },
-        );
-        if ($mutateResult->isFailure()) {
-            $this->restoreDatabaseAfterFailedConfigWrite(
-                'connections',
-                fn(): Result => $this->syncConnections($databaseBefore, undoesDeletion: true),
-            );
-
-            return $mutateResult;
+        $missing = $saved->getValue()['missing'];
+        if ($missing !== []) {
+            $this->logger->warning(sprintf(
+                'The connection ID of %s now names another service, so Tabularr stopped using %s and kept its data. Adding a connection of that service again with the same ID brings it back.',
+                implode(', ', $missing),
+                count($missing) === 1 ? 'it' : 'them',
+            ), LogCategory::forClass(self::class));
         }
 
-        // The on-disk connections changed, so the cross-worker registry cache is
-        // invalidated. That is safe here, because the cache is built from config.json and
-        // the mutate above wrote it.
-        $this->versionedCache->bump(CacheNamespace::CONFIG_CONNECTIONS)->log($this->resultHandler, __METHOD__);
-        // What a library path may name depends on the connections, so the libraries load again.
-        $this->versionedCache->bump(CacheNamespace::CONFIG_LIBRARIES)->log($this->resultHandler, __METHOD__);
-
-        // Only now the map from library path to connection, derived from the `connections`
-        // table by
-        // {@see \App\MediaManager\Repositories\MediaManagerSatelliteRepository::getLibraryPathConnections()},
-        // which decides which Servarr a scanned path syncs against. It caches under
-        // LIBRARY_PATHS, and this path changes the connection half of that join without
-        // touching a library path, so nothing else invalidates it.
-        //
-        // The bump follows syncFromConfig() and never precedes it. A bump only tells other
-        // workers to rebuild, and rebuilding reads the table this call is about to rewrite.
-        // Bumping first opens a window where a concurrent worker re-caches the old rows
-        // under the new version, and since nothing bumps again that staleness outlives the
-        // save, which is the failure moving this map into VersionedCache set out to end.
-        $this->versionedCache->bump(CacheNamespace::LIBRARY_PATHS)->log($this->resultHandler, __METHOD__);
-
-        // This save synced the connections alone, so an edit of config.json that no sync has
-        // applied, or a library path this save serves again, stays for the next sync to find.
-        $metaResult = $unsynced ? Result::noOp() : $this->updateSyncMetadata($configPath, 'ui_to_file_to_db');
-        if ($metaResult->isFailure()) {
-            return $metaResult;
-        }
+        // What a library path may name depends on the connections, so the libraries are read
+        // again too, and so is the map from library path to connection, which
+        // {@see \App\MediaManager\Repositories\MediaManagerSatelliteRepository::getLibraryPathConnections()}
+        // joins on the `connections` table. The bumps follow the save and never precede it,
+        // because a worker that read the table between a bump and the write would cache the old
+        // rows under the new version.
+        $this->afterChange(CacheNamespace::CONFIG_CONNECTIONS, CacheNamespace::CONFIG_LIBRARIES, CacheNamespace::LIBRARY_PATHS);
 
         // Capture each media server's own identity now that the rows exist, such as the id
-        // Emby's web client needs to resolve a deep link. The id is static, so making a link
-        // wait for the next library walk to learn it costs far more than it saves.
-        // This runs last and is best effort, because the save is already committed and an
-        // unreachable server must not turn a successful settings save into an error.
+        // Emby's web client needs to resolve a deep link. It runs last and is best effort,
+        // because the save is committed and an unreachable server must not turn it into an error.
         $this->mediaServerIdentityRefresher->refreshAll();
 
         $this->recordConnectionChanges($before, $connectionModels);
@@ -623,18 +157,12 @@ class LibraryConfigSyncService implements LibraryProjection
         // load catches up.
         $this->publisher->publishEvent(MercureTopics::tasks(), new ConnectionsChangedEvent())->log($this->resultHandler, __METHOD__);
 
-        return Result::successWithArray([
-            'config_path'    => $configPath,
-            'schema_version' => ConfigJsonStore::SCHEMA_VERSION,
-        ], 'Connections saved and database synchronized.')->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(['connections' => count($connectionModels)], 'Connections saved.')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * Save libraries (and their paths) to config.json, sync to DB, and recompute
-     * media file library affinity.
-     *
-     * It reads connections from the on-disk JSON for path validation and does not modify
-     * the connections in the file.
+     * Saves the libraries and their paths, and points the files under a path that moved at the
+     * library that owns them now.
      *
      * Every work folder the caller did not submit is kept unless the caller asks otherwise.
      * See {@see withUnsubmittedWorkFolders()}.
@@ -648,7 +176,7 @@ class LibraryConfigSyncService implements LibraryProjection
      *        paths instead of refusing the import.
      *
      *        Even when true, the check applies only to paths this save introduces. Every
-     *        path already in config.json is exempt. See {@see alreadyConfiguredPaths()}.
+     *        path already saved is exempt. See {@see alreadyConfiguredPaths()}.
      * @param list<string> $acknowledgedPaths Paths the user has chosen to save even though
      *        this machine cannot open them, such as a sleeping NAS or a drive only their
      *        own login session can see. This differs from `$requirePathsExist: false`,
@@ -663,15 +191,13 @@ class LibraryConfigSyncService implements LibraryProjection
      *        files. See {@see LibraryRepository::syncFromConfig()}.
      * @param bool $keepBlankPaths True for a backup restore, whose database holds the files of a
      *        library whose path names no folder. The path is refused and its library kept.
-     * @param LibraryWriteOrigin $origin Where the submitted entries come from, which decides what
-     *        {@see heldRefusal()} refuses.
      * @param bool $deferAffinity True when the caller points the files at their new libraries
      *        itself, after it answers, by passing the value's `affinity_paths` to
      *        {@see LibraryRepository::recomputeMediaFileLibraryAffinityUnder()}. A path moved to
      *        another library rewrites the library of every file under it, which took 2.7 s for
-     *        317,117 files, so the person who moved it is answered first. The save then leaves
-     *        config.json unstamped and answers its hash as `config_hash`, and the caller passes both
-     *        to {@see settleDeferredAffinity()}.
+     *        317,117 files, so the person who moved it is answered first. The save records the
+     *        paths as owed, and the caller passes them to {@see settleDeferredAffinity()}, which
+     *        takes them off. A start settles what a process that stopped in between left owed.
      * @return Result<mixed>
      */
     public function saveLibraries(
@@ -681,15 +207,14 @@ class LibraryConfigSyncService implements LibraryProjection
         bool  $keepUnsubmittedWorkFolders = true,
         array $previousKeys = [],
         bool  $keepBlankPaths = false,
-        LibraryWriteOrigin $origin = LibraryWriteOrigin::Tables,
         bool  $deferAffinity = false,
     ): Result {
         $previousKeys = self::sanitizedPreviousKeys($previousKeys);
-        $savedResult = $this->persistLibraries($libraries, $requirePathsExist, $acknowledgedPaths, $keepUnsubmittedWorkFolders, $previousKeys, $keepBlankPaths, $origin, $deferAffinity);
+        $savedResult = $this->persistLibraries($libraries, $requirePathsExist, $acknowledgedPaths, $keepUnsubmittedWorkFolders, $previousKeys, $keepBlankPaths, $deferAffinity);
         if ($savedResult->isFailure()) {
             return $savedResult;
         }
-        ['before' => $before, 'after' => $libraryModels, 'affinity_paths' => $affinityPaths, 'config_hash' => $configHash] = $savedResult->getValue();
+        ['before' => $before, 'after' => $libraryModels, 'affinity_paths' => $affinityPaths] = $savedResult->getValue();
 
         // The request supervisor runs before the route handler, so it cannot see a
         // newly-enabled path during this request. Force one post-save check so a
@@ -704,15 +229,12 @@ class LibraryConfigSyncService implements LibraryProjection
         $this->recordLibraryChanges($before, $libraryModels, $previousKeys);
 
         return Result::successWithArray([
-            'config_path'    => $this->config->getConfigJsonPath(),
-            'schema_version' => ConfigJsonStore::SCHEMA_VERSION,
             'affinity_paths' => $affinityPaths,
-            'config_hash'    => $configHash,
-        ], 'Libraries saved and database synchronized.')->withCategory(LogCategory::forClass(self::class));
+        ], 'Libraries saved.')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * Adds libraries to config.json and the tables in one save, for the guided setup's
+     * Adds libraries in one save, for the guided setup's
      * Libraries step.
      *
      * It is {@see saveLibraries()} with every configured library and work folder kept and
@@ -720,12 +242,12 @@ class LibraryConfigSyncService implements LibraryProjection
      * here, an unknown connection, a media type its media manager does not hold, or a path
      * that overlaps another.
      *
-     * @param list<array<string, mixed>> $entries config.json entries of kind `library`
+     * @param list<array<string, mixed>> $entries entries of kind `library`
      * @return Result<list<Library>> the libraries this call created
      */
     public function addLibraries(array $entries): Result
     {
-        $savedResult = $this->persistLibraries([...$this->configuredEntries(), ...$entries], requirePathsExist: true, origin: LibraryWriteOrigin::ConfigFile);
+        $savedResult = $this->persistLibraries([...$this->configuredEntries(), ...$entries], requirePathsExist: true);
         if ($savedResult->isFailure()) {
             return $savedResult;
         }
@@ -744,14 +266,14 @@ class LibraryConfigSyncService implements LibraryProjection
     }
 
     /**
-     * Adds work folders to config.json and the tables, for a task launched on a folder
+     * Adds work folders, for a task launched on a folder
      * outside every library.
      *
-     * It writes and stamps the sync signature as {@see saveLibraries()} does, and starts no
+     * It saves as {@see saveLibraries()} does, and starts no
      * background runner. A work folder is never watched, and from a CLI run the runner would
      * inherit the run's stdout.
      *
-     * @param list<array<string, mixed>> $entries config.json entries of kind `work_folder`
+     * @param list<array<string, mixed>> $entries entries of kind `work_folder`
      * @return Result<list<Library>> the work folders this call created
      */
     public function addWorkFolders(array $entries): Result
@@ -760,7 +282,6 @@ class LibraryConfigSyncService implements LibraryProjection
             [...$this->configuredEntries(), ...$entries],
             requirePathsExist: true,
             keepUnsubmittedWorkFolders: false,
-            origin: LibraryWriteOrigin::ConfigFile,
         );
         if ($savedResult->isFailure()) {
             return $savedResult;
@@ -778,7 +299,7 @@ class LibraryConfigSyncService implements LibraryProjection
     }
 
     /**
-     * Removes the work folder $id from config.json and the tables.
+     * Removes the work folder $id.
      *
      * It purges nothing. {@see \App\Library\Services\WorkFolderService::remove()}
      * purges the work folder's rows first, which is the removal a user confirms.
@@ -802,7 +323,7 @@ class LibraryConfigSyncService implements LibraryProjection
             return Result::invalidArgumentFailure('No work folder has the ID ' . $id . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $savedResult = $this->persistLibraries($remaining, requirePathsExist: true, keepUnsubmittedWorkFolders: false, origin: LibraryWriteOrigin::ConfigFile);
+        $savedResult = $this->persistLibraries($remaining, requirePathsExist: true, keepUnsubmittedWorkFolders: false);
         if ($savedResult->isFailure()) {
             return $savedResult;
         }
@@ -817,7 +338,7 @@ class LibraryConfigSyncService implements LibraryProjection
      * Adds the media server `$connectionId` to each library path in `$paths`, for the step the
      * connection dialog shows after a new media server is saved.
      *
-     * It is one config.json write and the projection a library save runs, and every other path
+     * It is one save of the libraries, and every other path
      * keeps its list. A path is named as {@see LibraryPath::$path} spells it, and a path that is
      * no longer configured refuses the whole call.
      *
@@ -869,7 +390,7 @@ class LibraryConfigSyncService implements LibraryProjection
             return Result::successWithArray(['added' => 0], 'Every checked path already names this media server.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $savedResult = $this->persistLibraries($entries, requirePathsExist: true, keepUnsubmittedWorkFolders: false, origin: LibraryWriteOrigin::ConfigFile);
+        $savedResult = $this->persistLibraries($entries, requirePathsExist: true, keepUnsubmittedWorkFolders: false);
         if ($savedResult->isFailure()) {
             return $savedResult;
         }
@@ -881,207 +402,7 @@ class LibraryConfigSyncService implements LibraryProjection
     }
 
     /**
-     * Why a write of the libraries is refused while a removal is held, or null when it may go on.
-     *
-     * A write that starts from config.json makes the removal without asking, so it is measured
-     * as a start's sync is even when no start has met the file, and is held the same way. One
-     * that starts from the tables takes config.json's own libraries out, so it waits for a
-     * removal that is held.
-     *
-     * @return Result<never>|null
-     */
-    public function heldRefusal(LibraryWriteOrigin $origin = LibraryWriteOrigin::Tables): ?Result
-    {
-        if ($origin === LibraryWriteOrigin::Settled) {
-            return null;
-        }
-        $held = $this->heldLibraries->isHeld();
-        if ($held->isFailure()) {
-            return $held;
-        }
-        if ($held->getValue()) {
-            return self::heldRefusalResult();
-        }
-        if ($origin !== LibraryWriteOrigin::ConfigFile) {
-            return null;
-        }
-
-        $assessment = $this->assessConfiguredRemoval($this->libraryRegistry->getLibrariesAndWorkFolders());
-        if ($assessment->isFailure()) {
-            return $assessment;
-        }
-        $removal = $assessment->getValue();
-        if ($removal === null || !$removal->trips()) {
-            return null;
-        }
-        $this->refuseBulkRemoval($removal)->log($this->resultHandler, __METHOD__);
-
-        return self::heldRefusalResult();
-    }
-
-    /**
-     * The refusal of a save on a data root that names another root's shared database copy, or
-     * null when the save may go on. The save writes the tables before config.json, so this root's
-     * connections and libraries would otherwise replace the ones the copy's own data root holds.
-     *
-     * @return Result<never>|null
-     */
-    private function sharedCopySaveRefusal(): ?Result
-    {
-        return $this->sharedCopyHold->refusesSaves()
-            ? Result::invalidArgumentFailure(self::SHARED_COPY_SAVE_REFUSAL, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class))
-            : null;
-    }
-
-    /** @return Result<never> */
-    private static function heldRefusalResult(): Result
-    {
-        return Result::invalidArgumentFailure(HeldLibraries::REFUSAL, LogLevel::Warning)
-            ->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Ends the held removal `$fingerprint` names, by the answer a person chose on it.
-     *
-     * It acts once and on that state alone. The state is read again under the claim a start's
-     * sync takes, and a difference refuses the answer, as does a removal that is over. On a data
-     * root that names another root's shared database copy both answers are refused before
-     * anything is written, as every save of the libraries is there, because Remove writes the
-     * copy's libraries and Keep writes this root's config.json from them.
-     *
-     * @return Result<HeldRemoval> what was settled
-     */
-    public function settleHeldRemoval(string $fingerprint, HeldAnswer $answer): Result
-    {
-        $refused = $this->sharedCopySaveRefusal();
-        if ($refused !== null) {
-            return $refused;
-        }
-        $claim = $this->appSettingsRepository->claimUntil(self::KEY_SYNC_CLAIM, SettingsRegistry::CONFIG_SYNC_CLAIM_TTL_SECONDS)
-            ->log($this->resultHandler, __METHOD__);
-        if ($claim->isFailure()) {
-            return $claim;
-        }
-        if (!$claim->getValue()) {
-            return Result::invalidArgumentFailure('Tabularr is reading config.json now, so nothing was changed. Try again in a moment.', LogLevel::Notice)
-                ->withCategory(LogCategory::forClass(self::class));
-        }
-
-        try {
-            $current = $this->heldLibraries->current();
-            if ($current->isFailure()) {
-                return $current;
-            }
-            $held = $current->getValue();
-            if ($held === null) {
-                return Result::invalidArgumentFailure('No removal is held any more, so nothing was changed.', LogLevel::Notice)
-                    ->withCategory(LogCategory::forClass(self::class));
-            }
-            if ($held->fingerprint !== $fingerprint) {
-                return Result::invalidArgumentFailure('The libraries on hold have changed since they were shown, so nothing was changed. Read them again before you choose.', LogLevel::Notice)
-                    ->withCategory(LogCategory::forClass(self::class));
-            }
-
-            $settled = $answer === HeldAnswer::Remove ? $this->removeHeld($held) : $this->keepHeld($held);
-            if ($settled->isFailure()) {
-                return $settled;
-            }
-        } finally {
-            $this->appSettingsRepository->releaseClaim(self::KEY_SYNC_CLAIM)->log($this->resultHandler, __METHOD__);
-        }
-        $this->backgroundSupervisor->ensureRunning(true)->log($this->resultHandler, __METHOD__);
-
-        return Result::successWithObject($held, $answer === HeldAnswer::Remove
-            ? sprintf('Removed %s with %s.', ListWords::joined($held->held), CountFormatter::withNoun($held->files, 'file', 'files'))
-            : sprintf('Kept %s.', ListWords::joined($held->held)) . self::keptUnnamed($held->unnamed), LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * What Keep gave the folders config.json did not name, as a sentence for the person who chose it.
-     *
-     * @param list<string> $unnamed
-     */
-    private static function keptUnnamed(array $unnamed): string
-    {
-        return $unnamed === [] ? '' : sprintf(
-            ' Monitoring is off and Access is Read Only for %s config.json did not name, %s. Set them in ' . SettingsPath::Libraries->value . '.',
-            CountFormatter::withNoun(count($unnamed), 'folder', 'folders'),
-            ListWords::joined(array_map(PathNormalizer::forDisplay(...), array_slice($unnamed, 0, self::KEPT_FOLDERS_NAMED))) . (count($unnamed) > self::KEPT_FOLDERS_NAMED ? ', and more' : ''),
-        );
-    }
-
-    /**
-     * Writes config.json's libraries into the tables, as a start does that the guard does not stop.
-     *
-     * @return Result<mixed>
-     */
-    private function removeHeld(HeldRemoval $held): Result
-    {
-        $synced = $this->runSync($held->signature, 'file_to_db', libraries: $held->configured);
-        if ($synced->isSuccess()) {
-            $this->recordLibraryChanges(self::byId($held->stored), $held->configured);
-        }
-
-        return $synced;
-    }
-
-    /**
-     * Writes the tables' libraries over config.json's, the work folders included. A path config.json
-     * names too keeps the settings only config.json holds. Any other starts with Monitoring off and
-     * Access at Read Only, because the tables do not say what a person chose for it. A library keeps
-     * the settings only config.json holds of the library config.json gives its id, or else of the
-     * one that holds one of its paths, and any other starts on their defaults.
-     *
-     * @return Result<mixed>
-     */
-    private function keepHeld(HeldRemoval $held): Result
-    {
-        $configOnly = [];
-        $libraryConfigOnly = [];
-        $libraryOfPath = [];
-        foreach ($held->configured as $library) {
-            $libraryConfigOnly[$library->id] = array_intersect_key($library->toConfigArray(), array_flip(Library::CONFIG_ONLY_KEYS));
-            foreach ($library->paths as $path) {
-                $configOnly[PathNormalizer::onDiskKey($path->path)] = array_intersect_key($path->toConfigArray(), array_flip(LibraryPath::CONFIG_ONLY_KEYS));
-                $libraryOfPath[PathNormalizer::onDiskKey($path->path)] ??= $library->id;
-            }
-        }
-        $entries = [];
-        foreach ($held->stored as $library) {
-            $entry = $library->toConfigArray();
-            $paths = [];
-            $namedBy = isset($libraryConfigOnly[$library->id]) ? $library->id : null;
-            foreach ($entry['paths'] as $path) {
-                $paths[] = [...$path, ...$configOnly[PathNormalizer::onDiskKey($path['path'])] ?? ['inotify_enabled' => false, 'read_only' => true]];
-                $namedBy ??= $libraryOfPath[PathNormalizer::onDiskKey($path['path'])] ?? null;
-            }
-            $entries[] = [...$entry, ...($namedBy === null ? [] : $libraryConfigOnly[$namedBy]), 'paths' => $paths];
-        }
-
-        $saved = $this->persistLibraries($entries, requirePathsExist: false, keepUnsubmittedWorkFolders: false, origin: LibraryWriteOrigin::Settled);
-        if ($saved->isSuccess()) {
-            $this->recordLibraryChanges(self::byId($held->configured), $saved->getValue()['after']);
-        }
-
-        return $saved;
-    }
-
-    /**
-     * @param list<Library> $libraries
-     * @return array<string, Library>
-     */
-    private static function byId(array $libraries): array
-    {
-        $byId = [];
-        foreach ($libraries as $library) {
-            $byId[$library->id] = $library;
-        }
-
-        return $byId;
-    }
-
-    /**
-     * Every entry config.json holds now, libraries and work folders, in its own shape.
+     * Every entry saved now, libraries and work folders, in the shape a save takes.
      *
      * @return list<array<string, mixed>>
      */
@@ -1091,79 +412,6 @@ class LibraryConfigSyncService implements LibraryProjection
             static fn(Library $library): array => $library->toConfigArray(),
             $this->libraryRegistry->getLibrariesAndWorkFolders(),
         );
-    }
-
-    /**
-     * Every connection a library path of config.json names, the ones it has lost included.
-     *
-     * @return list<string>
-     */
-    private function storedConnectionIds(): array
-    {
-        $ids = [];
-        foreach ($this->libraryRegistry->getLibrariesAndWorkFolders() as $library) {
-            array_push($ids, ...$library->connectionIds());
-        }
-
-        return array_values(array_unique($ids));
-    }
-
-    /**
-     * Puts the connections table back as it was before a library save that did not happen.
-     *
-     * @param list<Connection>|null $connectionsBefore null when the save changed none
-     */
-    private function restoreConnections(?array $connectionsBefore): void
-    {
-        if ($connectionsBefore !== null) {
-            $this->syncConnections($connectionsBefore, undoesDeletion: true)->log($this->resultHandler, __METHOD__);
-        }
-    }
-
-    /**
-     * The submitted entries, with each path of config.json going on naming the connections
-     * config.json lost. No page can show those, so no save chose to drop one. A path that now
-     * names another media manager keeps that one.
-     *
-     * @param array<int|string, mixed> $libraries
-     * @param array<string, Connection> $connections
-     * @return array<int|string, mixed>
-     */
-    private function withLostReferences(array $libraries, array $connections): array
-    {
-        $stored = [];
-        foreach ($this->libraryRegistry->getLibrariesAndWorkFolders() as $library) {
-            foreach ($library->paths as $path) {
-                $manager = $path->connectionId !== null && !isset($connections[$path->connectionId]) ? $path->connectionId : null;
-                $servers = array_values(array_filter($path->mediaServers, static fn(string $id): bool => !isset($connections[$id])));
-                if ($manager !== null || $servers !== []) {
-                    $stored[strtolower($path->path)] = [$manager, $servers];
-                }
-            }
-        }
-        if ($stored === []) {
-            return $libraries;
-        }
-        foreach ($libraries as &$library) {
-            if (!is_array($library) || !is_array($library['paths'] ?? null)) {
-                continue;
-            }
-            foreach ($library['paths'] as &$path) {
-                $lost = is_array($path) ? $stored[strtolower(PathNormalizer::normalize(Cast::toString($path['path'] ?? '')))] ?? null : null;
-                if ($lost === null || !is_array($path)) {
-                    continue;
-                }
-                if (Cast::toString($path['connection_config_key'] ?? $path['connection_id'] ?? '') === '' && $lost[0] !== null) {
-                    unset($path['connection_config_key']);
-                    $path['connection_id'] = $lost[0];
-                }
-                $path['media_servers'] = array_values(array_unique([...array_map(Cast::toString(...), (array) ($path['media_servers'] ?? [])), ...$lost[1]]));
-            }
-            unset($path);
-        }
-        unset($library);
-
-        return $libraries;
     }
 
     /**
@@ -1188,13 +436,48 @@ class LibraryConfigSyncService implements LibraryProjection
     }
 
     /**
-     * Writes $libraries to the tables and then to config.json, recomputes the file
-     * affinity when the save moved a path, and stamps the sync signature.
+     * Writes imported entries over the libraries and the work folders, for
+     * {@see LibrariesAndConnectionsImport}. An imported path need not exist on this machine, a
+     * path that names no folder stays as the library's refused path, and no background runner is
+     * started, because an import runs at a start or in a restore. A path may name a connection the
+     * tables do not hold, which a document from before can, and it then names none.
+     *
+     * @param list<array<string, mixed>> $entries every library and work folder the tables keep
+     * @return Result<mixed>
+     */
+    public function importLibraries(array $entries): Result
+    {
+        $saved = $this->persistLibraries($entries, requirePathsExist: false, keepUnsubmittedWorkFolders: false, keepBlankPaths: true, imported: true);
+        if ($saved->isSuccess()) {
+            $this->recordLibraryChanges($saved->getValue()['before'], $saved->getValue()['after']);
+        }
+
+        return $saved;
+    }
+
+    /**
+     * Every connection a library path names now.
+     *
+     * @return list<string>
+     */
+    private function namedConnectionIds(): array
+    {
+        $ids = [];
+        foreach ($this->libraryRegistry->getLibrariesAndWorkFolders() as $library) {
+            array_push($ids, ...$library->connectionIds());
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Writes $libraries to the tables, recomputes the file affinity when the save moved a path,
+     * and writes the copy.
      *
      * @param array<int|string, mixed> $libraries
      * @param list<string> $acknowledgedPaths
      * @param array<string, string> $previousKeys new library id => previous id
-     * @return Result<array{before: array<string, Library>, after: list<Library>, affinity_paths: list<string>, config_hash: string}>
+     * @return Result<array{before: array<string, Library>, after: list<Library>, affinity_paths: list<string>}>
      */
     private function persistLibraries(
         array $libraries,
@@ -1203,24 +486,9 @@ class LibraryConfigSyncService implements LibraryProjection
         bool  $keepUnsubmittedWorkFolders = true,
         array $previousKeys = [],
         bool  $keepBlankPaths = false,
-        LibraryWriteOrigin $origin = LibraryWriteOrigin::Tables,
         bool  $deferAffinity = false,
+        bool  $imported = false,
     ): Result {
-        $sharedCopy = $this->sharedCopySaveRefusal();
-        if ($sharedCopy !== null) {
-            return $sharedCopy;
-        }
-        $held = $this->heldRefusal($origin);
-        if ($held !== null) {
-            return $held;
-        }
-
-        $configPath = $this->config->getConfigJsonPath();
-        $documentResult = $this->configJsonStore->read($configPath)->log($this->resultHandler, __METHOD__);
-        if ($documentResult->isFailure()) {
-            return $documentResult;
-        }
-
         $databaseBeforeResult = $this->libraryRepository->snapshotConfig()->log($this->resultHandler, __METHOD__);
         if ($databaseBeforeResult->isFailure()) {
             return $databaseBeforeResult;
@@ -1232,15 +500,6 @@ class LibraryConfigSyncService implements LibraryProjection
             return $affinityBeforeResult;
         }
 
-        // This save stamps config.json as synced, and no later sync finds an edit it stamps. So it
-        // reads what the file has now rather than what this worker read before the edit.
-        $unsynced = $this->hasUnsyncedEdit($configPath);
-        foreach ($unsynced ? [CacheNamespace::CONFIG_CONNECTIONS, CacheNamespace::CONFIG_LIBRARIES] : [] as $namespace) {
-            $this->versionedCache->bump($namespace)->log($this->resultHandler, __METHOD__);
-        }
-
-        // Events compare file settings, including fields the database does not store.
-        // Compensation uses the separate database snapshot, including work folders.
         $before = [];
         foreach ($this->libraryRegistry->getLibrariesAndWorkFolders() as $existing) {
             $before[$existing->id] = $existing;
@@ -1265,22 +524,12 @@ class LibraryConfigSyncService implements LibraryProjection
             $libraries = self::withRefusedPaths($libraries, $before, $databaseBefore, $previousKeys, $keptBlankPaths);
         }
 
-        // Connections, unchanged on disk, are needed to validate each library path's connection
-        // reference. A restore and an import may bring paths that name a connection this
-        // config.json does not have, as the config.json they came from did.
-        $connectionsResult = $this->fileConnections();
-        if ($connectionsResult->isFailure()) {
-            return $connectionsResult;
+        // The connections are needed to validate each library path's connection reference.
+        $connections = [];
+        foreach ($this->connectionRegistry->getConnections() as $connection) {
+            $connections[$connection->id] = $connection;
         }
-        $connections = $connectionsResult->getValue();
-        $mayBeMissing = $requirePathsExist ? $this->storedConnectionIds() : null;
-        if ($keepUnsubmittedWorkFolders) {
-            $libraries = $this->withLostReferences($libraries, $connections);
-        }
-
-        // The controller keys libraries by their real config id (from the registry), so
-        // there is no stale-id reconciliation to do here.
-        $librariesResult = $this->configNormalizer->normalizeLibraries($libraries, $connections, requirePathsExist: $requirePathsExist, mountMap: $this->config->getMountMap(), acknowledgedPaths: $acknowledgedPaths, missingConnections: $mayBeMissing, keptBlankPaths: $keptBlankPaths);
+        $librariesResult = $this->configNormalizer->normalizeLibraries($libraries, $connections, requirePathsExist: $requirePathsExist, mountMap: $this->config->getMountMap(), acknowledgedPaths: $acknowledgedPaths, missingConnections: $imported ? null : [], keptBlankPaths: $keptBlankPaths);
         if ($librariesResult->isFailure()) {
             return $librariesResult;
         }
@@ -1304,70 +553,12 @@ class LibraryConfigSyncService implements LibraryProjection
             }
         }
 
-        // The connections an unsynced edit changed come first, because a path is bound to a
-        // connection's row. One the edit took out is marked missing.
-        $connectionsBefore = null;
-        if ($unsynced) {
-            $snapshot = $this->connectionRepository->snapshotConfig()->log($this->resultHandler, __METHOD__);
-            if ($snapshot->isFailure()) {
-                return $snapshot;
-            }
-            $connectionsBefore = $snapshot->getValue();
-            $connectionSyncResult = $this->syncConnections(array_values($connections));
-            if ($connectionSyncResult->isFailure()) {
-                return $connectionSyncResult;
-            }
-        }
-
-        // The database half runs first, and config.json only if it succeeded.
-        //
-        // A fresh NAS install proved the other order wrong. The file was written,
-        // `syncFromConfig` then failed on a wedged connection, and the UI reported "Failed
-        // syncing libraries from config transaction" about a library that had been saved,
-        // which the next restart's boot-time sync then picked up. A failure reported as a
-        // failure and half-committed is the worst of both. syncFromConfig() is a single
-        // transaction, so failing here leaves both stores as the user had them.
+        // One transaction, so a failure changes nothing.
         $syncResult = $this->libraryRepository->syncFromConfig($libraryModels, $previousKeys);
         if ($syncResult->isFailure()) {
-            $this->restoreConnections($connectionsBefore);
-
             return $syncResult;
         }
-
-        $mutateResult = $this->configJsonStore->mutate(
-            $configPath,
-            static function (array $document) use ($libraryModels): array {
-                $document['libraries'] = array_map(
-                    static function (Library $library): array {
-                        $entry = $library->toConfigArray();
-
-                        return [...$entry, 'paths' => [...$entry['paths'], ...$library->refusedPaths]];
-                    },
-                    $libraryModels,
-                );
-                return $document;
-            },
-        );
-        if ($mutateResult->isFailure()) {
-            // The restore changes each id back, so it carries the map reversed. A loop rather
-            // than array_flip(), which turns a numeric id into an int.
-            $restoredKeys = [];
-            foreach ($previousKeys as $configKey => $previousKey) {
-                $restoredKeys[$previousKey] = (string) $configKey;
-            }
-            // First, because a path is bound to a connection's row.
-            $this->restoreConnections($connectionsBefore);
-            $this->restoreDatabaseAfterFailedConfigWrite(
-                'libraries',
-                fn(): Result => $this->libraryRepository->syncFromConfig($databaseBefore, $restoredKeys),
-            );
-
-            return $mutateResult;
-        }
-
-        // The on-disk libraries changed, so the cross-worker registry cache is
-        // invalidated.
-        $this->versionedCache->bump(CacheNamespace::CONFIG_LIBRARIES)->log($this->resultHandler, __METHOD__);
+        $this->afterChange(CacheNamespace::CONFIG_LIBRARIES);
 
         $this->purgeRemovedPaths($syncResult);
 
@@ -1376,62 +567,77 @@ class LibraryConfigSyncService implements LibraryProjection
             return $affinityResult;
         }
 
-        // A save that leaves the files under its changed paths to the caller leaves config.json
-        // unstamped, and the caller stamps it once those files point at their libraries, see
-        // settleDeferredAffinity(). A process that stops in between then has the next start's sync
-        // point every file at its library, as it does for a config.json edited by hand.
-        $affinityPaths = $affinityResult->getValue();
-        $configHash = '';
-        if ($affinityPaths === []) {
-            $metaResult = $this->updateSyncMetadata($configPath, 'ui_to_file_to_db');
-            if ($metaResult->isFailure()) {
-                return $metaResult;
-            }
-        } else {
-            $signature = $this->getFileSignature($configPath);
-            $configHash = $signature->isSuccess() ? Cast::toString($signature->getValue()['hash'] ?? '') : '';
-        }
-        // This save wrote both stores, and no later sync runs on the file it stamped.
-        $this->clearBlockedRemoval();
-
         return Result::successWithArray(
-            ['before' => $before, 'after' => $libraryModels, 'affinity_paths' => $affinityPaths, 'config_hash' => $configHash],
-            'Libraries written to config.json and the database.',
+            ['before' => $before, 'after' => $libraryModels, 'affinity_paths' => $affinityResult->getValue()],
+            'Libraries written to the database.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
+     * Has every worker read the namespaces again, and writes the copy of the libraries and the
+     * connections, after a change the database has committed. A copy that fails to write is
+     * logged by {@see LibrariesAndConnectionsCopy::write()}, and the next change writes it again.
+     */
+    private function afterChange(string ...$namespaces): void
+    {
+        foreach ($namespaces as $namespace) {
+            $this->versionedCache->bump($namespace)->log($this->resultHandler, __METHOD__);
+        }
+        $this->copy->write()->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * Points the files under the paths a save left to its caller at the libraries that own them
-     * now, and then stamps config.json as synced, see `$deferAffinity` of {@see saveLibraries()}.
-     *
-     * The save left config.json unstamped, so a process that stops before this runs has the next
-     * start's sync point every file at its library. A rewrite that fails stamps nothing for the
-     * same reason. The stamp is written only while config.json still has the hash the save wrote,
-     * because a save since then stamps its own file, or leaves it to its own caller.
+     * now, see `$deferAffinity` of {@see saveLibraries()}, and takes the paths off the list the
+     * save owed.
      *
      * @param list<string> $paths The save's `affinity_paths`.
-     * @param string $configHash The save's `config_hash`.
      * @return Result<mixed>
      */
-    public function settleDeferredAffinity(array $paths, string $configHash): Result
+    public function settleDeferredAffinity(array $paths): Result
     {
-        $category = LogCategory::forClass(self::class);
         $recompute = $this->libraryRepository->recomputeMediaFileLibraryAffinityUnder($paths)->log($this->resultHandler, __METHOD__);
         if ($recompute->isFailure()) {
             return $recompute;
         }
-        $signature = $this->getFileSignature($this->config->getConfigJsonPath());
-        if ($signature->isFailure()) {
-            return $signature;
-        }
-        /** @var array{mtime: int, hash: string} $current */
-        $current = $signature->getValue();
-        if ($configHash === '' || $current['hash'] !== $configHash) {
-            return Result::noOp('config.json changed after the save, so the save that changed it stamps it.', LogLevel::Debug)->withCategory($category);
-        }
 
-        return $this->persistSyncMetadata($current, 'ui_to_file_to_db');
+        return $this->writeOwedAffinity(array_values(array_diff($this->owedAffinity(), $paths)));
+    }
+
+    /**
+     * Points the files under every path a save left owed at their libraries, for a start after a
+     * process that stopped between a save and {@see settleDeferredAffinity()}. A start with
+     * nothing owed reads one setting.
+     *
+     * @return Result<mixed>
+     */
+    public function settleOwedAffinity(): Result
+    {
+        $owed = $this->owedAffinity();
+
+        return $owed === []
+            ? Result::noOp('No library path owes its files a new library.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : $this->settleDeferredAffinity($owed);
+    }
+
+    /** @return list<string> */
+    private function owedAffinity(): array
+    {
+        $owed = Json::decodeValue(Cast::toString($this->getSettingValue(self::KEY_AFFINITY_OWED, '[]')), $problem);
+
+        return is_array($owed) ? array_values(array_filter(array_map(Cast::toString(...), $owed), static fn(string $path): bool => $path !== '')) : [];
+    }
+
+    /**
+     * @param list<string> $paths
+     * @return Result<mixed>
+     */
+    private function writeOwedAffinity(array $paths): Result
+    {
+        return $paths === []
+            ? $this->appSettingsRepository->softDeleteKeys([self::KEY_AFFINITY_OWED])
+            : $this->appSettingsRepository->upsertRaw(self::KEY_AFFINITY_OWED, Json::encodeValue(array_values(array_unique($paths))) ?? '[]');
     }
 
     /**
@@ -1459,6 +665,11 @@ class LibraryConfigSyncService implements LibraryProjection
             return Result::successWithArray([], 'No library path moved, so the file library affinity stands.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($defer) {
+            $owed = $this->writeOwedAffinity([...$this->owedAffinity(), ...$changed]);
+            if ($owed->isFailure()) {
+                return $owed;
+            }
+
             return Result::successWithArray($changed, 'The files under the changed library paths are pointed at their libraries after the answer.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $recompute = $this->libraryRepository->recomputeMediaFileLibraryAffinityUnder($changed)->log($this->resultHandler, __METHOD__);
@@ -1495,7 +706,7 @@ class LibraryConfigSyncService implements LibraryProjection
     }
 
     /**
-     * The submitted entries with the paths config.json holds that name no folder. A caller reads
+     * The submitted entries with the saved paths that name no folder. A caller reads
      * its entries without them, and leaving one out would remove the files it stands for. One whose
      * library is submitted with every path the database holds of it is left out, because nothing
      * is removed by that.
@@ -1588,52 +799,6 @@ class LibraryConfigSyncService implements LibraryProjection
         }
 
         return Result::successWithArray($merged, '', LogLevel::Debug);
-    }
-
-    /**
-     * The database was updated and then config.json could not be written. Put the
-     * database back, so a reported failure means nothing changed anywhere.
-     *
-     * The two stores are written in this order because config.json is the source of truth
-     * and the database is its projection, so the file is written last and the point of no
-     * return is the one the user can see. Writing it first produced the defect this closes.
-     * On a fresh NAS install the file landed, the database half failed, and the UI reported
-     * a failure about a library that had been saved. Nothing in the app disagreed loudly
-     * enough to notice, and the next restart's boot-time sync adopted the file hours later.
-     *
-     * With this order, a failed database write changes nothing, and a failed file write is
-     * the one case left where the two can disagree, which is what this compensation is for.
-     * The state it restores is read from the database before the save begins. A snapshot
-     * read from config.json is empty when the file is damaged, and restoring an empty
-     * snapshot soft-deletes every row.
-     *
-     * It is best effort, and loud when it does not work. If the compensation fails the two
-     * stores disagree, and the operator needs the sentence that says so. The boot-time sync
-     * converges them on the next restart, toward config.json, which is the copy the user
-     * did not change.
-     *
-     * @param string $what Which half of the document was being saved, for the log line.
-     * @param callable(): Result<mixed> $restore Re-syncs the pre-save database snapshot.
-     */
-    private function restoreDatabaseAfterFailedConfigWrite(string $what, callable $restore): void
-    {
-        $this->logger->warning(sprintf(
-            'config.json could not be written after the %s were synced to the database; '
-            . 'restoring the database to its pre-save state so the reported failure means '
-            . 'nothing changed.',
-            $what,
-        ), LogCategory::forClass(self::class));
-
-        $restoreResult = $restore()->log($this->resultHandler, __METHOD__);
-        if ($restoreResult->isFailure()) {
-            $this->logger->error(sprintf(
-                'Could not restore the %s in the database after the failed config.json '
-                . 'write: %s. config.json and the database now disagree; the boot-time sync '
-                . 'will converge them on config.json at the next restart.',
-                $what,
-                $restoreResult->getMessage(),
-            ), LogCategory::forClass(self::class));
-        }
     }
 
     /**
@@ -1735,9 +900,9 @@ class LibraryConfigSyncService implements LibraryProjection
     }
 
     /**
-     * Owes a merge where the library paths' metadata choices are not those the last save or sync saw,
+     * Owes a merge where the library paths' metadata choices are not those the last save saw,
      * because they rank the sources of the paths' titles. The next scan or Rebuild Title Metadata
-     * pays it, whether the dialog, an import, or a hand edit of config.json moved them. The hash is
+     * pays it, whether the dialog or an import moved them. The hash is
      * kept only once the merge is owed.
      *
      * @param array<array-key, Library> $libraries
@@ -1800,7 +965,7 @@ class LibraryConfigSyncService implements LibraryProjection
     }
 
     /**
-     * Every library path already written to config.json.
+     * Every library path already saved.
      *
      * These are exempt from the check that the folder exists. That check is a typo guard
      * for what is being entered now rather than a standing health requirement. A path is
@@ -1815,9 +980,7 @@ class LibraryConfigSyncService implements LibraryProjection
      * touched. The only escape was to delete the path,
      * throwing away the configuration at the moment the storage behind it was away.
      *
-     * It is read from the registry, which is config.json, rather than from the database
-     * projection. config.json is what this save rewrites, so it answers whether a path was
-     * already saved. A path the submission introduces is absent from it and is still
+     * It is read from the registry, which answers whether a path was already saved. A path the submission introduces is absent from it and is still
      * checked. A work folder's path counts, because the save keeps it.
      *
      * @return list<string>
@@ -1834,25 +997,6 @@ class LibraryConfigSyncService implements LibraryProjection
         }
 
         return $paths;
-    }
-
-    /** @return array<string, mixed> */
-    public function getSyncStatus(): array
-    {
-        /** @var int $mtime */
-        $mtime = $this->getSettingValue(self::KEY_FILE_MTIME, 0);
-        /** @var string $hash */
-        $hash = $this->getSettingValue(self::KEY_FILE_HASH, '');
-        /** @var int $version */
-        $version = $this->getSettingValue(self::KEY_SCHEMA_VERSION, 0);
-
-        return [
-            'last_synced_at'      => $this->getSettingValue(self::KEY_LAST_SYNCED_AT),
-            'last_sync_direction' => $this->getSettingValue(self::KEY_LAST_SYNC_DIRECTION),
-            'config_json_mtime'   => $mtime,
-            'config_json_hash'    => $hash,
-            'schema_version'      => $version,
-        ];
     }
 
     /**
@@ -1925,7 +1069,7 @@ class LibraryConfigSyncService implements LibraryProjection
     }
 
     /**
-     * Serialize normalized {@see Connection} models into the config.json `connections`
+     * Serialize normalized {@see Connection} models into the `connections`
      * object shape (keyed by id, id-less values).
      *
      * @param array<string, Connection> $connections
@@ -1941,96 +1085,11 @@ class LibraryConfigSyncService implements LibraryProjection
         return $out;
     }
 
-    /**
-     * Records the config.json now on disk as synced, for a writer that changed the file and
-     * the database together and must not have its write read back as an outside edit.
-     *
-     * @return Result<null>
-     */
-    public function stampConfigSignature(string $direction): Result
-    {
-        return $this->updateSyncMetadata($this->config->getConfigJsonPath(), $direction);
-    }
-
-    /**
-     * Takes a {@see stampConfigSignature()} back, to what {@see getSyncStatus()} answered before it,
-     * so the next sync compares config.json with the tables.
-     *
-     * @param array<string, mixed> $status
-     * @return Result<null>
-     */
-    public function putBackConfigSignature(array $status): Result
-    {
-        return $this->persistSyncMetadata(
-            ['mtime' => $status['config_json_mtime'] ?? 0, 'hash' => $status['config_json_hash'] ?? ''],
-            Cast::toString($status['last_sync_direction'] ?? ''),
-        );
-    }
-
-    /** @return Result<null> */
-    private function updateSyncMetadata(string $configPath, string $direction): Result
-    {
-        $signatureResult = $this->getFileSignature($configPath);
-        if ($signatureResult->isFailure()) {
-            return $signatureResult;
-        }
-
-        /** @var array<string, mixed> $signature */
-        $signature = $signatureResult->getValue();
-        return $this->persistSyncMetadata($signature, $direction);
-    }
-
-    /** @param array<string, mixed> $signature *
-     * @return Result<null>
-     */
-    private function persistSyncMetadata(array $signature, string $direction): Result
-    {
-        $sigMtime = Cast::toInt($signature['mtime'] ?? 0);
-        $sigHash = Cast::toString($signature['hash'] ?? '');
-
-        // Results collected and checked in the foreach loop below (lines 231-234).
-        $writes = [
-            $this->appSettingsRepository->upsertRaw(self::KEY_LAST_SYNCED_AT, gmdate(DATE_ATOM)),
-            $this->appSettingsRepository->upsertRaw(self::KEY_LAST_SYNC_DIRECTION, $direction),
-            $this->appSettingsRepository->upsertRaw(self::KEY_FILE_MTIME, (string) $sigMtime),
-            $this->appSettingsRepository->upsertRaw(self::KEY_FILE_HASH, $sigHash),
-            $this->appSettingsRepository->upsertRaw(self::KEY_SCHEMA_VERSION, (string) ConfigJsonStore::SCHEMA_VERSION),
-        ];
-
-        foreach ($writes as $result) {
-            if ($result->isFailure()) {
-                return $result;
-            }
-        }
-
-        return Result::success('Sync metadata updated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /** @return Result<array<mixed>> */
-
-    private function getFileSignature(string $path): Result
-    {
-        if (!is_file($path)) {
-            return Result::fileNotFoundFailure('Config file not found: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
-        }
-
-        $hash = @sha1_file($path);
-        $mtime = @filemtime($path);
-        if (!is_string($hash) || $mtime === false) {
-            return Result::fileSystemFailure('Failed calculating config file signature: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
-        }
-
-        return Result::successWithArray([
-            'hash'  => $hash,
-            'mtime' => (int) $mtime,
-        ], 'Config file signature calculated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
     private function getSettingValue(string $key, mixed $default = ''): mixed
     {
         $result = $this->appSettingsRepository->getByKey($key);
         if ($result->isFailure()) {
-            $this->logger->debug('Failed loading sync setting for key=' . $key . ', using default.', LogCategory::forClass(self::class));
+            $this->logger->debug('Failed loading the setting ' . $key . ', using default.', LogCategory::forClass(self::class));
             return $default;
         }
 
@@ -2043,171 +1102,14 @@ class LibraryConfigSyncService implements LibraryProjection
     }
 
     /**
-     * How much of the live library this config would remove, null when it removes nothing,
-     * and a failure when the size cannot be measured.
-     *
-     * Null rather than a zero assessment because "nothing to remove" is the steady state,
-     * a config that matches the database, and it must cost nothing. The two counts below
-     * only run once the pre-flight has found paths going away, so a boot that changes no
-     * libraries pays one indexed read of `library_paths` and stops.
-     *
-     * A failure from any of the three reads is a refusal, not a null. The caller uses this
-     * to decide whether a soft-delete of most of the library goes ahead unattended, and a
-     * database that will not answer is not an answer of "small enough".
-     *
-     * @param list<Library> $libraries
-     * @return Result<BulkDeletionAssessment|null>
-     */
-    private function assessConfiguredRemoval(array $libraries): Result
-    {
-        if (!$this->bulkDeletionGuard->isEnabled()) {
-            return Result::successWithNullableObject(
-                null,
-                BulkDeletionAssessment::class,
-                'Bulk deletion guard is off.',
-                LogLevel::Debug,
-            )->withCategory(LogCategory::forClass(self::class));
-        }
-
-        $pathsResult = $this->libraryRepository->capturePathsForRemovedLibraries($libraries)
-            ->log($this->resultHandler, __METHOD__);
-        if ($pathsResult->isFailure()) {
-            return Result::databaseFailure(
-                'The paths this config would remove could not be read: ' . ReaderMessage::of($pathsResult),
-            )->withFailureReason(MessageAudience::Reader)->withCause($pathsResult)->withCategory(LogCategory::forClass(self::class));
-        }
-
-        /** @var list<string> $paths */
-        $paths = $pathsResult->getValue();
-        if ($paths === []) {
-            return Result::successWithNullableObject(
-                null,
-                BulkDeletionAssessment::class,
-                'This config removes no library path.',
-                LogLevel::Debug,
-            )->withCategory(LogCategory::forClass(self::class));
-        }
-
-        $affectedResult = $this->mediaFileScopeRepository->countLiveFilesUnderPaths($paths)
-            ->log($this->resultHandler, __METHOD__);
-        $liveTotalResult = $this->mediaFileScopeRepository->countLiveFiles()
-            ->log($this->resultHandler, __METHOD__);
-        if ($affectedResult->isFailure() || $liveTotalResult->isFailure()) {
-            $failed = $affectedResult->isFailure() ? $affectedResult : $liveTotalResult;
-            return Result::databaseFailure(
-                'The size of the removal this config makes could not be counted: ' . ReaderMessage::of($failed),
-            )->withFailureReason(MessageAudience::Reader)->withCause($failed)->withCategory(LogCategory::forClass(self::class));
-        }
-
-        return Result::successWithNullableObject(
-            $this->bulkDeletionGuard->assess($affectedResult->getValue(), $liveTotalResult->getValue()),
-            BulkDeletionAssessment::class,
-            'Configured removal assessed.',
-            LogLevel::Debug,
-        )->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Records that the guard could not measure the removal, and ends the boot pass.
-     *
-     * No library is written, as for a removal that is too large. Nothing is
-     * written to the blocked-removal counters, because there is no measurement to write and
-     * the health check states a share. Every boot re-assesses, so the sync applies itself
-     * once the database answers again.
-     *
-     * @return Result<mixed>
-     */
-    private function refuseUnmeasuredRemoval(string $reason): Result
-    {
-        $this->logger->error(sprintf(
-            'Config sync stopped before writing: the bulk-deletion guard could not size what'
-            . ' applying config.json would remove, so no library was changed. %s',
-            $reason,
-        ), LogCategory::forClass(self::class));
-
-        return Result::noOp(
-            'Config sync stopped: the size of its removal could not be measured.',
-            LogLevel::Warning,
-        )->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Records the refused removal and returns the no-op the boot pass ends on.
-     *
-     * No library is written, not just the destructive half. A config this far from the
-     * database is not a config to half-apply: adding its libraries while refusing to remove
-     * the others would leave a state neither the file nor the database describes, and the
-     * user is about to be asked about the file as a whole. The connections are synced by then,
-     * because one that is missing keeps its data.
-     *
-     * Sync metadata is not persisted. The mtime and hash pair is the already-synced guard,
-     * so writing it here marks a config that never applied as applied, and the next boot
-     * skips the check that is the only thing telling the user anything is wrong. Left
-     * unwritten, every boot re-assesses: fix config.json and the next start syncs normally,
-     * with no state to clear by hand.
-     *
-     * @return Result<mixed>
-     */
-    private function refuseBulkRemoval(BulkDeletionAssessment $assessment): Result
-    {
-        $this->logger->warning(sprintf(
-            'Config sync stopped before writing: applying config.json would soft-delete %s.'
-            . ' No files were marked and no libraries were changed. Remove or keep the libraries on'
-            . ' ' . SettingsPath::Status->value . ', or correct config.json and restart.',
-            $assessment->describe(),
-        ), LogCategory::forClass(self::class));
-
-        // Status shows the count as a share of the total, so the two are always of one refusal.
-        $this->appSettingsRepository->upsertTogether([
-            HeldConfigRemoval::KEY_AFFECTED => (string) $assessment->affected,
-            HeldConfigRemoval::KEY_LIVE_TOTAL => (string) $assessment->liveTotal,
-            HeldConfigRemoval::KEY_AT => gmdate(DATE_ATOM),
-        ])->log($this->resultHandler, __METHOD__);
-
-        return Result::noOp(
-            'Config sync stopped: it would soft-delete ' . $assessment->describe() . '.',
-            LogLevel::Warning,
-        )->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Retires the record of a held removal that config.json no longer makes, for a start that skips
-     * the sync because config.json matches the copy it last synced. A sync would retire it when it
-     * completes, and without this a record left in that state stayed on Settings, Status with
-     * nothing to answer, although the held panel says the hold ends when Tabularr restarts.
-     */
-    private function retireStaleHold(): void
-    {
-        $stale = $this->heldLibraries->isStale()->log($this->resultHandler, __METHOD__);
-        if ($stale->isFailure() || !$stale->getValue()) {
-            return;
-        }
-        $this->clearBlockedRemoval();
-        $this->logger->info('The Bulk Delete Guard no longer holds a removal, because config.json no longer removes a library.', LogCategory::forClass(self::class));
-    }
-
-    /** Forgets a refused removal once a sync or a save has written the libraries. */
-    private function clearBlockedRemoval(): void
-    {
-        // Retired, not zeroed: `upsertRaw()` sets `deleted_at IS NULL` on conflict, so a later
-        // refusal writes the same rows back rather than needing a second spelling of
-        // "there is nothing pending" that the health check would also have to know.
-        $this->appSettingsRepository->softDeleteKeys([
-            HeldConfigRemoval::KEY_AFFECTED,
-            HeldConfigRemoval::KEY_LIVE_TOTAL,
-            HeldConfigRemoval::KEY_AT,
-        ])->log($this->resultHandler, __METHOD__);
-    }
-
-    /**
-     * Runs LibraryPathDeletionCleaner for every removed path detected by
-     * syncFromConfig.  Must be called BEFORE recomputeMediaFileLibraryAffinity
-     * so the cleaner sets deleted_at and recompute only touches live rows.
+     * Runs LibraryPathDeletionCleaner for every path the save removed. It runs before the
+     * affinity is worked out again, so the cleaner sets deleted_at and the recompute touches only
+     * live rows.
      *
      * Files under a path some library still configures stay live, and the recompute moves
      * them to that library.
      *
-     * @param Result $syncResult Result from syncFromConfig, whose value may contain 'removed_paths'.
+     * @param Result $syncResult the save's result, whose value may contain 'removed_paths'.
      * @phpstan-param Result<mixed> $syncResult
      */
     private function purgeRemovedPaths(Result $syncResult): void

@@ -193,13 +193,14 @@ echo '{"reference_checkout": "<main>"}' > "<main>/data/shared-copy.json"
 echo '{"reference_checkout": "<main>"}' > "<db dir>/shared-copy.json"
 ```
 
-A held start that may open the copy, because the copy is at its schema or every step is
-develop's, never syncs its own data root's `config.json` into the copy, so the copy's libraries
-and connections come from the main checkout's data root alone. Libraries and connections a person
-saves on a held preview's settings pages are written as on any root when the preview's data root is
-the main checkout's, which holds `shared-copy.json` too, because that root's `config.json` and the
-copy belong together. On another data root that names the copy, which holds no `shared-copy.json`
-of its own, such a save is refused and nothing is written.
+The copy is the one store of its libraries and connections, as on every install, so a held start
+that may open it, because the copy is at its schema or every step is develop's, reads them from the
+copy and imports nothing of its own data root into it. A data root that names the copy and holds no
+`shared-copy.json` of its own, which `OtherRootsCopy` tells, imports neither its `config.json` nor
+its `libraries-and-connections.json` into the copy, and starts no background runner, so the main
+checkout's data root alone runs schedules and the folder watcher on the copy. Libraries and
+connections a person saves on a preview's settings pages are written into the copy's tables, as a
+save on any root writes its database.
 
 | A worktree's code on the shared root | What happens |
 |---|---|
@@ -208,7 +209,7 @@ of its own, such a save is refused and nothing is written.
 | A step develop does not have, or has in another form | It does not start, and it names each such step and both schemas. |
 | A copy newer than the worktree's code | It does not start, and it names both schemas. Merging develop is the fix. |
 | `TABULARR_DB_PATH` names another database at another schema | It does not start, because updating that database would write its backup into the shared root and remove backups there by the rows it holds. |
-| Another data root's `config.json` names the copy's folder in `db_dir`, or its `TABULARR_DB_PATH` names the copy | It is held as on the shared root, by the file in the copy's folder, it never syncs that root's `config.json` into the copy, and a save on its Connections or Libraries page is refused. |
+| Another data root's `config.json` names the copy's folder in `db_dir`, or its `TABULARR_DB_PATH` names the copy | It is held as on the shared root, by the file in the copy's folder, it imports nothing of that root's files into the copy, and it starts no background runner. |
 | The main checkout brings the copy past the code of a preview that is running | The next request answers 503 with the page that says why. |
 | An older copy is swapped in while a worker preview runs | The next request starts the worker again, which brings the copy up as its own start would, when every step is develop's. |
 | A merge changes the worktree's steps while its preview runs | The next start compares them again. A `php -S` preview starts again at every request, and a worker preview restarts when a file changes. |

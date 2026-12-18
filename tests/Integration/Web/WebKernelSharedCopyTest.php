@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Library\ConfigJsonLibraries;
 use Tests\Support\MigrationV81Fixture;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -207,16 +208,16 @@ final class WebKernelSharedCopyTest extends TestCase
 
     /**
      * 726-REVIEW-STAGED-SECOND-ROUND 2, option D: a held start that may open the copy, at its own
-     * schema, never syncs its own data root's config.json into it, so the copy keeps the
-     * connections, libraries, and settings rows the main checkout's root gave it, whatever another
-     * root that names its folder lists.
+     * schema, never imports its own data root's libraries and connections into it, so the copy
+     * keeps the connections, libraries, and settings rows the main checkout's root gave it,
+     * whatever another root that names its folder lists.
      */
     public function testAHeldStartLeavesTheCopysConnectionsAndSettingsAsTheyWere(): void
     {
         $sharedFolder = $this->createTemporaryDirectory('shared-databases');
         $this->writeConfig($sharedFolder, ['main_sonarr' => ['id' => 'main_sonarr', 'name' => 'Main Sonarr', 'type' => 'sonarr', 'address' => '127.0.0.1:1', 'api_key' => 'main-key']]);
         (new WebKernel(new Bootstrap()))->warmRuntimeBootstrap();
-        self::assertSame(['main_sonarr'], array_column($this->rows($sharedFolder, 'connections'), 'config_key'), 'The main root\'s start synced its connection into the copy.');
+        self::assertSame(['main_sonarr'], array_column($this->rows($sharedFolder, 'connections'), 'config_key'), 'The main root\'s start imported its connection into the copy.');
         $this->markFolder($sharedFolder, $this->createTemporaryDirectory('main-checkout'));
 
         $this->root = $this->createTemporaryDirectory('private-root');
@@ -289,6 +290,8 @@ final class WebKernelSharedCopyTest extends TestCase
         $config['connections'] = $connections;
 
         file_put_contents($this->root . '/config.json', (string) json_encode($config, JSON_PRETTY_PRINT));
+        // A new database imports its libraries and connections from the copy, not from config.json.
+        ConfigJsonLibraries::moveIntoTheCopy($this->root . '/config.json');
     }
 
     /** Seeds a copy at `$version` and a runtime.db at the code's runtime schema in `$folder`. */

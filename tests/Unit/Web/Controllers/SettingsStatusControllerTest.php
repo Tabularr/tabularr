@@ -368,9 +368,7 @@ final class SettingsStatusControllerTest extends TestCase
             ),
             new TaskRegistry(),
             self::createStub(\App\Backup\WaitingRestore::class),
-            self::createStub(\App\Web\Services\HeldLibrariesAnswers::class),
             $move ?? self::createStub(\App\Web\Setup\SetupWebhookPortMove::class),
-            self::createStub(\App\Core\Logging\LoggerInterface::class),
             $this->schedules ?? $this->noSchedules(),
         );
     }
