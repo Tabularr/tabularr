@@ -360,6 +360,57 @@ final class MediaTableServiceTest extends TestCase
         self::assertTrue($first['in_library']);
     }
 
+    /** Two hits that read the same each carry where they are, and a hit like no other carries nothing. */
+    public function testSuggestionsThatReadTheSameCarryTheirPlace(): void
+    {
+        $copy = static fn(int $id, string $title, string $path, string $library): GeneralSearchResult => new GeneralSearchResult(
+            entityType: 'series',
+            entityId: $id,
+            mediaTitleId: $id,
+            title: $title,
+            parentTitle: '',
+            artist: '',
+            titlePath: $path,
+            releaseYear: 2005,
+            tvdbId: '73244',
+            tmdbId: null,
+            imdbId: null,
+            volumeNumber: null,
+            entryNumber: null,
+            libraryName: $library,
+        );
+        $searchRepository = self::createStub(GeneralSearchRepository::class);
+        $searchRepository->method('search')->willReturn(Result::successWithArray([
+            'items' => [
+                $copy(28426, 'The Office (US)', '/tv/FOREIGN/The Office (US) (2005) (Spanish) {tvdb-73244}', 'FOREIGN'),
+                $copy(28427, 'The Office (US)', '/tv/Shows/The Office (US) (2005) {tvdb-73244}', 'Shows'),
+                $copy(33305, 'The Office (AU)', '/tv/Shows/The Office (AU) (2005)', 'Shows'),
+            ],
+            'has_more' => false,
+            'stopped' => false,
+            'close_search' => false,
+        ], 'results'));
+
+        $result = $this->makeService(
+            self::createStub(MediaTableRepository::class),
+            generalSearchRepository: $searchRepository,
+        )->fetchSearchSuggestions(new Request('GET', '/media/search', ['q' => 'the office', 'types' => 'series']));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $payload = $result->getValue();
+        self::assertIsArray($payload);
+        $items = $payload['items'] ?? null;
+        self::assertIsArray($items);
+        self::assertSame(
+            [
+                ['label' => 'Library', 'value' => 'FOREIGN', 'path' => false],
+                ['label' => 'Library', 'value' => 'Shows', 'path' => false],
+                null,
+            ],
+            array_map(static fn(mixed $item): mixed => is_array($item) && array_key_exists('place', $item) ? $item['place'] : 'absent', $items),
+        );
+    }
+
     /** A hit with nothing behind it says so, and falls back to the title's folder. */
     public function testASuggestionWithNoFilesIsReportedAsNotInTheLibrary(): void
     {

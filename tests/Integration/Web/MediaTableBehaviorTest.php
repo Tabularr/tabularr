@@ -1336,7 +1336,7 @@ final class MediaTableBehaviorTest extends TestCase
         $headers = $response->getHeaders();
 
         self::assertSame(
-            ['id' => $id, 'name' => 'Beta', 'path' => $this->library . '/Nested'],
+            ['id' => $id, 'name' => 'Beta', 'path' => $this->library . '/Nested', 'crumb' => 'Beta'],
             json_decode($headers['X-Media-Table-Title-Place'] ?? 'null', true, 512, JSON_THROW_ON_ERROR),
         );
         self::assertSame(

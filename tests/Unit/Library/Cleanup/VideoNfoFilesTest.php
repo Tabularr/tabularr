@@ -43,6 +43,34 @@ final class VideoNfoFilesTest extends TestCase
         self::assertSame($expected, VideoNfoFiles::belongingTo($video, $folder));
     }
 
+    /** @return iterable<string, array{string, list<string>, list<string>, ?string}> */
+    public static function runs(): iterable
+    {
+        $film = ['Zodiac (2007).mkv', 'Zodiac (2007).nfo', 'movie.nfo', 'poster.jpg'];
+        yield 'a film takes its movie.nfo' => ['movie.nfo', ['Zodiac (2007).mkv'], $film, 'Zodiac (2007).mkv'];
+        yield 'a film takes the NFO named for it' => ['Zodiac (2007).nfo', ['Zodiac (2007).mkv'], $film, 'Zodiac (2007).mkv'];
+        $parts = ['Film - cd1.mkv', 'Film - cd2.mkv', 'movie.nfo'];
+        yield 'the last part of the run takes movie.nfo' => ['movie.nfo', ['Film - cd2.mkv', 'Film - cd1.mkv'], $parts, 'Film - cd1.mkv'];
+        yield 'a part that stays keeps movie.nfo' => ['movie.nfo', ['Film - cd1.mkv'], $parts, null];
+        yield 'a video the folder no longer holds takes nothing' => ['movie.nfo', ['Other.mkv'], ['movie.nfo', 'Film.mkv'], null];
+        $season = ['Show - S01E01.mkv', 'Show - S01E01.nfo', 'Show - S01E02.mkv', 'Show - S01E02.nfo', 'season.nfo'];
+        yield 'an episode takes its own NFO' => ['Show - S01E02.nfo', ['Show - S01E01.mkv', 'Show - S01E02.mkv'], $season, 'Show - S01E02.mkv'];
+        yield 'no episode takes season.nfo' => ['season.nfo', ['Show - S01E01.mkv', 'Show - S01E02.mkv'], $season, null];
+    }
+
+    /**
+     * The video of a run that takes an NFO file to the trash with it, as each moves in the run's
+     * order and reads its folder once it left.
+     *
+     * @param list<string> $videos
+     * @param list<string> $folder
+     */
+    #[DataProvider('runs')]
+    public function testTheVideoOfARunThatTakesAnNfoFile(string $nfo, array $videos, array $folder, ?string $expected): void
+    {
+        self::assertSame($expected, VideoNfoFiles::ownerIn($nfo, $videos, $folder));
+    }
+
     public function testTheFolderIsReadAfterTheVideoLeftIt(): void
     {
         $folder = $this->createTemporaryDirectory('video-nfo-files');

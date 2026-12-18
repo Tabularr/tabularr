@@ -277,10 +277,15 @@ class MediaDetailRepository
 
     /**
      * The name and current folder of a title, which a title place in the Media Table resolves
-     * to on every request. It reads one row by primary key, because the table asks on each
-     * fetch. An empty array means no title has the id, or it has no folder.
+     * to on every request, and the label of its crumb in the path bar. An empty array means no
+     * title has the id, or it has no folder.
      *
-     * @return Result<array{id: int, name: string, path: string}|array{}>
+     * The crumb names the title, and names its folder instead when another title has the same
+     * name, because two copies of one series, such as a dub kept beside the original, read the
+     * same in the path bar otherwise. The check reads every title's name, which takes a few
+     * milliseconds on 70,000 titles and needs no index of its own.
+     *
+     * @return Result<array{id: int, name: string, path: string, crumb: string}|array{}>
      */
     public function fetchTitlePlace(int $titleId): Result
     {
@@ -289,7 +294,12 @@ class MediaDetailRepository
         }
 
         $fetchResult = $this->sqliteStatementRunner->fetchOne(
-            "SELECT mt.id, COALESCE(NULLIF(mt.title, ''), mt.artist, '') AS name, mt.title_path
+            "SELECT mt.id, COALESCE(NULLIF(mt.title, ''), mt.artist, '') AS name, mt.title_path,
+                    EXISTS (
+                        SELECT 1 FROM media_titles other
+                         WHERE other.id <> mt.id
+                           AND COALESCE(NULLIF(other.title, ''), other.artist, '') = COALESCE(NULLIF(mt.title, ''), mt.artist, '')
+                    ) AS shares_name
                FROM media_titles mt
               WHERE mt.id = :id",
             [':id' => [$titleId, SQLITE3_INTEGER]],
@@ -306,10 +316,13 @@ class MediaDetailRepository
             return Result::successWithArray([], 'No title place for id=' . $titleId . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
+        $name = RowCast::string($row['name'] ?? null);
+
         return Result::successWithArray([
-            'id'   => RowCast::int($row['id'] ?? null),
-            'name' => RowCast::string($row['name'] ?? null),
-            'path' => $path,
+            'id'    => RowCast::int($row['id'] ?? null),
+            'name'  => $name,
+            'path'  => $path,
+            'crumb' => $name !== '' && RowCast::bool($row['shares_name'] ?? null) ? PathNormalizer::baseName($path) : $name,
         ], 'Title place loaded for id=' . $titleId . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
