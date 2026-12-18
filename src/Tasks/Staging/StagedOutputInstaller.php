@@ -277,7 +277,7 @@ class StagedOutputInstaller
         $partOneStamp = $partOne?->sourceStamp();
         if ($joined === null || $partOne === null || $partOneStamp === null) {
             $this->removeCopies($copies);
-            return Result::logicFailure('The output was not installed, and the original stays where it is. The row does not say where part 1 goes. Reject the output and run the task again.')
+            return Result::logicFailure('The output was not installed, and the original stays where it is. The Staged Files row does not say where the first part goes. Reject the output and run the task again.')
                 ->withFailureReason(StagedInstallRefusal::RowIncomplete)->withCategory(LogCategory::forClass(self::class));
         }
 
