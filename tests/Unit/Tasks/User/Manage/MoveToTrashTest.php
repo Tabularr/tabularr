@@ -30,12 +30,16 @@ use App\MediaManager\Models\TrashUnmonitorPlan;
 use App\MediaManager\TrashUnmonitorCoordinator;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\User\Manage\MoveToTrash;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Files\FixedDirectoryWriteAccess;
 use Tests\Support\FileTransferFactory;
@@ -374,6 +378,51 @@ final class MoveToTrashTest extends TestCase
         self::assertSame('Keep it', $batch->getOutcome($files[1])?->protectedBy);
         self::assertSame('Keep it', $batch->getOutcome($files[0])?->protectedBy);
         self::assertSame([], $moves->owed);
+    }
+
+    /**
+     * An NFO item whose video another app deleted before the video's turn, as Radarr deletes the
+     * file an upgrade replaces, goes to the trash on its own under the claim the video took for
+     * it, rather than stay with the deleted video's result.
+     */
+    public function testAnNfoItemWhoseVideoWasDeletedGoesOnItsOwn(): void
+    {
+        $folder = $this->moviesDir . '/Zodiac (2007)';
+        mkdir($folder, 0777, true);
+        foreach (['Zodiac (2007).mkv', 'movie.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $files = [new TaskRunFile($folder . '/movie.nfo'), new TaskRunFile($folder . '/Zodiac (2007).mkv')];
+        $files[0]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 81]);
+        $files[1]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 82]);
+        // The video is deleted as the run claims it, so the claim finds it gone.
+        $claimed = [];
+        $queue = self::createStub(TaskQueueRepository::class);
+        $queue->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $jobId, int $mediaFileId, ?string $path, array $along) use (&$claimed): Result {
+            $claimed[] = [$path, $along];
+            if ($path !== null && str_ends_with($path, '.mkv')) {
+                unlink($path);
+            }
+
+            return Result::successWithBool(true);
+        });
+        $queue->method('releaseFileClaim')->willReturn(Result::success());
+        $batch = new BatchContext($files);
+        $batch->setFileMutationClaim(new FileMutationClaim($queue, FileTransferFactory::silentLogger(), 82, new TaskDeadline(new SettableMonotonicClock())));
+        $moves = new RecordedTrashMoves();
+
+        $this->nfoProcessor($moves)->processBatch($batch);
+
+        self::assertSame([[$folder . '/Zodiac (2007).mkv', [$folder . '/movie.nfo']]], $claimed, 'The video claimed movie.nfo with itself.');
+        self::assertSame('Moved or deleted before the change started', $batch->getOutcome($files[1])?->report?->summary);
+        $outcome = $batch->getOutcome($files[0]);
+        self::assertNotNull($outcome);
+        self::assertTrue($outcome->changed, 'movie.nfo went to the trash on its own.');
+        self::assertSame('Moved to the trash', $outcome->report?->summary);
+        self::assertFileDoesNotExist($folder . '/movie.nfo');
+        $hint = $moves->owed[$folder . '/.trash/MoveToTrash/Zodiac (2007)/movie.nfo.trashed']['hint'] ?? null;
+        self::assertInstanceOf(TrashRecordHint::class, $hint);
+        self::assertSame(81, $hint->mediaFileId);
     }
 
     /**

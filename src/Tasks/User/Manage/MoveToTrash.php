@@ -254,9 +254,11 @@ class MoveToTrash extends AbstractBatchProcessor
      * Settles the NFO files that waited for this video when it did not go to the trash. When the
      * video's claim held them, the video failed after a safety policy, another run, and the file's
      * use let it go ahead, so they go to the trash on their own, as an NFO file whose video the
-     * trash refuses does, unless a stop was asked, which starts no other file. When the claim held
-     * them back, the same reason holds them, so they take the video's result, and a video that
-     * moved away before its claim leaves them in their folder.
+     * trash refuses does, unless a stop was asked, which starts no other file. A video that another
+     * app deleted before its turn was found gone after its claim passed the safety policies and
+     * locked them with it, and nothing is left to keep them with, so they go on their own too. When
+     * the claim held them back, the same reason holds them, so they take the video's result, and a
+     * video that moved to another folder before its turn leaves them in their folder.
      */
     #[\Override]
     protected function afterItem(TaskRunFile $taskRunFile, BatchContext $batch): void
@@ -270,7 +272,7 @@ class MoveToTrash extends AbstractBatchProcessor
         foreach ($nfos as $nfo) {
             if ($batch->getDeadline()?->stopAsked() ?? false) {
                 $this->leftBehind($nfo, $batch, true);
-            } elseif (isset($this->heldAlong[spl_object_id($taskRunFile)])) {
+            } elseif (isset($this->heldAlong[spl_object_id($taskRunFile)]) || $outcome?->report?->summary === FileReport::REASON_GONE_BEFORE_CHANGE) {
                 $batch->setOutcome($nfo, $this->trashAlone($nfo));
                 if ($batch->getOutcome($nfo)?->changed === true) {
                     $batch->reconcileItem($nfo);
@@ -320,7 +322,7 @@ class MoveToTrash extends AbstractBatchProcessor
 
             return ProcessOutcome::failed()->withReport(FileReport::failure(Result::fileSystemFailure('Could not move the file to the trash')->withCause($moved)));
         }
-        $this->logger->info(LogText::path($realPath) . ' went to the trash on its own, because its video stayed.', LogCategory::forClass(self::class));
+        $this->logger->info(LogText::path($realPath) . ' went to the trash on its own, because its video did not go there.', LogCategory::forClass(self::class));
         $this->trashed[spl_object_id($nfo)] = $realPath;
         $directory = dirname($realPath);
         $this->deletedDirectories[$directory] = $directory;
