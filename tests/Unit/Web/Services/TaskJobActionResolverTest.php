@@ -206,8 +206,37 @@ final class TaskJobActionResolverTest extends TestCase
     }
 
     /**
-     * Undo of a Rename from Template run that renamed title folders too says the folders keep
-     * their new names, counted from the folders the run moved, because Undo gives the files their
+     * A Move Files run and a moving import offer Undo as a move while their move lists last. A
+     * copying import moves nothing, so it offers no Undo and never reads as a run whose list the
+     * history prune took.
+     */
+    public function testMoveFilesAndAMovingImportOfferUndoAsAMoveAndACopyingImportOffersNone(): void
+    {
+        $history = self::createStub(TaskFileHistoryRepository::class);
+        $history->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
+        $logs = self::createStub(TaskLogRepository::class);
+        $logs->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
+        $results = $this->createMock(TaskResultRepository::class);
+        $results->expects(self::once())->method('groupListLengths')->with([1, 2], 'rename-moves', 'moves', 'sidecar_of')
+            ->willReturn(Result::successWithArray([1 => 4, 2 => 1]));
+        $import = TaskKeys::of(\App\Tasks\User\Manage\ImportFiles::class);
+        $jobs = array_map(static fn(array $row): TaskJob => self::assertSucceeded(TaskJob::fromRow($row)), [
+            ['id' => 1, 'task_key' => TaskKeys::of(\App\Tasks\User\Manage\MoveFiles::class), 'status' => 'completed', 'result_changed' => 4],
+            ['id' => 2, 'task_key' => $import, 'status' => 'completed', 'result_changed' => 1, 'plan_json' => '{"mode":"move"}'],
+            ['id' => 3, 'task_key' => $import, 'status' => 'completed', 'result_changed' => 1, 'plan_json' => '{"mode":"copy"}'],
+        ]);
+
+        $actions = $this->resolver($history, $logs, results: $results, registry: new TaskRegistry())->forJobs($jobs);
+
+        self::assertSame([4, 1, 0], array_map(static fn(TaskJob $job): int => $actions->undoRenameCount($job->id), $jobs));
+        self::assertSame([true, true, false], array_map(static fn(TaskJob $job): bool => $actions->undoMoves($job->id), $jobs));
+        self::assertSame([false, false, false], array_map(static fn(TaskJob $job): bool => $actions->undoRenamePruned($job->id), $jobs));
+        self::assertSame('A folder the run made is removed once it is empty, and every other folder stays.', $actions->undoRenameDetail(1));
+    }
+
+    /**
+     * Undo of a Rename from Template run that renamed title folders too, or of a Shorten Long Paths
+     * for Windows run that had Sonarr shorten them, says the folders keep their new names, counted from the folders the run moved, because Undo gives the files their
      * names back inside the renamed folders. A run with the option on that moved no folder says
      * nothing more.
      */
@@ -219,7 +248,7 @@ final class TaskJobActionResolverTest extends TestCase
         $logs->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
         $results = self::createStub(TaskResultRepository::class);
         $results->method('groupListLengths')->willReturnCallback(static fn(array $ids, string $group, string $list): Result => Result::successWithArray(
-            $list === 'folders' ? [1 => 1, 2 => 3] : [1 => 2, 2 => 9, 3 => 4, 4 => 1],
+            $list === 'folders' ? [1 => 1, 2 => 3, 5 => 1] : [1 => 2, 2 => 9, 3 => 4, 4 => 1, 5 => 2],
         ));
         $template = TaskKeys::of(RenameFromTemplate::class);
         $jobs = array_map(static fn(array $row): TaskJob => self::assertSucceeded(TaskJob::fromRow($row)), [
@@ -227,12 +256,13 @@ final class TaskJobActionResolverTest extends TestCase
             ['id' => 2, 'task_key' => $template, 'status' => 'completed', 'result_changed' => 9, 'options_json' => '{"rename_title_folders":true}'],
             ['id' => 3, 'task_key' => $template, 'status' => 'completed', 'result_changed' => 4, 'options_json' => '{"rename_title_folders":true}'],
             ['id' => 4, 'task_key' => $template, 'status' => 'completed', 'result_changed' => 1],
+            ['id' => 5, 'task_key' => TaskKeys::of(\App\Tasks\User\Rename\ShortenFilenames::class), 'status' => 'completed', 'result_changed' => 2, 'options_json' => '{"shorten_title_folder":true}'],
         ]);
 
         $actions = $this->resolver($history, $logs, results: $results, registry: new TaskRegistry())->forJobs($jobs);
 
         self::assertSame(
-            ['The title folder the run renamed keeps its new name.', 'The 3 title folders the run renamed keep their new names.', '', ''],
+            ['The title folder the run renamed keeps its new name.', 'The 3 title folders the run renamed keep their new names.', '', '', 'The title folder the run renamed keeps its new name.'],
             array_map(static fn(TaskJob $job): string => $actions->undoRenameDetail($job->id), $jobs),
         );
     }

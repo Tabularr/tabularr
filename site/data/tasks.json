@@ -2382,7 +2382,7 @@
                 "writes_files": true,
                 "mutates_files": true,
                 "stages_output": false,
-                "reversible": false,
+                "reversible": true,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": false,
@@ -12085,7 +12085,7 @@
                 "writes_files": true,
                 "mutates_files": true,
                 "stages_output": false,
-                "reversible": false,
+                "reversible": true,
                 "leaves_disc_trees_whole": false,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": false,
@@ -12488,7 +12488,7 @@
                 "writes_files": true,
                 "mutates_files": true,
                 "stages_output": false,
-                "reversible": false,
+                "reversible": true,
                 "leaves_disc_trees_whole": false,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": true,
@@ -23670,6 +23670,10 @@
                 {
                     "reason": "The file is no longer at the name the rename gave it",
                     "when": "An undo finds no file at the name the rename gave it, because the file was moved, renamed, or deleted since."
+                },
+                {
+                    "reason": "The earlier name is too long to put back",
+                    "when": "The undo of Shorten Long Paths for Windows finds the earlier name of the file, or of a subtitle or another file beside it, past the length a file name can have in its folder, so the file keeps its shorter name. The reason names the earlier name and its length."
                 },
                 {
                     "reason": "Another file has the number {number}",

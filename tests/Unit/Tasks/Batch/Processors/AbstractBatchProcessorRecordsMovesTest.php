@@ -45,6 +45,7 @@ final class AbstractBatchProcessorRecordsMovesTest extends TestCase
         ])->report(FileReport::summary('Moved into Season 01'))->build());
 
         self::assertSame([
+            [RenameMoveList::GROUP_KEY, RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
             [RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, ['old_path' => '/tv/Show/Show S01E06.mkv', 'new_path' => '/tv/Show/Season 01/Show S01E06.mkv']],
             [RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, ['old_path' => '/tv/Show/Show S01E06.en.srt', 'new_path' => '/tv/Show/Season 01/Show S01E06.en.srt', RenameMoveList::SIDECAR_OF_KEY => '/tv/Show/Season 01/Show S01E06.mkv']],
         ], $this->appended);
@@ -57,7 +58,7 @@ final class AbstractBatchProcessorRecordsMovesTest extends TestCase
             ->withOutputs(OutputFile::movedSidecars([new SidecarMove('/tv/Show/Show S01E06.en’.srt', '/tv/Show/Show S01E06.en.srt')]))
             ->report(FileReport::summary('Replaced special characters in the name of 1 sidecar'))->build());
 
-        self::assertSame([[RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, ['old_path' => '/tv/Show/Show S01E06.en’.srt', 'new_path' => '/tv/Show/Show S01E06.en.srt']]], $this->appended);
+        self::assertSame([[RenameMoveList::GROUP_KEY, RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]], [RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, ['old_path' => '/tv/Show/Show S01E06.en’.srt', 'new_path' => '/tv/Show/Show S01E06.en.srt']]], $this->appended);
     }
 
     /** A file a rename registers anew, as a subtitle the library did not hold, is written down as it moved. */
@@ -67,7 +68,7 @@ final class AbstractBatchProcessorRecordsMovesTest extends TestCase
             ->withOutput(new OutputFile('/gone/Show S01E06.en.srt', OutputKind::AddIndependent))
             ->report(FileReport::summary('Renamed to Show S01E06.en.srt'))->build());
 
-        self::assertSame([[RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, ['old_path' => '/gone/Show S01E06.srt', 'new_path' => '/gone/Show S01E06.en.srt']]], $this->appended);
+        self::assertSame([[RenameMoveList::GROUP_KEY, RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]], [RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, ['old_path' => '/gone/Show S01E06.srt', 'new_path' => '/gone/Show S01E06.en.srt']]], $this->appended);
     }
 
     public function testATaskWithoutTheContractAndADryRunWriteNothing(): void

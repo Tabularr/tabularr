@@ -75,6 +75,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      * file afterwards.
      */
     private ?FileMutationClaim $itemClaim = null;
+
+    /** The job whose choice to ask connections is written down, so it is written once a run. */
+    private int $askRecordedFor = 0;
     private int $itemClaimMediaFileId = 0;
     private ?string $itemClaimPath = null;
     /** @var list<string> */
@@ -429,6 +432,15 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * Whether this run asks connections to rescan after its changes, which its Undo writes down and
+     * follows. A task whose plan holds the choice answers from its plan.
+     */
+    protected function askedConnectionsForUndo(): bool
+    {
+        return $this->runOptions->isAskConnectionsToRescan();
+    }
+
+    /**
      * Writes down the moves of a file a task that takes {@see RecordsMovesForUndoInterface} changed,
      * right after the task returns, so the run's Undo puts the file back: the move from the file's
      * path to its {@see OutputKind::Move} output, or to a path its file was registered at anew
@@ -444,27 +456,43 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         if (!$this instanceof RecordsMovesForUndoInterface || !$outcome instanceof ProcessOutcome || !$outcome->changed) {
             return;
         }
-        $recorder = $this->getResultRecorder();
         $oldPath = $taskRunFile->getRealPath();
         $newPath = '';
+        /** @var list<array{string, string}> $moves */
+        $moves = [];
         foreach ($outcome->outputs as $output) {
             $moved = $output->kind === OutputKind::Move
                 || ($output->kind === OutputKind::AddIndependent && !file_exists(WindowsLongPath::forPhp($oldPath)));
             if ($moved && $output->path !== $oldPath) {
                 $newPath = $output->path;
-                if (!RenameMoveList::record($recorder, $oldPath, $newPath)) {
-                    $this->logger->warning('The move of ' . LogText::path($oldPath) . ' was not written down, so Undo does not put it back.', LogCategory::forClass(self::class));
-                }
+                $moves[] = [$oldPath, $newPath];
             }
         }
+        /** @var list<array{string, string}> $sidecars */
+        $sidecars = [];
         foreach ($outcome->outputs as $output) {
-            if ($output->kind !== OutputKind::MoveAuxiliary || $output->fromPath === null || $output->fromPath === $output->path) {
-                continue;
+            if ($output->kind === OutputKind::MoveAuxiliary && $output->fromPath !== null && $output->fromPath !== $output->path) {
+                $sidecars[] = [$output->fromPath, $output->path];
             }
+        }
+        if ($moves === [] && $sidecars === []) {
+            return;
+        }
+        $recorder = $this->getResultRecorder();
+        if ($recorder !== null && $this->askRecordedFor !== $recorder->jobId()) {
+            $this->askRecordedFor = $recorder->jobId();
+            RenameMoveList::recordAskedConnections($recorder, $this->askedConnectionsForUndo());
+        }
+        foreach ($moves as [$from, $to]) {
+            if (!RenameMoveList::record($recorder, $from, $to)) {
+                $this->logger->warning('The move of ' . LogText::path($from) . ' was not written down, so Undo does not put it back.', LogCategory::forClass(self::class));
+            }
+        }
+        foreach ($sidecars as [$from, $to]) {
             if ($newPath === '') {
-                RenameMoveList::record($recorder, $output->fromPath, $output->path);
+                RenameMoveList::record($recorder, $from, $to);
             } else {
-                RenameMoveList::recordSidecar($recorder, $output->fromPath, $output->path, $newPath);
+                RenameMoveList::recordSidecar($recorder, $from, $to, $newPath);
             }
         }
     }

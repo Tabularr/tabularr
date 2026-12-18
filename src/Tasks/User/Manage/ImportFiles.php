@@ -19,6 +19,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RestoresPlannedSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Models\ProcessState;
@@ -39,6 +40,7 @@ use App\Tasks\Plans\FileOperationNamePlanner;
 use App\Tasks\Plans\ImportEntry;
 use App\Tasks\Plans\ImportPlan;
 use App\Tasks\Plans\TaskPlanRegistry;
+use App\Tasks\User\Rename\RenameMoveList;
 
 /**
  * Brings files from outside the library in. It is the server half of the desktop shell's
@@ -70,6 +72,11 @@ use App\Tasks\Plans\TaskPlanRegistry;
  * file-in-use check defers is queued again by {@see ImportLauncher}, which also holds the
  * first launch back while a source is still being written.
  *
+ * A moving import writes each move down for Undo with the folders it made, and its Undo is a
+ * Move Files run that takes each file back to the folder it was dropped from, see
+ * {@see \App\Tasks\User\Rename\RenameUndoLauncher}. A copying import moves nothing, so it writes
+ * nothing down and offers no Undo.
+ *
  * @return Result<ProcessOutcome>
  */
 #[ReadsConnections(through: [ConnectionRunWatch::class])]
@@ -86,7 +93,7 @@ use App\Tasks\Plans\TaskPlanRegistry;
     // belong with the media, and dropping a season folder must not leave the .srt files
     // behind on the user's desktop without a word.
     defaults             : ['include_extensions' => []],
-    offersUndo         : false,
+    offersUndo         : true,
     mutatesFiles         : true,
     planClass            : ImportPlan::class,
     requiresPlan         : true,
@@ -112,7 +119,7 @@ use App\Tasks\Plans\TaskPlanRegistry;
     acceptsOutsideLibraryPaths: true,
     movesFiles: true,
 )]
-class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RestoresPlannedSourcesInterface
+class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface
 {
     #[SkipReason(when: 'The run\'s import list has no entry for the file, as when it was moved or renamed after the run was queued.', blocked: true)]
     private const string NO_PLAN_ENTRY = 'No plan entry for this file';
@@ -306,6 +313,10 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
         // invocation either way.
         $claim = $this->claimFileForMutation($taskRunFile);
         if ($claim->isFailureOrNoOp()) {
+            // The folders made for this file go with it, so the next file that goes there makes
+            // them and a moving import writes them down for Undo.
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
             return $claim;
         }
 
@@ -328,6 +339,9 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
         }
 
         $this->taskPlanRegistry->recordDestination($realPath, $newPath);
+        if ($plan->isMove()) {
+            RenameMoveList::recordMadeFolders($this->getResultRecorder(), $folder->getValue());
+        }
 
         $this->logger->info(sprintf(
             '%s %s to %s',

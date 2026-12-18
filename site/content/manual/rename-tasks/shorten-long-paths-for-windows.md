@@ -62,7 +62,9 @@ The task measures each path as the Windows computer sees it, and cuts words from
 
 ### Undo
 
-The task has no *Undo Rename*. It writes down the name each file had before it shortened it, but only so that {task:cff71ed8} keeps the shorter name, as *Rename Shortened Files* says. Each file's [File History](/manual/tasks/file-history) shows it as *Renamed*, with the full name on the version before, and the *Bulk Rename* dialog in *List* mode can give a name back. Nothing goes to [the trash](/manual/tasks/trash).
+The run's row on the {page:Tasks} and its *Run Info* panel in [the task monitor](/manual/tasks/task-monitor) offer *Undo Rename*, which starts {task:ee3206ea} to give each file and the subtitles and other files beside it the names they had before this run. A title folder that Sonarr or Radarr shortened for the run keeps its shorter name, because Sonarr or Radarr holds the title there, and each file gets its earlier name back inside it. A file whose earlier name, or the earlier name of a file beside it, is longer than a file name can be in its folder keeps its shorter name, and its row in the undo's run says which name and how long it is, while the other files get their names back. A file renamed or moved since is skipped too, and so is a file whose earlier name another file now has. *Undo Rename* works as long as the run's file list is kept, until {setting:tasks.prune.age_days} clears it.
+
+The task writes down the name each file had before it shortened it, so that {task:cff71ed8} keeps the shorter name, as *Rename Shortened Files* says. A file whose long name the undo put back is no longer a shortened file, so {task:cff71ed8} renames it as usual. A file the undo gave the shorter name an earlier run of this task gave it is still a shortened file. Each file's [File History](/manual/tasks/file-history) shows it as *Renamed*, with the full name on the version before. Nothing goes to [the trash](/manual/tasks/trash).
 
 ## What it needs
 
