@@ -102,11 +102,32 @@ final class NfoDiskTest extends TestCase
         self::assertSame('<movie><title>Ours</title></movie>', file_get_contents($path));
     }
 
-    private function disk(?Config $config = null, ?string $trash = null): NfoDisk
+    /**
+     * The copy of the NFO file a write replaces asks the trash disk for its room, as every output
+     * asks, so a trash disk without it copies nothing and the file stays as it was.
+     */
+    public function testAFullTrashDiskRefusesTheCopyAndTheFileStays(): void
+    {
+        $root = $this->createTemporaryDirectory('nfo-disk-full');
+        $trash = $root . '/trash';
+        mkdir($trash);
+        $path = $root . '/movie.nfo';
+        file_put_contents($path, '<movie><title>Theirs</title></movie>');
+        $plan = new NfoPlan(NfoPlanKind::Replace, new NfoTarget($path, NfoRole::Movie, 1, $root), bytes: '<movie><title>Ours</title></movie>', foundHash: hash('xxh128', '<movie><title>Theirs</title></movie>', true));
+
+        $written = $this->disk(NfoWriteGates::on(), $trash, 10.0)->write($plan);
+
+        self::assertTrue($written->isFailure());
+        self::assertStringContainsString('movie.nfo that Tabularr keeps in the trash needs, so it was not written.', $written->getMessage());
+        self::assertSame('<movie><title>Theirs</title></movie>', file_get_contents($path));
+        self::assertSame([], array_values(array_diff(scandir($trash) ?: [], ['.', '..'])));
+    }
+
+    private function disk(?Config $config = null, ?string $trash = null, ?float $free = null): NfoDisk
     {
         $trash ??= sys_get_temp_dir();
 
-        return new NfoDisk(FileTransferFactory::sameDevice(), new FlatTrashPathProvider(static fn(): string => $trash), new ResultHandler(self::createStub(LoggerInterface::class)), new FixedInstallationId(), $config ?? NfoWriteGates::on());
+        return new NfoDisk($free === null ? FileTransferFactory::sameDevice() : FileTransferFactory::sameDeviceWithFreeSpace($free), new FlatTrashPathProvider(static fn(): string => $trash), new ResultHandler(self::createStub(LoggerInterface::class)), new FixedInstallationId(), $config ?? NfoWriteGates::on());
     }
 }
 

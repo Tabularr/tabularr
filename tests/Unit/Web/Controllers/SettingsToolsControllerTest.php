@@ -295,6 +295,29 @@ final class SettingsToolsControllerTest extends TestCase
     }
 
     /**
+     * An empty field for a tool that is on no folder of PATH names the tool in its sentence, in
+     * a code element, so a person reads which program to give a full path to or to install.
+     */
+    public function testAToolThatIsNotOnThePathIsNamedInItsSentence(): void
+    {
+        $path = getenv('PATH');
+        putenv('PATH=' . $this->createTemporaryDirectory('empty-path'));
+        try {
+            $response = $this->controller->validateTool(new Request(
+                'POST',
+                '/settings/validate-tool',
+                [],
+                ['HX-Trigger-Name' => 'tools.dovi_tool_path'],
+                ['tools_dovi_tool_path' => ''],
+            ));
+        } finally {
+            putenv($path === false ? 'PATH' : 'PATH=' . $path);
+        }
+
+        self::assertStringContainsString('Not on PATH. Give a full path to <code>dovi_tool</code>, or install it.', $response->getBody());
+    }
+
+    /**
      * The field's verdict on the file the search refuses: MediaInfo's desktop build.
      *
      * The desktop installer writes a `MediaInfo.exe` carrying the CLI package's exact

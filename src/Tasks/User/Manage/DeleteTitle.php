@@ -683,6 +683,9 @@ class DeleteTitle extends AbstractBatchProcessor
         $name = $this->router->connectionName($this->titlePathFor($file));
         $summary = $dry ? 'Would move to the trash' : 'Moved to the trash';
         $video = $this->nfoOwners[spl_object_id($file)] ?? null;
+        if ($video !== null && !$dry) {
+            return FileReport::movedToTheTrashWith($video->getBaseName());
+        }
         if ($video !== null) {
             $summary .= ' with ' . $video->getBaseName();
         }

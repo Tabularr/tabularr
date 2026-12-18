@@ -42,7 +42,7 @@ After *Copy Here*, the originals are still where they were, so there is nothing 
 
 <!-- task:needs 70f261a3 -->
 
-It needs the desktop app, because a browser gives a web page a file's contents but never its path. In a browser, use *Upload Files…* instead, which runs {task:b985d9d8}. The account Tabularr runs under has to be able to read the files, and for *Move Here* to delete them.
+It needs the desktop app, because a browser gives a web page a file's contents but never its path. In a browser, use *Upload Files…* instead, which runs {task:b985d9d8}. The account Tabularr runs under has to be able to read the files, and for *Move Here* to delete them. A copy, and a move to another drive, needs free space for the file on the library's drive, and the file fails with how much it needs when the drive has too little.
 
 ## Options
 

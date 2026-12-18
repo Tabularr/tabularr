@@ -41,6 +41,21 @@ final class OutputRoomTest extends TestCase
         self::assertStringEndsWith('needs, so it was not written.', $refused->getMessage());
     }
 
+    /**
+     * Free space and a size that round to the same whole unit are written with two decimals, and
+     * in bytes when those match too, so the sentence never says a disk has less than what it has.
+     */
+    public function testAFreeSpaceAndASizeThatRoundAlikeAreToldApart(): void
+    {
+        $twoDecimals = new OutputRoom(static fn(string $folder): float => 1_772_032.0)->check(sys_get_temp_dir(), 1_971_234, OutputRoom::outputOf('/media/Movie.srt'));
+        self::assertTrue($twoDecimals->isFailure());
+        self::assertStringContainsString('has 1.69 MB free, less than the 1.88 MB the output of', $twoDecimals->getMessage());
+
+        $bytes = new OutputRoom(static fn(string $folder): float => 1_971_000.0)->check(sys_get_temp_dir(), 1_971_234, OutputRoom::outputOf('/media/Movie.srt'));
+        self::assertTrue($bytes->isFailure());
+        self::assertStringContainsString('has 1,971,000 bytes free, less than the 1,971,234 bytes the output of', $bytes->getMessage());
+    }
+
     public function testAFreeSpaceThatCannotBeReadIsNoRefusal(): void
     {
         $room = new OutputRoom(static fn(string $folder): false => false);

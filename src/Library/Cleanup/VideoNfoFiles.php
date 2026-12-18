@@ -110,8 +110,33 @@ final class VideoNfoFiles
      */
     public static function besideMovedVideo(string $videoPath): Result
     {
+        return self::beside($videoPath);
+    }
+
+    /**
+     * The paths of the NFO files that belong to the video at `$videoPath` while it is still in its
+     * folder, which go to the trash with it, as {@see besideMovedVideo()} reads them once it left.
+     *
+     * @return Result<list<string>>
+     */
+    public static function besideVideo(string $videoPath): Result
+    {
+        return self::beside($videoPath, PathNormalizer::baseName($videoPath));
+    }
+
+    /**
+     * The paths of the NFO files that belong to the video at `$videoPath`, its folder read without
+     * the file named `$leaving`, the video itself while it has not left yet.
+     *
+     * @return Result<list<string>>
+     */
+    private static function beside(string $videoPath, ?string $leaving = null): Result
+    {
         $folder = dirname(PathNormalizer::normalize($videoPath));
         $names = self::namesIn($folder);
+        if ($names !== null && $leaving !== null) {
+            $names = array_values(array_filter($names, static fn(string $name): bool => $name !== $leaving));
+        }
         if ($names === null) {
             return Result::fileSystemFailure('The folder ' . LogText::path($folder) . ' could not be listed for the NFO files of ' . LogText::name(PathNormalizer::baseName($videoPath)) . '.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));

@@ -951,14 +951,46 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — The pictures that Tesseract reads have room in the temp folder, and Stop deletes them.**
+  Convert Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks
+  check the temp folder's free space for the pictures of the cues before Tesseract reads them, and
+  say how much the pictures need when the disk is too full, where the read failed partway. Stop
+  deletes the pictures at once, where they stayed until Clean Up Tabularr Data found them a day
+  later.
+- **Tasks — Every copy a task writes checks the free space first.** Copy Files, Import Files, Move
+  Files to another drive, and Upload Subtitles check the disk they write to before they copy, and
+  Copy Files and Move Files count the subtitles and NFO files that go with the video. The copies
+  kept in the trash by Check Actual Subtitle Language, Fix Audio Sync Delay, the subtitle
+  conversions, and the NFO writer check the trash disk too, and a copy that is only kept for you to
+  read is left out when the disk is full while the task goes on. A refusal names the video whose
+  track was copied, and says "1.62 MB free, less than the 1.79 MB" where both figures read 2 MB.
+- **Tasks — A refused copy of a picture subtitle track is logged once.** "Could not extract the
+  picture subtitles" appears once on the Events page and in the log, where it appeared twice.
+- **Library — A scan pairs a subtitle with its video in other letters on a drive that ignores
+  case.** On NTFS, on an ext4 folder that ignores case, and on other drives that ignore case, a scan
+  gives `GOEDAM - S01E02.en.srt` to the video `Goedam - S01E02.mkv` that Sonarr placed, as the
+  tasks that rename, move, and trash a video take the subtitle along. A drive that tells case apart
+  keeps the two names apart.
+- **Tasks — An NFO file that went to the trash with its video says where it went.** In Move to
+  Trash and Delete Title, the file button of the NFO file's row says that the file went to the trash
+  with the video and that Restore Original on the video's row brings both back. Move to Trash
+  claims the NFO file with its video, so no other run changes it while it moves, and the warning
+  that it changed without a claim is gone from the Events page.
+- **Tasks — An Accept that the trash refuses says so, and the advice fits the trash folder.** When
+  the trash folder cannot take the original an Accept moves there, the run says "The trash could
+  not take a file that Accept moves there." For a trash folder on a read-only drive the advice is to
+  make the drive writable or choose another trash folder on Settings → Trash, and a folder whose
+  owner or permissions refuse keeps advice of its own kind.
+
 - **Processing — A subtitle read from pictures has fewer wrong cues.** Convert Embedded Picture
   Subtitles to SRT Files writes the star a French broadcaster sets before a line to show who speaks
-  as the star, where Tesseract read an x, and keeps a cue that shows only dots as "...". The name
+  as the star, where Tesseract read an x before a capital, a small letter, or a dash, and keeps a
+  cue that shows only dots as "...". The name
   Ian is no longer written lan in English, while LAN stays. A J at the start of a line becomes a
   music note only when the line also ends with one, so a French, Italian, or Portuguese line that
   starts with a J word stays as it is, and the repair of a dash read in a DVB track's word is made
   only in the languages whose subtitles write a hyphen for dialogue, so Russian and Greek keep
-  their dashes. On a public French recording, 36 of 43 cues are now right, where 16 were.
+  their dashes. On a public French recording, 37 of 43 cues are now right, where 16 were.
 - **Tasks — A subtitle written over its original checks the free space first.** Fix Subtitle Files,
   Edit Subtitle Files, and every other task that writes a changed subtitle in place, or keeps a copy
   of the original in the trash, checks the disk first, as an output written beside its file

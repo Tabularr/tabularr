@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FilesystemLink;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderListing;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -21,6 +22,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\Paths\LinkedFolderTargets;
+use App\Library\Rename\SidecarMove;
 use App\Library\Scanner\FollowedLinkRecord;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -294,6 +296,17 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             $this->resultHandler->log($readOnly, __METHOD__);
 
             return Result::fileSystemFailure('Could not move the file')->withCause($readOnly);
+        }
+
+        // A move to another drive is a copy, so it asks the destination's disk for the room of the
+        // video and the sidecar files that follow it first, as every output asks for its room. A
+        // move on one drive is a rename, and a stopped move has its copy there already.
+        if (!$stopped) {
+            $following = array_values(array_map(static fn(SidecarMove $move): string => $move->oldPath, array_filter($sidecars, static fn(SidecarMove $move): bool => !$move->isFolder)));
+            $room = $this->fileTransfer->roomToMove([$realPath, ...$following], $newPath, OutputRoom::copyOf($realPath, count($following)))->log($this->resultHandler, __METHOD__);
+            if ($room->isFailure()) {
+                return Result::fileSystemFailure('Could not move the file')->withCause($room)->withCategory(LogCategory::forClass(self::class));
+            }
         }
 
         $carried = $this->carryPlexmatch($plan, $realPath);

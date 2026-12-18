@@ -220,11 +220,38 @@ final class TrashLocationsTest extends TestCase
         self::assertDirectoryDoesNotExist($missing);
         $result = $this->locations('', $library, FixedDirectoryWriteAccess::refusing([$library => 'Permission denied']))->rootFor($library . '/a.mkv');
         self::assertTrue($result->isFailure());
-        self::assertSame('The trash folder in ' . $library . ' cannot be written: Permission denied. Fix the ownership and permissions, or set a trash folder under ' . SettingsPath::Trash->value . '.', $result->getMessage());
+        self::assertSame('The trash folder in ' . $library . ' cannot be written: Permission denied. Check ownership and permissions on it, or set a different trash folder under ' . SettingsPath::Trash->value . '.', $result->getMessage());
         self::assertDirectoryDoesNotExist($library . '/.trash');
         $result = $this->locations($library, $library, FixedDirectoryWriteAccess::refusing([$library => 'Permission denied']))->rootFor($library . '/a.mkv');
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('The trash folder cannot be written: ' . $library . ': Permission denied.', $result->getMessage());
+    }
+
+    /**
+     * The trash folder's sentence gives the advice of its reason: a read-only drive is made
+     * writable, a full one has space freed, and a folder whose owner or permissions refuse has them
+     * checked, each with another trash folder as the other way out.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function refusedTrashFolders(): iterable
+    {
+        yield 'a read-only drive' => ['Read-only file system', 'Make the drive writable, or choose another trash folder on ' . SettingsPath::Trash->value . '.'];
+        yield 'a full drive' => ['No space left on device', 'Free some space on the disk that holds it, or set a different trash folder under ' . SettingsPath::Trash->value . '.'];
+        yield 'permissions that refuse' => ['Permission denied', 'Check ownership and permissions on it, or set a different trash folder under ' . SettingsPath::Trash->value . '.'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('refusedTrashFolders')]
+    public function testARefusedTrashFolderIsGivenTheAdviceOfItsReason(string $reason, string $advice): void
+    {
+        $library = $this->createTemporaryDirectory('trash-locations');
+
+        $configured = $this->locations($library, $library, FixedDirectoryWriteAccess::refusing([$library => $reason]))->rootFor($library . '/a.mkv');
+        $own = $this->locations('', $library, FixedDirectoryWriteAccess::refusing([$library => $reason]))->rootFor($library . '/a.mkv');
+
+        self::assertTrue($configured->isFailure() && $own->isFailure());
+        self::assertSame('The trash folder cannot be written: ' . $library . ': ' . $reason . '. Nothing can be moved to the trash until that is fixed. ' . $advice, $configured->getMessage());
+        self::assertStringEndsWith(' cannot be written: ' . $reason . '. ' . $advice, $own->getMessage());
     }
 
     public function testExactEntriesAndWindowsRoots(): void

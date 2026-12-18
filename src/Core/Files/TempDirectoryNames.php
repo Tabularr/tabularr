@@ -35,6 +35,12 @@ final class TempDirectoryNames
     /** The start of a process's scratch folder in the Temp Directory, which its process token ends. */
     public const string SCRATCH_PREFIX = 'scratch-';
 
+    /**
+     * The start of the folder a Tesseract read writes the pictures of its cues into, inside a
+     * process's scratch folder, which a hex segment of twelve characters follows.
+     */
+    public const string OCR_PICTURES_PREFIX = 'ocr-';
+
     /** The start of a running scan's folder in the Temp Directory, which its process id follows. */
     public const string LANES_PREFIX = 'scan-enrich-lanes-';
 
@@ -223,6 +229,24 @@ final class TempDirectoryNames
     public static function scratchDirectoryProcess(string $name): ?int
     {
         return preg_match('/^(?:' . self::SCRATCH_PREFIX . '|' . self::LANES_PREFIX . ')(\d+)(?:\.|$)/', $name, $match) === 1 ? (int) $match[1] : null;
+    }
+
+    /** The name of a new folder for the pictures of a Tesseract read. */
+    public static function ocrPicturesDirectoryName(): string
+    {
+        return self::OCR_PICTURES_PREFIX . bin2hex(random_bytes(6));
+    }
+
+    /**
+     * True when a recorded folder is one a Tesseract read made for its pictures inside a process's
+     * scratch folder, which a stopped run's cleanup deletes with what it holds.
+     */
+    public static function isOcrPicturesDirectory(string $path): bool
+    {
+        $path = rtrim($path, '/\\');
+
+        return preg_match('/^' . self::OCR_PICTURES_PREFIX . '[0-9a-f]{12}$/', basename($path)) === 1
+            && self::isScratchDirectoryName(basename(dirname($path)));
     }
 
     /** The output temp directory that belongs to `$directory`. */

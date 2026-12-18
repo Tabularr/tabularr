@@ -84,7 +84,7 @@ A file that an older version left in the trash with no record is found by {task:
 | Blank, the default | A hidden `.trash` folder at the top of the library folder that holds the file, or beside a file outside every library |
 | A folder | That folder, for every library |
 
-Inside each library, moving a file to the trash is usually instant, because the file stays on the same drive. If you set a folder on a different drive from your media, every move becomes a full copy, checked and then removed. If the folder you set is missing or Tabularr can't write to it, the move is refused with a message, and the file isn't put anywhere else instead.
+Inside each library, moving a file to the trash is usually instant, because the file stays on the same drive. If you set a folder on a different drive from your media, every move becomes a full copy, checked and then removed. If the folder you set is missing or Tabularr can't write to it, the move is refused with a message, and the file isn't put anywhere else instead. The message says what to do: for a folder on a drive that is read-only, make the drive writable or choose another trash folder, and for a folder Tabularr's account may not write to, give that account write access or choose another one.
 
 Inside the trash folder, each file:
 

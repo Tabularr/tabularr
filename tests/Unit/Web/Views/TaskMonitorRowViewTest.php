@@ -204,6 +204,28 @@ final class TaskMonitorRowViewTest extends TestCase
     }
 
     /**
+     * An NFO file that went to the trash with its video has its copy in the trash, which the video's
+     * Restore Original brings back, so its file button says so rather than that no copy was kept.
+     */
+    public function testAnNfoRowThatWentToTheTrashWithItsVideoSaysWhereItsCopyWent(): void
+    {
+        $html = $this->render([
+            'id'                  => 14,
+            'media_file_id'       => 303,
+            'status'              => 'evaluated',
+            'effect'              => '',
+            'file_path'           => '/media/Movies/Zodiac (2007)/Zodiac (2007).nfo',
+            'filename'            => 'Zodiac (2007).nfo',
+            'file_extension'      => 'nfo',
+            'original_deleted_at' => '2026-11-30 00:00:00',
+            'report_json'         => FileReport::movedToTheTrashWith('Zodiac (2007).mkv')->toJson(),
+        ]);
+
+        self::assertStringContainsString('This file went to the trash with Zodiac (2007).mkv, and Restore Original on the video&#039;s row brings both back.', $html);
+        self::assertStringNotContainsString('no copy of it was kept', $html);
+    }
+
+    /**
      * A rename is one string: the removed tag struck through and the added one marked,
      * with the menu holding the original and the result by role and the name on hover.
      */
