@@ -198,6 +198,10 @@ final class CurrentSchema
             )',
         );
 
+        foreach (self::MEDIA_ENTRY_ITEM_HISTORY_DDL as $statement) {
+            $this->db->exec($statement);
+        }
+
         /* sql-identifier: mediaFilesColumnSql() is this class's own literal column list */
         $this->db->exec(
             'CREATE TABLE IF NOT EXISTS media_files (' . $this->mediaFilesColumnSql() . ')',
@@ -2069,6 +2073,32 @@ SQL);
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_fast_live ON media_files(file_path, file_size, file_mtime) WHERE deleted_at IS NULL');
         $this->db->exec(self::MEDIA_FILES_DELETED_AT_INDEX);
     }
+
+    /**
+     * The episodes and tracks a file's line of versions held before, one row for each entry an
+     * item was linked to from `started_at` to `ended_at`, with the position it had there. An item
+     * gets a row when its links are written again for other episodes, or when a file renamed to
+     * another episode continues its line on another item, so a file's History still lists the
+     * episodes it was on, see docs/MEDIA_IDENTITY.md "History by identity". A row is deleted only
+     * with its entry or its item, which only the purge a person confirms and Split Apart's own
+     * rows do.
+     *
+     * @var list<string>
+     */
+    public const array MEDIA_ENTRY_ITEM_HISTORY_DDL = [
+        'CREATE TABLE IF NOT EXISTS media_entry_item_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            media_entry_id INTEGER NOT NULL,
+            media_item_id INTEGER NOT NULL,
+            position INTEGER NOT NULL CHECK (position > 0),
+            started_at TEXT NOT NULL,
+            ended_at TEXT NOT NULL,
+            FOREIGN KEY (media_entry_id) REFERENCES media_entries(id) ON DELETE CASCADE,
+            FOREIGN KEY (media_item_id) REFERENCES media_items(id) ON DELETE CASCADE
+        )',
+        'CREATE INDEX IF NOT EXISTS idx_media_entry_item_history_entry ON media_entry_item_history(media_entry_id)',
+        'CREATE INDEX IF NOT EXISTS idx_media_entry_item_history_item ON media_entry_item_history(media_item_id)',
+    ];
 
     /** The unique index that lets a returning film extra find its item by its key. */
     public const string MEDIA_ITEMS_EXTRA_KEY_INDEX = "CREATE UNIQUE INDEX IF NOT EXISTS idx_media_items_extra_key

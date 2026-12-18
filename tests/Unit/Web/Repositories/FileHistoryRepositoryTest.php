@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Repositories;
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
@@ -14,6 +15,7 @@ use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Manage\RenameFiles;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
+use App\Web\Repositories\FileHistoryIdentities;
 use App\Web\Repositories\FileHistoryRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
@@ -54,7 +56,13 @@ final class FileHistoryRepositoryTest extends TestCase
         // v23 identity shape: media_items no longer carries media_entry_id; the
         // item to entry link lives in the media_entry_items junction. The production
         // file-history SQL reads that junction, so it must exist here too.
-        $this->db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1)');
+        $this->db->exec("CREATE TABLE media_items (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'title', extra_key TEXT)");
+        $this->db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT)');
+        $this->db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER NOT NULL, number INTEGER)');
+        $this->db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, media_volume_id INTEGER NOT NULL, media_title_id INTEGER NOT NULL, number INTEGER NOT NULL)');
+        foreach (CurrentSchema::MEDIA_ENTRY_ITEM_HISTORY_DDL as $statement) {
+            $this->db->exec($statement);
+        }
         $this->db->exec('CREATE TABLE media_entry_items (
             media_entry_id INTEGER NOT NULL, media_item_id INTEGER NOT NULL, media_title_id INTEGER NOT NULL,
             position INTEGER NOT NULL DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -64,7 +72,7 @@ final class FileHistoryRepositoryTest extends TestCase
         // v41 to keep this append-only backbone slim (see CurrentSchema::mediaFilesColumnSql()).
         $this->db->exec('CREATE TABLE media_files (
             id INTEGER PRIMARY KEY AUTOINCREMENT, media_item_id INTEGER, file_path TEXT, filename TEXT,
-            file_extension TEXT, file_size INTEGER DEFAULT 0, file_mtime INTEGER DEFAULT 0,
+            file_extension TEXT, file_size INTEGER DEFAULT 0, file_mtime INTEGER DEFAULT 0, edge_hash BLOB,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP, deleted_at TEXT, deleted_reason TEXT
         )');
         $this->db->exec('CREATE TABLE media_file_trash_entries (
@@ -661,7 +669,7 @@ final class FileHistoryRepositoryTest extends TestCase
         $payload = $result->getValue();
 
         $this->assertSame(
-            ['selected_media_file_id', 'media_item_id', 'scope_path', 'files', 'task_rows'],
+            ['selected_media_file_id', 'media_item_id', 'scope_path', 'files', 'identities', 'task_rows'],
             array_keys($payload),
             'The history payload lost or renamed a key its presenter reads by name.',
         );
@@ -806,6 +814,7 @@ final class FileHistoryRepositoryTest extends TestCase
             $libraryDb,
             $logger,
             new SqliteRunnerFactory(),
+            new FileHistoryIdentities($libraryDb, $logger, new SqliteRunnerFactory()),
         );
     }
 

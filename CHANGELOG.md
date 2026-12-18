@@ -429,6 +429,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — A file's History lists its own versions, then the other files of each episode it
+  holds.** Two copies of one episode shared one History, which numbered each copy as a version of
+  the other. Each file now has its
+  own line of versions, and below them each other file of the same episode, film, or extra has a
+  section of its own, such as Other Files of Episode S01E02, without a version number. A file
+  renamed to another episode still lists the other files of the episode it left, with a note that
+  an earlier version of it was there. The update gives each file its own line once, and the
+  running time of a title, its file counts, and Library History still count each episode once.
 - **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel's RT Critics and
   RT Audience ratings drew their red logos on a dark red square, which the tomato and the popcorn
   were lost on. Both squares are now a neutral dark gray, as Trakt's is.

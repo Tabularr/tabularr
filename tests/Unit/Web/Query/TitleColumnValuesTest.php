@@ -36,6 +36,7 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
         'parts'            => [[7, true], [7, true]],
         'two in one file'  => [[8, true]],
         'a version'        => [[7, true], [9, true]],
+        'a copy'           => [[7, true], [9, true]],
         'removed'          => [[2, true]],
     ];
 
@@ -50,7 +51,7 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
         $title = 0;
         foreach (self::TITLES as $name => $files) {
             $title++;
-            $movie = in_array($name, ['one file', 'an extra', 'parts', 'a version', 'a subtitle'], true);
+            $movie = in_array($name, ['one file', 'an extra', 'parts', 'a version', 'a copy', 'a subtitle'], true);
             $this->insert('media_titles', ['id' => $title, 'title' => ucfirst($name), 'title_path' => '/m/' . $name, 'kind' => $movie ? 'movie' : 'series', 'release_year' => 2000 + $title,
                 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
             $this->counted[$title] = [];
@@ -61,7 +62,7 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
                     $movie => 'title',
                     default => 'entry',
                 };
-                $this->exec("INSERT OR IGNORE INTO media_items (id, media_title_id, kind, part_number, extra_key, created_at, updated_at) VALUES ({$item}, {$title}, '{$kind}', " . ($index + 1) . ', ' . ($kind === 'extra' ? "'x'" : 'NULL') . ", '2026-01-01', '2026-01-01')");
+                $this->exec("INSERT OR IGNORE INTO media_items (id, media_title_id, kind, part_number, extra_key, created_at, updated_at) VALUES ({$item}, {$title}, '{$kind}', " . ($name === 'a copy' ? 1 : $index + 1) . ', ' . ($kind === 'extra' ? "'x'" : 'NULL') . ", '2026-01-01', '2026-01-01')");
                 $id = $this->file($item, $name, $variant, $name === 'a subtitle' && $index === 1 ? 'srt' : 'mkv');
                 if ($counts) {
                     $this->counted[$title][] = $id;
@@ -297,9 +298,9 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
     /** @return iterable<string, array{list<array<string, mixed>>, int}> */
     public static function filters(): iterable
     {
-        yield 'every file' => [[], 45];
+        yield 'every file' => [[], 47];
         // A folder of three files shows two, whose values agree.
-        yield 'a filter that hides a part of a folder' => [[['source' => 'file', 'field' => 'file_size', 'operator' => 'gte', 'values' => ['700']]], 39];
+        yield 'a filter that hides a part of a folder' => [[['source' => 'file', 'field' => 'file_size', 'operator' => 'gte', 'values' => ['700']]], 41];
     }
 
     /** Files of no title, and a subtitle and a picture in a folder of one film. */
@@ -497,6 +498,22 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
 
         $this->exec('DELETE FROM mediainfo_audio_tracks WHERE media_file_id = 104000');
         self::assertSame([null, 5000], $this->formatOf(500), 'One with no track counts as none.');
+    }
+
+    /**
+     * Each copy of a film has a line of versions, an item, of its own, and two copies of one part
+     * count once in the title's running time, as two versions of it do.
+     */
+    public function testTwoCopiesOfAFilmCountOnceInItsRunningTime(): void
+    {
+        $copy = array_search('a copy', array_keys(self::TITLES), true) + 1;
+        $version = array_search('a version', array_keys(self::TITLES), true) + 1;
+        $this->exec('CREATE TEMP TABLE counted (t INTEGER PRIMARY KEY, n INTEGER NOT NULL)');
+        $this->exec('INSERT INTO counted ' . TitleColumnValues::countedFilesSql());
+        $values = array_column($this->rows('SELECT * FROM (' . TitleColumnValues::sql('general.duration', 'counted') . ") WHERE id IN ({$copy}, {$version})"), 'v', 'id');
+
+        self::assertEquals(10.5, $values[$copy]);
+        self::assertEquals($values[$version], $values[$copy]);
     }
 
     /** @return array{mixed, int} the title's audio format, and how many of its files count */

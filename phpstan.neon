@@ -381,6 +381,7 @@ services:
                 - App\Core\Database\Migration\Steps\V334TwoWideColumnsGetALimit
                 - App\Core\Database\Migration\Steps\V337SavedRunsWriteTheirLogFile
                 - App\Core\Database\Migration\Steps\V343FinishedOutputValues
+                - App\Core\Database\Migration\Steps\V348FileLineages
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See

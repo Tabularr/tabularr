@@ -695,7 +695,7 @@ final class MediaDetailControllerTest extends TestCase
     {
         $main = self::createStub(\App\Core\Database\MainDatabase::class);
         $main->method('getDb')->willReturn($this->castDb);
-        $repository = new \App\Web\Repositories\FileHistoryRepository(new \App\Core\Utils\SystemMonotonicClock(), $main, $this->logger, new \App\Core\Database\SqliteRunnerFactory());
+        $repository = new \App\Web\Repositories\FileHistoryRepository(new \App\Core\Utils\SystemMonotonicClock(), $main, $this->logger, new \App\Core\Database\SqliteRunnerFactory(), new \App\Web\Repositories\FileHistoryIdentities($main, $this->logger, new \App\Core\Database\SqliteRunnerFactory()));
         if ($unreadable) {
             $this->castDb->setAuthorizer(static fn(int $action): int => $action === \SQLite3::READ ? \SQLite3::DENY : \SQLite3::OK);
         }

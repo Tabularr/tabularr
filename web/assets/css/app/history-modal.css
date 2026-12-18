@@ -84,6 +84,24 @@
     margin-right: var(--space-2);
 }
 
+/* The heading over the other files of an episode, film, or extra, below the file's own
+   versions. The body's gap spaces it from the timeline above, and the rule marks where the
+   file's own versions end. */
+.history-identity-head {
+    margin: 0;
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border);
+    color: var(--text-emphasis);
+    font-size: var(--text-label);
+    font-weight: 600;
+}
+
+.history-identity-note {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-label);
+}
+
 /* The file history's version timeline. */
 .history-timeline {
     list-style: none;

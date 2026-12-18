@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Library\Extensions\FileTypeService;
+use App\Library\Identity\SameIdentitySql;
 
 /**
  * Reads the files scans marked missing lately, for {@see \App\Library\Cleanup\MissingFilesGuard}.
@@ -168,8 +169,9 @@ class RecentlyMissingFileRepository
                         EXISTS (SELECT 1 FROM media_files a INDEXED BY idx_media_files_edge_live
                                  WHERE a.edge_hash = g.edge_hash AND a.file_size = g.file_size AND a.deleted_at IS NULL AND (a.id > g.id OR a.deleted_reason = :restored))
                      OR ' . self::PAIRED_BY_SIZE_AND_DATE . '
-                     OR EXISTS (SELECT 1 FROM media_files a INDEXED BY idx_media_files_media_item_id
-                                 WHERE a.media_item_id = g.media_item_id AND a.deleted_at IS NULL AND a.id > g.id) AS followed
+                     OR EXISTS (SELECT 1 FROM media_items gi CROSS JOIN media_files a INDEXED BY idx_media_files_media_item_id
+                                 WHERE gi.id = g.media_item_id AND a.media_item_id IN (' . SameIdentitySql::itemIds('gi')->sql . ')
+                                   AND a.deleted_at IS NULL AND a.id > g.id) AS followed
                    FROM media_files g
                   WHERE g.id IN (' . $ids->sql . ')
                     AND NOT EXISTS (SELECT 1 FROM media_files l WHERE l.file_path = g.file_path AND l.deleted_at IS NULL)
@@ -227,8 +229,8 @@ class RecentlyMissingFileRepository
 
     /**
      * The newer live rows that can stand in for each missing file: the ones with its content
-     * first, as the scan's classifier recognizes a move, then the ones of its kind on its media
-     * item, as an upgrade leaves them. Each arrived at most a day before the file went.
+     * first, as the scan's classifier recognizes a move, then the ones of its kind that hold its
+     * episodes, film, or extra, as an upgrade leaves them, whichever line of versions they are on. Each arrived at most a day before the file went.
      *
      * @param non-empty-array<int, string> $extensions Each missing row's extension, by its id.
      * @return Result<array<int, list<int>>>
@@ -263,7 +265,8 @@ class RecentlyMissingFileRepository
                 $bySizeAndDate->getValue(),
             ),
             'SELECT g.id AS gone_id, a.id AS live_id, a.file_extension FROM media_files g
-               CROSS JOIN media_files a INDEXED BY idx_media_files_media_item_id ON a.media_item_id = g.media_item_id
+               CROSS JOIN media_items gi ON gi.id = g.media_item_id
+               CROSS JOIN media_files a INDEXED BY idx_media_files_media_item_id ON a.media_item_id IN (' . SameIdentitySql::itemIds('gi')->sql . ')
               WHERE ' . $live . $newer . ' ORDER BY g.id, a.id' => $bindings,
         ] as $sql => $sqlBindings) {
             /* sql-identifier: literals above and a run of named placeholders, one per bound id */

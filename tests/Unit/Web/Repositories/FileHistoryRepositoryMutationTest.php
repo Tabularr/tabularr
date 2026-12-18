@@ -8,6 +8,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Web\Repositories\FileHistoryIdentities;
 use App\Web\Repositories\FileHistoryRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -23,21 +24,25 @@ final class FileHistoryRepositoryMutationTest extends TestCase
         $this->db = new SqliteConnection(':memory:');
         foreach ([
             "ATTACH DATABASE ':memory:' AS runtime",
-            'CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER)',
+            "CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, kind TEXT NOT NULL DEFAULT 'title', extra_key TEXT)",
+            'CREATE TABLE media_titles (id INTEGER PRIMARY KEY, kind TEXT)',
+            'CREATE TABLE media_volumes (id INTEGER PRIMARY KEY, number INTEGER)',
+            'CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER)',
+            'CREATE TABLE media_entry_item_history (media_entry_id INTEGER, media_item_id INTEGER, position INTEGER)',
             'CREATE TABLE media_entry_items (media_item_id INTEGER, media_entry_id INTEGER, position INTEGER)',
-            'CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT, filename TEXT, file_extension TEXT, file_size INTEGER, file_mtime INTEGER, created_at TEXT, deleted_at TEXT, deleted_reason TEXT)',
+            'CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT, filename TEXT, file_extension TEXT, file_size INTEGER, file_mtime INTEGER, created_at TEXT, deleted_at TEXT, deleted_reason TEXT, edge_hash BLOB)',
             'CREATE TABLE media_file_trash_entries (media_file_id INTEGER, trashed_path TEXT, deleted_at TEXT)',
             'CREATE TABLE media_file_snapshots (media_file_id INTEGER PRIMARY KEY, captured_at TEXT NOT NULL, snapshot_json TEXT NOT NULL)',
             'CREATE TABLE media_file_events (id INTEGER PRIMARY KEY, media_file_id INTEGER, new_media_file_id INTEGER, job_id INTEGER, kind TEXT, task_key TEXT, created_at TEXT)',
             'CREATE TABLE runtime.job_files (id INTEGER PRIMARY KEY, media_file_id INTEGER, new_media_file_id INTEGER, job_id INTEGER, status TEXT, created_at TEXT)',
             'CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT, status TEXT)',
-            'INSERT INTO media_items VALUES (1, 1)',
+            'INSERT INTO media_items (id, media_title_id) VALUES (1, 1)',
         ] as $sql) {
             self::assertTrue($this->db->exec($sql));
         }
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->db);
-        $this->repository = new FileHistoryRepository(new \App\Core\Utils\SystemMonotonicClock(), $main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
+        $this->repository = new FileHistoryRepository(new \App\Core\Utils\SystemMonotonicClock(), $main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), new FileHistoryIdentities($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory()));
     }
 
     protected function tearDown(): void
@@ -56,7 +61,7 @@ final class FileHistoryRepositoryMutationTest extends TestCase
     #[DataProvider('filenames')]
     public function testUnmatchedVersionsKeepTheirLogicalFilenameGroup(string $first, string $second, string $other): void
     {
-        $statement = $this->db->prepare('INSERT INTO media_files VALUES (:id, 1, :path, :name, :extension, :size, :mtime, :created, NULL, NULL)');
+        $statement = $this->db->prepare('INSERT INTO media_files VALUES (:id, 1, :path, :name, :extension, :size, :mtime, :created, NULL, NULL, NULL)');
         self::assertNotFalse($statement);
         foreach ([$first, $second, $other] as $index => $filename) {
             $statement->bindValue(':id', $index + 1, SQLITE3_INTEGER);
@@ -80,7 +85,7 @@ final class FileHistoryRepositoryMutationTest extends TestCase
             'id' => 1, 'media_item_id' => 1, 'file_path' => '/library/' . $first,
             'filename' => $first, 'file_extension' => 'mkv', 'file_size' => 123,
             'file_mtime' => 456, 'created_at' => '2026-10-01 00:00:00',
-            'deleted_at' => null, 'deleted_reason' => null, 'trashed_path' => null, 'had_trash_copy' => false, 'has_snapshot' => false,
+            'deleted_at' => null, 'deleted_reason' => null, 'trashed_path' => null, 'had_trash_copy' => false, 'has_snapshot' => false, 'line' => 'own',
         ], $payload['files'][1]);
         self::assertSame([], $payload['task_rows']);
     }

@@ -775,6 +775,10 @@ class MediaIdentityRepository
         }
 
         return $this->withSavepoint('sp_replace_item_entry_links', function () use ($mediaItemId, $mediaTitleId, $orderedEntryIds, $now): Result {
+            $kept = $this->keepDroppedLinks($mediaItemId, $orderedEntryIds, $now);
+            if ($kept->isFailure()) {
+                return $kept;
+            }
             $delete = $this->db->prepare('DELETE FROM media_entry_items WHERE media_item_id = :item_id');
             if ($delete === false) {
                 return Result::databaseFailure('Could not prepare old link deletion: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
@@ -809,6 +813,35 @@ class MediaIdentityRepository
 
             return Result::success('Entry links replaced.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         });
+    }
+
+    /**
+     * Keeps in `media_entry_item_history` each link of the item to an entry that `$orderedEntryIds`
+     * leaves out, from the time it was made until `$now`, so the History of the item's files still
+     * lists the other files of the episodes it held before. See docs/MEDIA_IDENTITY.md "History by
+     * identity".
+     *
+     * @param list<int> $orderedEntryIds
+     * @return Result<null>
+     */
+    private function keepDroppedLinks(int $mediaItemId, array $orderedEntryIds, string $now): Result
+    {
+        $keep = $this->db->prepare(
+            'INSERT INTO media_entry_item_history (media_entry_id, media_item_id, position, started_at, ended_at)
+             SELECT media_entry_id, media_item_id, position, created_at, :now FROM media_entry_items
+              WHERE media_item_id = :item_id AND media_entry_id NOT IN (SELECT value FROM json_each(:kept))',
+        );
+        if ($keep === false) {
+            return Result::databaseFailure('Could not prepare keeping the old entry links: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $keep->bindValue(':now', $now, SQLITE3_TEXT);
+        $keep->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
+        $keep->bindValue(':kept', '[' . implode(',', array_map(intval(...), $orderedEntryIds)) . ']', SQLITE3_TEXT);
+        if ($keep->execute() === false) {
+            return Result::databaseFailure('Could not keep the old entry links: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::success('Old entry links kept.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
