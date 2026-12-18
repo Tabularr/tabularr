@@ -1,0 +1,413 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\System;
+
+use App\Config\Config;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\SystemMonotonicClock;
+use App\Library\Exclusions\ScanExclusionPolicy;
+use App\Library\Exclusions\ScanExclusionPolicyFactory;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\MediaInfoDerivation;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\Tasks\Jobs\ActiveLibraryScans;
+use App\Tasks\System\MediaInfoDerivationDuty;
+use Override;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * Mirrors: src/Tasks/System/MediaInfoDerivationDuty.php
+ *
+ * 762 1 VERSIONED-DERIVATION: a database of a released version holds the values MediaInfo gave, and
+ * the duty works them out by the present rules to the values the retired steps 341, 342, 344, and 346
+ * gave the same rows, with the rows of those steps' own tests: the lab's films whose clock starts at
+ * 10:00 (2026-12-16), the MP4 whose edit list starts at 10:00 and its variable frame rate copy, read
+ * by MediaInfo 24.01 (2026-12-17), and the bitrate shapes of 735's item 5 on lab guest 1433. A second
+ * pass changes nothing, no MediaInfo History snapshot is taken, and the duty waits while a library
+ * scan runs or waits.
+ */
+final class MediaInfoDerivationDutyTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private const string NOW = '2026-12-17 00:00:00';
+
+    private MainDatabase $main;
+
+    private SqliteConnection $db;
+
+    private SettableMonotonicClock $clock;
+
+    private SpyLogger $logger;
+
+    private bool $scanning = false;
+
+    protected function setUp(): void
+    {
+        $dir = $this->createTemporaryDirectory('mediainfo-derivation-duty');
+        $config = self::createStub(Config::class);
+        $config->method('getDbDir')->willReturn($dir);
+        $this->logger = new SpyLogger();
+        $this->main = new MainDatabase(new SystemMonotonicClock(), $config, $this->logger);
+        $this->db = $this->main->getDb();
+        (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $this->logger)))->create();
+        $this->clock = new SettableMonotonicClock();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    /** The files of the retired step 341's test: an MKV made by FFmpeg and by mkvmerge whose clock starts at 10:00. */
+    public function testAReleasedMkvWhoseClockStartsLateGetsTheLengthsStep341Gave(): void
+    {
+        // [file, length, [video length, video delay], [audio length, audio delay], text lengths]
+        $files = [
+            1 => [720.0, [119.995, 600.0], [120.021, 599.979], [704.0]],    // ffmpeg's MKV at 10:00
+            2 => [120.021, [119.995, 600.021], [120.021, 600.0], [101.0]],  // mkvmerge's MKV at 10:00
+            3 => [120.421, [119.995, 0.421], [120.021, 0.4], [104.421]],    // a clock at 0.4 s
+            4 => [720.0, [719.995, null], [720.0, null], []],                // an MP4 MediaInfo gives no start
+            5 => [7200.0, [6599.0, 600.0], [6600.0, 600.0], [0.3, 7190.0]], // a short subtitle track
+        ];
+        foreach ($files as $id => [$length, [$videoLength, $videoDelay], [$audioLength, $audioDelay], $texts]) {
+            $this->released($id, ['duration' => $length, 'file_size' => 1_580_088, 'overall_bit_rate' => (int) round(1_580_088 * 8 / $length)]);
+            $this->insert('mediainfo_video_tracks', ['media_file_id' => $id, 'duration' => $videoLength, 'delay' => $videoDelay]);
+            $this->insert('mediainfo_audio_tracks', ['media_file_id' => $id, 'duration' => $audioLength, 'delay' => $audioDelay]);
+            foreach ($texts as $text) {
+                $this->insert('mediainfo_text_tracks', ['media_file_id' => $id, 'duration' => $text]);
+            }
+        }
+
+        $this->runToTheEnd();
+
+        self::assertEqualsWithDelta([
+            1 => [120.021, [104.021]],
+            2 => [120.021, [101.0]],
+            3 => [120.421, [104.421]],
+            4 => [720.0, []],
+            5 => [6600.0, [0.3, 6590.0]],
+        ], $this->lengths(), 0.0005);
+        foreach ($this->column('mediainfo_general_tracks', 'overall_bit_rate', 'duration') as $id => [$bitRate, $length]) {
+            self::assertSame((int) round(1_580_088 * 8 / RowCast::float($length)), $bitRate, 'The bit rate of file ' . $id . ' is its size over the length it keeps.');
+        }
+        self::assertSame(['duration' => 720.0, 'overall_bit_rate' => 17_557], $this->given('mediainfo_general_tracks', 1), "The row keeps MediaInfo's own length and bit rate.");
+        self::assertSame('{}', $this->db->querySingle('SELECT given_json FROM mediainfo_general_tracks WHERE media_file_id = 2'), 'A file whose rules changed nothing keeps no value, and its row says its own values are known.');
+        $this->assertASecondPassChangesNothing();
+    }
+
+    /** The files of the retired step 342's test: an MP4 whose edit list starts at 10:00, as MediaInfo 24.01 gave it. */
+    public function testAReleasedMp4WhoseEditListStartsLateGetsTheTimesStep342Gave(): void
+    {
+        $source = static fn(string $delayMs, string $length): array => [
+            '{"Source_Delay":"' . $delayMs . '","Source_Delay_Source":"Container","CodecConfigurationBox":"avcC"}',
+            '{"Source_Duration":"' . $length . '","Source_StreamSize":"74395"}',
+        ];
+        // [file, length, [video length, video delay, extra, misc], [audio length, audio delay, extra, misc], text lengths]
+        $files = [
+            1 => [720.0, [719.995, null, ...$source('600000', '119.995')], [720.0, null, ...$source('599978', '120.021')], [704.0]], // the MP4 at 10:00
+            2 => [720.0, [719.995, 0.0, ...$source('600000', '119.995')], [720.0, 0.0, ...$source('599978', '120.021')], []],      // tracks that give a delay
+            3 => [1200.083, [1200.0, null, ...$source('83', '1200.0')], [1200.083, null, ...$source('0', '1200.083')], []],       // an MP4 from 0
+            4 => [720.0, [719.995, null, '{"Source_Delay":"none"}', null], [720.0, null, null, null], []],                      // no number
+            5 => [120.021, [119.995, null, null, null], [120.021, null, null, null], []],                                          // no source times
+        ];
+        foreach ($files as $id => [$length, $video, $audio, $texts]) {
+            $this->released($id, ['duration' => $length, 'file_size' => 1_581_251, 'overall_bit_rate' => (int) round(1_581_251 * 8 / $length)]);
+            foreach (['mediainfo_video_tracks' => $video, 'mediainfo_audio_tracks' => $audio] as $table => [$trackLength, $delay, $extra, $misc]) {
+                $this->insert($table, ['media_file_id' => $id, 'duration' => $trackLength, 'delay' => $delay, 'extra_json' => $extra, 'misc_json' => $misc]);
+            }
+            foreach ($texts as $text) {
+                $this->insert('mediainfo_text_tracks', ['media_file_id' => $id, 'duration' => $text]);
+            }
+        }
+
+        $this->runToTheEnd();
+
+        // [file => [length, text lengths]], then [file => [video delay, video length, video delay source]] and [file => [audio delay, audio length]]
+        self::assertEqualsWithDelta([1 => [120.022, [104.022]], 2 => [720.0, []], 3 => [1200.083, []], 4 => [720.0, []], 5 => [120.021, []]], $this->lengths(), 0.0005);
+        self::assertEqualsWithDelta([
+            1 => [600.0, 119.995, 'Container'],
+            2 => [0.0, 719.995, null],
+            3 => [0.083, 1200.0, 'Container'],
+            4 => [null, 719.995, null],
+            5 => [null, 119.995, null],
+        ], $this->column('mediainfo_video_tracks', 'delay', 'duration', 'delay_source'), 0.0005);
+        self::assertEqualsWithDelta([1 => [599.978, 120.021], 2 => [0.0, 720.0], 3 => [0.0, 1200.083], 4 => [null, 720.0], 5 => [null, 120.021]], $this->column('mediainfo_audio_tracks', 'delay', 'duration'), 0.0005);
+        self::assertSame(['delay' => null, 'delay_source' => null, 'duration' => 719.995], $this->given('mediainfo_video_tracks', 1));
+        $this->assertASecondPassChangesNothing();
+    }
+
+    /** The files of the retired step 344's test: the frames of a late edit list's own length, and a variable frame rate copy. */
+    public function testAReleasedLateEditListGetsTheFramesStep344Gave(): void
+    {
+        $extra = static fn(string $delayMs): string => '{"Source_Delay":"' . $delayMs . '","Source_Delay_Source":"Container"}';
+        $misc = static fn(string $length): string => '{"Source_Duration":"' . $length . '"}';
+        // [file frames, [video delay, frame rate, frame rate mode, frames, extra, misc]]
+        $files = [
+            1 => [17263, [null, 23.976, null, 17263, $extra('600000'), $misc('119.995')]],  // the MP4 at 10:00
+            2 => [2400, [null, 20.0, null, 2400, $extra('600000'), $misc('120.000')]],      // already right
+            3 => [17263, [0.0, 23.976, null, 17263, $extra('600000'), $misc('119.995')]],   // a delay of its own
+            4 => [17263, [null, 23.976, null, 17263, $extra('600000'), null]],              // no source length
+            6 => [null, [null, 23.976, null, 17263, $extra('600000'), $misc('119.995')]],   // the file named no frames
+            7 => [172805, [null, 24.001, 'VFR', 172805, $extra('600000'), $misc('7200.000')]], // variable frame rate
+        ];
+        foreach ($files as $id => [$fileFrames, [$delay, $rate, $mode, $frames, $extraJson, $miscJson]]) {
+            $this->released($id, ['duration' => 720.0, 'frame_count' => $fileFrames]);
+            $this->insert('mediainfo_video_tracks', ['media_file_id' => $id, 'duration' => 719.995, 'delay' => $delay, 'frame_rate' => $rate, 'frame_rate_mode' => $mode, 'frame_count' => $frames, 'extra_json' => $extraJson, 'misc_json' => $miscJson]);
+        }
+
+        $this->runToTheEnd();
+
+        // [file => [file frames, video frames]]
+        self::assertSame([1 => [2877, 2877], 2 => [2400, 2400], 3 => [17263, 17263], 4 => [17263, 17263], 6 => [null, 2877], 7 => [172805, 172805]], $this->frames());
+        $this->assertASecondPassChangesNothing();
+    }
+
+    /** The shapes of the retired step 346's test that its own assertions named, and a file that waits for the writer of its statistics tags. */
+    public function testAReleasedVideoTrackGetsTheBitrateFigureStep346Gave(): void
+    {
+        $mkvmerge = "mkvmerge v82.0 ('I'm The President') 64-bit";
+        $files = [
+            1 => [['format' => 'Matroska', 'encoded_application' => $mkvmerge, 'overall_bit_rate' => 3_507_899], ['format' => 'AC-3', 'bit_rate_mode' => 'CBR', 'bit_rate' => 448_000, 'stream_size' => 3_363_584]],
+            2 => [['format' => 'Matroska', 'encoded_application' => 'Lavf60.16.100', 'overall_bit_rate' => 2_117_488], ['format' => 'AAC', 'bit_rate' => 448_000, 'stream_size' => 3_363_584]],
+            3 => [['format' => 'Matroska', 'encoded_application' => 'Lavf60.16.100', 'overall_bit_rate' => 2_627_991], ['format' => 'AC-3', 'bit_rate_mode' => ' cbr ', 'bit_rate' => 640_000, 'stream_size' => 3_363_584]],
+        ];
+        foreach ($files as $id => [$general, $audio]) {
+            $this->released($id, $general);
+            $this->insert('mediainfo_video_tracks', ['media_file_id' => $id, 'bit_rate' => 3_071_294, 'stream_size' => 23_057_744, 'width' => 1920, 'height' => 1080]);
+            $this->insert('mediainfo_audio_tracks', ['media_file_id' => $id, ...$audio]);
+        }
+        $this->released(5, ['format' => 'MPEG-4', 'overall_bit_rate' => 16_240_000]);
+        $this->insert('mediainfo_video_tracks', ['media_file_id' => 5, 'bit_rate' => 4_000_000, 'width' => 1920, 'height' => 1080]);
+        $this->insert('mediainfo_audio_tracks', ['media_file_id' => 5, 'format' => 'AAC', 'bit_rate' => 128_000]);
+
+        $this->runToTheEnd();
+
+        self::assertSame([
+            1 => [3_071_294, null],
+            2 => [2_117_488, 'file_copied'],
+            3 => [1_987_991, 'file_copied'],
+            5 => [16_112_000, 'file_far'],
+        ], $this->column('mediainfo_video_tracks', 'bit_rate_figure', 'bit_rate_figure_source'));
+        self::assertSame([1 => [0], 2 => [1], 3 => [1], 5 => [0]], $this->column('mediainfo_general_tracks', 'waits_for_read'), 'An FFmpeg MKV waits for the program that wrote its statistics tags.');
+        $this->assertASecondPassChangesNothing();
+    }
+
+    /**
+     * A row of version 1 that came through the length rule before its row kept MediaInfo's own values
+     * keeps the lengths it has, because the rule would take the start off a second time.
+     */
+    public function testARowWhoseLengthRuleRanBeforeItsOwnValuesWereKeptKeepsItsLengths(): void
+    {
+        $this->released(1, ['duration' => 120.021, 'derivation_version' => 1]);
+        $this->insert('mediainfo_video_tracks', ['media_file_id' => 1, 'duration' => 119.995, 'delay' => 600.0]);
+        $this->insert('mediainfo_audio_tracks', ['media_file_id' => 1, 'duration' => 120.021, 'delay' => 599.979]);
+        $this->insert('mediainfo_text_tracks', ['media_file_id' => 1, 'duration' => 104.021]);
+        $stored = self::assertSucceededRecord($this->repository()->findStoredRecordByMediaFileId(1));
+
+        $again = MediaInfoDerivation::again($stored);
+
+        self::assertEqualsWithDelta([120.021, 104.021], [$again->general?->duration, $again->textTracks[0]->duration], 0.0005);
+    }
+
+    public function testTheDutyWaitsWhileALibraryScanRunsOrWaits(): void
+    {
+        $this->released(1, ['format' => 'Matroska', 'duration' => 720.0]);
+        $duty = $this->duty();
+        $this->clock->advance(MediaInfoDerivationDuty::FIRST_LOOK_SECONDS);
+        $this->scanning = true;
+
+        self::assertTrue($duty->tick()->isNoOp());
+        self::assertSame(0, $this->db->querySingle('SELECT derivation_version FROM mediainfo_general_tracks'));
+        self::assertSame(MediaInfoDerivationDuty::SCAN_WAIT_SECONDS, $duty->secondsUntilNextTick());
+
+        $this->scanning = false;
+        $this->clock->advance(MediaInfoDerivationDuty::SCAN_WAIT_SECONDS);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertSame(MediaInfoDerivation::VERSION, $this->db->querySingle('SELECT derivation_version FROM mediainfo_general_tracks'));
+    }
+
+    /** A file a scan or a task read again after the duty read its rows keeps the new read. */
+    public function testAFileReadAgainMeanwhileKeepsItsNewRead(): void
+    {
+        $this->released(1, ['duration' => 720.0]);
+        $this->insert('mediainfo_video_tracks', ['media_file_id' => 1, 'duration' => 119.995, 'delay' => 600.0]);
+        $repository = $this->repository();
+        $stored = self::assertSucceededRecord($repository->findStoredRecordByMediaFileId(1));
+        $this->db->exec("UPDATE mediainfo_general_tracks SET updated_at = '2026-12-18 00:00:00', duration = 5.0");
+
+        $counts = $repository->storeDerived([['stored' => $stored, 'derived' => MediaInfoDerivation::again($stored)]]);
+
+        self::assertSame(['stored' => 0, 'changed' => 0], $counts->getValue());
+        self::assertSame([5.0, 0], [$this->db->querySingle('SELECT duration FROM mediainfo_general_tracks'), $this->db->querySingle('SELECT derivation_version FROM mediainfo_general_tracks')]);
+    }
+
+    private function runToTheEnd(): void
+    {
+        $duty = $this->duty();
+        $this->clock->advance(MediaInfoDerivationDuty::FIRST_LOOK_SECONDS);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertTrue($duty->tick()->isNoOp(), 'Nothing is left, so the duty settles.');
+        self::assertFalse($duty->hasBacklog());
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM mediainfo_general_tracks WHERE derivation_version < ' . MediaInfoDerivation::VERSION));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_file_snapshots'), 'A re-derivation takes no MediaInfo History snapshot.');
+    }
+
+    /** Every row, stamped older again, is worked out to the values it holds. */
+    private function assertASecondPassChangesNothing(): void
+    {
+        $before = $this->everything();
+        $this->db->exec('UPDATE mediainfo_general_tracks SET derivation_version = 0');
+        $this->runToTheEnd();
+
+        self::assertSame($before, $this->everything());
+        self::assertNotEmpty(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'of which 0 changed')), 'A second pass changes nothing.');
+    }
+
+    private function duty(): MediaInfoDerivationDuty
+    {
+        $scans = self::createStub(ActiveLibraryScans::class);
+        $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
+
+        return new MediaInfoDerivationDuty($this->repository(), $scans, $this->clock, new ResultHandler($this->logger), $this->logger);
+    }
+
+    private function repository(): MediaInfoRepository
+    {
+        $exclusions = new class extends ScanExclusionPolicyFactory {
+            public function __construct() {}
+
+            #[Override]
+            public function current(): ScanExclusionPolicy
+            {
+                return ScanExclusionPolicy::none();
+            }
+        };
+
+        return new MediaInfoRepository($this->main, $this->logger, new ResultHandler($this->logger), new SqliteRunnerFactory(), $exclusions);
+    }
+
+    /**
+     * A file as a database of a released version holds it: MediaInfo's own values, stamped 0, with no
+     * values of MediaInfo's own kept.
+     *
+     * @param array<string, scalar|null> $general
+     */
+    private function released(int $id, array $general): void
+    {
+        $this->insert('media_files', ['id' => $id, 'file_path' => '/films/' . $id . '.mkv', 'filename' => $id . '.mkv', 'file_extension' => 'mkv', 'file_size' => 1, 'file_mtime' => 1, 'created_at' => self::NOW]);
+        $this->insert('mediainfo_general_tracks', ['media_file_id' => $id, 'source_mtime' => 1, 'source_size' => 1, 'created_at' => self::NOW, 'updated_at' => self::NOW, ...$general]);
+    }
+
+    /** @param array<string, scalar|null> $values */
+    private function insert(string $table, array $values): void
+    {
+        $sql = 'INSERT INTO ' . $table . ' (' . implode(', ', array_keys($values)) . ') VALUES (' . implode(', ', array_map(
+            static fn(mixed $value): string => match (true) {
+                $value === null => 'NULL',
+                is_float($value) => sprintf('%.6F', $value),
+                is_int($value) => (string) $value,
+                default => "'" . str_replace("'", "''", (string) $value) . "'",
+            },
+            $values,
+        )) . ')';
+        self::assertTrue($this->db->exec($sql), $sql . ': ' . $this->db->lastErrorMsg());
+    }
+
+    /**
+     * The values of `$columns` of `$table`, by file, of its first row.
+     *
+     * @return array<int, list<mixed>>
+     */
+    private function column(string $table, string ...$columns): array
+    {
+        $values = [];
+        $read = $this->db->query('SELECT media_file_id, ' . implode(', ', $columns) . ' FROM ' . $table . ' ORDER BY media_file_id, rowid');
+        self::assertNotFalse($read);
+        while (($row = $read->fetchArray(SQLITE3_NUM)) !== false) {
+            $values[RowCast::int($row[0])] ??= array_slice($row, 1);
+        }
+
+        return $values;
+    }
+
+    /** @return array<int, array{float|null, list<float|null>}> */
+    private function lengths(): array
+    {
+        $texts = [];
+        $text = $this->db->query('SELECT media_file_id, duration FROM mediainfo_text_tracks ORDER BY media_file_id, rowid');
+        self::assertNotFalse($text);
+        while (($row = $text->fetchArray(SQLITE3_NUM)) !== false) {
+            $texts[RowCast::int($row[0])][] = RowCast::nullableFloat($row[1]);
+        }
+        $lengths = [];
+        foreach ($this->column('mediainfo_general_tracks', 'duration') as $id => [$length]) {
+            $lengths[$id] = [RowCast::nullableFloat($length), $texts[$id] ?? []];
+        }
+
+        return $lengths;
+    }
+
+    /** @return array<int, array{int|null, int|null}> the file's frame count and its video track's */
+    private function frames(): array
+    {
+        $frames = [];
+        $video = $this->column('mediainfo_video_tracks', 'frame_count');
+        foreach ($this->column('mediainfo_general_tracks', 'frame_count') as $id => [$count]) {
+            $frames[$id] = [RowCast::nullableInt($count), RowCast::nullableInt($video[$id][0] ?? null)];
+        }
+
+        return $frames;
+    }
+
+    /** @return array<string, mixed> MediaInfo's own values the first row of the file keeps */
+    private function given(string $table, int $id): array
+    {
+        $json = $this->db->querySingle('SELECT given_json FROM ' . $table . ' WHERE media_file_id = ' . $id . ' ORDER BY rowid LIMIT 1');
+        self::assertIsString($json);
+        $given = json_decode($json, true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($given);
+
+        return $given;
+    }
+
+    /** @return array<string, list<array<string, mixed>>> every row of the MediaInfo tables but their times of writing */
+    private function everything(): array
+    {
+        $all = [];
+        foreach (['mediainfo_general_tracks', 'mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks'] as $table) {
+            $read = $this->db->query('SELECT * FROM ' . $table . ' ORDER BY media_file_id, rowid');
+            self::assertNotFalse($read);
+            while (($row = $read->fetchArray(SQLITE3_ASSOC)) !== false) {
+                unset($row['updated_at']);
+                $all[$table][] = $row;
+            }
+        }
+
+        return $all;
+    }
+
+    /**
+     * @param Result<MediaInfoRecord|null> $result
+     */
+    private static function assertSucceededRecord(Result $result): MediaInfoRecord
+    {
+        $record = $result->getValue();
+        self::assertInstanceOf(MediaInfoRecord::class, $record);
+
+        return $record;
+    }
+}

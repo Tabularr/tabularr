@@ -684,6 +684,17 @@ final class TaskRunSummaryTest extends TestCase
         self::assertSame('Completed: 1 checked, 2 skipped (2 deferred: 2 waiting for Detailed MediaInfo) of 3.', $mixed->terminalMessage());
     }
 
+    /** 762 3: a file whose bitrate waits for the read of the program that wrote its statistics tags is free too. */
+    public function testARunWhoseFilesAllWaitForTheWriterOfTheirTagsSaysSo(): void
+    {
+        $one = new TaskRunSummary(1, 0, 0, 1, 0, deferred: 1, deferredCauses: ['statistics_writer' => 1]);
+        self::assertSame('Nothing was processed: 1 file waits for Tabularr to read which program wrote its statistics tags. The row of the file in this run says what to do.', $one->terminalMessage());
+        $many = new TaskRunSummary(50199, 0, 0, 50199, 0, deferred: 50199, deferredCauses: ['statistics_writer' => 50199]);
+        self::assertSame('Nothing was processed: 50,199 files wait for Tabularr to read which program wrote their statistics tags. The row of each file in this run says what to do.', $many->terminalMessage());
+        $mixed = new TaskRunSummary(3, 1, 0, 2, 0, deferred: 2, deferredCauses: ['statistics_writer' => 2]);
+        self::assertSame('Completed: 1 checked, 2 skipped (2 deferred: 2 waiting for Tabularr to read which program wrote their statistics tags) of 3.', $mixed->terminalMessage());
+    }
+
     public function testEveryCauseHasACompleteExplanationIncludingLargeCounts(): void
     {
         foreach ([

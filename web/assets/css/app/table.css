@@ -425,6 +425,12 @@
     user-select: none;
 }
 
+/* A value Tabularr is working out again, which MediaRowPresenter writes with a tooltip that says
+   so. It reads faded, as the stored value it is, until the background runner has worked it out. */
+.media-row-waiting {
+    color: var(--text-muted);
+}
+
 /* The note that ends a long list cell, such as "and 361 more", which MediaRowPresenter writes
    after the values it shows. It reads as a note about the list, not as one of its values. */
 .mv-more {

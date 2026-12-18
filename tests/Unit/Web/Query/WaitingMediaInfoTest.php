@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Query;
+
+use App\Config\Config;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\SystemMonotonicClock;
+use App\MediaInfo\MediaInfoDerivation;
+use App\Web\Query\WaitingMediaInfo;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * Mirrors: src/Web/Query/WaitingMediaInfo.php
+ *
+ * 762 2 WAITING-VALUES and 3 BITRATE-WAITING-FOR-ITS-WRITER: a field whose value a rule of
+ * MediaInfoDerivation works out waits while the file stamps an older version, and the Bitrate column
+ * also while the file waits for the program that wrote its statistics tags. A filter rule on such a
+ * field holds for a waiting file neither as asked nor negated, its count counts the files that wait,
+ * and the filter's line names the fields by their column labels.
+ */
+final class WaitingMediaInfoTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private MainDatabase $main;
+
+    private SqliteConnection $db;
+
+    protected function setUp(): void
+    {
+        $dir = $this->createTemporaryDirectory('waiting-mediainfo');
+        $config = self::createStub(Config::class);
+        $config->method('getDbDir')->willReturn($dir);
+        $logger = self::createStub(LoggerInterface::class);
+        $this->main = new MainDatabase(new SystemMonotonicClock(), $config, $logger);
+        $this->db = $this->main->getDb();
+        (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    /** @return iterable<string, array{string, string, array{version: int, read: bool}|null}> */
+    public static function fields(): iterable
+    {
+        yield 'a length' => ['general', 'duration', ['version' => 1, 'read' => false]];
+        yield 'the bitrate figure' => ['video', 'bit_rate', ['version' => 1, 'read' => true]];
+        yield 'a language reads its code' => ['audio', 'language', ['version' => 1, 'read' => false]];
+        yield 'a frame count' => ['video', 'frame_count', ['version' => 1, 'read' => false]];
+        yield 'the container, which no rule works out' => ['general', 'format', null];
+        yield 'a track count, which a read fills in' => ['general', 'video_count', null];
+        yield 'a field of no MediaInfo table' => ['file', 'file_size', null];
+    }
+
+    /** @param array{version: int, read: bool}|null $expected */
+    #[DataProvider('fields')]
+    public function testAFieldWaitsForTheVersionThatLastChangedItsColumn(string $group, string $field, ?array $expected): void
+    {
+        self::assertSame($expected, WaitingMediaInfo::of($group, $field));
+    }
+
+    public function testAWaitingFileMatchesNeitherARuleNorItsNegation(): void
+    {
+        $this->file(1, 720.0, 1);
+        $this->file(2, 120.0, 1);
+        $this->file(3, 720.0, 0);
+        $leaveOut = WaitingMediaInfo::leaveOutSql('general', 'duration');
+        self::assertNotNull($leaveOut);
+
+        self::assertSame([1], $this->ids('g.duration > 600 AND ' . $leaveOut));
+        self::assertSame([2], $this->ids('NOT (g.duration > 600) AND ' . $leaveOut));
+        self::assertSame([1, 2, 3], $this->ids('g.format = \'Matroska\' AND ' . (WaitingMediaInfo::leaveOutSql('general', 'format') ?? '1')), 'A rule on the container leaves no file out.');
+        self::assertSame(1, $this->db->querySingle(WaitingMediaInfo::countSql('general', 'duration') ?? ''));
+
+        $this->db->exec('UPDATE mediainfo_general_tracks SET derivation_version = ' . MediaInfoDerivation::VERSION);
+        self::assertSame([1, 3], $this->ids('g.duration > 600 AND ' . $leaveOut), 'Once no file waits, the rule reads every stored value.');
+        self::assertSame(0, $this->db->querySingle(WaitingMediaInfo::countSql('general', 'duration') ?? ''));
+    }
+
+    public function testAFileThatWaitsForTheWriterOfItsTagsWaitsOnlyForTheBitrate(): void
+    {
+        $this->file(1, 720.0, 1);
+        $this->file(2, 720.0, 1, waitsForRead: true);
+
+        self::assertSame([1], $this->ids('1 AND ' . (WaitingMediaInfo::leaveOutSql('video', 'bit_rate') ?? '1')));
+        self::assertSame([1, 2], $this->ids('1 AND ' . (WaitingMediaInfo::leaveOutSql('general', 'duration') ?? '1')));
+        self::assertSame(1, $this->db->querySingle(WaitingMediaInfo::countSql('video', 'bit_rate') ?? ''));
+        self::assertSame('((g.derivation_version < 1 OR g.waits_for_read = 1))', WaitingMediaInfo::anyRowWaitsSql('g', ['general.format', 'video.bit_rate']));
+        self::assertNull(WaitingMediaInfo::anyRowWaitsSql('g', ['general.format']));
+    }
+
+    public function testTheFiltersLineNamesTheFieldsByTheirColumnLabels(): void
+    {
+        self::assertSame(
+            'The filter leaves out 1 file whose Duration Tabularr is working out again, because the value may change.',
+            WaitingMediaInfo::filterNotice(1, ['general.duration']),
+        );
+        self::assertSame(
+            'The filter leaves out 50,199 files whose Duration or Bit Rate Tabularr is working out again, because the value may change.',
+            WaitingMediaInfo::filterNotice(50_199, ['general.duration', 'video.bit_rate']),
+        );
+    }
+
+    private function file(int $id, float $length, int $version, bool $waitsForRead = false): void
+    {
+        self::assertTrue($this->db->exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$id}, '/films/{$id}.mkv', '{$id}.mkv', 'mkv', 1, 1, 'now')"));
+        self::assertTrue($this->db->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, format, duration, derivation_version, waits_for_read) VALUES ({$id}, 1, 1, 'Matroska', {$length}, {$version}, " . ($waitsForRead ? 1 : 0) . ')'));
+    }
+
+    /** @return list<int> the files whose general row passes `$condition`, by id */
+    private function ids(string $condition): array
+    {
+        $ids = [];
+        $read = $this->db->query('SELECT mf.id FROM media_files mf JOIN mediainfo_general_tracks g ON g.media_file_id = mf.id WHERE ' . $condition . ' ORDER BY mf.id');
+        self::assertNotFalse($read, $this->db->lastErrorMsg());
+        while (($row = $read->fetchArray(SQLITE3_NUM)) !== false) {
+            $ids[] = RowCast::int($row[0]);
+        }
+
+        return $ids;
+    }
+}

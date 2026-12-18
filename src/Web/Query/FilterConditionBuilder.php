@@ -232,7 +232,7 @@ class FilterConditionBuilder
                 ?? ($none
                     ? TrackFilterConditions::buildNoTrackGroupCondition($trackGroup['source'], $trackGroup['rules'], $alloc)
                     : TrackFilterConditions::buildMultiTrackGroupCondition($trackGroup['source'], $trackGroup['rules'], $alloc, $trackGroup['position']));
-            $conditions[] = $none ? TrackFilterConditions::onReadFile($condition) : $condition;
+            $conditions[] = self::leavingOutWaiting($none ? TrackFilterConditions::onReadFile($condition) : $condition, $trackGroup['rules']);
         }
 
         // An `is_null` rule is compiled last, because it can wait for the conditions before it.
@@ -247,12 +247,43 @@ class FilterConditionBuilder
             }
             // A negated rule on any track of a kind holds where no track matches, which only a
             // file MediaInfo has read can tell.
-            $conditions[] = $negated && isset(TrackFilterConditions::FILTER_MULTI_TRACK_MAP[Cast::toString($rule['source'] ?? '')])
+            $conditions[] = self::leavingOutWaiting($negated && isset(TrackFilterConditions::FILTER_MULTI_TRACK_MAP[Cast::toString($rule['source'] ?? '')])
                 ? TrackFilterConditions::onReadFile($cond)
-                : $cond;
+                : $cond, [$rule]);
         }
 
         return $conditions;
+    }
+
+    /**
+     * `$condition` joined with the test that the file waits for no field `$rules` name, so a file
+     * whose value of such a field Tabularr is working out again matches neither a rule nor its
+     * negation, as {@see WaitingMediaInfo} says.
+     *
+     * @param array<int|string, array<string, mixed>> $rules
+     */
+    private static function leavingOutWaiting(SqlFragment $condition, array $rules): SqlFragment
+    {
+        $fields = [];
+        foreach ($rules as $rule) {
+            $fields[] = [Cast::toString($rule['source'] ?? ''), Cast::toString($rule['field'] ?? '')];
+            $other = $rule['compare_to'] ?? null;
+            if (is_array($other)) {
+                $fields[] = [Cast::toString($other['source'] ?? ''), Cast::toString($other['field'] ?? '')];
+            }
+        }
+        $terms = [];
+        foreach ($fields as [$source, $field]) {
+            $leaveOut = WaitingMediaInfo::leaveOutSql($source, $field);
+            if ($leaveOut !== null) {
+                $terms[$leaveOut] = $leaveOut;
+            }
+        }
+        if ($terms === [] || $condition->sql === '1 = 0') {
+            return $condition;
+        }
+
+        return new SqlFragment('(' . $condition->sql . ' AND ' . implode(' AND ', $terms) . ')', $condition->bindings);
     }
 
     /**

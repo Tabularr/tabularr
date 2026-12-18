@@ -120,9 +120,12 @@ final readonly class MediaInfoRecord
         $canonical = [];
 
         if ($this->general !== null) {
+            // The stamp and the flag follow from the values, so they are left out, as MediaInfo's own
+            // values are while no rule changed one, which keeps the hash of a row stored before
+            // Tabularr kept them.
             $canonical['general'] = $this->modelToHashArray(
                 $this->general,
-                ['id', 'mediaFileId', 'sourceMtime', 'sourceSize', 'mediainfoHash', 'createdAt', 'updatedAt', 'parseSpeed'],
+                ['id', 'mediaFileId', 'sourceMtime', 'sourceSize', 'mediainfoHash', 'createdAt', 'updatedAt', 'parseSpeed', 'derivationVersion', 'waitsForRead'],
             );
             // A count of none was empty before it was 0, and the hash of a stored row says it
             // still is, so a file that did not change is not written again for it.
@@ -174,6 +177,9 @@ final readonly class MediaInfoRecord
         $props = get_object_vars($model);
         foreach ($excludeKeys as $key) {
             unset($props[$key]);
+        }
+        if (($props['given'] ?? null) === [] || (array_key_exists('given', $props) && $props['given'] === null)) {
+            unset($props['given']);
         }
         return $props;
     }

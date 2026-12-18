@@ -23,11 +23,13 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Exclusions\EnrichmentScopePredicate;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Extensions\FileTypeService;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoMusic;
@@ -36,7 +38,6 @@ use App\MediaInfo\Models\MediaInfoRecordBuilder;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\VideoBitrate;
-use App\MediaInfo\VideoBitrateFigure;
 
 /**
  * The sole write path to any `mediainfo_*` table. The scanner, the worker pool, the force
@@ -793,15 +794,38 @@ class MediaInfoRepository
         return $this->hydrateGeneral($row);
     }
 
-    /** @return Result<MediaInfoRecord|null> */
-
+    /**
+     * The file's MediaInfo with every value Tabularr works out current: a file whose stamp is older than
+     * {@see MediaInfoDerivation::VERSION} is worked out again here, in memory, about 0.1 ms a file, so a
+     * task never judges a file by a value that waits for the background runner's
+     * MediaInfoDerivationDuty.
+     *
+     * @return Result<MediaInfoRecord|null>
+     */
     public function findRecordByMediaFileId(int $mediaFileId): Result
+    {
+        $stored = $this->findStoredRecordByMediaFileId($mediaFileId);
+        $record = $stored->isSuccess() ? $stored->getValue() : null;
+        if (!$record instanceof MediaInfoRecord || $record->general === null || $record->general->derivationVersion >= MediaInfoDerivation::VERSION) {
+            return $stored;
+        }
+
+        return Result::successWithObject(MediaInfoDerivation::again($record));
+    }
+
+    /**
+     * The file's MediaInfo as its rows hold it, whose values a derivation works out may come from an
+     * older version of its rules, which only MediaInfoDerivationDuty reads.
+     *
+     * @return Result<MediaInfoRecord|null>
+     */
+    public function findStoredRecordByMediaFileId(int $mediaFileId): Result
     {
         $this->logger->debug('Hydrating full MediaInfo mediainfoRecord for media_file_id=' . $mediaFileId, LogCategory::forClass(self::class));
 
         $findResult = $this->findGeneralByMediaFileId($mediaFileId)->log($this->resultHandler, __METHOD__);
         if ($findResult->isFailure()) {
-            return Result::databaseFailure('findRecordByMediaFileId: findGeneral failed: ' . $findResult->getMessage())->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('findStoredRecordByMediaFileId: findGeneral failed: ' . $findResult->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
         $general = $findResult->getValue();
 
@@ -902,26 +926,18 @@ class MediaInfoRepository
     /**
      * Live files whose stored MediaInfo needs the name of the program that wrote their statistics
      * tags, as {@see VideoBitrate::needsStatisticsWriter()} says, the newest first and each under
-     * `$below`: a Matroska file whose muxing application is not mkvmerge, one of whose video or audio
-     * tracks holds a stream size, and whose video tracks hold no name yet.
-     *
-     * One read of the whole library takes about 0.1 s on a library of 138,000 files, of which about
-     * 10,000 have the shape, so the background runner's StatisticsWriterBackfillDuty asks for a batch
-     * at a time, each under the last file of the batch before.
+     * `$below`, which the general row's `waits_for_read` marks, so the background runner's
+     * StatisticsWriterBackfillDuty reads a batch at a time from a partial index, each under the last
+     * file of the batch before.
      *
      * @return Result<list<array{id: int, path: string}>>
      */
     public function filesNeedingStatisticsWriter(int $limit, int $below = PHP_INT_MAX): Result
     {
         $rows = $this->runner->fetchAll(
-            "SELECT f.id, f.file_path FROM mediainfo_general_tracks g JOIN media_files f ON f.id = g.media_file_id
-              WHERE f.id < :below AND f.deleted_at IS NULL
-                AND lower(trim(COALESCE(g.format, ''), ' ' || char(9) || char(10) || char(11) || char(13) || char(0))) = 'matroska'
-                AND substr(lower(trim(COALESCE(g.encoded_application, ''), ' ' || char(9) || char(10) || char(11) || char(13) || char(0))), 1, 8) <> 'mkvmerge'
-                AND EXISTS (SELECT 1 FROM mediainfo_video_tracks w WHERE w.media_file_id = g.media_file_id AND w.statistics_writer IS NULL)
-                AND (EXISTS (SELECT 1 FROM mediainfo_video_tracks sv WHERE sv.media_file_id = g.media_file_id AND sv.stream_size > 0)
-                  OR EXISTS (SELECT 1 FROM mediainfo_audio_tracks sa WHERE sa.media_file_id = g.media_file_id AND sa.stream_size > 0))
-              ORDER BY f.id DESC LIMIT :limit",
+            'SELECT f.id, f.file_path FROM mediainfo_general_tracks g JOIN media_files f ON f.id = g.media_file_id
+              WHERE g.waits_for_read = 1 AND g.media_file_id < :below AND f.deleted_at IS NULL
+              ORDER BY g.media_file_id DESC LIMIT :limit',
             [':below' => [$below, SQLITE3_INTEGER], ':limit' => [$limit, SQLITE3_INTEGER]],
             'filesNeedingStatisticsWriter',
             LogCategory::forClass(self::class),
@@ -947,7 +963,18 @@ class MediaInfoRepository
         if ($general === null) {
             return Result::runtimeFailure('Cannot store the writer of statistics tags without a general track.');
         }
-        $completed = $record->withStatisticsWriter($writer);
+        $read = $record->withStatisticsWriter($writer);
+        $completed = new MediaInfoRecord(
+            general    : $read->general,
+            videoTracks: array_map(static function (MediaInfoVideo $video) use ($read): MediaInfoVideo {
+                $figure = VideoBitrate::of($video, $read);
+
+                return $video->withDerived(['bitRateFigure' => $figure->stored(), 'bitRateFigureSource' => $figure->source?->value]);
+            }, $read->videoTracks),
+            audioTracks: $read->audioTracks,
+            textTracks : $read->textTracks,
+            music      : $read->music,
+        );
 
         return $this->transactions->runSavepoint(function () use ($general, $completed, $writer): Result {
             $still = $this->stillHolds($general);
@@ -955,13 +982,12 @@ class MediaInfoRepository
                 return $still;
             }
             foreach ($completed->videoTracks as $video) {
-                $figure = VideoBitrate::of($video, $completed);
                 $updated = $this->runner->execute(
                     'UPDATE mediainfo_video_tracks SET statistics_writer = :writer, bit_rate_figure = :figure, bit_rate_figure_source = :source WHERE id = :id',
                     [
                         ':writer' => [$writer, SQLITE3_TEXT],
-                        ':figure' => [$figure->stored(), $figure->stored() === null ? SQLITE3_NULL : SQLITE3_INTEGER],
-                        ':source' => [$figure->source?->value, $figure->source === null ? SQLITE3_NULL : SQLITE3_TEXT],
+                        ':figure' => [$video->bitRateFigure, $video->bitRateFigure === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                        ':source' => [$video->bitRateFigureSource, $video->bitRateFigureSource === null ? SQLITE3_NULL : SQLITE3_TEXT],
                         ':id'     => [$video->id ?? 0, SQLITE3_INTEGER],
                     ],
                     'storeStatisticsWriter',
@@ -972,7 +998,7 @@ class MediaInfoRepository
                 }
             }
             $hashed = $this->runner->execute(
-                'UPDATE mediainfo_general_tracks SET mediainfo_hash = :hash WHERE media_file_id = :media_file_id',
+                'UPDATE mediainfo_general_tracks SET mediainfo_hash = :hash, waits_for_read = 0 WHERE media_file_id = :media_file_id',
                 [':hash' => [$completed->computeHash(), SQLITE3_BLOB], ':media_file_id' => [$general->mediaFileId, SQLITE3_INTEGER]],
                 'storeStatisticsWriterHash',
                 LogCategory::forClass(self::class),
@@ -983,6 +1009,244 @@ class MediaInfoRepository
     }
 
     /**
+     * The files whose general row stamps a version of {@see MediaInfoDerivation} older than the present
+     * one, the newest first and each under `$below`, which an index on the stamp finds without reading
+     * the files that are current.
+     *
+     * @return Result<list<int>>
+     */
+    public function filesWaitingForDerivation(int $limit, int $below = PHP_INT_MAX): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT media_file_id FROM mediainfo_general_tracks
+              WHERE derivation_version < :version AND media_file_id < :below
+              ORDER BY media_file_id DESC LIMIT :limit',
+            [
+                ':version' => [MediaInfoDerivation::VERSION, SQLITE3_INTEGER],
+                ':below'   => [$below, SQLITE3_INTEGER],
+                ':limit'   => [$limit, SQLITE3_INTEGER],
+            ],
+            'filesWaitingForDerivation',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): int => RowCast::int($row['media_file_id'] ?? null), $rows->getValue()));
+    }
+
+    /**
+     * Stores the values each `derived` record holds in place of those its `stored` record held, in one
+     * transaction, with the present version's stamp and MediaInfo's own value of each field a rule
+     * changed, for every file whose stored MediaInfo is still the one `stored` was read from, checked
+     * in the transaction, because a scan or a task may have read the file again meanwhile.
+     *
+     * Only the values a derivation works out are written, and a track whose values did not change is
+     * not written at all, so nothing else of the row and no time of its last write changes, and no
+     * MediaInfo History snapshot is taken, because nothing was read again. A track's language code that
+     * changes takes the New Subtitles row of that track with it, which shows the track's language.
+     *
+     * @param list<array{stored: MediaInfoRecord, derived: MediaInfoRecord}> $files
+     * @return Result<array{stored: int, changed: int}> How many files were stored, and how many of
+     *         them had a value that changed.
+     */
+    public function storeDerived(array $files): Result
+    {
+        $counts = ['stored' => 0, 'changed' => 0];
+
+        $written = $this->transactions->runSavepoint(function () use ($files, &$counts): Result {
+            // A busy BEGIN or COMMIT runs this again, so it counts from nothing each time.
+            $counts = ['stored' => 0, 'changed' => 0];
+            foreach ($files as $file) {
+                $general = $file['stored']->general;
+                $derived = $file['derived']->general;
+                if ($general === null || $derived === null) {
+                    continue;
+                }
+                $still = $this->stillHolds($general);
+                if ($still->isFailure()) {
+                    return $still;
+                }
+                if ($still->getValue() !== true) {
+                    continue;
+                }
+                $changed = $this->writeDerived($file['stored'], $file['derived']);
+                if ($changed->isFailure()) {
+                    return $changed;
+                }
+                $counts['stored']++;
+                $counts['changed'] += $changed->getValue() === true ? 1 : 0;
+            }
+
+            return Result::success();
+        }, 'storeDerived');
+        if ($written->isFailure()) {
+            return $written->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray($counts);
+    }
+
+    /**
+     * Writes the derived values of one file. See {@see storeDerived()}.
+     *
+     * @return Result<bool> Whether a value other than the stamp changed.
+     */
+    private function writeDerived(MediaInfoRecord $stored, MediaInfoRecord $derived): Result
+    {
+        $general = $derived->general;
+        assert($general !== null);
+        $changed = false;
+        $before = $stored->general;
+        foreach (['duration', 'overallBitRate', 'frameCount'] as $property) {
+            $changed = $changed || get_object_vars($before ?? $general)[$property] !== get_object_vars($general)[$property];
+        }
+        $wrote = $this->runner->execute(
+            'UPDATE mediainfo_general_tracks SET duration = :duration, overall_bit_rate = :overall_bit_rate, frame_count = :frame_count,
+                    derivation_version = :version, waits_for_read = :waits,
+                    given_json = :given, mediainfo_hash = :hash
+              WHERE media_file_id = :media_file_id',
+            [
+                ':duration'         => self::bound($general->duration, SQLITE3_FLOAT),
+                ':overall_bit_rate' => self::bound($general->overallBitRate, SQLITE3_INTEGER),
+                ':frame_count'      => self::bound($general->frameCount, SQLITE3_INTEGER),
+                ':version'          => [$general->derivationVersion, SQLITE3_INTEGER],
+                ':waits'            => [$general->waitsForRead ? 1 : 0, SQLITE3_INTEGER],
+                ':given'            => self::bound(self::generalGivenJson($general), SQLITE3_TEXT),
+                ':hash'             => [$derived->computeHash(), SQLITE3_BLOB],
+                ':media_file_id'    => [$general->mediaFileId, SQLITE3_INTEGER],
+            ],
+            'storeDerivedGeneral',
+            LogCategory::forClass(self::class),
+        );
+        if ($wrote->isFailure()) {
+            return $wrote;
+        }
+        foreach ($derived->videoTracks as $key => $video) {
+            if (self::sameDerived($stored->videoTracks[$key] ?? null, $video, ['delay', 'delaySource', 'duration', 'frameCount', 'languageNormalized', 'bitRateFigure', 'bitRateFigureSource', 'given'])) {
+                continue;
+            }
+            $changed = true;
+            $wrote = $this->runner->execute(
+                'UPDATE mediainfo_video_tracks SET delay = :delay, delay_source = :delay_source, duration = :duration, frame_count = :frame_count,
+                        language_normalized = :language, bit_rate_figure = :figure, bit_rate_figure_source = :source, given_json = :given
+                  WHERE id = :id',
+                [
+                    ':delay'        => self::bound($video->delay, SQLITE3_FLOAT),
+                    ':delay_source' => self::bound($video->delaySource, SQLITE3_TEXT),
+                    ':duration'     => self::bound($video->duration, SQLITE3_FLOAT),
+                    ':frame_count'  => self::bound($video->frameCount, SQLITE3_INTEGER),
+                    ':language'     => self::bound($video->languageNormalized, SQLITE3_TEXT),
+                    ':figure'       => self::bound($video->bitRateFigure, SQLITE3_INTEGER),
+                    ':source'       => self::bound($video->bitRateFigureSource, SQLITE3_TEXT),
+                    ':given'        => self::bound(self::trackGivenJson($video->given), SQLITE3_TEXT),
+                    ':id'           => [$video->id ?? 0, SQLITE3_INTEGER],
+                ],
+                'storeDerivedVideo',
+                LogCategory::forClass(self::class),
+            );
+            if ($wrote->isFailure()) {
+                return $wrote;
+            }
+        }
+        foreach ($derived->audioTracks as $key => $audio) {
+            if (self::sameDerived($stored->audioTracks[$key] ?? null, $audio, ['delay', 'delaySource', 'duration', 'languageNormalized', 'hasReplayGain', 'given'])) {
+                continue;
+            }
+            $changed = true;
+            $wrote = $this->runner->execute(
+                'UPDATE mediainfo_audio_tracks SET delay = :delay, delay_source = :delay_source, duration = :duration,
+                        language_normalized = :language, has_replay_gain = :replay_gain, given_json = :given
+                  WHERE id = :id',
+                [
+                    ':delay'        => self::bound($audio->delay, SQLITE3_FLOAT),
+                    ':delay_source' => self::bound($audio->delaySource, SQLITE3_TEXT),
+                    ':duration'     => self::bound($audio->duration, SQLITE3_FLOAT),
+                    ':language'     => self::bound($audio->languageNormalized, SQLITE3_TEXT),
+                    ':replay_gain'  => self::bound($audio->hasReplayGain === null ? null : ($audio->hasReplayGain ? 1 : 0), SQLITE3_INTEGER),
+                    ':given'        => self::bound(self::trackGivenJson($audio->given), SQLITE3_TEXT),
+                    ':id'           => [$audio->id ?? 0, SQLITE3_INTEGER],
+                ],
+                'storeDerivedAudio',
+                LogCategory::forClass(self::class),
+            );
+            if ($wrote->isFailure()) {
+                return $wrote;
+            }
+        }
+        foreach ($derived->textTracks as $key => $text) {
+            $was = $stored->textTracks[$key] ?? null;
+            if (self::sameDerived($was, $text, ['duration', 'languageNormalized', 'given'])) {
+                continue;
+            }
+            $changed = true;
+            $wrote = $this->runner->execute(
+                'UPDATE mediainfo_text_tracks SET duration = :duration, language_normalized = :language, given_json = :given WHERE id = :id',
+                [
+                    ':duration' => self::bound($text->duration, SQLITE3_FLOAT),
+                    ':language' => self::bound($text->languageNormalized, SQLITE3_TEXT),
+                    ':given'    => self::bound(self::trackGivenJson($text->given), SQLITE3_TEXT),
+                    ':id'       => [$text->id ?? 0, SQLITE3_INTEGER],
+                ],
+                'storeDerivedText',
+                LogCategory::forClass(self::class),
+            );
+            if ($wrote->isFailure()) {
+                return $wrote;
+            }
+            if ($was !== null && $was->languageNormalized !== $text->languageNormalized && $text->streamOrder !== null) {
+                // A New Subtitles row of an embedded track shows the track's language uppercased, as
+                // its listing took it, so the row follows the code that took the old one's place.
+                $wrote = $this->runner->execute(
+                    "UPDATE media_new_subtitles SET language = nullif(upper(trim(ifnull(:language, ''))), '')
+                      WHERE media_file_id = :media_file_id AND track_number = :track AND language IS nullif(upper(trim(ifnull(:was, ''))), '')",
+                    [
+                        ':language'      => self::bound($text->languageNormalized, SQLITE3_TEXT),
+                        ':was'           => self::bound($was->languageNormalized, SQLITE3_TEXT),
+                        ':media_file_id' => [$general->mediaFileId, SQLITE3_INTEGER],
+                        ':track'         => [$text->streamOrder, SQLITE3_INTEGER],
+                    ],
+                    'storeDerivedNewSubtitleLanguage',
+                    LogCategory::forClass(self::class),
+                );
+                if ($wrote->isFailure()) {
+                    return $wrote;
+                }
+            }
+        }
+
+        return Result::successWithBool($changed);
+    }
+
+    /**
+     * Whether `$stored` holds the same value of each of `$properties` as `$derived`, so the track
+     * needs no write.
+     *
+     * @param list<string> $properties
+     */
+    private static function sameDerived(?object $stored, object $derived, array $properties): bool
+    {
+        if ($stored === null) {
+            return false;
+        }
+        $before = get_object_vars($stored);
+        $after = get_object_vars($derived);
+
+        return array_all($properties, static fn(string $property): bool => ($before[$property] ?? null) === ($after[$property] ?? null));
+    }
+
+    /**
+     * A value with the type it binds as, or as NULL when it is null.
+     *
+     * @return array{mixed, int}
+     */
+    private static function bound(mixed $value, int $type): array
+    {
+        return [$value, $value === null ? SQLITE3_NULL : $type];
+    }
+
+    /**
      * Writes the record's rows in one transaction, after checking the stored row against
      * `$readFrom` when one is given. See {@see replaceRecordOver()}.
      *
@@ -990,6 +1254,14 @@ class MediaInfoRepository
      */
     private function writeRecord(MediaInfoRecord $mediainfoRecord, ?MediaInfoGeneral $readFrom): Result
     {
+        if ($mediainfoRecord->general === null) {
+            return Result::runtimeFailure('Cannot store MediaInfo record without a general track.');
+        }
+        // A record no parser built, as the verdict on a file no reader could read, is worked out here,
+        // so every stored row holds the values of the present rules and stamps their version.
+        if ($mediainfoRecord->general->derivationVersion < MediaInfoDerivation::VERSION) {
+            $mediainfoRecord = MediaInfoDerivation::derive($mediainfoRecord);
+        }
         $general = $mediainfoRecord->general;
         if ($general === null) {
             return Result::runtimeFailure('Cannot store MediaInfo record without a general track.');
@@ -1039,7 +1311,7 @@ class MediaInfoRepository
                 return $written;
             }
             foreach ($mediainfoRecord->videoTracks as $video) {
-                $written = $this->insertVideo($video, VideoBitrate::of($video, $mediainfoRecord));
+                $written = $this->insertVideo($video);
                 $this->resultHandler->log($written, __METHOD__);
                 if ($written->isFailure()) {
                     return $written;
@@ -1502,7 +1774,7 @@ class MediaInfoRepository
                 frame_count, stream_size, header_size, data_size, footer_size, is_streamable, title,
                 encoded_date, tagged_date, encoded_application, encoded_application_name,
                 encoded_application_version, encoded_library,
-                encoded_library_name, extra_json, misc_json, parse_speed, created_at, updated_at
+                encoded_library_name, extra_json, misc_json, parse_speed, derivation_version, waits_for_read, given_json, created_at, updated_at
             ) VALUES (
                 :media_file_id, :source_mtime, :source_size, :mediainfo_hash, :mediainfo_version, :unique_id,
                 :video_count, :audio_count, :text_count, :image_count, :menu_count, :other_count,
@@ -1512,7 +1784,7 @@ class MediaInfoRepository
                 :frame_count, :stream_size, :header_size, :data_size, :footer_size, :is_streamable, :title,
                 :encoded_date, :tagged_date, :encoded_application, :encoded_application_name,
                 :encoded_application_version, :encoded_library,
-                :encoded_library_name, :extra, :misc, :parse_speed, :created_at, :updated_at
+                :encoded_library_name, :extra, :misc, :parse_speed, :derivation_version, :waits_for_read, :given, :created_at, :updated_at
             ) ON CONFLICT(media_file_id) DO UPDATE SET
                 source_mtime              = :source_mtime,
                 source_size               = :source_size,
@@ -1553,6 +1825,9 @@ class MediaInfoRepository
                 extra_json                = :extra,
                 misc_json                 = :misc,
                 parse_speed               = :parse_speed,
+                derivation_version        = :derivation_version,
+                waits_for_read            = :waits_for_read,
+                given_json                = :given,
                 updated_at                = :updated_at
             ',
         );
@@ -1605,6 +1880,9 @@ class MediaInfoRepository
         $this->bindValue($stmt, ':extra', $maps['extra'], SQLITE3_TEXT);
         $this->bindValue($stmt, ':misc', $maps['misc'], SQLITE3_TEXT);
         $this->bindValue($stmt, ':parse_speed', $general->parseSpeed?->value, SQLITE3_TEXT);
+        $this->bindValue($stmt, ':derivation_version', $general->derivationVersion, SQLITE3_INTEGER);
+        $this->bindValue($stmt, ':waits_for_read', $general->waitsForRead ? 1 : 0, SQLITE3_INTEGER);
+        $this->bindValue($stmt, ':given', self::generalGivenJson($general), SQLITE3_TEXT);
         // Audit timestamps are independent of MediaInfo freshness, which source_mtime,
         // source_size and mediainfo_hash decide on their own. These bookkeeping columns stay
         // in the canonical SQLite UTC format.
@@ -1619,7 +1897,7 @@ class MediaInfoRepository
     }
 
     /** @return Result<null> */
-    private function insertVideo(MediaInfoVideo $video, VideoBitrateFigure $figure): Result
+    private function insertVideo(MediaInfoVideo $video): Result
     {
         // Interned in the caller's savepoint, beside the track that references it, so the
         // Prune History and Logs sweep never sees the string without its reference.
@@ -1645,7 +1923,7 @@ class MediaInfoRepository
                 transfer_characteristics_source, matrix_coefficients, matrix_coefficients_source,
                 extra_json, misc_json, bit_rate_mode, bit_rate_maximum, bit_rate_nominal, buffer_size,
                 frame_rate_mode_original, frame_rate_original, stored_width, stored_height, format_settings_gop,
-                bit_rate_figure, bit_rate_figure_source, statistics_writer
+                bit_rate_figure, bit_rate_figure_source, statistics_writer, given_json
             ) VALUES (
                 :media_file_id, :stream_order, :stream_kind_order, :track_id, :unique_id, :format, :format_profile,
                 :format_level, :format_tier, :hdr_format, :hdr_format_compatibility, :hdr_format_profile, :hdr_format_version, :hdr_format_level, :hdr_format_settings, :format_settings_cabac, :format_settings_ref_frames,
@@ -1662,7 +1940,7 @@ class MediaInfoRepository
                 :transfer_characteristics_source, :matrix_coefficients, :matrix_coefficients_source,
                 :extra, :misc, :bit_rate_mode, :bit_rate_maximum, :bit_rate_nominal, :buffer_size,
                 :frame_rate_mode_original, :frame_rate_original, :stored_width, :stored_height, :format_settings_gop,
-                :bit_rate_figure, :bit_rate_figure_source, :statistics_writer
+                :bit_rate_figure, :bit_rate_figure_source, :statistics_writer, :given
             )',
         );
         if ($stmt === false) {
@@ -1742,9 +2020,10 @@ class MediaInfoRepository
         $this->bindValue($stmt, ':stored_width', $video->storedWidth, SQLITE3_INTEGER);
         $this->bindValue($stmt, ':stored_height', $video->storedHeight, SQLITE3_INTEGER);
         $this->bindValue($stmt, ':format_settings_gop', $video->formatSettingsGop, SQLITE3_TEXT);
-        $this->bindValue($stmt, ':bit_rate_figure', $figure->stored(), SQLITE3_INTEGER);
-        $this->bindValue($stmt, ':bit_rate_figure_source', $figure->source?->value, SQLITE3_TEXT);
+        $this->bindValue($stmt, ':bit_rate_figure', $video->bitRateFigure, SQLITE3_INTEGER);
+        $this->bindValue($stmt, ':bit_rate_figure_source', $video->bitRateFigureSource, SQLITE3_TEXT);
         $this->bindValue($stmt, ':statistics_writer', $video->statisticsWriter, SQLITE3_TEXT);
+        $this->bindValue($stmt, ':given', self::trackGivenJson($video->given), SQLITE3_TEXT);
         $maps = self::storedMaps($video->extra, $video->misc);
         if ($maps === null) {
             return Result::invalidJsonFailure('Could not encode video metadata maps for storage.');
@@ -1777,7 +2056,7 @@ class MediaInfoRepository
                 channels, channel_positions, channel_layout, samples_per_frame, sampling_rate,
                 sampling_count, frame_rate, frame_count, bit_depth, compression_mode, delay, delay_source,
                 video_delay, stream_size, title, encoded_library, language, language_normalized,
-                service_kind, encoded_date, tagged_date, "default", "forced", extra_json, has_replay_gain, misc_json,
+                service_kind, encoded_date, tagged_date, "default", "forced", extra_json, has_replay_gain, misc_json, given_json,
                 bit_rate_minimum, encoded_library_settings_id
             ) VALUES (
                 :media_file_id, :stream_order, :stream_kind_order, :track_id, :unique_id, :format,
@@ -1788,7 +2067,7 @@ class MediaInfoRepository
                 :channels, :channel_positions, :channel_layout, :samples_per_frame, :sampling_rate,
                 :sampling_count, :frame_rate, :frame_count, :bit_depth, :compression_mode, :delay, :delay_source,
                 :video_delay, :stream_size, :title, :encoded_library, :language, :language_normalized,
-                :service_kind, :encoded_date, :tagged_date, :default_flag, :forced_flag, :extra, :has_replay_gain, :misc,
+                :service_kind, :encoded_date, :tagged_date, :default_flag, :forced_flag, :extra, :has_replay_gain, :misc, :given,
                 :bit_rate_minimum, :encoded_library_settings_id
             )',
         );
@@ -1847,6 +2126,7 @@ class MediaInfoRepository
         }
         $this->bindValue($stmt, ':extra', $maps['extra'], SQLITE3_TEXT);
         $this->bindValue($stmt, ':has_replay_gain', $audio->hasReplayGain, SQLITE3_INTEGER, static fn(?bool $v) => $v === null ? null : ($v ? 1 : 0));
+        $this->bindValue($stmt, ':given', self::trackGivenJson($audio->given), SQLITE3_TEXT);
         $this->bindValue($stmt, ':misc', $maps['misc'], SQLITE3_TEXT);
         $write = $this->runner->executePreparedWrite($stmt, 'insertAudio', LogCategory::forClass(self::class));
         if ($write->isFailure()) {
@@ -1863,12 +2143,12 @@ class MediaInfoRepository
                 media_file_id, stream_order, stream_kind_order, track_id, unique_id, format, codec_id,
                 duration, bit_rate, frame_rate, frame_count, element_count, compression_mode,
                 stream_size, title, language, language_normalized, service_kind, "default", "forced",
-                extra_json, misc_json
+                extra_json, misc_json, given_json
             ) VALUES (
                 :media_file_id, :stream_order, :stream_kind_order, :track_id, :unique_id, :format, :codec_id,
                 :duration, :bit_rate, :frame_rate, :frame_count, :element_count, :compression_mode,
                 :stream_size, :title, :language, :language_normalized, :service_kind, :default_flag, :forced_flag,
-                :extra, :misc
+                :extra, :misc, :given
             )',
         );
         if ($stmt === false) {
@@ -1902,6 +2182,7 @@ class MediaInfoRepository
         }
         $this->bindValue($stmt, ':extra', $maps['extra'], SQLITE3_TEXT);
         $this->bindValue($stmt, ':misc', $maps['misc'], SQLITE3_TEXT);
+        $this->bindValue($stmt, ':given', self::trackGivenJson($text->given), SQLITE3_TEXT);
         $write = $this->runner->executePreparedWrite($stmt, 'insertText', LogCategory::forClass(self::class));
         if ($write->isFailure()) {
             return $write;
@@ -2045,6 +2326,42 @@ class MediaInfoRepository
         }
 
         return ['extra' => $extraJson, 'misc' => $miscJson];
+    }
+
+    /**
+     * The `given_json` of a general row: MediaInfo's own values of the fields a derivation changed,
+     * '{}' when it changed none, or NULL for a row whose own values are not known, so a read stored
+     * since Tabularr kept them is told apart from one stored before.
+     */
+    private static function generalGivenJson(MediaInfoGeneral $general): ?string
+    {
+        if ($general->given === null) {
+            return null;
+        }
+
+        return $general->given === [] ? '{}' : self::givenJson($general->given);
+    }
+
+    /**
+     * The `given_json` of a track: MediaInfo's own values of the fields a derivation changed, or
+     * NULL when it changed none.
+     *
+     * @param array<string, mixed> $given
+     */
+    private static function trackGivenJson(array $given): ?string
+    {
+        return $given === [] ? null : self::givenJson($given);
+    }
+
+    /**
+     * MediaInfo's own values as JSON, whose lengths keep their fraction, so a length of 720.0 seconds
+     * reads back as the float it was.
+     *
+     * @param array<string, mixed> $given
+     */
+    private static function givenJson(array $given): ?string
+    {
+        return Json::encodeStored($given, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }
 
     /**
