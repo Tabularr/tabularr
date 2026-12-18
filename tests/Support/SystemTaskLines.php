@@ -33,8 +33,7 @@ final class SystemTaskLines
     private const string OPENS_ON_A_POINTER = '/^\\s*(?:They|Them|Their|It|Its|These|Those|This|That)\\b/u';
 
     /**
-     * Sentences a line keeps although they share a word with the bar, each with the reason. The
-     * owner decides each in OPEN_PICKS 748-REVIEW-SYSTEM-COUNTS-HELD-SAVES-AND-TOOLBAR.
+     * Sentences a line keeps although they share a word with the bar, each with the reason.
      */
     private const array KEPT = [
         // The Episode Matching card shows the same sentence, and its words follow that card's law.

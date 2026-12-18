@@ -79,18 +79,6 @@ final class TaskDashboardRowPresenter
     }
 
     /**
-     * The attribute that names {@see liveTallyWord()} on a card's results, with a leading space, or
-     * nothing for a run whose results only the server writes.
-     * @param array<string, TaskResultSnapshot> $resultSnapshots
-     */
-    public function liveTallyAttribute(TaskJob $job, array $resultSnapshots): string
-    {
-        $word = $this->liveTallyWord($job, $resultSnapshots);
-
-        return $word === null ? '' : ' data-live-tally="' . ViewEscape::escape($word) . '"';
-    }
-
-    /**
      * Splits the result summary into clauses for the narrow results column.
      * @param array<string, TaskResultSnapshot> $resultSnapshots
      * @return list<string>

@@ -190,6 +190,10 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame('No file waits for its Detailed MediaInfo.', $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(\App\Tasks\Execution\Models\TaskOutcome::class, $outcome);
+        // The Tasks page row shows the run's own line, not the engine's line for a search that found nothing.
+        self::assertSame('No file waits for its Detailed MediaInfo.', $outcome->terminalMessage());
         self::assertSame([], $this->read);
     }
 

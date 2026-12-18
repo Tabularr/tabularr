@@ -329,7 +329,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
 
                     <div class="td-run-results">
                         <div class="td-tally">
-                            <span class="td-tally-summary"<?= $rowPresenter->liveTallyAttribute($job, $resultSnapshots) ?><?= ValueTitle::attribute($rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter)) ?>><?php foreach ($rowPresenter->resultSummaryLines($job, $resultSnapshots, $resultPresenter) as $summaryLine): ?><span class="td-summary-line"><?= ViewEscape::escape($summaryLine) ?></span><?php endforeach; ?></span>
+                            <span class="td-tally-summary"<?php if ($rowPresenter->liveTallyWord($job, $resultSnapshots) !== null): ?> data-live-tally="<?= ViewEscape::escape((string) $rowPresenter->liveTallyWord($job, $resultSnapshots)) ?>"<?php endif; ?><?= ValueTitle::attribute($rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter)) ?>><?php foreach ($rowPresenter->resultSummaryLines($job, $resultSnapshots, $resultPresenter) as $summaryLine): ?><span class="td-summary-line"><?= ViewEscape::escape($summaryLine) ?></span><?php endforeach; ?></span>
                         </div>
                         <?php if ($bars !== []): ?>
                             <?= Progress::segments($bars, small: true) ?>

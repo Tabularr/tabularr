@@ -2124,7 +2124,7 @@ neither, and on a counting task whose own tests do not call
 `SystemTaskLines::assertLeavesTheCountToTheBar()` on the outcomes they build. That check passes a
 task's own name, a button or a choice a line names in title case, and a number that counts another
 thing, because none of them repeats the bar, and it names in its own list, with the reason, each
-sentence the owner kept although it shares a word with the bar.
+sentence kept on purpose although it shares a word with the bar.
 
 ### Alert labels
 
