@@ -72,7 +72,7 @@ final class TaskRunHistoryTest extends TestCase
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (task_key, media_file_id)
         )");
-        // Minimal media_files shape for fetchProcessedFilePathMap()'s JOIN.
+        // Minimal media_files shape for fetchProcessedAmong()'s JOIN.
         $this->db->exec("CREATE TABLE IF NOT EXISTS media_files (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             media_item_id INTEGER, library_id INTEGER,
@@ -242,14 +242,12 @@ final class TaskRunHistoryTest extends TestCase
         $history = $this->createHistory(taskKey: 'output-task');
 
         self::assertTrue($history->add($this->createTaskRunFileWithItemData(mediaFileId: 60, itemData: []), 'evaluated', 61, isChange: true)->isSuccess());
-        self::assertSame([60 => true], $history->fetchProcessedFileIdSet('output-task')->getValue());
+        self::assertSame([60 => true], $this->processedAmong($history, [60, 61]));
 
         $result = $history->add($this->createTaskRunFileWithItemData(mediaFileId: 70, itemData: []), 'evaluated', 71, isChange: true, outputIsProcessed: true);
 
         self::assertTrue($result->isSuccess());
-        $set = $history->fetchProcessedFileIdSet('output-task')->getValue();
-        ksort($set);
-        self::assertSame([60 => true, 70 => true, 71 => true], $set);
+        self::assertSame([60 => true, 70 => true, 71 => true], $this->processedAmong($history, [60, 61, 70, 71]));
     }
 
     /** A file that only failed, or that the task left as it was, marks no output. */
@@ -262,7 +260,25 @@ final class TaskRunHistoryTest extends TestCase
         self::assertTrue($history->add($this->createTaskRunFileWithItemData(mediaFileId: 80, itemData: []), 'failed', 81, outputIsProcessed: true)->isSuccess());
         self::assertTrue($history->add($this->createTaskRunFileWithItemData(mediaFileId: 82, itemData: []), 'evaluated', null, isChange: true, outputIsProcessed: true)->isSuccess());
 
-        self::assertSame([82 => true], $history->fetchProcessedFileIdSet('output-task')->getValue());
+        self::assertSame([82 => true], $this->processedAmong($history, [80, 81, 82, 83]));
+    }
+
+    /**
+     * Which of these library files the output task processed, asked one file at a time.
+     *
+     * @param list<int> $ids
+     * @return array<int, true>
+     */
+    private function processedAmong(TaskRunHistory $history, array $ids): array
+    {
+        $set = [];
+        foreach ($ids as $id) {
+            if ($history->wasProcessedBefore($id, 'output-task')->getValue() === true) {
+                $set[$id] = true;
+            }
+        }
+
+        return $set;
     }
 
     public function testAddRecordsEventForInPlaceChange(): void
@@ -458,15 +474,16 @@ final class TaskRunHistoryTest extends TestCase
     }
 
 
-    // fetchProcessedFileIdSet(). The batched --skip-processed snapshot
+    // fetchProcessedAmong(). Skip Processed for a chunk of the run's own files
 
 
-    public function testFetchProcessedFileIdSetMatchesWasProcessedBeforePredicate(): void
+    public function testFetchProcessedAmongMatchesWasProcessedBeforePredicate(): void
     {
-        // Seed all four dispositions for the task plus a foreign-task row: the set
-        // must contain exactly what per-file wasProcessedBefore() would answer true
-        // for. Resolved rows of THIS task, excluding 'queued', 'failed' and 'rejected'. A
-        // rejection is skipped by its own check, which says why.
+        // Seed every disposition for the task plus a foreign task's row: a path is processed
+        // exactly when per-file wasProcessedBefore() answers true for its file. Resolved rows of
+        // THIS task, leaving out 'queued', 'failed', and 'rejected'. A rejection is skipped by
+        // its own check, which says why.
+        $this->seedLiveFiles([601 => '/lib/a.mkv', 602 => '/lib/b.mkv', 603 => '/lib/c.mkv', 604 => '/lib/d.mkv', 605 => '/lib/e.mkv', 606 => '/lib/f.mkv']);
         $seed = "INSERT INTO task_processed_files (task_key, media_file_id, status) VALUES
             ('set-task', 601, 'success'),
             ('set-task', 602, 'evaluated'),
@@ -477,71 +494,86 @@ final class TaskRunHistoryTest extends TestCase
         $this->assertTrue($this->db->exec($seed));
 
         $history = $this->createHistory(taskKey: 'set-task');
-        $result = $history->fetchProcessedFileIdSet('set-task');
+        $result = $history->fetchProcessedAmong('set-task', ['/lib/a.mkv', '/lib/b.mkv', '/lib/c.mkv', '/lib/d.mkv', '/lib/e.mkv', '/lib/f.mkv']);
 
         $this->assertTrue($result->isSuccess());
-        $this->assertSame([601 => true, 602 => true], $result->getValue());
+        $this->assertSame([
+            '/lib/a.mkv' => [601, true], '/lib/b.mkv' => [602, true], '/lib/c.mkv' => [603, false],
+            '/lib/d.mkv' => [604, false], '/lib/e.mkv' => [605, false], '/lib/f.mkv' => [606, false],
+        ], $result->getValue());
         $this->assertFalse($history->wasProcessedBefore(606, 'set-task')->getValue());
     }
 
-    public function testFetchProcessedFileIdSetIsEmptyForUnknownTask(): void
+    /**
+     * A run reads the processed memory of the files it names alone, so a file the task processed
+     * in another library, or elsewhere in this one, is never read, which is what keeps a second
+     * run over a large library inside the worker's memory.
+     */
+    public function testFetchProcessedAmongReadsOnlyTheNamedFiles(): void
     {
-        $history = $this->createHistory();
+        $this->seedLiveFiles([701 => '/lib/one/a.mkv', 702 => '/lib/one/b.mkv', 703 => '/other/c.mkv']);
+        $this->assertTrue($this->db->exec("INSERT INTO task_processed_files (task_key, media_file_id, status) VALUES
+            ('only-task', 701, 'success'), ('only-task', 702, 'success'), ('only-task', 703, 'success')"));
 
-        $result = $history->fetchProcessedFileIdSet('never-ran-task');
+        $result = $this->createHistory(taskKey: 'only-task')->fetchProcessedAmong('only-task', ['/lib/one/b.mkv', '/lib/one/gone.mkv']);
 
         $this->assertTrue($result->isSuccess());
-        $this->assertSame([], $result->getValue());
+        $this->assertSame(['/lib/one/b.mkv' => [702, true]], $result->getValue());
     }
 
-
-    // fetchProcessedFilePathMap(). The path-keyed fast-skip snapshot
-
-
     /**
- * The map keys the processed memory on each file's CURRENT live path: only
- * resolved rows of THIS task whose media_files row is still live make it in.
- * A soft-deleted file, a 'failed'/'queued' resolution, a foreign task's row,
- * and a processed id with no media_files row at all must all miss. Those
- * cases fall through to the id-keyed backstop (or a fresh evaluation).
- */
-    public function testFetchProcessedFilePathMapKeysOnCurrentLivePaths(): void
+     * A path is answered by its CURRENT live file: a soft-deleted file, and a processed id with no
+     * media_files row at all, give no answer, and a renamed file is found at its new path only.
+     * Those cases fall through to the id-keyed backstop, or a fresh evaluation.
+     */
+    public function testFetchProcessedAmongKeysOnCurrentLivePaths(): void
     {
         $now = '2026-07-23 10:00:00';
         $seedFiles = "INSERT INTO media_files
                 (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at)
             VALUES
                 (601, NULL, '/lib/a.mkv', 'a.mkv', 'mkv', 1, 1, '{$now}', NULL),
-                (602, NULL, '/lib/b.mkv', 'b.mkv', 'mkv', 1, 1, '{$now}', '{$now}'),
-                (603, NULL, '/lib/c.mkv', 'c.mkv', 'mkv', 1, 1, '{$now}', NULL),
-                (604, NULL, '/lib/d.mkv', 'd.mkv', 'mkv', 1, 1, '{$now}', NULL),
-                (605, NULL, '/lib/e.mkv', 'e.mkv', 'mkv', 1, 1, '{$now}', NULL)";
+                (602, NULL, '/lib/b.mkv', 'b.mkv', 'mkv', 1, 1, '{$now}', '{$now}')";
         $this->assertTrue($this->db->exec($seedFiles));
+        $this->assertTrue($this->db->exec("INSERT INTO task_processed_files (task_key, media_file_id, status) VALUES
+            ('path-task', 601, 'evaluated'), ('path-task', 602, 'success'), ('path-task', 699, 'evaluated')"));
 
-        $seedProcessed = "INSERT INTO task_processed_files (task_key, media_file_id, status) VALUES
-            ('path-task', 601, 'evaluated'),
-            ('path-task', 602, 'success'),
-            ('path-task', 603, 'failed'),
-            ('path-task', 604, 'rejected'),
-            ('path-task', 699, 'evaluated'),
-            ('other-task', 605, 'success')";
-        $this->assertTrue($this->db->exec($seedProcessed));
-
-        $history = $this->createHistory(taskKey: 'path-task');
-        $result = $history->fetchProcessedFilePathMap('path-task');
+        $result = $this->createHistory(taskKey: 'path-task')->fetchProcessedAmong('path-task', ['/lib/a.mkv', '/lib/b.mkv', '/lib/z.mkv']);
 
         $this->assertTrue($result->isSuccess());
-        $this->assertSame(['/lib/a.mkv' => 601], $result->getValue());
+        $this->assertSame(['/lib/a.mkv' => [601, true]], $result->getValue());
     }
 
-    public function testFetchProcessedFilePathMapIsEmptyForUnknownTask(): void
+    /** More paths than one statement binds are read in several statements and answered together. */
+    public function testFetchProcessedAmongReadsALongListInSeveralStatements(): void
     {
-        $history = $this->createHistory();
+        $files = [];
+        for ($id = 1; $id <= 1201; $id++) {
+            $files[$id] = sprintf('/lib/many/%04d.mkv', $id);
+        }
+        $this->seedLiveFiles($files);
+        $this->assertTrue($this->db->exec("INSERT INTO task_processed_files (task_key, media_file_id, status) VALUES ('many-task', 1, 'success'), ('many-task', 1201, 'success')"));
 
-        $result = $history->fetchProcessedFilePathMap('never-ran-task');
+        $result = $this->createHistory(taskKey: 'many-task')->fetchProcessedAmong('many-task', array_values($files));
 
         $this->assertTrue($result->isSuccess());
-        $this->assertSame([], $result->getValue());
+        $this->assertCount(1201, $result->getValue());
+        $this->assertSame([1, true], $result->getValue()['/lib/many/0001.mkv']);
+        $this->assertSame([600, false], $result->getValue()['/lib/many/0600.mkv']);
+        $this->assertSame([1201, true], $result->getValue()['/lib/many/1201.mkv']);
+    }
+
+    /** @param array<int, string> $paths each live file's path by its library ID */
+    private function seedLiveFiles(array $paths): void
+    {
+        foreach ($paths as $id => $path) {
+            $this->assertTrue($this->db->exec(sprintf(
+                "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (%d, NULL, '%s', '%s', 'mkv', 1, 1, '2026-07-23 10:00:00')",
+                $id,
+                $path,
+                basename($path),
+            )));
+        }
     }
 
 

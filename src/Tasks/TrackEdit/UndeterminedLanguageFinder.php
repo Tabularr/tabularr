@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\TrackEdit;
 
 use App\Core\Utils\LanguageUtils;
+use App\MediaProcessing\SpokenLanguage\HeardLanguage;
 
 /**
  * Finds the language of each undetermined audio track of a file from what the library knows of
@@ -109,7 +110,7 @@ final class UndeterminedLanguageFinder
 
         $against = $this->namedOtherwise($track, $original, $managerLanguages, $fileName);
         if ($against !== null) {
-            return UndeterminedLanguage::contradicted($track, $original, $against);
+            return UndeterminedLanguage::contradicted($track, $original, $against[0], $against[1]);
         }
         if (count($spoken) > 1) {
             return UndeterminedLanguage::unconfirmed($track, $original, 'the file has other audio tracks, so this one could be a dub');
@@ -124,34 +125,63 @@ final class UndeterminedLanguageFinder
     }
 
     /**
-     * What names a language other than the original for the file or the track, or null.
+     * The answer for a track after the speech language model listened to it.
+     *
+     * A language the model heard confirms the track, the title's original language or another,
+     * unless a source names a different language for it: a media manager that lists the file in
+     * another language, or a language word in the file name or the track's title. The track is then
+     * left, and its report names both. A dub word or MULTI names no language, so it stands against
+     * the model only when the model heard the original language, which a dub would not speak. When
+     * the model heard no language, the answer is the one the library gave.
+     */
+    public function withHeard(UndeterminedLanguage $answer, HeardLanguage $heard): UndeterminedLanguage
+    {
+        $language = $heard->language === null ? null : $this->normalizer->normalize($heard->language);
+        if ($language === null || $language === 'und') {
+            return $answer->heardNothing($heard->why !== '' ? $heard->why : 'the model named a language Tabularr does not know');
+        }
+        $same = fn(?string $other): bool => $other !== null && $this->normalizer->isOriginal($language, $other);
+        $against = match (true) {
+            $answer->managerConfirmed => $same($answer->language) ? null : 'the media manager lists the file in ' . $this->languageName((string) $answer->language),
+            $answer->contradicted && $answer->named !== null => $same($answer->named) ? null : $answer->why,
+            $answer->contradicted => $same($answer->language) ? $answer->why : null,
+            default => null,
+        };
+
+        return $against === null ? $answer->heardAndConfirmed($language) : $answer->heardAgainst($language, $against);
+    }
+
+    /**
+     * What names a language other than the original for the file or the track, with the language
+     * it names, or null for a dub word that names none, or null when nothing does.
      *
      * @param list<string> $managerLanguages
+     * @return array{0: string, 1: string|null}|null
      */
-    private function namedOtherwise(TrackSnapshot $track, string $original, array $managerLanguages, string $fileName): ?string
+    private function namedOtherwise(TrackSnapshot $track, string $original, array $managerLanguages, string $fileName): ?array
     {
         foreach ($managerLanguages as $name) {
             $code = $this->managerCode($name, $original);
             if ($code !== null && !$this->normalizer->isOriginal($code, $original)) {
-                return 'the media manager lists the file in ' . $this->languageName($code);
+                return ['the media manager lists the file in ' . $this->languageName($code), $code];
             }
         }
         foreach (self::RELEASE_LANGUAGE_WORDS as $word => $code) {
             if (!$this->normalizer->isOriginal($code, $original) && self::standsApart($fileName, $word)) {
-                return 'the file name says ' . $word . ', which names ' . $this->languageName($code);
+                return ['the file name says ' . $word . ', which names ' . $this->languageName($code), $code];
             }
         }
         foreach (self::RELEASE_DUB_WORDS as $word) {
             if (self::standsApart($fileName, $word)) {
-                return 'the file name says ' . $word . ', which names a dub or more than one language';
+                return ['the file name says ' . $word . ', which names a dub or more than one language', null];
             }
         }
         if (preg_match('/\bdub(bed)?\b/i', $track->title) === 1) {
-            return 'the track\'s title says it is a dub';
+            return ['the track\'s title says it is a dub', null];
         }
         $titled = $this->normalizer->normalize(trim($track->title));
         if (trim($track->title) !== '' && $titled !== null && !$this->normalizer->isOriginal($titled, $original)) {
-            return 'the track\'s title names ' . $this->languageName($titled);
+            return ['the track\'s title names ' . $this->languageName($titled), $titled];
         }
 
         return null;

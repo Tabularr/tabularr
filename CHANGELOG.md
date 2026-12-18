@@ -64,6 +64,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Set Languages of Undetermined Audio Tracks hears which language a track speaks, with
+  the speech language model you install on Settings → Media Tools.** The model is sherpa-onnx with
+  Silero VAD and OpenAI's Whisper, about 200 MB, and Tabularr installs it on Windows, Linux, and
+  macOS only when you press its Install. The task then listens to the speech of each undetermined
+  track, never its opening music, and a language it hears confirms the track, the title's original
+  language or another, such as a dub's. A track where what it hears and the media manager, the
+  file name, or the track's title name different languages is left and listed with both. Without
+  the model the task works as before, and its run says once that installing it confirms more
+  tracks. The Docker image now carries bzip2, which unpacks the model's download.
+
 - **Tasks — Settings, Subtitles holds Strings to Keep and Strings to Remove for every subtitle
   clean.** A cue that holds a string you save there is kept, or removed, by every task that cleans
   subtitles and by the Clean step of Edit Subtitles, in every run, together with the strings the
@@ -768,6 +778,14 @@ All notable changes to this project are documented here. The format follows
   update, and on a Linux or macOS system set to a Chinese or Japanese legacy character set, a file
   name made for it could break the quoting of one command Tabularr runs. The hub that updates open
   pages is Mercure 1.1.9.
+- **Tasks — A second run with Skip Processed Files on no longer runs out of memory on a large
+  library.** Before its first file, such a run read every file the task had ever processed, in
+  every library, so a second run of Shorten Long Paths for Windows over a library of about 700,000
+  files could pass the task worker's memory limit and end with "Worker exited unexpectedly". A run
+  now reads what the task processed of its own files, 2,000 at a time, and skips the same files as
+  before. A run whose list of files cannot be saved, as when the disk that holds the database is
+  full, now stops before working on any file and says why, where it went on before and changed
+  files with no record of what it changed.
 - **Tasks — An Accept Staged Output run that could not install says why on the Tasks page.** The
   run's row said only "Could not install the staged output", and the reason was only in View Log.
   The row now says why, such as "A file took a name the output goes to after the output was

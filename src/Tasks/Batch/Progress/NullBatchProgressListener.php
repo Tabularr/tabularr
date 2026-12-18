@@ -26,6 +26,11 @@ final class NullBatchProgressListener implements BatchProgressListener
         return 0;
     }
 
+    public function listNotWritten(): string
+    {
+        return '';
+    }
+
     public function onRunPreparing(string $line): void
     {
         // Intentionally empty.

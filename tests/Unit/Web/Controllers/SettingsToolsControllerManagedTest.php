@@ -99,10 +99,10 @@ final class SettingsToolsControllerManagedTest extends TestCase
                 'state' => $current ? 'up-to-date' : ($version === null ? 'not-installed' : 'update-available'),
                 'actionLabel' => $current ? 'Installed' : ($version === null ? 'Install' : 'Update'),
                 'actionable' => !$current, 'installedVersion' => $version ?? '', 'availableVersion' => $download->version,
-                'size' => (new ByteFormatter())->format($download->bytes), 'runnable' => $runnable,
+                'size' => (new ByteFormatter())->format($download->totalBytes()), 'runnable' => $runnable,
                 'resolvedPath' => $firstPath === '' ? '' : str_replace('/', DIRECTORY_SEPARATOR, $firstPath), 'missing' => $runnable ? '' : implode(', ', array_map(static fn(\App\Core\Process\ExternalTool $tool): string => $tool->label(), $package->tools())), 'empty' => [],
                 'providedBySystem' => !$current && $index === 0, 'runsManagedCopy' => false, 'runningVersion' => '', 'homepageUrl' => $package->homepageUrl(),
-                'optional' => !$package->isMediaTool(),
+                'optional' => !$package->isMediaTool(), 'optionalPurpose' => $package->optionalPurpose(),
             ];
         }
         $fedora = new HostPackageManager(HostDistribution::Fedora, 'Fedora Linux 44 (Cloud Edition)');

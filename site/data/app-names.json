@@ -1180,6 +1180,16 @@
             "page": "Settings.Tools",
             "description": "MKV track flags, titles, and languages are edited in place without remuxing."
         },
+        "tools.sherpa_onnx_language_id_path": {
+            "label": "sherpa-onnx-offline-language-identification",
+            "page": "Settings.Tools",
+            "description": "The language an undetermined audio track speaks is heard, so Set Languages of Undetermined Audio Tracks can confirm it."
+        },
+        "tools.sherpa_onnx_vad_path": {
+            "label": "sherpa-onnx-vad",
+            "page": "Settings.Tools",
+            "description": "The speech of an audio track is told apart from its music and effects, so the language of the track is heard from the speech alone."
+        },
         "transcode_dir": {
             "label": "Transcode Folder",
             "page": "Settings.MediaTable",
@@ -1744,7 +1754,7 @@
         },
         "34c8eda0": {
             "label": "Install External Tools",
-            "description": "A pinned FFmpeg, MediaInfo, MKVToolNix, or dovi_tool build is downloaded from its official source and installed in Tabularr's data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool on every system.",
+            "description": "A pinned FFmpeg, MediaInfo, MKVToolNix, dovi_tool, or speech language model build is downloaded from its official source and installed in Tabularr's data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool and the speech language model on every system.",
             "icon": "fa-screwdriver-wrench"
         },
         "364c2758": {
@@ -2239,7 +2249,7 @@
         },
         "cf3a9da4": {
             "label": "Set Languages of Undetermined Audio Tracks",
-            "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.",
+            "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, or the language it speaks when the speech language model from Settings → Media Tools hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.",
             "icon": "fa-earth-europe"
         },
         "cff71ed8": {

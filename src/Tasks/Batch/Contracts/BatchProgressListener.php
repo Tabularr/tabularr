@@ -37,6 +37,13 @@ interface BatchProgressListener
     public function listedFileId(string $path): int;
 
     /**
+     * Why the run's list of files could not be written, in words a person reads, or '' when it
+     * was written or the run lists no files. A run whose list was not written stops before its
+     * first file, because it would change files with no record of what it changed.
+     */
+    public function listNotWritten(): string;
+
+    /**
      * Fired while a processor looks at the run's files before the first of them is worked on, with
      * one line that says what it does now and how far it is. No file is in flight yet.
      */
