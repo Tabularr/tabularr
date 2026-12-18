@@ -189,7 +189,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         self::assertSame(['sudo apt install tesseract-ocr'], $tesseract['instruction']?->commands);
         self::assertSame((new ByteFormatter())->format(15_400_601), $tesseract['size']);
         self::assertSame(['tesseract-languages', 'Other Subtitle Languages', 'Not installed', true], [$languages['package'], $languages['label'], $languages['badge'][2], $languages['actionable']]);
-        self::assertSame('Optional. Reads picture subtitles in Spanish, French, German, Dutch, Swedish, Polish, Russian, Greek, and Korean.', $languages['desc']);
+        self::assertSame('Optional. Reads picture subtitles in Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean.', $languages['desc']);
     }
 
     /** On Windows, whose Tesseract comes only as an installer, the row names the winget command. */
@@ -217,6 +217,38 @@ final class SettingsToolsControllerManagedTest extends TestCase
 
         self::assertSame(['Ready', false, '', null], [$tesseract['badge'][2], $tesseract['actionable'], $tesseract['desc'], $tesseract['instruction']]);
         self::assertSame(['Not installed', true, 'Optional. Reads picture subtitles in Spanish.'], [$languages['badge'][2], $languages['actionable'], $languages['desc']]);
+    }
+
+    /**
+     * After a download of the other languages stops partway, the line counts the models installed,
+     * which the tasks already read with, says which languages they read and which ones Install
+     * adds, and keeps Install with the size of the rest. With every model in place it is ready.
+     */
+    public function testTheOtherLanguagesLineCountsThePartlyInstalledModels(): void
+    {
+        $program = PortableExecutable::plant($this->root, 'tesseract', PortableExecutable::SUBSYSTEM_CONSOLE);
+        $catalog = new OcrModelCatalog([
+            'eng' => ['English', hash('sha256', 'english'), 7, OcrModelSet::English],
+            'spa' => ['Spanish', hash('sha256', 'spanish'), 7, OcrModelSet::OtherLanguages],
+            'fra' => ['French', hash('sha256', 'french'), 6, OcrModelSet::OtherLanguages],
+            'ita' => ['Italian', hash('sha256', 'italian'), 3000, OcrModelSet::OtherLanguages],
+        ]);
+        mkdir(OcrModels::directory(), 0o777, true);
+        file_put_contents(OcrModels::directory() . '/eng.traineddata', 'english');
+        file_put_contents(OcrModels::directory() . '/spa.traineddata', 'spanish');
+        file_put_contents(OcrModels::directory() . '/fra.traineddata', 'french');
+
+        $this->controller(paths: ['tesseract' => $program], ocrCatalog: $catalog)->managedToolsPartial(new Request('GET', '/managed-tools'));
+        $languages = $this->ocrRows()[1];
+
+        self::assertSame(['2 of 3 installed', true], [$languages['badge'][2], $languages['actionable']]);
+        self::assertSame('Reads picture subtitles in Spanish and French. Install downloads the model of Italian.', $languages['desc']);
+        self::assertSame((new ByteFormatter())->format(3000), $languages['size']);
+
+        $this->rendered = [];
+        file_put_contents(OcrModels::directory() . '/ita.traineddata', str_repeat('i', 3000));
+        $this->controller(paths: ['tesseract' => $program], ocrCatalog: $catalog)->managedToolsPartial(new Request('GET', '/managed-tools'));
+        self::assertSame(['Ready, installed by Tabularr 4.1.0', false, ''], [$this->ocrRows()[1]['badge'][2], $this->ocrRows()[1]['actionable'], $this->ocrRows()[1]['desc']]);
     }
 
     /** A Tesseract that runs without its English model says what Install beside it downloads. */

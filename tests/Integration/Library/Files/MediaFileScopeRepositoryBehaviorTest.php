@@ -93,6 +93,21 @@ final class MediaFileScopeRepositoryBehaviorTest extends TestCase
     }
 
     /**
+     * The rows of a page's file IDs come in the shape the prefix read gives, each once, with no
+     * row for a deleted file, an unknown ID, or an ID below one, and a page past 500 IDs is read
+     * in parts.
+     */
+    public function testIdentityRowsByIdMatchThePrefixReadOfTheSameFiles(): void
+    {
+        $scope = $this->scope();
+        $prefix = self::assertSucceeded($scope->findLiveFilesByPathPrefix('/Media/Show'));
+        $byId = self::assertSucceeded($scope->findLiveFilesByIds([1, 1, 5, 0, -3, 999, ...range(1000, 1600)]));
+        self::assertSame($prefix, $byId);
+        self::assertSame(['/Media/Show/Season/one.mkv', '/Media/Other/two.mkv'], array_keys(self::assertSucceeded($scope->findLiveFilesByIds([1, 2]))));
+        self::assertSame([], self::assertSucceeded($scope->findLiveFilesByIds([])));
+    }
+
+    /**
      * A row stored at exactly the path is a file, in the stored case and separators, and a row a
      * move or a deletion closed still is, because a loose film a task renamed leaves only that row.
      */
@@ -195,7 +210,7 @@ final class MediaFileScopeRepositoryBehaviorTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function resultReads(): iterable
     {
-        foreach (['prefixCount', 'prefixMap', 'pathsCount', 'exists', 'storedFile', 'spread', 'liveCount', 'libraryCount', 'unparsed', 'summary', 'folderIds'] as $operation) {
+        foreach (['prefixCount', 'prefixMap', 'idMap', 'pathsCount', 'exists', 'storedFile', 'spread', 'liveCount', 'libraryCount', 'unparsed', 'summary', 'folderIds'] as $operation) {
             yield $operation => [$operation];
         }
     }
@@ -208,6 +223,7 @@ final class MediaFileScopeRepositoryBehaviorTest extends TestCase
         $result = match ($operation) {
             'prefixCount' => $scope->countLiveFilesByPathPrefix('/Media'),
             'prefixMap' => $scope->findLiveFilesByPathPrefix('/Media'),
+            'idMap' => $scope->findLiveFilesByIds([1]),
             'pathsCount' => $scope->countLiveFilesUnderPaths(['/Media']),
             'exists' => $scope->hasLiveFilesUnderPath('/Media'),
             'storedFile' => $scope->isStoredFile('/Media/Show/Season/one.mkv'),

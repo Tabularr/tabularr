@@ -221,6 +221,38 @@ final class WriteReplayGainTagsTest extends TestCase
     }
 
     /**
+     * FFmpeg has no OptimFROG decoder, so an OptimFROG file is skipped with that reason before the
+     * meter is asked.
+     */
+    public function testAnOptimFrogFileIsSkippedBecauseFfmpegCannotDecodeIt(): void
+    {
+        file_put_contents($this->album . '/03.ofr', 'OFR ' . str_repeat("\0", 60));
+
+        $outcome = $this->runTask('03.ofr');
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('FFmpeg cannot decode OptimFROG audio', $outcome->report?->summary);
+        self::assertSame([], $this->measured);
+    }
+
+    /** Every task that decodes a file's audio with FFmpeg skips an OptimFROG file for the same reason. */
+    public function testEveryTaskThatDecodesAudioSkipsAnOptimFrogFile(): void
+    {
+        foreach ([
+            \App\Tasks\AudioTracks\AbstractAddAudioTrackTask::class,
+            \App\Tasks\User\Audio\FixAudioDelay::class,
+            \App\Tasks\User\Audio\FixIncompatibleAac::class,
+            \App\Tasks\User\Audio\SetUndeterminedAudioLanguages::class,
+            \App\Tasks\User\Check\CheckVideoIntegrity::class,
+            WriteReplayGainTags::class,
+        ] as $task) {
+            self::assertContains(\App\Tasks\Batch\Results\SkipsAudioFfmpegCannotDecode::class, class_uses($task), $task);
+            $source = (string) file_get_contents((string) (new \ReflectionMethod($task, 'processItem'))->getFileName());
+            self::assertMatchesRegularExpression('/function processItem\(TaskRunFile \$taskRunFile\): Result\s*\{\s*\$undecodable = self::undecodableAudioSkip\(\$taskRunFile\);/', $source, $task);
+        }
+    }
+
+    /**
      * @param array<string, mixed> $options
      * @param array<string, mixed> $runOptions
      */

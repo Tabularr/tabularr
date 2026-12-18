@@ -170,14 +170,7 @@ final class PgsReader
      */
     private static function draw(int $time, array $placed, array $objects, array $palette, array $frame): ?PictureCue
     {
-        $all = '';
-        $grayMap = '';
-        $opaqueMap = '';
-        for ($i = 0; $i < 256; $i++) {
-            $all .= chr($i);
-            $grayMap .= chr(max(0, min(255, $palette[$i][0] ?? 0)));
-            $opaqueMap .= ($palette[$i][1] ?? 0) > 0 ? "\x01" : "\0";
-        }
+        [$all, $grayMap, $opaqueMap] = PictureCanvas::maps($palette);
         $parts = [];
         foreach ($placed as [$id, $x, $y, $crop]) {
             $raw = $objects[$id] ?? '';
@@ -205,47 +198,8 @@ final class PgsReader
             }
             $parts[] = [$x, $y, $width, $height, strtr($indexes, $all, $grayMap), strtr($indexes, $all, $opaqueMap)];
         }
-        if ($parts === []) {
-            return null;
-        }
-        $left = min(array_map(static fn(array $part): int => $part[0], $parts));
-        $top = min(array_map(static fn(array $part): int => $part[1], $parts));
-        $right = max(array_map(static fn(array $part): int => $part[0] + $part[2], $parts));
-        $bottom = max(array_map(static fn(array $part): int => $part[1] + $part[3], $parts));
-        $canvasWidth = $right - $left;
-        $grayRows = array_fill(0, $bottom - $top, str_repeat("\0", $canvasWidth));
-        $opaqueRows = $grayRows;
-        foreach ($parts as [$x, $y, $width, $height, $gray, $opaque]) {
-            for ($row = 0; $row < $height; $row++) {
-                $at = $y - $top + $row;
-                $grayRows[$at] = substr_replace($grayRows[$at], substr($gray, $row * $width, $width), $x - $left, $width);
-                $opaqueRows[$at] = substr_replace($opaqueRows[$at], substr($opaque, $row * $width, $width), $x - $left, $width);
-            }
-        }
-        // Cropped to the pixels that show, as an outline counts though it is black.
-        $first = null;
-        $last = null;
-        $minX = $canvasWidth;
-        $maxX = 0;
-        foreach ($opaqueRows as $row => $mask) {
-            $start = strspn($mask, "\0");
-            if ($start === $canvasWidth) {
-                continue;
-            }
-            $first ??= $row;
-            $last = $row;
-            $minX = min($minX, $start);
-            $maxX = max($maxX, strlen(rtrim($mask, "\0")));
-        }
-        if ($first === null || $last === null) {
-            return null;
-        }
-        $gray = '';
-        for ($row = $first; $row <= $last; $row++) {
-            $gray .= substr($grayRows[$row], $minX, $maxX - $minX);
-        }
 
-        return new PictureCue($time, $time + self::LAST_CUE_MS, $maxX - $minX, $last - $first + 1, $gray, $top + $first);
+        return PictureCanvas::cue($time, $time + self::LAST_CUE_MS, $parts);
     }
 
     /**

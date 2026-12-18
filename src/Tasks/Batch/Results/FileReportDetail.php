@@ -14,6 +14,11 @@ use App\Core\ScriptTaskApi;
  * hover title, as the languages a run removed, and a {@see FileReportTagTone} saying what
  * the row's values are. `text` is one sentence. `output` is command output, shown
  * monospaced and cut to its last {@see self::OUTPUT_MAX_CHARACTERS}.
+ *
+ * A detail that names a track by its format keeps MediaInfo's own format and lists it in
+ * {@see withFormats()}, so the task monitor shows the media table's name for it when it draws the
+ * row, such as TrueHD for MediaInfo's "MLP FBA", and a stored report reads right after any change
+ * of those names or of the setting that turns them on.
  */
 #[ScriptTaskApi('A report\'s detail lines.')]
 final readonly class FileReportDetail
@@ -30,6 +35,7 @@ final readonly class FileReportDetail
 
     /**
      * @param list<array{text: string, title: string}> $items
+     * @param list<array{kind: string, format: string, profile: string}> $formats MediaInfo's formats the detail names, each with its stream kind and its format profile.
      */
     private function __construct(
         public string $kind,
@@ -37,7 +43,40 @@ final readonly class FileReportDetail
         public string $text = '',
         public array  $items = [],
         public FileReportTagTone $tone = FileReportTagTone::Fact,
+        public array  $formats = [],
     ) {}
+
+    /**
+     * The same detail, naming MediaInfo's formats of the tracks it lists, each as MediaInfo gave it:
+     * the stream kind, `audio`, `video`, or `text`, the format, and the format profile.
+     *
+     * @param list<array{kind: string, format: string, profile?: string}> $formats
+     */
+    public function withFormats(array $formats): self
+    {
+        $kept = $this->formats;
+        foreach ($formats as $format) {
+            $one = ['kind' => trim($format['kind']), 'format' => trim($format['format']), 'profile' => trim($format['profile'] ?? '')];
+            if ($one['kind'] !== '' && $one['format'] !== '' && !in_array($one, $kept, true)) {
+                $kept[] = $one;
+            }
+        }
+
+        return new self($this->kind, $this->label, $this->text, $this->items, $this->tone, $kept);
+    }
+
+    /**
+     * The same detail with its label, its sentence, and each tag's text and title passed through
+     * the map, which the task monitor names formats by.
+     *
+     * @param \Closure(string): string $map
+     */
+    public function withWordsMapped(\Closure $map): self
+    {
+        $items = array_map(static fn(array $item): array => ['text' => $map($item['text']), 'title' => $map($item['title'])], $this->items);
+
+        return new self($this->kind, $map($this->label), $map($this->text), $items, $this->tone, $this->formats);
+    }
 
     /**
      * A label and a row of tags, each naming one thing: a track the task changed, or one it
@@ -74,13 +113,15 @@ final readonly class FileReportDetail
         return new self(self::OUTPUT, '', $text);
     }
 
-    /** @return array{kind: string, label?: string, text?: string, items?: list<array{text: string, title: string}>, tone?: string} */
+    /** @return array{kind: string, label?: string, text?: string, items?: list<array{text: string, title: string}>, tone?: string, formats?: list<array{kind: string, format: string, profile: string}>} */
     public function toArray(): array
     {
-        return match ($this->kind) {
+        $data = match ($this->kind) {
             self::TAGS => ['kind' => self::TAGS, 'label' => $this->label, 'items' => $this->items, 'tone' => $this->tone->value],
             default    => ['kind' => $this->kind, 'text' => $this->text],
         };
+
+        return $this->formats === [] ? $data : [...$data, 'formats' => $this->formats];
     }
 
     /**
@@ -91,7 +132,7 @@ final readonly class FileReportDetail
     public static function fromArray(array $data): ?self
     {
         $kind = is_string($data['kind'] ?? null) ? $data['kind'] : '';
-        return match ($kind) {
+        $detail = match ($kind) {
             self::TAGS   => self::tags(
                 is_string($data['label'] ?? null) ? $data['label'] : '',
                 self::itemsFrom($data['items'] ?? null),
@@ -101,6 +142,21 @@ final readonly class FileReportDetail
             self::OUTPUT => self::output(is_string($data['text'] ?? null) ? $data['text'] : ''),
             default      => null,
         };
+
+        return $detail?->withFormats(self::formatsFrom($data['formats'] ?? null));
+    }
+
+    /** @return list<array{kind: string, format: string, profile: string}> */
+    private static function formatsFrom(mixed $formats): array
+    {
+        $out = [];
+        foreach (is_array($formats) ? $formats : [] as $format) {
+            if (is_array($format) && is_string($format['kind'] ?? null) && is_string($format['format'] ?? null)) {
+                $out[] = ['kind' => $format['kind'], 'format' => $format['format'], 'profile' => is_string($format['profile'] ?? null) ? $format['profile'] : ''];
+            }
+        }
+
+        return $out;
     }
 
     /** @return list<array{text: string, title?: string}> */

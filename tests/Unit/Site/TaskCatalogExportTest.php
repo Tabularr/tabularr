@@ -169,7 +169,8 @@ final class TaskCatalogExportTest extends TestCase
             ['{resolution}, the most common resolution in the season', 'No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison'],
             \array_slice(array_column(self::list($catalog, 'tasks', '5b39c7e4', 'own_skips'), 'reason'), 3),
         );
-        self::assertArrayNotHasKey('own_skips', (array) self::at($catalog, 'tasks', '0c099b81'));
+        self::assertArrayNotHasKey('own_skips', (array) self::at($catalog, 'tasks', '09d9afa7'));
+        self::assertSame(['FFmpeg cannot decode OptimFROG audio'], array_column(self::list($catalog, 'tasks', '0c099b81', 'own_skips'), 'reason'));
 
         self::assertSame(
             [

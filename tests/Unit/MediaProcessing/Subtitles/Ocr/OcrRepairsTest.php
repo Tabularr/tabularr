@@ -9,9 +9,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The repairs made to what Tesseract read: the music note in every language, and the English
- * repairs measured on real subtitles after Fix Subtitles' four, each of which leaves text that was
- * already right as it is.
+ * The repairs made to what Tesseract read: the music note in every language, Io in Italian, and
+ * the English repairs measured on real subtitles after Fix Subtitles' four, each of which leaves
+ * text that was already right as it is.
  */
 final class OcrRepairsTest extends TestCase
 {
@@ -33,7 +33,7 @@ final class OcrRepairsTest extends TestCase
     #[DataProvider('englishRepairs')]
     public function testEnglishTextIsRepaired(string $read, string $repaired): void
     {
-        self::assertSame($repaired, OcrRepairs::repair($read, true));
+        self::assertSame($repaired, OcrRepairs::repair($read, 'eng'));
     }
 
     /** @return iterable<string, array{0: string}> */
@@ -53,18 +53,66 @@ final class OcrRepairsTest extends TestCase
     #[DataProvider('rightText')]
     public function testTextThatIsRightStays(string $text): void
     {
-        self::assertSame($text, OcrRepairs::repair($text, true));
+        self::assertSame($text, OcrRepairs::repair($text, 'eng'));
     }
 
     public function testTheNoteIsRepairedInEveryLanguageAndTheEnglishRepairsOnlyInEnglish(): void
     {
-        self::assertSame("♪ Que je t'aime ♪", OcrRepairs::repair("J Que je t'aime J", false));
-        self::assertSame("Je vais fo l'aider.", OcrRepairs::repair("Je vais fo l'aider.", false));
-        self::assertSame('-l est parti.', OcrRepairs::repair('-l est parti.', false));
+        self::assertSame("♪ Que je t'aime ♪", OcrRepairs::repair("J Que je t'aime J", 'fra'));
+        self::assertSame("Je vais fo l'aider.", OcrRepairs::repair("Je vais fo l'aider.", 'fra'));
+        self::assertSame('-l est parti.', OcrRepairs::repair('-l est parti.', 'fra'));
     }
 
     public function testAFrenchLineThatEndsInAQuoteKeepsIt(): void
     {
-        self::assertSame('Il a dit « bonjour »', OcrRepairs::repair('Il a dit « bonjour »', false));
+        self::assertSame('Il a dit « bonjour »', OcrRepairs::repair('Il a dit « bonjour »', 'fra'));
+    }
+
+    /** @return iterable<string, array{0: string, 1: string, 2: string}> */
+    public static function otherNotes(): iterable
+    {
+        yield 'a plus at both ends' => ['+ Per favore, venite vestiti bene. +', 'ita', '♪ Per favore, venite vestiti bene. ♪'];
+        yield 'a zero and QD' => ['0 Hanno regalato un orologio nuovo a Tom. QD', 'ita', '♪ Hanno regalato un orologio nuovo a Tom. ♪'];
+        yield 'N at both ends' => ['N Eles não são mais fortes que a gente. N', 'por', '♪ Eles não são mais fortes que a gente. ♪'];
+        yield 'JS and a three' => ['JS Você conseguiu isso depois de tudo. 3', 'por', '♪ Você conseguiu isso depois de tudo. ♪'];
+        yield 'a parenthesis and a quote mark' => [') A Groenlândia é a maior ilha do mundo. »', 'por', '♪ A Groenlândia é a maior ilha do mundo. ♪'];
+        yield 'after a dialogue dash' => ['-X Mary ha chiesto come poteva aiutare. N', 'ita', '-♪ Mary ha chiesto come poteva aiutare. ♪'];
+    }
+
+    #[DataProvider('otherNotes')]
+    public function testANoteReadAsAnotherSignAtBothEndsIsRepaired(string $read, string $language, string $repaired): void
+    {
+        self::assertSame($repaired, OcrRepairs::repair($read, $language));
+    }
+
+    /** @return iterable<string, array{0: string, 1: string}> */
+    public static function rightLinesOfOtherLanguages(): iterable
+    {
+        yield 'an article at the start and the end of a wrapped line' => ["O João, ele é um cara inteligente. O\nproblema dele é a falta de vontade.", 'por'];
+        yield 'a number at the start and a date at the end' => ["18 Tage vor seinem 9.\nGeburtstag stirbt die Mutter.", 'deu'];
+        yield 'a line in capitals' => ["MI PIACE IL\nSOLLETICO AI PIEDI.", 'ita'];
+        yield 'dashes around a question' => ["– Kto to? –\nTo twoja matka.", 'pol'];
+        yield 'letters as names' => ['N Tom e Maria D. Silva', 'por'];
+    }
+
+    #[DataProvider('rightLinesOfOtherLanguages')]
+    public function testALineThatOnlyLooksLikeALyricStays(string $text, string $language): void
+    {
+        self::assertSame($text, OcrRepairs::repair($text, $language));
+    }
+
+    public function testItalianIoReadAsLoIsRepaired(): void
+    {
+        self::assertSame('Io ho lezioni molto pesanti.', OcrRepairs::repair('lo ho lezioni molto pesanti.', 'ita'));
+        self::assertSame("- Andammo a pescare al lago.\n- Io non riesco neppure a immaginarlo.", OcrRepairs::repair("- Andammo a pescare al lago.\n- lo non riesco neppure a immaginarlo.", 'ita'));
+        self::assertSame('Dite a Mary che la voglio vedere. Io ho visto un angelo.', OcrRepairs::repair('Dite a Mary che la voglio vedere. lo ho visto un angelo.', 'ita'));
+    }
+
+    public function testItalianLoThatIsTheWordLoStays(): void
+    {
+        self::assertSame("Non dimentichi\nlo scontrino.", OcrRepairs::repair("Non dimentichi\nlo scontrino.", 'ita'));
+        self::assertSame('E poi... lo vidi.', OcrRepairs::repair('E poi... lo vidi.', 'ita'));
+        self::assertSame('Lo conosco da sempre.', OcrRepairs::repair('Lo conosco da sempre.', 'ita'));
+        self::assertSame('lo ho visto.', OcrRepairs::repair('lo ho visto.', 'spa'));
     }
 }

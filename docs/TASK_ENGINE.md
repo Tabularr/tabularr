@@ -245,7 +245,10 @@ order, rows, counts, and requests to other apps as a run with the whole list, wh
   so a title whose files come apart in the list's order, such as the files outside every library
   in two named folders, completes once, after its last file, which is when the run asks the media
   manager and the media servers about it. Skip Processed Files reads the processed memory of each
-  page, and Stop is read between batches as before.
+  page, and Stop is read between batches as before. A task that writes files reads the identity
+  rows of the page's own listed files through `MediaFileScopeRepository::findLiveFilesByIds()`
+  when the page's first file asks, where a run with the whole list reads the rows of its whole
+  scope, and only up to 100,000 files, so the rows it holds are a page's at any size.
 
 ## Launch
 
@@ -1757,7 +1760,11 @@ originals with the options of the run that staged them, and names the rows in th
 through the "Output is waiting in Staged Files" skip, and `StagedReplacement` rejects each old row
 once the run has a new output for its file, whether the output waits or is installed at once,
 and writes "Replaced by the output of a later run" on the old run's row. A run that fails, is
-stopped, or skips the file leaves the old row as it was. A row with the reason
+stopped, or skips the file leaves the old row as it was. A run that names no row, from the Tasks
+page or a schedule, replaces the task's row at the file's path whose original's row has ended,
+because another program changed the original and the scan gave the file a new row, which the
+skip does not know, and `StagedOutputHolder::mayReplace()` asks this only for a task with an output
+waiting. A row with the reason
 `INSTALL_UNFINISHED` is the one exception: `StagedRerun` rejects it before the launch, which puts
 the original back from the trash, because the run reads the original. Apply hands Split its cuts,
 in milliseconds, and the episode of each part through the task's `planClass`, `SplitCutsPlan`.

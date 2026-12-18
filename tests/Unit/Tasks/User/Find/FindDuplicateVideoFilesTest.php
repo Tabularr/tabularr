@@ -10,8 +10,11 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Library\Files\ReleaseSampleRule;
+use App\Library\Files\SampleVideoFacts;
 use App\Library\Files\VideoCopyRepository;
 use App\Library\Paths\MediaTypeClassifier;
+use App\Library\Paths\TitlePathResolver;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\MediaInfoService;
@@ -22,6 +25,7 @@ use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Facts\ReleaseSamples;
 use App\Tasks\Facts\VideoCopies;
 use App\Tasks\User\Find\AbstractDuplicateVideoFinder;
 use App\Tasks\User\Find\FindDuplicateEpisodeFiles;
@@ -173,12 +177,58 @@ final class FindDuplicateVideoFilesTest extends TestCase
         self::assertSame('The file is an extra, not the film', $outcome->report?->summary);
     }
 
+    /**
+     * A release's sample beside the film is no copy of it, because Remove Release Leftover Files moves
+     * it to the trash by the same rule: on lab guest 1462 the finder listed the one-minute
+     * second.film.2001-sample.mkv as "1 other file also holds this film at 360p SDR".
+     */
+    public function testAReleasesSampleIsNoCopyOfTheFilm(): void
+    {
+        $own = '/movies/Second Film (2001)/Second Film (2001).mp4';
+        $sample = '/movies/Second Film (2001)/second.film.2001-sample.mkv';
+        $copies = ['placed' => true, 'edition' => null, 'copies' => [['path' => $sample, 'edition' => null]]];
+        $pictures = [$own => self::picture(640, 360), $sample => self::picture(640, 360)];
+
+        $outcome = $this->decide(new FindDuplicateMovieFiles(...$this->dependencies(MediaKind::Movie, $copies, $pictures, [], [$sample => 60.0])), $own);
+
+        self::assertFalse($outcome->matched);
+        self::assertSame('No other file holds this film', $outcome->report?->summary);
+        self::assertSame([['Samples', ['second.film.2001-sample.mkv (1 minute)']]], self::tags($outcome));
+    }
+
+    /** The sample itself is no copy of its episode either, so its own run lists nothing. */
+    public function testAReleasesSampleIsNotComparedWithItsEpisode(): void
+    {
+        $sample = '/tv/Show/Season 01/Sample/Show - S01E01 sample.mkv';
+        $outcome = $this->decide(new FindDuplicateEpisodeFiles(...$this->dependencies(MediaKind::Series, self::copies([self::OWN]), [$sample => self::picture(1920, 1080), self::OWN => self::picture(1920, 1080)], [], [$sample => 90.0])), $sample);
+
+        self::assertFalse($outcome->matched);
+        self::assertFalse($outcome->isSkipped());
+        self::assertSame("The file is a release's sample", $outcome->report?->summary);
+    }
+
+    /**
+     * A video named a sample that runs longer than five minutes, or that a media manager or a media
+     * server lists, is no sample to Remove Release Leftover Files, so it is still compared.
+     */
+    public function testAVideoNamedASampleThatTheRuleDoesNotCountIsStillCompared(): void
+    {
+        $sample = '/tv/Show/Season 01/Show - S01E01.sample.mkv';
+        $pictures = [self::OWN => self::picture(1920, 1080), $sample => self::picture(1920, 1080)];
+
+        $long = $this->decide(new FindDuplicateEpisodeFiles(...$this->dependencies(MediaKind::Series, self::copies([$sample]), $pictures, [], [$sample => 1320.0])), self::OWN);
+        self::assertTrue($long->matched, 'A 22-minute video named a sample is an episode.');
+
+        $listed = $this->decide(new FindDuplicateEpisodeFiles(...$this->dependencies(MediaKind::Series, self::copies([$sample]), $pictures, [], [$sample => 60.0], listed: true)), self::OWN);
+        self::assertTrue($listed->matched, 'A video Sonarr lists is one of its files.');
+    }
+
     public function testAFailedReadOfTheCopiesIsAFailure(): void
     {
-        [$config, $logger, $handler, $service, , $lookups, $options, $query] = $this->dependencies(MediaKind::Series, self::copies([]), [], []);
+        [$config, $logger, $handler, $service, , $lookups, $options, $query, $samples] = $this->dependencies(MediaKind::Series, self::copies([]), [], []);
         $repository = self::createStub(VideoCopyRepository::class);
         $repository->method('episodeCopies')->willReturn(Result::databaseFailure('locked'));
-        $task = new FindDuplicateEpisodeFiles($config, $logger, $handler, $service, new VideoCopies($repository, $lookups), $lookups, $options, $query);
+        $task = new FindDuplicateEpisodeFiles($config, $logger, $handler, $service, new VideoCopies($repository, $lookups), $lookups, $options, $query, $samples);
 
         self::assertTrue($task->processItem(new TaskRunFile(self::OWN))->isFailure());
     }
@@ -210,10 +260,16 @@ final class FindDuplicateVideoFilesTest extends TestCase
      * @param array{placed: bool, edition: ?string, copies: list<array{path: string, edition: ?string}>} $copies
      * @param array<string, MediaInfoRecord> $pictures
      * @param array<string, mixed> $options
-     * @return array{Config, LoggerInterface, ResultHandler, MediaInfoService, VideoCopies, \App\Tasks\Facts\LibraryLookups, TaskRunOptions, \App\Tasks\Facts\LiveFileQuery}
+     * @param array<string, float> $lengths The length in seconds MediaInfo read of each video, by its path.
+     * @return array{Config, LoggerInterface, ResultHandler, MediaInfoService, VideoCopies, \App\Tasks\Facts\LibraryLookups, TaskRunOptions, \App\Tasks\Facts\LiveFileQuery, ReleaseSamples}
      */
-    private function dependencies(MediaKind $kind, array $copies, array $pictures, array $options): array
+    private function dependencies(MediaKind $kind, array $copies, array $pictures, array $options, array $lengths = [], bool $listed = false): array
     {
+        $titles = self::createStub(TitlePathResolver::class);
+        $titles->method('getTitlePath')->willReturnCallback(static fn(string $path): string => implode('/', array_slice(explode('/', $path), 0, 3)));
+        $facts = self::createStub(SampleVideoFacts::class);
+        $facts->method('ofPath')->willReturnCallback(static fn(string $path): Result => Result::successWithArray(['seconds' => $lengths[$path] ?? null, 'listed' => $listed]));
+        $facts->method('of')->willReturn(Result::successWithArray(['seconds' => null, 'listed' => false]));
         $runOptions = new TaskRunOptions();
         $runOptions->initialize($options);
         $config = self::createStub(Config::class);
@@ -238,6 +294,7 @@ final class FindDuplicateVideoFilesTest extends TestCase
             $lookups,
             $runOptions,
             LiveFileQueryFactory::create(),
+            new ReleaseSamples(new ReleaseSampleRule($titles, $facts)),
         ];
     }
 
