@@ -5462,6 +5462,13 @@ final class SettingsRegistry
     public const int TASK_LISTED_ANNOUNCE_IDS = 500;
 
     /**
+     * Files a run in one batch of every file works on before it hands their results to the run
+     * ({@see \App\Tasks\Batch\Models\BatchContext::itemFinished()}), so the batch holds no more
+     * reports than this, and their rows are written together, as a batch of this size would be.
+     */
+    public const int TASK_HAND_OFF_EVERY_FILES = 500;
+
+    /**
      * The batches one read of a run's order gives back in {@see \App\Tasks\Batch\Processors\RunList},
      * a batch being a title folder, a season or title row, or a named folder, so a page of a run
      * that works a page of batches at a time is read in few reads.

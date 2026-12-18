@@ -173,6 +173,9 @@ class BatchItemProcessor
     /** Batches processed since the last gated gc_collect_cycles() pass. */
     private int $batchesSinceGc = 0;
 
+    /** @var array<int, true> The items of the batch in work that it handed to the run already, by object ID. */
+    private array $handedOff = [];
+
     /**
      * Whether this run has already reported that the file-in-use check could not fully
      * answer, for instance because Tdarr is unreachable. It is per-run state, and this
@@ -651,96 +654,33 @@ class BatchItemProcessor
             }
         });
 
+        // A batch of every file hands each few hundred files it finished to the run, so their
+        // rows are written as it goes and it holds no report of a file it is done with. A task
+        // whose afterBatch() works on the batch's files keeps them all to the end.
+        if ($mode === BatchMode::ALL && $this->processorHasNoAfterBatch()) {
+            $batchContext->setHandOff(function (array $finished) use ($batchContext, &$takenAway, &$reconciled, &$mutationFacts, &$mediaFileIdsToRepopulate): void {
+                $this->settleItems($finished, $batchContext, $takenAway, $reconciled, $mutationFacts, $mediaFileIdsToRepopulate);
+                foreach ($finished as $taskRunFile) {
+                    $this->handedOff[spl_object_id($taskRunFile)] = true;
+                }
+            });
+        }
+
         $perfMark = PerfTrace::mark();
         $this->processorInterface->processBatch($batchContext);
         $this->deadline->endBatch(count($taskRunFiles));
         PerfTrace::add('task_process', $perfMark);
 
-        // An item taken away is no item of this batch any more. The batch that works on the file at
-        // its new place counts it and writes its result.
-        foreach ($taskRunFiles as $key => $taskRunFile) {
-            if (isset($takenAway[spl_object_id($taskRunFile)])) {
-                $this->foldUnpersistedFileLog($taskRunFile);
-                unset($taskRunFiles[$key]);
-            }
-        }
-
-        // An output FileInstaller held for Staged Files becomes a staged outcome before the
-        // reconciler reads it, so nothing treats a held output as installed.
-        foreach ($taskRunFiles as $taskRunFile) {
-            $settled = $this->stagedOutputHolder->settle($taskRunFile, $batchContext->getOutcome($taskRunFile));
-            if ($settled !== null) {
-                $batchContext->setOutcome($taskRunFile, $settled);
-            }
-        }
-
         $this->presenter->clearSectionContext();
-
-        // Post-batch sync: apply each item's output-file fate and lineage, whether Replace,
-        // Move, Trash or Add, update the run-history id map, then repopulate mediainfo. It
-        // is owned by OutputFileReconciler so identity transitions stay consistent across
-        // tasks, and it emits one typed mutation fact per durable change, which is the only
-        // source of browser row mutations.
-        $perfMark = PerfTrace::mark();
-        $mediaFileIdsToRepopulate = [...$mediaFileIdsToRepopulate, ...$this->outputFileReconciler->reconcile(
-            array_values(array_filter($taskRunFiles, static fn(TaskRunFile $taskRunFile): bool => !isset($reconciled[spl_object_id($taskRunFile)]))),
+        $this->settleItems(
+            array_values(array_filter($taskRunFiles, fn(TaskRunFile $taskRunFile): bool => !isset($this->handedOff[spl_object_id($taskRunFile)]))),
             $batchContext,
-            $this->runHistoryIds,
+            $takenAway,
+            $reconciled,
             $mutationFacts,
-        )];
-        PerfTrace::add('reconcile', $perfMark);
-        $this->recordPlacedFiles($mutationFacts, $taskRunFiles, $batchContext);
-        // A file the batch moved to the trash with another, such as a video's NFO file, has no
-        // output of its own, so it is recorded now that the files it went with are, rather than
-        // left for Record Trash Moves, which tells of a run that ended before it recorded it.
-        $this->trashedWithMoves?->recordMovedHere();
-        $this->followSubtitleChecks($mutationFacts, $taskRunFiles);
-
-        if ($this->processorInterface instanceof AcceptStagedOutput) {
-            foreach ($mutationFacts as $fact) {
-                if ($fact->sourceMediaFileId !== null && $fact->newMediaFileIds !== []) {
-                    $this->taskJobLifecycleRepository->updateJobFileOutputs(
-                        $this->jobId,
-                        $fact->sourceMediaFileId,
-                        array_values($fact->newMediaFileIds),
-                    )->log($this->resultHandler, __METHOD__);
-                }
-            }
-        }
-
-        $perfMark = PerfTrace::mark();
-        $this->applyDeferredStateUpdates($taskRunFiles);
-        PerfTrace::add('persist_outcomes', $perfMark);
-
-        $perfMark = PerfTrace::mark();
-        $this->outputFileReconciler->repopulateMediaInfo($mediaFileIdsToRepopulate);
-        PerfTrace::add('reconcile', $perfMark);
-        $this->followSubtitleTracks($mutationFacts, $taskRunFiles);
-
-        // Publish browser row mutations for this batch's durable changes immediately, so an
-        // open Media Table reflects each replace, rename, move, trash and split as it
-        // happens rather than at the end of the run. Presence gating and add-remove-many
-        // chunking live inside the dispatcher's publisher.
-        $perfMark = PerfTrace::mark();
-        $this->rowMutationDispatcher->dispatch($this->jobId, $mutationFacts);
-        PerfTrace::add('row_mutations', $perfMark);
-
-        // The same facts become this batch's `file.changed` notifications, written as
-        // deliveries now so a long run's receivers hear of each file as the run goes.
-        $this->fileChangeNotifier->notify($this->jobId, $mutationFacts);
-
-        // Mark every processed item done in its groups now that its final state, needsUpdate
-        // included, is established. Group-completion callbacks such as a Sonarr or Radarr
-        // rescan fire inside markGroupFileDone as soon as a group's count is reached.
-        $perfMark = PerfTrace::mark();
-        foreach ($taskRunFiles as $taskRunFile) {
-            $this->groupTracker->markGroupFileDone(
-                $taskRunFile,
-                $this->itemNeedsRescan($taskRunFile),
-                array_values($this->currentBatchContext?->getOutcome($taskRunFile)->outputs ?? []),
-            );
-        }
-        PerfTrace::add('group_done', $perfMark);
+            $mediaFileIdsToRepopulate,
+        );
+        $this->handedOff = [];
 
         // Worker-mode memory hygiene: release every per-batch object so it can be collected
         // before the next batch is processed. In FrankenPHP worker mode the process stays
@@ -1531,6 +1471,123 @@ class BatchItemProcessor
      * run keeps none, and neither does a run that only reports, of a task that changes files on
      * other runs, so Skip Processed Files never hides a reported file from a run that changes it.
      */
+    /**
+     * Whether the task does nothing after its batch, so the batch can hand its finished files to
+     * the run before it ends.
+     */
+    private function processorHasNoAfterBatch(): bool
+    {
+        if (!$this->processorInterface instanceof AbstractBatchProcessor) {
+            return false;
+        }
+
+        return (new \ReflectionMethod($this->processorInterface, 'afterBatch'))->getDeclaringClass()->getName() === AbstractBatchProcessor::class;
+    }
+
+    /**
+     * Writes what the batch's finished files came to: their outputs, their results and rows, their
+     * placed files and followed checks, the table rows an open page patches, and their titles'
+     * completion. A batch settles its files once it ends, and a batch of every file also settles
+     * each few hundred it finished while it works.
+     *
+     * @param list<TaskRunFile> $taskRunFiles
+     * @param array<int, true> $takenAway The items that moved away from the batch.
+     * @param array<int, true> $reconciled The items whose outputs the item reconciler wrote.
+     * @param MediaMutationFact[] $mutationFacts The facts the item reconciler gathered, which this empties.
+     * @param int[] $mediaFileIdsToRepopulate The IDs the item reconciler gathered, which this empties.
+     */
+    private function settleItems(array $taskRunFiles, BatchContext $batchContext, array $takenAway, array $reconciled, array &$mutationFacts, array &$mediaFileIdsToRepopulate): void
+    {
+        // An item taken away is no item of this batch any more. The batch that works on the file at
+        // its new place counts it and writes its result.
+        foreach ($taskRunFiles as $key => $taskRunFile) {
+            if (isset($takenAway[spl_object_id($taskRunFile)])) {
+                $this->foldUnpersistedFileLog($taskRunFile);
+                unset($taskRunFiles[$key]);
+            }
+        }
+
+        // An output FileInstaller held for Staged Files becomes a staged outcome before the
+        // reconciler reads it, so nothing treats a held output as installed.
+        foreach ($taskRunFiles as $taskRunFile) {
+            $settled = $this->stagedOutputHolder->settle($taskRunFile, $batchContext->getOutcome($taskRunFile));
+            if ($settled !== null) {
+                $batchContext->setOutcome($taskRunFile, $settled);
+            }
+        }
+
+        // Post-batch sync: apply each item's output-file fate and lineage, whether Replace,
+        // Move, Trash or Add, update the run-history id map, then repopulate mediainfo. It
+        // is owned by OutputFileReconciler so identity transitions stay consistent across
+        // tasks, and it emits one typed mutation fact per durable change, which is the only
+        // source of browser row mutations.
+        $perfMark = PerfTrace::mark();
+        $repopulate = [...$mediaFileIdsToRepopulate, ...$this->outputFileReconciler->reconcile(
+            array_values(array_filter($taskRunFiles, static fn(TaskRunFile $taskRunFile): bool => !isset($reconciled[spl_object_id($taskRunFile)]))),
+            $batchContext,
+            $this->runHistoryIds,
+            $mutationFacts,
+        )];
+        PerfTrace::add('reconcile', $perfMark);
+        // The facts and IDs the item reconciler gathered belong to the files settled here, and
+        // a later call gathers its own.
+        $facts = $mutationFacts;
+        $mutationFacts = [];
+        $mediaFileIdsToRepopulate = [];
+        $this->recordPlacedFiles($facts, $taskRunFiles, $batchContext);
+        // A file the batch moved to the trash with another, such as a video's NFO file, has no
+        // output of its own, so it is recorded now that the files it went with are, rather than
+        // left for Record Trash Moves, which tells of a run that ended before it recorded it.
+        $this->trashedWithMoves?->recordMovedHere();
+        $this->followSubtitleChecks($facts, $taskRunFiles);
+
+        if ($this->processorInterface instanceof AcceptStagedOutput) {
+            foreach ($facts as $fact) {
+                if ($fact->sourceMediaFileId !== null && $fact->newMediaFileIds !== []) {
+                    $this->taskJobLifecycleRepository->updateJobFileOutputs(
+                        $this->jobId,
+                        $fact->sourceMediaFileId,
+                        array_values($fact->newMediaFileIds),
+                    )->log($this->resultHandler, __METHOD__);
+                }
+            }
+        }
+
+        $perfMark = PerfTrace::mark();
+        $this->applyDeferredStateUpdates($taskRunFiles);
+        PerfTrace::add('persist_outcomes', $perfMark);
+
+        $perfMark = PerfTrace::mark();
+        $this->outputFileReconciler->repopulateMediaInfo($repopulate);
+        PerfTrace::add('reconcile', $perfMark);
+        $this->followSubtitleTracks($facts, $taskRunFiles);
+
+        // Publish browser row mutations for this batch's durable changes immediately, so an
+        // open Media Table reflects each replace, rename, move, trash and split as it
+        // happens rather than at the end of the run. Presence gating and add-remove-many
+        // chunking live inside the dispatcher's publisher.
+        $perfMark = PerfTrace::mark();
+        $this->rowMutationDispatcher->dispatch($this->jobId, $facts);
+        PerfTrace::add('row_mutations', $perfMark);
+
+        // The same facts become this batch's `file.changed` notifications, written as
+        // deliveries now so a long run's receivers hear of each file as the run goes.
+        $this->fileChangeNotifier->notify($this->jobId, $facts);
+
+        // Mark every processed item done in its groups now that its final state, needsUpdate
+        // included, is established. Group-completion callbacks such as a Sonarr or Radarr
+        // rescan fire inside markGroupFileDone as soon as a group's count is reached.
+        $perfMark = PerfTrace::mark();
+        foreach ($taskRunFiles as $taskRunFile) {
+            $this->groupTracker->markGroupFileDone(
+                $taskRunFile,
+                $this->itemNeedsRescan($taskRunFile),
+                array_values($this->currentBatchContext?->getOutcome($taskRunFile)->outputs ?? []),
+            );
+        }
+        PerfTrace::add('group_done', $perfMark);
+    }
+
     /**
      * Records each new file this batch placed as Tabularr's own write, and each split on its
      * original as the files it made.

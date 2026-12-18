@@ -7,6 +7,7 @@ namespace Tests\Integration\Tasks\Batch\Processors;
 use App\Config\AppDataRoot;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Config\SettingsRegistry;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\ConnectionRegistry;
@@ -309,6 +310,111 @@ final class BatchRunResultsTest extends TestCase
         self::assertIsArray($units);
         $named = array_filter($units, static fn(mixed $unit): bool => is_string($unit) && str_contains($unit, 'Copies'));
         self::assertGreaterThan(3, count($named), 'More names are shared than a page of three holds.');
+    }
+
+    /** @return iterable<string, array{class-string<RunResultsTask>, string, string}> */
+    public static function caseSiblings(): iterable
+    {
+        foreach ([RunResultsFileTask::class, RunResultsTitleTask::class, RunResultsSeasonTask::class] as $task) {
+            foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON, BatchMode::DIRECTORY] as $mode) {
+                foreach (['the library', 'a folder named in a third spelling'] as $scope) {
+                    yield substr(strrchr($task, '\\') ?: $task, 1) . ', ' . $mode . ', ' . $scope => [$task, $mode, $scope];
+                }
+            }
+        }
+    }
+
+    /**
+     * Two title folders whose names differ only in letter case are two titles where the folder
+     * tells case apart, as ext4 does, and one title where it does not, as NTFS and an ext4
+     * casefold folder do, where the second folder is the first one. Both flows keep them apart or
+     * together as the disk lists them, and the run by pages gives the same results as the run
+     * with the whole list. The test runs on the filesystem of the temp folder, so it covers each
+     * kind of folder on a machine whose temp folder is of that kind.
+     *
+     * @param class-string<RunResultsTask> $class
+     */
+    #[DataProvider('caseSiblings')]
+    public function testTitleFoldersThatDifferOnlyInCaseAreApartOrTogetherAsTheFolderComparesThem(string $class, string $mode, string $scope): void
+    {
+        $this->write($this->shows . '/Case (2020)/Season 01/Case - S01E01.mkv');
+        $this->write($this->shows . '/Case (2020)/Season 01/Case - S01E02.mkv');
+        $this->write($this->shows . '/case (2020)/Season 01/case - S01E03.mkv');
+        $this->write($this->shows . '/case (2020)/Season 02/case - S02E01.mkv');
+        $onDisk = array_values(array_filter(scandir($this->shows) ?: [], static fn(string $name): bool => strcasecmp($name, 'case (2020)') === 0));
+        sort($onDisk);
+        $options = [
+            'directories' => $scope === 'the library' ? [$this->shows] : [$this->shows . '/CASE (2020)'],
+            'batch_mode' => $mode,
+            'check_file_use' => false,
+            'ask_connections_to_rescan' => false,
+        ];
+
+        $whole = $this->runOnce($class, SearchMode::FILESYSTEM, $options, false);
+        $byPage = $this->runOnce($class, SearchMode::FILESYSTEM, $options, true);
+
+        self::assertSame($whole, $byPage);
+        $titles = $byPage['titles'];
+        $listed = $byPage['rows'];
+        self::assertIsArray($titles);
+        self::assertIsArray($listed);
+        $caseTitles = array_values(array_filter($titles, static fn(mixed $title): bool => is_string($title) && strcasecmp(basename($title), 'case (2020)') === 0));
+        $rows = array_filter($listed, static fn(mixed $row): bool => is_string($row) && stripos($row, 'case (2020)') !== false);
+        if ($scope === 'the library') {
+            sort($caseTitles);
+            self::assertSame(array_map(fn(string $name): string => $this->shows . '/' . $name, $onDisk), $caseTitles, 'Each folder the disk lists is one title.');
+            self::assertCount(4, $rows, 'Each file of both spellings is listed once.');
+
+            return;
+        }
+        // A folder named in a spelling the disk does not hold is no folder where names differ by
+        // case, and the one folder where they do not.
+        $found = is_dir($this->shows . '/CASE (2020)');
+        self::assertCount($found ? 1 : 0, $caseTitles, 'The named folder is one title where the disk finds it.');
+        self::assertCount($found ? 4 : 0, $rows, 'Its files are listed once where the disk finds it.');
+    }
+
+    /**
+     * A run in one batch of every file hands each file's result to the run a few hundred files
+     * at a time while the batch works, so its rows are written as it goes and the batch holds
+     * the result of no file it handed off, and it gives the rows and the job row a run in
+     * batches of one file gives.
+     */
+    public function testAnAllRunHandsEachFilesResultToTheRunAsItGoes(): void
+    {
+        $every = SettingsRegistry::TASK_HAND_OFF_EVERY_FILES;
+        $count = 2 * $every + 7;
+        for ($episode = 1; $episode <= $count; $episode++) {
+            $file = sprintf('%s/Many (2020)/Season 01/Many - S01E%04d.mkv', $this->shows, $episode);
+            if (!is_dir(dirname($file))) {
+                mkdir(dirname($file), 0777, true);
+            }
+            file_put_contents($file, 'x');
+        }
+        $written = [];
+        $held = [];
+        RunResultsTask::$onItem = function (BatchContext $batch) use (&$written, &$held): void {
+            $written[] = (int) $this->db()->querySingle('SELECT count(*) FROM runtime.job_listed_files WHERE job_id = ' . self::JOB . ' AND state NOT IN (0, 1)');
+            $outcomes = (new \ReflectionProperty(BatchContext::class, 'outcomes'))->getValue($batch);
+            $held[] = is_array($outcomes) ? count($outcomes) : 0;
+        };
+        $options = ['directories' => [$this->shows], 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+        try {
+            $all = $this->runOnce(RunResultsFileTask::class, SearchMode::FILESYSTEM, ['batch_mode' => BatchMode::ALL] + $options, false);
+        } finally {
+            RunResultsTask::$onItem = null;
+        }
+        $single = $this->runOnce(RunResultsFileTask::class, SearchMode::FILESYSTEM, ['batch_mode' => BatchMode::SINGLE] + $options, false);
+
+        $batches = $all['batches'];
+        self::assertIsArray($batches);
+        self::assertCount(1, $batches, 'The run works in one batch.');
+        self::assertGreaterThan($count, count($written), 'Each file was worked on.');
+        self::assertGreaterThanOrEqual(2 * $every, max([0, ...$written]), 'The files handed off are written while the batch works.');
+        self::assertLessThanOrEqual($every, max([0, ...$held]), 'The batch holds the result of no file it handed off.');
+        self::assertSame($single['rows'], $all['rows']);
+        self::assertSame($single['job'], $all['job']);
+        self::assertSame($single['counts'], $all['counts']);
     }
 
     /** @return iterable<string, array{string}> How the run ends: Stop, or a worker that was killed, which the sweep of a dead worker ends as failed. */
@@ -769,6 +875,11 @@ abstract class RunResultsTask extends AbstractBatchProcessor
     /** @var (\Closure(): void)|null What happens after each batch starts. */
     public ?\Closure $onBatch = null;
 
+    /** @var (\Closure(BatchContext): void)|null What happens as each file is worked on, with its batch. */
+    public static ?\Closure $onItem = null;
+
+    private ?BatchContext $batch = null;
+
     public function __construct(Config $config, LoggerInterface $logger, ResultHandler $resultHandler, private readonly string $searchMode)
     {
         parent::__construct($config, $logger, $resultHandler);
@@ -790,12 +901,16 @@ abstract class RunResultsTask extends AbstractBatchProcessor
         if ($this->onBatch !== null) {
             ($this->onBatch)();
         }
+        $this->batch = $batch;
     }
 
     /** @return Result<ProcessOutcome> */
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        if (self::$onItem !== null && $this->batch !== null) {
+            (self::$onItem)($this->batch);
+        }
         return Result::successWithObject(ProcessOutcome::unchanged(FileReport::summary('Read ' . basename($taskRunFile->getRealPath()))));
     }
 }
