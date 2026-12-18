@@ -617,7 +617,9 @@ class ScanFoldersOwedRepository
                     LogCategory::forClass(self::class),
                 );
                 $forget = $kept->isFailure() ? $kept : $this->runner->execute(
-                    'DELETE FROM scan_owed_folders WHERE job_id NOT IN (SELECT id FROM jobs WHERE finished_at IS NULL)',
+                    // Read from the folders that wait, each job by its key, so the cost follows them and
+                    // not every run Tabularr keeps a record of.
+                    'DELETE FROM scan_owed_folders WHERE NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = scan_owed_folders.job_id AND j.finished_at IS NULL)',
                     [],
                     'addToWaitingScan(forget)',
                     LogCategory::forClass(self::class),

@@ -20,6 +20,7 @@ use App\Core\Progress\StageState;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Libraries\LibraryRepository;
 use App\Realtime\Mercure\MercurePublisher;
@@ -77,6 +78,34 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertSame(['/media/Movies/One', '/media/Series/Two'], $this->foldersOf(90));
         self::assertSame('[]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 90'), 'The waiting scan holds no paths of its own.');
         self::assertSame(['watch' => 1], $this->requestsOf(90), 'The launch that queued the scan is its own trigger source, and each join counts.');
+    }
+
+    /**
+     * A join forgets the folders of scans that ended by reading the jobs those folders name, so its cost
+     * follows the folders that wait and not every run Tabularr keeps a record of.
+     */
+    public function testAJoinReadsOnlyTheJobsOfTheFoldersThatWait(): void
+    {
+        $this->db->exec('BEGIN');
+        $this->db->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
+            INSERT INTO jobs (id, task_key, status, target_paths_json, options_json, finished_at) SELECT 1000 + i, 'other', 'completed', '[]', '{}', '2026-12-18 00:00:00' FROM n");
+        $this->db->exec('COMMIT');
+        $this->waitingScan(90, ['/media/Movies/One', '/media/Movies/Two']);
+        $this->db->exec('ANALYZE');
+
+        [, $statements] = $this->db->recordingStatements(fn() => $this->owed->addAutomaticFolders(['/media/Series/Two']));
+
+        $writes = array_values(array_filter($statements, static fn(string $sql): bool => preg_match('/^\s*(DELETE FROM|UPDATE) (scan_owed_folders|jobs)\b/', $sql) === 1));
+        self::assertNotSame([], $writes);
+        foreach ($writes as $write) {
+            $plan = '';
+            $result = $this->db->query('EXPLAIN QUERY PLAN ' . $write);
+            self::assertNotFalse($result);
+            while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+                $plan .= RowCast::string($row['detail'] ?? null) . "\n";
+            }
+            self::assertStringNotContainsString('SCAN jobs', $plan, $write . "\n" . $plan);
+        }
     }
 
     /**
