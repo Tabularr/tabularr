@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles;
 
 use App\Core\Files\FileTransfer;
 use App\Core\Files\HardLinkCount;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\TransferOptions;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -33,7 +34,9 @@ class SubtitleFileInstall
 
     /**
      * Copies the original to the trash, installs `$text`, and records the edit. A linked file that
-     * refuses the write is left as it is, and no copy of it goes to the trash.
+     * refuses the write is left as it is, and no copy of it goes to the trash. So is a file whose
+     * disk, or the trash's, lacks the room an output needs, which is asked for both before either
+     * is written, as an output that waits in Staged Files asks for its own.
      *
      * @return Result<null>
      */
@@ -54,6 +57,13 @@ class SubtitleFileInstall
             return Result::fileSystemFailure('Could not archive the original subtitle')->withCause($archive);
         }
         $original = $archive->getValue()->path;
+        $room = $this->fileTransfer->roomToReplaceContents($path, $text)->log($this->resultHandler, __METHOD__);
+        if ($room->isSuccess() && !$archive->getValue()->alreadyThere) {
+            $room = $this->fileTransfer->roomToCopy($path, $original, OutputRoom::trashCopyOf($path))->log($this->resultHandler, __METHOD__);
+        }
+        if ($room->isFailure()) {
+            return Result::fileSystemFailure('Could not write the subtitle')->withCause($room);
+        }
         $copied = $archive->getValue()->alreadyThere
             ? Result::success()
             : $this->fileTransfer->copy($path, $original, TransferOptions::labeled('trash-original-subtitle'))->log($this->resultHandler, __METHOD__);

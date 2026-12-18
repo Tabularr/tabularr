@@ -6,6 +6,7 @@ namespace App\Tasks\User\Subtitles;
 
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TransferOptions;
 use App\Core\Files\WriteRefusal;
@@ -297,6 +298,15 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
             return Result::fileSystemFailure('Could not archive the original subtitle')->withCause($trashFileResult)->log($this->resultHandler, __METHOD__);
         }
         $trashFile = $trashFileResult->getValue()->path;
+        // The room for the changed text and for the copy of the original is asked for before either is
+        // written, so a full disk leaves the subtitle and the trash as they were.
+        $room = $this->fileTransfer->roomToReplaceContents($realPath, $bytes)->log($this->resultHandler, __METHOD__);
+        if ($room->isSuccess() && !$trashFileResult->getValue()->alreadyThere) {
+            $room = $this->fileTransfer->roomToCopy($realPath, $trashFile, OutputRoom::trashCopyOf($realPath))->log($this->resultHandler, __METHOD__);
+        }
+        if ($room->isFailure()) {
+            return Result::fileSystemFailure('Could not write the edited subtitle')->withCause($room);
+        }
         $archived = $trashFileResult->getValue()->alreadyThere
             ? Result::success()
             : $this->fileTransfer->copy($realPath, $trashFile, TransferOptions::labeled('trash-original-subtitle'))->log($this->resultHandler, __METHOD__);

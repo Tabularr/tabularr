@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles;
 
 use App\Config\Cli\RunOptions;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\ConsoleLabel;
 use App\Core\Logging\LogCategory;
@@ -791,6 +792,13 @@ class SubtitlesWorkflow
                 return $originalTrashResult;
             }
             $originalTrashFile = $originalTrashResult->getValue()->path;
+            if (!$originalTrashResult->getValue()->alreadyThere) {
+                $room = $this->fileTransfer->roomToCopy($subtitleFile->getRealPath(), $originalTrashFile, OutputRoom::trashCopyOf($subtitleFile->getRealPath()))
+                    ->log($this->resultHandler, __METHOD__);
+                if ($room->isFailure()) {
+                    return $room;
+                }
+            }
 
             $backup = $originalTrashResult->getValue()->alreadyThere
                 ? Result::success()

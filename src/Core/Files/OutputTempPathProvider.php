@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Core\Files;
 
 use App\Config\Config;
-use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -13,7 +12,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\ScriptTaskApi;
-use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ProcessUtils;
 use App\Core\Utils\ResultHandler;
@@ -351,9 +349,8 @@ class OutputTempPathProvider
      *
      * The source's own size is the estimate unless the caller gives a better one: a remux is
      * roughly its input, a re-encode is usually smaller, and the margin covers the cases where
-     * "roughly" is generous. An output estimated under a hundredth of the margin, such as a
-     * subtitle file, keeps only its own size free, because it cannot fill a disk, and a disk that
-     * is nearly full is where a person most needs a small file written.
+     * "roughly" is generous. {@see OutputRoom} holds the rule of how much room an output needs
+     * and the sentence that refuses it.
      * `disk_free_space()` returning false is not a refusal, because a share that will not
      * answer the question has not said no.
      *
@@ -383,22 +380,11 @@ class OutputTempPathProvider
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        $margin = $needed * 100 < SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES ? 0 : SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES;
-        if ($free >= (float) $needed + (float) $margin) {
+        $message = OutputRoom::refusal($free, $needed, $root, OutputRoom::outputOf($sourcePath));
+        if ($message === null) {
             return Result::successWithString($root, 'Enough free space.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $size = new ByteFormatter();
-        $message = $margin === 0
-            ? sprintf('The disk of %s has %s free, less than the %s the output of %s needs, so it was not written.', LogText::path($root), $size->formatStaged((int) $free), $size->formatStaged($needed), LogText::path($sourcePath))
-            : sprintf(
-                'The disk of %s has %s free, and Tabularr keeps %s free beside each output it writes, so the output of %s, about %s, was not written.',
-                LogText::path($root),
-                $size->formatStaged((int) $free),
-                $size->formatStaged($margin),
-                LogText::path($sourcePath),
-                $size->formatStaged($needed),
-            );
 
         return Result::fileSystemFailure($message)->withCategory(LogCategory::forClass(self::class));
     }

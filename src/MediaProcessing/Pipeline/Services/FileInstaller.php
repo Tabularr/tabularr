@@ -11,6 +11,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\HardLinkCount;
 use App\Core\Files\LongNameFailure;
 use App\Core\Files\LongNamePolicy;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Files\TransferOptions;
@@ -805,6 +806,11 @@ class FileInstaller
             return $trashResult->log($this->resultHandler, __METHOD__);
         }
         $trashPath = $trashResult->getValue();
+        $room = $this->fileTransfer->roomToCopy($path, $trashPath, OutputRoom::trashCopyOf($path))
+            ->log($this->resultHandler, __METHOD__);
+        if ($room->isFailure()) {
+            return Result::fileSystemFailure('Could not archive the original: ' . $room->getMessage());
+        }
 
         $archived = $this->fileTransfer->copy($path, $trashPath, $this->transferOptions($taskRunFile, 'trash-original-subtitle'))
             ->log($this->resultHandler, __METHOD__);

@@ -58,7 +58,7 @@ class PictureSubtitleOcr
         $out = [];
         $unread = 0;
         foreach ($cues as $index => $cue) {
-            $text = OcrRepairs::repair($texts[$index] ?? '', $model->code, self::isDvb($path));
+            $text = self::cueText($texts[$index] ?? '', $cue, $model->code, self::isDvb($path));
             if (trim($text) === '') {
                 $unread++;
                 continue;
@@ -68,6 +68,18 @@ class PictureSubtitleOcr
 
         return Result::successWithArray(['cues' => $out, 'unread' => $unread], 'Read ' . count($out) . ' cues.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The text of a cue: what Tesseract read with the repairs made, or "..." for a cue whose picture
+     * holds only three dots, which Tesseract reads as no text, as a broadcaster writes a pause alone.
+     * Any other cue Tesseract read no text in has none, such as a blank page, a fade, or noise.
+     */
+    public static function cueText(string $read, PictureCue $cue, string $language, bool $dvb): string
+    {
+        $text = OcrRepairs::repair($read, $language, $dvb);
+
+        return trim($text) === '' && self::holdsOnlyDots($cue) ? '...' : $text;
     }
 
     /**
@@ -111,6 +123,98 @@ class PictureSubtitleOcr
         }
 
         return implode("\n", $blocks);
+    }
+
+    /**
+     * Whether the picture holds three dots and nothing else: three marks of light on black, each as
+     * wide as it is tall and filled, of one size, on one line, and spaced evenly by no more than
+     * three dots' widths. A blank page holds no mark, a fade holds no mark half as bright as the
+     * brightest, and noise holds marks of many sizes on many lines.
+     */
+    private static function holdsOnlyDots(PictureCue $cue): bool
+    {
+        $gray = $cue->gray();
+        $width = $cue->width;
+        if ($width < 1 || $cue->height < 1 || strlen($gray) < $width * $cue->height) {
+            return false;
+        }
+        $brightest = 0;
+        foreach (count_chars($gray, 1) as $value => $count) {
+            $brightest = max($brightest, $value);
+        }
+        if ($brightest < 64) {
+            return false;
+        }
+        $marks = self::marks($gray, $width, $cue->height, intdiv($brightest, 2));
+        if ($marks === null || count($marks) !== 3) {
+            return false;
+        }
+        usort($marks, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
+        $sizes = [];
+        foreach ($marks as [$left, $top, $right, $bottom, $area]) {
+            $w = $right - $left + 1;
+            $h = $bottom - $top + 1;
+            if ($w < 2 || $h < 2 || $h > 60 || max($w, $h) > 2 * min($w, $h) || $area < 0.45 * $w * $h) {
+                return false;
+            }
+            $sizes[] = [$w, $h, ($top + $bottom) / 2];
+        }
+        $widths = array_column($sizes, 0);
+        $heights = array_column($sizes, 1);
+        $middles = array_column($sizes, 2);
+        $height = array_sum($heights) / 3;
+        if (max($widths) > 1.6 * min($widths) || max($heights) > 1.6 * min($heights) || max($middles) - min($middles) > 0.5 * $height) {
+            return false;
+        }
+        $gaps = [$marks[1][0] - $marks[0][2] - 1, $marks[2][0] - $marks[1][2] - 1];
+        $dot = array_sum($widths) / 3;
+
+        return min($gaps) >= 1 && max($gaps) <= 3 * $dot && max($gaps) - min($gaps) <= max(2.0, $dot);
+    }
+
+    /**
+     * The marks of a picture, each the bounding box and the pixel count of the pixels brighter than
+     * `$floor` that touch one another, or null past four marks, which no picture of dots holds.
+     *
+     * @return list<array{0: int, 1: int, 2: int, 3: int, 4: int}>|null
+     */
+    private static function marks(string $gray, int $width, int $height, int $floor): ?array
+    {
+        $seen = [];
+        $marks = [];
+        $size = $width * $height;
+        for ($at = 0; $at < $size; $at++) {
+            if (isset($seen[$at]) || ord($gray[$at]) <= $floor) {
+                continue;
+            }
+            if (count($marks) === 4) {
+                return null;
+            }
+            $seen[$at] = true;
+            $stack = [$at];
+            $box = [$width, $height, -1, -1, 0];
+            while ($stack !== []) {
+                $here = array_pop($stack);
+                $x = $here % $width;
+                $y = intdiv($here, $width);
+                $box = [min($box[0], $x), min($box[1], $y), max($box[2], $x), max($box[3], $y), $box[4] + 1];
+                for ($dy = -1; $dy <= 1; $dy++) {
+                    for ($dx = -1; $dx <= 1; $dx++) {
+                        $nx = $x + $dx;
+                        $ny = $y + $dy;
+                        $next = $ny * $width + $nx;
+                        if ($nx < 0 || $ny < 0 || $nx >= $width || $ny >= $height || isset($seen[$next]) || ord($gray[$next]) <= $floor) {
+                            continue;
+                        }
+                        $seen[$next] = true;
+                        $stack[] = $next;
+                    }
+                }
+            }
+            $marks[] = $box;
+        }
+
+        return $marks;
     }
 
     /** Whether the file is a DVB track's transport stream, as {@see \App\MediaProcessing\Subtitles\Extraction\PictureSubtitleExtractor} writes it. */

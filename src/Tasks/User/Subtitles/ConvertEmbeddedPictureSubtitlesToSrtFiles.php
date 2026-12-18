@@ -281,6 +281,9 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
         /** @var SubtitleTrackCollection|null $tracks */
         $tracks = $taskRunFile->getItemDataValue('tracks');
         $this->subtitleHelper->deleteTempFiles($taskRunFile, $tracks);
+        if ($tracks !== null) {
+            $this->extractor->release($tracks);
+        }
     }
 
     /**

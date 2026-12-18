@@ -316,6 +316,9 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         /** @var SubtitleTrackCollection|null $tracks */
         $tracks = $taskRunFile->getItemDataValue('tracks');
         $this->subtitleHelper->deleteTempFiles($taskRunFile, $tracks);
+        if ($tracks !== null) {
+            $this->extractor->release($tracks);
+        }
         // FfmpegProcessor is a container singleton, so the next task finds its own default.
         $this->ffmpegProcessor->setPreserveContainer(true);
         $this->ffmpegProcessor->cleanup();

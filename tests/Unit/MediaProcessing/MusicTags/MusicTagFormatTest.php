@@ -31,6 +31,7 @@ final class MusicTagFormatTest extends TestCase
         yield 'Musepack 7' => ['MP+' . "\x07", 'mpc', MusicTagFormat::Musepack];
         yield 'TAK' => ['tBaK', 'tak', MusicTagFormat::Tak];
         yield 'OptimFROG' => ['OFR ', 'ofr', MusicTagFormat::OptimFrog];
+        yield 'OptimFROG of float samples' => ['OFRX', 'ofr', MusicTagFormat::OptimFrog];
         yield 'WAV' => ['RIFF' . "\x00\x00\x00\x00" . 'WAVE', 'wav', MusicTagFormat::Wave];
         yield 'AIFF' => ['FORM' . "\x00\x00\x00\x00" . 'AIFF', 'aiff', MusicTagFormat::Aiff];
         yield 'AIFF-C' => ['FORM' . "\x00\x00\x00\x00" . 'AIFC', 'aifc', MusicTagFormat::Aiff];

@@ -117,6 +117,9 @@ class FileTransfer
     private readonly HoldingShare $holdingShare;
     private readonly NetworkShareLookup $shares;
 
+    /** Whether a folder's disk has room for the bytes {@see writeFile()} and {@see rewriteInPlace()} write. */
+    private readonly OutputRoom $outputRoom;
+
     /**
      * The closures are optional parameters, and `$config` is required.
      *
@@ -131,6 +134,7 @@ class FileTransfer
      *                                                                   bytes written or false.
      * @param (callable(int): void)|null                     $sleeper     Waits out the retry backoff.
      * @param ?HoldingShare                                 $holdingShare The shares of this machine when null.
+     * @param ?OutputRoom                                   $outputRoom  The disks' own free space when null.
      */
     public function __construct(
         private readonly DeviceIdentity  $deviceIdentity,
@@ -148,9 +152,11 @@ class FileTransfer
         ?callable                        $absenceProbe = null,
         ?HoldingShare                    $holdingShare = null,
         ?NetworkShareLookup              $shares = null,
+        ?OutputRoom                      $outputRoom = null,
     ) {
         $this->holdingShare = $holdingShare ?? new HoldingShare();
         $this->shares = $shares ?? new NetworkShareLookup();
+        $this->outputRoom = $outputRoom ?? new OutputRoom();
         $this->chunkWriter = $chunkWriter;
         $this->sleeper = $sleeper;
         $this->listingProbe = $listingProbe;
@@ -859,7 +865,8 @@ class FileTransfer
      * The real name never holds a partial file. The file takes the permissions its folder
      * implies, or the mode and group of the file it replaces when the options overwrite one, as
      * {@see InheritedPermissions} describes. An existing destination is a failure unless the
-     * options say to overwrite it.
+     * options say to overwrite it, and so is a disk without the room {@see OutputRoom} asks for the
+     * bytes, which is checked before anything is written.
      *
      * @return Result<TransferReport>
      */
@@ -883,6 +890,10 @@ class FileTransfer
             return Result::fileSystemFailure(
                 LogText::name($options->label) . ': destination already exists: ' . $destination,
             )->withCategory(LogCategory::forClass(self::class));
+        }
+        $room = $this->outputRoom->check($directory, strlen($contents), OutputRoom::outputOf($destination));
+        if ($room->isFailure()) {
+            return Result::fileSystemFailure($room->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
 
         // Read before the rename, which takes the replaced file's inode away.
@@ -993,7 +1004,9 @@ class FileTransfer
      * link, its owner, and its permissions stay. {@see writeFile()} replaces a file instead.
      *
      * The bytes it holds are read first and put back when the write fails, so a locked file or a
-     * full disk leaves it as it was. Empty contents are refused.
+     * full disk leaves it as it was. Empty contents are refused, and so is a disk without the room
+     * {@see OutputRoom} asks for the bytes the file grows by, since the bytes it holds are written
+     * over where they stand.
      *
      * @return Result<TransferReport>
      */
@@ -1006,6 +1019,12 @@ class FileTransfer
         }
         if ($contents === '') {
             return self::notWritten($path, 'there is nothing to write into it');
+        }
+        $held = @filesize(WindowsLongPath::forPhp($path));
+        $grows = strlen($contents) - (is_int($held) ? $held : 0);
+        $room = $grows > 0 ? $this->outputRoom->check(dirname($path), $grows, OutputRoom::outputOf($path)) : null;
+        if ($room !== null && $room->isFailure()) {
+            return Result::fileSystemFailure($room->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
 
         error_clear_last();
@@ -1046,6 +1065,46 @@ class FileTransfer
             $path,
             $path,
         );
+    }
+
+    /**
+     * Whether the disk of `$path` has the room {@see replaceContents()} asks for when it gives the
+     * file `$contents`: the whole text for a file of one name, which is written beside it and
+     * renamed, and the bytes it grows by for a link or a file with other names, which is written
+     * where it stands. A task asks before it changes anything, such as the copy of the original it
+     * keeps in the trash.
+     *
+     * @return Result<null>
+     */
+    public function roomToReplaceContents(string $path, string $contents): Result
+    {
+        $phpPath = WindowsLongPath::forPhp($path);
+        if (is_link($phpPath) || HardLinkCount::of($path) > 1) {
+            $held = @filesize($phpPath);
+            $grows = strlen($contents) - (is_int($held) ? $held : 0);
+
+            return $grows > 0
+                ? $this->outputRoom->check(dirname($path), $grows, OutputRoom::outputOf($path))
+                : Result::success('The file does not grow.', LogLevel::Debug);
+        }
+
+        return $this->outputRoom->check(dirname($path), strlen($contents), OutputRoom::outputOf($path));
+    }
+
+    /**
+     * Whether the disk of `$destination` has room for a copy of `$source`, which `$what` names in
+     * the refusal, such as "the copy of Movie.srt kept in the trash". A source whose size cannot be
+     * read is no refusal, because the copy then says what is wrong with it.
+     *
+     * @return Result<null>
+     */
+    public function roomToCopy(string $source, string $destination, string $what): Result
+    {
+        $size = @filesize(WindowsLongPath::forPhp($source));
+
+        return is_int($size)
+            ? $this->outputRoom->check(dirname($destination), $size, $what)
+            : Result::success('Source size unknown; no space check.', LogLevel::Debug);
     }
 
     /**
