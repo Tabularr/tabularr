@@ -33,6 +33,8 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderGrouping;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
+use App\Tasks\Execution\SavedTaskOptions;
+use App\Tasks\Execution\TaskRegistry;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Services\MediaServerOrderAnswer;
 
@@ -52,7 +54,7 @@ class EpisodeOrderReviewRepository
 
     private readonly SqliteStatementRunner $runner;
 
-    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory, private readonly EpisodeOrderGroupStore $store, private readonly SharedCounts $kept)
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory, private readonly EpisodeOrderGroupStore $store, private readonly SharedCounts $kept, private readonly TaskRegistry $tasks)
     {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }
@@ -835,7 +837,7 @@ class EpisodeOrderReviewRepository
         }
         $out = [];
         foreach ($runs->getValue() as $row) {
-            $options = Json::decodeArrayOrEmpty(RowCast::string($row['options_json'] ?? null));
+            $options = SavedTaskOptions::asRan($this->tasks->get($taskKey), Cast::toStringKeyedArray(Json::decodeArrayOrEmpty(RowCast::string($row['options_json'] ?? null))));
             if (($options['dry_run'] ?? false) !== false) {
                 continue;
             }

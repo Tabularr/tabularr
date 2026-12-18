@@ -10,11 +10,11 @@ namespace App\Tools\Provisioning;
  *
  * {@see ToolPackage} is the vocabulary of the managed Windows downloads, and its case values
  * are directory names under the data root. This enum adds inotify-tools, which only a Linux
- * package manager provides, fswatch, the macOS watcher Homebrew provides, and Tesseract, which every
- * system's own packages provide. The case value is the package name on Debian, Ubuntu, Fedora and
- * EL9 alike, except Tesseract's, which is Debian's, Ubuntu's, and openSUSE's `tesseract-ocr` and
- * every other system's `tesseract`, and `nameOn()` is the name a given host installs, which
- * `HostPackageTest` pins.
+ * package manager provides, bzip2, which unpacks the speech language model on Linux, fswatch, the
+ * macOS watcher Homebrew provides, and Tesseract, which every system's own packages provide. The
+ * case value is the package name on Debian, Ubuntu, Fedora and EL9 alike, except Tesseract's, which
+ * is Debian's, Ubuntu's, and openSUSE's `tesseract-ocr` and every other system's `tesseract`, and
+ * `nameOn()` is the name a given host installs, which `HostPackageTest` pins.
  */
 enum HostPackage: string
 {
@@ -22,6 +22,7 @@ enum HostPackage: string
     case MediaInfo    = 'mediainfo';
     case MkvToolNix   = 'mkvtoolnix';
     case InotifyTools = 'inotify-tools';
+    case Bzip2        = 'bzip2';
     case Fswatch      = 'fswatch';
     case Tesseract    = 'tesseract-ocr';
 
@@ -44,6 +45,7 @@ enum HostPackage: string
             self::MediaInfo    => 'mediainfo',
             self::MkvToolNix   => 'mkvmerge',
             self::InotifyTools => 'inotifywait',
+            self::Bzip2        => 'bzip2',
             self::Fswatch      => 'fswatch',
             self::Tesseract    => 'tesseract',
         };

@@ -218,7 +218,7 @@ final class TaskQueueRepositoryTest extends TestCase
             result_matched INTEGER NOT NULL DEFAULT 0,
             result_would_change INTEGER NOT NULL DEFAULT 0,
             deadline_clock INTEGER, deadline_reason TEXT,
-            options_json TEXT NOT NULL DEFAULT '{}', plan_json TEXT, result_columns_json TEXT, result_snapshot_json TEXT, worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '',
+            options_json TEXT NOT NULL DEFAULT '{}', options_version INTEGER NOT NULL DEFAULT 0, plan_json TEXT, result_columns_json TEXT, result_snapshot_json TEXT, worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '',
             launcher_pid INTEGER NOT NULL DEFAULT 0, launcher_start_mark TEXT NOT NULL DEFAULT '', launch_retries INTEGER NOT NULL DEFAULT 0, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT,
             cancel_requested_at TEXT, canceled_at TEXT,
             queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT, finished_at TEXT,
@@ -236,7 +236,7 @@ final class TaskQueueRepositoryTest extends TestCase
         // The presets each job was launched with, which a scan join compares.
         $this->db->exec("CREATE TABLE IF NOT EXISTS job_preset_snapshots (
             job_id INTEGER NOT NULL, position INTEGER NOT NULL, source_preset_id INTEGER,
-            preset_name TEXT NOT NULL, task_key TEXT NOT NULL, options_json TEXT NOT NULL,
+            preset_name TEXT NOT NULL, task_key TEXT NOT NULL, options_json TEXT NOT NULL, options_version INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (job_id, position)
         )");
 

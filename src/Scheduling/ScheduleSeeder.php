@@ -16,6 +16,7 @@ use App\Library\ValueObjects\ScanGates;
 use App\Scheduling\Models\Schedule;
 use App\Scheduling\Models\ScheduleCadence;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Naming\GeneratedName;
 use App\Tasks\System\BackUpDatabaseSystemTask;
 use App\Tasks\System\DatabaseOptimizeSystemTask;
 use App\Tasks\System\FileCleanupSystemTask;
@@ -145,6 +146,7 @@ class ScheduleSeeder
                 $definition['options'],
                 $cadence,
                 $cadence->nextDueUtcAfter($now),
+                generatedName: GeneratedName::seededSchedule(),
             )->log($this->resultHandler, __METHOD__);
             if ($insertResult->isFailure()) {
                 $failed = true;

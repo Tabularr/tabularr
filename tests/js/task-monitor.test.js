@@ -611,6 +611,58 @@ describe('restore', () => {
     });
 });
 
+describe('the count beside the percent', () => {
+    /** Adds the count the server draws for a running run that counts files, as `0 of 0` hidden before its first count. */
+    function addCounts(done, whole, hidden = false) {
+        document.getElementById('task-monitor-progress').insertAdjacentHTML('afterbegin', `
+            <span class="tm-progress-counts" data-live-counts data-noun-one="file" data-noun-many="files"${hidden ? ' hidden' : ''}>
+                <strong data-live-done>${done}</strong> of <strong data-live-whole>${whole}</strong> <span data-live-noun>files</span>
+            </span>`);
+    }
+    const counts = () => document.querySelector('.tm-progress-counts')?.textContent.replace(/\s+/g, ' ').trim();
+
+    it('moves with each push of the run, counting the skipped files as done, and never back', () => {
+        buildModalFixture('42');
+        addCounts(0, 0, true);
+        initTaskMonitor('42', '');
+
+        window.dispatchEvent(new CustomEvent('task-progress-event', {
+            detail: {task_job_id: '42', percent: 40, status: 'running', result_counts: {done: 4, whole: 1200, evaluated: 3, failed: 1, skipped: 2, changed: 1, matched: 0, would_change: 0}},
+        }));
+        expect(counts()).toBe('6 of 1,200 files');
+        expect(document.querySelector('.tm-progress-counts')?.hasAttribute('hidden')).toBe(false);
+
+        // A pull drew a later count, so a push that the pull overtook leaves it.
+        document.querySelector('[data-live-done]').textContent = '9';
+        window.dispatchEvent(new CustomEvent('task-progress-event', {
+            detail: {task_job_id: '42', percent: 41, status: 'running', result_counts: {done: 7, whole: 1200, evaluated: 6, failed: 1, skipped: 1, changed: 1, matched: 0, would_change: 0}},
+        }));
+        expect(counts()).toBe('9 of 1,200 files');
+    });
+
+    it('names one file in the singular', () => {
+        buildModalFixture('42');
+        addCounts(0, 0, true);
+        initTaskMonitor('42', '');
+
+        window.dispatchEvent(new CustomEvent('task-progress-event', {
+            detail: {task_job_id: '42', percent: 50, status: 'running', result_counts: {done: 0, whole: 1, evaluated: 0, failed: 0, skipped: 0, changed: 0, matched: 0, would_change: 0}},
+        }));
+        expect(counts()).toBe('0 of 1 file');
+    });
+
+    it('leaves a count the server drew without a live mark', () => {
+        buildModalFixture('42');
+        document.getElementById('task-monitor-progress').insertAdjacentHTML('afterbegin', '<span class="tm-progress-counts"><strong>3</strong> of <strong>40</strong> seasons</span>');
+        initTaskMonitor('42', '');
+
+        window.dispatchEvent(new CustomEvent('task-progress-event', {
+            detail: {task_job_id: '42', percent: 50, status: 'running', result_counts: {done: 20, whole: 400, evaluated: 20, failed: 0, skipped: 0, changed: 0, matched: 0, would_change: 0}},
+        }));
+        expect(counts()).toBe('3 of 40 seasons');
+    });
+});
+
 describe('teardown', () => {
     it('stops applying progress events after close', () => {
         buildModalFixture('42');

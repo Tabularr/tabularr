@@ -443,6 +443,7 @@ class SchemaMigrator
             new Steps\V345FileChecksums(),
             new Steps\V346VideoBitrateFigures(),
             new Steps\V347StatisticsWriters(),
+            new Steps\V348GeneratedNamesAndOptionVersions(),
             new Steps\V349OwedWork(),
         ];
     }

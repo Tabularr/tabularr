@@ -447,6 +447,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Accept Staged Output's reasons on the Tasks page are clearer.** A refused Accept names
+  the Staged Files row and the first part of a join rather than "the row" and "part 1", and says
+  "a file that Accept moves" rather than "a file the install moves". When the trash could not take
+  a file, or a file could not be moved into place, the row now says that the Events page says why.
+- **UI — In the dark theme, the current page's wash in the top bar is teal.** It read as a blue
+  beside the teal wash of the Filters box, and now has the same teal. The light theme is unchanged.
+
+- **Tasks — A name Tabularr gave a preset, a system schedule, or a trigger follows its task's name.**
+  A preset saved without a name, such as "Preset - Sync Subtitle Files - 20261217-120000", a system
+  schedule, and a trigger that still has the name the trigger wizard offered, such as "Sonarr: Sync
+  Subtitle Files 2", now take the task's new name whenever an update renames the task, when
+  Tabularr starts. A preset without a name was left with the old name before. A name you typed is
+  never changed. A preset or a trigger in a settings file carries the same, so an import of the
+  file matches the one here that took the new name.
+- **Deploy — The .deb and the .rpm recommend bzip2, and the Arch package lists it as an optional
+  dependency.** The speech language model that Set Languages of Undetermined Audio Tracks can use
+  comes as a .tar.bz2, which a minimal Debian could not unpack. A normal install now brings bzip2,
+  and the report an install prints names it with the command that installs it when it did not
+  arrive, as on a system that installs no recommended packages.
 - **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel's RT Critics and
   RT Audience ratings drew their red logos on a dark red square, which the tomato and the popcorn
   were lost on. Both squares are now a neutral dark gray, as Trakt's is.
@@ -813,6 +832,34 @@ All notable changes to this project are documented here. The format follows
   taken without its new change being read, and it now waits for the next scan. The update moves
   every folder a waiting scan held, and the work earlier scans owed, into the new lists, so no
   folder and no owed read is lost.
+- **Tasks — A running task's counts move on a page left open.** The count under a running task's
+  results bar on its Active Now card, such as "3 of 10 processed", the bar's changed, failed, and
+  skipped parts, and the count beside the percent in the task monitor now move as the run works,
+  as a running system task's count already did. Before, they changed only when the card or the
+  monitor was drawn again.
+
+- **Tasks — The Changes panel of a staged output names a changed HDR format of the video.** A
+  staged Convert Dolby Vision Profile 7 to 8.1 or Remove Dolby Vision Layer output said its video was
+  unchanged, because the comparison read no HDR format. The panel now lists the video with its
+  format before and after, such as "Dolby Vision profile 7 → Dolby Vision profile 8.1" or "Dolby
+  Vision profile 8.1 → HDR10", for the staged output of every task.
+- **Tasks — Choosing new tracks for a staged file whose original another program changed replaces
+  the old output.** When Sonarr, Radarr, or another program had changed the original after a task
+  staged its output, a rerun such as Choose New Tracks staged a second output beside the first, so
+  Staged Files showed two rows for one file. The rerun now finds the row it replaces by the
+  original's path as well, and Staged Files keeps one row for the file.
+- **Tasks — Name Tracks from MediaInfo keeps the SDH, Commentary, and AD words of a track.** On a
+  system whose MediaInfo is older than 26.05, as most Linux distributions ship, every SDH subtitle
+  and commentary of an MKV lost its word, and a track that only its old title named as SDH, a
+  commentary, or an audio description lost it under any MediaInfo. The task reads an MKV's flags from
+  the file itself and keeps a role its old title names.
+- **Tasks — A run's closing sentence counts the outputs it staged.** A run that changed one file
+  and staged three read "Completed: 4 checked, 1 changed of 4.", and now reads "Completed: 4
+  checked, 1 changed, 3 staged of 4.".
+- **Tasks — A run that found one file says "1 match".** Check Files Against Checksums and every
+  finder that found one file read "1 matches" in the closing sentence.
+- **Tasks — Install External Tools writes dovi_tool with its small first letter.** A run that
+  installed it read "Dovi_tool 2.3.4 is new.", and now reads "dovi_tool 2.3.4 is new.".
 - **UI — Two rows of the top search that read the same name their library or their folder.** Two
   copies of one series or movie, such as a dub kept in another library beside the original, showed
   the same name, year, and IDs in the top search, so a person took them for one folder. Each such

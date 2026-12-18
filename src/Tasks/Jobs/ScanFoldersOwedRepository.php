@@ -28,6 +28,7 @@ use App\Library\Scanner\QueuedWatchFolders;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\SavedTaskOptions;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Execution\TaskRegistry;
 
@@ -828,7 +829,7 @@ class ScanFoldersOwedRepository
         $wantedKind = $this->kindSignature($join->taskKey, $join->options);
         $candidates = [];
         foreach ($rows->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isFailure()) {
                 continue;
             }
@@ -968,7 +969,7 @@ class ScanFoldersOwedRepository
         }
         $jobs = [];
         foreach ($rows->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isSuccess()) {
                 $jobs[$decoded->getValue()->id] = $decoded->getValue();
             }
@@ -1154,5 +1155,23 @@ class ScanFoldersOwedRepository
     private static function insideAnyRoot(string $path, array $roots, SpellingAnswers $sameFile): bool
     {
         return $roots === [] || array_any($roots, static fn(string $root): bool => $sameFile->holds($root, $path));
+    }
+
+    /**
+     * The run a row holds, with its options read as this version names them, so a scan that waited
+     * across an update joins and is taken in as one queued now is. See {@see SavedTaskOptions::job()}.
+     *
+     * @param array<string, mixed> $row
+     * @return Result<TaskJob>
+     */
+    private function readJob(array $row, string $context): Result
+    {
+        $decoded = TaskJob::fromRow($row)->log($this->resultHandler, $context);
+        if ($decoded->isFailure()) {
+            return $decoded;
+        }
+
+        /** @var Result<TaskJob> */
+        return Result::successWithObject(SavedTaskOptions::job($decoded->getValue(), $this->taskRegistry), 'Run read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

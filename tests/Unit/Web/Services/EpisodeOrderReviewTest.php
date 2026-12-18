@@ -56,6 +56,7 @@ use App\MetadataProvider\Models\MetadataProviderTitleWrite;
 use App\MetadataProvider\Models\ResolvedEpisodeOrder;
 use App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
+use App\Tasks\Execution\TaskRegistry;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
@@ -2253,7 +2254,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $choices = new MetadataChoiceResolver(new TitleMetadataChoiceRepository($this->main, $this->logger, $this->factory), $config, new \App\Library\MetadataChoices\LibraryPathChoices(\Tests\Support\Config\FixedLibraryRegistry::of([])));
 
         return new EpisodeOrderReview(
-            new EpisodeOrderReviewRepository($this->main, $this->logger, $this->factory, new EpisodeOrderGroupStore($this->main, $this->logger, $this->factory, $providers), $memo ?? $this->sharedCounts($this->main, $this->logger)),
+            new EpisodeOrderReviewRepository($this->main, $this->logger, $this->factory, new EpisodeOrderGroupStore($this->main, $this->logger, $this->factory, $providers), $memo ?? $this->sharedCounts($this->main, $this->logger), new TaskRegistry()),
             $orders,
             $map,
             new MetadataMergeService($this->main, $this->factory, new MetadataSourcePrecedence($settings, $handler), $handler, $this->logger, episodeMap: $this->builder()),

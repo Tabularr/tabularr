@@ -17,7 +17,7 @@ final class HostPackageTest extends TestCase
     public function testEachCaseIsThePackageNameEveryCoveredDistributionUses(): void
     {
         self::assertSame(
-            ['ffmpeg', 'mediainfo', 'mkvtoolnix', 'inotify-tools', 'fswatch', 'tesseract-ocr'],
+            ['ffmpeg', 'mediainfo', 'mkvtoolnix', 'inotify-tools', 'bzip2', 'fswatch', 'tesseract-ocr'],
             array_map(static fn(HostPackage $package): string => $package->value, HostPackage::cases()),
         );
     }
@@ -26,7 +26,7 @@ final class HostPackageTest extends TestCase
     public function testArchInstallsMkvToolNixUnderItsOwnName(): void
     {
         self::assertSame(
-            ['ffmpeg', 'mediainfo', 'mkvtoolnix-cli', 'inotify-tools', 'fswatch', 'tesseract'],
+            ['ffmpeg', 'mediainfo', 'mkvtoolnix-cli', 'inotify-tools', 'bzip2', 'fswatch', 'tesseract'],
             array_map(static fn(HostPackage $package): string => $package->nameOn(HostDistribution::Arch), HostPackage::cases()),
         );
         foreach (HostDistribution::cases() as $distribution) {
@@ -55,7 +55,7 @@ final class HostPackageTest extends TestCase
     public function testHomebrewInstallsMediaInfoAsMediaInfoWithAHyphen(): void
     {
         self::assertSame(
-            ['ffmpeg', 'media-info', 'mkvtoolnix', 'inotify-tools', 'fswatch', 'tesseract'],
+            ['ffmpeg', 'media-info', 'mkvtoolnix', 'inotify-tools', 'bzip2', 'fswatch', 'tesseract'],
             array_map(static fn(HostPackage $package): string => $package->nameOn(HostDistribution::Homebrew), HostPackage::cases()),
         );
         self::assertSame('mediainfo', HostPackage::MediaInfo->nameOn(HostDistribution::Debian));

@@ -57,6 +57,9 @@ final class StoredRepositoryJsonTest extends TestCase
         if ($reflection->hasProperty('resultHandler')) {
             $reflection->getProperty('resultHandler')->setValue($subject, new ResultHandler($logger));
         }
+        if ($reflection->hasProperty('taskRegistry')) {
+            $reflection->getProperty('taskRegistry')->setValue($subject, new \App\Tasks\Execution\TaskRegistry());
+        }
 
         $result = $reflection->getMethod($method)->invokeArgs($subject, $arguments);
         self::assertInstanceOf(Result::class, $result);
