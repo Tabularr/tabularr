@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Contracts;
 
+use App\Core\Progress\ProgressCount;
 use App\Library\ValueObjects\ScanPhase;
 
 /**
@@ -23,14 +24,19 @@ use App\Library\ValueObjects\ScanPhase;
 interface ScanProgressListener
 {
     /**
-     * @param ScanPhase $phase   The phase the scan is currently executing.
-     * @param int       $percent Overall scan progress, 0–100.
-     * @param string    $message One-line description of the current work, already
-     *                           formatted for display, such as
-     *                           "Scanning files 12,000 of 366,000, step 1/6". It reads left
-     *                           to right in falling importance, because the dashboard chip
-     *                           shows about its first 45 characters and hides the rest behind
-     *                           a hover title.
+     * @param ScanPhase          $phase   The phase the scan is currently executing.
+     * @param int                $percent Overall scan progress, 0–100.
+     * @param string             $message One-line description of the current work, already
+     *                                    formatted for display, such as
+     *                                    "Reading MediaInfo 12,000 of 366,000 files, step 3 of 6".
+     *                                    It reads left to right in falling importance, because
+     *                                    the dashboard chip shows about its first 45 characters
+     *                                    and hides the rest behind a hover title.
+     * @param ProgressCount|null $checked The files the walk has checked of the files it walks,
+     *                                    which the run's results bar shows as "12,000 of 366,000
+     *                                    checked", so the message leaves that count out, as
+     *                                    "Scanning files, step 1 of 6". It is null for every
+     *                                    other step, whose message keeps its count.
      */
-    public function onScanProgress(ScanPhase $phase, int $percent, string $message): void;
+    public function onScanProgress(ScanPhase $phase, int $percent, string $message, ?ProgressCount $checked = null): void;
 }

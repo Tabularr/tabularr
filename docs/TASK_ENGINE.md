@@ -191,7 +191,15 @@ run works toward a whole it knows, as "3 of 12 checked", through
 `TaskProgressReporter::systemCount()`. The line under the task's name holds only what is not a
 count, as CODING_STANDARDS "A run's counts go under its results bar" says. The closing message the
 notifications, the Events page, the task monitor and the Active Now card read is that line
-followed by the count's sentence, so they still read a whole sentence. A run that finished before
+followed by the count's sentence, so they still read a whole sentence, and a run whose line is
+empty names its task first on the Events page and in its notifications, as "'Measure Folder Sizes'
+finished: 7 data folders measured.", as a library scan's run does. A library scan passes the walk's
+count of the files it checked to the bar while the walk runs, as "2,550 of 3,181 checked", so the
+walk's line says only "Scanning files" and its step. Each progress push of a run that holds a count
+carries it as `result_counts`, and the Tasks page writes it under a running system card whose
+results name their word in `data-live-tally`, so the count moves with the run on a page left open, and its finished count reads the new files
+apart, as "3,181 files added" for a first scan or "3 of 3,181 files added; 5 changed", from the
+`result_matched` column, which no other system run uses. A run that finished before
 system tasks counted stored no noun, so it reads as it did, "Completed" under its bar and its whole
 closing sentence under its name.
 

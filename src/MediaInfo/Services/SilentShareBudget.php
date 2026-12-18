@@ -219,25 +219,23 @@ final class SilentShareBudget implements WorkHold
 
     /**
      * One sentence for each share that stopped answering and left files unread, such as
-     * "/media/share stopped answering for 2 minutes, so the 3 files under it were left for the
-     * next run.", for a run outside a scan that names them in its own result. A lost root is
-     * left out, because only a scan finds one.
+     * "/media/share stopped answering for 2 minutes, so what is under it waits for the next run.",
+     * for a run outside a scan that names them in its own result, whose results bar counts the
+     * files. A lost root is left out, because only a scan finds one.
      *
      * @return list<string>
      */
     public function silentShareSentences(): array
     {
         $sentences = [];
-        foreach ($this->deferred as $holder => $files) {
+        foreach (array_keys($this->deferred) as $holder) {
             if (in_array($holder, $this->lostRoots, true)) {
                 continue;
             }
             $sentences[] = sprintf(
-                '%s stopped answering for %s, so %s under it %s left for the next run.',
+                '%s stopped answering for %s, so what is under it waits for the next run.',
                 $this->spelling[$holder] ?? $holder,
                 PathAnswerWait::elapsed($this->silentSeconds[$holder] ?? $this->limitSeconds),
-                $files === 1 ? 'the file' : 'the ' . CountFormatter::withNoun($files, 'file', 'files'),
-                $files === 1 ? 'was' : 'were',
             );
         }
 

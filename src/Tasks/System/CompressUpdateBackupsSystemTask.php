@@ -84,7 +84,7 @@ final class CompressUpdateBackupsSystemTask implements ExecutableTask
         $parts = [];
         if ($outcome->compressed > 0) {
             $parts[] = sprintf(
-                'They took %s and take %s now.',
+                'The size on disk went from %s to %s.',
                 $this->byteFormatter->format($outcome->bytesBefore),
                 $this->byteFormatter->format($outcome->bytesAfter),
             );

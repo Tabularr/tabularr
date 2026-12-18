@@ -102,7 +102,7 @@ final class ChangedFolderProgress implements ScanProgressListener, WorkProgressL
 
     /** The walk reported, so the row takes the walk's count of the files it compared. */
     #[Override]
-    public function onScanProgress(ScanPhase $phase, int $percent, string $message): void
+    public function onScanProgress(ScanPhase $phase, int $percent, string $message, ?ProgressCount $checked = null): void
     {
         if ($this->walk === null) {
             return;
