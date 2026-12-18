@@ -19,7 +19,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 
 /**
- * v349 to v350: `media_entry_item_history` keeps the episodes and tracks a file's line of versions
+ * v351 to v352: `media_entry_item_history` keeps the episodes and tracks a file's line of versions
  * held before, and every item that held two physical files is split into one item per file, so the
  * History of a file lists its own versions and then the other files of each of its episodes, as
  * docs/MEDIA_IDENTITY.md "History by identity" says.
@@ -32,11 +32,11 @@ use App\Core\Utils\Json;
  * the link history. One transaction covers the step, so a failure changes nothing, and a second
  * run finds nothing to split.
  */
-final class V350FileLineages implements MigrationStep
+final class V352FileLineages implements MigrationStep
 {
     public function targetVersion(): int
     {
-        return 350;
+        return 352;
     }
 
     public function describe(): string
