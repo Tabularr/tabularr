@@ -787,6 +787,15 @@ All notable changes to this project are documented here. The format follows
   the last part of the path bar, so both copies read the same. The path bar now shows the folder's
   name for such a title, such as "The Office (US) (2005) (Spanish) {tvdb-73244}", and keeps the
   title's name for every other title.
+- **UI — Two rows of one name in the top search say where each is even when their IDs differ.** A
+  copy that Sonarr or Radarr does not list shows only the ID in its folder name, while the copy it
+  lists shows every ID, so the two rows of one series or movie were not taken as alike and neither
+  named its library or folder. Rows of one name now name their place whatever IDs they show, and a
+  name that differs only in letter case or accents, as a copy named by its folder can, counts as
+  the same name in the top search and in the path bar.
+- **Performance — The path bar of a title no longer reads every title's name.** Each fetch of the
+  Media Table opened on a title asked whether another title has its name by reading the names of
+  all titles, which took about 23 ms on a library of 70,000 titles, and now takes well under 1 ms.
 - **Library — An NFO file that Move to Trash meets before its video goes to the trash with the
   video.** On a library that lists NFO files, the Delete dialog's Folders mode hands Move to Trash
   each NFO file as a file of its own, and an NFO file that came before its video, such as
