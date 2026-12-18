@@ -892,15 +892,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Trash — An NFO file that goes to the trash with its video says so on its row.** In Move to
+- **Tasks — An NFO file that goes to the trash with its video says so on its row.** In Move to
   Trash, an NFO file of the run that waits for its video reads "Moved to the trash with" and the
   video's file name, and a dry run reads "Would move to the trash with" it, as Delete Title's rows
   now read too, whichever of the two the run reaches first.
-- **Events — A row about a file that could not be moved, copied, or written says what the drive
+- **Diagnostics — A row about a file that could not be moved, copied, or written says what the drive
   did.** Such a row gives the reason in plain words, such as "The trash folder /srv/trash2 is
   read-only.", in place of the transfer engine's step names and the system call's message, which
   stay in the log file, and no row tells you to look at the Events page, where you already are.
-- **Media Table — An album's crumb in the path bar names its folder only beside an album of the same
+- **UI — An album's crumb in the path bar names its folder only beside an album of the same
   artist.** Two albums of one name and year by different artists show their album names, because the
   artist's crumb before them already tells them apart, and only another album of the same artist with
   that name and year makes the crumb show the folder's name.

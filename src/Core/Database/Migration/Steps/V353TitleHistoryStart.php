@@ -46,7 +46,7 @@ final class V353TitleHistoryStart implements MigrationStep
         if ($db->exec(CurrentSchema::TITLE_HISTORY_START) === false) {
             return Result::databaseFailure('Could not create the start of the Title History: ' . $db->lastErrorMsg())->withCategory($category);
         }
-        if ($db->querySingle('SELECT COUNT(*) FROM media_title_history_start') !== 0
+        if ($db->querySingle('SELECT COUNT(*) FROM media_title_history_starts') !== 0
             || $db->querySingle('SELECT EXISTS (SELECT 1 FROM media_titles)') !== 1) {
             return Result::success('The Title History needs no start.', LogLevel::Debug)->withCategory($category);
         }
@@ -59,7 +59,7 @@ final class V353TitleHistoryStart implements MigrationStep
             }
         }
 
-        $statement = $db->prepare('INSERT INTO media_title_history_start (id, began_at) VALUES (1, :at)');
+        $statement = $db->prepare('INSERT INTO media_title_history_starts (id, began_at) VALUES (1, :at)');
         if ($statement === false) {
             return Result::databaseFailure('Could not record the start of the Title History: ' . $db->lastErrorMsg())->withCategory($category);
         }

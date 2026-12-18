@@ -3518,7 +3518,7 @@ SQL;
      * held titles before step 331 kept their history. A database with no row kept the history of
      * every title from the start.
      */
-    public const string TITLE_HISTORY_START = 'CREATE TABLE IF NOT EXISTS media_title_history_start (
+    public const string TITLE_HISTORY_START = 'CREATE TABLE IF NOT EXISTS media_title_history_starts (
                 id       INTEGER PRIMARY KEY CHECK (id = 1),
                 began_at INTEGER NOT NULL
             )';

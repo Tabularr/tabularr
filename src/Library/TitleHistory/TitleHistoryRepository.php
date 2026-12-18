@@ -80,7 +80,7 @@ class TitleHistoryRepository
     public function began(): Result
     {
         $read = $this->runner->fetchOne(
-            'SELECT began_at FROM media_title_history_start WHERE id = 1',
+            'SELECT began_at FROM media_title_history_starts WHERE id = 1',
             [],
             'titleHistoryBegan',
             LogCategory::forClass(self::class),

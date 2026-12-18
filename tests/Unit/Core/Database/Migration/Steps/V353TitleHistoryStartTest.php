@@ -32,7 +32,7 @@ final class V353TitleHistoryStartTest extends TestCase
         $this->ddl = new SchemaDdlOperations($main, self::createStub(LoggerInterface::class));
         (new CurrentSchema($main, $this->ddl))->create();
         // The database as version 351 left it.
-        self::assertTrue($this->db->exec('DROP TABLE media_title_history_start'));
+        self::assertTrue($this->db->exec('DROP TABLE media_title_history_starts'));
         self::assertTrue($this->db->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A', 'movie', '2026-11-01 10:00:00', '2026-11-01 10:00:00')"));
     }
 
@@ -48,7 +48,7 @@ final class V353TitleHistoryStartTest extends TestCase
         $main->method('getDb')->willReturn($db);
         (new CurrentSchema($main, new SchemaDdlOperations($main, self::createStub(LoggerInterface::class))))->create();
 
-        self::assertSame(0, $db->querySingle('SELECT COUNT(*) FROM media_title_history_start'));
+        self::assertSame(0, $db->querySingle('SELECT COUNT(*) FROM media_title_history_starts'));
     }
 
     /** The history's first row is the earliest moment known to come after its start. */
@@ -94,7 +94,7 @@ final class V353TitleHistoryStartTest extends TestCase
 
         $this->apply();
 
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_title_history_start'));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_title_history_starts'));
     }
 
     public function testASecondRunChangesNothing(): void
@@ -114,7 +114,7 @@ final class V353TitleHistoryStartTest extends TestCase
 
     private function began(): int
     {
-        $began = $this->db->querySingle('SELECT began_at FROM media_title_history_start WHERE id = 1');
+        $began = $this->db->querySingle('SELECT began_at FROM media_title_history_starts WHERE id = 1');
         self::assertIsInt($began);
 
         return $began;

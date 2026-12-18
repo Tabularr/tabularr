@@ -140,7 +140,7 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
             (1, 'A', '/m/A', 'movie', '2026-11-01 10:00:00', 'now'),
             (2, 'B', '/m/B', 'movie', '2026-12-15 10:00:00', 'now'),
             (3, 'C', '/m/C', 'movie', '2026-11-01 10:00:00', 'now')");
-        $this->exec('INSERT INTO media_title_history_start (id, began_at) VALUES (1, ' . strtotime('2026-12-14 21:10:26 UTC') . ')');
+        $this->exec('INSERT INTO media_title_history_starts (id, began_at) VALUES (1, ' . strtotime('2026-12-14 21:10:26 UTC') . ')');
         $this->moveFolder(3, '/m/C (2001)', null);
         $presenter = $this->presenter(dates: new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC'));
 

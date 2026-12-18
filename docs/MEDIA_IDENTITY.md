@@ -678,7 +678,7 @@ title, a year, an ID, a kind, or a media manager or media server link, are not r
 neither is a file change, which File History holds. The title's first folder is the first folder
 row's old value, and when Tabularr found it is `media_titles.created_at`, so a title that never
 changed has no row. A database that held titles before step 331 created the history has one row in
-`media_title_history_start`, which says when the history began, in Unix seconds. Step 353 dates it by
+`media_title_history_starts`, which says when the history began, in Unix seconds. Step 353 dates it by
 the history's first row, or by its own update when the history has none, so the date may be later
 than the true start but is never earlier, and a new database has no row, because it keeps every
 title's history from the start. A title found before that moment shows no first folder,
