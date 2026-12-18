@@ -39,6 +39,7 @@ use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
+use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
@@ -54,7 +55,9 @@ use App\Tasks\Batch\Processors\NarrowsInBuffers;
 use App\Tasks\Batch\Processors\RunList;
 use App\Tasks\Batch\Processors\StartsRunFromTitles;
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\SettledFile;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -403,6 +406,27 @@ final class BatchRunResultsTest extends TestCase
     }
 
     /**
+     * A task that settles its own library files holds every file it hands over with its library
+     * record, so a working table would hold them a second time and save it nothing, and its run
+     * keeps the whole list even where a run could work a page at a time.
+     */
+    public function testATaskThatSettlesItsOwnLibraryFilesKeepsItsWholeList(): void
+    {
+        RunResultsSettlingTask::$root = $this->shows;
+        $options = ['batch_mode' => BatchMode::TITLE];
+        $whole = $this->runOnce(RunResultsSettlingTask::class, SearchMode::FILESYSTEM, $options, false);
+        $this->listOpened = 0;
+        $byPage = $this->runOnce(RunResultsSettlingTask::class, SearchMode::FILESYSTEM, $options, true);
+
+        self::assertSame(0, $this->listOpened, 'The run never opened its working table.');
+        self::assertSame($whole, $byPage);
+        self::assertNotSame([], $whole['rows']);
+    }
+
+    /** How many times a run of {@see runOnce()} opened its working table. */
+    private int $listOpened = 0;
+
+    /**
      * @param class-string<RunResultsTask> $class
      * @param array<string, mixed> $options
      * @return array<string, mixed>
@@ -423,13 +447,16 @@ final class BatchRunResultsTest extends TestCase
         );
         $container = $this->container;
         self::assertNotNull($container);
-        $list = $byPage ? $container->make(RunList::class, ['pageRows' => 3]) : null;
+        $list = $byPage ? new CountingRunList($this->service(MainDatabase::class), new SqliteRunnerFactory(), $this->logger, function (): void {
+            $this->listOpened++;
+        }) : null;
         $factory = $container->make(BatchProcessorFactory::class, [
             'groupCompletionTrackerFactory' => $tracker,
             'runList' => $list,
         ]);
         self::assertInstanceOf(BatchProcessorFactory::class, $factory);
         $listener = $this->service(WorkerBatchProgressListenerFactory::class)->create(self::createStub(TaskProgressReporter::class), self::JOB, 'run-results-test', null);
+        $opened = $this->listOpened;
         ob_start();
         try {
             $factory->create($task, $listener, listsGoneFiles: true)->run(self::JOB);
@@ -438,7 +465,7 @@ final class BatchRunResultsTest extends TestCase
         }
         $state = $this->service(ProcessState::class);
         $this->titles = $tracker->titles;
-        if ($list instanceof RunList) {
+        if ($list instanceof RunList && $this->listOpened > $opened) {
             self::assertSame($state->getTotalItems(), $list->count(), 'The run listed its files in the working table.');
         }
 
@@ -776,6 +803,48 @@ final class RunResultsStartTask extends RunResultsTask implements RunStartProces
  * and settles the files of one series itself, as an upload it could not place.
  */
 #[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]
+/** A working table of three rows a page that counts how often a run opens it. */
+final class CountingRunList extends RunList
+{
+    public function __construct(MainDatabase $mainDatabase, SqliteRunnerFactory $runnerFactory, LoggerInterface $logger, private readonly \Closure $onOpen)
+    {
+        parent::__construct($mainDatabase, $runnerFactory, $logger, 3);
+    }
+
+    #[\Override]
+    public function open(): Result
+    {
+        ($this->onOpen)();
+
+        return parent::open();
+    }
+}
+
+/**
+ * Provides the library's videos as a report of the library does, each settled as the library file
+ * it reads, as List Library File History settles them.
+ */
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]
+final class RunResultsSettlingTask extends RunResultsTask implements SettlesLibraryFilesInterface
+{
+    public static string $root = '';
+
+    public function provideFiles(BatchProgressListener $listener, ?FileMutationClaim $claim): array
+    {
+        return array_map(static fn(string $file): string => self::$root . '/' . $file, BatchRunResultsTest::SHOWS);
+    }
+
+    public function settledOutcome(string $path): ProcessOutcome
+    {
+        return new ProcessOutcome(ItemResolution::Evaluated, writeRunHistory: false);
+    }
+
+    public function settledFile(string $path): ?SettledFile
+    {
+        return null;
+    }
+}
+
 final class RunResultsProvidingTask extends RunResultsTask implements ProvidesOwnFilesInterface
 {
     public static string $root = '';

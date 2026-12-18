@@ -28,6 +28,7 @@ use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
+use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -341,7 +342,10 @@ class BatchProcessor
             return false;
         }
         $processor = $this->processorInterface;
-        if ($processor instanceof RelocatesSourcesInterface) {
+        // A task that settles its own library files, as List Library File History does, holds
+        // every file it hands over with its library record, so a working table would hold them a
+        // second time and save no memory, and it measured slower.
+        if ($processor instanceof RelocatesSourcesInterface || $processor instanceof SettlesLibraryFilesInterface) {
             return false;
         }
 
