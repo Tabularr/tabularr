@@ -167,6 +167,13 @@ final class BatchRunResultsTest extends TestCase
         self::assertSame(array_values(array_unique($this->titles)), $this->titles, 'Each title completes once.');
     }
 
+    /** @return iterable<string, array{string}> How the run ends: Stop, or a worker that was killed, which the sweep of a dead worker ends as failed. */
+    public static function ends(): iterable
+    {
+        yield 'Stop' => ['canceled'];
+        yield 'a killed worker' => ['failed'];
+    }
+
     /**
      * A task that writes files reads the identity rows of each page's own files and never the
      * rows of its whole scope, so the read is as large as a page, and it gives the results the
@@ -193,9 +200,11 @@ final class BatchRunResultsTest extends TestCase
 
     /**
      * Stop asked while the run lists its files ends the run before its list is whole, so its row
-     * still says it is finding files, and the end of the run keeps none of the rows it wrote.
+     * still says it is finding files, and the end of the run keeps none of the rows it wrote. A
+     * worker killed then leaves the same rows, which the sweep of a dead worker ends the same way.
      */
-    public function testAStopWhileTheRunListsItsFilesKeepsNoRows(): void
+    #[DataProvider('ends')]
+    public function testAStopWhileTheRunListsItsFilesKeepsNoRows(string $status): void
     {
         $this->clearJob();
         $this->service(RunOptions::class)->beginRun(['run_all' => true, 'batch_mode' => BatchMode::SEASON, 'check_file_use' => false, 'ask_connections_to_rescan' => false]);
@@ -210,7 +219,7 @@ final class BatchRunResultsTest extends TestCase
         self::assertGreaterThan(0, (int) $this->db()->querySingle('SELECT count(*) FROM runtime.job_data_groups WHERE seq IS NOT NULL AND job_id = ' . self::JOB), 'The run wrote some season rows before Stop.');
         self::assertTrue(self::stillFinding(RowCast::string($this->db()->querySingle('SELECT progress_stages_json FROM jobs WHERE id = ' . self::JOB))));
 
-        self::assertSame(0, $this->service(TaskJobLifecycleRepository::class)->finalizeUnresolvedJobFiles(self::JOB, 'canceled')->getValue());
+        self::assertSame(0, $this->service(TaskJobLifecycleRepository::class)->finalizeUnresolvedJobFiles(self::JOB, $status)->getValue());
 
         self::assertSame([], $this->rows());
         self::assertSame([], $this->units());
@@ -218,9 +227,11 @@ final class BatchRunResultsTest extends TestCase
 
     /**
      * Stop asked while the run works ends it between two batches, with the files it never reached
-     * listed as not reached, and a run started again gives every row a full run gives.
+     * listed as not reached, and a run started again gives every row a full run gives. A worker
+     * killed then leaves its rows to the sweep of a dead worker, which lists them the same way.
      */
-    public function testAStopWhileTheRunWorksLeavesTheRestNotReachedAndARunAgainEqualsAFullRun(): void
+    #[DataProvider('ends')]
+    public function testAStopWhileTheRunWorksLeavesTheRestNotReachedAndARunAgainEqualsAFullRun(string $status): void
     {
         $options = ['run_all' => true, 'batch_mode' => BatchMode::SEASON, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
         $full = $this->runOnce(RunResultsSeasonTask::class, SearchMode::FILESYSTEM, $options, true);
@@ -233,12 +244,13 @@ final class BatchRunResultsTest extends TestCase
                 $this->db()->exec('UPDATE jobs SET cancel_requested_at = CURRENT_TIMESTAMP WHERE id = ' . self::JOB);
             }
         });
-        self::assertTrue($this->service(TaskJobLifecycleRepository::class)->finalizeUnresolvedJobFiles(self::JOB, 'canceled')->isSuccess());
+        self::assertTrue($this->service(TaskJobLifecycleRepository::class)->finalizeUnresolvedJobFiles(self::JOB, $status)->isSuccess());
 
         self::assertCount(2, $task->batches, 'The run stops after the batch in work.');
         $rows = $this->rows();
         self::assertCount(count(self::SHOWS), $rows, 'The run keeps a row for every file it listed.');
-        $notReached = (int) $this->db()->querySingle("SELECT count(*) FROM runtime.job_listed_files l JOIN runtime.job_file_reasons r ON r.job_id = l.job_id AND r.reason_id = l.reason_id WHERE l.job_id = " . self::JOB . " AND r.summary = 'Not reached before the run was canceled'");
+        // A canceled run names why each file it never reached was skipped, and a failed one does not.
+        $notReached = (int) $this->db()->querySingle("SELECT count(*) FROM runtime.job_listed_files l LEFT JOIN runtime.job_file_reasons r ON r.job_id = l.job_id AND r.reason_id = l.reason_id WHERE l.job_id = " . self::JOB . ' AND l.state = 4 AND ' . ($status === 'canceled' ? "r.summary = 'Not reached before the run was canceled'" : 'l.reason_id IS NULL'));
         self::assertSame(count(self::SHOWS) - 4, $notReached, 'The files of the batches it never reached say so.');
 
         $again = $this->runOnce(RunResultsSeasonTask::class, SearchMode::FILESYSTEM, $options, true);
