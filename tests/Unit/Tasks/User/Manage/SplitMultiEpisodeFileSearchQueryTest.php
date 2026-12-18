@@ -40,7 +40,6 @@ use App\Tasks\Staging\StagedOutputInstaller;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
-use Tests\Support\FfprobeChaptersFactory;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\OutputTempPaths;
 use Tests\Support\RunOptionsFactory;
@@ -174,19 +173,19 @@ final class SplitMultiEpisodeFileSearchQueryTest extends TestCase
                 namePolicy: FixedLongNameConfig::policy(),
                 partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
             ),
-            new BlackScreenDetector($commands, $resultHandler, $logger, ToolPaths::offPath()),
+            \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector($commands, $resultHandler, $logger, ToolPaths::offPath())),
             $this->resolver($logger),
             new SplitSegmentNamer(),
             self::createStub(TrashPathProvider::class),
             $taskOptions,
             self::createStub(StagedOutputInstaller::class),
-            FfprobeChaptersFactory::none(),
             LiveFileQueryFactory::create(),
             \Tests\Support\SplitSubtitleCutters::under(sys_get_temp_dir()),
             self::createStub(\App\MediaProcessing\Splitting\SplitSidecarRows::class),
             self::createStub(\App\Tasks\Staging\StagedOutputHolder::class),
             \Tests\Support\SidecarFilesFactory::findingNothing(),
             new \App\Tasks\Plans\TaskPlanRegistry(),
+            \Tests\Support\SeriesEpisodeLengths::unknown(),
         );
     }
 

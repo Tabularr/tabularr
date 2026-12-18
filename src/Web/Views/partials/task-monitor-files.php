@@ -45,6 +45,7 @@ use App\Web\Templating\AssetVersionStamp;
  * @param bool $dryRun Whether the run changed nothing by design.
  * @param list<array{reason: string, count: int, folder: string}> $failureGroups
  * @param int $undoCount The renames Undo would put back, or 0.
+ * @param bool $undoMoves Whether Undo moves files back to the folders they came from rather than renaming them.
  * @param bool $undoPruned Whether the move list went with the pruned task history.
  * @param string $undoDetail What Undo does beside the names, or ''.
  * @param list<SeriesRenameGroup> $seriesGroups The lines above the files of each series, for a rename to an episode order.
@@ -85,8 +86,11 @@ $status = $job instanceof TaskJob ? $job->status : 'queued';
 $reportUnit = $job instanceof TaskJob ? $job->reportUnit : ReportUnit::File;
 $byUnit = $reportUnit->groupsFiles();
 $listed = $byUnit ? $units : $files;
-$rowNoun = $reportUnit->noun();
-$rowNouns = $reportUnit->nouns();
+// The rows take the task's own word, as "folders" for a task whose rows are folders, as its
+// progress line and Run for Real buttons do.
+$rowWording = TaskResultWording::fromDefinitionArray($definition)->forUnit($reportUnit);
+$rowNoun = $rowWording->itemNoun(1);
+$rowNouns = $rowWording->itemNoun(2);
 $isActive = JobLifecycle::isUnfinishedStatus($status);
 // The row of the file the run is processing reads Processing while the run is unfinished.
 $inFlightMediaFileId = $isActive && $job instanceof TaskJob ? ($job->currentMediaFileId ?? 0) : 0;
@@ -125,7 +129,7 @@ $showsFoundNote = $foundChoice !== null && !empty($listed) && in_array($tab, [Ta
         <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-noops-cleared', 'role' => 'note'], extra: 'tm-cleared-note') ?><?= ViewEscape::escape($clearedNote) ?><?= Callout::close() ?>
     <?php endif; ?>
     <?php if ($showsFoundNote): ?>
-        <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-found-note', 'role' => 'note'], extra: 'tm-cleared-note') ?>A <?= ViewEscape::escape(TaskResultWording::fromDefinitionArray($definition)->forUnit($reportUnit)->itemNoun(1)) ?> you uncheck here is found again by the next run, while <?= OptionName::html('Exclude Path Patterns') ?> on <?= AppLink::html(SettingsDestination::Scanning, setting: 'library.exclude.ignore_patterns', label: SettingsPath::Scanning->value) ?> keeps a file out of every run.<?= Callout::close() ?>
+        <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-found-note', 'role' => 'note'], extra: 'tm-cleared-note') ?>A <?= ViewEscape::escape($rowNoun) ?> you uncheck here is found again by the next run, while <?= OptionName::html('Exclude Path Patterns') ?> on <?= AppLink::html(SettingsDestination::Scanning, setting: 'library.exclude.ignore_patterns', label: SettingsPath::Scanning->value) ?> keeps a file out of every run.<?= Callout::close() ?>
     <?php endif; ?>
     <?php if (empty($listed)): ?>
         <div class="task-monitor-placeholder" id="task-monitor-empty-state">

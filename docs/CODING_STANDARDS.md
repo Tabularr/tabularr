@@ -286,17 +286,19 @@ A rename by a task or the file dialog still inserts a new row.
 
 ### Template fixes are file changes
 
-A fix of a shipped column, filter, or style template is a change of its file under
-`web/assets/templates` and nothing else, never a schema step. Every copy of a template keeps a
-`TemplateRecord` of the template and of itself as it was saved, and `TemplateCopyFollow` gives a
-copy that nobody changed the template's present config, description, and name at the next start,
+A fix of a shipped column, filter, style, or track template, or of a starter Auto Tagging rule, is a
+change of its file under `web/assets/templates` and nothing else, never a schema step and never a list
+of the forms it had. Every copy of a template keeps a `TemplateRecord` of the template and of itself as
+it was saved, and `TemplateCopyFollow`, `TrackTemplateCopyFollow`, and `StarterRuleCopyFollow` give a
+copy that nobody changed the template's present form at the next start,
 so no step has to find the copies of a template by their name, by the template's ID, or by the text
 of an earlier form. A copy a person changed in any way, its name included, is theirs and stays as it
 is. A template's file name is its ID, which its copies keep, so a fix keeps the file's name, and a
 template under a new file name is a new template whose copies follow nothing. A step that changes
 the shape of every saved preset alike through a `PresetShapeChange` names no template and is no
-template fix. Enforced: `TemplateFixesShipAsFilesTest`, which fails a step after 349 that writes
-`ui_presets` and names a shipped template, a SHA-256, or the folder of the templates. See
+template fix. Enforced: `TemplateFixesShipAsFilesTest`, which fails a step after 352 that writes
+`ui_presets`, `task_presets`, or `tag_definitions` and names a shipped template or starter rule, a
+SHA-256, or the folder of the templates. See
 [PRESET_TEMPLATES.md "Copies follow their template"](PRESET_TEMPLATES.md#copies-follow-their-template).
 
 ## Follow the Happy Path
@@ -2649,9 +2651,7 @@ registry and the two stores.
   come from the registry. `SettingReadMustUseRegistryDefaultRule` rejects registered
   scalar `getByKey()` reads under `App\Web`. Its named allowlist covers
   `MediaDetailController`, `LibraryStatsController`, the worker bootstrap's persisted
-  version comparison, `StarterPresetSeeder`, and the two copy
-  upgrades, `TrackTemplateCopyUpgrade` and `StarterRuleCopyUpgrade`, which each read the
-  version their own last run reached. JSON reads stay repository-backed.
+  version comparison, and `StarterPresetSeeder`. JSON reads stay repository-backed.
 - Read a config.json key, one whose registry row says `store=file`, via
   `Config::fileSettingString()`, `Int()` or `Bool()`. `setting*()` on such a key returns the
   registry default whatever the file says, so a read through the wrong store looks right

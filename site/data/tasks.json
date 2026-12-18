@@ -287,7 +287,7 @@
                 "writes_files": true,
                 "mutates_files": true,
                 "stages_output": false,
-                "reversible": false,
+                "reversible": true,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": false,
@@ -1491,7 +1491,7 @@
         "0dd0c39e": {
             "label": "Split Multi-Episode Files",
             "description": "Multi-episode video files are split into one file per episode. Each part has the tracks, cover, and attachments of the original and the chapters of its stretch, each subtitle file of the original, beside it or in its Subs folder, is cut at the same points so each part gets its own, and the original goes to the trash with its subtitle files and the other files named after it, such as its NFO file and its thumbnail.",
-            "notice": "A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. The row of a split whose cut is at a chapter mark, at a black screen far from where it was expected, or at the exact share of the runtime says why the cut is there. A split with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, whatever Finished Output says.",
+            "notice": "A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. The row of a split whose cut is at a chapter mark, at a black screen far from where it was expected, at the exact share of the runtime, or at a weaker sign says why the cut is there. A split with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, whatever Finished Output says.",
             "category": "manage",
             "labels": [
                 {
@@ -1608,6 +1608,17 @@
                     "folded": true
                 },
                 {
+                    "key": "search_for_weaker_signs",
+                    "label": "Search for Weaker Signs",
+                    "type": "checkbox",
+                    "description": "A cut that no black screen or chapter mark confirms is put at a nearly black screen or a scene change during a silence in its search window, when there is one, rather than at the exact share of the runtime. The cut stays unconfirmed, so it is made only with Allow Unconfirmed Cuts on, and Choose Where to Cut shows these places. The window is read once more for each such cut, which adds a few seconds.",
+                    "default": false,
+                    "names": [
+                        "Allow Unconfirmed Cuts"
+                    ],
+                    "folded": true
+                },
+                {
                     "key": "black_min_seconds",
                     "label": "Minimum Black Duration",
                     "type": "number",
@@ -1715,7 +1726,7 @@
                 },
                 {
                     "reason": "No black screen or chapter mark near {times}, so the file is not split",
-                    "when": "No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime, and turning the option on cuts the file there."
+                    "when": "No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime or, with *Search for Weaker Signs* on, at a nearly black screen or a scene change during a silence, and turning the option on cuts the file there."
                 },
                 {
                     "reason": "Two cuts fall {gap} seconds apart, at {first} and {second}, so a part would be shorter than a minute and the file is not split",
@@ -3091,7 +3102,7 @@
                 "writes_files": true,
                 "mutates_files": true,
                 "stages_output": false,
-                "reversible": false,
+                "reversible": true,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": false,
@@ -16197,6 +16208,10 @@
                 {
                     "reason": "The file has no video stream",
                     "when": "The file itself has no video stream with a picture size, so its picture cannot be compared with another."
+                },
+                {
+                    "reason": "The file is a release's sample",
+                    "when": "The video is named or filed as a sample, runs no longer than five minutes, and no media manager or media server lists it, so it is a release's sample, which Remove Release Leftover Files moves to the trash, and not a copy of the film or the episode."
                 }
             ]
         },
@@ -16968,6 +16983,10 @@
                 {
                     "reason": "The file has no video stream",
                     "when": "The file itself has no video stream with a picture size, so its picture cannot be compared with another."
+                },
+                {
+                    "reason": "The file is a release's sample",
+                    "when": "The video is named or filed as a sample, runs no longer than five minutes, and no media manager or media server lists it, so it is a release's sample, which Remove Release Leftover Files moves to the trash, and not a copy of the film or the episode."
                 }
             ]
         },
@@ -20183,7 +20202,7 @@
                 "writes_files": true,
                 "mutates_files": true,
                 "stages_output": false,
-                "reversible": false,
+                "reversible": true,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": false,
@@ -25353,7 +25372,7 @@
                 "writes_files": true,
                 "mutates_files": true,
                 "stages_output": false,
-                "reversible": false,
+                "reversible": true,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": false,
@@ -25470,7 +25489,7 @@
                 "writes_files": true,
                 "mutates_files": true,
                 "stages_output": false,
-                "reversible": false,
+                "reversible": true,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": false,

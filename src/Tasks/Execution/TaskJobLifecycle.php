@@ -53,9 +53,12 @@ final class TaskJobLifecycle
      * @param string[] $targetPaths
      * @param array<string, mixed> $options The options the run resolved, which the job keeps
      *        as a launch keeps them, so its card shows what ran.
+     * @param list<string>|null $startedOn What the person started the run on, which the Events page
+     *        names, such as the files of `--file` whose folders the job records, or null for the
+     *        target paths themselves.
      * @return Result<int> The new job ID on success.
      */
-    public function openCliJob(string $taskKey, array $targetPaths, string $triggerSource = 'cli', array $options = []): Result
+    public function openCliJob(string $taskKey, array $targetPaths, string $triggerSource = 'cli', array $options = [], ?array $startedOn = null): Result
     {
         $definition = $this->taskRegistry->get($taskKey);
         $jobResult = $this->taskJobLifecycleRepository->createJob([
@@ -105,7 +108,7 @@ final class TaskJobLifecycle
 
         $definition = $this->taskRegistry->get($taskKey);
         if ($definition !== null) {
-            $this->runEvents->started($jobId, $triggerSource, $definition, count($targetPaths));
+            $this->runEvents->started($jobId, $triggerSource, $definition, $startedOn ?? array_values($targetPaths));
         }
 
         return Result::successWithInt($jobId, 'Job opened and announced.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

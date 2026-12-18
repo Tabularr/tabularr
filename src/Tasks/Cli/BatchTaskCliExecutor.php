@@ -126,7 +126,12 @@ final class BatchTaskCliExecutor
         $taskJobId = $ownsTaskJob ? null : $existingTaskJobId;
 
         if ($ownsTaskJob) {
-            $jobResult = $this->taskJobLifecycle->openCliJob($taskKey, $targetPaths, options: $resolved);
+            // The job records the folders of the files `--file` names, and the Events page names the files.
+            $startedOn = array_values(array_filter(
+                array_map(static fn(mixed $path): string => trim((string) $path), [...$this->runOptions->getDirectories(), ...$this->runOptions->getFiles()]),
+                static fn(string $path): bool => $path !== '',
+            ));
+            $jobResult = $this->taskJobLifecycle->openCliJob($taskKey, $targetPaths, options: $resolved, startedOn: $startedOn === [] ? null : $startedOn);
             if ($jobResult->isSuccess()) {
                 $taskJobId = $jobResult->getValue();
                 $this->jobSettingsRepository->record($taskJobId, $defaultsInEffect)->log($this->resultHandler, __METHOD__);

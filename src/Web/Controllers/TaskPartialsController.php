@@ -24,6 +24,8 @@ use App\Library\Libraries\LibraryRepository;
 use App\Library\References\ReferenceDirectory;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Execution\DryRunFoundFiles;
 use App\Tasks\Execution\FoundFilesOffer;
 use App\Tasks\Execution\History\BlockedFileCounts;
@@ -1080,6 +1082,7 @@ class TaskPartialsController
             'undoCount'        => $jobActions->undoRenameCount($id),
             'undoPruned'       => $jobActions->undoRenamePruned($id),
             'undoDetail'       => $jobActions->undoRenameDetail($id),
+            'undoMoves'        => $jobActions->undoMoves($id),
             'renumbered'       => self::renumberedNote($this->seriesRenames($id, $job->taskKey ?? '')),
             'undoLocks'        => $jobActions->undoLocks($id),
             'staysOpen'        => $definition?->getClassName() === LockMetadataInPlex::class ? LockMetadataInPlex::STAYS_OPEN : '',
@@ -1236,6 +1239,7 @@ class TaskPartialsController
             'undoCount'     => $jobActions->undoRenameCount($id),
             'undoPruned'    => $jobActions->undoRenamePruned($id),
             'undoDetail'    => $jobActions->undoRenameDetail($id),
+            'undoMoves'     => $jobActions->undoMoves($id),
             'seriesGroups'  => self::seriesGroups($renames),
             'renumbered'    => self::renumberedNote($renames),
             'undoLocks'     => $jobActions->undoLocks($id),
@@ -1513,10 +1517,15 @@ class TaskPartialsController
         }
 
         $fileIconMap = $this->fileIconService->buildExtensionMap();
+        $friendlyLabels = $this->webSettings->bool('ui.mediainfo_friendly_labels');
         foreach ($files as &$file) {
             $decoded = TaskMonitorRowData::fromRow($file)->log($this->resultHandler, __METHOD__);
             if ($decoded->isSuccess()) {
                 $file = $decoded->getValue();
+            }
+            // The report keeps MediaInfo's formats, and the row shows the media table's names for them.
+            if (($file['report'] ?? null) instanceof FileReport) {
+                $file['report'] = ReportFormatNames::shown($file['report'], $friendlyLabels);
             }
             $file['has_file_log'] = isset($idsWithLogs[Cast::toInt($file['id'] ?? 0)]);
             // File History's own check, so the monitor's Restore is enabled only where its

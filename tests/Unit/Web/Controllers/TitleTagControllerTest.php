@@ -166,7 +166,8 @@ final class TitleTagControllerTest extends TestCase
         $starters = new \App\Web\Repositories\StarterRuleRepository(new \App\Library\TitleTags\TagSets\IncludedTagSets($appDir, $logger));
         $this->starters = $starters;
         $ruleRepository = new TitleTagRuleRepository($mainDatabase, $logger, $factory, resultHandler: $resultHandler);
-        $installer = new \App\Web\Services\StarterRuleInstaller($starters, $fixture->tagRepository, $fixture->tags, $ruleService, $ruleRepository, new TitleTagRuleConditionValidator());
+        $copies = new \App\Web\Services\StarterRuleCopyFollow($ruleRepository, $starters, new MediaWriteTransaction($mainDatabase, $logger, $factory), $resultHandler, $logger);
+        $installer = new \App\Web\Services\StarterRuleInstaller($starters, $fixture->tagRepository, $fixture->tags, $ruleService, $ruleRepository, new TitleTagRuleConditionValidator(), $copies, $resultHandler);
 
         $this->controller = new TitleTagController(
             $fixture->tagRepository,

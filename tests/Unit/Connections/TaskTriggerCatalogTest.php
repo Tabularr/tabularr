@@ -33,7 +33,7 @@ final class TaskTriggerCatalogTest extends TestCase
         );
         $definition = self::createStub(TaskDefinition::class);
         $definition->method('getLabel')->willReturn('Inspect files');
-        new TaskRunEventRecorder($events, self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class))->finished(
+        new TaskRunEventRecorder($events, self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class))->finished(
             7,
             'lidarr',
             $definition,
@@ -69,7 +69,7 @@ final class TaskTriggerCatalogTest extends TestCase
             $definition = self::createStub(TaskDefinition::class);
             $definition->method('getLabel')->willReturn('Inspect files');
 
-            new TaskRunEventRecorder($events, self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class))->finished(
+            new TaskRunEventRecorder($events, self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class))->finished(
                 7,
                 'fakeimporter',
                 $definition,

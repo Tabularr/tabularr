@@ -29,6 +29,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\TrackEdit\StreamKind;
+use App\Tasks\TrackEdit\TrackLabel;
 use App\Tasks\TrackEdit\TrackSnapshot;
 use App\Tasks\TrackEdit\TrackSnapshotService;
 
@@ -173,13 +174,13 @@ class TrackExtractionProcessor
         }
         $report = FileReport::summary($summary);
         if ($tags !== []) {
-            $report = $report->withDetail(FileReportDetail::tags($dryRun ? 'Would extract' : 'Outputs', $tags, FileReportTagTone::Added));
+            $report = $report->withDetail(FileReportDetail::tags($dryRun ? 'Would extract' : 'Outputs', $tags, FileReportTagTone::Added)->withFormats(TrackLabel::formats($selected)));
         }
         if ($replacedTags !== []) {
             $report = $report->withDetail(FileReportDetail::tags($dryRun ? 'Would replace' : 'Replaced', $replacedTags, FileReportTagTone::Removed));
         }
         if ($keptTags !== []) {
-            $report = $report->withDetail(FileReportDetail::tags('Kept', $keptTags, FileReportTagTone::Kept));
+            $report = $report->withDetail(FileReportDetail::tags('Kept', $keptTags, FileReportTagTone::Kept)->withFormats(TrackLabel::formats($selected)));
         }
         $report = new FileReport($report->summary, [...$report->details, ...$selectionDetails]);
         if ($count === 0) {

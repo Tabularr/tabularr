@@ -37,6 +37,8 @@ final readonly class TaskJobActions
      * @param array<int, LockedCounts> $lockUndos What Undo Lock would unlock, by lock job id.
      * @param array<int, int> $detailedWaits     Files each finished run left out because they
      *                                          wait for their Detailed MediaInfo, by job id.
+     * @param array<int, true> $undoMoves       Finished jobs whose Undo moves files back to the
+     *                                          folders they came from rather than renaming them.
      */
     public function __construct(
         private array $withFileHistory,
@@ -47,6 +49,7 @@ final readonly class TaskJobActions
         private array $renameDetails = [],
         private array $lockUndos = [],
         private array $detailedWaits = [],
+        private array $undoMoves = [],
     ) {}
 
     /** The empty set. The log is inert and the monitor is still offered in its checklist body. */
@@ -102,6 +105,12 @@ final readonly class TaskJobActions
     public function undoRenameCount(int $jobId): int
     {
         return $this->renameMoves[$jobId] ?? 0;
+    }
+
+    /** Whether this job's Undo moves files back to the folders they came from, which its button and question say. */
+    public function undoMoves(int $jobId): bool
+    {
+        return isset($this->undoMoves[$jobId]);
     }
 
     /** What Undo does for this job beside the names, or ''. */

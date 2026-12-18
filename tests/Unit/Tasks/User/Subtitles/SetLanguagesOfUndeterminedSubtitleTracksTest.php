@@ -106,6 +106,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(2, 'und', self::english(), uid: '9001')]);
 
         self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame([['track' => '9001', 'language' => 'en']], $this->mkvLanguages);
         self::assertSame([], $this->ffmpegLanguages);
         self::assertSame('Set the language of 1 subtitle track', $outcome->report?->summary);
@@ -126,6 +127,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $outcome = $this->runOn('Movie.mp4', [$track]);
 
         self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame([[3 => 'spa']], $this->ffmpegLanguages);
         self::assertSame([], $this->mkvLanguages);
     }

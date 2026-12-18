@@ -36,6 +36,9 @@ covers:
   - tests/Unit/Web/Config/TemplateFamilyCoverageTest.php
   - src/Web/Services/StarterPresetSeeder.php
   - src/Web/Services/TemplateCopyFollow.php
+  - src/Web/Services/TrackEditor/TrackTemplateCopyFollow.php
+  - src/Web/Services/StarterRuleCopyFollow.php
+  - src/Core/Database/Migration/Steps/V352TrackAndStarterCopiesFollowTheirTemplate.php
   - src/MediaTable/Presets/TemplateRecord.php
   - src/Core/Database/Migration/Steps/V349TemplateCopiesFollowTheirTemplate.php
   - tests/Unit/Core/Database/Migration/TemplateFixesShipAsFilesTest.php
@@ -515,20 +518,9 @@ The Tracks Preset Builder is server rendered, so its Templates view has a module
 - A template that keeps or orders English lists `enm` beside `en`, and the form written for another
   language keeps that language alone.
 
-A person who imported a template holds a copy of the form shipped then, and the copy stays a
-preset of their own. `RetiredTrackTemplateForms` keeps each form a changed template had before, and
-`TrackTemplateCopyUpgrade`, which the web worker's first boot runs once for each version, gives every
-Edit Tracks preset that is still exactly such a form the template's present recipe and description.
-A copy is exactly an earlier form when its recipe, read through the parser with custom rule IDs left
-out, and its description equal that form, in English or in the language Templates swapped in. A
-copy whose recipe or description a person changed stays as it is, and a renamed copy keeps its
-name. The setting `track_presets.template_copies_version` holds the version an install reached, so
-a copy set back to an earlier form by hand after the upgrade stays so, and a settings bundle does
-not carry the setting. When a read or a write of the upgrade fails, the worker sets the setting
-back to the version the install had, 0 for an install that had none, so the next boot tries again,
-and a copy written before the failure already has the present form, which no later boot changes.
-A change to a template's recipe or description adds the form it had to `RetiredTrackTemplateForms`
-and raises `TrackTemplateCopyUpgrade::VERSION`.
+A person who imported a template holds a copy of it, and the copy follows the template while nobody
+changes it, as [Copies of track templates and starter rules](#copies-of-track-templates-and-starter-rules)
+describes, so a fix of a track template is a change of its file and nothing else.
 
 | Category | Templates | Remove tracks |
 |---|---|---|
@@ -892,8 +884,9 @@ A new install starts with eleven templates saved as ordinary presets, which
   describes.
 - A starter preset is the user's own. Deleting it leaves it deleted, because the marker is
   spent, and Templates adds it again.
-- A tracks starter is an Edit Tracks preset, which follows its template through
-  `TrackTemplateCopyUpgrade`, as [Track templates](#track-templates) describes.
+- A tracks starter is an Edit Tracks preset, which Templates' import saves with its record, so it
+  follows its template as [Copies of track templates and starter rules](#copies-of-track-templates-and-starter-rules)
+  describes.
 
 ## Copies follow their template
 
@@ -938,6 +931,58 @@ its template had, and is dropped otherwise. A copy at no form listed stays a pla
 is one a person made or changed. The record's two fingerprints are those of the copy as it is, so a
 copy at its template's present form stays as it is, and every other one takes the present form at the
 next start.
+
+### Copies of track templates and starter rules
+
+A saved copy of a track template, an Edit Tracks preset, and of a starter Auto Tagging rule follows its
+template the same way, with the same `TemplateRecord`, kept in the `template_json` column of
+`task_presets` and of `tag_definitions`.
+
+- `TrackPresetTemplates::import()`, which Templates and the starter presets of a new install save
+  through, gives a copy its record through `TrackTemplateCopyFollow::noteCopy()`. The record names the
+  language Templates wrote the copy for, empty for English, and the copy follows in that language, and
+  it names the template's name as Templates wrote it for that language, so a second copy saved with a
+  number keeps its name.
+- Add in Starter Rules, and a save of a new rule from Start From in the rule dialog, give a rule its
+  record through `StarterRuleCopyFollow::noteCopy()` when the rule is the starter's, with the starter's
+  name or that name with the number a second copy takes, and the record names the starter's name. A rule
+  saved with a change keeps none. A starter's ID is its name, so a starter under a new name is a new
+  starter, and the copies of the old one follow nothing. Only a rule that step 352 found under a name the
+  starter had before, such as Wrong Plex Match, takes the present name.
+- `TrackTemplateCopyFollow::follow()` and `StarterRuleCopyFollow::follow()` run on every web boot after
+  `TemplateCopyFollow`. A copy whose template has a new fingerprint and whose stored name, description,
+  and options, or name and settings, still have the fingerprint it was saved with takes the template's
+  present recipe and description, or the starter's present conditions, modes, file extensions, and
+  description. It takes the template's new name, written for its language, or the starter's present
+  name, only while it has the name in its record and no other Edit Tracks preset, or no other rule, has
+  the new one, as a copy of a column template does. A rule keeps its On switch and its output tags, and one that is on
+  reconciles again. One read lists the copies with their records, and only a copy whose template's
+  fingerprint differs from its record's is read again and written in one write transaction, so a start
+  at which no template changed writes nothing, a person's save in another worker comes wholly before or
+  wholly after a follow, and a second worker that follows at the same start writes nothing. The column,
+  filter, and style follow does the same.
+- A save of a person's that changes a copy's name, description, or options, or a rule's name or
+  settings, clears its record in the same statement, so a copy a person changed in any way, its name
+  included, is theirs for good, even when they set it back by hand. Turning a rule on or off is no
+  change of it. A copy whose template this version no longer ships stays as it is.
+- A preset file, a rules file, and a settings file never carry the record, so an imported copy follows
+  nothing.
+
+Schema step 352 gives a record to each copy an earlier version saved that holds a form its template had,
+which the step lists by template as that version's code wrote them, and drops the settings
+`track_presets.template_copies_version` and `title_tags.starter_copies_version`, through which the
+earlier versions upgraded their copies once for each change of a template. A track copy holds a form
+when its recipe, with custom rule IDs left out, its description, and its name equal the form's, in
+English or written for the language that the copy's recipe names, as Templates writes it, with the name
+the template had or that name with the number a second copy takes. A rule holds a form when its modes,
+file extensions, and conditions equal the form's, its description is the form's or none, and its name
+is a name the starter had, with or without the number. An earlier form counts only when the install had
+not yet upgraded its copies past it, by the setting the step drops, because a copy that holds a form
+the install had upgraded is one a person set back by hand. A renamed copy is a person's own, as it is
+after this version. A copy at the form this version ships records the fingerprint of the template, so it
+stays as it is, and a copy at an earlier form records its own, so the next start gives it the present
+form. The record names the name the copy has without its number, which for a rule can be a name the
+starter had before, so such a rule takes the starter's present name when it next follows.
 
 Steps 313 to 334 brought the fixes of their versions to the copies of the templates they changed. Each
 finds a copy by a name its template had and by the SHA-256 of each form an install saved, as
@@ -996,42 +1041,29 @@ starter's archived tag, so a rule saved without its starter brings no tag back. 
 to a new rule, so the save of an existing rule ignores a posted starter, and the dialog clears
 Start From each time it opens. A rule made from a starter keeps the starter's description, as the
 same rule imported with the whole set does. A rule name already taken gets a number. Nothing is
-tagged until a person turns the rule on. Each rule is a copy in the database, so a later change
-to a starter reaches a rule a person already added only through `StarterRuleCopyUpgrade`: the
-first web boot after an update gives a rule that is still exactly an earlier form of a starter,
-which `RetiredStarterRuleForms` lists, the starter's present conditions, modes, file extensions,
-and description, and queues a reconcile when the rule is on. A form compares with its own
-file extensions: the forms before version 2 have none, which looked at every file, and those of
-version 2 look at `@video`, so a copy someone gave file extensions of their own stays as it is. A rule whose conditions or modes a person changed
-stays as it is, and so does a person's own rule that reads the same as an earlier form but has
-neither the starter's description nor its name. The name, the On switch, and the output tags are
-never changed. A starter that takes the place of another lists the forms of the one it replaces
-under its own ID, as Wrong Media Server Match, which reads the *Episode Match* of Plex, Jellyfin, and
-Emby, lists both forms of Wrong Plex Match, which read Plex's alone and which version 4 retires, so an
-unchanged copy of Wrong Plex Match keeps its name and tag and looks at every media server. A starter whose conditions change adds its earlier form to that list, with the
-version that retires it as `retired_in`, and raises `StarterRuleCopyUpgrade::VERSION`, which the
-setting `title_tags.starter_copies_version` holds per install, so the upgrade runs once. When a
-read or a write of the upgrade fails, the worker sets the setting back to the version the install
-had, 0 for an install that had none, so the next boot tries again, and a copy written before the
-failure already has the present form, which no later boot changes.
+tagged until a person turns the rule on. Each rule is a copy in the database, which keeps a record of
+its starter and follows it while nobody changes it, as
+[Copies of track templates and starter rules](#copies-of-track-templates-and-starter-rules)
+describes, so a fix of a starter is a change of the Starter Rules set's file and nothing else.
 
-The upgrade compares a rule only with the forms retired after the version the install had
-reached, because the copies of the forms retired by then were upgraded when the install reached
-it. A rule that still reads as one of them is one a person changed, so it stays as it is. A copy
-added at version 2 and set by hand to look at every file reads as that starter's form before
-version 2, and an install at version 2 keeps it, while an install at version 0 or 1, which never
-showed a File Extensions field, takes the same rule for an unchanged copy and upgrades it.
-
-An import brings rules after the install has upgraded its own, so it upgrades them as it adds them.
-A title tag configuration, alone or in a settings file, names the version its install had reached
-as `starter_copies_version`, and a file without it counts as version 0. `TitleTagConfigurationTransfer`
-asks `TitleTagStarterCopies`, which `StarterRuleCopyUpgrade` implements, for the present form of
-each rule it adds, and a rule that is exactly a form retired after the file's version arrives with
-the starter's present conditions, modes, file extensions, and description. A file from an install
-that had already upgraded keeps a rule that reads as an older form, because a person changed it.
-`StarterRuleCopyUpgradeTest` holds each of the twelve starters as each version shipped them, which
-`tests/Fixtures/StarterRules/shipped-forms.json` keeps from the Starter Rules set's history, and a
-new version adds its forms there.
+A rules file can come from an installation of an earlier version, whose copies had not yet taken a
+starter's later form. A title tag configuration, alone or in a settings file, names as
+`starter_copies_version` the version of the starters whose forms its install's copies held, and a file
+without it counts as version 0. `TitleTagConfigurationTransfer` asks `TitleTagStarterCopies`, which
+`StarterRuleCopyUpgrade` implements, for the present form of each rule it adds, and a rule that is
+exactly an earlier form of a starter retired after the file's version, which `RetiredStarterRuleForms`
+lists, arrives with the starter's present conditions, modes, file extensions, and description. A form
+compares with its own file extensions: the forms before version 2 have none, which looked at every
+file, and those of version 2 look at `@video`. A rule whose conditions or modes a person changed
+arrives as the file holds it, and so does a person's own rule that reads the same as an earlier form
+but has neither the starter's description nor its name. A starter that takes the place of another lists
+the forms of the one it replaces under its own ID, as Wrong Media Server Match, which reads the
+*Episode Match* of Plex, Jellyfin, and Emby, lists both forms of Wrong Plex Match, which read Plex's
+alone and which version 4 retires. This version's copies follow their starter, so a file it writes
+names version 4, `StarterRuleCopyUpgrade::VERSION`, and a later change of a starter adds nothing to the
+list. `StarterRuleCopyUpgradeTest` holds each of the twelve starters as each version shipped them, which
+`tests/Fixtures/StarterRules/shipped-forms.json` keeps from the Starter Rules set's history, and updates
+an install at each version through step 352 and the follow.
 
 `ShippedStarterRulesTest` runs each starter against an invented library of ten titles, among
 them English subtitles tagged `en-US`, a forced-only English track, folders that only hold the

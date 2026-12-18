@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Splitting;
+
+use App\Core\Logging\LogChannel;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\CommandRedactor;
+use App\Core\Process\CommandRunner;
+use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolPathResolver;
+use App\Core\Utils\ResultHandler;
+
+/**
+ * Finds the weaker signs of a cut in one search window of a multi-episode file, which
+ * {@see SplitCutFinder} reads only where the window holds no black screen and no chapter mark.
+ *
+ * One FFmpeg run over the window reads two things. A nearly black screen is a stretch that
+ * blackdetect finds with looser thresholds than the task's own, such as a dark gray card or a
+ * black screen that carries a logo. A scene change during a silence is a change of picture that
+ * scdet scores at 20 or more while silencedetect hears quiet, which is how one cartoon often hands
+ * over to the next with no black between them. Either is weaker evidence than a black screen, so
+ * a cut taken from one is unsure.
+ */
+final class FaintCutDetector
+{
+    /** The blackdetect thresholds of a nearly black screen: shortest stretch, share of dark pixels, and darkness. */
+    private const string BLACK_FILTER = 'blackdetect=d=0.04:pic_th=0.9:pix_th=0.15';
+
+    /** The least scdet score of a scene change. */
+    private const string SCENE_FILTER = 'scdet=threshold=20';
+
+    /** A silence is a quarter of a second or more under -45 dB. */
+    private const string SILENCE_FILTER = 'silencedetect=noise=-45dB:d=0.25';
+
+    /** How far a scene change may lie outside a silence and still count as during it, in seconds. */
+    private const float SILENCE_MARGIN_SECONDS = 0.3;
+
+    private const string RE_BLACK = '/black_start:(\S+).black_end:(\S+).black_duration:\S+/';
+    private const string RE_SCENE = '/lavfi\.scd\.score:\s*([0-9.]+),\s*lavfi\.scd\.time:\s*([0-9.]+)/';
+    private const string RE_SILENCE = '/silence_(start|end):\s*(-?[0-9.]+)/';
+
+    public function __construct(
+        private readonly CommandRunner $execCommand,
+        private readonly ResultHandler $resultHandler,
+        private readonly LoggerInterface $logger,
+        private readonly ToolPathResolver $toolPaths,
+    ) {}
+
+    /**
+     * The nearly black screens and the scene changes during a silence between two times.
+     *
+     * @param int $downscaleFactor how many times smaller each frame is read, where 1 reads it whole
+     * @return Result<FaintCuts>
+     */
+    public function detect(string $file, float $start, float $end, int $downscaleFactor, bool $debug = false): Result
+    {
+        $length = max(0.0, $end - $start);
+
+        $video = [];
+        if ($downscaleFactor > 1) {
+            $video[] = 'scale=iw/' . $downscaleFactor . ':-1';
+        }
+        $video[] = self::BLACK_FILTER;
+        $video[] = self::SCENE_FILTER;
+
+        // Input seek is fast, and every time FFmpeg reports is from the seek, so the window's
+        // start is added back. A file with no sound has no silence, so it gets no scene change.
+        $cmd = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-ss', (string) $start)
+            ->with('-i', $file)
+            ->with('-t', (string) $length)
+            ->with('-sn', '-dn')
+            ->with('-vf', implode(',', $video))
+            ->with('-af', self::SILENCE_FILTER)
+            ->with('-f', 'null', '-');
+        if ($debug) {
+            $this->logger->debug(CommandRedactor::redact($cmd->render()), LogChannel::COMMAND);
+        }
+
+        $run = $this->execCommand->run($cmd)->log($this->resultHandler, __METHOD__);
+        if ($run->isFailure()) {
+            return Result::commandFailure('The search for nearly black screens and scene changes failed: ' . $run->getMessage())->withCause($run);
+        }
+        $output = $this->execCommand->output();
+
+        $blacks = [];
+        preg_match_all(self::RE_BLACK, $output, $matches, PREG_SET_ORDER);
+        foreach ($matches as $match) {
+            $blacks[] = [$start + (float) $match[1], $start + (float) $match[2]];
+        }
+
+        // A silence still running when the window ends lasts to the window's end.
+        $silences = [];
+        $opened = null;
+        preg_match_all(self::RE_SILENCE, $output, $matches, PREG_SET_ORDER);
+        foreach ($matches as $match) {
+            if ($match[1] === 'start') {
+                $opened = max(0.0, (float) $match[2]);
+            } elseif ($opened !== null) {
+                $silences[] = [$opened, (float) $match[2]];
+                $opened = null;
+            }
+        }
+        if ($opened !== null) {
+            $silences[] = [$opened, $length];
+        }
+
+        $scenes = [];
+        preg_match_all(self::RE_SCENE, $output, $matches, PREG_SET_ORDER);
+        foreach ($matches as $match) {
+            $time = (float) $match[2];
+            foreach ($silences as [$from, $to]) {
+                if ($time >= $from - self::SILENCE_MARGIN_SECONDS && $time <= $to + self::SILENCE_MARGIN_SECONDS) {
+                    $scenes[] = $start + $time;
+                    break;
+                }
+            }
+        }
+
+        return Result::successWithObject(
+            new FaintCuts($blacks, $scenes),
+            sprintf('Found %d nearly black screen(s) and %d scene change(s) during a silence.', count($blacks), count($scenes)),
+            LogLevel::Debug,
+        );
+    }
+}

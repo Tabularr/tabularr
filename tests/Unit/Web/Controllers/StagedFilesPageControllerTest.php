@@ -12,6 +12,8 @@ use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\Realtime\Mercure\MercureSettings;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Execution\ItemsAdjustment;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -22,6 +24,7 @@ use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\Staging\WaitingRowsFilter;
 use App\Tasks\Staging\WaitingRowsOrder;
 use App\Tasks\Staging\WaitingRowsSummary;
+use App\Tasks\User\Audio\RemoveNonEnglishAudio;
 use App\Web\Controllers\StagedFilesPageController;
 use App\Web\Http\Request;
 use App\Web\Presenters\StagedChangesPresenter;
@@ -33,6 +36,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\SubtitleCompareReaderFactory;
+use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -55,6 +59,9 @@ final class StagedFilesPageControllerTest extends TestCase
     private array $server;
     /** @var array<string, array<string, mixed>> */
     private array $rendered = [];
+
+    /** Whether the setting that names formats as the media table does is on. */
+    private bool $friendlyLabels = false;
 
     protected function setUp(): void
     {
@@ -165,6 +172,33 @@ final class StagedFilesPageControllerTest extends TestCase
         self::assertStringContainsString('Only what differs from the original', $response->getBody());
     }
 
+    /**
+     * The tracks a removal left out of the output, each with the button that keeps it, are named
+     * as the media table names their formats while that setting is on.
+     */
+    public function testTheTracksLeftOutAreNamedAsTheMediaTableNamesThem(): void
+    {
+        $report = FileReport::summary('Removed 1 audio track')->withAdjustment([
+            'kind' => 'choose-items',
+            'items' => [['id' => 'stream:2', 'label' => 'French, Track 3, MLP FBA', 'detail' => 'Removed by the run', 'kept' => false]],
+            ItemsAdjustment::KEEPING_ALL_IS_ORIGINAL => true,
+            ItemsAdjustment::FORMATS => [['kind' => 'audio', 'format' => 'MLP FBA', 'profile' => '']],
+        ]);
+        $row = new StagedOutput(4, 12, TaskKeys::of(RemoveNonEnglishAudio::class), 8, '/library/Alpha.mkv', 8, 1, [], 4, '2026-10-06 10:00:00', $report);
+        $this->repository = self::createStub(StagedOutputRepository::class);
+        $this->repository->method('find')->willReturn(Result::successWithObject($row));
+        $this->mediaInfo->method('findRecordByMediaFileId')->willReturn(Result::success());
+
+        $this->friendlyLabels = true;
+        $named = $this->controller()->changes((new Request('GET', '/'))->withRouteParams(['id' => '4']))->getBody();
+        $this->friendlyLabels = false;
+        $raw = $this->controller()->changes((new Request('GET', '/'))->withRouteParams(['id' => '4']))->getBody();
+
+        self::assertStringContainsString('French, Track 3, TrueHD', $named);
+        self::assertStringNotContainsString('MLP FBA', $named);
+        self::assertStringContainsString('French, Track 3, MLP FBA', $raw);
+    }
+
     public function testAnInPlaceSubtitleIsDrawnAsTheCompareDiffInsteadOfItsText(): void
     {
         $dir = $this->createTemporaryDirectory('staged-subtitle-diff');
@@ -219,6 +253,8 @@ I don't think so.
         $csrf = self::createStub(CsrfService::class);
         $csrf->method('ensureSessionToken')->willReturn('csrf-staged');
         $logger = self::createStub(LoggerInterface::class);
+        $config = self::createStub(Config::class);
+        $config->method('settingBool')->willReturnCallback(fn(string $key): bool => $key === 'ui.mediainfo_friendly_labels' && $this->friendlyLabels);
         return new StagedFilesPageController(
             $this->repository,
             $this->jobs,
@@ -232,6 +268,7 @@ I don't think so.
             new ResultHandler($logger),
             $logger,
             new \App\Tasks\Execution\TaskRegistry(),
+            $config,
         );
     }
 }

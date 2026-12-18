@@ -40,6 +40,7 @@ final class TimelineAdjustmentTest extends TestCase
     private const array TIMELINE = [
         'kind' => 'timeline', 'duration' => 2700.0, 'cuts' => [1350.2], 'expected' => [1350.0],
         'windows' => [[1215.0, 1485.0]], 'blacks' => [[1300.0, 1301.5], [1350.0, 1350.4]], 'chapters' => [1320.0],
+        'faint' => [[1400.0, 1400.1]], 'scenes' => [1410.5],
         'season' => 1, 'parts' => [1, 2], 'episodes' => [['number' => 1, 'title' => 'Pilot'], ['number' => 2, 'title' => 'Second'], ['number' => 3, 'title' => '']],
     ];
 
@@ -57,6 +58,8 @@ final class TimelineAdjustmentTest extends TestCase
         self::assertSame([1350.2], $dialog['cuts']);
         self::assertSame([[1300.0, 1301.5], [1350.0, 1350.4]], $dialog['blacks']);
         self::assertSame([1320.0], $dialog['chapters']);
+        self::assertSame([[1400.0, 1400.1]], $dialog['faint']);
+        self::assertSame([1410.5], $dialog['scenes']);
         self::assertSame([1, 2], $dialog['parts']);
         self::assertIsArray($dialog['episodes']);
         self::assertCount(3, $dialog['episodes']);
@@ -84,6 +87,8 @@ final class TimelineAdjustmentTest extends TestCase
         self::assertSame([1, 2, 3], self::at($plan, 'entries', 0, 'episodes'));
         self::assertSame(40, self::at($plan, 'entries', 0, 'media_file_id'));
         self::assertSame([[1300.0, 1301.5], [1350.0, 1350.4]], self::at($plan, 'entries', 0, 'hints', 'blacks'));
+        self::assertSame([[1400.0, 1400.1]], self::at($plan, 'entries', 0, 'hints', 'faint'));
+        self::assertSame([1410.5], self::at($plan, 'entries', 0, 'hints', 'scenes'));
     }
 
     public function testWaitIsTheChoiceUnlessInstallIsChosen(): void

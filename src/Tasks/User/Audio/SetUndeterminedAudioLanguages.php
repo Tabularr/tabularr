@@ -338,13 +338,13 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
         ))->withDetail(FileReportDetail::tags($verb, array_map(fn(UndeterminedLanguage $answer): array => [
             'text' => TrackLabel::language($this->languageUtils, (string) $answer->language),
             'title' => TrackLabel::place($answer->track) . '. ' . self::confirmation($answer),
-        ], $set), FileReportTagTone::Changed));
+        ], $set), FileReportTagTone::Changed)->withFormats(array_map(static fn(UndeterminedLanguage $answer): array => TrackLabel::format($answer->track), $set)));
         foreach ($set as $answer) {
             if (!$answer->confirmed) {
                 $report = $report->withDetail(FileReportDetail::text(
                     ($dryRun ? 'Would set ' : 'Set ') . TrackLabel::place($answer->track) . ' to ' . TrackLabel::language($this->languageUtils, (string) $answer->language)
                     . ', which nothing confirms, because ' . $answer->why . '.',
-                ));
+                )->withFormats([TrackLabel::format($answer->track)]));
             }
         }
 
@@ -391,7 +391,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
             if ($answer->listened && $answer->heard === null) {
                 $line .= ' Tabularr could not hear its language, because ' . $answer->heardWhy . '.';
             }
-            $lines[] = FileReportDetail::text($line);
+            $lines[] = FileReportDetail::text($line)->withFormats([TrackLabel::format($answer->track)]);
         }
 
         return $lines;

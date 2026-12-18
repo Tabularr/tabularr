@@ -37,6 +37,7 @@ use App\Web\Presenters\ViewEscape;
  * @param StageSnapshot|null $sideStages A checklist to show here, or null for none.
  * @param bool $runOver
  * @param int $undoCount The renames Undo would put back, or 0.
+ * @param bool $undoMoves Whether Undo moves files back to the folders they came from rather than renaming them.
  * @param bool $undoPruned Whether the move list went with the pruned task history.
  * @param \App\MediaServer\MetadataLocks\LockedCounts|null $undoLocks What Undo Lock would unlock.
  * @param string $staysOpen What the run does not hold, '' for nothing to say.
