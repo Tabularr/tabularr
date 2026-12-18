@@ -1326,7 +1326,9 @@ class BatchItemProcessor
                 $this->jobId,
                 $this->taskRunHistory->currentTaskKey(),
             );
-        } elseif ($outcome->changed && $this->runOptions->getReplacedStagedIds() !== []) {
+        } elseif ($outcome->changed && ($this->runOptions->getReplacedStagedIds() !== [] || $this->stagingSkipSet()->hasOwnWaiting())) {
+            // A run of a task whose output waits for some file replaces the task's row at this
+            // file's path whose original another program changed, as a rerun replaces the rows it names.
             $outcome = $this->stagedOutputHolder->replacedByInstall($outcome, $originalMediaFileId, $this->taskRunHistory->currentTaskKey(), $this->originalPathOf($taskRunFile));
         }
         $status = $outcome->resolution->value;

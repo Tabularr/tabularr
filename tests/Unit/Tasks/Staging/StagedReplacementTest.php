@@ -76,6 +76,24 @@ final class StagedReplacementTest extends TestCase
         self::assertNull($this->replacement(liveFileIds: [10])->replacedFor(self::TASK, 11, '/media/Film (2017)/Film (2017).mkv'));
     }
 
+    /**
+     * A run from the Tasks page or a schedule names no row, and the file another program changed
+     * has a new row, so its skip lets it through. The run replaces the task's row at the file's
+     * path whose original's row ended, as a rerun does, and Staged Files keeps one row for the file.
+     */
+    public function testAPlainRunReplacesTheTasksRowWhoseOriginalAnotherProgramChanged(): void
+    {
+        self::assertSame(7, $this->replacement(liveFileIds: [], named: [])->replacedFor(self::TASK, 11, '/media/Film (2017)/Film (2017).mkv')?->id);
+    }
+
+    /** A plain run replaces no row whose original still has its row, nor the row that waits for this very file. */
+    public function testAPlainRunLeavesARowWhoseOriginalIsLiveOrIsThisFile(): void
+    {
+        self::assertNull($this->replacement(liveFileIds: [10], named: [])->replacedFor(self::TASK, 11, '/media/Film (2017)/Film (2017).mkv'));
+        self::assertNull($this->replacement(liveFileIds: [], named: [])->replacedFor(self::TASK, 10, '/media/Film (2017)/Film (2017).mkv'));
+        self::assertNull($this->replacement(liveFileIds: [], named: [])->replacedFor(self::TASK, 11));
+    }
+
     public function testAnotherPathOrAnotherTaskIsNoMatch(): void
     {
         self::assertNull($this->replacement(liveFileIds: [])->replacedFor(self::TASK, 11, '/media/Other (2018)/Other (2018).mkv'));
@@ -83,17 +101,23 @@ final class StagedReplacementTest extends TestCase
         self::assertNull($this->replacement(liveFileIds: [])->replacedFor(self::TASK, 11));
     }
 
-    /** @param list<int> $liveFileIds the files of the staged rows that still have a live row */
-    private function replacement(array $liveFileIds): StagedReplacement
+    /**
+     * @param list<int> $liveFileIds the files of the staged rows that still have a live row
+     * @param list<int> $named the staged rows the run names, which a rerun from Staged Files names and a plain run does not
+     */
+    private function replacement(array $liveFileIds, array $named = [7]): StagedReplacement
     {
         $runOptions = self::createStub(RunOptions::class);
-        $runOptions->method('getReplacedStagedIds')->willReturn([7]);
+        $runOptions->method('getReplacedStagedIds')->willReturn($named);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($runOptions);
 
         $row = new StagedOutput(7, 3, self::TASK, 10, '/media/Film (2017)/Film (2017).mkv', 1000, 1, [], 900, '2026-12-17 10:00:00');
         $stagedOutputs = self::createStub(StagedOutputRepository::class);
         $stagedOutputs->method('findMany')->willReturn(Result::successWithArray([$row]));
+        $stagedOutputs->method('findWaitingAt')->willReturnCallback(
+            static fn(string $taskKey, string $path): Result => Result::successWithArray($taskKey === $row->taskKey && $path === $row->sourcePath ? [$row] : []),
+        );
 
         $mediaFiles = self::createStub(MediaFileRepository::class);
         $mediaFiles->method('findLiveFilePathsByIds')->willReturnCallback(

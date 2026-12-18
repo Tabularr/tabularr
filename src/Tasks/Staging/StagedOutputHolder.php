@@ -226,7 +226,7 @@ class StagedOutputHolder
      */
     public function replacedByInstall(ProcessOutcome $outcome, ?int $mediaFileId, string $taskKey, ?string $sourcePath = null): ProcessOutcome
     {
-        if ($outcome->isStaged() || !$outcome->changed || !$this->replacement->replacesAny()) {
+        if ($outcome->isStaged() || !$outcome->changed) {
             return $outcome;
         }
         $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId, $sourcePath);

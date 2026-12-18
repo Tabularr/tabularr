@@ -240,6 +240,44 @@ class StagedOutputRepository implements HeldOutputTemps
     }
 
     /**
+     * The rows of `$taskKey` whose original was at this path, in id order, matched as this
+     * computer's disks match a path. A file another program changed while its output waited has a
+     * new row at the same path, so a run finds the output it replaces by the path. The task's key
+     * narrows the read to that task's undecided rows.
+     *
+     * @return Result<list<StagedOutput>>
+     */
+    public function findWaitingAt(string $taskKey, string $path): Result
+    {
+        $registered = $this->registerFunctions();
+        if ($registered->isFailure()) {
+            return $registered;
+        }
+
+        $rowsResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT * FROM staged_outputs WHERE task_key = :task AND ' . self::SAME_PATH_FUNCTION . '(source_path, :path) = 1 ORDER BY id',
+            [':task' => [$taskKey, SQLITE3_TEXT], ':path' => [$path, SQLITE3_TEXT]],
+            'findWaitingAt',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($rowsResult->isFailure()) {
+            return $rowsResult;
+        }
+
+        $outputs = [];
+        foreach ($rowsResult->getValue() as $row) {
+            $decoded = StagedOutput::fromRow($row)->log($this->resultHandler, __METHOD__);
+            if ($decoded->isFailure()) {
+                return $decoded;
+            }
+            $outputs[] = $decoded->getValue();
+        }
+
+        return Result::successWithArray($outputs, 'Staged outputs at a path read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::CATEGORY));
+    }
+
+    /**
      * Every row waiting for a decision, newest first. The table holds only what the user has
      * left undecided, so reading all of it is bounded by that and never by the library.
      *
