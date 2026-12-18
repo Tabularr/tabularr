@@ -101,7 +101,7 @@ class OutputRoom
         $size = new ByteFormatter();
 
         return $margin === 0
-            ? sprintf('The disk of %s has %s free, less than the %s %s needs, so it was not written.', LogText::path($folder), $size->formatStaged((int) $free), $size->formatStaged($needed), $what)
+            ? sprintf('The disk of %s has %s free, less than the %s %s needs, so it was not written.', LogText::path($folder), ...[...self::apart($size, (int) $free, $needed), $what])
             : sprintf(
                 'The disk of %s has %s free, and Tabularr keeps %s free beside each output it writes, so %s, about %s, was not written.',
                 LogText::path($folder),
@@ -110,6 +110,24 @@ class OutputRoom
                 $what,
                 $size->formatStaged($needed),
             );
+    }
+
+    /**
+     * The free space and the size as the sentence writes them: in whole units, or with two decimals
+     * when those round alike, or in bytes when the decimals match too, so a disk is never said to
+     * have less than the same figure.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private static function apart(ByteFormatter $size, int $free, int $needed): array
+    {
+        foreach ([$size->formatStaged(...), $size->format(...)] as $format) {
+            if ($format($free) !== $format($needed)) {
+                return [$format($free), $format($needed)];
+            }
+        }
+
+        return [number_format($free) . ' bytes', number_format($needed) . ' bytes'];
     }
 
     /** The folder, or the nearest folder above it that exists, such as a trash folder not made yet. */
