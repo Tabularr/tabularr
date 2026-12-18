@@ -105,6 +105,35 @@ final class TitlePathResolverTest extends TestCase
     }
 
     /**
+     * A library's own folder and a work folder's own folder are library roots, while a folder below
+     * one, or a folder outside every library, is not.
+     */
+    public function testALibraryRootIsTheConfiguredFolderItself(): void
+    {
+        $series = str_replace('\\', '/', $this->seriesDir);
+        $downloads = str_replace('\\', '/', $this->tempRoot . '/Downloads');
+        $resolver = new TitlePathResolver(
+            FixedLibraryRegistry::of([
+                new Library('media', 'Media', '', [new LibraryPath($series, 'series', 2, null, false)]),
+                new Library('downloads', 'Downloads', '', [new LibraryPath($downloads, 'unknown', 1, null, false)], LibraryKind::WorkFolder),
+            ]),
+            $this->createMountMapResolver($this->createConfigMock('any')),
+        );
+
+        self::assertSame(
+            [true, true, true, false, false, false],
+            [
+                $resolver->isLibraryRoot($series),
+                $resolver->isLibraryRoot($series . '/'),
+                $resolver->isLibraryRoot($downloads),
+                $resolver->isLibraryRoot($series . '/Drama'),
+                $resolver->isLibraryRoot($series . '/Drama/The Bear'),
+                $resolver->isLibraryRoot($this->tempRoot . '/Elsewhere'),
+            ],
+        );
+    }
+
+    /**
      * The directory memo: sibling files (same parent dir, title folder above it)
      * must share one resolution. Proven by pinning the library registry to a
      * single lookup, and still each get the correct title path.

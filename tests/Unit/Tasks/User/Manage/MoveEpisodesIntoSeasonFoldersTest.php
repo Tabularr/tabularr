@@ -31,8 +31,12 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Results\TaskResultRecorder;
+use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Manage\FollowingSidecars;
 use App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders;
+use App\Tasks\User\Rename\RenameMoveList;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Config\FixedLongNameConfig;
@@ -46,6 +50,8 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
 {
     use CreatesTemporaryDirectories;
     use GuardsTemporaryTransfers;
+    /** @var list<array{string, string, array<array-key, mixed>}> The group, the list, and the item of each append to the run's lists. */
+    private array $appended = [];
 
     private string $root;
     private string $series;
@@ -101,6 +107,31 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
         self::assertFileExists($this->series . '/Firefly (2002)/Season 01/Firefly (2002) - S01E01 - Serenity.mkv');
         self::assertFileExists($this->series . '/Firefly (2002)/Season 01/Firefly (2002) - S01E01 - Serenity.en.srt');
         self::assertFileDoesNotExist($video);
+    }
+
+    /**
+     * The run writes down each episode's move and its subtitle's, and the season folder it made, so
+     * its Undo moves them back and removes only that folder. A season folder that was there is not
+     * written down as made.
+     */
+    public function testTheRunWritesDownItsMovesAndTheFoldersItMadeForUndo(): void
+    {
+        $video = $this->file('/tv/Firefly (2002)/Firefly (2002) - S01E01.mkv');
+        $this->file('/tv/Firefly (2002)/Firefly (2002) - S01E01.en.srt');
+        $second = $this->file('/tv/Firefly (2002)/Firefly (2002) - S02E01.mkv');
+        mkdir($this->series . '/Firefly (2002)/Season 02');
+        $this->appended = [];
+
+        $this->runOn($video);
+        $this->runOn($second);
+
+        $folder = $this->series . '/Firefly (2002)';
+        self::assertSame([
+            [RenameMoveList::MADE_FOLDERS_KEY, ['path' => $folder . '/Season 01']],
+            [RenameMoveList::LIST_KEY, ['old_path' => $video, 'new_path' => $folder . '/Season 01/Firefly (2002) - S01E01.mkv']],
+            [RenameMoveList::LIST_KEY, ['old_path' => $folder . '/Firefly (2002) - S01E01.en.srt', 'new_path' => $folder . '/Season 01/Firefly (2002) - S01E01.en.srt', RenameMoveList::SIDECAR_OF_KEY => $folder . '/Season 01/Firefly (2002) - S01E01.mkv']],
+            [RenameMoveList::LIST_KEY, ['old_path' => $second, 'new_path' => $folder . '/Season 02/Firefly (2002) - S02E01.mkv']],
+        ], array_map(static fn(array $append): array => [$append[1], $append[2]], $this->appended));
     }
 
     /** The folder the series has for the season keeps its spelling, even where Sonarr's format spells it otherwise, so no season is split. */
@@ -232,6 +263,13 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
         $file = new TaskRunFile($path);
         $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 7, 'media_entry_ids' => [], 'library_id' => null, 'title_path' => null]);
         $batch = new BatchContext([$file]);
+        $results = self::createStub(TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(/** @param array<string, mixed> $item */ function (int $jobId, string $group, string $list, array $item): Result {
+            $this->appended[] = [$group, $list, $item];
+
+            return Result::success();
+        });
+        $batch->setResultRecorder(new TaskResultRecorder($results, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
         $this->task($dryRun, $sonarr)->processBatch($batch);
         $outcome = $batch->getOutcome($file);
         self::assertNotNull($outcome);

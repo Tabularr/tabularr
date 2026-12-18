@@ -107,9 +107,9 @@ final readonly class SplitCutsPlan implements PlanInterface
 
     /**
      * The hints an entry carries, with each list kept only where it holds numbers, and pairs of
-     * them for the windows and the black stretches.
+     * them for the windows, the black stretches, and the nearly black stretches.
      *
-     * @return array{expected?: list<float>, windows?: list<array{float, float}>, blacks?: list<array{float, float}>, chapters?: list<float>}
+     * @return array{expected?: list<float>, windows?: list<array{float, float}>, blacks?: list<array{float, float}>, chapters?: list<float>, faint?: list<array{float, float}>, scenes?: list<float>}
      */
     private static function hints(mixed $value): array
     {
@@ -117,13 +117,13 @@ final readonly class SplitCutsPlan implements PlanInterface
             return [];
         }
         $hints = [];
-        foreach (['expected', 'chapters'] as $key) {
+        foreach (['expected', 'chapters', 'scenes'] as $key) {
             $list = $value[$key] ?? null;
             if (is_array($list) && array_all($list, static fn(mixed $item): bool => is_int($item) || is_float($item))) {
                 $hints[$key] = array_values(array_map(Cast::toFloat(...), $list));
             }
         }
-        foreach (['windows', 'blacks'] as $key) {
+        foreach (['windows', 'blacks', 'faint'] as $key) {
             $list = $value[$key] ?? null;
             if (is_array($list) && array_all($list, static fn(mixed $pair): bool => is_array($pair) && count($pair) === 2
                 && array_all($pair, static fn(mixed $item): bool => is_int($item) || is_float($item)))) {

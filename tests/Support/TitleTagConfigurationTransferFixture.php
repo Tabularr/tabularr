@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
-use App\Config\AppSettingsRepository;
 use App\Config\Config;
-use App\Core\Cache\CacheVersionRepository;
-use App\Core\Cache\VersionedCache;
-use App\Core\Database\DatabaseEpoch;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Database\SqliteRunnerFactory;
@@ -62,7 +58,7 @@ final class TitleTagConfigurationTransferFixture
             new TitleTagRuleConditionValidator(),
             new \App\Library\References\ReferenceDirectory($mainDatabase, $logger, $runnerFactory),
             new TitleTagRuleRepository($mainDatabase, $logger, $runnerFactory, new ResultHandler($logger)),
-            self::starterCopies($mainDatabase, $logger, $runnerFactory, $transaction, $config),
+            self::starterCopies($logger, $config),
         );
     }
 
@@ -70,32 +66,8 @@ final class TitleTagConfigurationTransferFixture
      * The upgrade of starter rule copies the import asks, over the shipped Starter Rules set that
      * `$config`'s app folder holds.
      */
-    public static function starterCopies(
-        MainDatabase $mainDatabase,
-        LoggerInterface $logger,
-        SqliteRunnerFactory $runnerFactory,
-        MediaWriteTransaction $transaction,
-        Config $config,
-    ): StarterRuleCopyUpgrade {
-        $handler = new ResultHandler($logger);
-
-        return new StarterRuleCopyUpgrade(
-            new AppSettingsRepository(
-                $mainDatabase,
-                $logger,
-                $runnerFactory,
-                new VersionedCache(
-                    new CacheVersionRepository($mainDatabase, $logger, $runnerFactory),
-                    $logger,
-                    new DatabaseEpoch(sys_get_temp_dir() . '/title-tag-transfer-epoch-never-written'),
-                ),
-                $handler,
-            ),
-            new TitleTagRuleRepository($mainDatabase, $logger, $runnerFactory, $handler),
-            new StarterRuleRepository(new IncludedTagSets($config, $logger)),
-            $transaction,
-            $handler,
-            $logger,
-        );
+    public static function starterCopies(LoggerInterface $logger, Config $config): StarterRuleCopyUpgrade
+    {
+        return new StarterRuleCopyUpgrade(new StarterRuleRepository(new IncludedTagSets($config, $logger)), new ResultHandler($logger), $logger);
     }
 }

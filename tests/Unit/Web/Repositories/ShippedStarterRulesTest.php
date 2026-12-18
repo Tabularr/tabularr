@@ -34,6 +34,7 @@ use App\Web\Repositories\MediaManagerLookupRepository;
 use App\Web\Repositories\StarterRuleRepository;
 use App\Web\Services\MediaFilterRuleResolver;
 use App\Web\Services\MediaServerGroupVisibility;
+use App\Web\Services\StarterRuleCopyFollow;
 use App\Web\Services\StarterRuleInstaller;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -123,7 +124,16 @@ final class ShippedStarterRulesTest extends TestCase
         );
         $this->ruleRepository = new TitleTagRuleRepository($main, $logger, $factory, resultHandler: new ResultHandler($logger));
         $this->rules = new TitleTagRuleService($this->ruleRepository, $tagRepository, $matcher, $transaction, $stack->changes, $this->extensionGroups());
-        $this->installer = new StarterRuleInstaller($this->starters, $tagRepository, $tags, $this->rules, $this->ruleRepository, new TitleTagRuleConditionValidator());
+        $this->installer = new StarterRuleInstaller(
+            $this->starters,
+            $tagRepository,
+            $tags,
+            $this->rules,
+            $this->ruleRepository,
+            new TitleTagRuleConditionValidator(),
+            new StarterRuleCopyFollow($this->ruleRepository, $this->starters, $transaction, new ResultHandler($logger), $logger),
+            new ResultHandler($logger),
+        );
 
         $this->seedLibrary();
     }

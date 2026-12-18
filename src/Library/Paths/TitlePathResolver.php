@@ -236,6 +236,18 @@ class TitlePathResolver
         return count($components) === $match->titleFolderLayout()->titleComponentCount($components);
     }
 
+    /** Whether $path is the root folder of a configured library or work folder itself. */
+    public function isLibraryRoot(string $path): bool
+    {
+        $normalized = PathNormalizer::normalize($path);
+        if ($normalized === '') {
+            return false;
+        }
+        $match = $this->findLibraryPathMatch($normalized);
+
+        return $match !== null && PathNormalizer::equalsOnDisk($normalized, $match->path);
+    }
+
     /**
      * Whether $path is a title folder or anything nested beneath one, sitting at or below
      * the title level the matching library path's layout gives.

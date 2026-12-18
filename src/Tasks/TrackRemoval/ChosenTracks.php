@@ -56,7 +56,7 @@ final class ChosenTracks
         }
         $names = array_map(static fn(MediaInfoAudio|MediaInfoText $track): string => TrackRemovalReport::trackName($languageUtils, $track), $removed);
 
-        return $report->withAdjustment(self::adjustment($removed, $names, $becauses, $kept));
+        return $report->withAdjustment([...self::adjustment($removed, $names, $becauses, $kept), ItemsAdjustment::FORMATS => TrackRemovalReport::formats([...$removed, ...$keptByPerson])]);
     }
 
     /**

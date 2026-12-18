@@ -146,8 +146,13 @@ final readonly class FileReportDetail
         return $detail?->withFormats(self::formatsFrom($data['formats'] ?? null));
     }
 
-    /** @return list<array{kind: string, format: string, profile: string}> */
-    private static function formatsFrom(mixed $formats): array
+    /**
+     * The formats a stored list names, each with its stream kind, its format, and its format profile,
+     * leaving out an entry that names no kind or no format.
+     *
+     * @return list<array{kind: string, format: string, profile: string}>
+     */
+    public static function formatsFrom(mixed $formats): array
     {
         $out = [];
         foreach (is_array($formats) ? $formats : [] as $format) {

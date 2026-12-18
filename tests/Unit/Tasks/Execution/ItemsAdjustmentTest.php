@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution;
 
+use App\Config\Config;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Batch\Results\FileReport;
@@ -74,6 +75,26 @@ final class ItemsAdjustmentTest extends TestCase
         self::assertIsArray($dialog['items']);
         self::assertSame(['stream:2', 'stream:3'], array_column($dialog['items'], 'id'));
         self::assertSame([false, false], array_column($dialog['items'], 'fixed'));
+    }
+
+    /**
+     * The dialog names each track's format as the media table does while that setting is on, TrueHD
+     * for MediaInfo's "MLP FBA", and a refusal names the track the same way.
+     */
+    public function testTheDialogNamesTheFormatsAsTheMediaTableDoes(): void
+    {
+        $added = [...self::ADDED, 'items' => [
+            ['id' => 'stream:1', 'label' => 'Stereo AAC track from English, Audio 1, MLP FBA', 'detail' => 'Added by the run', 'kept' => true],
+            ['id' => 'stream:2', 'label' => 'Stereo AAC track from French, Audio 2, AC-3', 'detail' => 'Check it to add it too', 'kept' => false],
+        ], ItemsAdjustment::FORMATS => [['kind' => 'audio', 'format' => 'MLP FBA', 'profile' => ''], ['kind' => 'audio', 'format' => 'AC-3', 'profile' => '']]];
+
+        $named = self::assertSucceeded($this->adjustment($this->row(AddStereoAacTrack::class, $added), friendlyLabels: true)->forStaged(4));
+        $raw = self::assertSucceeded($this->adjustment($this->row(AddStereoAacTrack::class, $added))->forStaged(4));
+
+        self::assertIsArray($named['items']);
+        self::assertIsArray($raw['items']);
+        self::assertSame(['Stereo AAC track from English, Audio 1, TrueHD', 'Stereo AAC track from French, Audio 2, AC-3'], array_column($named['items'], 'label'));
+        self::assertSame(['Stereo AAC track from English, Audio 1, MLP FBA', 'Stereo AAC track from French, Audio 2, AC-3'], array_column($raw['items'], 'label'));
     }
 
     public function testChoosePartsSaysAPartIsJoinedOrLeftOutWhenYouApply(): void
@@ -247,8 +268,10 @@ final class ItemsAdjustmentTest extends TestCase
         return new StagedOutput(4, 3, TaskKeys::of($task), 40, '/tv/Show/Show S01E01.mkv', 8, 1, [], 4, '2026-12-01 10:00:00', FileReport::summary('Removed 2 audio tracks')->withAdjustment($adjustment));
     }
 
-    private function adjustment(?StagedOutput $row, bool $installing = false): ItemsAdjustment
+    private function adjustment(?StagedOutput $row, bool $installing = false, bool $friendlyLabels = false): ItemsAdjustment
     {
+        $config = self::createStub(Config::class);
+        $config->method('settingBool')->willReturnCallback(static fn(string $key): bool => $key === 'ui.mediainfo_friendly_labels' && $friendlyLabels);
         $staged = self::createStub(StagedOutputRepository::class);
         $staged->method('find')->willReturn(Result::successWithNullableObject($row, StagedOutput::class));
         $staged->method('idsBeingAccepted')->willReturn(Result::successWithArray($installing ? [4 => true] : []));
@@ -259,6 +282,6 @@ final class ItemsAdjustmentTest extends TestCase
             return Result::successWithArray(['job_id' => 99]);
         });
 
-        return new ItemsAdjustment($staged, new TaskRegistry(), $rerun, self::createStub(ResultHandler::class));
+        return new ItemsAdjustment($staged, new TaskRegistry(), $rerun, self::createStub(ResultHandler::class), $config);
     }
 }

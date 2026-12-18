@@ -1110,7 +1110,13 @@ class MediaIdentityPurgeRepository
             // A title merged into one that goes is a plain title again, a pair kept apart with
             // it is forgotten, and a row of the Title History that names it names no title, all
             // before the title's own rows go, because the triggers write the split on both titles.
-            $dependentFailure = $this->releaseMergedTitles($orphanedTitleSql, $chunk);
+            // The split is Tabularr's change, so its Title History row names the purge's run.
+            $released = TitleHistory::recordOn(
+                $this->sqliteStatementRunner,
+                TitleChangeCause::tabularr(),
+                fn(): Result => $this->releaseMergedTitles($orphanedTitleSql, $chunk) ?? Result::success(),
+            );
+            $dependentFailure = $released->isFailure() ? $released : null;
             $dependentFailure ??= $this->deleteDependentRows(
                 // mediamanager_title_absences rides along for more than hygiene. A leftover row
                 // recording a probe that found no match would answer the re-created title's

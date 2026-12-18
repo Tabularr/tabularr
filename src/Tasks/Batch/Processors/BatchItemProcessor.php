@@ -21,6 +21,7 @@ use App\Core\Utils\PerfTrace;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaFileScopeRepository;
+use App\Library\Files\TrashedWithMoves;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\FileUseVerdict;
 use App\Library\Paths\TitlePathResolver;
@@ -246,6 +247,8 @@ class BatchItemProcessor
         ?ReportUnitTracker $unitTracker = null,
         /** Finds a file of the run that moved, or null for a processor built without one. */
         private readonly ?MovedFileFollower $movedFileFollower = null,
+        /** Records the files the batch moved to the trash with another file, or null for a processor built without it. */
+        private readonly ?TrashedWithMoves $trashedWithMoves = null,
     ) {
         $this->holdingShare = $holdingShare;
         $this->unitTracker = $unitTracker;
@@ -687,6 +690,10 @@ class BatchItemProcessor
         )];
         PerfTrace::add('reconcile', $perfMark);
         $this->recordPlacedFiles($mutationFacts, $taskRunFiles, $batchContext);
+        // A file the batch moved to the trash with another, such as a video's NFO file, has no
+        // output of its own, so it is recorded now that the files it went with are, rather than
+        // left for Record Trash Moves, which tells of a run that ended before it recorded it.
+        $this->trashedWithMoves?->recordMovedHere();
         $this->followSubtitleChecks($mutationFacts, $taskRunFiles);
 
         if ($this->processorInterface instanceof AcceptStagedOutput) {

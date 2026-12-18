@@ -54,7 +54,7 @@ use App\Web\Security\LoopbackRelay;
 use App\Web\Security\PlainHttpVisitor;
 use App\Web\Security\SessionAuthenticator;
 use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
-use App\Web\Services\TrackEditor\TrackTemplateCopyUpgrade;
+use App\Web\Services\TrackEditor\TrackTemplateCopyFollow;
 use App\Web\Templating\ViewRenderer;
 
 class WebRuntimeBootstrapper
@@ -103,8 +103,8 @@ class WebRuntimeBootstrapper
         private readonly LoopbackRelay                 $loopbackRelay,
         private readonly StarterPresetSeeder           $starterPresets,
         private readonly TemplateCopyFollow            $templateCopyFollow,
-        private readonly TrackTemplateCopyUpgrade      $trackTemplateCopies,
-        private readonly StarterRuleCopyUpgrade        $starterRuleCopies,
+        private readonly TrackTemplateCopyFollow       $trackTemplateCopies,
+        private readonly StarterRuleCopyFollow         $starterRuleCopies,
         private readonly DesktopOpener                 $desktopOpener,
         private readonly MonotonicClock                $clock = new SystemMonotonicClock(),
         /** One "Tabularr started" row for each launch, which the container builds over the data root's runtime folder. */
@@ -150,13 +150,9 @@ class WebRuntimeBootstrapper
         // A copy of a template that nobody changed follows its template when this version ships another form of it.
         $this->templateCopyFollow->follow()->log($this->resultHandler, __METHOD__);
 
-        // A saved copy of a track template that nobody changed follows the template, once per
-        // change of the templates.
-        $this->trackTemplateCopies->upgradeIfPending()->log($this->resultHandler, __METHOD__);
-
-        // A copy of a starter Auto Tagging rule that nobody changed follows the starter, once per
-        // change of the starters.
-        $this->starterRuleCopies->upgradeIfPending()->log($this->resultHandler, __METHOD__);
+        // So does a saved copy of a track template, an Edit Tracks preset, and of a starter Auto Tagging rule.
+        $this->trackTemplateCopies->follow()->log($this->resultHandler, __METHOD__);
+        $this->starterRuleCopies->follow()->log($this->resultHandler, __METHOD__);
 
         // runtime.tasks follows the registry, so a query over jobs can read task labels.
         $this->taskCatalogTable->sync()->log($this->resultHandler, __METHOD__);

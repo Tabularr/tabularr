@@ -52,6 +52,43 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
         self::assertTrue($closing->withErrors);
     }
 
+    /**
+     * While the schedule of the task is off, no run comes after this one, so a connection that answered
+     * with something Tabularr could not use is read again by the next Library Scan, which its line says.
+     */
+    public function testWhileTheScheduleIsOffTheNextLibraryScanReadsAConnectionThatAnsweredWrongly(): void
+    {
+        $closing = $this->closing(self::refusedByPlex(), self::schedules(false));
+
+        self::assertStringStartsWith('Plex could not be read, so the next Library Scan reads it again.', $closing->message);
+    }
+
+    /** While the schedule is on, the next run asks the connection again, which its line says. */
+    public function testWhileTheScheduleIsOnTheNextRunAsksAConnectionThatAnsweredWrongly(): void
+    {
+        $closing = $this->closing(self::refusedByPlex(), self::schedules(true));
+
+        self::assertStringStartsWith('Plex could not be read, so the next run asks it again.', $closing->message);
+    }
+
+    private static function refusedByPlex(): RecentChangesOutcome
+    {
+        $outcome = new RecentChangesOutcome();
+        $outcome->connections = 1;
+        $outcome->notRead->failedAt('Plex', '127.0.0.1:32400', \App\Connections\Registry\ConnectionFailure::CredentialRefused, 'token');
+
+        return $outcome;
+    }
+
+    private static function schedules(bool $on): \App\Scheduling\ScheduleRepository
+    {
+        $schedule = \App\Scheduling\Models\Schedule::fromRow(['id' => 1, 'kind' => 'system', 'system_key' => \App\Scheduling\ScheduleSeeder::RECENT_CHANGES, 'task_key' => 'recent', 'schedule_name' => 'Get Recent Changes from Managers and Servers', 'enabled' => $on ? 1 : 0, 'preset_ids' => []])->getValue();
+        $schedules = self::createStub(\App\Scheduling\ScheduleRepository::class);
+        $schedules->method('getBySystemKey')->willReturn(\App\Core\Models\Result::successWithObject($schedule));
+
+        return $schedules;
+    }
+
     public function testNoScanFamilyTaskRunsBesideIt(): void
     {
         $registry = new TaskRegistry();
@@ -140,11 +177,11 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
         ], $written);
     }
 
-    private function closing(RecentChangesOutcome $outcome): SystemTaskOutcome
+    private function closing(RecentChangesOutcome $outcome, ?\App\Scheduling\ScheduleRepository $schedules = null): SystemTaskOutcome
     {
         $sync = self::createStub(RecentChangesSync::class);
         $sync->method('run')->willReturn($outcome);
-        $task = new RecentChangesSyncSystemTask($sync, new TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock(0.0)), ...self::options());
+        $task = new RecentChangesSyncSystemTask($sync, new TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock(0.0)), ...self::options($schedules ?? self::schedules(true)));
         $context = self::createStub(TaskExecutionContext::class);
         self::assertTrue($task->validate($context)->isSuccess());
 
@@ -172,8 +209,8 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
         self::assertTrue($task->execute($context, self::createStub(TaskProgressReporter::class))->isSuccess());
     }
 
-    /** @return array{\App\Tasks\Execution\TaskRunOptions, \App\Tasks\Execution\Support\TaskOptionApplier, \App\Core\Utils\ResultHandler} */
-    private static function options(): array
+    /** @return array{\App\Tasks\Execution\TaskRunOptions, \App\Tasks\Execution\Support\TaskOptionApplier, \App\Core\Utils\ResultHandler, \App\Scheduling\ScheduleRepository} */
+    private static function options(?\App\Scheduling\ScheduleRepository $schedules = null): array
     {
         $options = new \App\Tasks\Execution\TaskRunOptions();
 
@@ -181,6 +218,7 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
             $options,
             new \App\Tasks\Execution\Support\TaskOptionApplier(new \App\Config\Cli\RunOptions([]), $options, self::createStub(\App\Library\Extensions\ExtensionGroupService::class)),
             new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)),
+            $schedules ?? self::schedules(true),
         ];
     }
 }

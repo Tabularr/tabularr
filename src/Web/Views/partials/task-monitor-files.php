@@ -45,6 +45,7 @@ use App\Web\Templating\AssetVersionStamp;
  * @param bool $dryRun Whether the run changed nothing by design.
  * @param list<array{reason: string, count: int, folder: string}> $failureGroups
  * @param int $undoCount The renames Undo would put back, or 0.
+ * @param bool $undoMoves Whether Undo moves files back to the folders they came from rather than renaming them.
  * @param bool $undoPruned Whether the move list went with the pruned task history.
  * @param string $undoDetail What Undo does beside the names, or ''.
  * @param list<SeriesRenameGroup> $seriesGroups The lines above the files of each series, for a rename to an episode order.
