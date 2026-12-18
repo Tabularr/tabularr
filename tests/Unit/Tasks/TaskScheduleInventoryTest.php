@@ -52,6 +52,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Clear Connection Data'                        => Schedulable::StartedByTabularr,
         'Compress Update Backups'                      => Schedulable::StartedByTabularr,
         'Convert Embedded ASS to SRT'                  => Schedulable::Yes,
+        'Convert Embedded Picture Subtitles to SRT Files' => Schedulable::Yes,
         'Convert Embedded VTT to SRT'                  => Schedulable::Yes,
         'Convert Subtitle Files'                       => Schedulable::Yes,
         'Convert to MKV'                               => Schedulable::Yes,

@@ -1,6 +1,6 @@
 ---
 title: Media Tools
-description: Media Tools shows whether FFmpeg, MediaInfo, MKVToolNix, dovi_tool, and the speech language model run, and installs Tabularr's own copies.
+description: Media Tools shows whether FFmpeg, MediaInfo, MKVToolNix, dovi_tool, the speech language model, and Tesseract run, and installs Tabularr's own copies and Tesseract's language models.
 order: 20
 where:
   - Settings → Media Tools
@@ -18,6 +18,8 @@ covers:
   - setting:tools.dovi_tool_path
   - setting:tools.sherpa_onnx_vad_path
   - setting:tools.sherpa_onnx_language_id_path
+  - setting:tools.tesseract_path
+  - src/Tools/Provisioning/OcrModelCatalog.php
   - src/Web/Views/partials/settings-managed-tools.php
   - src/Core/Process/ToolPathTrust.php
   - task:34c8eda0
@@ -38,10 +40,17 @@ Each tool shows whether the copy Tabularr found works, and whether it is the sys
 | MKVToolNix | Edits MKV tracks, flags, titles, and languages, and extracts tracks without re-encoding. |
 | dovi_tool | Rewrites Dolby Vision profile 7 as profile 8.1 for {task:56e572fc}. Nothing else needs it, so its line says *Not installed* rather than warning while it is missing. |
 | Speech Language Model | Hears which language an undetermined audio track speaks, for {task:cf3a9da4}. It is sherpa-onnx's voice activity detector and spoken language identification, with the Silero VAD and Whisper models, about 200 MB in all. Nothing else uses it, so its line says *Not installed* rather than warning while it is missing. |
+| Tesseract | Reads picture subtitles, such as a Blu-ray's PGS tracks, as text for {task:38fe7369}, and the language of an undetermined PGS or VobSub track for {task:de89cee9}. Nothing else needs it, so its line says *Not installed* rather than warning while it is missing. |
 
 On Windows, *Install Own Copy* runs {task:34c8eda0}, which downloads the exact version Tabularr is built for and uses it instead of the system's copy. A link beside it opens the tool's website. Each tool's line names the copy that actually runs, so a custom path shows *Ready, your own copy* even when Tabularr's own copy is installed too. When a Tabularr update calls for a newer version, {page:Settings.Status} says so and the tool's button here says *Update*. Nothing is downloaded until you press it. On Linux and in Docker the package manager provides the tools. On a Mac, Homebrew provides them for the Mac app and for Homebrew's own Tabularr, and [Install the media tools](../../guides/getting-started/mac-app.md#install-the-media-tools) gives the command.
 
 dovi_tool and the speech language model are the exceptions: no package manager carries them, so their lines offer *Install* on every system, Linux and macOS included. The container image already holds dovi_tool, and the speech language model is installed only when you press its *Install*. *Install Everything Missing* leaves both out, because one task needs each.
+
+### Tesseract and its language models
+
+Tesseract's program comes from your system: the Linux package recommends it, the container image holds it, Homebrew installs it on a Mac, and on Windows its own installer does, which its line names as a `winget` command, because Tesseract publishes no build that Tabularr can unpack. Tabularr finds it on the system's PATH, in `C:\Program Files\Tesseract-OCR` on Windows, or at {setting:tools.tesseract_path}.
+
+Tesseract reads with a language model of each language, and Tabularr downloads the models itself into its data folder, at the version Tabularr was measured with, so every system reads the same way. *Install* on the *Tesseract* line downloads the English model, 14.7 MB, and *Install* on the *Other Subtitle Languages* line downloads the models of Spanish, French, German, Dutch, Swedish, Polish, Russian, Greek, and Korean, 93.6 MB. Each model is checked against the hash Tabularr knows before it is kept. A model of your system's own Tesseract is never read.
 
 ## Custom Executable Paths
 
@@ -55,8 +64,10 @@ Every setting here is advanced. Each one takes the full path of one program, for
 | {setting:tools.mkvmerge_path} | `mkvmerge` |
 | {setting:tools.mkvextract_path} | `mkvextract` |
 | {setting:tools.mkvpropedit_path} | `mkvpropedit` |
+| {setting:tools.dovi_tool_path} | `dovi_tool` |
 | {setting:tools.sherpa_onnx_vad_path} | `sherpa-onnx-vad`. The speech language model's models stay in Tabularr's own copy, so a program named here reads them from there. |
 | {setting:tools.sherpa_onnx_language_id_path} | `sherpa-onnx-offline-language-identification` |
+| {setting:tools.tesseract_path} | `tesseract` |
 
 Tabularr only starts a program named here when it can tell an administrator chose it, because anyone who can reach this page can type a path, and a task can put a file in a library. The file must have the tool's name, such as `ffmpeg`, `ffmpeg-7.1`, or `ffmpeg.exe`, and be in one of these places.
 

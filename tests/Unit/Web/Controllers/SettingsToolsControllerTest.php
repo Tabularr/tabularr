@@ -94,6 +94,8 @@ final class SettingsToolsControllerTest extends TestCase
             new ByteFormatter(),
             new HostPackageManager(HostDistribution::Debian, 'Debian GNU/Linux 13 (trixie)'),
             new TaskRegistry(),
+            new \App\Tools\Provisioning\OcrModels(new \App\Tools\Provisioning\OcrModelCatalog()),
+            new \App\Tools\Provisioning\OcrModelCatalog(),
         );
         $this->controller = ($this->controllerOver)(ToolAvailabilityFactory::configured());
     }

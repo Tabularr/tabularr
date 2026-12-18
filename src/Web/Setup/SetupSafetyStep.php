@@ -180,6 +180,7 @@ final readonly class SetupSafetyStep
             ToolPackage::MkvToolNix => 'Edits and extracts tracks in MKV files.',
             ToolPackage::DoviTool   => 'Converts Dolby Vision profile 7 to profile 8.1.',
             ToolPackage::SpeechLanguageModel => 'Hears which language an undetermined audio track speaks.',
+            ToolPackage::Tesseract  => 'Reads picture subtitles as text.',
         };
     }
 
@@ -190,7 +191,7 @@ final readonly class SetupSafetyStep
             ToolPackage::MediaInfo  => '',
             ToolPackage::Ffmpeg     => 'With Library Access on Read Only, Tabularr still uses it to play files and to check them.',
             ToolPackage::MkvToolNix => 'With Library Access on Read Only, Tabularr still uses it to read the subtitles and the track details of MKV files.',
-            ToolPackage::DoviTool, ToolPackage::SpeechLanguageModel => '',
+            ToolPackage::DoviTool, ToolPackage::SpeechLanguageModel, ToolPackage::Tesseract => '',
         };
     }
 

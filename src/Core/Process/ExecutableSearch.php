@@ -52,6 +52,7 @@ final class ExecutableSearch
         '%ProgramFiles%\\MKVToolNix',
         '%ProgramFiles%\\MediaInfo',
         '%ProgramFiles%\\ffmpeg\\bin',
+        '%ProgramFiles%\\Tesseract-OCR',
         '%ProgramData%\\chocolatey\\bin',
     ];
 

@@ -85,7 +85,7 @@ final class ToolInventory
 
     public function status(ToolPackage $package): ToolInstallStatus
     {
-        $download = $this->catalog->for($package);
+        $download = $this->catalog->find($package);
 
         $missing = [];
         $empty = [];
@@ -115,8 +115,8 @@ final class ToolInventory
         return new ToolInstallStatus(
             package: $package,
             installedVersion: $installedVersion,
-            availableVersion: $download->version,
-            downloadBytes: $download->totalBytes(),
+            availableVersion: $download === null ? '' : $download->version,
+            downloadBytes: $download === null ? 0 : $download->totalBytes(),
             resolvedPath: $resolved,
             missingTools: $missing,
             runsManagedCopy: $resolved !== null && $managed,

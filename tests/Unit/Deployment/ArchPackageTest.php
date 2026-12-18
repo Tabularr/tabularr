@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class ArchPackageTest extends TestCase
 {
-    private const string MEDIA_TOOLS = '/^(ffmpeg|mediainfo|mkvtoolnix-cli|inotify-tools|webkit2gtk-4\.1)$/';
+    private const string MEDIA_TOOLS = '/^(ffmpeg|mediainfo|mkvtoolnix-cli|inotify-tools|tesseract|webkit2gtk-4\.1)$/';
 
     private function read(string $relative): string
     {
@@ -75,7 +75,7 @@ final class ArchPackageTest extends TestCase
     public function testTheMediaToolsAndTheWindowEngineAreOptional(): void
     {
         $optional = $this->arrayNames('optdepends');
-        foreach (['ffmpeg', 'mediainfo', 'mkvtoolnix-cli', 'inotify-tools', 'webkit2gtk-4.1'] as $package) {
+        foreach (['ffmpeg', 'mediainfo', 'mkvtoolnix-cli', 'inotify-tools', 'tesseract', 'webkit2gtk-4.1'] as $package) {
             self::assertContains($package, $optional);
         }
 

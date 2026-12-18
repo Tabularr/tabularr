@@ -17,7 +17,7 @@ final class HostPackageTest extends TestCase
     public function testEachCaseIsThePackageNameEveryCoveredDistributionUses(): void
     {
         self::assertSame(
-            ['ffmpeg', 'mediainfo', 'mkvtoolnix', 'inotify-tools', 'bzip2', 'fswatch'],
+            ['ffmpeg', 'mediainfo', 'mkvtoolnix', 'inotify-tools', 'bzip2', 'fswatch', 'tesseract-ocr'],
             array_map(static fn(HostPackage $package): string => $package->value, HostPackage::cases()),
         );
     }
@@ -26,7 +26,7 @@ final class HostPackageTest extends TestCase
     public function testArchInstallsMkvToolNixUnderItsOwnName(): void
     {
         self::assertSame(
-            ['ffmpeg', 'mediainfo', 'mkvtoolnix-cli', 'inotify-tools', 'bzip2', 'fswatch'],
+            ['ffmpeg', 'mediainfo', 'mkvtoolnix-cli', 'inotify-tools', 'bzip2', 'fswatch', 'tesseract'],
             array_map(static fn(HostPackage $package): string => $package->nameOn(HostDistribution::Arch), HostPackage::cases()),
         );
         foreach (HostDistribution::cases() as $distribution) {
@@ -36,10 +36,14 @@ final class HostPackageTest extends TestCase
         }
     }
 
-    /** The Linux package report asks about every binary but fswatch, which only a Mac uses. */
+    /**
+     * The Linux package report asks about every binary but fswatch, which only a Mac uses, and
+     * Tesseract, which only the task that reads picture subtitles needs, so a server without it is
+     * not short of anything the report would name.
+     */
     public function testTheBinariesAreTheOnesTheReportAsksPathAbout(): void
     {
-        $linuxPackages = array_values(array_filter(HostPackage::cases(), static fn(HostPackage $package): bool => $package !== HostPackage::Fswatch));
+        $linuxPackages = array_values(array_filter(HostPackage::cases(), static fn(HostPackage $package): bool => $package !== HostPackage::Fswatch && $package !== HostPackage::Tesseract));
 
         self::assertSame(
             PackageToolReport::BINARIES,
@@ -51,7 +55,7 @@ final class HostPackageTest extends TestCase
     public function testHomebrewInstallsMediaInfoAsMediaInfoWithAHyphen(): void
     {
         self::assertSame(
-            ['ffmpeg', 'media-info', 'mkvtoolnix', 'inotify-tools', 'bzip2', 'fswatch'],
+            ['ffmpeg', 'media-info', 'mkvtoolnix', 'inotify-tools', 'bzip2', 'fswatch', 'tesseract'],
             array_map(static fn(HostPackage $package): string => $package->nameOn(HostDistribution::Homebrew), HostPackage::cases()),
         );
         self::assertSame('mediainfo', HostPackage::MediaInfo->nameOn(HostDistribution::Debian));
@@ -67,6 +71,28 @@ final class HostPackageTest extends TestCase
             self::assertSame($package->value, HostPackage::forToolPackage($package)?->value);
         }
         self::assertNull(HostPackage::forToolPackage(ToolPackage::DoviTool), 'No package manager carries dovi_tool.');
+    }
+
+    /**
+     * Debian, Ubuntu, and openSUSE package Tesseract as tesseract-ocr, and Fedora, the EL family,
+     * Arch, and Homebrew as tesseract, which each distribution's package index names. The .deb
+     * recommends it, and Settings → Media Tools names the command that installs it.
+     */
+    public function testTesseractIsNamedAsEachDistributionNamesIt(): void
+    {
+        $names = [];
+        foreach (HostDistribution::cases() as $distribution) {
+            $names[$distribution->value] = HostPackage::Tesseract->nameOn($distribution);
+        }
+
+        self::assertSame('tesseract-ocr', $names['debian']);
+        self::assertSame('tesseract-ocr', $names['opensuse-leap']);
+        self::assertSame('tesseract-ocr', $names['opensuse-tumbleweed']);
+        foreach (['fedora', 'el8', 'rhel8', 'el9', 'rhel9', 'arch', 'homebrew'] as $distribution) {
+            self::assertSame('tesseract', $names[$distribution], $distribution);
+        }
+        self::assertSame(HostPackage::Tesseract, HostPackage::forToolPackage(ToolPackage::Tesseract));
+        self::assertNotContains(HostPackage::Tesseract, HostPackage::mediaTools());
     }
 
     public function testOrderedPutsPackagesInCaseOrderOnce(): void
