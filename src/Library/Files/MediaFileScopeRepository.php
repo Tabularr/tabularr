@@ -11,6 +11,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -113,6 +114,52 @@ class MediaFileScopeRepository
         }
 
         return Result::successWithArray($map, 'Prefix identity map loaded (' . count($map) . ' row(s)).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The live rows of the given file IDs, in the joined shape of
+     * {@see findLiveFilesByPathPrefix()} and keyed by file_path. A run that works a page of titles
+     * at a time reads its identity rows here, one page of its own listed files at a time, so the
+     * read is as large as a page whatever the size of the run's scope. An ID whose row is gone, or
+     * whose identity chain rows are missing, misses the map, as it does there, and the caller
+     * looks that file up on its own.
+     *
+     * @param list<int> $ids
+     * @return Result<array<string, array<string, mixed>>> keyed by file_path
+     */
+    public function findLiveFilesByIds(array $ids): Result
+    {
+        $map = [];
+        foreach (array_chunk(array_values(array_unique(array_filter($ids, static fn(int $id): bool => $id > 0))), 500) as $chunk) {
+            $in = SqlFragment::inList('mf.id', $chunk, new SqlPlaceholderAllocator());
+            // It carries `/* bulk-read-allow */` because the IN list bounds it: one row for each of
+            // at most 500 IDs.
+            $fetchResult = $this->sqliteStatementRunner->fetchAll(
+                'SELECT /* bulk-read-allow */ mf.id AS media_file_id, mf.library_id, mf.file_path, mf.media_item_id,
+                        mf.file_size, mf.file_mtime,
+                        COALESCE((SELECT json_group_array(x) FROM (SELECT mei.media_entry_id AS x FROM media_entry_items mei WHERE mei.media_item_id = mi.id ORDER BY mei.position)), \'[]\') AS media_entry_ids,
+                        (SELECT mei.media_entry_id FROM media_entry_items mei WHERE mei.media_item_id = mi.id AND mei.position = 1 LIMIT 1) AS primary_media_entry_id,
+                        mt.title_path
+                 FROM media_files mf
+                 INNER JOIN media_items mi ON mi.id = mf.media_item_id
+                 INNER JOIN media_titles mt ON mt.id = mi.media_title_id
+                 WHERE mf.deleted_at IS NULL AND ' . $in->sql,
+                $in->bindings,
+                'findLiveFilesByIds',
+                LogCategory::forClass(self::class),
+            );
+            if ($fetchResult->isFailure()) {
+                return $fetchResult;
+            }
+            foreach ($fetchResult->getValue() as $row) {
+                $path = RowCast::string($row['file_path'] ?? '');
+                if ($path !== '') {
+                    $map[$path] = $row;
+                }
+            }
+        }
+
+        return Result::successWithArray($map, 'Identity rows of a page loaded (' . count($map) . ' row(s)).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

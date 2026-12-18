@@ -233,7 +233,10 @@ order, rows, counts, and requests to other apps as a run with the whole list, wh
   so a title whose files come apart in the list's order, such as the files outside every library
   in two named folders, completes once, after its last file, which is when the run asks the media
   manager and the media servers about it. Skip Processed Files reads the processed memory of each
-  page, and Stop is read between batches as before.
+  page, and Stop is read between batches as before. A task that writes files reads the identity
+  rows of the page's own listed files through `MediaFileScopeRepository::findLiveFilesByIds()`
+  when the page's first file asks, where a run with the whole list reads the rows of its whole
+  scope, and only up to 100,000 files, so the rows it holds are a page's at any size.
 
 ## Launch
 

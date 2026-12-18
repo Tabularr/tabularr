@@ -559,7 +559,7 @@ class BatchProcessor
             }
         }
         $this->progressListener->useListedIds($ids);
-        $itemProcessor->followRunOrder($paths);
+        $itemProcessor->followPage($paths, $ids);
 
         $units = [];
         if ($unitOf !== []) {
