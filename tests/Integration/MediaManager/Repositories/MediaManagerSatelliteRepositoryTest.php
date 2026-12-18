@@ -20,6 +20,7 @@ use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 /** Pins satellite writes and failure outcomes against the migrated SQLite schema. */
 final class MediaManagerSatelliteRepositoryTest extends TestCase
 {
+    use \Tests\Support\AssertsResults;
     use CreatesMigratedJobDatabase;
     use SharedCountsOnTheDatabase;
 
@@ -297,7 +298,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
             putenv('TASK_JOB_ID');
         }
 
-        self::assertSame([1, 1], [$title->getValue(), $albums->getValue()]);
+        self::assertSame([1, 1], [self::assertSucceeded($title), self::assertSucceeded($albums)]);
         $rows = $this->db->query('SELECT media_title_id, value, actor, job_id FROM media_title_events WHERE action = 1 ORDER BY id');
         self::assertNotFalse($rows);
         $events = [];

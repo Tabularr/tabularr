@@ -655,7 +655,7 @@ final class TitleMergeTest extends TestCase
 
         self::assertSame(
             [[2, $new, TitleChangeCause::FOUND, 42], [3, $old, TitleChangeCause::FOUND, 42], [4, $new, TitleChangeCause::TABULARR, 43], [5, $old, TitleChangeCause::TABULARR, 43]],
-            array_map(static fn(array $row): array => array_map('intval', array_values($row)), $this->rows('SELECT action, media_title_id, actor, job_id FROM media_title_events WHERE action IN (2, 3, 4, 5) ORDER BY id')),
+            array_map(static fn(array $row): array => array_map(RowCast::int(...), $row), $this->rows('SELECT action, media_title_id, actor, job_id FROM media_title_events WHERE action IN (2, 3, 4, 5) ORDER BY id')),
         );
     }
 
