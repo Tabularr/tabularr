@@ -281,10 +281,11 @@ class MediaDetailRepository
      * to on every request, and the label of its crumb in the path bar. An empty array means no
      * title has the id, or it has no folder.
      *
-     * The crumb names the title, and names its folder instead when another title has the same
-     * name, because two copies of one series, such as a dub kept beside the original, read the
-     * same in the path bar otherwise. {@see sharesName()} answers that through an index, because
-     * the table asks on every fetch.
+     * The crumb names the title, and names its folder instead when another title of the same kind
+     * and year has the same name, because two copies of one series, such as a dub kept beside the
+     * original, read the same in the path bar otherwise, while a movie and an album of one name, or
+     * two movies of one name from two years, read apart. {@see sharesName()} answers that through
+     * an index, because the table asks on every fetch.
      *
      * @return Result<array{id: int, name: string, path: string, crumb: string}|array{}>
      */
@@ -295,7 +296,7 @@ class MediaDetailRepository
         }
 
         $fetchResult = $this->sqliteStatementRunner->fetchOne(
-            "SELECT mt.id, COALESCE(NULLIF(mt.title, ''), mt.artist, '') AS name, mt.title_path
+            "SELECT mt.id, COALESCE(NULLIF(mt.title, ''), mt.artist, '') AS name, mt.title_path, mt.kind, mt.release_year
                FROM media_titles mt
               WHERE mt.id = :id",
             [':id' => [$titleId, SQLITE3_INTEGER]],
@@ -313,7 +314,12 @@ class MediaDetailRepository
         }
 
         $name = RowCast::string($row['name'] ?? null);
-        $shares = $name === '' ? Result::successWithBool(false) : $this->sharesName($titleId, $name);
+        $shares = $name === '' ? Result::successWithBool(false) : $this->sharesName(
+            $titleId,
+            $name,
+            RowCast::nullableString($row['kind'] ?? null),
+            RowCast::nullableInt($row['release_year'] ?? null),
+        );
         if ($shares->isFailure()) {
             return $shares;
         }
@@ -327,27 +333,33 @@ class MediaDetailRepository
     }
 
     /**
-     * Whether a title other than `$titleId` has the name `$name`, its title or, with no title, its
-     * artist, compared without letter case or accents, as the top search compares the names of its
-     * rows. A title of that name is found through the index of the titles' search names, which are
-     * the keys {@see TitleNormalizer} makes of the names, and one named by its artist through the
-     * index of the artists, so the check never reads every title.
+     * Whether a title other than `$titleId` of kind `$kind` and year `$year` has the name `$name`,
+     * its title or, with no title, its artist, compared without letter case or accents, as the top
+     * search compares the names of its rows. Two titles with no kind or no year count as alike in
+     * that, because nothing tells them apart. A title of that name is found through the index of
+     * the titles' search names, which are the keys {@see TitleNormalizer} makes of the names and
+     * also hold the kind and the year, and one named by its artist through the index of the artists,
+     * so the check never reads every title.
      *
      * @return Result<bool>
      */
-    private function sharesName(int $titleId, string $name): Result
+    private function sharesName(int $titleId, string $name, ?string $kind, ?int $year): Result
     {
         $found = $this->sqliteStatementRunner->fetchOne(
             "SELECT EXISTS (
                         SELECT 1 FROM media_titles
-                         WHERE title_normalized = :normalized AND COALESCE(title, '') <> '' AND id <> :id
+                         WHERE title_normalized = :normalized AND kind IS :kind AND release_year IS :year
+                           AND COALESCE(title, '') <> '' AND id <> :id
                     ) OR EXISTS (
                         SELECT 1 FROM media_titles
-                         WHERE artist = :name COLLATE NOCASE AND COALESCE(title, '') = '' AND id <> :id
+                         WHERE artist = :name COLLATE NOCASE AND kind IS :kind AND release_year IS :year
+                           AND COALESCE(title, '') = '' AND id <> :id
                     ) AS shares_name",
             [
                 ':normalized' => [TitleNormalizer::normalize($name), SQLITE3_TEXT],
                 ':name'       => [$name, SQLITE3_TEXT],
+                ':kind'       => [$kind, $kind === null ? SQLITE3_NULL : SQLITE3_TEXT],
+                ':year'       => [$year, $year === null ? SQLITE3_NULL : SQLITE3_INTEGER],
                 ':id'         => [$titleId, SQLITE3_INTEGER],
             ],
             'sharesName',

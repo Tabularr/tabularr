@@ -839,13 +839,36 @@ final class MediaDetailRepositoryTest extends TestCase
         $this->seedTitle(1, '', '/music/Queen/Live', ['kind' => 'album', 'artist' => 'Queen', 'title_normalized' => '']);
         $this->seedTitle(2, '', '/music/Queen/Studio', ['kind' => 'album', 'artist' => 'Queen', 'title_normalized' => '']);
         $this->seedTitle(3, 'Crush', '/movies/Crush (2022)', ['kind' => 'movie', 'title_normalized' => 'crush']);
-        $this->seedTitle(4, 'CRUSH', '/music/Artist/CRUSH', ['kind' => 'album', 'title_normalized' => 'crush']);
+        $this->seedTitle(4, 'CRUSH', '/movies/CRUSH', ['kind' => 'movie', 'title_normalized' => 'crush']);
 
-        $this->seedTitle(5, 'Up!', '/music/Artist/Up! (2002)', ['kind' => 'album', 'title_normalized' => 'up!']);
+        $this->seedTitle(5, 'Up!', '/movies/Up! (2009)', ['kind' => 'movie', 'title_normalized' => 'up!']);
         $this->seedTitle(6, 'Up', '/movies/Up (2009)', ['kind' => 'movie', 'title_normalized' => 'up']);
 
         self::assertSame('Live', $this->successArray($this->repository->fetchTitlePlace(1))['crumb'] ?? null);
         self::assertSame('Crush (2022)', $this->successArray($this->repository->fetchTitlePlace(3))['crumb'] ?? null);
         self::assertSame('Up', $this->successArray($this->repository->fetchTitlePlace(6))['crumb'] ?? null);
+    }
+
+    /**
+     * Two titles read alike in the path bar only when they are of one kind and one year, as two
+     * copies of one title are, so a title whose name another kind or another year has keeps its
+     * name: the movie Zodiac (2007) is not named by its folder because an album named Zodiac exists.
+     */
+    public function testATitlePlaceNamesItsFolderOnlyForATitleOfTheSameKindAndYear(): void
+    {
+        $this->seedTitle(1, 'Zodiac', '/movies/Zodiac (2007) {tmdb-1949}', ['kind' => 'movie', 'release_year' => 2007, 'title_normalized' => 'zodiac']);
+        $this->seedTitle(2, 'Zodiac', '/music/Artist/Zodiac (2007)', ['kind' => 'album', 'release_year' => 2007, 'title_normalized' => 'zodiac']);
+        $this->seedTitle(3, 'Zodiac', '/movies/Zodiac (1999)', ['kind' => 'movie', 'release_year' => 1999, 'title_normalized' => 'zodiac']);
+        $this->seedTitle(4, '', '/music/Queen/Live', ['kind' => 'album', 'artist' => 'Queen', 'release_year' => 1986, 'title_normalized' => '']);
+        $this->seedTitle(5, '', '/music/Queen/Studio', ['kind' => 'album', 'artist' => 'Queen', 'release_year' => 1975, 'title_normalized' => '']);
+        $this->seedTitle(6, 'Heat', '/movies/Heat (Original)', ['kind' => 'movie', 'title_normalized' => 'heat']);
+        $this->seedTitle(7, 'HEAT', '/movies/HEAT (Dub)', ['kind' => 'movie', 'title_normalized' => 'heat']);
+        $this->seedTitle(8, 'Heat', '/movies/Heat (1995)', ['kind' => 'movie', 'release_year' => 1995, 'title_normalized' => 'heat']);
+
+        self::assertSame('Zodiac', $this->successArray($this->repository->fetchTitlePlace(1))['crumb'] ?? null, 'An album of the name and year is another kind.');
+        self::assertSame('Zodiac', $this->successArray($this->repository->fetchTitlePlace(3))['crumb'] ?? null, 'A movie of the name from another year is another movie.');
+        self::assertSame('Queen', $this->successArray($this->repository->fetchTitlePlace(4))['crumb'] ?? null, 'Two albums of one artist from two years read apart.');
+        self::assertSame('Heat (Original)', $this->successArray($this->repository->fetchTitlePlace(6))['crumb'] ?? null, 'Two titles with no year read alike.');
+        self::assertSame('Heat', $this->successArray($this->repository->fetchTitlePlace(8))['crumb'] ?? null, 'A title with a year and one with none read apart.');
     }
 }
