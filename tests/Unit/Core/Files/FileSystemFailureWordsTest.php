@@ -162,6 +162,18 @@ final class FileSystemFailureWordsTest extends TestCase
             'The trash folder cannot be written: D:\\Trash: Windows does not let Tabularr open this folder or a folder above it. Nothing can be moved to the trash until that is fixed.',
             'The trash folder cannot be written: D:\\Trash: Windows does not let Tabularr open this folder or a folder above it. Nothing can be moved to the trash until that is fixed.',
         ];
+        yield 'an app folder the startup check found read-only' => [
+            'Tabularr cannot write to its folder /srv/trash2: Failed to open stream: Read-only file system.',
+            'Tabularr cannot write to its folder /srv/trash2, because the folder is read-only.',
+        ];
+        yield 'an app folder on Windows the service is denied, with Setup\'s fix after it' => [
+            'Tabularr cannot write to its folder C:\\ProgramData\\Tabularr\\logs: Failed to open stream: Permission denied. Run Setup again to give the service its folders.',
+            'Tabularr cannot write to its folder C:\\ProgramData\\Tabularr\\logs, because it is not allowed to. Run Setup again to give the service its folders.',
+        ];
+        yield 'an app folder on a full drive' => [
+            'Tabularr cannot write to its folder /var/lib/tabularr/temp: No space left on device.',
+            'Tabularr cannot write to its folder /var/lib/tabularr/temp, because its drive is full.',
+        ];
         yield 'a folder whose path holds a colon and a space' => [
             'The trash folder cannot be written: /srv/a: b: Permission denied. Nothing can be moved to the trash until that is fixed.',
             'Tabularr is not allowed to write in the trash folder /srv/a: b. Nothing can be moved to the trash until that is fixed.',

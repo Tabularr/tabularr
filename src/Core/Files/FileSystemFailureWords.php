@@ -18,7 +18,8 @@ namespace App\Core\Files;
  * name of the call, after a plain sentence that says what could not be done.
  *
  * A folder check that found a folder Tabularr cannot write passes on the system's reason the same
- * way, so its sentence reads the same way, as "The trash folder /srv/trash2 is read-only.". Only
+ * way, so its sentence reads the same way, as "The trash folder /srv/trash2 is read-only." or
+ * "Tabularr cannot write to its folder /srv/trash2, because the folder is read-only.". Only
  * a failure in one of the engine's forms or the folder checks' form is read. Any other text is
  * left as it is, because it was written for a person already.
  */
@@ -150,8 +151,11 @@ final class FileSystemFailureWords
     private static function folderCheck(string $text): ?string
     {
         $abs = self::ABSOLUTE;
-        $form = '/^The (?<what>[a-z]+) folder (?:in (?<root>' . $abs . '.+?) cannot be written|cannot be written: (?<d>' . $abs . '.+?)): '
-            . '(?<stream>Failed to open stream: )?(?<why>[^.:]+)\.(?<rest>(?: .*)?)$/su';
+        $reason = ': (?<stream>Failed to open stream: )?(?<why>[^.:]+)\.(?<rest>(?: .*)?)$/su';
+        if (preg_match('/^Tabularr cannot write to its folder (?<d>' . $abs . '.+?)' . $reason, $text, $match) === 1) {
+            return self::appFolderCheck($text, $match);
+        }
+        $form = '/^The (?<what>[a-z]+) folder (?:in (?<root>' . $abs . '.+?) cannot be written|cannot be written: (?<d>' . $abs . '.+?))' . $reason;
         if (preg_match($form, $text, $match) !== 1) {
             return null;
         }
@@ -171,6 +175,34 @@ final class FileSystemFailureWords
         }
 
         return $sentence . $match['rest'];
+    }
+
+    /**
+     * The startup check's line for an app folder Tabularr cannot write, "Tabularr cannot write to
+     * its folder /srv/trash2: Failed to open stream: Read-only file system.", with the reason said
+     * in plain words after "because", or without PHP's "Failed to open stream: " for a reason of
+     * no known kind.
+     *
+     * @param array<array-key, string> $match
+     */
+    private static function appFolderCheck(string $text, array $match): ?string
+    {
+        $because = match (FileSystemErrorKind::of($match['why'])) {
+            FileSystemErrorKind::ReadOnly       => 'the folder is read-only',
+            FileSystemErrorKind::NotAllowed     => 'it is not allowed to',
+            FileSystemErrorKind::Missing        => 'the folder is no longer there',
+            FileSystemErrorKind::Full           => 'its drive is full',
+            FileSystemErrorKind::QuotaFull      => 'the disk quota of its drive is used up',
+            FileSystemErrorKind::InUse          => 'another program is using the folder',
+            FileSystemErrorKind::ReadWriteError => 'its drive reported an error while it read or wrote',
+            FileSystemErrorKind::ShareGone      => 'the share that holds the folder stopped answering',
+            default                             => null,
+        };
+        if ($because === null) {
+            return $match['stream'] === '' ? null : str_replace(': ' . $match['stream'], ': ', $text);
+        }
+
+        return 'Tabularr cannot write to its folder ' . $match['d'] . ', because ' . $because . '.' . $match['rest'];
     }
 
     /**
