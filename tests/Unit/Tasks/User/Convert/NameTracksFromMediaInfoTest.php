@@ -150,6 +150,33 @@ final class NameTracksFromMediaInfoTest extends TestCase
     }
 
     /**
+     * A subtitle whose old title marks it forced, as "(forced)" or a signs track does, keeps Forced
+     * in the new title as the other roles keep their words, although the run sets no forced flag.
+     * Six such tracks on lab guest 1462 lost the word. A full track that names its signs is not forced.
+     */
+    public function testATitleThatMarksATrackForcedKeepsTheWord(): void
+    {
+        $record = new MediaInfoRecord(
+            general: new MediaInfoGeneral(mediainfoVersion: '26.05'),
+            textTracks: [
+                new MediaInfoText(streamOrder: 1, streamKindOrder: 0, uniqueId: '301', format: 'UTF-8', title: 'English (forced)', language: 'en'),
+                new MediaInfoText(streamOrder: 2, streamKindOrder: 1, uniqueId: '302', format: 'UTF-8', title: 'Signs', language: 'en'),
+                new MediaInfoText(streamOrder: 3, streamKindOrder: 2, uniqueId: '303', format: 'UTF-8', title: 'Full Subtitles with Signs', language: 'en'),
+                new MediaInfoText(streamOrder: 4, streamKindOrder: 3, uniqueId: '304', format: 'UTF-8', title: 'Forced SDH', language: 'en'),
+            ],
+        );
+
+        $this->runOn('Movie.mkv', $record);
+
+        self::assertSame([
+            ['track' => '301', 'title' => 'English Forced'],
+            ['track' => '302', 'title' => 'English Forced'],
+            ['track' => '303', 'title' => 'English'],
+            ['track' => '304', 'title' => 'English Forced SDH'],
+        ], $this->mkvTitles);
+    }
+
+    /**
      * MediaInfo before 26.05 reads no flag of a Matroska track, so the flags come from the file, and
      * a flagged SDH subtitle and commentary keep their words under an older MediaInfo.
      */

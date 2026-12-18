@@ -61,7 +61,9 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
  * from a Matroska file, so the flags of an MKV come from mkvmerge when MediaInfo left any unread. A
  * commentary, an audio description, or an SDH subtitle that only its old title names keeps its word
  * too, as Edit Tracks keeps it, because the new title would otherwise lose the one thing that says
- * what the track is. The run writes titles alone and sets no flag.
+ * what the track is. A track whose old title marks it forced, such as "(forced)" or a signs track,
+ * keeps Forced the same way, which Edit Tracks does not give from a title because it would set the
+ * flag. The run writes titles alone and sets no flag.
  *
  * A Matroska file is edited where it stands by mkvpropedit, and its track properties are stored
  * first so File History can put them back. Every other container is copied by FFmpeg with its
@@ -290,6 +292,9 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
             }
             foreach ($this->roles->flagsOfTitle($track->streamKind, $track->title) as $flag) {
                 $stream->flags[$flag] = TrackFlagEdit::On;
+            }
+            if ($track->streamKind !== StreamKind::Video && $this->roles->titleNamesForced($track->streamKind, $track->title)) {
+                $stream->flags['forced'] = TrackFlagEdit::On;
             }
             $title = TrackTitleTemplate::render($template, $this->titleTransformer->tokenValues($stream, $languageNames));
             if ($title === '' || $title === $track->title) {
