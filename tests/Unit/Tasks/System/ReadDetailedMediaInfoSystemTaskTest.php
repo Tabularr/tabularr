@@ -22,6 +22,7 @@ use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\System\ReadDetailedMediaInfoSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -50,6 +51,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
     public function testTheBackgroundReadTakesEveryFileInTheOrderListed(): void
     {
         $result = $this->task([31, 12, 27], scanActiveAfter: null)->execute($this->context([]), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([31, 12, 27], $this->read);
@@ -63,6 +65,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
     public function testTheBackgroundReadEndsWhenALibraryScanBecomesActive(): void
     {
         $result = $this->task([31, 12, 27], scanActiveAfter: 1)->execute($this->context([]), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([31], $this->read);
@@ -75,6 +78,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
     public function testARunOnChosenFilesReadsThemWhileAScanRunsAndTriesAFailedFileAgain(): void
     {
         $result = $this->task([31, 12], scanActiveAfter: 0)->execute($this->context(['/media/Films/A (2020)']), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([31, 12], $this->read);
@@ -84,6 +88,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
     public function testAFailedReadIsCountedAndTheRunGoesOn(): void
     {
         $result = $this->task([31, 12, 27], scanActiveAfter: null, failing: [12])->execute($this->context([]), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([31, 12, 27], $this->read);
@@ -101,6 +106,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
     public function testAFileNoLongerOnDiskIsLeftAsItIsRatherThanFailed(): void
     {
         $result = $this->task([31, 12, 27], scanActiveAfter: null, gone: [12])->execute($this->context([]), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([31, 12, 27], $this->read);
@@ -108,7 +114,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         self::assertInstanceOf(TaskRunSummary::class, $summary);
         self::assertSame([3, 2, 0], [$summary->total, $summary->changed, $summary->failed]);
         self::assertSame('completed', $summary->terminalStatus());
-        self::assertSame('One was left as it was. 2 of 3 files read.', $result->getMessage());
+        self::assertSame('The other was left as it was. 2 of 3 files read.', $result->getMessage());
     }
 
     /**
@@ -121,6 +127,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
     {
         $result = $this->task([31, 12, 27, 40], scanActiveAfter: null, silentAt: 12, paths: [40 => '/media/Shows/40.mkv'])
             ->execute($this->context([]), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([31, 12, 40], $this->read, 'File 27 is under the share that stopped answering, and file 40 is not.');
@@ -128,8 +135,8 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         self::assertInstanceOf(TaskRunSummary::class, $summary);
         self::assertSame([4, 2, 0, 'completed'], [$summary->total, $summary->changed, $summary->failed, $summary->terminalStatus()]);
         self::assertSame(
-            '2 were left as they were. '
-            . '/media/Films stopped answering for 2 minutes, so the 2 files under it were left for the next run. 2 of 4 files read.',
+            'The others were left as they were. '
+            . '/media/Films stopped answering for 2 minutes, so what is under it waits for the next run. 2 of 4 files read.',
             $result->getMessage(),
         );
         self::assertSame([['/media/Films', SettingsRegistry::SCAN_SILENT_FOLDER_LIMIT_SECONDS]], $this->recorded, 'The share it gave up is recorded as silent for every process.');
@@ -139,6 +146,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
     public function testARunWhoseSharesAnswerRecordsNothing(): void
     {
         $result = $this->task([31, 12], scanActiveAfter: null)->execute($this->context([]), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([], $this->recorded);
@@ -157,6 +165,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         });
 
         $result = $this->task($ids, scanActiveAfter: null)->execute($this->context([]), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame($ids, $this->read);
@@ -168,6 +177,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
     public function testMediaInfoThatCannotStartFailsTheRun(): void
     {
         $result = $this->task([31, 12], scanActiveAfter: null, poolFails: true)->execute($this->context([]), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('MediaInfo could not be started', $result->getMessage());
@@ -176,9 +186,14 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
     public function testNothingWaitingReadsNothing(): void
     {
         $result = $this->task([], scanActiveAfter: null)->execute($this->context([]), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame('No file waits for its Detailed MediaInfo.', $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(\App\Tasks\Execution\Models\TaskOutcome::class, $outcome);
+        // The Tasks page row shows the run's own line, not the engine's line for a search that found nothing.
+        self::assertSame('No file waits for its Detailed MediaInfo.', $outcome->terminalMessage());
         self::assertSame([], $this->read);
     }
 
@@ -188,6 +203,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         $reporter->method('isCancelRequested')->willReturnCallback(fn(): bool => count($this->read) >= 2);
 
         $result = $this->task([31, 12, 27], scanActiveAfter: null)->execute($this->context([]), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isNoOp());
         self::assertSame([31, 12], $this->read);

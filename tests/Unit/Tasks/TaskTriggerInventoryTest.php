@@ -50,6 +50,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Clear Connection Data'                         => null,
         'Compress Update Backups'                       => Triggerable::WorksOnAFixedTarget,
         'Convert Embedded ASS to SRT'                   => Triggerable::Yes,
+        'Convert Embedded Picture Subtitles to SRT Files' => Triggerable::Yes,
         'Convert Embedded VTT to SRT'                   => Triggerable::Yes,
         'Convert Subtitle Files'                        => Triggerable::Yes,
         'Convert to MKV'                                => Triggerable::Yes,
@@ -230,7 +231,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(104, $offered);
+        self::assertCount(105, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void

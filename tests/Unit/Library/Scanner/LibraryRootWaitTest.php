@@ -49,8 +49,8 @@ final class LibraryRootWaitTest extends TestCase
 
         self::assertSame(
             [
-                [ScanPhase::reconcile(), 1, 'Waiting for ' . self::SILENT . ' to answer, silent for 3 seconds.'],
-                [ScanPhase::reconcile(), 1, 'Waiting for ' . self::SILENT . ' to answer, silent for 6 seconds.'],
+                [ScanPhase::reconcile(), 1, 'Waiting for ' . self::SILENT . ' to answer, silent for 3 seconds.', null],
+                [ScanPhase::reconcile(), 1, 'Waiting for ' . self::SILENT . ' to answer, silent for 6 seconds.', null],
             ],
             $listener->events,
         );
@@ -85,7 +85,7 @@ final class LibraryRootWaitTest extends TestCase
         self::assertSame([self::MARKED], $wait['marked']);
         self::assertSame([['paths' => [self::SERIES], 'patience' => SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS]], $probe->asked);
         self::assertSame(
-            [[ScanPhase::reconcile(), 1, self::MARKED . ' did not answer when Tabularr last asked, so the scan goes on without it and scans it once it answers.']],
+            [[ScanPhase::reconcile(), 1, self::MARKED . ' did not answer when Tabularr last asked, so the scan goes on without it and scans it once it answers.', null]],
             $listener->events,
         );
         self::assertSame([$guard->rootOf(self::MARKED) => [self::MARKED]], $refused->all());

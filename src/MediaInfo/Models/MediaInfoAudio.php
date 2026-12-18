@@ -68,6 +68,14 @@ final readonly class MediaInfoAudio
         public ?bool   $hasReplayGain = null,
         /** @var array<string, mixed> */
         public array   $misc = [],
+        /**
+         * MediaInfo's own value of each field of this track a derivation changed, by column, which
+         * {@see \App\MediaInfo\MediaInfoDerivation} works the track out from again. It is empty when no
+         * derivation changed a value, and on a row stored before Tabularr kept them.
+         *
+         * @var array<string, mixed>
+         */
+        public array   $given = [],
     ) {}
 
     /**
@@ -84,6 +92,10 @@ final readonly class MediaInfoAudio
         $misc = RowCast::jsonToMap($row['misc_json'] ?? null, $problem);
         if ($problem !== null) {
             $problems[] = StoredJsonProblem::row('mediainfo_audio_tracks', 'misc_json', RowCast::int($row['id'] ?? null), $problem, 'no miscellaneous fields');
+        }
+        $given = RowCast::jsonToMap($row['given_json'] ?? null, $problem);
+        if ($problem !== null) {
+            $problems[] = StoredJsonProblem::row('mediainfo_audio_tracks', 'given_json', RowCast::int($row['id'] ?? null), $problem, "no values of MediaInfo's own");
         }
 
         $model = new self(
@@ -135,6 +147,7 @@ final readonly class MediaInfoAudio
             extra                   : $extra,
             hasReplayGain           : RowCast::nullableBool($row['has_replay_gain'] ?? null),
             misc                    : $misc,
+            given                         : $given,
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
@@ -210,6 +223,18 @@ final readonly class MediaInfoAudio
             hasReplayGain           : $hasReplayGain,
             misc                    : $misc,
         );
+    }
+
+    /**
+     * A copy holding the values `$values` names by property, which only
+     * {@see \App\MediaInfo\MediaInfoDerivation} gives: the values it works out and MediaInfo's own
+     * values of the fields it changed.
+     *
+     * @param array<string, mixed> $values
+     */
+    public function withDerived(array $values): self
+    {
+        return clone($this, $values);
     }
 
     /**

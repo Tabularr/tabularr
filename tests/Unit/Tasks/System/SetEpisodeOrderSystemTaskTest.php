@@ -41,6 +41,7 @@ use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Realtime\RecordingMercurePublisher;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /** Set Episode Order in Plex: its permissions, its options, and what it says. */
@@ -478,6 +479,9 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->publisher(), $this->reach(), $this->soon ?? $this->soonReads(), $this->queue());
         $context = new TaskExecutionContext(9, TaskKeys::of(SetEpisodeOrderSystemTask::class), $options + ['connection_ids' => [2]], [], null);
 
-        return $task->execute($context, self::createStub(TaskProgressReporter::class));
+        $checked = $task->execute($context, self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($checked);
+
+        return $checked;
     }
 }

@@ -26,6 +26,7 @@ use App\Core\Utils\SettingsPath;
 use App\MediaManager\MediaManagerWebhookReaders;
 use App\MediaManager\OwedReadReopener;
 use App\Tasks\Execution\Models\TaskPreset;
+use App\Tasks\Execution\SavedTaskOptions;
 use App\Tasks\Execution\TaskLaunchOptions;
 use App\Tasks\Execution\TaskLifecycleService;
 use App\Tasks\Execution\TaskPresetRepository;
@@ -448,8 +449,9 @@ final class TriggerHookController
             // upgrade, and rename for a library scan, fires after the app has finished moving
             // the file into the library, because that is what the event means.
             'writer_handover' => true,
-            // The trigger's presets are its only options.
-            'options' => [],
+            // The trigger's presets are its only options, but for a default kept from a version
+            // before it changed.
+            'options' => $this->triggerOptions($trigger),
         ]);
 
         return $this->launchResponse($request, $trigger, $event, count($paths), $result, 202);
@@ -518,7 +520,7 @@ final class TriggerHookController
                     'target_paths' => [$file],
                     'trigger_source' => Trigger::SOURCE_BAZARR,
                     'writer_handover' => true,
-                    'options' => [],
+                    'options' => $this->triggerOptions($trigger),
                 ]);
 
                 return $this->launchResponse($request, $trigger, $event, 1, $result, 200);
@@ -536,7 +538,7 @@ final class TriggerHookController
             // applies only to exact named paths, so this folder cannot vouch for the files
             // the task finds beneath it. The settle wait is what lets the run reach the file.
             'writer_handover' => false,
-            'options' => [],
+            'options' => $this->triggerOptions($trigger),
         ], SettingsRegistry::WEBHOOK_DIRECTORY_SETTLE_SECONDS);
 
         return $this->launchResponse($request, $trigger, $event, count($paths), $result, 200, [
@@ -604,7 +606,7 @@ final class TriggerHookController
             'trigger_source' => Trigger::SOURCE_SCRIPT,
             'origin' => Trigger::SOURCE_SCRIPT,
             'writer_handover' => $paths !== [],
-            'options' => [],
+            'options' => $this->triggerOptions($trigger),
         ]);
 
         return $this->launchResponse($request, $trigger, null, count($paths), $result, 202);
@@ -854,5 +856,19 @@ final class TriggerHookController
         }
 
         return TaskLaunchOptions::resolve($definition, $selectedPresets)->refusal;
+    }
+
+    /**
+     * The options a trigger's run takes besides its presets. A trigger holds none of its own, so
+     * only a trigger with no preset takes any: a default that changed after the version it was
+     * saved in and that saved runs keep. See {@see SavedTaskOptions::forRun()}.
+     *
+     * @return array<string, mixed>
+     */
+    private function triggerOptions(Trigger $trigger): array
+    {
+        return $trigger->presetIds !== [] || $trigger->optionsVersion === null
+            ? []
+            : SavedTaskOptions::forRun($this->taskRegistry->get($trigger->taskKey), [], $trigger->optionsVersion);
     }
 }

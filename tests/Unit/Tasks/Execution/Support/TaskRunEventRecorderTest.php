@@ -7,10 +7,12 @@ namespace Tests\Unit\Tasks\Execution\Support;
 use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Models\LogLevel;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\Execution\Support\TaskEndNotifier;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -121,6 +123,26 @@ final class TaskRunEventRecorderTest extends TestCase
         ];
         yield 'closing line with no period' => ['schedule', 'completed', 'Scanned 3 files', new SystemTaskOutcome('Scanned 3 files'), LogLevel::Error, EventType::TaskFinished, 'Scanned 3 files. A schedule started this run.'];
         yield 'scan libraries button names no trigger' => ['scan-all', 'completed', 'Done.', new SystemTaskOutcome('Done.', notable: false), LogLevel::Error, EventType::TaskFinished, 'Done.'];
+        // A system run whose line is empty names its task before its count, as a library scan's
+        // event does, so the Events page and a notification say which task the count is about.
+        $measured = SystemTaskCount::all(7, 'data folder', 'data folders', 'measured');
+        yield 'count alone' => ['manual', 'completed', '7 data folders measured.', new SystemTaskOutcome('', count: $measured), LogLevel::Error, EventType::TaskFinished, "'Inspect files' finished: 7 data folders measured."];
+        yield 'no changes needed alone' => ['manual', 'completed', 'No changes needed.', new SystemTaskOutcome('', count: new SystemTaskCount(0, 0, 'title', 'titles', 'changed')), LogLevel::Error, EventType::TaskFinished, "'Inspect files' finished: no changes needed."];
+        yield 'count alone from a schedule' => ['schedule', 'completed', '7 data folders measured.', new SystemTaskOutcome('', count: $measured), LogLevel::Error, EventType::TaskFinished, "'Inspect files' finished: 7 data folders measured. A schedule started this run."];
+        yield 'count after a line' => ['manual', 'completed', 'Plex did not answer. 7 data folders measured.', new SystemTaskOutcome('Plex did not answer.', count: $measured), LogLevel::Error, EventType::TaskFinished, 'Plex did not answer. 7 data folders measured.'];
+        yield 'count alone with errors' => ['manual', 'completed_with_errors', '8 posters failed.', new SystemTaskOutcome('', withErrors: true, count: SystemTaskCount::all(0, 'poster', 'posters', 'saved', 8)), LogLevel::Error, EventType::TaskFailed, "'Inspect files' finished with errors. 8 posters failed."];
         yield 'unknown trigger' => ['other', 'completed', 'Done.', new SystemTaskOutcome('Done.'), LogLevel::Error, EventType::TaskFinished, 'Done.'];
+    }
+
+    public function testANotificationOfACountAloneNamesTheTask(): void
+    {
+        $notifier = $this->createMock(TaskEndNotifier::class);
+        $notifier->expects($this->once())->method('describe')->with(7, "'Inspect files' finished: 7 data folders measured. A schedule started this run.", true);
+        $definition = self::createStub(TaskDefinition::class);
+        $definition->method('getLabel')->willReturn('Inspect files');
+        $definition->method('isSystemTask')->willReturn(true);
+        $outcome = new SystemTaskOutcome('', count: SystemTaskCount::all(7, 'data folder', 'data folders', 'measured'));
+
+        new TaskRunEventRecorder(self::createStub(EventRecorder::class), $notifier)->finished(7, 'schedule', $definition, 'completed', $outcome->terminalMessage(), $outcome);
     }
 }

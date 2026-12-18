@@ -7,6 +7,7 @@ namespace Tests\Unit\Tools\Provisioning;
 use App\Config\AppDataRoot;
 use App\Core\Models\LogLevel;
 use App\Tools\Provisioning\ToolDownload;
+use App\Tools\Provisioning\ToolDownloadCatalog;
 use App\Tools\Provisioning\ToolInstallerFactory;
 use App\Tools\Provisioning\ToolPackage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -96,7 +97,12 @@ final class ToolInstallerFactoryTest extends TestCase
         $process->run();
 
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        // Tesseract comes from the system's own packages, so the list names every other package.
         foreach (ToolPackage::cases() as $package) {
+            if ((new ToolDownloadCatalog())->find($package) === null) {
+                self::assertStringNotContainsString($package->value, $process->getOutput());
+                continue;
+            }
             self::assertStringContainsString($package->value, $process->getOutput());
         }
         self::assertFileDoesNotExist($this->dataRoot . '/config.json');

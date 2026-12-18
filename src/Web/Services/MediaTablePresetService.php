@@ -52,6 +52,7 @@ class MediaTablePresetService
         private readonly ReferenceDirectory       $references,
         private readonly FilterValueChoicesReader $valueChoices,
         private readonly PresetSources            $sources,
+        private readonly TemplateCopyFollow       $templateCopies,
         private readonly ResultHandler            $resultHandler,
         private readonly LoggerInterface          $logger,
         private readonly LibraryRegistry          $libraryRegistry,
@@ -107,6 +108,7 @@ class MediaTablePresetService
         if ($saveResult->isFailure()) {
             return Result::runtimeFailure(ReaderMessage::of($saveResult))->withCause($saveResult);
         }
+        $this->noteTemplateCopy('column', $request, $presetId, $saveResult);
 
         /** @var array<mixed> $saved */
         $saved = $saveResult->getValue();
@@ -171,8 +173,11 @@ class MediaTablePresetService
 
         $additionalFiles = AdditionalFiles::fromRequestValue($request->getStringInput('additional_files'));
 
-        return $this->uiPresetRepository->saveFilterPreset($name, $rules, $presetId, $additionalFiles, $this->valueChoices->read(), $this->sources->ofSave('filter', $request, $presetId), self::postedDescription($request))
+        $saved = $this->uiPresetRepository->saveFilterPreset($name, $rules, $presetId, $additionalFiles, $this->valueChoices->read(), $this->sources->ofSave('filter', $request, $presetId), self::postedDescription($request))
             ->log($this->resultHandler, __METHOD__);
+        $this->noteTemplateCopy('filter', $request, $presetId, $saved);
+
+        return $saved;
     }
 
     /** @return Result<array<mixed>> */
@@ -231,8 +236,11 @@ class MediaTablePresetService
             $presetId = null;
         }
 
-        return $this->stylePresetRepository->saveStylePreset($name, $configData, $presetId, $this->valueChoices->read(), $this->sources->ofSave('style', $request, $presetId), self::postedDescription($request))
+        $saved = $this->stylePresetRepository->saveStylePreset($name, $configData, $presetId, $this->valueChoices->read(), $this->sources->ofSave('style', $request, $presetId), self::postedDescription($request))
             ->log($this->resultHandler, __METHOD__);
+        $this->noteTemplateCopy('style', $request, $presetId, $saved);
+
+        return $saved;
     }
 
     /** @return Result<array<mixed>> */
@@ -304,6 +312,24 @@ class MediaTablePresetService
         }
 
         return $this->uiPresetRepository->deleteRenamePreset($presetId)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Gives a preset saved just now from a template the record that lets it follow the template while
+     * nobody changes it. The save stands whether or not the record can be written.
+     *
+     * @param Result<mixed> $saved
+     */
+    private function noteTemplateCopy(string $kind, Request $request, ?string $presetId, Result $saved): void
+    {
+        $template = trim($request->getStringInput(PresetSources::TEMPLATE));
+        if ($presetId !== null || $template === '' || $saved->isFailure()) {
+            return;
+        }
+        $savedId = Cast::toString(Cast::toStringKeyedArray($saved->getValue())['saved_preset_id'] ?? '');
+        if ($savedId !== '') {
+            $this->templateCopies->noteCopy($kind, $template, $savedId)->log($this->resultHandler, __METHOD__);
+        }
     }
 
     /**

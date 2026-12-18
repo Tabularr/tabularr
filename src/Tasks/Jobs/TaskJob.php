@@ -61,6 +61,27 @@ final readonly class TaskJob
     public const string DECIDED_TITLES_OPTION = 'decided_titles';
 
     /**
+     * The option that marks a queued scan whose folders wait in `scan_owed_folders` rather than in
+     * its own target paths, until its worker takes them. It is engine plumbing, as `scan_gates` is.
+     * See {@see ScanFoldersOwedRepository}.
+     */
+    public const string OWED_FOLDERS_OPTION = 'owed_folders';
+
+    /**
+     * The option that counts the launches of each trigger source that added folders to a waiting
+     * scan after the one that queued it, by source, which the task list names as the scan's
+     * sources. It is engine plumbing, as `scan_gates` is.
+     */
+    public const string SCAN_REQUESTS_OPTION = 'scan_requests';
+
+    /**
+     * The option a running library scan writes when it reads the folders waiting scans owe: the
+     * number of the last write to `scan_owed_folders` it read, so the task list shows as taken in
+     * only the waiting scans whose every folder it read. It is engine plumbing, as `scan_gates` is.
+     */
+    public const string OWED_READ_OPTION = 'owed_read_seq';
+
+    /**
      * Where the run was started from, which decides how it runs. It is the trigger source for
      * every launch the app makes, and the route's own source for a launch whose caller picks
      * its label, so `triggerSource` stays a label for filtering. A row without one takes its label.
@@ -148,6 +169,11 @@ final readonly class TaskJob
         public ReportUnit $reportUnit = ReportUnit::File,
         /** How many of a season or title run's units ended in each tab, empty for a file run. */
         public OutcomeTally $unitCounts = new OutcomeTally(),
+        /**
+         * The version of the options {@see $options} was saved in, as `options_version` holds it,
+         * or null for a query that does not read it. See {@see \App\Tasks\Execution\TaskOptionHistory}.
+         */
+        public ?int $optionsVersion = null,
     ) {
         $this->origin = $origin !== '' ? $origin : $triggerSource;
     }
@@ -160,6 +186,16 @@ final readonly class TaskJob
     public function withPresetUids(array $presetUids): self
     {
         return clone($this, ['presetUids' => $presetUids]);
+    }
+
+    /**
+     * The job with its options read as this version names them.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function withOptions(array $options): self
+    {
+        return clone($this, ['options' => $options]);
     }
 
     /**
@@ -239,6 +275,7 @@ final readonly class TaskJob
             workerStartMark  : RowCast::string($row['worker_start_mark'] ?? null),
             reportUnit       : ReportUnit::fromStored($row['report_unit'] ?? null),
             unitCounts       : OutcomeTally::fromStored($row['unit_counts_json'] ?? null),
+            optionsVersion   : array_key_exists('options_version', $row) ? RowCast::int($row['options_version']) : null,
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
@@ -472,7 +509,9 @@ final readonly class TaskJob
     /**
      * The run's task options without `run_all`, `scan_gates`, the watcher's
      * {@see WATCHED_FILES_OPTION}, a schedule's {@see LEFT_OUT_LIBRARIES_OPTION}, and the ids of
-     * {@see FEED_ITEM_IDS_OPTION}, and the {@see DECIDED_TITLES_OPTION}, which the launch writes beside them. A retry reads the first two from {@see $options}, and an answer
+     * {@see FEED_ITEM_IDS_OPTION}, the {@see DECIDED_TITLES_OPTION}, which the launch writes beside them,
+     * and the waiting scan's {@see OWED_FOLDERS_OPTION}, {@see SCAN_REQUESTS_OPTION}, and
+     * {@see OWED_READ_OPTION}. A retry reads the first two from {@see $options}, and an answer
      * reports each as its own field. A retry is a person's scan, which leaves no library out.
      *
      * @return array<string, mixed>
@@ -481,8 +520,45 @@ final readonly class TaskJob
     {
         $options = $this->options;
         unset($options['run_all'], $options['scan_gates'], $options[self::REPLACES_STAGED_OPTION], $options[self::WATCHED_FILES_OPTION], $options[self::LEFT_OUT_LIBRARIES_OPTION], $options[self::FEED_ITEM_IDS_OPTION], $options[self::DECIDED_TITLES_OPTION]);
+        unset($options[self::OWED_FOLDERS_OPTION], $options[self::SCAN_REQUESTS_OPTION], $options[self::OWED_READ_OPTION]);
 
         return $options;
+    }
+
+    /** Whether this queued scan's folders wait in `scan_owed_folders`, see {@see OWED_FOLDERS_OPTION}. */
+    public function holdsOwedFolders(): bool
+    {
+        return Cast::toBool($this->options[self::OWED_FOLDERS_OPTION] ?? false);
+    }
+
+    /**
+     * The launches of each trigger source that added folders to this scan after the one that
+     * queued it, see {@see SCAN_REQUESTS_OPTION}.
+     *
+     * @return array<string, int>
+     */
+    public function scanRequests(): array
+    {
+        $requests = $this->options[self::SCAN_REQUESTS_OPTION] ?? [];
+        $counts = [];
+        foreach (is_array($requests) ? $requests : [] as $source => $launches) {
+            if (is_string($source) && $source !== '' && is_int($launches) && $launches > 0) {
+                $counts[$source] = $launches;
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
+     * The number of the last write to `scan_owed_folders` this running scan read, or null while it
+     * has not read them, see {@see OWED_READ_OPTION}.
+     */
+    public function owedReadSeq(): ?int
+    {
+        $seq = $this->options[self::OWED_READ_OPTION] ?? null;
+
+        return is_int($seq) ? $seq : null;
     }
 
     /**

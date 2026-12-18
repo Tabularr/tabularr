@@ -178,6 +178,9 @@ final readonly class HostPackageManager
         if (!$this->distribution->isEnterpriseLinux()) {
             return [];
         }
+        if (!array_any($packages, $this->needsEpel(...))) {
+            return ['dnf install ' . $names];
+        }
 
         $el8 = $this->distribution->isEnterpriseLinux8();
         $commands = ['dnf install ' . match (true) {
@@ -233,7 +236,7 @@ final readonly class HostPackageManager
         if ($this->distribution === HostDistribution::Fedora) {
             return $ffmpeg ? ['RPM Fusion'] : [];
         }
-        if (!$this->distribution->isEnterpriseLinux() || $packages === []) {
+        if (!$this->distribution->isEnterpriseLinux() || !array_any($packages, $this->needsEpel(...))) {
             return [];
         }
 
@@ -508,7 +511,7 @@ final readonly class HostPackageManager
         if ($this->distribution->usesZypper()) {
             return $package === HostPackage::Ffmpeg ? 'Packman' : '';
         }
-        if (!$this->distribution->isEnterpriseLinux()) {
+        if (!$this->distribution->isEnterpriseLinux() || !$this->needsEpel($package)) {
             return '';
         }
 
@@ -518,6 +521,12 @@ final readonly class HostPackageManager
             $this->needsCrb($package)            => 'EPEL, which needs CRB',
             default                              => 'EPEL',
         };
+    }
+
+    /** Whether a package on EL8 or EL9 comes from EPEL or a repository that needs it, as every one but bzip2 does. */
+    private function needsEpel(HostPackage $package): bool
+    {
+        return $package !== HostPackage::Bzip2;
     }
 
     /**

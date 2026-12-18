@@ -35,6 +35,7 @@ use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Tasks\NoWaitingScans;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\ToolAvailabilityFactory;
 
@@ -530,6 +531,7 @@ final class TaskLaunchPathScopeTest extends TestCase
             $writePolicy ?? FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer($logger),
             $workFolders ?? self::createStub(WorkFolderService::class),
+            new NoWaitingScans(),
         );
     }
 }

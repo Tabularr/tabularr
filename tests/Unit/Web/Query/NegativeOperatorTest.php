@@ -22,6 +22,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaTable\Fields\FieldComparisonCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\MediaTable\Presets\UiPreset;
@@ -721,7 +722,7 @@ final class NegativeOperatorTest extends TestCase
             }
         }
         foreach (['mediainfo_general_tracks', 'mediainfo_music_tags', 'media_file_releases'] as $table) {
-            self::fill($table, $word, ['media_file_id' => $id]);
+            self::fill($table, $word, ['media_file_id' => $id] + ($table === 'mediainfo_general_tracks' ? ['derivation_version' => MediaInfoDerivation::VERSION] : []));
         }
         // The download a subtitle manager recorded for the file, which New Subtitles listed.
         self::fill('media_new_subtitles', $word, ['media_item_id' => $id, 'media_file_id' => $id, 'track_number' => null, 'subtitle_hash' => 'hash' . $id, 'source_kind' => 'bazarr']);

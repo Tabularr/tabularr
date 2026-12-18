@@ -311,6 +311,7 @@ to Failed with the reason.
 | `Core\Utils\ResultHandler` | The base constructor takes it, and Result::log() needs it. |
 | `Core\Utils\SettingsPath` | The one way Tabularr writes the name of a Settings page, so no line ends at "Settings →". |
 | `Core\ValueCatalog` | An option's suggest names a vocabulary with it. |
+| `Library\FileUse\FileUseCause` | Why a run leaves a file out for later, which ProcessOutcome::deferred() takes. |
 | `MediaInfo\Models\MediaInfoAudio` | A record's audio tracks. |
 | `MediaInfo\Models\MediaInfoRecord` | What MediaInfoService answers. |
 | `MediaInfo\Models\MediaInfoVideo` | A record's video tracks. |

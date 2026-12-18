@@ -29,6 +29,7 @@ use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Tasks\NoWaitingScans;
 use Tests\Support\ToolAvailabilityFactory;
 
 /** Pins the immutable option payload and delayed-launch boundary. */
@@ -140,6 +141,7 @@ final class TaskHandlerOptionsCoverageTest extends TestCase
             FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer($logger),
             self::createStub(WorkFolderService::class),
+            new NoWaitingScans(),
         );
     }
 

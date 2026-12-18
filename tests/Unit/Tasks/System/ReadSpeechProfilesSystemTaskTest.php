@@ -57,6 +57,7 @@ use Closure;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Subtitles\CueListLoaderFactory;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -140,6 +141,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertTrue($this->checks->ask($subject)->isSuccess());
 
         $result = $task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
@@ -168,6 +170,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         }
 
         $result = $task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
@@ -333,6 +336,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
     public function testARunThatFoundNothingToDoIsNotNotable(): void
     {
         $quiet = $this->task(self::createStub(RunOptions::class), null)->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($quiet);
 
         self::assertTrue($quiet->isSuccess(), $quiet->getMessage());
         $outcome = $quiet->getValue();
@@ -343,6 +347,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
         $this->askAt(1, '2026-12-09 10:00:00');
         $read = $this->task(self::createStub(RunOptions::class), null)->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($read);
         self::assertTrue($read->isSuccess(), $read->getMessage());
         $readOutcome = $read->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $readOutcome);
@@ -389,6 +394,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         };
 
         $result = $task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
@@ -405,6 +411,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $options->method('isDryRun')->willReturn(true);
 
         $result = $this->task($options, null)->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isNoOp());
         self::assertSame([], $this->read);
@@ -418,6 +425,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
     private function runTask(?Closure $whileReading = null): string
     {
         $result = $this->task(self::createStub(RunOptions::class), $whileReading)->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);

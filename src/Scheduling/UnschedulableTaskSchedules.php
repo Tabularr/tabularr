@@ -8,7 +8,9 @@ use App\Config\Registry\ProviderAvailability;
 use App\Core\Utils\ResultHandler;
 use App\Scheduling\Models\Schedule;
 use App\Tasks\Execution\Models\TaskPreset;
+use App\Tasks\Execution\SavedTaskOptions;
 use App\Tasks\Execution\TaskConnectionPreflight;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskScheduleRefusal;
@@ -124,7 +126,8 @@ final class UnschedulableTaskSchedules
             }
             $presets = $read->getValue();
         }
-        $refusal = TaskScheduleRefusal::ofOptions($definition, $presets, $schedule->options);
+        $own = SavedTaskOptions::forRun($definition, $schedule->options, $schedule->optionsVersion ?? TaskOptionHistory::VERSION, $presets === []);
+        $refusal = TaskScheduleRefusal::ofOptions($definition, $presets, $own);
 
         return $refusal ?? '';
     }

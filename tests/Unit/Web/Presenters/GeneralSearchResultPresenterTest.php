@@ -255,6 +255,43 @@ final class GeneralSearchResultPresenterTest extends TestCase
         );
     }
 
+    /**
+     * A copy that Sonarr does not list carries only the ID in its folder name, while the copy Sonarr
+     * lists carries every ID, and a copy named by its folder may differ in letter case, so the rows
+     * of one name still read the same where a person chooses between them, and each names its place.
+     * Punctuation is part of the name, so "Up" and "Up!" are two names.
+     */
+    public function testRowsOfOneNameNameTheirPlaceWhateverTheirIdsOrLetterCase(): void
+    {
+        $copy = fn(string $title, string $path, string $library, ?string $tvdbId, ?string $tmdbId = null): GeneralSearchResult => $this->hit(
+            entityType: 'series',
+            title: $title,
+            releaseYear: 2008,
+            titlePath: $path,
+            libraryName: $library,
+            tvdbId: $tvdbId,
+            tmdbId: $tmdbId,
+        );
+
+        self::assertSame(
+            [
+                0 => ['label' => 'Folder', 'value' => '/tv/shows/Sanctuary (2008) {tvdb-80159}', 'path' => true],
+                1 => ['label' => 'Folder', 'value' => '/tv/FOREIGN/Sanctuary (2008) {tvdb-80159}', 'path' => true],
+                2 => ['label' => 'Folder', 'value' => '/tv/FOREIGN/SANCTUARY (2008)', 'path' => true],
+            ],
+            GeneralSearchResultPresenter::places([
+                $copy('Sanctuary', '/tv/shows/Sanctuary (2008) {tvdb-80159}', 'TV Shows', '80159', '1310'),
+                $copy('Sanctuary', '/tv/FOREIGN/Sanctuary (2008) {tvdb-80159}', 'Foreign', '80159'),
+                $copy('SANCTUARY', '/tv/FOREIGN/SANCTUARY (2008)', 'Foreign', null),
+                $copy('Sanctuary (Dub)', '/tv/FOREIGN/Sanctuary (2008) (Dub) {tvdb-80159}', 'Foreign', '80159'),
+            ]),
+        );
+        self::assertSame([], GeneralSearchResultPresenter::places([
+            $copy('Up', '/tv/a/Up (2008)', 'A', null),
+            $copy('Up!', '/tv/b/Up! (2008)', 'B', null),
+        ]));
+    }
+
     public function testFilesThatReadTheSameNameWhereEachLies(): void
     {
         $file = fn(string $path, string $titlePath, string $library): GeneralSearchResult => $this->hit(
@@ -297,6 +334,7 @@ final class GeneralSearchResultPresenterTest extends TestCase
         string $libraryName = '',
         ?string $tvdbId = null,
         string $libraryFilePath = '',
+        ?string $tmdbId = null,
     ): GeneralSearchResult {
         return new GeneralSearchResult(
             entityType: $entityType,
@@ -308,7 +346,7 @@ final class GeneralSearchResultPresenterTest extends TestCase
             titlePath: $titlePath,
             releaseYear: $releaseYear,
             tvdbId: $tvdbId,
-            tmdbId: null,
+            tmdbId: $tmdbId,
             imdbId: null,
             volumeNumber: $volumeNumber,
             entryNumber: $entryNumber,

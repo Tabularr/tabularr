@@ -53,7 +53,7 @@ final class ScanProgressReporterConcurrentGroupTest extends TestCase
         $listener = new class ($test) implements ScanProgressListener {
             public function __construct(private readonly ScanProgressReporterConcurrentGroupTest $test) {}
 
-            public function onScanProgress(ScanPhase $phase, int $percent, string $message): void
+            public function onScanProgress(ScanPhase $phase, int $percent, string $message, ?\App\Core\Progress\ProgressCount $checked = null): void
             {
                 $this->test->record($phase, $percent, $message);
             }

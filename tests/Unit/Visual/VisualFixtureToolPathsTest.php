@@ -66,7 +66,7 @@ final class VisualFixtureToolPathsTest extends TestCase
             }
         }
         $keys = array_values(array_unique($keys));
-        self::assertCount(9, $keys, 'FFmpeg, FFprobe, MediaInfo, mkvmerge, mkvextract, mkvpropedit, dovi_tool, and the two programs of the speech language model.');
+        self::assertCount(10, $keys, 'FFmpeg, FFprobe, MediaInfo, mkvmerge, mkvextract, mkvpropedit, dovi_tool, Tesseract, and the two programs of the speech language model.');
 
         return $keys;
     }

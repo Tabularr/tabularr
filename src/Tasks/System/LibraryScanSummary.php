@@ -25,7 +25,8 @@ final class LibraryScanSummary
      * `total` counts the files seen on disk, as LIBRARY_SCAN_CONTRACT "A full scan takes in the
      * folders that changed while it ran" requires, so a missing row is not one of them. `evaluated` excludes files
      * with no owning library. `changed` is the items the scan changed in the database: new,
-     * renamed, moved, relinked and changed files plus the rows marked missing. The
+     * renamed, moved, relinked and changed files plus the rows marked missing, and `matched`
+     * is the new files among them, which the bar counts apart as added. The
      * scanner surfaces no per-file failure disposition, so `failed` stays 0. `skipped` is the
      * files the pipeline refused for having no owning library, so a run that walked 942 files
      * and indexed none of them does not read as an ordinary success.
@@ -67,7 +68,7 @@ final class LibraryScanSummary
         // the closing sentence says only what is not a count, and only when there is something. A
         // scan that saw no file of a scope it could not read in full counts nothing, because "No
         // changes needed" would claim a look it did not take.
-        $count = $scopeIncomplete && $total === 0 && $changed === 0 ? null : new SystemTaskCount($changed, $total, 'file', 'files', 'changed');
+        $count = $scopeIncomplete && $total === 0 && $changed === 0 ? null : new SystemTaskCount($changed, $total, 'file', 'files', 'changed', added: $stats->getNewFiles());
 
         return new TaskRunSummary(
             total          : $total,
@@ -75,6 +76,7 @@ final class LibraryScanSummary
             failed         : 0,
             skipped        : $stats->getUnownedFiles(),
             changed        : $changed,
+            matched        : $count === null ? 0 : $count->added,
             closingSentence: SystemTaskOutcome::closingMessage($count, ScanOutcomeSentence::forStats($stats) ?? ''),
             scopeIncomplete: $scopeIncomplete,
             words          : $count?->wording() ?? new TaskResultWording(),

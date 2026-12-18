@@ -73,8 +73,4 @@ It reads what the media manager already knows. A file the media manager has not 
 
 ## Examples
 
-On a library of four files with no connection, so the run only walks the folders.
-
-```text title="Closing line"
-Completed: 4 checked of 4.
-```
+On a library of four files with no connection, so the run only walks the folders, the {page:Tasks} shows "4 files checked" and "No changes needed" under the run's bar and nothing under the task's name.

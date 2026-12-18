@@ -15,13 +15,15 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
+use App\Library\Owed\OwedWorkLedger;
 
 /**
- * `runtime.scan_owed_title_reads`, the titles that changed outside a library scan in a way the
- * media managers and the media servers have not read, which the next Library Scan over them
- * enters in its changed-title ledger.
+ * The titles that changed outside a library scan in a way the media managers and the media
+ * servers have not read, which the next Library Scan over them enters in its changed-title
+ * ledger. They are the rows of the reason {@see OwedWorkLedger::TITLE_READ} in the owed work
+ * ledger, whose subject is the title folder and whose detail is the file category.
  *
- * Read Missing MediaInfo writes it. A music file a scan indexed without MediaInfo stays on the
+ * Read Missing MediaInfo writes them. A music file a scan indexed without MediaInfo stays on the
  * album its folder names, because only its tags name its album, and the task that reads it later
  * places it on its album. The scan's own MediaInfo step enters such a title in its ledger, so
  * every source reads it in that scan, and the task has no ledger to write into. Each row keeps
@@ -29,24 +31,23 @@ use App\Core\Utils\RowCast;
  * that read such files read the title.
  *
  * A scan takes the rows inside its folders when it begins and ends them once it finishes, so a
- * scan that stops partway leaves them for the next. A row written again while a scan runs is
- * newer than the scan's start and is kept.
- *
- * Rows live in `runtime.db`, because losing them costs a Scan & Update and they have no business
- * in a backup.
+ * scan that stops partway leaves them for the next. A row written again while a scan runs takes
+ * a later number of the ledger's sequence than the scan read, and is kept.
  */
 class ScanOwedTitleReadRepository
 {
     private readonly SqliteStatementRunner $runner;
+    private readonly OwedWorkLedger $ledger;
 
-    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory, OwedWorkLedger $ledger)
     {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+        $this->ledger = $ledger;
     }
 
     /**
      * Owes a read of each live title among `$titleIds`, for files of `$fileCategory`. A title
-     * already owed takes the new time, so a scan that began before this write keeps the row.
+     * already owed takes the new write's number, so a scan that read it before this write keeps it.
      *
      * @param list<int> $titleIds
      * @return Result<int> the rows written
@@ -54,69 +55,87 @@ class ScanOwedTitleReadRepository
     public function owe(array $titleIds, string $fileCategory, string $now): Result
     {
         $ids = array_values(array_unique(array_filter($titleIds, static fn(int $id): bool => $id > 0)));
-        $written = 0;
-        foreach (array_chunk($ids, 400) as $chunk) {
-            $in = SqlFragment::inList('mt.id', $chunk, new SqlPlaceholderAllocator());
-            $result = $this->runner->execute(
-                'INSERT INTO "runtime"."scan_owed_title_reads" (title_path, file_category, owed_at)
-                 SELECT mt.title_path, :category, :now FROM media_titles mt
-                  WHERE ' . $in->sql . ' AND mt.title_path <> \'\'
-                 ON CONFLICT(title_path) DO UPDATE SET owed_at = excluded.owed_at,
-                    file_category = CASE WHEN file_category = excluded.file_category THEN file_category ELSE NULL END',
-                [...$in->bindings, ':category' => [$fileCategory, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT]],
-                'owe scan title reads',
-                LogCategory::forClass(self::class),
-            );
-            if ($result->isFailure()) {
-                return $result;
-            }
-            $written += $result->getValue();
+        if ($ids === []) {
+            return Result::successWithInt(0, 'No title read to owe.', LogLevel::Debug);
         }
 
-        return Result::successWithInt($written, 'Owed the next library scan a read of ' . $written . ' title(s).', LogLevel::Debug);
+        return $this->ledger->write(function (int $seq) use ($ids, $fileCategory, $now): Result {
+            $written = 0;
+            foreach (array_chunk($ids, 400) as $chunk) {
+                $in = SqlFragment::inList('mt.id', $chunk, new SqlPlaceholderAllocator());
+                $result = $this->runner->execute(
+                    'INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
+                     SELECT :reason, \'\', 0, mt.title_path, :category, :now, :seq FROM media_titles mt
+                      WHERE ' . $in->sql . ' AND mt.title_path <> \'\'
+                     ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET written_at = excluded.written_at, written_seq = excluded.written_seq,
+                        detail = CASE WHEN detail = excluded.detail THEN detail ELSE NULL END',
+                    [...$in->bindings, ':reason' => [OwedWorkLedger::TITLE_READ, SQLITE3_TEXT], ':category' => [$fileCategory, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':seq' => [$seq, SQLITE3_INTEGER]],
+                    'owe scan title reads',
+                    LogCategory::forClass(self::class),
+                );
+                if ($result->isFailure()) {
+                    return $result;
+                }
+                $written += $result->getValue();
+            }
+
+            return Result::successWithInt($written, 'Owed the next library scan a read of ' . $written . ' title(s).', LogLevel::Debug);
+        }, 'owe scan title reads');
+    }
+
+    /**
+     * The number of the ledger's last write, which a scan reads before {@see all()} and passes to
+     * {@see settle()}, so a row written after the read is kept.
+     *
+     * @return Result<int>
+     */
+    public function lastWrite(): Result
+    {
+        return $this->ledger->lastWrite();
     }
 
     /**
      * Every owed title with the category of the files that changed it, null when files of more
-     * than one category did. The table holds what one run of Read Missing MediaInfo placed, so a
-     * scan reads it whole and keeps the titles inside its folders.
+     * than one category did. The rows hold what one run of Read Missing MediaInfo placed, so a
+     * scan reads them whole and keeps the titles inside its folders.
      *
      * @return Result<array<string, ?string>> title path => file category
      */
     public function all(): Result
     {
         $fetch = $this->runner->fetchAll(
-            'SELECT title_path, file_category FROM "runtime"."scan_owed_title_reads"',
-            [],
+            'SELECT subject_path, detail FROM scan_owed_work_items WHERE reason = :reason',
+            [':reason' => [OwedWorkLedger::TITLE_READ, SQLITE3_TEXT]],
             'scan owed title reads',
             LogCategory::forClass(self::class),
         );
         if ($fetch->isFailure()) {
             return $fetch;
         }
+
         $out = [];
         foreach ($fetch->getValue() as $row) {
-            $out[RowCast::string($row['title_path'] ?? null)] = RowCast::nullableString($row['file_category'] ?? null);
+            $out[RowCast::string($row['subject_path'] ?? null)] = RowCast::nullableString($row['detail'] ?? null);
         }
 
         return Result::successWithArray($out);
     }
 
     /**
-     * Ends the rows of `$titlePaths` written no later than `$takenAt`, which a scan that read
-     * them passes once it finished.
+     * Ends the rows of `$titlePaths` that no write touched after the ledger's write `$takenSeq`,
+     * which a scan that read them passes once it finished.
      *
      * @param list<string> $titlePaths
      * @return Result<int> the rows ended
      */
-    public function settle(array $titlePaths, string $takenAt): Result
+    public function settle(array $titlePaths, int $takenSeq): Result
     {
         $ended = 0;
         foreach (array_chunk(array_values(array_unique($titlePaths)), 400) as $chunk) {
-            $in = SqlFragment::inList('title_path', $chunk, new SqlPlaceholderAllocator());
+            $in = SqlFragment::inList('subject_path', $chunk, new SqlPlaceholderAllocator());
             $result = $this->runner->execute(
-                'DELETE FROM "runtime"."scan_owed_title_reads" WHERE ' . $in->sql . ' AND owed_at <= :taken_at',
-                [...$in->bindings, ':taken_at' => [$takenAt, SQLITE3_TEXT]],
+                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND ' . $in->sql . ' AND written_seq <= :taken_seq',
+                [...$in->bindings, ':reason' => [OwedWorkLedger::TITLE_READ, SQLITE3_TEXT], ':taken_seq' => [$takenSeq, SQLITE3_INTEGER]],
                 'settle scan title reads',
                 LogCategory::forClass(self::class),
             );

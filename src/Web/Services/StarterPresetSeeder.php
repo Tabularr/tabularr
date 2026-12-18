@@ -22,8 +22,8 @@ use App\Web\Services\TrackEditor\TrackPresetTemplates;
  * Only the fresh-database build sets the marker, so an existing install never gets them. The
  * first boot to clear the marker saves the presets. Deleting one leaves it deleted, and Templates
  * adds it again. Each column, filter, and style preset keeps its template's description and a
- * record of what it was saved with, so {@see StarterPresetFollow} brings it up to a newer form of
- * its template until a person changes it. The style preset is turned on, as the styles the table
+ * record of what it was saved with, as every copy of a template does, so {@see TemplateCopyFollow}
+ * brings it up to a newer form of its template until a person changes it. The style preset is turned on, as the styles the table
  * was last used with. The track templates become Edit Tracks presets, and none of them removes a
  * track.
  */
@@ -47,7 +47,7 @@ final readonly class StarterPresetSeeder
         private PresetTemplateRepository $templates,
         private UiPresetRepository $presets,
         private TrackPresetTemplates $trackTemplates,
-        private StarterPresetFollow $follow,
+        private TemplateCopyFollow $follow,
         private ResultHandler $resultHandler,
     ) {}
 

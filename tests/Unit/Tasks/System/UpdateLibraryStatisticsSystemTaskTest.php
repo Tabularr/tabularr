@@ -20,6 +20,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Tests\Support\AssertsResults;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -39,6 +40,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
     public function testMissingCountsDefaultToZeroAndTheRefreshIsNotNotable(): void
     {
         $result = $this->task([])->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
@@ -153,6 +155,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         $publisher->expects(self::never())->method('publishEvent');
         $task = new UpdateLibraryStatisticsSystemTask($service, self::createStub(LoggerInterface::class), $publisher, $names, $deadline);
         $result = $task->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isFailure());
         self::assertSame('Stopped after 5 seconds, the time limit per run.', $result->getMessage());
     }
@@ -161,6 +164,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
     {
         $result = $this->task(['title_count' => 2482, 'file_count' => 138820])
             ->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
@@ -177,6 +181,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         $outcome = $this->task(['title_count' => 1, 'file_count' => 1])
             ->execute($this->context(), $this->reporter())
             ->getValue();
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('Updated the statistics of all libraries, with 1 file. 1 title counted.', $outcome->terminalMessage());
@@ -186,6 +191,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
     public function testTheTaskEmitsNoTerminalEventOfItsOwn(): void
     {
         $result = $this->task(['title_count' => 1, 'file_count' => 2])->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         foreach ($this->captured as [$status, $message]) {
@@ -200,6 +206,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
             $this->context(3),
             $this->reporter(),
         );
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
@@ -211,6 +218,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
     public function testASingleLibraryRunNamesTheLibraryByItsName(): void
     {
         $result = $this->task(['title_count' => 5, 'file_count' => 6], [3 => 'Anime'])->execute($this->context(3), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
@@ -287,6 +295,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
         );
         $result = $task->execute($this->context(), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([
@@ -354,6 +363,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
             $events[] = [$status, $percent, $message];
         });
         $result = $task->execute($this->context(), $reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('database is locked', $result->getMessage());

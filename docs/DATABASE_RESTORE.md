@@ -65,6 +65,7 @@ the swap alone would index the old library contents against the current library 
 | Client mount map and portable preferences | config.json | Yes |
 | Directories, `tools.*`, `server.*`, `mercure_*`, `security_*` | config.json | Never |
 | `script_tasks_enabled`, `development_mode`, `skip_update_backup`, `updates.feed_url`, `tools.trusted_folders`, `plex_provider.enabled` | config.json | Never, not even into a missing config.json |
+| The folders waiting scans owe and the work a scan owes, `scan_owed_folders` and `scan_owed_work_items` | `tabularr.db` | Yes, with the rows they name, and the waiting scans that owe the folders end with the restore, as the next section says |
 | Task logs, events, and other runtime state | `runtime.db` | No |
 
 ### Machine wiring never travels

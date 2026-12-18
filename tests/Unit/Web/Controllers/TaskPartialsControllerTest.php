@@ -168,21 +168,11 @@ final class TaskPartialsControllerTest extends TestCase
             new \App\Web\Services\ExportedViewFiles($this->taskJobRepository, $this->taskRegistry, $this->resultHandler),
             $this->taskResults,
             $this->targetNotices,
-            $this->scanJoins(),
         );
     }
 
-    /** The queue the controller reads scan joins from, which holds none. */
-    private function scanJoins(): \App\Tasks\Jobs\TaskQueueRepository
-    {
-        $queue = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
-        $queue->method('scanJoins')->willReturn(Result::successWithArray([]));
-
-        return $queue;
-    }
-
     /**
-     * The reader the controller asks which queued watch scans a running scan takes in. It has
+     * The reader the controller asks which waiting scans a running scan takes in. It has
      * its own registry and stage reads, so a test that names no watch scan finds none.
      */
     private function runningScanIntake(): \App\Tasks\Jobs\RunningScanIntakeReader
@@ -190,10 +180,10 @@ final class TaskPartialsControllerTest extends TestCase
         $stages = self::createStub(TaskJobRepository::class);
         $stages->method('progressStages')->willReturn(Result::successWithObject(StageSnapshot::empty()));
 
-        $queue = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
-        $queue->method('watchIntakeReadAt')->willReturn(Result::successWithString(''));
+        $owed = self::createStub(\App\Tasks\Jobs\ScanFoldersOwedRepository::class);
+        $owed->method('lastWritesOf')->willReturn(Result::successWithArray([]));
 
-        return new \App\Tasks\Jobs\RunningScanIntakeReader(new TaskRegistry(), $stages, $this->libraryRepository(), $this->resultHandler, $queue);
+        return new \App\Tasks\Jobs\RunningScanIntakeReader(new TaskRegistry(), $stages, $this->libraryRepository(), $this->resultHandler, $owed);
     }
 
     private function libraryRepository(): \App\Library\Libraries\LibraryRepository
@@ -595,7 +585,7 @@ final class TaskPartialsControllerTest extends TestCase
     }
 
     /**
-     * A queued watch scan whose folders the running scan takes in keeps a card of its own, in the
+     * A waiting scan whose folders the running scan takes in keeps a card of its own, in the
      * sidebar and in the active cards alike, and the card names the scan it joins. The running
      * scan's card still says how many folders it takes in.
      */
@@ -609,6 +599,8 @@ final class TaskPartialsControllerTest extends TestCase
             'status' => 'queued',
             'trigger_source' => \App\Tasks\Jobs\TaskQueueRepository::WATCH_TRIGGER,
             'target_paths_json' => '["/media/library/A (2026)","/media/library/B (2025)","/media/library/C (2024)"]',
+            // A waiting scan's folders wait in the folders scans owe, which a job read shows as its target paths.
+            'options_json' => '{"' . TaskJob::OWED_FOLDERS_OPTION . '":true}',
         ]));
         $this->unfinishedByStatus(
             fn(?string $status): Result => Result::successWithArray(match ($status) {
@@ -1571,10 +1563,45 @@ final class TaskPartialsControllerTest extends TestCase
         self::assertSame(30, $data['noopsClearedDays']);
     }
 
-    /** A running run's file pull leaves its Stages card to the live updates and reads no checklist. */
+    /**
+     * A running run that has not counted its files, or that went back to the queue and starts
+     * again at none done, may still be finding them, so its file pull reads the checklist and,
+     * while Find Files is on, shows none of the list the run is still writing.
+     *
+     * @return iterable<string, array{array<string, int|string>}>
+     */
+    public static function runsThatMayStillFindTheirFiles(): iterable
+    {
+        yield 'a run that has not counted its files' => [['percent' => 0, 'scope_file_count' => 0]];
+        yield 'a run started from the command line, which starts at 5 percent' => [['percent' => 5, 'scope_file_count' => 0]];
+        yield 'a run sent back to the queue, which starts again at none done' => [['percent' => 0, 'scope_file_count' => 10]];
+    }
+
+    /** @param array<string, int|string> $counts */
+    #[DataProvider('runsThatMayStillFindTheirFiles')]
+    public function testARunThatMayStillFindItsFilesShowsNoneOfItsListWhileItFindsThem(array $counts): void
+    {
+        $this->fileTableJob(self::assertSucceeded(TaskJob::fromRow(['id' => 5, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'running', 'started_at' => '2026-09-22 12:01:00'] + $counts)));
+        $this->taskFileHistoryRepository->expects($this->never())->method('getFileHistoryPageForJob');
+        $finding = StageSnapshot::fromJson('{"stages":[{"key":"find","label":"Find files","state":"active"}],"tail":""}', $jsonProblem);
+        $this->taskJobRepository->expects($this->once())->method('progressStages')->with(5)->willReturn(Result::successWithObject($finding));
+
+        $data = $this->renderOf(fn() => $this->controller->taskMonitorFilesPartial(
+            new Request('GET', '/partials/task-monitor/5/files', routeParams: ['id' => '5']),
+        ));
+
+        self::assertTrue($data['findingFiles']);
+        self::assertSame([], $data['files']);
+        self::assertNull($data['sideStages']);
+    }
+
+    /**
+     * The file pull of a running run that works its files leaves its Stages card to the live
+     * updates and reads no checklist.
+     */
     public function testARunningFileRefreshSendsNoStagesCard(): void
     {
-        $this->fileTableJob(self::assertSucceeded(TaskJob::fromRow(['id' => 5, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'running', 'started_at' => '2026-09-22 12:01:00'])));
+        $this->fileTableJob(self::assertSucceeded(TaskJob::fromRow(['id' => 5, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'running', 'percent' => 40, 'scope_file_count' => 10, 'started_at' => '2026-09-22 12:01:00'])));
         $this->taskFileHistoryRepository->method('getFileHistoryPageForJob')
             ->willReturn(Result::successWithArray(['rows' => []]));
         $this->taskJobRepository->expects($this->never())->method('progressStages');
@@ -1698,7 +1725,7 @@ final class TaskPartialsControllerTest extends TestCase
     public function testEachFileRowIsToldWhetherItHasALogAndWhichIconToUse(): void
     {
         $this->taskJobRepository->method('getById')
-            ->willReturn(Result::successWithObject($this->job(5, TaskKeys::of(ConvertToMkv::class), 'running')));
+            ->willReturn(Result::successWithObject($this->job(5, TaskKeys::of(ConvertToMkv::class), 'running', 40, scopeFileCount: 10)));
         $this->taskFileHistoryRepository->method('getTabCountsForJob')->willReturn(Result::successWithArray([]));
         $this->taskFileHistoryRepository->method('getFileHistoryPageForJob')->willReturn(Result::successWithArray([
             'rows' => [
@@ -1735,7 +1762,7 @@ final class TaskPartialsControllerTest extends TestCase
      */
     public function testTheStartTimeReachesTheBrowserAsExplicitUtc(): void
     {
-        $this->fileTableJob($this->job(5, 'a', 'running', startedAt: '2026-08-31 14:05:09'));
+        $this->fileTableJob($this->job(5, 'a', 'running', 40, startedAt: '2026-08-31 14:05:09', scopeFileCount: 10));
         $this->taskFileHistoryRepository->method('getFileHistoryPageForJob')->willReturn(Result::successWithArray(['rows' => []]));
 
         $data = $this->renderOf(fn() => $this->controller->taskMonitorFilesPartial(
@@ -1748,6 +1775,7 @@ final class TaskPartialsControllerTest extends TestCase
     public function testAJobThatHasNotStartedCarriesNoStartTime(): void
     {
         $this->fileTableJob($this->job(5, 'a', 'queued', startedAt: null));
+        $this->taskJobRepository->method('progressStages')->willReturn(Result::successWithObject(StageSnapshot::empty()));
         $this->taskFileHistoryRepository->method('getFileHistoryPageForJob')->willReturn(Result::successWithArray(['rows' => []]));
 
         self::assertSame('', $this->renderOf(fn() => $this->controller->taskMonitorFilesPartial(
@@ -2277,7 +2305,7 @@ final class TaskPartialsControllerTest extends TestCase
     private function fileTableJob(?TaskJob $job = null, bool $failingCounts = false): void
     {
         $this->taskJobRepository->method('getById')
-            ->willReturn(Result::successWithObject($job ?? $this->job(5, TaskKeys::of(ConvertToMkv::class), 'running')));
+            ->willReturn(Result::successWithObject($job ?? $this->job(5, TaskKeys::of(ConvertToMkv::class), 'running', 40, scopeFileCount: 10)));
         if (!$failingCounts) {
             $this->taskFileHistoryRepository->method('getTabCountsForJob')->willReturn(Result::successWithArray([]));
         }
@@ -2399,6 +2427,7 @@ final class TaskPartialsControllerTest extends TestCase
         array $options = [],
         ?string $startedAt = '2026-08-31 10:00:00',
         ?string $notBefore = null,
+        int $scopeFileCount = 0,
     ): TaskJob {
         return new TaskJob(
             $id,
@@ -2425,6 +2454,7 @@ final class TaskPartialsControllerTest extends TestCase
             '2026-08-31 09:59:00',
             '2026-08-31 09:59:00',
             notBefore: $notBefore,
+            scopeFileCount: $scopeFileCount,
         );
     }
 
