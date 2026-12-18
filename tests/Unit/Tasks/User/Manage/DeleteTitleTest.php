@@ -576,6 +576,12 @@ final class DeleteTitleTest extends TestCase
             'season.nfo'               => 'Moved to the trash with Show (2020) - S01E01.mkv',
             'tvshow.nfo'               => 'Moved to the trash with Show (2020) - S01E01.mkv',
         ], $summaries, 'An NFO file that goes with a video names it, as Move to Trash does.');
+        $videos = [];
+        foreach ($files as $file) {
+            $videos[basename($file->getRealPath())] = $batch->getOutcome($file)?->report?->trashedWithVideo();
+        }
+        ksort($videos);
+        self::assertSame(['Show (2020) - S01E01.mkv' => null, 'Show (2020) - S01E02.mkv' => null, 'Show (2020) - S01E02.nfo' => 'Show (2020) - S01E02.mkv', 'poster.jpg' => null, 'season.nfo' => 'Show (2020) - S01E01.mkv', 'tvshow.nfo' => 'Show (2020) - S01E01.mkv'], $videos, 'The monitor reads the video from the report.');
     }
 
     /** A dry run names the video each NFO file the library lists would go to the trash with. */

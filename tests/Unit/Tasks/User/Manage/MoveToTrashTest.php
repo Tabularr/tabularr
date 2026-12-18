@@ -304,6 +304,7 @@ final class MoveToTrashTest extends TestCase
         self::assertNotNull($outcome);
         self::assertTrue($outcome->changed);
         self::assertSame('Moved to the trash with Zodiac (2007).mkv', $outcome->report?->summary);
+        self::assertSame('Zodiac (2007).mkv', $outcome->report?->trashedWithVideo());
         self::assertSame(82, $files[1]->getItemDataValue(\App\Tasks\Batch\Processors\OutputFileReconciler::TRASHED_WITH_ITEM));
         self::assertSame(TrashCopyRole::TRASHED_WITH, $moves->owed[$folder . '/.trash/MoveToTrash/Zodiac (2007)/movie.nfo.trashed']['hint']?->role);
     }

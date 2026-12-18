@@ -21,6 +21,7 @@ use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UniquePathBuilder;
+use App\Library\Cleanup\TrashFailure;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -144,6 +145,7 @@ class StagedOutputInstaller
         }
 
         $failures = [];
+        $trashRefused = false;
         $archives = array_values(array_filter($files, static fn(StagedFile $file): bool => $file->role === StagedFileRole::Archive));
         foreach ($files as $file) {
             if (!$file->role->holdsTemp()) {
@@ -162,6 +164,7 @@ class StagedOutputInstaller
                     ->log($this->resultHandler, __METHOD__);
                 if ($installed->isFailure()) {
                     $failures[] = basename($file->finalPath) . ': ' . ReaderMessage::of($installed);
+                    $trashRefused = $trashRefused || $installed->getFailureReason() === TrashFailure::CopyRefused;
                 }
                 continue;
             }
@@ -175,9 +178,10 @@ class StagedOutputInstaller
         }
 
         if ($failures !== []) {
+            // Nothing was moved when the trash refused the original, so the trash's refusal is the reason.
             return Result::fileSystemFailure(
                 'The output was not installed, and the original stays where it is. ' . implode(' ', $failures),
-            )->withFailureReason(StagedInstallRefusal::NotMoved)->withCategory(LogCategory::forClass(self::class));
+            )->withFailureReason($trashRefused ? StagedInstallRefusal::TrashRefused : StagedInstallRefusal::NotMoved)->withCategory(LogCategory::forClass(self::class));
         }
 
         $this->archiveAll($archives, $copies, $builder);

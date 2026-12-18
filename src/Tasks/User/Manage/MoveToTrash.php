@@ -511,7 +511,7 @@ class MoveToTrash extends AbstractBatchProcessor
 
         return (new ProcessOutcomeBuilder())
             ->markChanged()
-            ->report(FileReport::summary('Moved to the trash with ' . $video->getBaseName()))
+            ->report(FileReport::movedToTheTrashWith($video->getBaseName()))
             ->withOutput(new OutputFile($target, OutputKind::Trash))
             ->build();
     }

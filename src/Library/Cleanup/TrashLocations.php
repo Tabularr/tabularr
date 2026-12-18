@@ -8,6 +8,8 @@ use App\Config\Config;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Core\Files\DirectoryWriteAccess;
+use App\Core\Files\FileSystemErrorKind;
+use App\Core\Files\FolderWriteAdvice;
 use App\Core\Files\PathAnswer;
 use App\Core\Files\PathAnswerPoller;
 use App\Core\Files\TrashDirectoryNames;
@@ -74,11 +76,10 @@ class TrashLocations
             $detail = $this->writeAccess->notWritableDetail($configured);
             if ($detail !== null) {
                 return Result::fileSystemFailure(sprintf(
-                    'The trash folder cannot be written: %s%s Nothing can be moved to the trash '
-                    . 'until that is fixed. Check ownership and permissions on it, or set a '
-                    . 'different trash folder under ' . SettingsPath::Trash->value . '.',
+                    'The trash folder cannot be written: %s%s Nothing can be moved to the trash until that is fixed. %s',
                     $configured,
                     $detail === '' ? '.' : ': ' . $detail . '.',
+                    self::advice($detail),
                 ))->withCategory(LogCategory::forClass(self::class));
             }
             return Result::successWithString($configured, '', LogLevel::Debug);
@@ -93,12 +94,23 @@ class TrashLocations
         }
         $detail = $this->writeAccess->notWritableDetail($root);
         if ($detail !== null) {
-            return Result::fileSystemFailure('The trash folder in ' . $root . ' cannot be written: ' . $detail
-                . '. Fix the ownership and permissions, or set a trash folder under ' . SettingsPath::Trash->value . '.')
+            return Result::fileSystemFailure('The trash folder in ' . $root . ' cannot be written: ' . $detail . '. ' . self::advice($detail))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithString($root . '/' . TrashDirectoryNames::DIRECTORY, '', LogLevel::Debug);
+    }
+
+    /**
+     * What a person does about a trash folder that refused a write for the reason `$detail`, with
+     * another trash folder as the other way out: a read-only drive is made writable, a full one has
+     * space freed, and a folder whose owner or permissions refuse has them checked.
+     */
+    private static function advice(string $detail): string
+    {
+        return FileSystemErrorKind::of($detail) === FileSystemErrorKind::ReadOnly
+            ? 'Make the drive writable, or choose another trash folder on ' . SettingsPath::Trash->value . '.'
+            : FolderWriteAdvice::forDetail($detail) . ', or set a different trash folder under ' . SettingsPath::Trash->value . '.';
     }
 
     /**
