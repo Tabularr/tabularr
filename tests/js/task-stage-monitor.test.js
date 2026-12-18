@@ -444,7 +444,7 @@ describe('initTaskStageMonitor()', () => {
         const loading = document.createElement('div');
         loading.id = 'tms-loading';
         loading.setAttribute('data-empty-failed', 'The task failed before reporting any stages.');
-        loading.innerHTML = '<i class="spinner"></i><span>Queued. Waiting for an available worker.</span>';
+        loading.innerHTML = '<i class="spinner"></i><span>Queued.</span>';
         modal.appendChild(loading);
         initTaskStageMonitor(42, '');
         pushProgress({task_job_id: 42, status: 'failed', percent: 0, stages: {stages: [], tail: 'Still working'}});
