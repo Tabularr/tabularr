@@ -427,6 +427,25 @@ final class LibraryConfigCoverageTest extends TestCase
         self::assertSame('{"libraries":[],"connections":[],"global_config":[]}', file_get_contents($this->configPath), 'A save writes nothing into config.json.');
     }
 
+    /**
+     * A write of the copy that stopped between its temporary file and the rename left that file,
+     * which holds the connections' API keys, and the next write of the copy takes it away.
+     */
+    public function testAWriteOfTheCopyTakesAwayTheTemporaryFileOfOneThatStopped(): void
+    {
+        $copyPath = $this->tempDir . '/' . LibrariesAndConnectionsCopy::FILE_NAME;
+        $stopped = $copyPath . '.4242.tmp';
+        file_put_contents($stopped, '{"connections":{"radarr":{"api_key":"left by a stopped write"}}}');
+
+        self::assertSucceeded($this->sync->saveConnections(['radarr' => ['name' => 'Radarr', 'type' => 'radarr', 'address' => 'localhost']]));
+
+        self::assertFileDoesNotExist($stopped);
+        self::assertSame([LibrariesAndConnectionsCopy::FILE_NAME], array_values(array_filter(
+            scandir($this->tempDir) ?: [],
+            static fn(string $name): bool => str_starts_with($name, LibrariesAndConnectionsCopy::FILE_NAME) && !str_ends_with($name, '.lock'),
+        )));
+    }
+
     /** @return array<array-key, mixed> */
     private static function copied(string $path): array
     {
