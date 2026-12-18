@@ -712,14 +712,21 @@ makes history and self-healing (a returning file reconnects to the *same* item I
   file it renamed or replaced, or else a line of the same episodes whose file is gone, and start a
   new line otherwise, so a writer that knows the file is new, such as a split's part, a merge's
   counterpart, or a renumber onto an episode another file holds, calls `newLineForEntries()` or
-  `newLineForTitle()`. A companion rides the line of the video it is named after. No writer finds
+  `newLineForTitle()`. A side file gets a line of its own through `lineForSideFile()`, which names
+  the line of the video it is named after in `video_item_id`, and a side file a task adds gets one
+  through `lineForAddedSideFile()`. No writer puts a side file on a video's line, and no writer finds
   a line by its episodes alone, because that would put a second copy on the first copy's line.
 - An episode, a track, a film, or an extra is the identity, and a `media_items` row is the line of
   versions of one physical file that holds it, so two copies of an episode are two items with the
-  same links. A read that asks about the identity rather than one file's line, such as a count of
-  the files on an episode or a title's running time, finds the other items through
-  `SameIdentitySql`, and the link history of a line is kept in `media_entry_item_spans`, which
-  `replaceItemEntryLinks()` writes for every link it drops.
+  same links, and a subtitle is a line of its own beside its video's. `kind` says what the file is,
+  `media`, `companion`, or `extra`, and a reader learns what a line holds from its links and its
+  extra, never from its kind. A read that asks about the identity rather than one file's line, such
+  as a count of the files on an episode or a title's running time, finds the other items through
+  `SameIdentitySql`, a read that asks whether an episode has a file on disk counts only a line that
+  holds its entries for itself, `MediaItemKind::holdsItsEntriesSql()`, and a read of a subtitle's
+  checks or its row of the New Subtitles page goes to the video's line, `COALESCE(video_item_id, id)`.
+  The link history of a line is kept in `media_entry_item_spans`, which `replaceItemEntryLinks()`
+  writes for every link it drops.
 - The mkvmerge metadata cache in `runtime.db` is disposable and touches no identity.
 
 Enforced: `IdentityDeleteMustUsePurgerRule` (the `deleteOrphaned*()` methods are callable only

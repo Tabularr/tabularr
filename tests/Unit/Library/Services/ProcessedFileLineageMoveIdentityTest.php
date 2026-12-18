@@ -195,7 +195,7 @@ final class ProcessedFileLineageMoveIdentityTest extends LibraryMutationDatabase
         $cleaner = self::createStub(RegenerableFileDataCleaner::class);
         $cleaner->method('purgeByMediaFileIds')->willReturn(Result::successWithArray([], '', LogLevel::Debug));
 
-        return new ProcessedFileLineageService($lifecycle, $this->logger, $cleaner, $results, $edgeHashes, $follower, $registrar, $titlePaths, new \Tests\Support\MediaInfo\RecordingMediaInfoHistory());
+        return new ProcessedFileLineageService($lifecycle, $this->logger, $cleaner, $results, $edgeHashes, $follower, $registrar, $titlePaths, new \Tests\Support\MediaInfo\RecordingMediaInfoHistory(), self::createStub(\App\Library\Identity\MediaIdentityRepository::class));
     }
 
     private function seedMovie(int $id, string $titlePath): void

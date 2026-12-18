@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Repositories;
 
+use App\Config\Model\MediaKind;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
@@ -138,10 +139,15 @@ class MediaServerItemCopyRepository
         );
     }
 
-    /** The condition that the line aliased `$line` is a film's own, which links no episode and is of no extra. */
+    /**
+     * The condition that the line aliased `$line` is a film's own: a line of a movie title that links
+     * no episode and is of no extra. A line of a series that links no episode is a file nothing
+     * identified, which holds nothing another file could hold too.
+     */
     private static function filmLine(string $line): string
     {
-        return $line . '.media_title_extra_id IS NULL AND NOT EXISTS (SELECT 1 FROM media_entry_items fl WHERE fl.media_item_id = ' . $line . '.id)';
+        return $line . '.media_title_extra_id IS NULL AND NOT EXISTS (SELECT 1 FROM media_entry_items fl WHERE fl.media_item_id = ' . $line . '.id)'
+            . ' AND (SELECT ft.kind FROM media_titles ft WHERE ft.id = ' . $line . ".media_title_id) = '" . MediaKind::Movie->titleKind() . "'";
     }
 
     /**

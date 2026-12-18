@@ -429,9 +429,9 @@ final class TemplateContextLoader implements TemplateContextSource
         // in parts holds a live file on lines of more than one part number. Two copies of a film
         // are two lines of one part number, and two lines of one episode and part are a file that
         // also holds the next episode and a file of that episode alone, so neither is parts. A side
-        // file of the film counts its parts too, and an extra's does not. The folder's names count too, because a run over files no
-        // scan has read registers each file only when it reaches it, so a pt1 comes before the
-        // library knows its pt2.
+        // file of the film counts its parts too, and an extra's does not. The folder's names count
+        // too, because a run over files no scan has read registers each file only when it reaches
+        // it, so a pt1 comes before the library knows its pt2.
         if ($scope === MediaKind::Movie && $itemKind !== MediaItemKind::EXTRA) {
             $partCount = max(RowCast::int($row['title_part_count'] ?? null), $this->partsOnDisk($path, $scope));
             if ($partCount > 1) {

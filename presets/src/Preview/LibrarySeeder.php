@@ -142,9 +142,11 @@ final class LibrarySeeder
             $folder = self::ROOT . '/' . $this->text($data, 'folder');
         }
         $added = $this->int($data, 'added');
-        $id    = $this->insert('media_titles', [
+        // A title the scan could not tell the kind of, as a file under an Other path, has none.
+        $other = isset($data['other']) ? ['kind' => null] : [];
+        $id    = $this->insert('media_titles', $other + [
             'title' => $name, 'title_normalized' => strtolower($name), 'title_path' => $folder, 'added_at' => $this->builtAt - $added * 86_400, 'created_at' => $this->ago($added), 'updated_at' => $this->now,
-        ] + $this->except($data, ['details', 'people', 'volumes', 'title_tags', 'loose', 'folder', 'added', ...array_keys(self::CONNECTIONS)]));
+        ] + $this->except($data, ['details', 'people', 'volumes', 'title_tags', 'loose', 'folder', 'added', 'other', ...array_keys(self::CONNECTIONS)]));
         $this->titles[$key] = $id;
         $this->places[$key] = ['folder' => $folder, 'data' => $data];
         $details            = $this->map($data, 'details');
@@ -158,7 +160,7 @@ final class LibrarySeeder
         foreach (Cast::toStringList($data['title_tags'] ?? []) as $label) {
             $this->insert('media_title_tags', ['media_title_id' => $id, 'tag_id' => $this->titleTag($label), 'source_kind' => 'person', 'source_key' => '', 'changed_at' => $this->now]);
         }
-        $this->items[$key] = $this->insert('media_items', ['media_title_id' => $id, 'kind' => 'title']);
+        $this->items[$key] = $this->insert('media_items', ['media_title_id' => $id, 'kind' => 'media']);
 
         foreach (self::MANAGERS as $service) {
             $row = $this->map($data, $service);
@@ -216,7 +218,7 @@ final class LibrarySeeder
                 $absolute++;
                 $date    = $released === '' ? null : gmdate('Y-m-d', (int) strtotime($released . ' UTC') + ($this->text($data, 'kind') === 'series' ? ($absolute - 1) * 604_800 : 0));
                 $entryId = $this->insert('media_entries', ['media_volume_id' => $volumeId, 'media_title_id' => $titleId, 'number' => $entryNumber, 'absolute_number' => $manager === 'sonarr' ? $absolute : null, 'name' => $entryName, 'release_date' => $date, 'musicbrainz_recording_id' => $this->entryFact($key, (int) $number, (int) $entryNumber, 'recording')]);
-                $itemId  = $this->insert('media_items', ['media_title_id' => $titleId, 'kind' => 'entry']);
+                $itemId  = $this->insert('media_items', ['media_title_id' => $titleId, 'kind' => 'media']);
                 $this->insert('media_entry_items', ['media_entry_id' => $entryId, 'media_item_id' => $itemId, 'media_title_id' => $titleId, 'position' => 1]);
                 $this->entries[$key . '.' . $number . '.' . $entryNumber] = ['item' => $itemId, 'entry' => $entryId];
                 if (isset($data[$manager])) {
@@ -259,8 +261,11 @@ final class LibrarySeeder
         $entry   = is_array($data['entry'] ?? null) ? $this->entries[$key . '.' . implode('.', Cast::toStringList($data['entry']))] : null;
         $item    = match (true) {
             $entry !== null          => $entry['item'],
-            isset($data['extra'])    => $this->insert('media_items', ['media_title_id' => $titleId, 'kind' => 'extra', 'extra_key' => $data['extra']]),
-            isset($data['unparsed']) => $this->insert('media_items', ['media_title_id' => $titleId, 'kind' => 'dedicated']),
+            isset($data['extra'])    => $this->insert('media_items', ['media_title_id' => $titleId, 'kind' => 'extra', 'extra_key' => $data['extra'],
+                'media_title_extra_id' => $this->insert('media_title_extras', ['media_title_id' => $titleId, 'extra_key' => $data['extra']])]),
+            isset($data['unparsed']) => $this->insert('media_items', ['media_title_id' => $titleId, 'kind' => 'media']),
+            // A side file has a line of its own that names its video's.
+            isset($data['companion']) => $this->insert('media_items', ['media_title_id' => $titleId, 'kind' => 'companion', 'video_item_id' => $this->items[$key]]),
             default                  => $this->items[$key],
         };
         $loose  = isset($place['data']['loose']);

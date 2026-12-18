@@ -408,9 +408,11 @@ final class MediaFileRepositoriesCoverageTest extends TestCase
     }
 
     /** Companion reads exclude media, deleted files, unknown extensions, and entry-linked items, keyed by title. */
-    public function testCompanionsAreLiveNonMediaFilesOnEntrylessItemsByTitle(): void
+    public function testSideFilesWithoutAVideoAreLiveNonMediaFilesByTitle(): void
     {
         $this->seedTitle(2, 'Other', $this->root . '/Other');
+        // The side files of each title are on a line of their own that names no video.
+        $this->db->exec("UPDATE media_items SET kind = 'companion' WHERE id IN (10, 20)");
         $this->seedFile(2, 1, $this->root . '/Library/Example/subtitle.SRT');
         $this->seedFile(3, 1, $this->root . '/Library/Example/unknown');
         $this->seedFile(4, 1, $this->root . '/Library/Example/deleted.srt', self::NOW);

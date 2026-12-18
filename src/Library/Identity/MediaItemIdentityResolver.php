@@ -308,7 +308,7 @@ class MediaItemIdentityResolver
             $partNumber = $filePath === '' ? 1 : $this->filmPartStacks->partFor($titleId, $filePath, $titlePath, $fileExtension, $now);
             $result = $startsLine
                 ? $this->mediaIdentityRepository->newLineForTitle($titleId, $partNumber, $now)
-                : $this->mediaIdentityRepository->lineForTitle($titleId, $partNumber, $now);
+                : $this->mediaIdentityRepository->lineForTitle($titleId, $partNumber, $now, $formerItemId);
             return $result->isSuccess() ? $result->getValue() : 0;
         }
         if ($mediaKind !== null && $grain === MediaKindGrain::VolumeAndEntry && $volumeNumber !== null && $entryNumbers !== []) {

@@ -98,11 +98,11 @@ final class TemplateContextLoaderTest extends TestCase
         $db->exec("INSERT INTO media_titles (id, title, title_path, kind, release_year, created_at, updated_at) VALUES
             (3, 'Sherlock Jr.', '/media/Sherlock Jr. (1924)', 'movie', 1924, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
             (4, 'Nosferatu', '/media/Nosferatu (1922)', 'movie', 1922, '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
-        self::assertNotFalse($db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES
-            (30, 3, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
-            (31, 3, 'title', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
-            (40, 4, 'title', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
-            (41, 4, 'title', '2020-01-01 00:00:00', '2020-01-01 00:00:00')"));
+        self::assertNotFalse($db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES
+            (30, 3, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (31, 3, 2, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (40, 4, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (41, 4, 2, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00')"));
         $this->insertFileOnly($db, 1, 30, 'Sherlock Jr. (1924)/Sherlock Jr. (1924) - cd1.mkv');
         $this->insertFileOnly($db, 2, 31, 'Sherlock Jr. (1924)/Sherlock Jr. (1924) - cd2.mkv');
         $this->insertFileOnly($db, 3, 40, 'Nosferatu (1922)/Nosferatu (1922).mkv');
@@ -859,7 +859,7 @@ final class TemplateContextLoaderTest extends TestCase
         $db->exec('PRAGMA foreign_keys = OFF');
         $db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title TEXT, title_path TEXT, kind TEXT, artist TEXT, release_year INTEGER, tvdb_id INTEGER, tmdb_id INTEGER, imdb_id TEXT, tvmaze_id INTEGER, created_at TEXT, updated_at TEXT)');
         $db->exec('CREATE TABLE media_title_details (media_title_id INTEGER PRIMARY KEY, release_date TEXT, original_language TEXT, status TEXT, duration REAL, certification TEXT, studio TEXT, collection TEXT)');
-        $db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT, created_at TEXT, updated_at TEXT)');
+        $db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT, created_at TEXT, updated_at TEXT, media_title_extra_id INTEGER, video_item_id INTEGER)');
         $db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY, media_title_id INTEGER, number INTEGER, name TEXT)');
         $db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER, absolute_number INTEGER, name TEXT, duration REAL, release_date TEXT)');
         $db->exec('CREATE TABLE media_entry_items (media_entry_id INTEGER, media_item_id INTEGER, media_title_id INTEGER, position INTEGER)');

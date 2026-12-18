@@ -13,11 +13,11 @@ use App\Library\Extensions\FileTypeService;
  * Places each live file of a title again by the rules of its path's type now, which
  * {@see TitleKindFill} asks for when a title made under Other takes the kind Movie or Series.
  *
- * A file made under Other has the item the Other rules gave it, a `dedicated` item for a video
- * and the title's own item for a side file, and a scan resolves a file's item again only when
- * its title path changes. Without this a film would stay on its dedicated item while a subtitle
- * that came later took the title's item, and an episode would keep an item with no season or
- * episode that no media server's or Sonarr's episode attaches to.
+ * A file made under Other has the line the Other rules gave it, which links no episode, and a scan
+ * resolves a file's line again only when its title path changes. Without this an episode would
+ * keep a line with no season or episode that no media server's or Sonarr's episode attaches to,
+ * and a subtitle would name no video. A film keeps its line, because a film's line links no
+ * episode either.
  *
  * Each file is resolved as a scan resolves a new file, through
  * {@see MediaItemIdentityResolver::resolveItemIdForEntries()}, and its row moves to the item that

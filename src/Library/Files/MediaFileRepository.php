@@ -402,20 +402,22 @@ class MediaFileRepository
     }
 
     /**
-     * The path of every row of one media_item by its id, live or deleted, newest first. A read
-     * the database did not answer is a failure, so no caller takes it for an item without rows.
+     * The path of every row of one line by its id, live or deleted, and, for a side file's line, of
+     * the line of the video it names, newest first, so the versions of a side file's video are read
+     * from the side file's own line. A read the database did not answer is a failure, so no caller
+     * takes it for a line without rows.
      *
      * @return Result<array<int, string>>
      */
-    public function findVersionPathsByMediaItemId(int $mediaItemId): Result
+    public function findVersionPathsWithTheirVideo(int $mediaItemId): Result
     {
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT id, file_path
              FROM media_files
-             WHERE media_item_id = :mid
+             WHERE media_item_id IN (SELECT :mid UNION ALL SELECT video_item_id FROM media_items WHERE id = :mid AND video_item_id IS NOT NULL)
              ORDER BY id DESC',
             [':mid' => [$mediaItemId, SQLITE3_INTEGER]],
-            'findVersionPathsByMediaItemId',
+            'findVersionPathsWithTheirVideo',
             LogCategory::forClass(self::class),
         );
         if ($fetchResult->isFailure()) {
@@ -1102,7 +1104,7 @@ class MediaFileRepository
         $fetchResult = $this->sqliteStatementRunner->fetchUntil(
             'SELECT mi.media_title_id AS media_title_id, mf.id AS id, mf.file_path AS file_path, mf.media_item_id AS media_item_id
              FROM json_each(:title_ids) changed
-             CROSS JOIN media_items mi ON mi.media_title_id = changed.value
+             CROSS JOIN media_items mi INDEXED BY idx_media_items_lookup ON mi.media_title_id = changed.value
              CROSS JOIN media_files mf INDEXED BY idx_media_files_media_item_id ON mf.media_item_id = mi.id
              WHERE mf.deleted_at IS NULL
                AND mi.kind = \'companion\' AND mi.video_item_id IS NULL

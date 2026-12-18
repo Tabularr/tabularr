@@ -1,0 +1,293 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Core\Database\Migration\Steps;
+
+use App\Config\Config;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\Steps\V357SideFileLines;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\SystemMonotonicClock;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * Mirrors: src/Core/Database/Migration/Steps/V357SideFileLines.php
+ *
+ * Each side file gets a line of its own that names the video whose name starts its own, or no video
+ * where none does, a line's kind becomes `media`, `companion`, or `extra`, a check and a row of the
+ * New Subtitles page stay on the video's line, every ID and the table's high-water mark are kept,
+ * and a second run changes nothing.
+ */
+final class V357SideFileLinesTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private const string THEN = '2026-12-01 10:00:00';
+
+    private const string LATER = '2026-12-05 10:00:00';
+
+    /** `media_items` as the version before this step held it. */
+    private const string ITEMS_BEFORE = "CREATE TABLE media_items_before (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                media_title_id INTEGER NOT NULL,
+                part_number INTEGER NOT NULL DEFAULT 1 CHECK (part_number > 0),
+                kind TEXT NOT NULL DEFAULT 'title' CHECK (kind IN ('title', 'entry', 'dedicated', 'extra')),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                extra_key TEXT CHECK ((kind = 'extra') = (extra_key IS NOT NULL)),
+                media_title_extra_id INTEGER REFERENCES media_title_extras(id),
+                FOREIGN KEY(media_title_id) REFERENCES media_titles(id),
+                UNIQUE (id, media_title_id)
+            )";
+
+    private MainDatabase $main;
+
+    private SqliteConnection $db;
+
+    protected function setUp(): void
+    {
+        $dir = $this->createTemporaryDirectory('side-file-lines');
+        $config = self::createStub(Config::class);
+        $config->method('getDbDir')->willReturn($dir);
+        $logger = self::createStub(LoggerInterface::class);
+        $this->main = new MainDatabase(new SystemMonotonicClock(), $config, $logger);
+        $this->db = $this->main->getDb();
+        (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
+        $this->asBeforeTheStep();
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Show', '/tv/Show', 'series', '" . self::THEN . "', '" . self::THEN . "')");
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'Film (2001)', '/movies/Film (2001)', 'movie', '" . self::THEN . "', '" . self::THEN . "')");
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (5, 1, 1, '" . self::THEN . "', '" . self::THEN . "')");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (50, 5, 1, 1, '" . self::THEN . "', '" . self::THEN . "')");
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    /**
+     * A subtitle on its episode's line gets a line of its own that names the video and holds the
+     * same episode, and its check and its row of the New Subtitles page stay on the video's line.
+     */
+    public function testASideFileOfAnEpisodeGetsALineThatNamesItsVideo(): void
+    {
+        $this->item(10, 1, 'entry');
+        $this->link(10, 50);
+        $this->file(100, 10, '/tv/Show/Season 01/Show - S01E01.mkv', 'a1', 100);
+        $this->file(101, 10, '/tv/Show/Season 01/Show - S01E01.en.srt', 'a2', 2);
+        $check = $this->check(10);
+        $this->exec("INSERT INTO media_new_subtitles (media_item_id, media_file_id, subtitle_hash, source_kind, reason_kind, listed_at, media_subtitle_check_id, checked_at)
+            VALUES (10, 101, 'hash', 'library', 'new', '" . self::THEN . "', {$check}, '" . self::THEN . "')");
+
+        self::assertTrue($this->apply());
+
+        $line = $this->itemOf(101);
+        self::assertSame(10, $this->itemOf(100), 'The video keeps its line.');
+        self::assertNotSame(10, $line);
+        self::assertSame([[$line, 'companion', 10]], $this->rows("SELECT id, kind, video_item_id FROM media_items WHERE id = {$line}"));
+        self::assertSame([[50, 1]], $this->rows("SELECT media_entry_id, position FROM media_entry_items WHERE media_item_id = {$line}"));
+        self::assertSame('media', $this->kindOf(10));
+        self::assertSame([[10, $check]], $this->rows('SELECT media_item_id, media_subtitle_check_id FROM media_new_subtitles WHERE media_file_id = 101'));
+        self::assertSame(10, RowCast::int($this->db->querySingle("SELECT media_item_id FROM media_subtitle_checks WHERE id = {$check}")));
+    }
+
+    /**
+     * A subtitle whose name starts with no video's name, beside two copies of its episode, holds the
+     * episode and names no video, so it never goes with one copy by a guess.
+     */
+    public function testASideFileThatNamesNoOneVideoHoldsItsEpisodeOnly(): void
+    {
+        $this->item(10, 1, 'entry');
+        $this->item(11, 1, 'entry');
+        $this->link(10, 50);
+        $this->link(11, 50);
+        $this->file(100, 10, '/tv/Show/Season 01/Show - S01E01 - 720p.mkv', 'b1', 100);
+        $this->file(101, 10, '/tv/Show/Season 01/Show - S01E01.en.srt', 'b2', 2);
+        $this->file(110, 11, '/tv/Show/Season 01/Show - S01E01 - 1080p.mkv', 'b3', 200);
+
+        self::assertTrue($this->apply());
+
+        $line = $this->itemOf(101);
+        self::assertNotContains($line, [10, 11]);
+        self::assertSame([[$line, 'companion', null]], $this->rows("SELECT id, kind, video_item_id FROM media_items WHERE id = {$line}"));
+        self::assertSame([[50, 1]], $this->rows("SELECT media_entry_id, position FROM media_entry_items WHERE media_item_id = {$line}"));
+    }
+
+    /**
+     * A film's NFO file names the film and its poster names nothing, so each has a line of its
+     * own, and a line that holds only a cover becomes a side file's line.
+     */
+    public function testEachSideFileOfAFilmHasALineAndALineOfSideFilesAloneIsACompanion(): void
+    {
+        $this->item(20, 2, 'title');
+        $this->item(30, 2, 'dedicated');
+        $this->file(200, 20, '/movies/Film (2001)/Film (2001).mkv', 'c1', 300);
+        $this->file(201, 20, '/movies/Film (2001)/Film (2001).nfo', 'c2', 3);
+        $this->file(202, 20, '/movies/Film (2001)/poster.jpg', 'c3', 4);
+        $this->file(300, 30, '/movies/Film (2001)/cover.jpg', 'c4', 5);
+
+        self::assertTrue($this->apply());
+
+        $nfo = $this->itemOf(201);
+        $poster = $this->itemOf(202);
+        self::assertSame(20, $this->itemOf(200));
+        self::assertCount(3, array_unique([20, $nfo, $poster]));
+        self::assertSame([['companion', 20]], $this->rows("SELECT kind, video_item_id FROM media_items WHERE id = {$nfo}"));
+        self::assertSame([['companion', null]], $this->rows("SELECT kind, video_item_id FROM media_items WHERE id = {$poster}"));
+        self::assertSame([[30, 'companion', null]], $this->rows('SELECT id, kind, video_item_id FROM media_items WHERE id = 30'));
+        self::assertSame('media', $this->kindOf(20));
+    }
+
+    /** Every kind of the version before becomes `media`, an extra stays an extra, and no ID changes. */
+    public function testTheKindsBecomeMediaAndExtraAndEveryIdIsKept(): void
+    {
+        $this->item(10, 1, 'entry');
+        $this->item(20, 2, 'title');
+        $this->item(30, 2, 'dedicated');
+        $this->exec("INSERT INTO media_title_extras (id, media_title_id, extra_key, created_at, updated_at) VALUES (7, 2, 'trailers/teaser', '" . self::THEN . "', '" . self::THEN . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, extra_key, media_title_extra_id, created_at, updated_at) VALUES (40, 2, 'extra', 'trailers/teaser', 7, '" . self::THEN . "', '" . self::THEN . "')");
+        $this->file(100, 10, '/tv/Show/Season 01/Show - S01E01.mkv', 'd1', 100);
+        $this->file(200, 20, '/movies/Film (2001)/Film (2001).mkv', 'd2', 200);
+        $this->file(300, 30, '/movies/Film (2001)/Other.mkv', 'd3', 300);
+        $this->file(400, 40, '/movies/Film (2001)/Trailers/Teaser.mkv', 'd4', 400);
+        $this->exec("UPDATE sqlite_sequence SET seq = 900 WHERE name = 'media_items'");
+
+        self::assertTrue($this->apply());
+
+        self::assertSame(
+            [[10, 'media'], [20, 'media'], [30, 'media'], [40, 'extra']],
+            $this->rows('SELECT id, kind FROM media_items ORDER BY id'),
+        );
+        self::assertSame(900, RowCast::int($this->db->querySingle("SELECT seq FROM sqlite_sequence WHERE name = 'media_items'")));
+    }
+
+    /** A second run changes nothing, and the triggers of the side files' lines are there. */
+    public function testASecondRunChangesNothingAndTheTriggersAreThere(): void
+    {
+        $this->item(10, 1, 'entry');
+        $this->link(10, 50);
+        $this->file(100, 10, '/tv/Show/Season 01/Show - S01E01.mkv', 'e1', 100);
+        $this->file(101, 10, '/tv/Show/Season 01/Show - S01E01.en.srt', 'e2', 2);
+        self::assertTrue($this->apply());
+        $lines = $this->rows('SELECT id, kind, video_item_id FROM media_items ORDER BY id');
+
+        self::assertTrue($this->apply());
+
+        self::assertSame($lines, $this->rows('SELECT id, kind, video_item_id FROM media_items ORDER BY id'));
+        foreach (['media_new_subtitles_follow_file', 'media_items_side_files_follow_link_added', 'media_items_side_files_follow_line', 'media_files_side_files_follow_video'] as $trigger) {
+            self::assertSame(1, RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = '{$trigger}'")), $trigger);
+        }
+        self::assertSame(1, RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_media_items_video'")));
+    }
+
+    /** After the step, a video that gains an episode takes its side files' lines along. */
+    public function testAfterTheStepASideFileFollowsItsVideoOntoAnEpisode(): void
+    {
+        $this->item(10, 1, 'dedicated');
+        $this->file(100, 10, '/tv/Show/Season 01/Show - 2001-05-02.mkv', 'f1', 100);
+        $this->file(101, 10, '/tv/Show/Season 01/Show - 2001-05-02.en.srt', 'f2', 2);
+        self::assertTrue($this->apply());
+        $line = $this->itemOf(101);
+        self::assertSame([[10]], $this->rows("SELECT video_item_id FROM media_items WHERE id = {$line}"));
+
+        $this->link(10, 50);
+
+        self::assertSame([[50, 1]], $this->rows("SELECT media_entry_id, position FROM media_entry_items WHERE media_item_id = {$line}"));
+    }
+
+    /**
+     * The shape the step meets: `media_items` as the version before held it, without the column of
+     * the video's line, with the kinds of that version, and with its triggers and indexes.
+     */
+    private function asBeforeTheStep(): void
+    {
+        $this->exec('PRAGMA foreign_keys = OFF');
+        $kept = [];
+        foreach ($this->rows("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND (sql LIKE '%media_items%' OR name = 'media_new_subtitles_follow_file')") as [$name, $sql]) {
+            $this->exec('DROP TRIGGER "' . $name . '"');
+            if (!str_contains((string) $name, 'side_file') && $name !== 'media_new_subtitles_follow_file') {
+                $kept[] = (string) $sql;
+            }
+        }
+        $this->exec(self::ITEMS_BEFORE);
+        $this->exec('DROP TABLE media_items');
+        $this->exec('ALTER TABLE media_items_before RENAME TO media_items');
+        $this->exec('CREATE INDEX idx_media_items_lookup ON media_items(media_title_id, part_number)');
+        $this->exec(CurrentSchema::CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX);
+        $this->exec(CurrentSchema::MEDIA_ITEMS_TITLE_EXTRA_INDEX);
+        $this->exec(CurrentSchema::newSubtitlesFollowFileTrigger());
+        foreach ($kept as $sql) {
+            $this->exec($sql);
+        }
+        $this->exec('PRAGMA foreign_keys = ON');
+    }
+
+    private function apply(): bool
+    {
+        $step = new V357SideFileLines();
+        self::assertSame(357, $step->targetVersion());
+
+        return $step->apply($this->db, new SchemaDdlOperations($this->main, self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class))->isSuccess();
+    }
+
+    private function item(int $id, int $title, string $kind): void
+    {
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$title}, '{$kind}', '" . self::THEN . "', '" . self::THEN . "')");
+    }
+
+    private function link(int $item, int $entry): void
+    {
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at)
+            SELECT {$entry}, {$item}, media_title_id, 1, '" . self::THEN . "' FROM media_items WHERE id = {$item}");
+    }
+
+    private function check(int $item): int
+    {
+        $this->exec("INSERT INTO media_subtitle_checks (media_item_id, subtitle_kind, subtitle_hash, video_edge_hash, video_size, check_kind, checked_at)
+            VALUES ({$item}, 'file', 'hash', X'ed', 100, 'checked', '" . self::THEN . "')");
+
+        return RowCast::int($this->db->querySingle('SELECT last_insert_rowid()'));
+    }
+
+    private function file(int $id, int $item, string $path, string $hash, int $size, string $created = self::THEN): void
+    {
+        $name = basename($path);
+        $extension = pathinfo($name, PATHINFO_EXTENSION);
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, edge_hash, created_at)
+            VALUES ({$id}, {$item}, '{$path}', '{$name}', '{$extension}', {$size}, 1, X'{$hash}', '{$created}')");
+    }
+
+    private function itemOf(int $file): int
+    {
+        return RowCast::int($this->db->querySingle('SELECT media_item_id FROM media_files WHERE id = ' . $file));
+    }
+
+    private function kindOf(int $item): string
+    {
+        return RowCast::string($this->db->querySingle('SELECT kind FROM media_items WHERE id = ' . $item));
+    }
+
+    /** @return list<list<int|string|null>> */
+    private function rows(string $sql): array
+    {
+        $result = $this->db->query($sql);
+        self::assertNotFalse($result);
+        $rows = [];
+        while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
+            $rows[] = array_map(static fn(mixed $value): int|string|null => is_int($value) || $value === null ? $value : RowCast::string($value), $row);
+        }
+
+        return $rows;
+    }
+
+    private function exec(string $sql): void
+    {
+        self::assertTrue($this->db->exec($sql), $sql . ' ' . $this->db->lastErrorMsg());
+    }
+}

@@ -114,7 +114,8 @@ final class NfoWriterTest extends NfoWriterDatabaseTest
         self::assertSame([], self::value($this->targets()->ofVideo($this->mediaFile(70, $this->show . '/Season 01/Extra.mkv'), false, $refusal)));
         self::assertSame(NfoVideoRefusal::NoNumbers, $refusal);
 
-        $this->insert('media_items', ['id' => 71, 'media_title_id' => 2, 'kind' => 'extra', 'extra_key' => 'trailer']);
+        $this->insert('media_title_extras', ['id' => 71, 'media_title_id' => 2, 'extra_key' => 'trailer']);
+        $this->insert('media_items', ['id' => 71, 'media_title_id' => 2, 'kind' => 'extra', 'extra_key' => 'trailer', 'media_title_extra_id' => 71]);
         self::assertSame([], self::value($this->targets()->ofVideo($this->mediaFile(71, $this->movie . '/Alien (1979)-trailer.mkv'), false, $refusal)));
         self::assertSame(NfoVideoRefusal::NotCovered, $refusal);
 

@@ -2510,9 +2510,9 @@ it fills nothing in a title that holds no live file, because a provider would ot
 about a title nothing is in. A folder of the scan that lies below a title folder, as a season folder
 does, is read from its title, because the walk names only the folders that hold files. In the same
 transaction as the kind, `TitleFileRelinker` places each live file of the title again by the rules
-of the path's new type, so a film joins the title's own item and an episode the item of its season
-and episode. The old `dedicated` items stay with no file, because a scan never deletes a title, a
-volume, an entry, or an item, and no file on disk moves. Nothing records the change of type, because
+of the path's new type, so a film takes a film's line and an episode the line of its season and
+episode. The lines the files left stay with no file, because a scan never deletes a title, a volume,
+an entry, or a line, and no file on disk moves. Nothing records the change of type, because
 a title with no kind under a Movie or Series path is the state the change leaves, so a scan stopped
 before it reached the fill, or before the fill's commit, leaves both to the next scan of the path. See
 [MEDIA_IDENTITY.md "A title's kind after its path's type changes"](MEDIA_IDENTITY.md#a-titles-kind-after-its-paths-type-changes).

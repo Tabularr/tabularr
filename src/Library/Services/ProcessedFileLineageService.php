@@ -13,8 +13,10 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
+use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Identity\FilmExtraKeyFollower;
+use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Models\MediaFile;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\EdgeHashReader;
@@ -36,6 +38,7 @@ class ProcessedFileLineageService
         private readonly LiveFileRegistrar          $liveFileRegistrar,
         private readonly TitlePathResolver          $titlePathResolver,
         private readonly MediaInfoHistory           $mediaInfoHistory,
+        private readonly MediaIdentityRepository    $mediaIdentityRepository,
     ) {}
 
     /**
@@ -184,12 +187,24 @@ class ProcessedFileLineageService
     public function recordAddedFile(int $sourceMediaFileId, string $newPath): Result
     {
         $now = DbClock::now();
+        // A side file has a line of its own, which names the source's video, so a subtitle a task
+        // extracts or joins is never a version of the video. See docs/MEDIA_IDENTITY.md "A side file
+        // has a line of its own".
+        $lineId = null;
+        if (!FileTypeService::isPrimaryMediaExtension(strtolower(pathinfo($newPath, PATHINFO_EXTENSION)))) {
+            $line = $this->mediaIdentityRepository->lineForAddedSideFile($sourceMediaFileId, $newPath, $now)->log($this->resultHandler, __METHOD__);
+            if ($line->isFailure()) {
+                return $line;
+            }
+            $lineId = $line->getValue();
+        }
         /** @var Result<array{new_media_file_id: int}> $result */
         $result = $this->mediaFileLifecycleRepository->registerProducedFile(
             $sourceMediaFileId,
             $newPath,
             $now,
             $this->edgeHashReader->forFile($newPath),
+            $lineId,
         );
 
         if ($result->isFailure()) {

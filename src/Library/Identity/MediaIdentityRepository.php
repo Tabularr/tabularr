@@ -2102,13 +2102,15 @@ class MediaIdentityRepository
     }
 
     /**
-     * The line of versions a new media file of film `$mediaTitleId` and part `$partNumber` goes on:
-     * the first of the title's own lines for that part that holds no live media file, or else a new
-     * one, as {@see lineForEntries()} does for an episode.
+     * The line of versions a media file of film `$mediaTitleId` and part `$partNumber` goes on: the
+     * line of the file this one replaced or of this file itself, `$formerItemId`, where that is one
+     * of the title's lines for that part, because a file continues its line by its path; else the
+     * first of those lines that holds no live media file, or else a new one, as
+     * {@see lineForEntries()} does for an episode.
      *
      * @return Result<int>
      */
-    public function lineForTitle(int $mediaTitleId, int $partNumber, string $now): Result
+    public function lineForTitle(int $mediaTitleId, int $partNumber, string $now, ?int $formerItemId = null): Result
     {
         if ($mediaTitleId < 1 || $partNumber < 1) {
             return Result::invalidArgumentFailure('Title item values must be positive.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
@@ -2116,6 +2118,9 @@ class MediaIdentityRepository
         $lines = $this->titleLines($mediaTitleId, $partNumber);
         if ($lines->isFailure()) {
             return $lines;
+        }
+        if ($formerItemId !== null && in_array($formerItemId, $lines->getValue(), true)) {
+            return Result::successWithInt($formerItemId);
         }
         $free = $this->firstWithoutLiveMedia($lines->getValue());
         if ($free->isFailure() || $free->getValue() !== null) {
@@ -2230,6 +2235,68 @@ class MediaIdentityRepository
         }
 
         return $this->insertLineWithoutLinks($mediaTitleId, $partNumber, $now);
+    }
+
+    /**
+     * The line of a side file a task adds beside the file `$sourceFileId`, as a subtitle extracted from
+     * a video or the subtitle a join writes: the line of the live file already at `$newPath` where that
+     * is a side file's line, so the file there continues its line, or a new side file's line that names
+     * the source's video, the source itself or the video the source's own line names, or, where the
+     * source is a side file that names no video, holds what the source's line holds. It is null where
+     * the source has no line, so the caller keeps its own rule.
+     *
+     * @return Result<int|null>
+     */
+    public function lineForAddedSideFile(int $sourceFileId, string $newPath, string $now): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $existing = $this->sqliteStatementRunner->fetchOne(
+            'SELECT i.id FROM media_files f JOIN media_items i ON i.id = f.media_item_id
+              WHERE f.file_path = :path AND f.deleted_at IS NULL AND i.kind = :kind',
+            [':path' => [PathNormalizer::normalize($newPath), SQLITE3_TEXT], ':kind' => [MediaItemKind::COMPANION, SQLITE3_TEXT]],
+            'lineForAddedSideFile existing',
+            $category,
+        );
+        if ($existing->isFailure()) {
+            return Result::databaseFailure($existing->getMessage());
+        }
+        if ($existing->getValue() !== null) {
+            return Result::successWithNullableInt(RowCast::int($existing->getValue()['id'] ?? null));
+        }
+        $source = $this->sqliteStatementRunner->fetchOne(
+            'SELECT i.id, i.media_title_id, i.part_number, i.kind, i.video_item_id, i.media_title_extra_id
+               FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.id = :file',
+            [':file' => [$sourceFileId, SQLITE3_INTEGER]],
+            'lineForAddedSideFile source',
+            $category,
+        );
+        if ($source->isFailure()) {
+            return Result::databaseFailure($source->getMessage());
+        }
+        $row = $source->getValue();
+        if ($row === null) {
+            return Result::successWithNullableInt(null);
+        }
+        $sourceLine = RowCast::int($row['id'] ?? null);
+        $video = RowCast::string($row['kind'] ?? null) === MediaItemKind::COMPANION ? RowCast::nullableInt($row['video_item_id'] ?? null) : $sourceLine;
+        $entries = [];
+        if ($video === null) {
+            $links = $this->findEntryIdsForItem($sourceLine);
+            if ($links->isFailure()) {
+                return Result::databaseFailure($links->getMessage());
+            }
+            $entries = $links->getValue();
+        }
+        $line = $this->lineForSideFile(
+            RowCast::int($row['media_title_id'] ?? null),
+            max(1, RowCast::int($row['part_number'] ?? 1)),
+            $video,
+            $entries,
+            RowCast::nullableInt($row['media_title_extra_id'] ?? null),
+            $now,
+        );
+
+        return $line->isFailure() ? Result::databaseFailure($line->getMessage()) : Result::successWithNullableInt($line->getValue());
     }
 
     /**

@@ -30,6 +30,19 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
         'media_titles.added_at' => 'a trigger recomputes it while the title is deleted',
         'nfo_entries.media_entry_id' => 'a foreign key clears it with the episode, and the rows of a purged title are deleted',
         'nfo_people.person_id' => 'a foreign key clears the link to a person the purge deletes, and no scan writes one',
+        'media_items.video_item_id' => 'a foreign key clears the video a side file\'s line names when the purge deletes the video\'s line, and the side file keeps its own line',
+        'media_items.part_number' => 'a trigger keeps a side file\'s line on the part of the video it names, and the purge changes no part',
+        'media_items.extra_key' => 'a trigger keeps a side file\'s line on the extra of the video it names, and the purge changes no extra',
+        'media_items.media_title_extra_id' => 'a trigger keeps a side file\'s line on the extra of the video it names, and the purge changes no extra',
+        'media_items.updated_at' => 'a trigger dates the side file\'s line it keeps on its video\'s part and extra',
+        'media_subtitle_checks.media_item_id' => 'a trigger keeps a check on the line of the subtitle it names when the purge deletes the line of the subtitle\'s video, so a kept subtitle stays checked',
+        'media_new_subtitles.media_item_id' => 'a trigger keeps a row of the New Subtitles page on the line of its subtitle when the purge deletes the line of the subtitle\'s video',
+    ];
+
+    /** The writes of a side file's line that only a purge that deletes lines can make. */
+    private const array SIDE_FILE_LINES = [
+        'media_items.video_item_id' => true, 'media_items.part_number' => true, 'media_items.extra_key' => true, 'media_items.media_title_extra_id' => true,
+        'media_items.updated_at' => true, 'media_subtitle_checks.media_item_id' => true, 'media_new_subtitles.media_item_id' => true,
     ];
 
     /** A purge that removes titles writes these to the Title History of what it keeps, and the reader loses nothing by it. */
@@ -75,7 +88,7 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
         $writes = $this->writesOf(fn(): Result => $this->service(LibraryDataPurger::class)->purgeOrphanedFiles());
 
         self::assertConfirmListsTheWrites(ScannedData::ofFiles(), $writes, [
-            ...array_diff_key(self::PURGE_UNLISTED, ['nfo_entries.media_entry_id' => true, 'nfo_people.person_id' => true]),
+            ...array_diff_key(self::PURGE_UNLISTED, ['nfo_entries.media_entry_id' => true, 'nfo_people.person_id' => true, ...self::SIDE_FILE_LINES]),
             'media_titles.added_at' => self::DATED_AGAIN,
         ]);
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'));

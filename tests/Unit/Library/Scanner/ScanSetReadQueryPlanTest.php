@@ -38,10 +38,10 @@ final class ScanSetReadQueryPlanTest extends TestCase
     use CreatesTemporaryDirectories;
 
     private const string COMPANIONS = 'FROM json_each(:title_ids) changed
-             CROSS JOIN media_items mi ON mi.media_title_id = changed.value
+             CROSS JOIN media_items mi INDEXED BY idx_media_items_lookup ON mi.media_title_id = changed.value
              CROSS JOIN media_files mf INDEXED BY idx_media_files_media_item_id ON mf.media_item_id = mi.id
              WHERE mf.deleted_at IS NULL
-               AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)';
+               AND mi.kind = \'companion\' AND mi.video_item_id IS NULL';
 
     private const string UNLISTED = 'FROM json_each(:file_ids) changed
               CROSS JOIN media_files mf NOT INDEXED ON mf.id = changed.value
@@ -163,7 +163,9 @@ final class ScanSetReadQueryPlanTest extends TestCase
 
     private static function normalize(string $text): string
     {
-        return trim((string) preg_replace('/\s+/', ' ', $text));
+        // The source quotes a word in its single-quoted string with a backslash, and the pinned
+        // form is the string's value.
+        return trim((string) preg_replace('/\s+/', ' ', str_replace("\\'", "'", $text)));
     }
 
     private function migratedSchema(): SqliteConnection
