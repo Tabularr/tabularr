@@ -202,12 +202,12 @@ class FilmExtraItemMover
 
         $frontier = array_keys($assigned);
         while ($frontier !== []) {
-            $hops = $this->mediaFileEventRepository->findHopsInto($frontier);
-            if ($hops->isFailure()) {
-                return $hops;
+            $read = $this->mediaFileEventRepository->findHopsInto($frontier);
+            if ($read->isFailure()) {
+                return $read;
             }
             $frontier = [];
-            foreach ($hops->getValue() as $hop) {
+            foreach ($read->getValue() as $hop) {
                 if (isset($onTitleItem[$hop['from']]) && !isset($assigned[$hop['from']]) && isset($assigned[$hop['to']])) {
                     $assigned[$hop['from']] = $assigned[$hop['to']];
                     $frontier[] = $hop['from'];
@@ -242,6 +242,11 @@ class FilmExtraItemMover
             if (!$file['media']) {
                 continue;
             }
+            if ($file['item'] !== null) {
+                $itemOfFile[$root] = $file['item'];
+                $firstLine[$file['key']] ??= $file['item'];
+                continue;
+            }
             $line = isset($firstLine[$file['key']])
                 ? $this->mediaIdentityRepository->newLineForExtra($titleId, $file['key'], $now)
                 : $this->mediaIdentityRepository->lineForExtra($titleId, $file['key'], $now);
@@ -272,7 +277,7 @@ class FilmExtraItemMover
         $moved = 0;
         foreach ($files as $root => $file) {
             foreach ($file['ids'] as $id) {
-                if (!isset($itemOfFile[$root])) {
+                if (!isset($itemOfFile[$root]) || isset($file['onExtra'][$id])) {
                     continue;
                 }
                 $relinked = $this->mediaFileLifecycleRepository->relinkMediaFileItem($id, $itemOfFile[$root]);
@@ -294,14 +299,16 @@ class FilmExtraItemMover
     }
 
     /**
-     * The assigned rows on the title item joined into physical files, each keyed by its lowest row,
-     * in the order of that row: rows at one path, and rows a hop leads from one to the other, are one
-     * file. A file is a video when one of its rows is.
+     * The assigned rows joined into physical files, each keyed by its lowest row, in the order of
+     * that row: rows at one path, and rows a hop leads from one to the other, are one file. A file is
+     * a video when one of its rows is, and a file a row of which is on an extra's line already keeps
+     * that line, the line of its newest such row, so an old version on the title item joins the line
+     * a scan gave the file. Only the rows on the title item move, and a file with none is left out.
      *
      * @param list<array{id: int, file_path: string, file_extension: string, live: bool, media_item_id: int, item_kind: string, media_title_id: int, title_path: string}> $rows
      * @param array<int, string> $assigned
      * @param list<array{int, int}> $hops
-     * @return array<int, array{key: string, media: bool, ids: list<int>}>
+     * @return array<int, array{key: string, media: bool, item: ?int, ids: list<int>, onExtra: array<int, true>}>
      */
     private static function physicalFiles(array $rows, array $assigned, array $hops): array
     {
@@ -309,7 +316,7 @@ class FilmExtraItemMover
         $byPath = [];
         $byId = [];
         foreach ($rows as $row) {
-            if (!isset($assigned[$row['id']]) || $row['item_kind'] !== MediaItemKind::TITLE) {
+            if (!isset($assigned[$row['id']]) || !in_array($row['item_kind'], [MediaItemKind::TITLE, MediaItemKind::EXTRA], true)) {
                 continue;
             }
             $byId[$row['id']] = $row;
@@ -344,12 +351,21 @@ class FilmExtraItemMover
         ksort($byId);
         foreach ($byId as $id => $row) {
             $root = $find($id);
-            $files[$root] ??= ['key' => $assigned[$id], 'media' => false, 'ids' => []];
+            $files[$root] ??= ['key' => $assigned[$id], 'media' => false, 'item' => null, 'ids' => [], 'onExtra' => [], 'moves' => false];
             $files[$root]['ids'][] = $id;
             $files[$root]['media'] = $files[$root]['media'] || FileTypeService::isPrimaryMediaExtension($row['file_extension']);
+            if ($row['item_kind'] === MediaItemKind::EXTRA) {
+                $files[$root]['item'] = $row['media_item_id'];
+                $files[$root]['onExtra'][$id] = true;
+            } else {
+                $files[$root]['moves'] = true;
+            }
         }
         ksort($files);
 
-        return $files;
+        return array_map(
+            static fn(array $file): array => ['key' => $file['key'], 'media' => $file['media'], 'item' => $file['item'], 'ids' => $file['ids'], 'onExtra' => $file['onExtra']],
+            array_filter($files, static fn(array $file): bool => $file['moves']),
+        );
     }
 }

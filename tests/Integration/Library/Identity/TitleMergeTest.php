@@ -539,6 +539,32 @@ final class TitleMergeTest extends TestCase
         self::assertSame(5, $this->scalar("SELECT COUNT(*) FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id WHERE mi.media_title_id = $old"));
     }
 
+    /**
+     * A merge gives the kept title the extra the merged title held, with a line of it for the moved
+     * file, and Split Apart takes the line and the extra back once the file went back.
+     */
+    public function testAMergeGivesTheKeptTitleTheExtraAndSplitApartTakesItBack(): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1], live: false);
+        $extraLine = self::assertSucceeded($this->identity()->lineForExtra($old, 'featurettes/making of', self::MONTH_AGO));
+        $extraFile = $this->file($extraLine, $this->old . '/Featurettes/Making Of.mkv', false, 'extra', self::MONTH_AGO);
+        [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+
+        self::assertSucceeded($this->merge()->merge($old, $new, TitleChangeCause::tabularr(), 'files', self::NOW));
+
+        $made = $this->rows("SELECT e.id, mi.id, mi.extra_key FROM media_title_extras e JOIN media_items mi ON mi.media_title_extra_id = e.id WHERE e.media_title_id = $new");
+        self::assertCount(1, $made, 'The kept title has the extra and one line of it.');
+        self::assertSame('featurettes/making of', $made[0][2]);
+        self::assertSame($made[0][1], $this->scalar("SELECT media_item_id FROM media_files WHERE id = $extraFile"));
+
+        self::assertSucceeded($this->merge()->split($old, TitleChangeCause::person(), true, self::NOW));
+
+        self::assertSame($extraLine, $this->scalar("SELECT media_item_id FROM media_files WHERE id = $extraFile"), 'The file is back on its line.');
+        self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM media_title_extras WHERE media_title_id = $new"), 'The extra the merge made is gone.');
+        self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM media_items WHERE media_title_id = $new AND kind = 'extra'"));
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_extras WHERE media_title_id = $old"), 'The merged title keeps its own extra.');
+    }
+
     /** Tabularr's own split runs inside a scan, and a scan deletes no identity, so it leaves the empty items. */
     public function testASplitTabularrMakesLeavesTheItems(): void
     {
