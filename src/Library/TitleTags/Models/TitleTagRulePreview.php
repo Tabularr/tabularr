@@ -17,6 +17,7 @@ final readonly class TitleTagRulePreview
      * @param list<array{id: int, title: string}> $matchSample
      * @param list<array{id: int, title: string}> $unknownSample
      * @param list<string> $unknownReasons
+     * @param list<int> $waitingTitleIds the unknown titles that wait for a value Tabularr is working out again
      */
     public function __construct(
         public array $matchingTitleIds,
@@ -29,5 +30,6 @@ final readonly class TitleTagRulePreview
         public array $unknownSample,
         public array $unknownReasons,
         public string $explanation,
+        public array $waitingTitleIds = [],
     ) {}
 }
