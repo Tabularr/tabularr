@@ -51,9 +51,10 @@ class JobListedFileRepository
      * Appends files to a run's list in the order given, which is the order the monitor shows.
      *
      * A file already listed keeps its place. A path with no media_files row gets a `job_files`
-     * row holding the path, and a path listed already is skipped.
+     * row holding the path, and a path listed already is skipped. A file with a `unitId` is listed
+     * in that season or title row, as a run that writes its list after its units names it.
      *
-     * @param list<array{mediaFileId: int, path: string}> $files
+     * @param list<array{mediaFileId: int, path: string, unitId?: int}> $files
      * @return Result<int> How many files were added.
      */
     public function seed(int $jobId, array $files): Result
@@ -72,9 +73,10 @@ class JobListedFileRepository
             $seq = $last->getValue();
             $added = 0;
             foreach ($files as $file) {
+                $unitId = ($file['unitId'] ?? 0) > 0 ? $file['unitId'] : null;
                 $inserted = $file['mediaFileId'] > 0
-                    ? $this->insertListRow($jobId, $seq + 1, $file['mediaFileId'], null)
-                    : $this->insertPathRow($jobId, $seq + 1, $file['path']);
+                    ? $this->insertListRow($jobId, $seq + 1, $file['mediaFileId'], null, $unitId)
+                    : $this->insertPathRow($jobId, $seq + 1, $file['path'], $unitId);
                 if ($inserted->isFailure()) {
                     $failure = $inserted;
                     return false;
@@ -93,6 +95,32 @@ class JobListedFileRepository
         }
 
         return Result::successWithInt($added, 'Files listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Removes every file row of a run and the `job_files` rows that hold its paths, for a run that
+     * ended while it was still listing its files and worked on none of them. It removes them a few
+     * thousand at a time, so another run's writes wait for none of it long.
+     *
+     * @return Result<int> How many file rows were removed.
+     */
+    public function dropList(int $jobId): Result
+    {
+        $removed = 0;
+        foreach ([
+            'DELETE FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND seq IN (SELECT seq FROM "runtime"."job_listed_files" WHERE job_id = :job_id LIMIT 5000)',
+            'DELETE FROM "runtime"."job_files" WHERE id IN (SELECT id FROM "runtime"."job_files" WHERE job_id = :job_id LIMIT 5000)',
+        ] as $index => $sql) {
+            do {
+                $deleted = $this->runner->execute($sql, [':job_id' => [$jobId, SQLITE3_INTEGER]], 'dropList', LogCategory::forClass(self::class));
+                if ($deleted->isFailure()) {
+                    return $this->failed('Could not remove the file rows of a run that ended while it was finding files: ', $deleted);
+                }
+                $removed += $index === 0 ? $deleted->getValue() : 0;
+            } while ($deleted->getValue() > 0);
+        }
+
+        return Result::successWithInt($removed, 'File rows removed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -559,12 +587,13 @@ class JobListedFileRepository
      *
      * @return Result<int> 1 when added, 0 when it was listed.
      */
-    private function insertListRow(int $jobId, int $seq, int $mediaFileId, ?int $jobFileId): Result
+    private function insertListRow(int $jobId, int $seq, int $mediaFileId, ?int $jobFileId, ?int $unitId = null): Result
     {
         return $this->runner->execute(
-            'INSERT OR IGNORE INTO "runtime"."job_listed_files" (job_id, seq, media_file_id, job_file_id)
-             VALUES (:job_id, :seq, :media_file_id, :job_file_id)',
+            'INSERT OR IGNORE INTO "runtime"."job_listed_files" (job_id, seq, media_file_id, job_file_id, unit_id)
+             VALUES (:job_id, :seq, :media_file_id, :job_file_id, :unit_id)',
             [
+                ':unit_id'       => [$unitId, $unitId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
                 ':job_id'        => [$jobId, SQLITE3_INTEGER],
                 ':seq'           => [$seq, SQLITE3_INTEGER],
                 ':media_file_id' => [$mediaFileId, SQLITE3_INTEGER],
@@ -581,7 +610,7 @@ class JobListedFileRepository
      *
      * @return Result<int> 1 when added, 0 when it was listed.
      */
-    private function insertPathRow(int $jobId, int $seq, string $path): Result
+    private function insertPathRow(int $jobId, int $seq, string $path, ?int $unitId = null): Result
     {
         if (PathNormalizer::isBlank($path)) {
             return Result::successWithInt(0, '', LogLevel::Debug);
@@ -599,7 +628,7 @@ class JobListedFileRepository
             return $detail;
         }
 
-        return $this->insertListRow($jobId, $seq, 0, (int) $this->db->lastInsertRowID());
+        return $this->insertListRow($jobId, $seq, 0, (int) $this->db->lastInsertRowID(), $unitId);
     }
 
     /**

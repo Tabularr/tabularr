@@ -39,6 +39,7 @@ use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Tasks\NoWaitingScans;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\TitleTagPolicyFixture;
 use Tests\Support\ToolAvailabilityFactory;
@@ -271,6 +272,7 @@ final class TaskHandlerTitleTagPolicyTest extends TestCase
             FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer($logger),
             self::createStub(WorkFolderService::class),
+            new NoWaitingScans(),
             null,
             $this->policies,
         );

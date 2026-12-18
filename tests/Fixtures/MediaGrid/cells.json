@@ -3,6 +3,7 @@
     "text.escaped": "Tom &amp; Jerry &lt;Uncut&gt; &quot;Pilot&quot;",
     "text.dash": "-",
     "text.multi": "AAC <span class=\"mv-sep\" aria-hidden=\"true\">|</span> AC3 <span class=\"mv-sep\" aria-hidden=\"true\">|</span> DTS",
+    "text.waiting": "<span class=\"media-row-waiting\" data-tooltip=\"Tabularr is working this value out again, and it may change.\">1:58:04</span>",
     "filename.icon": "<i class=\"fa-solid fa-file-video\" style=\"color:#00ae9e\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\">Winter Camp (2024).mkv</span>",
     "filename.search": "<i class=\"fa-solid fa-file-video\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\"><mark class=\"filename-match\">Winter</mark> Camp (2024).mkv</span>",
     "filename.deco_icon": "<span class=\"style-deco-icon-wrap\" style=\"--style-deco-icon-color:#ffcc00;--style-deco-text-color:#112233\"><i class=\"fa-solid fa-star\" aria-hidden=\"true\"></i></span> <span class=\"filename-cell-text\"><span class=\"style-deco\" style=\"--style-deco-icon-color:#ffcc00;--style-deco-text-color:#112233\"><span class=\"style-deco-text\">Winter Camp (2024).mkv</span></span></span>",

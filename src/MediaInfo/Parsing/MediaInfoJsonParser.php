@@ -9,7 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
-use App\MediaInfo\LateClockLength;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoMusic;
@@ -58,8 +58,7 @@ class MediaInfoJsonParser
         $tracks = is_array($mediaValue) ? ($mediaValue['track'] ?? []) : [];
         if (!is_array($tracks)) {
             $this->logger->debug('JSON payload has no track array for media_file_id=' . $mediaFileId, LogCategory::forClass(self::class));
-            $mediainfoRecord = $mediainfoRecord->build();
-            return $mediainfoRecord;
+            return MediaInfoDerivation::derive($mediainfoRecord->build());
         }
 
         $streamKindCounters = [
@@ -116,9 +115,7 @@ class MediaInfoJsonParser
             $sourceSize,
         ), LogCategory::forClass(self::class));
 
-        LateClockLength::apply($mediainfoRecord);
-        $mediainfoRecord = $mediainfoRecord->build();
-        return $mediainfoRecord;
+        return MediaInfoDerivation::derive($mediainfoRecord->build());
     }
 
     /** @param array<string, mixed> $track */
@@ -223,16 +220,9 @@ class MediaInfoJsonParser
             }
         }
 
-        // Derive has_replay_gain
-        $hasRgAudio = $this->toString($track['ReplayGain_Gain'] ?? null) !== null;
-        if (!$hasRgAudio) {
-            foreach (['REPLAYGAIN_GAIN', 'replaygain_track_gain', 'replaygain_album_gain', 'R128_TRACK_GAIN', 'R128_ALBUM_GAIN'] as $rgKey) {
-                if (isset($audioExtra[$rgKey])) {
-                    $hasRgAudio = true;
-                    break;
-                }
-            }
-        }
+        // The ReplayGain flag is worked out from ReplayGain_Gain and the track's tags, so the given
+        // value rides with the track for MediaInfoDerivation, which keeps it.
+        $replayGain = $this->toString($track[MediaInfoDerivation::REPLAY_GAIN_KEY] ?? null);
 
         [$language, $normalized] = $this->parseLanguage($track['Language'] ?? null);
 
@@ -244,11 +234,14 @@ class MediaInfoJsonParser
             $language,
             $normalized,
             $audioExtra,
-            $hasRgAudio ?: null,
+            null,
             [],
         );
-        // ReplayGain_Gain decides `has_replay_gain`, so it stays out of `misc` too.
-        $mapped = [...self::landedKeys($audio, $track, MediaInfoFieldNames::AUDIO), 'ReplayGain_Gain', 'extra'];
+        if ($replayGain !== null) {
+            $audio = $audio->withDerived(['given' => [MediaInfoDerivation::REPLAY_GAIN_KEY => $replayGain]]);
+        }
+        // ReplayGain_Gain decides `has_replay_gain`, and the row keeps it among MediaInfo's own values, so it stays out of `misc` too.
+        $mapped = [...self::landedKeys($audio, $track, MediaInfoFieldNames::AUDIO), MediaInfoDerivation::REPLAY_GAIN_KEY, 'extra'];
 
         return $audio->withMisc($this->extractMisc($track, $mapped));
     }

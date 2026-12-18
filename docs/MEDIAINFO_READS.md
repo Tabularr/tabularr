@@ -240,6 +240,59 @@ processes, so the sum falls by about 353 MB. The highest sample of the whole sca
 the enrichment lanes start, before any read, and a one-second sample catches all six lanes
 alive only now and then. When it did, they held 302 MB.
 
+## Values Tabularr works out
+
+`App\MediaInfo\MediaInfoDerivation` works out the values Tabularr stores from a read rather than
+reads: a file's length, frame count, and overall bitrate counted from the start of its clock, each
+video and audio track's start and length taken from its source (`LateClockLength`), each video track's
+bitrate figure and where it comes from (`VideoBitrate`), each track's language as a two-letter code,
+and whether an audio track carries ReplayGain. Every read goes through `derive()`, and a row keeps
+MediaInfo's own value of each field a rule changed in its `given_json`, so the next version of the
+rules works from what MediaInfo gave and never from what an earlier rule made of it. The general row
+stamps the version in `derivation_version`. A track count MediaInfo leaves out is 0 as the read takes
+it and is no rule of the derivation, because a change of what a count of none means changes the saved
+rules that ask for it, which a schema step rewrites. The music tags are not in the derivation yet.
+
+A fix of a rule is a new `VERSION` with the columns it changes under its number in `CHANGED`, and no
+schema step. Until the files of an older stamp are worked out again:
+
+- `MediaInfoRepository::findRecordByMediaFileId()` works a file out again in memory, so a task
+  judges it by the values it will hold, and a task's SQL prefilter keeps such a file under a condition
+  on a value it waits for.
+- `MediaInfoDerivationDuty`, a duty of the background runner, works the files out the newest first,
+  500 to a transaction, and checks in the transaction that the file was not read again meanwhile. It
+  waits while a library scan runs or waits, as `StatisticsWriterBackfillDuty` does, and it writes no
+  MediaInfo History snapshot, because nothing was read again. Over the 134,040 files of a large
+  library every file took about 40 s, and the longest transaction held the database 322 ms, with a
+  median of 55 ms. A version that changes every video track worked out its 74,780 files in about
+  25 s, and its longest transaction held the database 162 ms. On a Linux machine with 2 cores and
+  4 GB of memory the same passes took about 23 s and 13 s, with a median transaction of 25 and 27 ms
+  and a longest of 430 ms and 1.7 s.
+- A Media Table filter, a tag rule, and a Folder view count leave a file that waits for a field out
+  of a rule on that field and out of its negation, and the filter says how many files it leaves out.
+  The Folder view's count and a deep Flat page read the set of the general rows a rule meets as the
+  rule's answer, so the set they ask for leaves the waiting rows out itself. A cell shows the stored
+  value faded, with a tooltip that says Tabularr is working the value out again, and a sort on the
+  column puts the waiting values last. `App\Web\Query\WaitingMediaInfo` names the fields that wait for each version.
+  While no file waits, each check is one look at an index for the statement, so a filter or a sort
+  costs what it did.
+- The journal of changed files reads both tests of a waiting value as covered, because one asks only
+  whether any file waits and the other reads only the general row of the file it tests, see
+  `WaitingMediaInfo::JOURNAL_COVERED_TESTS`. A Folder view and a Flat view order that hold them stay
+  kept across the duty's writes, and a Flat view sorted by a value that waits keeps its order, which
+  puts the waiting files last, because no index holds that order. While every file of a large library
+  waited, a page sorted by the overall bitrate read its block from the kept order in 26 to 36 ms,
+  where sorting every file for each block took about 0.4 s for the first page and about 5 s for a
+  page deep in the library.
+
+The bitrate figure of a Matroska file another program than mkvmerge wrote also waits while the file
+waits for the read of the program that wrote its statistics tags, which `waits_for_read` marks and
+`StatisticsWriterBackfillDuty` makes. Find Low Bitrate for Resolution names such a file as one that
+waits, as a task names a file that waits for its Detailed MediaInfo, and the Bitrate column shows its
+figure faded. A read that learns the program, the duty's or the one a task makes when it reads a
+file again, works the figure and the mark out again with it, so a file that Rebuild Track Size
+Metadata rewrote with mkvpropedit holds the figure of its new tags and waits for nothing.
+
 ## ffprobe
 
 `FfprobeCommandRunner` runs ffprobe for a file mediainfo read nothing from, through

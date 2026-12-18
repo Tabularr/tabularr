@@ -47,7 +47,7 @@ final class OcrModelsTest extends TestCase
 
         self::assertSame(['eng'], array_map(static fn($model): string => $model->code, $catalog->set(OcrModelSet::English)));
         self::assertSame(
-            ['spa', 'fra', 'deu', 'nld', 'swe', 'pol', 'rus', 'ell', 'kor'],
+            ['spa', 'fra', 'deu', 'ita', 'por', 'nld', 'swe', 'pol', 'rus', 'ell', 'kor'],
             array_map(static fn($model): string => $model->code, $catalog->set(OcrModelSet::OtherLanguages)),
         );
         self::assertSame(OcrModelSet::English->value, 'tesseract');

@@ -215,7 +215,8 @@ class MediaItemIdentityResolver
         if ($titleId < 1 || $oldTitle->getValue() !== $titleId) {
             return Result::successWithBool(false);
         }
-        $moved = $this->mediaIdentityRepository->moveTitleToPath($titleId, $newTitlePath, $now);
+        // The task's own run is named on the Title History row, so the row leads to its log.
+        $moved = $this->mediaIdentityRepository->moveTitleToPath($titleId, $newTitlePath, $now, TitleChangeCause::tabularr());
         if ($moved->isFailure()) {
             return $moved;
         }

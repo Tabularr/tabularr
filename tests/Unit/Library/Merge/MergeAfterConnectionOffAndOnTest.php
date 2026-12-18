@@ -17,6 +17,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\MetadataProviderIdChanges;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Repositories\MetadataProviderConversionAbsenceRepository;
@@ -133,7 +134,7 @@ final class MergeAfterConnectionOffAndOnTest extends LibraryMutationDatabaseTest
 
         return new MetadataProviderIdChanges(
             new ProviderAvailability($registry),
-            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
             new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(ConnectionDataClearRepository::class)),
             new ResultHandler($this->logger),
             new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => new FakeMetadataProviderTitles()]),

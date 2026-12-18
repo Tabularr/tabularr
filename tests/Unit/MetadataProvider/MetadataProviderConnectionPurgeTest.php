@@ -10,6 +10,7 @@ use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\CoverImage;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\MetadataProviderConnectionPurge;
 use App\MetadataProvider\Repositories\MetadataProviderConversionAbsenceRepository;
 use App\MetadataProvider\Repositories\MetadataProviderMatchRepository;
@@ -31,6 +32,7 @@ final class MetadataProviderConnectionPurgeTest extends LibraryMutationDatabaseT
     protected function setUp(): void
     {
         parent::setUp();
+        \Tests\Support\OwedProviderFetchesView::create($this->db);
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
         foreach ([...RuntimeSchema::metadataProviderPassStatements(), ...RuntimeSchema::metadataProviderMatchStatements(), ...RuntimeSchema::metadataProviderConversionAbsenceStatements(), ...RuntimeSchema::metadataProviderOwedFetchStatements()] as $sql) {
             $this->exec($sql);
@@ -42,7 +44,7 @@ final class MetadataProviderConnectionPurgeTest extends LibraryMutationDatabaseT
             $this->exec("INSERT INTO media_title_names (media_title_id, connection_id, kind, name, name_normalized) VALUES (1, {$connectionId}, 'alternate', 'Other', 'other')");
             $this->exec("INSERT INTO runtime.metadataprovider_passes (connection_id, fingerprint, ended_at, outcome_kind, answers, throttled_answers) VALUES ({$connectionId}, 'f', '" . self::NOW . "', 'rate_limited', 9, 9)");
             $this->exec("INSERT INTO runtime.metadataprovider_match_attempts (connection_id, media_title_id, inputs_hash, state, provider_id, score, attempted_at) VALUES ({$connectionId}, 1, 'h', 'review', '', 0.5, '" . self::NOW . "')");
-            $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES ({$connectionId}, 1, '" . self::NOW . "')");
+            $this->exec("INSERT INTO owed_provider_fetches (connection_id, media_title_id, owed_at) VALUES ({$connectionId}, 1, '" . self::NOW . "')");
             $this->exec("INSERT INTO runtime.metadataprovider_match_candidates (connection_id, media_title_id, rank, provider_id, title, original_title, year, original_language, poster_path, overview, score, signals_json) VALUES ({$connectionId}, 1, 0, '10', 'Show', 'Show', 2020, 'en', '', '', 0.5, '{}')");
         }
         $this->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, provider_id, confirmed_at) VALUES (1, 'themoviedb', '10', '" . self::NOW . "')");
@@ -59,7 +61,7 @@ final class MetadataProviderConnectionPurgeTest extends LibraryMutationDatabaseT
         self::assertSame([['connection_id' => 4]], $this->rows('SELECT connection_id FROM runtime.metadataprovider_passes'));
         self::assertSame([['connection_id' => 4]], $this->rows('SELECT connection_id FROM runtime.metadataprovider_match_attempts'));
         self::assertSame([['connection_id' => 4]], $this->rows('SELECT connection_id FROM runtime.metadataprovider_match_candidates'));
-        self::assertSame([['connection_id' => 4]], $this->rows('SELECT connection_id FROM runtime.metadataprovider_owed_fetches'), 'The new type is owed no fetch of the old one.');
+        self::assertSame([['connection_id' => 4]], $this->rows('SELECT connection_id FROM owed_provider_fetches'), 'The new type is owed no fetch of the old one.');
         self::assertCount(1, $this->rows('SELECT * FROM metadataprovider_title_choices'));
     }
 
@@ -129,7 +131,7 @@ final class MetadataProviderConnectionPurgeTest extends LibraryMutationDatabaseT
             new MetadataProviderMatchRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderConversionAbsenceRepository($this->main, $this->logger, $this->factory),
             $this->artwork,
-            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
         );
     }
 }

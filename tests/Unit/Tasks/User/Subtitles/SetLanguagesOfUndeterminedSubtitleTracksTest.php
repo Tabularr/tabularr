@@ -20,8 +20,7 @@ use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageVocabulary;
 use App\MediaProcessing\Subtitles\Analysis\Language\SubtitleTextStripper;
 use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
-use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
-use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
+use App\MediaProcessing\Subtitles\Extraction\PictureSubtitleExtractor;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\ContainerTrackFailure;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
@@ -78,6 +77,9 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
     /** What a reading of a PGS track's sample gives. */
     private string $pictureText = '';
 
+    /** @var list<string>|null The texts of the sampled cues, one by one, when they are not the picture text's lines. */
+    private ?array $pictureTexts = null;
+
     /** @var list<array{models: list<string>, cues: int}> Each reading of a PGS track's sample. */
     private array $pictureReads = [];
 
@@ -104,6 +106,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(2, 'und', self::english(), uid: '9001')]);
 
         self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame([['track' => '9001', 'language' => 'en']], $this->mkvLanguages);
         self::assertSame([], $this->ffmpegLanguages);
         self::assertSame('Set the language of 1 subtitle track', $outcome->report?->summary);
@@ -124,6 +127,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $outcome = $this->runOn('Movie.mp4', [$track]);
 
         self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame([[3 => 'spa']], $this->ffmpegLanguages);
         self::assertSame([], $this->mkvLanguages);
     }
@@ -183,19 +187,20 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertSame([['track' => '9004', 'language' => 'en']], $this->mkvLanguages);
     }
 
-    /** A DVB track has no reader, so it keeps its tag even while Tesseract runs. */
-    public function testADvbTrackKeepsItsTagWhileTesseractRuns(): void
+    /** A DVB track is read as a PGS track is, and takes the language its pictures read as. */
+    public function testADvbTrackTakesTheLanguageItsPicturesReadAs(): void
     {
         $this->tesseract = true;
-        $dvb = $this->track(4, 'und', '', 'bin', isText: false);
+        $this->pictureText = self::cueTextOf(self::english());
+        $dvb = $this->track(4, 'und', '', 'bin', uid: '9005', isText: false);
         $dvb->setExtension('');
         $dvb->setCodecId('S_DVBSUB');
 
         $outcome = $this->runOn('Movie.mkv', [$dvb]);
 
-        self::assertTrue($outcome->isSkipped());
-        self::assertSame('Subtitle 4 is a picture subtitle (DVB), which Tabularr does not read, so it stays undetermined.', self::lines($outcome)[0] ?? '');
-        self::assertSame([], $this->pictureReads);
+        self::assertTrue($outcome->changed);
+        self::assertSame([['track' => '9005', 'language' => 'en']], $this->mkvLanguages);
+        self::assertCount(1, $this->pictureReads);
     }
 
     /**
@@ -228,7 +233,49 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertSame([], $this->mkvLanguages);
     }
 
-    /** A language Tabularr is not sure of is never written: the track keeps its tag and its line says why. */
+    /**
+     * A track whose cues alternate long English cues and short Spanish ones stays undetermined,
+     * because Spanish holds half its cues, though the reading of its whole text is sure of
+     * English. A dual subtitle, whose every cue holds both languages, stays undetermined too.
+     */
+    public function testATrackWhoseCuesAlternateTwoLanguagesKeepsItsTag(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [
+            $this->track(2, 'und', self::srtOf(self::twoLanguageCues()), uid: '9001'),
+            $this->track(3, 'und', self::mixed(static fn(int $i, string $en, string $es): string => $en . "\n" . $es), uid: '9002'),
+        ]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame([], $this->mkvLanguages);
+        self::assertStringStartsWith('Subtitle 2: Tabularr is not sure which language the text is in, because another language holds more than a third of its cues. It reads most like English.', self::lines($outcome)[0] ?? '');
+        self::assertStringStartsWith('Subtitle 3: Tabularr is not sure which language the text is in, because ', self::lines($outcome)[1] ?? '');
+    }
+
+    /** A track of one language with a cue of another now and then, such as a song, is still set. */
+    public function testATrackWithAFewCuesOfAnotherLanguageIsStillSet(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [
+            $this->track(2, 'und', self::mixed(static fn(int $i, string $en, string $es): string => $i % 8 === 7 ? $es : $en), uid: '9001'),
+        ]);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame([['track' => '9001', 'language' => 'en']], $this->mkvLanguages);
+    }
+
+    /** A picture track's sampled cues are judged the same way, cue by cue. */
+    public function testAPictureTrackWhoseCuesAlternateTwoLanguagesKeepsItsTag(): void
+    {
+        $this->tesseract = true;
+        $cues = self::twoLanguageCues();
+        $this->pictureTexts = $cues;
+        $this->pictureText = implode("\n", $cues);
+
+        $outcome = $this->runOn('Movie.mkv', [$this->track(4, 'und', '', 'sup', uid: '9004', isText: false)]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertStringContainsString('another language holds more than a third of its cues', self::lines($outcome)[0] ?? '');
+    }
+
     public function testATrackTooShortToTellIsListedForAPerson(): void
     {
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'und', self::SHORT_TEXT)]);
@@ -310,10 +357,8 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $provider->method('getTrackCollection')->willReturn(Result::successWithObject(new SubtitleTrackCollection($tracks), 'ok'));
         $mkvMerge = self::createStub(MkvMergeProvider::class);
         $mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
-        $mkvExtractor = self::createStub(SubtitleExtractorUsingMkvMerge::class);
-        $mkvExtractor->method('extractSubtitles')->willReturn(Result::success());
-        $ffmpegExtractor = self::createStub(SubtitleExtractorUsingFfmpeg::class);
-        $ffmpegExtractor->method('extractSubtitles')->willReturn(Result::success());
+        $extractor = self::createStub(PictureSubtitleExtractor::class);
+        $extractor->method('extract')->willReturn(Result::success());
 
         $mkvPropEdit = $this->createMock(MkvPropEditProcessor::class);
         $mkvPropEdit->method('setTrackLanguage')->willReturnCallback(function (string $track, string $language) use (&$mkvPropEdit): MkvPropEditProcessor {
@@ -343,7 +388,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
                 }
                 $this->pictureReads[] = ['models' => $codes, 'cues' => $count];
 
-                return Result::successWithArray(['text' => $this->pictureText, 'cues' => $count]);
+                return Result::successWithArray(['text' => $this->pictureText, 'cues' => $count, 'texts' => $this->pictureTexts ?? explode("\n", $this->pictureText)]);
             },
         );
 
@@ -355,8 +400,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
             $provider,
             $containerTracks,
             self::createStub(SubtitleHelper::class),
-            $mkvExtractor,
-            $ffmpegExtractor,
+            $extractor,
             CueListLoaderFactory::real(),
             new LanguageTagChecker(new TextLanguageDetector(new SubtitleTextStripper(), new LanguageVocabulary()), $languageUtils),
             $languageUtils,
@@ -411,6 +455,67 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $track->setSubtitleFile(new SubtitleFile($path, new SubtitleCleanerFileData()));
 
         return $track;
+    }
+
+    /**
+     * An SRT file of the English fixture's cue times whose each cue's text `$text` makes from its
+     * number and the English and Spanish fixtures' texts of the same number.
+     *
+     * @param \Closure(int, string, string): string $text
+     */
+    private static function mixed(\Closure $text): string
+    {
+        $blocks = static fn(string $srt): array => array_values(array_filter(preg_split('/\R\R+/', trim($srt)) ?: []));
+        $english = $blocks(self::english());
+        $spanish = $blocks(self::spanish());
+        $out = [];
+        foreach ($english as $i => $block) {
+            $lines = preg_split('/\R/', $block) ?: [];
+            $other = preg_split('/\R/', $spanish[$i % count($spanish)]) ?: [];
+            $out[] = ($i + 1) . "\n" . ($lines[1] ?? '') . "\n" . $text($i, implode("\n", array_slice($lines, 2)), implode("\n", array_slice($other, 2))) . "\n";
+        }
+
+        return implode("\n", $out);
+    }
+
+    /**
+     * Sixty cues that alternate English and Spanish: each English cue holds the text of two of the
+     * English fixture's cues, and each Spanish cue the text of one of the Spanish fixture's.
+     *
+     * @return list<string>
+     */
+    private static function twoLanguageCues(): array
+    {
+        $texts = static fn(string $srt): array => array_values(array_map(
+            static fn(string $block): string => implode("\n", array_slice(preg_split('/\R/', $block) ?: [], 2)),
+            array_filter(preg_split('/\R\R+/', trim($srt)) ?: []),
+        ));
+        $english = $texts(self::english());
+        $spanish = $texts(self::spanish());
+        $cues = [];
+        for ($i = 0; $i < 60; $i++) {
+            $cues[] = $i % 2 === 0
+                ? $english[$i % count($english)] . "\n" . $english[($i + 1) % count($english)]
+                : $spanish[$i % count($spanish)];
+        }
+
+        return $cues;
+    }
+
+    /**
+     * An SRT file of the given cues, two seconds each.
+     *
+     * @param list<string> $cues
+     */
+    private static function srtOf(array $cues): string
+    {
+        $time = static fn(int $seconds): string => sprintf('00:%02d:%02d,000', intdiv($seconds, 60), $seconds % 60);
+        $out = [];
+        foreach ($cues as $i => $text) {
+            $out[] = ($i + 1) . "\n" . $time($i * 3) . ' --> ' . $time($i * 3 + 2) . "\n" . $text . "\n";
+        }
+
+        return implode("\n", $out);
     }
 
     private static function english(): string

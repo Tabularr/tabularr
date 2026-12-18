@@ -76,6 +76,8 @@ final class TasksDefinitions
             // The worker stores its deadline as a reading of this clock and the backstop compares it.
             \App\Tasks\Execution\TaskDeadline::class => autowire()->constructorParameter('clock', get(\App\Core\Utils\AwakeClock::class)),
             \App\Tasks\Execution\RunWait::class => autowire(),
+            // The connection monitor hears no other observer of a connection that answers.
+            \App\Connections\Registry\ConnectionAnswerObserver::class => autowire(\App\Tasks\System\OwedRecentChangesReadLauncher::class),
             \App\Tasks\Execution\JobDeadlineDuty::class => autowire()->constructorParameter('clock', get(\App\Core\Utils\AwakeClock::class)),
             // The sanctioned container wrapper, on the NoServiceLocatorInjectionRule
             // allowlist. Autowiring cannot pick the implementation for the interface, so
@@ -166,7 +168,12 @@ final class TasksDefinitions
             TaskClassScanner::class                           => autowire(),
             CliTaskCatalog::class                             => autowire(),
             BatchProcessorFactory::class                      => autowire()
-                ->constructorParameter('reportUnits', get(\App\Tasks\Batch\Processors\ReportUnits::class)),
+                ->constructorParameter('reportUnits', get(\App\Tasks\Batch\Processors\ReportUnits::class))
+                ->constructorParameter('runList', get(\App\Tasks\Batch\Processors\RunList::class))
+                ->constructorParameter('titlePathResolver', get(\App\Library\Paths\TitlePathResolver::class)),
+            \App\Tasks\Batch\Processors\RunList::class      => autowire(),
+            \App\Tasks\Batch\Processors\BatchFileDiscoverer::class => autowire()
+                ->constructorParameter('listingReader', get(\App\Library\Files\LibraryListingReader::class)),
             OutputFileReconciler::class => autowire()
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
                 ->constructorParameter('renumberedFiles', get(\App\Tasks\Batch\Processors\RenumberedFilesFollowUp::class)),

@@ -65,24 +65,31 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - **Tasks — Convert Embedded Picture Subtitles to SRT Files.** The task reads the PGS subtitle
-  tracks of a Blu-ray copy, and the VobSub subtitle tracks of a DVD copy in an MKV file, with
-  Tesseract and writes each as an SRT file beside the video, in English, Spanish, French, German,
-  Dutch, Swedish, Polish, Russian, Greek, and Korean. It repairs a music note that Tesseract read as
-  another sign in every language, and English text takes the repairs of a capital I that Fix
-  Subtitles makes and six more measured on real subtitles. Every file waits in Staged Files,
+  tracks of a Blu-ray copy, the VobSub subtitle tracks of a DVD copy, and the DVB subtitle tracks
+  of a TV recording with Tesseract and writes each as an SRT file beside the video, in English,
+  Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean.
+  A DVB track is read in any container, such as a transport stream or an MKV file, and a VobSub
+  track of an MP4 file is first copied alone into an MKV file in the temp folder. It repairs a
+  music note that Tesseract read as another sign in every language, Io read as lo in Italian, and
+  a hyphen read as a dash in a DVB track, and English text takes the repairs of a capital I that
+  Fix Subtitles makes and six more measured on real subtitles. Every file waits in Staged Files,
   because Tesseract misreads some cues, and Open in Edit Subtitles on its row corrects it in the
-  Edit step before you accept it. The text has no italics, and a DVB track of a TV recording is
-  left with its reason.
+  Edit step before you accept it. The text has no italics, and a VobSub track of a VOB or an MPG
+  file is left with its reason, because such a file holds neither its language nor its colors.
 - **Settings — Tesseract and its language models are on Settings → Media Tools.** Install beside
   Tesseract downloads its English model, and Install beside Other Subtitle Languages downloads the
-  models of the other nine languages, each at a pinned version whose checksum Tabularr checks. The
+  models of the other eleven languages, each at a pinned version whose checksum Tabularr checks.
+  After a download that stopped partway, the line says how many of them are installed, such as 5 of
+  11 installed, and Install downloads the rest. The
   Debian and RPM packages recommend Tesseract, the Arch package lists it as optional, and the
   container image includes it. On Windows and macOS the page says how to install it, and the
   install guide of each system gives its command with the other media tools.
 - **Tasks — Set Languages of Undetermined Subtitle Tracks reads the language of a picture
-  subtitle.** Once Tesseract and its models are installed, a PGS track, and a VobSub track of an MKV
-  file, that is tagged undetermined is read on a sample of its cues and tagged by the rule a text
-  track is.
+  subtitle.** Once Tesseract and its models are installed, a PGS, VobSub, or DVB track that is
+  tagged undetermined is read on a sample of its cues and tagged by the rule a text track is. A
+  track whose cues hold another language in more than a third of them keeps its tag, such as a dual
+  subtitle or one whose cues take turns in two languages, while a track with a few cues of another
+  language, such as a song, is set.
 - **Tasks — Set Languages of Undetermined Audio Tracks hears which language a track speaks, with
   the speech language model you install on Settings → Media Tools.** The model is sherpa-onnx with
   Silero VAD and OpenAI's Whisper, about 200 MB, and Tabularr installs it on Windows, Linux, and
@@ -448,6 +455,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A task writes a small file on a nearly full disk, and the message about free space
+  gives sizes you can read.** Tabularr keeps 256 MB free beside each output a task writes, but an
+  output whose estimate is under a hundredth of that, about 2.6 MB, such as the SRT file of
+  Convert Embedded Picture Subtitles to SRT Files or the cover of Cover Burned-in Subtitles, now
+  needs only its own size free. A larger output that does not fit is refused with a message such
+  as "The disk of /srv/media/Movie (2020)/.tmp has 299 KB free, and Tabularr keeps 256 MB free
+  beside each output it writes, so the output of /srv/media/Movie (2020)/Movie (2020).mkv, about
+  1.2 GB, was not written."
+- **UI — A value Tabularr is working out again shows faded, and a filter leaves its file
+  out.** After an update that changes how Tabularr works out a file's length, frame count, overall
+  bitrate, video bitrate, a track's start, length, or Language Normalized, or an audio track's
+  ReplayGain, Tabularr works the value out again for every file in the background, newest files
+  first and never while a library scan runs, without reading the files again. Until then the table
+  shows the stored value faded with a tooltip and sorts it after every other value, and a filter, an
+  Auto Tagging rule, and a Folder view count leave the file out of the rule and of its opposite, with
+  a line under the path bar that says how many files wait. A task works the value out on the spot.
+  On a library of 134,000 files the update spends about half a second on these values, where it
+  spent about 1.6 seconds.
+- **Tasks — Find Low Bitrate for Resolution puts off a file whose bitrate waits for Tabularr to read
+  which program wrote its statistics tags.** The file is listed under Deferred with what to do, and
+  Retry Deferred checks it once Tabularr has read the writer, where the run used to take the file's
+  overall bitrate less its audio in its place.
 - **Library — A file's History lists its own versions, then the other files of each episode it
   holds.** Two copies of one episode shared one History, which numbered each copy as a version of
   the other. Each file now has its own line of versions, and below them each other file of the
@@ -466,6 +495,17 @@ All notable changes to this project are documented here. The format follows
   preset still has the template's name. A preset you change in any way, its name or its description
   included, keeps what you saved from then on, and so does a duplicate of a preset. The update finds
   the copies you saved before it that still match a form their template had, and those follow too.
+- **UI — The path bar names a title's folder only when another title would read the same.** The last
+  part of the path bar shows the folder name rather than the title only when another title of the
+  same kind and the same year has that title, as two copies of one movie do. The movie Zodiac (2007)
+  reads "Zodiac", where it read "Zodiac (2007) {tmdb-1949}" because an album named Zodiac exists.
+- **Library — The Title History leads each line a run wrote to that run's log.** A merge that a library
+  scan makes after another app moved the files, such as Lidarr renaming an artist folder, says "Found
+  by Library Scan", and a folder that a task renamed or moved names the task, such as "By Rename Title
+  Folders to Match Media Manager", each with *View Log* for the run. Every other change Tabularr makes
+  during a run, a move of a media location included, names the run the same way. A line whose run was
+  deleted keeps its words and says Tabularr where it named the run.
+
 - **Tasks — Accept Staged Output's reasons on the Tasks page are clearer.** A refused Accept names
   the Staged Files row and the first part of a join rather than "the row" and "part 1", and says
   "a file that Accept moves" rather than "a file the install moves". When the trash could not take
@@ -504,7 +544,8 @@ All notable changes to this project are documented here. The format follows
   Files ending in `.mpc`, `.spx`, `.tak`, `.ofr`, `.m4b`, `.aifc`, and `.dsf` are in the built-in
   `audio` group, so a scan of a music library puts each into its album, and Write ReplayGain Tags
   and Embed Cover Art in Music Files reach it. An `audio` group you changed yourself stays as you
-  set it.
+  set it. FFmpeg cannot decode OptimFROG, so every task that decodes audio skips an `.ofr` file with
+  that reason, while the tasks that write tags and cover art still change it.
 - **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files write DSF files.** The tag of a
   DSF file goes at its end, where its header points, and the samples are copied byte for byte.
 - **Tasks — A system task's count shows under its results bar, as a user task's does.** On the Tasks
@@ -834,6 +875,60 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Rebuild Track Size Metadata takes an MKV whose copied statistics tags name
+  mkvpropedit.** FFmpeg, HandBrake, Tdarr, and Unmanic keep the tags of the file they encode, and
+  when mkvpropedit wrote those tags the file looked as if its sizes were its own. Such an MKV, one
+  that a program other than mkvmerge wrote, now counts as having wrong track sizes when the video
+  bitrate its tags give lies more than a tenth away from the file's overall bitrate less its audio.
+- **Tasks — Find Duplicate Movie Files and Find Duplicate Episode Files leave out a release's
+  sample.** A short sample video in a title folder, which Remove Release Leftover Files counts as a
+  sample by the same rule, is no longer listed as a second copy of the film or episode, and its row
+  says that the file is a release's sample.
+- **Tasks — Name Tracks from MediaInfo keeps Forced on a track whose old title alone marked it
+  forced.** The new title keeps the word, so a player still shows the track as forced.
+- **Tasks — The task monitor names a track's format as the media table does.** A report shows
+  TrueHD and MP3 where it showed MediaInfo's own names, such as MLP FBA.
+- **Tasks — A run from the Tasks page or a schedule replaces the waiting output of a file another
+  program changed.** Staged Files then holds one row for the file, the new output, as a rerun from
+  Staged Files already did, and the older output goes to the trash.
+- **Tasks — The results bar of a run adds up to the whole run.** The part for files left as they
+  were no longer leaves a gap beside the failed files.
+- **Tasks — Name Tracks from MediaInfo, Set File Titles from Media Titles, and Set Languages of
+  Undetermined Subtitle Tracks ask the media servers to read a file they changed.** Each sends Plex,
+  Jellyfin, and Emby a library scan of the changed title's folder, as the other tasks that change a
+  file in place do, so the servers show the new titles and languages without waiting for their own
+  scan.
+- **Tasks — The task monitor names the rows of a task that works on folders as folders.** Its empty
+  tabs and its page size read "No folders in this tab" and "Folders Per Page" for Remove Empty Title
+  Folders, and "Title Folders Per Page" for a task that works on title folders.
+- **Settings — Installing the speech language model on a Linux system without bzip2 says to install
+  bzip2.** The message names the program to install and says to install the tool again, and tar's
+  own words go to the log.
+
+- **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
+  server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
+  or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the
+  connection check sees it answer again, also while the task's schedule is turned off, so a new
+  folder its changes name no longer waits for the next Library Scan. The run's closing line then says
+  that Tabularr reads the server again once it answers, where it said that the next run asks it again
+  though no run came while the schedule was off. Two reads of one server that save where they read up
+  to at the same moment no longer write over each other, so a folder is no longer queued for a scan a
+  second time.
+- **Library — A folder that changes while a long Library Scan runs is never left unscanned.** The
+  folders that the folder watcher, Get Recent Changes from Managers and Servers, Sonarr, Radarr,
+  Lidarr, the API, and the scan buttons ask to scan behind a running scan now wait in one list of
+  folders that one waiting scan of each kind holds, and the running scan takes from it the folders
+  it walked. A folder asked for again in the same second as the running scan read the list could be
+  taken without its new change being read, and it now waits for the next scan. The update moves
+  every folder a waiting scan held, and the work earlier scans owed, into the new lists, so no
+  folder and no owed read is lost.
+- **Tasks — In Move to Trash, an NFO file that waited for its video goes to the trash when the video cannot.** When
+  the run holds an NFO file before its video, as it does for a video whose name starts with a lower case
+  letter after m or a letter outside English, and the video then could not be moved or was deleted by
+  another app before the run got to it, the NFO file now goes to the trash on its own, and you restore
+  it on its own. When the run reaches its time limit before the video, the NFO file's result says it
+  stayed in its folder, where it said that the file would go to the trash with the video.
+
 - **Tasks — A running task's counts move on a page left open.** The count under a running task's
   results bar on its Active Now card, such as "3 of 10 processed", the bar's changed, failed, and
   skipped parts, and the count beside the percent in the task monitor now move as the run works,
@@ -922,6 +1017,13 @@ All notable changes to this project are documented here. The format follows
   staged.", as it already did for an original that changed after its output was staged, and the
   file's details in the run name the file, as in "A file took the name Show - S01E01.en.ass after
   the output was staged."
+- **Tasks — The Find tasks and most other tasks no longer run out of memory on a library of
+  millions of files.** A task held every file of its run in memory from the start, so Find Mixed
+  Release Groups passed the task worker's memory limit at about 1.6 million files and Find Low
+  Bitrate for Resolution at about 2.5 million. A task that works one file, one title, or one season
+  at a time now keeps the run's list in a temporary file and holds a few thousand files at a time,
+  with the same results, rows, and counts. A run stopped while it is still finding files now keeps
+  no file rows, and its Task Monitor says it was canceled while it was finding files.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could

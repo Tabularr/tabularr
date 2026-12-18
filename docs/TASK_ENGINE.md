@@ -207,6 +207,46 @@ apart, as "3,181 files added" for a first scan or "3 of 3,181 files added; 5 cha
 system tasks counted stored no noun, so it reads as it did, "Completed" under its bar and its whole
 closing sentence under its name.
 
+### A run that works a page of titles at a time
+
+A batch run whose task takes the files as the search finds them works a page of whole titles at a
+time and holds no list of the whole run, so its memory does not grow with its scope.
+`BatchProcessor::runsByPage()` decides it: the processor provides none of its own files, narrows,
+orders, or settles none of the found files, carries no sidecars, finds no sources that moved, and
+has no `beforeRun()`, and the run's batches hold one file, a title, or a season. Every other run,
+and every run in batches of a folder or of every file, holds its whole list as before.
+
+Such a run keeps its files in `RunList`, temporary tables on the worker's own connection, which
+SQLite writes to a file of its own under the system's temporary folder and frees with the
+connection, however the worker ends. It works in three passes, with the same files, batches,
+order, rows, counts, and requests to other apps as a run with the whole list, which
+`BatchRunResultsTest` compares case by case:
+
+- The search. `BatchFileDiscoverer::listInto()` walks the run's scope with the walk's own rules and
+  spellings and hands each accepted file to the working table as it meets it, and a database read
+  reads the library on a read-only connection of its own (`LibraryListingReader`) one row at a
+  time. A named folder inside another named folder is walked once, as its own root. The table
+  gives the files back sorted byte by byte and each once, the order `sort()` gives the whole list,
+  with the named files that are gone after them.
+- The listing. The run numbers its files in that order with each one's title folder, names the
+  season or title row of each a page of whole titles at a time, and writes the Task Monitor's list
+  a few thousand files at a time. A row's place is the place of its first file, and rows that
+  share a name are named apart once all are written, as a run with the whole list names them.
+  Before the first row, `onListingStarted()` writes the run's stage list with Find Files still
+  on, and `onListComplete()` writes it done once the list is whole, with the counts and the
+  "Found N files" announcement. While Find Files is on, the Task Monitor shows no rows and
+  "Finding files", and a run that ends then, stopped, failed, or killed, keeps none of its rows:
+  `TaskJobLifecycleRepository::finalizeUnresolvedJobFiles()` removes its file rows and its season
+  or title rows, and its Task Monitor says the task was canceled, or stopped, while it was finding
+  files, so it has no file results. Stop is read between the listing's pages.
+- The work. The run reads a page of whole titles at a time in the order of each title's first
+  file, or of each season or title row's first file for a run that batches by them, or a page of
+  files in the list's order for batches of one file. A title takes its count from the whole list,
+  so a title whose files come apart in the list's order, such as the files outside every library
+  in two named folders, completes once, after its last file, which is when the run asks the media
+  manager and the media servers about it. Skip Processed Files reads the processed memory of each
+  page, and Stop is read between batches as before.
+
 ## Launch
 
 `TaskHandler::launch()` is the one launch path for the browser, the API, a trigger, a
@@ -513,7 +553,7 @@ sends one while the run stays queued.
 A run whose start moves later goes the other way, and is announced the same way. A delayed launch
 that joins a waiting run, as Bazarr's folder webhook does for each file it writes into one folder,
 moves the run's start out through `TaskQueueRepository::deferQueuedJob()`, or through
-`joinQueuedScan()` for a scan, and a run whose start had come while it waited behind another run
+`ScanFoldersOwedRepository::addToWaitingScan()` for a scan, and a run whose start had come while it waited behind another run
 had a card, a chip, and a place in the top bar's count. `TaskHandler` sends a `queued` event with
 `start_moved` when that write moved the start, which `QueuedJobDeferral::Moved` and
 `JoinedScan::$startMoved` say, so Active Now and the chips read themselves again rather than change
@@ -619,7 +659,7 @@ not interchangeable:
 Both compare paths with `SameFileOnDisk`, so a launch collapses only into a job that names the same
 file on this host. Two names that differ only in case are two files on Linux. On Windows and macOS
 they are one file where the disk gives them one device and inode, or gives no answer, as
-[PATHS.md "Comparison keys"](PATHS.md#comparison-keys) says. The folders a queued watch scan takes in
+[PATHS.md "Comparison keys"](PATHS.md#comparison-keys) says. The folders a waiting scan takes in
 compare the same way. A job on a folder does not answer a launch for a file in it, because its run
 may leave that file out, and a job on a file does not answer a launch for the folder. The check that
 makes a launch wait, `hasActiveJobForPath()`, compares by one key for every spelling of a file on
@@ -677,10 +717,27 @@ A system task reads no File List Source and passes none.
 
 A scan that has to wait adds its folders to a scan of the same kind already waiting, so a burst
 of imports, folder changes, and presses behind a running scan leaves one waiting scan.
-`TaskHandler::launch()` asks `TaskQueueRepository::joinQueuedScan()` after the two checks above,
-for every scan-family launch that names folders, whoever queued it. A first scan of 138,000
+`TaskHandler::launch()` asks `ScanFoldersOwedRepository::addToWaitingScan()` after the two checks
+above, for every scan-family launch that names folders, whoever queued it. A first scan of 138,000
 files runs for hours, and on 2026-11-25 production queued 125 Library Scans behind one, nearly
 all from Sonarr and Radarr import hooks.
+
+The waiting scan holds no folders of its own. Each folder it owes is a row of the main database's
+table `scan_owed_folders`, which names the job, the folder, the source that asked for it, and the
+number of the write that last touched it. A launch that no waiting scan takes in queues its own
+scan, whose folders `holdFoldersOf()` then moves into the table and whose options it marks
+`owed_folders`, so the launches after it add theirs to it. `TaskJobRepository::JOB_COLUMNS` reads
+a marked job's rows as its target paths, so the task list, the queue, and every other reader see
+its folders. The worker that starts the job takes the rows into the job's own target paths,
+`takeForRun()`, so the run's record names what it scans, and a job whose every folder a running
+scan took meanwhile ends at its start with nothing to do. Every write of a row takes the next
+value of the sequence `scan_owed_sequences.scan_owed_folders` in the same transaction, which never goes
+back, so a running scan tells a folder written after its read from one it read without comparing
+clocks. The table is in the main database and not in runtime.db because a lost row is a change no
+scan reads until a whole scan, and because the take ends a waiting job in the same transaction as
+its last rows, which SQLite makes atomic only inside one database file. Two launches that find no
+waiting scan at the same moment can still queue two waiting scans of one kind, and the next
+launch joins the older one.
 
 | A waiting scan joins a launch when | Because |
 |---|---|
@@ -715,8 +772,8 @@ receipt names it. A scan button says "Added 3 folders to the scan already queued
 The job vouches for its files, as a [writer handover](FILE_USE.md#writer-handover), only while
 every launch in it did, and the join keeps its `queued_at`, so a join never vouches for a file
 nobody vouched for. A Library Scan reads no handover itself, because the file use probes are a
-batch task's. `runtime.scan_joins` counts the launches of each trigger source that joined a
-waiting scan, and the task list and the task monitor name them as its Sources.
+batch task's. The waiting scan's option `scan_requests` counts the launches of each trigger
+source that asked for it, and the task list and the task monitor name them as its Sources.
 
 ### The job row carries the gates
 
@@ -788,10 +845,13 @@ scan still walked are counted again with the new titles.
 | `canceled` | Stopped by the user | Yes |
 
 `TaskJobLifecycleRepository::markFinished()` writes a terminal state once, and the first
-terminal write wins. One job ends without a worker: a queued watch-triggered Library Scan whose
-folders a running Library Scan walked and then took, in `TaskQueueRepository::takeQueuedWatchScanPaths()`. It
-turns `completed` at 100 percent with the line "Scanned by job #N, the library scan that was
-running." and has no log of its own, because the running job's log holds the walk.
+terminal write wins. One job ends without a worker: a waiting Library Scan whose folders a
+running Library Scan walked and then took, in `ScanFoldersOwedRepository::takeWalked()`. It turns
+`completed` at 100 percent with the line "Scanned by the library scan that was already running,
+#N." and has no log of its own, because the running job's log holds the walk. A waiting scan
+whose last folder that take ended after its worker claimed it ends `completed` at its start, with
+the line "A library scan that was already running scanned every folder this scan was waiting
+for."
 [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) covers which folders it takes. Only `completed` and `completed_with_errors` write 100 percent, as
 `JobLifecycle::endsAtFullPercent()` says. A failed or canceled row keeps the percent it
 reached, and every event that closes it repeats that stored percent.
@@ -1696,7 +1756,11 @@ originals with the options of the run that staged them, and names the rows in th
 through the "Output is waiting in Staged Files" skip, and `StagedReplacement` rejects each old row
 once the run has a new output for its file, whether the output waits or is installed at once,
 and writes "Replaced by the output of a later run" on the old run's row. A run that fails, is
-stopped, or skips the file leaves the old row as it was. A row with the reason
+stopped, or skips the file leaves the old row as it was. A run that names no row, from the Tasks
+page or a schedule, replaces the task's row at the file's path whose original's row has ended,
+because another program changed the original and the scan gave the file a new row, which the
+skip does not know, and `StagedOutputHolder::mayReplace()` asks this only for a task with an output
+waiting. A row with the reason
 `INSTALL_UNFINISHED` is the one exception: `StagedRerun` rejects it before the launch, which puts
 the original back from the trash, because the run reads the original. Apply hands Split its cuts,
 in milliseconds, and the episode of each part through the task's `planClass`, `SplitCutsPlan`.

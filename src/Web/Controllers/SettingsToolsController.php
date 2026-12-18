@@ -13,6 +13,8 @@ use App\Core\Process\ToolAvailability;
 use App\Core\Process\ToolLocator;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
@@ -22,6 +24,7 @@ use App\Tasks\System\InstallExternalToolsSystemTask;
 use App\Tools\Provisioning\HostPackage;
 use App\Tools\Provisioning\HostPackageManager;
 use App\Tools\Provisioning\InstallInstruction;
+use App\Tools\Provisioning\OcrModel;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModels;
 use App\Tools\Provisioning\OcrModelSet;
@@ -361,7 +364,6 @@ final class SettingsToolsController
         $runs = $program !== null && $program->isRunnable();
         $emptied = $program !== null && !$runs && self::onlyEmptied($program);
         $english = $this->ocrModels->setInstalled(OcrModelSet::English);
-        $others = $this->ocrModels->setInstalled(OcrModelSet::OtherLanguages);
         $runsFrom = $runs && $program->resolvedPath !== null ? ['data-tooltip' => 'Runs from ' . $program->resolvedPath] : [];
 
         $badge = match (true) {
@@ -397,22 +399,52 @@ final class SettingsToolsController
                 'size' => $this->byteFormatter->format($this->ocrModelCatalog->bytes(OcrModelSet::English)),
                 'homepageUrl' => ToolPackage::Tesseract->homepageUrl(),
             ],
-            [
-                'package' => OcrModelSet::OtherLanguages->value,
-                'label' => OcrModelSet::OtherLanguages->label(),
-                'badge' => $others
-                    ? [BadgeTone::Success, Icon::ActionSucceeded, 'Ready, installed by Tabularr ' . OcrModelCatalog::VERSION, []]
-                    : [BadgeTone::Info, Icon::StatusInfo, 'Not installed', []],
-                'desc' => $others ? '' : 'Optional. Reads picture subtitles in ' . \App\Core\Utils\ListWords::joined(array_map(
-                    static fn(\App\Tools\Provisioning\OcrModel $model): string => $model->language,
-                    $this->ocrModelCatalog->set(OcrModelSet::OtherLanguages),
-                )) . '.',
-                'instruction' => null,
-                'actionable' => !$others,
-                'size' => $this->byteFormatter->format($this->ocrModelCatalog->bytes(OcrModelSet::OtherLanguages)),
-                'homepageUrl' => 'https://github.com/tesseract-ocr/tessdata_best',
-            ],
+            $this->otherLanguagesRow(),
         ];
+    }
+
+    /**
+     * The Other Subtitle Languages line: ready with every model installed, not installed with none,
+     * and with some, as after a download that stopped partway, how many are installed, which
+     * languages they read, which ones Install adds, and the size of the rest, because the tasks
+     * already read with the models that are there.
+     *
+     * @return array{package: string, label: string, badge: array{0: BadgeTone, 1: Icon, 2: string, 3: array<string, string>}, desc: string, instruction: ?InstallInstruction, actionable: bool, size: string, homepageUrl: string}
+     */
+    private function otherLanguagesRow(): array
+    {
+        $all = $this->ocrModelCatalog->set(OcrModelSet::OtherLanguages);
+        $missing = $this->ocrModels->missing(OcrModelSet::OtherLanguages);
+        $installed = array_values(array_filter($all, fn(OcrModel $model): bool => $this->ocrModels->isInstalled($model)));
+        [$badge, $desc] = match (true) {
+            $missing === [] => [[BadgeTone::Success, Icon::ActionSucceeded, 'Ready, installed by Tabularr ' . OcrModelCatalog::VERSION, []], ''],
+            $installed === [] => [[BadgeTone::Info, Icon::StatusInfo, 'Not installed', []], 'Optional. Reads picture subtitles in ' . self::languagesOf($all) . '.'],
+            default => [
+                [BadgeTone::Info, Icon::StatusInfo, count($installed) . ' of ' . count($all) . ' installed', []],
+                'Reads picture subtitles in ' . self::languagesOf($installed) . '. Install downloads the ' . CountFormatter::noun(count($missing), 'model', 'models') . ' of ' . self::languagesOf($missing) . '.',
+            ],
+        };
+
+        return [
+            'package' => OcrModelSet::OtherLanguages->value,
+            'label' => OcrModelSet::OtherLanguages->label(),
+            'badge' => $badge,
+            'desc' => $desc,
+            'instruction' => null,
+            'actionable' => $missing !== [],
+            'size' => $this->byteFormatter->format(array_sum(array_map(static fn(OcrModel $model): int => $model->bytes, $missing === [] ? $all : $missing))),
+            'homepageUrl' => 'https://github.com/tesseract-ocr/tessdata_best',
+        ];
+    }
+
+    /**
+     * The languages of the models as words joined with "and", such as Spanish, French, and German.
+     *
+     * @param list<OcrModel> $models
+     */
+    private static function languagesOf(array $models): string
+    {
+        return ListWords::joined(array_map(static fn(OcrModel $model): string => $model->language, $models));
     }
 
     /**

@@ -731,7 +731,7 @@ changed has no row.
 | `media_title_id` | The title |
 | `at` | When, in Unix seconds |
 | `action` | A `TitleEventAction` value |
-| `actor` | 0 for Tabularr, 1 for a person, 2 for a folder a scan found renamed or moved, and 3 for such a folder that the title's media manager lists it at |
+| `actor` | 0 for Tabularr, 1 for a person, 2 for a folder a scan found renamed or moved or a merge a scan made, and 3 for such a folder that the title's media manager lists it at |
 | `job_id` | The task run that made the change, or NULL |
 | `part_of` | The merge or split row a change made by a merge or a split belongs to |
 | `other_title_id` | The other title of a merge or a split |
@@ -748,15 +748,24 @@ manager lists it at the new folder. The dialog says "Found by Library Scan" with
 run, and "Sonarr lists the title at this folder." where the media manager does, naming Sonarr,
 Radarr, or Lidarr by the kind its libraries hold, as the title's kind gives it. The fact is kept
 in `actor` because a folder row's `value` holds the old folder, which `foldersNow()` reads, and a
-row whose run was deleted says "Found by Tabularr". "By Tabularr" stays on a folder Tabularr
-renamed or moved itself, a Rename Title Folders run and a request Tabularr sent Sonarr or Radarr
-included.
+row whose run was deleted says "Found by Tabularr". A merge that a library scan makes is found the
+same way, because another app or a person moved the files, so `TitleMerges` merges with
+`TitleChangeCause::found()` and the merge row says "Found by Library Scan" with View Log for that
+scan. `TitleChangeCause::tabularr()` names the run the process belongs to, from `TASK_JOB_ID`, so
+every other change Tabularr makes during a run names that run, and the dialog names the run's task,
+such as "By Rename Title Folders to Match Media Manager" or "By Library Scan" for a split a scan
+makes when a file is back, with View Log for the run, and says "By Tabularr" for a change made
+outside a run or once its run is deleted. The folder writes of `MediaManagerSatelliteRepository`,
+which follow a title folder a task moved or asked Sonarr, Radarr, or Lidarr to move, the stored path
+moves of `MediaLocationMoveRepository`, which follow a folder a Rename Title Folders run renamed and
+move a media location, and a loose film's title following its renamed file record that cause,
+because their trigger's own row names no run.
 `TitleHistory::record()` runs a write and names the cause on the rows it added, as the merge and
 the emptied-title hand-over do, and `TitleHistory::recordOn()` does the same on a repository's
 own runner inside its transaction, which names Tabularr on the choices that Shorten Long Paths
 for Windows keeps, on the episode matches a rename carries to a file's new episodes, on
-the answers a provider fetch takes back when a series' record changes, and on the match of an
-episode a purge removes. A provider choice row that holds no choice, as hiding a title and
+the answers a provider fetch takes back when a series' record changes, on the match of an
+episode a purge removes, and on the folders a task moves. A provider choice row that holds no choice, as hiding a title and
 showing it again leaves one, writes no row when it is added or deleted. SQLite refuses to drop or
 rename a column that a trigger names, so a schema step that drops or renames a column of a table
 the Title History reads drops the `title_history_` triggers first and creates them again from

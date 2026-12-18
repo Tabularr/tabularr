@@ -81,6 +81,8 @@ final class TunableConstOwnershipTest extends TestCase
         // STAYS (permanent)
         'Tasks/AudioTracks/AbstractAddAudioTrackTask.php::DEFAULT_EVERY_LANGUAGE'
             => 'STAY: tier-3 feeder, the default of an option both Add Stereo AAC Track and Add AC3 Track from DTS or TrueHD declare in #[Task(defaults)], held on their shared base so the two cannot differ.',
+        'Library/Files/ReleaseSampleRule.php::DEFAULT_LONGEST_SAMPLE_MINUTES'
+            => 'STAY: tier-3 feeder, the default of Longest Sample, which Remove Release Leftover Files declares in #[Task(defaults)] and the duplicate finders and the ReleaseSamples fact read too, held on the rule they share so a sample is one thing for all of them.',
         'Tasks/AudioTracks/AbstractAddAudioTrackTask.php::DEFAULT_MAKE_DEFAULT'
             => 'STAY: tier-3 feeder, the default of an option both Add Stereo AAC Track and Add AC3 Track from DTS or TrueHD declare in #[Task(defaults)], held on their shared base so the two cannot differ.',
         'Tasks/AudioTracks/AbstractAddAudioTrackTask.php::DEFAULT_TRACK_TITLE'
@@ -266,6 +268,11 @@ final class TunableConstOwnershipTest extends TestCase
         'Tasks/System/StatisticsWriterBackfillDuty.php::BUDGET_SECONDS'
             => 'STAY: how long one tick of the background runner reads before the runner turns to its '
              . 'other duties, which sets only the pace of a read every file gets once.',
+        'Tasks/System/MediaInfoDerivationDuty.php::BATCH'
+            => 'STAY: how many files one transaction works out, which changes no answer.',
+        'Tasks/System/MediaInfoDerivationDuty.php::BUDGET_SECONDS'
+            => 'STAY: how long one tick of the background runner works before the runner turns to its '
+             . 'other duties, which sets only the pace of a pass every waiting file gets once.',
         'Streaming/HlsOutputDuty.php::LIMIT_FILE'
             => 'STAY: the name of the session file that holds a limit, not the limit itself.',
         'Streaming/MatroskaKeyframeIndex.php::DEFAULT_TIMESTAMP_SCALE'

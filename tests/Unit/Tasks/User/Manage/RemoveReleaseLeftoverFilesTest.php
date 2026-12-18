@@ -18,6 +18,7 @@ use App\Core\Utils\UniquePathBuilder;
 use App\Library\Cleanup\TrashFileMover;
 use App\Library\Extensions\ExtensionGroupDefaults;
 use App\Library\Extensions\ExtensionGroups;
+use App\Library\Files\ReleaseSampleRule;
 use App\Library\Files\SampleVideoFacts;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
@@ -235,7 +236,7 @@ final class RemoveReleaseLeftoverFilesTest extends TestCase
         $taskRunOptions = new TaskRunOptions();
         $taskRunOptions->initialize($options);
 
-        return new RemoveReleaseLeftoverFiles($config, $logger, $resultHandler, $mover, $titles, $sampleFacts, $groups, $taskRunOptions);
+        return new RemoveReleaseLeftoverFiles($config, $logger, $resultHandler, $mover, new ReleaseSampleRule($titles, $sampleFacts), $groups, $taskRunOptions);
     }
 
     private function file(string $below): string

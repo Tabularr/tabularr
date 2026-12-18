@@ -340,8 +340,9 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     {
         // The clause that leaves out the hidden work folders' files reads media_files again, but
         // only the row of the file it tests, see MediaTableWhereBuilder::libraryScopeCondition(),
-        // and the cover image test reads only the video tracks of the file it tests.
-        $ownRows = preg_replace([self::HIDDEN_LIBRARIES_CLAUSE, self::SAME_FILE_TRACKS_CLAUSE], '', $full->sql) ?? $full->sql;
+        // the cover image test reads only the video tracks of the file it tests, and the tests of a
+        // value that waits read only the general row of the file they test, see WaitingMediaInfo.
+        $ownRows = preg_replace([self::HIDDEN_LIBRARIES_CLAUSE, self::SAME_FILE_TRACKS_CLAUSE, ...WaitingMediaInfo::JOURNAL_COVERED_TESTS], '', $full->sql) ?? $full->sql;
         foreach (array_keys(MediaChangeJournal::TABLES) as $table) {
             if (preg_match_all('/\b' . $table . '\b/', $ownRows) > 1) {
                 return null;

@@ -16,6 +16,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -31,6 +32,7 @@ use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LibraryLookups;
 use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Facts\ReleaseSamples;
 use App\Tasks\Facts\VideoCopies;
 use App\Tasks\Facts\VideoPictures;
 
@@ -45,6 +47,10 @@ use App\Tasks\Facts\VideoPictures;
  * a duplicate, whatever a media server shows, because Plex shows any two files of one episode as two
  * versions, a forgotten copy included. The picture of each file is the one Tabularr stores, read again
  * when the file changed since.
+ *
+ * A release's sample is no copy: a video that {@see ReleaseSamples} counts a sample, by the rule Remove
+ * Release Leftover Files reads before it moves one to the trash, is neither compared nor listed, so the
+ * tasks never disagree about a file.
  */
 abstract class AbstractDuplicateVideoFinder extends AbstractBatchProcessor
 {
@@ -79,6 +85,9 @@ abstract class AbstractDuplicateVideoFinder extends AbstractBatchProcessor
     #[SkipReason(when: 'The file itself has no video stream with a picture size, so its picture cannot be compared with another.', blocked: true)]
     protected const string NO_VIDEO = 'The file has no video stream';
 
+    #[SkipReason(when: "The video is named or filed as a sample, runs no longer than five minutes, and no media manager or media server lists it, so it is a release's sample, which Remove Release Leftover Files moves to the trash, and not a copy of the film or the episode.")]
+    protected const string SAMPLE = "The file is a release's sample";
+
     public function __construct(
         Config                              $config,
         LoggerInterface                     $logger,
@@ -88,6 +97,7 @@ abstract class AbstractDuplicateVideoFinder extends AbstractBatchProcessor
         protected readonly LibraryLookups   $libraryLookups,
         protected readonly TaskRunOptions   $taskRunOptions,
         protected readonly LiveFileQuery    $liveFileQuery,
+        protected readonly ReleaseSamples   $releaseSamples,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -143,6 +153,13 @@ abstract class AbstractDuplicateVideoFinder extends AbstractBatchProcessor
         if ($this->libraryLookups->mediaKind($path) !== $this->mediaKind()) {
             return ItemResult::unchanged($this->otherKindReason());
         }
+        $ownSample = $this->sampleLength($path, $taskRunFile->getMediaFileId());
+        if ($ownSample instanceof Result) {
+            return $ownSample;
+        }
+        if ($ownSample !== null) {
+            return ItemResult::unchanged(TaskSkip::of(self::SAMPLE));
+        }
         $read = $this->copies($path)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Result::dependencyFailure('Could not read the other files of the same episode or film')->withCause($read);
@@ -168,8 +185,17 @@ abstract class AbstractDuplicateVideoFinder extends AbstractBatchProcessor
         $versions = [];
         $editions = [];
         $unread = [];
+        $samples = [];
         foreach ($found['copies'] as $copy) {
             $name = basename($copy['path']);
+            $sample = $this->sampleLength($copy['path'], null);
+            if ($sample instanceof Result) {
+                return $sample;
+            }
+            if ($sample !== null) {
+                $samples[] = $name . ' (' . DurationFormatter::words((int) round($sample)) . ')';
+                continue;
+            }
             if ($this->setsEditionsApart() && self::editionKey($copy['edition']) !== self::editionKey($found['edition'])) {
                 $editions[] = $name . ' (' . ($copy['edition'] ?? 'no edition named') . ')';
                 continue;
@@ -186,8 +212,12 @@ abstract class AbstractDuplicateVideoFinder extends AbstractBatchProcessor
         }
 
         if ($duplicates === []) {
-            $reason = $unread !== [] ? TaskSkip::of(self::NOT_COMPARED, unit: $this->unit()) : $this->onlyVersionsReason();
-            foreach (self::copyDetails([], $versions, $editions, $unread) as $detail) {
+            $reason = match (true) {
+                $unread !== []                    => TaskSkip::of(self::NOT_COMPARED, unit: $this->unit()),
+                $versions === [] && $editions === [] => TaskSkip::of(self::ONLY_FILE, unit: $this->unit()),
+                default                           => $this->onlyVersionsReason(),
+            };
+            foreach (self::copyDetails([], $versions, $editions, $unread, $samples) as $detail) {
                 $reason = $reason->withDetail($detail);
             }
 
@@ -199,12 +229,29 @@ abstract class AbstractDuplicateVideoFinder extends AbstractBatchProcessor
             self::RESULT_PICTURE    => $picture['label'],
         ]);
         $report = FileReport::summary(CountFormatter::withNoun(count($duplicates), 'other file also holds', 'other files also hold') . ' this ' . $this->unit() . ' at ' . $picture['label']);
-        foreach (self::copyDetails($duplicates, $versions, $editions, $unread) as $detail) {
+        foreach (self::copyDetails($duplicates, $versions, $editions, $unread, $samples) as $detail) {
             $report = $report->withDetail($detail);
         }
 
         return Result::successWithObject(ProcessOutcome::matched()->withReport($report), 'Another file holds the same ' . $this->unit() . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(static::class));
+    }
+
+    /**
+     * The length in seconds of a video that is a release's sample, null for any other video, or the
+     * failure of the read.
+     *
+     * @return Result<ProcessOutcome>|float|null
+     */
+    private function sampleLength(string $path, ?int $mediaFileId): Result|float|null
+    {
+        $read = $this->releaseSamples->of($path, $mediaFileId)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Result::databaseFailure('Could not tell whether a video is a sample')->withCause($read);
+        }
+        ['sample' => $sample, 'seconds' => $seconds] = $read->getValue();
+
+        return $sample ? $seconds ?? 0.0 : null;
     }
 
     /**
@@ -252,9 +299,10 @@ abstract class AbstractDuplicateVideoFinder extends AbstractBatchProcessor
      * @param list<string> $versions
      * @param list<string> $editions
      * @param list<string> $unread
+     * @param list<string> $samples
      * @return list<FileReportDetail>
      */
-    private static function copyDetails(array $duplicates, array $versions, array $editions, array $unread): array
+    private static function copyDetails(array $duplicates, array $versions, array $editions, array $unread, array $samples): array
     {
         $details = [];
         foreach ([
@@ -262,6 +310,7 @@ abstract class AbstractDuplicateVideoFinder extends AbstractBatchProcessor
             ['Versions', $versions, FileReportTagTone::Fact],
             ['Other editions', $editions, FileReportTagTone::Fact],
             ['Not compared', $unread, FileReportTagTone::Fact],
+            ['Samples', $samples, FileReportTagTone::Fact],
         ] as [$label, $names, $tone]) {
             if ($names !== []) {
                 $details[] = FileReportDetail::tags($label, TitleComparisonReport::tags($names), $tone);
