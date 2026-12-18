@@ -71,6 +71,7 @@ final class LibrariesAndConnectionsStartTest extends TestCase
         $this->db = null;
         gc_collect_cycles();
         putenv($this->previousDataDir === false ? AppDataRoot::ENV_VAR : AppDataRoot::ENV_VAR . '=' . $this->previousDataDir);
+        AppDataRoot::setSeedConfigPathForTests(null);
         AppDataRoot::resetForTests();
         parent::tearDown();
     }
@@ -208,6 +209,30 @@ final class LibrariesAndConnectionsStartTest extends TestCase
             ['An earlier version of Tabularr stopped using Sonarr and Plex without showing them, so Tabularr brought them back, turned off and with their data, and Settings lists Plex as Plex (Jellyfin). Turn them on or delete them in Settings, on the Connections page.'],
             array_values(array_filter($this->logger->messagesAt(LogLevel::Warning), static fn(string $message): bool => str_starts_with($message, 'An earlier version'))),
         );
+    }
+
+    /**
+     * A config.json an older install left in the program folder seeds a data root that has none,
+     * and the first start moves its libraries and connections into the database and the copy, as
+     * it moves those of a config.json the data root held.
+     */
+    public function testAConfigJsonInTheProgramFolderBringsItsLibrariesAndConnections(): void
+    {
+        $this->writeConfig(4, $this->libraries(['Movies', 'Shows']), $this->connections());
+        $seed = $this->root . '/program-config.json';
+        self::assertTrue(rename($this->root . '/config.json', $seed));
+        AppDataRoot::setSeedConfigPathForTests($seed);
+        $this->open();
+
+        $started = $this->start()->run();
+
+        self::assertTrue($started->isSuccess(), $started->getMessage());
+        self::assertSame(['movies', 'shows'], $this->liveLibraries());
+        self::assertSame(['plex', 'radarr'], $this->liveConnections());
+        $config = $this->readJson($this->root . '/config.json');
+        self::assertSame(5, $config['schema_version'] ?? null);
+        self::assertArrayNotHasKey('libraries', $config);
+        self::assertSame(['plex', 'radarr'], $this->sortedKeys($this->readJson($this->copyPath())['connections'] ?? null));
     }
 
     /** Once the database is the one store, a hand edit of config.json or of the copy changes nothing. */
