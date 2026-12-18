@@ -150,7 +150,9 @@ final class SpokenLanguageListenerListensTest extends TestCase
         $starts = array_map(static fn(array $run): float => (float) $run['argv'][(int) array_search('-ss', $run['argv'], true) + 1], $this->runsOf(ExternalTool::Ffmpeg));
         self::assertCount(7, $starts);
         self::assertEqualsWithDelta(600.0 * 0.3 - 15.0, $starts[0], 0.01);
-        self::assertGreaterThanOrEqual(600.0 * 0.2 - 15.0, min($starts));
+        foreach ($starts as $start) {
+            self::assertGreaterThanOrEqual(600.0 * 0.2 - 15.0, $start);
+        }
     }
 
     /** The first three stretches are always heard, so a third that names another language leaves the track. */
