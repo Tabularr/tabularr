@@ -166,6 +166,20 @@ final class SiteTaskBlocksTest extends TestCase
         );
     }
 
+    /** A number whose 0 has a name of its own, such as No Limit, gives that name as its default, as Run Task does. */
+    public function testAZeroDefaultReadsAsTheOptionsZeroLabel(): void
+    {
+        $data = self::catalog()->toArray();
+        $data['tasks']['aaaa0002']['options'] = [
+            ['key' => 'speed', 'label' => 'Read Speed Limit', 'type' => 'number', 'description' => 'A limit.', 'default' => 0, 'min' => 0, 'unit' => 'MB/s', 'zero_label' => 'No Limit'],
+            ['key' => 'again', 'label' => 'Check Again After', 'type' => 'number', 'description' => 'A wait.', 'default' => 3, 'min' => 0, 'unit' => 'days', 'zero_label' => 'Every Run'],
+        ];
+        $markdown = (new TaskBlocks(new TaskCatalog($data)))->expand('<!-- task:options aaaa0002 -->')['markdown'];
+
+        self::assertStringContainsString('| *Read Speed Limit* | No Limit | A limit. At least 0 MB/s. |', $markdown);
+        self::assertStringContainsString('| *Check Again After* | 3 days | A wait. At least 0 days. |', $markdown);
+    }
+
     public function testAnOptionsWarningFollowsItsDescriptionBehindTheWarningIcon(): void
     {
         $data = self::catalog()->toArray();
