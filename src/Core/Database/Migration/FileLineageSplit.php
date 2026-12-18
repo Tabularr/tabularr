@@ -73,7 +73,7 @@ final class FileLineageSplit
     private array $pendingHistory = [];
 
     /** @var array<string, bool> */
-    private array $mediaExtensions;
+    private readonly array $mediaExtensions;
 
     public function __construct(
         private readonly SqliteStatementRunner $runner,
