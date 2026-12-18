@@ -22,8 +22,11 @@ final readonly class TaskProgressEvent implements MercureEvent
     public const string START_MOVED = 'start_moved';
 
     /**
-     * The field of an event that carries the run's count so far, as `['done' => 2550, 'whole' =>
-     * 3181]`, which app/task-activity-refresh writes under a running system card's results bar.
+     * The field of an event that carries the run's counts so far, as `['done' => 4, 'whole' => 10,
+     * 'evaluated' => 3, 'failed' => 1, 'skipped' => 2, 'changed' => 1, 'matched' => 0,
+     * 'would_change' => 0]`, where done is the evaluated and the failed items together. From it
+     * app/task-activity-refresh writes a running card's results and its bar, and app/task-monitor
+     * the monitor's count.
      */
     public const string RESULT_COUNTS = 'result_counts';
 

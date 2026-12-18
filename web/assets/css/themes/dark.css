@@ -84,6 +84,10 @@
     --topbar-border: var(--frame);
     --topbar-text: var(--text-emphasis);
     --topbar-search-text: var(--text-emphasis);
+    /* The current page's wash in the top bar is mixed in oklab, so it reads as the teal of the
+       neon, as the Filters wash does. Mixed in oklch over the slate it took a hue between
+       the two, a blue. */
+    --topbar-btn-bg-active: color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--topbar-bg));
     --scrollbar-thumb: color-mix(in oklab, var(--text-muted) 50%, transparent);
     --ctl-secondary-bg: var(--bg-elevated);
     --ctl-secondary-bg-hover: color-mix(in oklch, var(--text-emphasis) 8%, var(--bg-elevated));

@@ -538,7 +538,38 @@ final class TaskProgressReporterTest extends TestCase
         $reporter->emit('completed', 100, 'Scanning files done, step 1 of 11');
 
         self::assertArrayNotHasKey(TaskProgressEvent::RESULT_COUNTS, $published[0], 'a run that has counted nothing sends no count');
-        self::assertSame(['done' => 2550, 'whole' => 3181], $published[1][TaskProgressEvent::RESULT_COUNTS]);
+        self::assertSame(
+            ['done' => 2550, 'whole' => 3181, 'evaluated' => 2550, 'failed' => 0, 'skipped' => 0, 'changed' => 0, 'matched' => 0, 'would_change' => 0],
+            $published[1][TaskProgressEvent::RESULT_COUNTS],
+        );
+    }
+
+    /**
+     * A user task's push carries every count its card's results show, so a page left open writes
+     * "4 of 10 files processed" and the bar's changed, failed, and skipped parts from each push.
+     */
+    public function testAFlushCarriesAUserRunsWholeTally(): void
+    {
+        /** @var list<array<string, mixed>> $published */
+        $published = [];
+        $mercurePublisher = self::createStub(MercurePublisher::class);
+        $mercurePublisher->method('publishTaskEvent')->willReturnCallback(
+            static function (int $jobId, TaskProgressEvent $event, bool $alsoGlobal = false) use (&$published): Result {
+                $published[] = $event->toArray();
+                return Result::success();
+            },
+        );
+        $jobRepository = self::createStub(TaskJobLifecycleRepository::class);
+        $jobRepository->method('updateProgress')->willReturn(Result::success());
+
+        $reporter = new TaskProgressReporter(new \App\Core\Utils\SystemMonotonicClock(), $jobRepository, $mercurePublisher, self::createStub(ResultHandler::class), 42, 'move-files');
+        $reporter->setResultCounts(new TaskRunSummary(10, 3, 1, 2, 1, matched: 4, wouldChange: 5));
+        $reporter->emit('running', 40, 'Processing file 6 of 10…');
+
+        self::assertSame(
+            ['done' => 4, 'whole' => 10, 'evaluated' => 3, 'failed' => 1, 'skipped' => 2, 'changed' => 1, 'matched' => 4, 'would_change' => 5],
+            $published[0][TaskProgressEvent::RESULT_COUNTS],
+        );
     }
 
     public function testATaskWithoutStagesPublishesNoChecklistAndClearsNothing(): void

@@ -94,6 +94,27 @@ final class TaskMonitorModalViewTest extends TestCase
     }
 
     /**
+     * A running run that counts files marks its count beside the percent, so app/task-monitor writes
+     * it again from each push of the run. One that has not counted yet has the count hidden until
+     * its first push, and one that counts seasons or titles, which a push does not count, has no mark.
+     */
+    public function testARunningRunMarksItsCountForThePushes(): void
+    {
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $running = $renderer->render('partials/task-monitor-progress.php', ['jobId' => 42, 'job' => $this->job('running'), 'tabCounts' => ['all' => 10, 'changed' => 3]]);
+        $queued = $renderer->render('partials/task-monitor-progress.php', ['jobId' => 42, 'job' => $this->job('queued'), 'tabCounts' => []]);
+        $bySeason = $renderer->render('partials/task-monitor-progress.php', ['jobId' => 42, 'job' => $this->job('running', reportUnit: 'season'), 'tabCounts' => ['all' => 10, 'changed' => 3]]);
+        $finished = $renderer->render('partials/task-monitor-progress.php', ['jobId' => 42, 'job' => $this->job('completed'), 'tabCounts' => ['all' => 10, 'changed' => 3]]);
+
+        self::assertStringContainsString('<span class="tm-progress-counts" data-live-counts data-noun-one="file" data-noun-many="files">', $running);
+        self::assertStringContainsString('<strong data-live-done>3</strong> of <strong data-live-whole>10</strong> <span data-live-noun>files</span>', $running);
+        self::assertStringContainsString('<span class="tm-progress-counts" data-live-counts data-noun-one="file" data-noun-many="files" hidden>', $queued);
+        self::assertStringNotContainsString('data-live-counts', $bySeason);
+        self::assertStringNotContainsString('data-live-counts', $finished);
+        self::assertStringContainsString('<strong>3</strong> of <strong>10</strong> files', $finished);
+    }
+
+    /**
      * A deferred file is settled for this run, as the bar's segment and the finished run's count
      * say, so a working run whose files were all deferred so far does not read "0 of" its total.
      */
@@ -561,10 +582,11 @@ final class TaskMonitorModalViewTest extends TestCase
     }
 
     /** @param list<string> $paths */
-    private function job(string $status, ?int $retryOfJobId = null, ?int $realRunOfJobId = null, array $paths = ['/media']): TaskJob
+    private function job(string $status, ?int $retryOfJobId = null, ?int $realRunOfJobId = null, array $paths = ['/media'], string $reportUnit = 'file'): TaskJob
     {
         return self::assertSucceeded(TaskJob::fromRow([
             'id' => 42,
+            'report_unit' => $reportUnit,
             'retry_of_job_id' => $retryOfJobId,
             'real_run_of_job_id' => $realRunOfJobId,
             'task_key' => 'find-example-files',

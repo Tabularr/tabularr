@@ -195,9 +195,13 @@ followed by the count's sentence, so they still read a whole sentence, and a run
 empty names its task first on the Events page and in its notifications, as "'Measure Folder Sizes'
 finished: 7 data folders measured.", as a library scan's run does. A library scan passes the walk's
 count of the files it checked to the bar while the walk runs, as "2,550 of 3,181 checked", so the
-walk's line says only "Scanning files" and its step. Each progress push of a run that holds a count
-carries it as `result_counts`, and the Tasks page writes it under a running system card whose
-results name their word in `data-live-tally`, so the count moves with the run on a page left open, and its finished count reads the new files
+walk's line says only "Scanning files" and its step. Each progress push of a run that holds a count,
+a user task's run or a system task's, carries its counts as `result_counts`. The Tasks page writes
+them under a running card whose results name their word in `data-live-tally` and draws its results
+bar again when the bar names its first part in `data-live-bar`, and the task monitor writes its
+count marked `data-live-counts`, so the counts move with the run on a page left open. A run that
+reports by season or title has no such mark, because a push counts its files. A library scan's
+finished count reads the new files
 apart, as "3,181 files added" for a first scan or "3 of 3,181 files added; 5 changed", from the
 `result_matched` column, which no other system run uses. A run that finished before
 system tasks counted stored no noun, so it reads as it did, "Completed" under its bar and its whole

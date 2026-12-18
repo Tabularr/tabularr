@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashPathProvider;
@@ -30,6 +31,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\OutputTempPaths;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -163,6 +165,37 @@ final class StagedOutputInstallerJoinTest extends TestCase
         self::assertSame($before, $this->names());
         self::assertFileExists($this->folder . '/.tmp/joined.mkv');
         self::assertFileDoesNotExist($this->trash . '/Movie (1999) - cd2.avi.trashed');
+    }
+
+    /**
+     * Accept's row says "The Events page says why" when the trash could not take a part or a file
+     * could not be moved into place, so the reason the file system gave is logged at a level the
+     * Events page shows.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('failuresTheEventsPageExplains')]
+    public function testTheReasonOfATrashOrMoveFailureReachesTheEventsPage(string $refused, bool $crossDevice, string $reason): void
+    {
+        $spy = new SpyLogger();
+        $transfer = $crossDevice
+            ? FileTransferFactory::crossDeviceRefusingCopyFrom([$this->folder . '/' . $refused])
+            : FileTransferFactory::refusingToMoveFrom($this->folder . '/' . $refused);
+
+        $result = $this->installer($transfer, $spy)->install($this->files(), new TaskRunFile($this->folder . '/Movie (1999) - cd1.avi'));
+
+        self::assertTrue($result->isFailure());
+        $shown = array_filter(
+            $spy->entries,
+            static fn(array $entry): bool => in_array($entry['level'], [LogLevel::Warning, LogLevel::Error], true)
+                && str_contains(implode(' ', (array) $entry['message']), $reason),
+        );
+        self::assertNotSame([], $shown, 'a line the Events page shows gives the reason');
+    }
+
+    /** @return iterable<string, array{string, bool, string}> */
+    public static function failuresTheEventsPageExplains(): iterable
+    {
+        yield 'the trash on another disk refuses a part' => ['Movie (1999) - cd2.en.srt', true, 'failed to copy'];
+        yield 'the joined file cannot take its name' => ['.tmp/joined.mkv', false, 'simulated move failure for'];
     }
 
     /** A run cut off after it copied a part left the copy in the trash, so the next Accept takes it as it is. */
@@ -325,9 +358,9 @@ final class StagedOutputInstallerJoinTest extends TestCase
         return $files;
     }
 
-    private function installer(FileTransfer $transfer): StagedOutputInstaller
+    private function installer(FileTransfer $transfer, ?SpyLogger $spy = null): StagedOutputInstaller
     {
-        $logger = FileTransferFactory::silentLogger();
+        $logger = $spy ?? FileTransferFactory::silentLogger();
         $resultHandler = new ResultHandler($logger);
         $policy = FixedLongNameConfig::policy();
         $trashRoot = $this->trash;

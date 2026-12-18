@@ -447,6 +447,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Accept Staged Output's reasons on the Tasks page are clearer.** A refused Accept names
+  the Staged Files row and the first part of a join rather than "the row" and "part 1", and says
+  "a file that Accept moves" rather than "a file the install moves". When the trash could not take
+  a file, or a file could not be moved into place, the row now says that the Events page says why.
+- **UI — In the dark theme, the current page's wash in the top bar is teal.** It read as a blue
+  beside the teal wash of the Filters box, and now has the same teal. The light theme is unchanged.
+
 - **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel's RT Critics and
   RT Audience ratings drew their red logos on a dark red square, which the tomato and the popcorn
   were lost on. Both squares are now a neutral dark gray, as Trakt's is.
@@ -795,6 +802,12 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Tasks — A running task's counts move on a page left open.** The count under a running task's
+  results bar on its Active Now card, such as "3 of 10 processed", the bar's changed, failed, and
+  skipped parts, and the count beside the percent in the task monitor now move as the run works,
+  as a running system task's count already did. Before, they changed only when the card or the
+  monitor was drawn again.
 
 - **UI — Two rows of the top search that read the same name their library or their folder.** Two
   copies of one series or movie, such as a dub kept in another library beside the original, showed
