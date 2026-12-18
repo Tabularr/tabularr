@@ -85,6 +85,7 @@ final class SplitEpisodeResolver
         $episodes = [];
         $titles = [];
         $absoluteNumbers = [];
+        $runtimes = [];
 
         foreach ($taskRunFile->getMediaEntryIds() as $entryId) {
             $entryRead = $this->mediaIdentityRepository->findEntryById($entryId);
@@ -99,6 +100,8 @@ final class SplitEpisodeResolver
             $episodes[] = RowCast::int($entry['number'] ?? null);
             $titles[] = trim(RowCast::string($entry['name'] ?? ''));
             $absoluteNumbers[] = RowCast::nullableInt($entry['absolute_number'] ?? null);
+            $runtime = RowCast::nullableFloat($entry['duration'] ?? null);
+            $runtimes[] = $runtime !== null && $runtime > 0.0 ? $runtime : null;
 
             // Every entry of one item belongs to one volume, so the first answer is the
             // season and the rest would repeat the same query.
@@ -114,7 +117,7 @@ final class SplitEpisodeResolver
             }
         }
 
-        return Result::successWithObject(new SplitEpisodes($season, $episodes, $titles, $absoluteNumbers));
+        return Result::successWithObject(new SplitEpisodes($season, $episodes, $titles, $absoluteNumbers, $runtimes));
     }
 
     /**

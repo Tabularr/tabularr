@@ -8,17 +8,21 @@ namespace App\MediaProcessing\Splitting;
  * The cut points chosen for a split, a sentence for each cut the choice is unsure of, the cuts
  * that nothing confirms, and every candidate the detection found.
  *
- * A cut is noted when no black screen was found near it, so it sits at a chapter mark, or when
- * the nearest black screen is far from where the cut was expected. The parts of such a split
+ * A cut is noted when no black screen was found near it, so it sits at a chapter mark, a nearly
+ * black screen, or a scene change during a silence, or when the nearest black screen is far from
+ * where the cut was expected. The parts of such a split
  * follow Finished Output like any other, and the sentences say on the file's row why each cut
  * is where it is. A cut whose black screen or chapter mark lies more than half the search window
  * from where it was expected is unsure, which Finished Output's Wait When Unsure keeps in Staged
- * Files. A cut that neither a black screen nor a chapter mark confirms sits at an even share of
- * the runtime and is unconfirmed, because Allow Unconfirmed Cuts decides it: off, the file is not
- * split, and on, the cut is made there, and it is unsure too.
+ * Files. A cut that neither a black screen nor a chapter mark confirms is unconfirmed, because
+ * Allow Unconfirmed Cuts decides it: off, the file is not split, and on, the cut is made, and it
+ * is unsure too. It sits at an even share of the runtime, or with Search for Weaker Signs on at a
+ * nearly black screen or a scene change during a silence in its window when there is one.
  *
- * The candidates are each black stretch found in a cut's search window and each chapter mark of
- * the file, which the Adjust Cuts dialog draws so a person moves a cut to one of them.
+ * The candidates are each black stretch, nearly black stretch, and scene change during a silence
+ * found in a cut's search window and each chapter mark of the file, which the Adjust Cuts dialog
+ * draws so a person moves a cut to one of them. A note about the whole search, such as one that
+ * says a search failed, follows the sentences about the cuts on the file's row.
  */
 final readonly class SplitCutPlan
 {
@@ -30,7 +34,8 @@ final readonly class SplitCutPlan
      * @param array<int, string> $doubts One sentence per noted cut, keyed by the cut's
      *                                   position, where 0 is the cut before episode 2.
      * @param array<int, float> $unconfirmed The even share of the runtime, in seconds, of each
-     *                                   cut nothing confirms, keyed the same way.
+     *                                   cut nothing confirms, which is where it was expected,
+     *                                   keyed the same way.
      * @param array<int, string> $unsure Why each unsure cut is unsure, as the end of a sentence
      *                                   such as "the cut at 22:31 lies 2:10 from where it was
      *                                   expected", keyed the same way.
@@ -38,6 +43,16 @@ final readonly class SplitCutPlan
      * @param list<array{float, float}> $windows Each cut's search window, from and to, in seconds.
      * @param list<array{float, float}> $blacks Each black stretch found in a window, start and end.
      * @param list<float> $chapters Each chapter mark of the file after its start, in seconds.
+     * @param list<array{float, float}> $faint Each nearly black stretch found in a window, start and end.
+     * @param list<float> $scenes Each scene change during a silence found in a window, in seconds.
+     * @param list<string> $notes Whole sentences about the search as a whole.
+     * @param list<float>|null $sent What each cut is sent to FFmpeg, in seconds to the thousandth,
+     *                               which starts the part after it on the keyframe nearest the
+     *                               cut, or null when the keyframes could not be read.
+     * @param array<int, string> $weakSigns Where each unconfirmed cut placed at a weaker sign
+     *                                   is, such as "the nearly black screen at 12:15", keyed
+     *                                   the same way. Every other unconfirmed cut is at its even
+     *                                   share.
      */
     public function __construct(
         public array $cuts,
@@ -48,6 +63,11 @@ final readonly class SplitCutPlan
         public array $windows = [],
         public array $blacks = [],
         public array $chapters = [],
+        public array $faint = [],
+        public array $scenes = [],
+        public array $notes = [],
+        public ?array $sent = null,
+        public array $weakSigns = [],
     ) {}
 
     /**
@@ -70,11 +90,13 @@ final readonly class SplitCutPlan
 
     /**
      * What the task monitor and the Staged Files page say of a plan with doubts, which is why
-     * each noted cut is where it is, or null for a sure plan.
+     * each noted cut is where it is and then the notes about the search, or null for a sure plan.
      */
     public function cutNote(): ?string
     {
-        return $this->doubts === [] ? null : implode(' ', $this->doubts);
+        $sentences = [...array_values($this->doubts), ...$this->notes];
+
+        return $sentences === [] ? null : implode(' ', $sentences);
     }
 
     /**
@@ -101,6 +123,8 @@ final readonly class SplitCutPlan
             'windows' => array_map(static fn(array $window): array => [$ms($window[0]), $ms($window[1])], $this->windows),
             'blacks' => array_map(static fn(array $black): array => [$ms($black[0]), $ms($black[1])], $this->blacks),
             'chapters' => array_map($ms, $this->chapters),
+            'faint' => array_map(static fn(array $black): array => [$ms($black[0]), $ms($black[1])], $this->faint),
+            'scenes' => array_map($ms, $this->scenes),
             'season' => $season,
             'parts' => $parts,
             'episodes' => $episodes,
