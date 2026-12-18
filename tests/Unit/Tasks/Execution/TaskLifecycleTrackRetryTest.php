@@ -51,6 +51,7 @@ use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\BuildsStoppedRunLogs;
 use Tests\Support\Tasks\BuildsTrackEditLaunchPlanners;
+use Tests\Support\Tasks\NoWaitingScans;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
@@ -243,6 +244,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
             FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer($this->logger),
             self::createStub(WorkFolderService::class),
+            new NoWaitingScans(),
         );
         $history = self::createStub(TaskFileHistoryRepository::class);
         $history->method($pathsMethod ?? ($deferred ? 'getDeferredFilePathsForJob' : 'getFailedFilePathsForJob'))->willReturnCallback(

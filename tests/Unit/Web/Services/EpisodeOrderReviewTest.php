@@ -28,6 +28,7 @@ use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
@@ -2245,7 +2246,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $providers = $this->providers();
         $orders = new EpisodeOrderRepository($this->main, $this->logger, $this->factory);
         $map = new EpisodeMapRepository($this->main, $this->logger, $this->factory);
-        $upkeep = new EpisodeOrderUpkeep($orders, $map, new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory), $providers);
+        $upkeep = new EpisodeOrderUpkeep($orders, $map, new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)), $providers);
         $lists = new EpisodeOrderLists($orders, $upkeep, $this->builder(), $providers, $handler);
         $episodes = new MetadataProviderEpisodesRegistry([self::TMDB => $this->episodes, 'thetvdb' => $this->tvdbEpisodes]);
         $availability = new ProviderAvailability(StubConnectionRegistry::of([...($this->tmdbOn ? [StubConnectionRegistry::connection(self::TMDB)] : []), ...($this->tvdbOn ? [StubConnectionRegistry::connection('thetvdb')] : [])]));

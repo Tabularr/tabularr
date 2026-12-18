@@ -239,6 +239,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
                 }
             }]),
             new \App\Tasks\Execution\RunWait(),
+            new \Tests\Support\Tasks\NoWaitingScans(),
         );
     }
 
