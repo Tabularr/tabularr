@@ -2382,8 +2382,8 @@ final class RecentChangesSyncTest extends TestCase
             return Result::successWithInt(80 + count($queued));
         });
         $sync = $this->sync();
-        $page = Result::successWithObject(new ConnectionChangePage([$newFilm], self::NOW - 40, ['user' => 'u']));
-        $this->answers = [$page, $page];
+        $page = static fn(): Result => Result::successWithObject(new ConnectionChangePage([$newFilm], self::NOW - 40, ['user' => 'u']));
+        $this->answers = [$page(), $page()];
         $scan = fn(): null => $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW), true);
         $run = static fn(): RecentChangesOutcome => $sync->run(self::NOW);
         // The reader that asks first answers second, because the other reader's whole read, its
@@ -2525,11 +2525,10 @@ final class RecentChangesSyncTest extends TestCase
         });
         $sync = $this->sync();
         $page = static fn(): Result => Result::successWithObject(new ConnectionChangePage([$held, $newFilm], self::NOW - 40, ['user' => 'u']));
-        $failed = $timesOut
-            ? Result::commandFailure('The answer took too long.')->withFailureReason(TransferFailure::TimeLimit)
-            : Result::runtimeFailure('Failed to connect')->withFailureReason(ConnectionFailure::Refused);
         // The scan's read, which keeps the cursor, happens while the run's request is in flight.
-        $this->answers = [$page(), $failed];
+        $this->answers = [$page(), $timesOut
+            ? Result::commandFailure('The answer took too long.')->withFailureReason(TransferFailure::TimeLimit)
+            : Result::runtimeFailure('Failed to connect')->withFailureReason(ConnectionFailure::Refused)];
         $this->onQuery = function () use ($sync): void {
             $this->onQuery = null;
             $sync->finishScanRead($sync->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW), false);
