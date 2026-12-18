@@ -29,8 +29,9 @@ use App\Web\Repositories\StarterRuleRepository;
  * record with the starter. A copy whose name and settings are still what was saved follows its starter,
  * and keeps its On switch and its output tags, and a copy that is on reconciles again so that its tags
  * follow the new conditions. It takes the starter's present name while it has the name the starter had, as
- * a copy of a column template does, unless another rule has the present one, which happens to a copy that
- * schema step 352 found under a name the starter had before, because a starter's ID is its name. A copy a person changed in any way, its name included, is their own
+ * a copy of a column template does, unless another rule has the present one. The record names the starter by
+ * the ID its file gives it, which stays when a later version renames the starter, so a copy follows its
+ * starter through a rename. A copy a person changed in any way, its name included, is their own
  * for good, because the save of a change clears its record, and so is one whose starter this version no
  * longer ships. Turning a copy on or off is no change of the copy.
  *

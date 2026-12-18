@@ -17,6 +17,7 @@ use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTagRule;
 use App\Library\TitleTags\TagGroupRepository;
+use App\Library\TitleTags\TagSets\IncludedTagSets;
 use App\Library\TitleTags\TagSets\TagSet;
 use App\Library\TitleTags\TagSets\TagSetExporter;
 use App\Library\TitleTags\TagSets\TagSetFile;
@@ -249,7 +250,7 @@ final class TagSetImporterTest extends TestCase
     {
         $file = (string) file_get_contents(dirname(__DIR__, 5) . '/web/assets/templates/tag_set/starter-rules.json');
         $template = (array) json_decode($file, true);
-        $read = (new TagSetFileReader())->read((string) json_encode(array_diff_key($template, ['category' => 1, 'description' => 1, 'keywords' => 1])));
+        $read = (new TagSetFileReader())->read((string) json_encode(IncludedTagSets::fileOf($template)));
         self::assertTrue($read->isSuccess(), $read->getMessage());
         $in = $read->getValue();
         self::ok($this->importer->apply($in, []));
