@@ -541,7 +541,8 @@ final class DeleteTitleTest extends TestCase
             $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => $id, 'media_entry_ids' => [], 'library_id' => null, 'title_path' => null]);
         }
 
-        $this->task($this->removalReturning(Result::noOp('none')), removeFromMediaManager: false)->processBatch(new BatchContext($files));
+        $batch = new BatchContext($files);
+        $this->task($this->removalReturning(Result::noOp('none')), removeFromMediaManager: false)->processBatch($batch);
 
         $owed = [];
         foreach ($this->trashMoves->owed as $move) {
@@ -562,6 +563,36 @@ final class DeleteTitleTest extends TestCase
         }
         ksort($with);
         self::assertSame(['Show (2020) - S01E01.mkv' => null, 'Show (2020) - S01E02.mkv' => null, 'Show (2020) - S01E02.nfo' => 12, 'poster.jpg' => null, 'season.nfo' => 11, 'tvshow.nfo' => 11], $with);
+        $summaries = [];
+        foreach ($files as $file) {
+            $summaries[basename($file->getRealPath())] = $batch->getOutcome($file)?->report?->summary;
+        }
+        ksort($summaries);
+        self::assertSame([
+            'Show (2020) - S01E01.mkv' => 'Moved to the trash',
+            'Show (2020) - S01E02.mkv' => 'Moved to the trash',
+            'Show (2020) - S01E02.nfo' => 'Moved to the trash with Show (2020) - S01E02.mkv',
+            'poster.jpg'               => 'Moved to the trash',
+            'season.nfo'               => 'Moved to the trash with Show (2020) - S01E01.mkv',
+            'tvshow.nfo'               => 'Moved to the trash with Show (2020) - S01E01.mkv',
+        ], $summaries, 'An NFO file that goes with a video names it, as Move to Trash does.');
+    }
+
+    /** A dry run names the video each NFO file the library lists would go to the trash with. */
+    public function testADryRunNamesTheVideoAnNfoFileWouldGoWith(): void
+    {
+        [, $paths, $episodes] = $this->titleBatch(['S01E01']);
+        $nfo = new TaskRunFile(dirname($paths[0]) . '/Show (2020) - S01E01.nfo');
+        file_put_contents($nfo->getRealPath(), 'nfo');
+        $nfo->setDbIdentityResolver(static fn(): array => ['media_file_id' => 21, 'media_entry_ids' => [], 'library_id' => null, 'title_path' => null]);
+        $episodes[0]->setDbIdentityResolver(static fn(): array => ['media_file_id' => 11, 'media_entry_ids' => [], 'library_id' => null, 'title_path' => null]);
+        $batch = new BatchContext([$nfo, ...$episodes]);
+
+        $this->task($this->removalReturning(Result::noOp('none')), removeFromMediaManager: false, dryRun: true)->processBatch($batch);
+
+        self::assertFileExists($nfo->getRealPath());
+        self::assertTrue($batch->getOutcome($nfo)?->wouldChange);
+        self::assertSame('Would move to the trash with Show (2020) - S01E01.mkv', $batch->getOutcome($nfo)->report?->summary);
     }
 
     /** A deleted film takes its movie.nfo and the NFO named for its video. */

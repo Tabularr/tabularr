@@ -19,14 +19,16 @@ use App\Web\Presenters\ViewEscape;
  * one offers Split Apart, which asks first, and a split a person made offers Merge Again. The
  * file changes are not repeated here: Show File Changes for This Title loads the Events list of
  * the title's folder in place, which reads every file the title holds, the merged ones included.
- * An action answers with this body drawn again in place. See docs/MEDIA_IDENTITY.md "Title History".
+ * An action answers with this body drawn again in place. A title found before the Title History
+ * began shows no first folder, and says since when its history is kept when nothing has changed
+ * since then. See docs/MEDIA_IDENTITY.md "Title History".
  *
- * @param array{titleId: int, name: string, path: string, found: string, firstFolder: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string, log: int}>}|null $model
+ * @param array{titleId: int, name: string, path: string, found: string, firstFolder: string, historySince: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string, log: int}>}|null $model
  * @param string $notice A line saying what an action did, or why it did not.
  * @param bool $failed Whether the notice says an action failed.
  */
 
-/** @var array{titleId: int, name: string, path: string, found: string, firstFolder: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string, log: int}>}|null $model */
+/** @var array{titleId: int, name: string, path: string, found: string, firstFolder: string, historySince: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string, log: int}>}|null $model */
 $model = $model ?? null;
 $notice = Cast::toString($notice ?? '');
 $failed = (bool) ($failed ?? false);
@@ -44,11 +46,17 @@ $failed = (bool) ($failed ?? false);
             <span class="history-crumb-part history-crumb-part--current"><?= ViewEscape::name($model['name']) ?></span>
         </div>
         <div class="history-file-head-meta">
-            <span>Found <?= ViewEscape::escape($model['found']) ?> in <?= ViewEscape::shownPath($model['firstFolder']) ?></span>
+            <?php if ($model['firstFolder'] === ''): ?>
+                <span>Found <?= ViewEscape::escape($model['found']) ?></span>
+            <?php else: ?>
+                <span>Found <?= ViewEscape::escape($model['found']) ?> in <?= ViewEscape::shownPath($model['firstFolder']) ?></span>
+            <?php endif; ?>
         </div>
     </div>
     <?php if ($model['lines'] === []): ?>
-        <?= EmptyState::html('Nothing has changed since Tabularr found this title.', icon: Icon::History) ?>
+        <?= EmptyState::html($model['historySince'] === ''
+            ? 'Nothing has changed since Tabularr found this title.'
+            : 'Tabularr keeps a title\'s history ' . $model['historySince'] . ', and nothing has changed since then.', icon: Icon::History) ?>
     <?php endif; ?>
     <div class="history-events">
         <?php foreach ($model['lines'] as $line): ?>

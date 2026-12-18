@@ -204,4 +204,74 @@ final class EventSentencesTest extends TestCase
             self::assertMatchesRegularExpression('/[.!?]"?$/', $row);
         }
     }
+
+    /**
+     * A refused Accept's row on the Events page neither sends its reader to the Events page nor
+     * shows the transfer engine's words, which only its log line keeps. On lab guest 1487, 767 read
+     * "The trash could not take a file that Accept moves there. The Events page says why." followed by
+     * "archive-original: could not create the staging folder ... Read-only file system".
+     *
+     * @param list<string> $chain the causes, outermost first
+     */
+    #[DataProvider('refusedAccepts')]
+    public function testARefusedAcceptsRowGivesTheFileSystemsReasonInPlainWords(string $head, array $chain, string $row, string $engineWords): void
+    {
+        $result = Result::fileSystemFailure($head);
+        $inner = null;
+        foreach (array_reverse($chain) as $cause) {
+            $inner = $inner === null ? Result::fileSystemFailure($cause) : Result::fileSystemFailure($cause)->withCause($inner);
+        }
+        $result = $result->withCause($inner ?? Result::fileSystemFailure(''));
+        $buffer = new EventBuffer();
+        $logged = [];
+        $logger = self::createStub(LoggerInterface::class);
+        $logger->method('log')->willReturnCallback(static function (LogLevel $level, string $message) use ($buffer, &$logged): void {
+            $logged[] = $message;
+            $buffer->write(new LogRecord($level, $message, 't', 'worker', 7));
+        });
+
+        (new ResultHandler($logger))->log($result, __METHOD__);
+
+        self::assertSame($row, $buffer->drain()[0]->message);
+        self::assertStringContainsString($engineWords, $logged[0], 'The log line keeps the engine\'s own words.');
+    }
+
+    /** @return iterable<string, array{string, list<string>, string, string}> */
+    public static function refusedAccepts(): iterable
+    {
+        yield 'the trash is read-only' => [
+            'The trash could not take a file that Accept moves there. The Events page says why.',
+            [
+                'The output was not installed, and the original stays where it is. The trash cannot take Film (2020).mkv.',
+                'archive-original: could not create the staging folder /srv/trash2/AcceptStagedOutput/Film (2020)/.tmp-tabularr. Could not create the folder /srv/trash2/AcceptStagedOutput/Film (2020)/.tmp-tabularr, because the system refused it: mkdir(): Read-only file system.',
+            ],
+            'The trash could not take a file that Accept moves there. The output was not installed, and the original stays where it is. The trash cannot take Film (2020).mkv. The drive that holds the folder /srv/trash2/AcceptStagedOutput/Film (2020) is read-only.',
+            'archive-original: could not create the staging folder',
+        ];
+        yield 'the folder refuses the move' => [
+            'A file could not be moved into place. The Events page says why.',
+            ['The output was not installed, and the original stays where it is. install: rename failed on one filesystem: /lib/Film (2020)/.tmp/o.mkv to /lib/Film (2020)/Film (2020).mkv (rename(/lib/Film (2020)/.tmp/o.mkv,/lib/Film (2020)/Film (2020).mkv): Operation not permitted).'],
+            'A file could not be moved into place. The output was not installed, and the original stays where it is. Tabularr is not allowed to move the file /lib/Film (2020)/.tmp/o.mkv to the folder /lib/Film (2020).',
+            'install: rename failed on one filesystem',
+        ];
+        yield 'the trash folder was found read-only before the move' => [
+            'A file could not be moved into place. The Events page says why.',
+            ['The output was not installed, and the original stays where it is. Film (2020).en.srt: The trash folder cannot be written: /srv/trash2: Failed to open stream: Read-only file system. Nothing can be moved to the trash until that is fixed. Check ownership and permissions on it, or set a different trash folder under Settings → Trash.'],
+            'A file could not be moved into place. The output was not installed, and the original stays where it is. Film (2020).en.srt: The trash folder /srv/trash2 is read-only. Nothing can be moved to the trash until that is fixed. Check ownership and permissions on it, or set a different trash folder under Settings → Trash.',
+            'Failed to open stream: Read-only file system',
+        ];
+    }
+
+    /**
+     * A row never sends its reader to the Events page, where the reader already is, whether the
+     * pointer is a sentence of its own or the end of one.
+     */
+    public function testARowDoesNotPointAtTheEventsPage(): void
+    {
+        self::assertSame(
+            'Tabularr could not read the connection Lab Plex from its database. The database is busy.',
+            EventSentences::of('Tabularr could not read the connection Lab Plex from its database, and the Events page says why. | cause: The database is busy.'),
+        );
+        self::assertSame('A file could not be moved into place.', EventSentences::of('A file could not be moved into place. The Events page says why.'));
+    }
 }

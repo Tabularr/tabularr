@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Events;
 
+use App\Core\Files\FileSystemFailureWords;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -35,6 +36,12 @@ final class EventSentences
      */
     private const string REQUEST = '/(?:^|\s)(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) [a-z][a-z0-9+.-]*:\/\/\S.*$/su';
 
+    /**
+     * A sentence or the end of one that sends the reader to the Events page, as a Tasks page row
+     * writes "The Events page says why." and a failure "..., and the Events page says why.".
+     */
+    private const string POINTER = '/(?:,? and the (?:log on the )?Events page says why(?=[.!?]|$)| ?The (?:log on the )?Events page says why\.)/u';
+
     private function __construct() {}
 
     /**
@@ -47,14 +54,14 @@ final class EventSentences
     public static function of(string $message): string
     {
         if (!str_contains($message, "\n") && !str_contains($message, ResultHandler::CAUSE_JOIN)) {
-            $sentence = self::withoutRequest($message);
+            $sentence = self::plain($message);
 
             return $sentence === '' ? $message : $sentence;
         }
 
         $text = '';
         foreach (explode("\n", $message) as $line) {
-            $parts = array_map(self::withoutRequest(...), explode(ResultHandler::CAUSE_JOIN, $line));
+            $parts = array_map(self::plain(...), explode(ResultHandler::CAUSE_JOIN, $line));
             foreach ($parts as $index => $part) {
                 if ($part === '' || self::repeatedBy($part, $parts[$index + 1] ?? '')) {
                     continue;
@@ -70,6 +77,19 @@ final class EventSentences
         }
 
         return $text === '' ? $message : self::ended($text);
+    }
+
+    /**
+     * The part as a person reads it on the Events page: without the request a request line ends
+     * with, without a sentence that sends the reader to the Events page, where the reader is
+     * already, and with a failure in the transfer engine's words said as
+     * {@see FileSystemFailureWords} says it, because the log line keeps the engine's words.
+     */
+    private static function plain(string $part): string
+    {
+        $part = (string) preg_replace(self::POINTER, '', self::withoutRequest($part));
+
+        return trim(FileSystemFailureWords::inText($part));
     }
 
     /** The part without the request a request line ends with, trimmed. */
