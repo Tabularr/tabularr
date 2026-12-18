@@ -216,7 +216,7 @@ final class MediaItemIdentityResolverTest extends TestCase
     private function companionIdentity(int $part, array $videos): MediaIdentityRepository&MockObject
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
-        foreach (['findOrCreateTitleItem', 'lineForTitle', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'lineForEntries', 'createMediaItem', 'findOrCreateExtraItem', 'renumberEntryItem'] as $writes) {
+        foreach (['findOrCreateTitleItem', 'lineForTitle', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'lineForEntries', 'createMediaItem', 'lineForExtra', 'newLineForExtra', 'renumberEntryItem'] as $writes) {
             $identity->expects(self::never())->method($writes);
         }
         $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
@@ -240,7 +240,7 @@ final class MediaItemIdentityResolverTest extends TestCase
     public function testTheCompanionLookupNeverCreatesAnItem(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
-        foreach (['findOrCreateTitleItem', 'lineForTitle', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'lineForEntries', 'createMediaItem', 'findOrCreateExtraItem'] as $creates) {
+        foreach (['findOrCreateTitleItem', 'lineForTitle', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'lineForEntries', 'createMediaItem', 'lineForExtra', 'newLineForExtra'] as $creates) {
             $identity->expects(self::never())->method($creates);
         }
         $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
