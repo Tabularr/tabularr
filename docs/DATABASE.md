@@ -556,7 +556,8 @@ stamped 1. One of Tabularr 0.2.0-beta or earlier holds the values MediaInfo gave
 `MediaInfoDerivationDuty` works its files out in the background. The step also adds the two bitrate
 columns step 346 added, marks each Matroska file whose bitrate waits for the program that wrote its
 statistics tags, and watches the stamp and the mark in the journal of changed files, because a Folder
-view's count leaves out a file that waits. It took 2.4 s over the 670,204 files of a large library.
+view's count leaves out a file that waits. It took 2.2 s over the 670,204 files of a large library,
+where steps 341, 342, 344, and 346 took 8.1 s.
 
 ### Change journal
 

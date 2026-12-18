@@ -447,6 +447,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Media Table — A value Tabularr is working out again shows faded, and a filter leaves its file
+  out.** After an update that changes how Tabularr works out a file's length, frame count, overall
+  bitrate, video bitrate, a track's start, length, or Language Normalized, or an audio track's
+  ReplayGain, Tabularr works the value out again for every file in the background, newest files
+  first and never while a library scan runs, without reading the files again. Until then the table
+  shows the stored value faded with a tooltip and sorts it after every other value, and a filter, an
+  Auto Tagging rule, and a Folder view count leave the file out of the rule and of its opposite, with
+  a line under the path bar that says how many files wait. A task works the value out on the spot.
+  On a library of 700,000 files the update spends 2.2 seconds on these values, where it spent 8.
+- **Tasks — Find Low Bitrate for Resolution puts off a file whose bitrate waits for Tabularr to read
+  which program wrote its statistics tags.** The file is listed under Deferred with what to do, and
+  Retry Deferred checks it once Tabularr has read the writer, where the run used to take the file's
+  overall bitrate less its audio in its place.
 - **Tasks — Accept Staged Output's reasons on the Tasks page are clearer.** A refused Accept names
   the Staged Files row and the first part of a join rather than "the row" and "part 1", and says
   "a file that Accept moves" rather than "a file the install moves". When the trash could not take
@@ -815,6 +828,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Rebuild Track Size Metadata takes an MKV whose copied statistics tags name
+  mkvpropedit.** FFmpeg, HandBrake, Tdarr, and Unmanic keep the tags of the file they encode, and
+  when mkvpropedit wrote those tags the file looked as if its sizes were its own. Such an MKV, one
+  that a program other than mkvmerge wrote, now counts as having wrong track sizes when the video
+  bitrate its tags give lies more than a tenth away from the file's overall bitrate less its audio.
 - **Tasks — A running task's counts move on a page left open.** The count under a running task's
   results bar on its Active Now card, such as "3 of 10 processed", the bar's changed, failed, and
   skipped parts, and the count beside the percent in the task monitor now move as the run works,
