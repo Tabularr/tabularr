@@ -241,8 +241,47 @@ final class SplitMultiEpisodeFileTest extends TestCase
     }
 
     /**
+     * With Search for Weaker Signs on, a nearly black screen places the cut nothing confirms, so the
+     * skip names it as the place Allow Unconfirmed Cuts would cut, and with that option on the row
+     * says the cut is there.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('weakerSignTexts')]
+    public function testAWeakerSignIsWhereTheUnconfirmedCutFalls(bool $allow, string $text): void
+    {
+        $ffmpeg = self::createStub(CommandRunner::class);
+        $output = '';
+        $ffmpeg->method('output')->willReturnCallback(static function () use (&$output): string {
+            return $output;
+        });
+        $ffmpeg->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$output): Result {
+            $argv = $command->argv();
+            $from = (float) $argv[(int) array_search('-ss', $argv, true) + 1];
+            // The window holds no black screen, and a nearly black screen from 1850 to 1850.4.
+            $output = str_contains(implode(' ', $argv), 'scdet')
+                ? sprintf('[blackdetect @ 0x1] black_start:%s black_end:%s black_duration:0.4', 1850.0 - $from, 1850.4 - $from)
+                : '';
+
+            return Result::success();
+        });
+        $faint = new \App\MediaProcessing\Splitting\FaintCutDetector($ffmpeg, self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), ToolPaths::offPath());
+
+        $outcome = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: $allow, dryRun: true, ffmpeg: $ffmpeg, options: [SplitMultiEpisodeFile::SEARCH_FOR_WEAKER_SIGNS => true], faint: $faint)
+            ->processItem(new TaskRunFile(self::TWO_EP))->getValue();
+
+        self::assertNotNull($outcome->report);
+        self::assertContains($text, array_map(static fn($detail) => $detail->text, $outcome->report->details));
+    }
+
+    /** @return iterable<string, array{bool, string}> */
+    public static function weakerSignTexts(): iterable
+    {
+        yield 'Allow Unconfirmed Cuts off' => [false, 'Turn on Allow Unconfirmed Cuts to cut it at the nearly black screen at 30:50, or set the cuts yourself with Choose Where to Cut.'];
+        yield 'Allow Unconfirmed Cuts on' => [true, 'No black screen or chapter mark near 30:00, so the cut is at the nearly black screen at 30:50.'];
+    }
+
+    /**
      * A file left whole because nothing confirms a cut says too what the search could not use,
-     * here the search for nearly black screens, which failed.
+     * here the search for nearly black screens that Search for Weaker Signs turns on, which failed.
      */
     public function testAFileLeftWholeSaysWhatTheSearchCouldNotUse(): void
     {
@@ -250,7 +289,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
         $runner->method('run')->willReturn(Result::commandFailure('No such filter: scdet'));
         $faint = new \App\MediaProcessing\Splitting\FaintCutDetector($runner, self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), ToolPaths::offPath());
 
-        $outcome = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: false, dryRun: true, faint: $faint)
+        $outcome = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: false, dryRun: true, options: [SplitMultiEpisodeFile::SEARCH_FOR_WEAKER_SIGNS => true], faint: $faint)
             ->processItem(new TaskRunFile(self::TWO_EP))->getValue();
 
         self::assertTrue($outcome->isSkipped());

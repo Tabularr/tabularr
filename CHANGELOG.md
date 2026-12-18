@@ -64,6 +64,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — Split Multi-Episode Files can put a cut nothing confirms at a nearly black screen
+  or a scene change during a silence.** With the new advanced option Search for Weaker Signs on, a
+  cut whose search window holds no black screen and no chapter mark is sought once more at a nearly
+  black screen, such as a dark gray card or a black screen with a logo, and then at a scene change
+  during a moment of silence, which is how one cartoon often hands over to the next. The cut stays
+  unconfirmed, so Allow Unconfirmed Cuts still decides whether it is made, and Choose Where to Cut
+  and Adjust Cuts draw these places as gray marks. The option is off by default.
+- **Processing — Split Multi-Episode Files says when a file may hold fewer episodes than its name
+  gives.** When the file runs much shorter than the runtimes Tabularr stores for its episodes, and
+  also about as long as fewer of the series' files that hold one episode each, the file's row says
+  how many episodes it may hold. The sentence changes no cut.
 - **Tasks — Convert Embedded Picture Subtitles to SRT Files.** The task reads the PGS subtitle
   tracks of a Blu-ray copy, and the VobSub subtitle tracks of a DVD copy in an MKV file, with
   Tesseract and writes each as an SRT file beside the video, in English, Spanish, French, German,
@@ -487,15 +498,6 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Rotten Tomatoes ratings sit on a dark gray square.** The detail panel's RT Critics and
   RT Audience ratings drew their red logos on a dark red square, which the tomato and the popcorn
   were lost on. Both squares are now a neutral dark gray, as Trakt's is.
-- **Processing — Split Multi-Episode Files finds more cuts, at a nearly black screen or a scene
-  change during a silence.** Where a cut's search window holds no black screen and no chapter mark,
-  the task reads the window once more for a nearly black screen, such as a dark gray card or a black
-  screen with a logo, and then for a scene change during a moment of silence, which is how one
-  cartoon often hands over to the next. A cut found there is unsure, so the file's row says why it
-  is there and Wait When Unsure keeps the parts in Staged Files, and Adjust Cuts draws both kinds of
-  place as gray marks. The task skips this second read when the runtimes Tabularr stores for the
-  episodes add up to much more than the file runs, and the row says the file may hold fewer
-  episodes than its name gives.
 - **UI — The Filters and Libraries boxes of the media toolbar take a faint wash while they narrow
   the table.** Beside their highlight edge, they take a faint wash of the same color, the amount
   the top bar gives the current page, so a box that narrows the table reads as on. Styles and
@@ -842,6 +844,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — A part Split Multi-Episode Files cuts starts on the keyframe nearest the cut.**
+  The task asked FFmpeg to cut at the whole second before each cut it found, and a stream copy
+  starts a part on the first keyframe after that, which in a release with a keyframe every few
+  seconds started the part up to ten seconds into the next episode. It now reads the keyframes near
+  each cut and starts the part on the one nearest the cut, before or after it. A cut you set with
+  Adjust Cuts is sent as you set it.
 - **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
   server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
   or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the

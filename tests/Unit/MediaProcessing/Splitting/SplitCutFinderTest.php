@@ -23,7 +23,7 @@ use Tests\Support\ToolPaths;
 /**
  * A 1400-second file named for two episodes, whose one cut is expected at 730 seconds and searched
  * for from 590 to 870, with the black screens, nearly black screens, scene changes, and silences
- * each test gives FFmpeg.
+ * each test gives FFmpeg. The search runs with Search for Weaker Signs on unless a test turns it off.
  */
 final class SplitCutFinderTest extends TestCase
 {
@@ -51,14 +51,15 @@ final class SplitCutFinderTest extends TestCase
         self::assertSame(1, count($this->commands), 'Only the black-screen search runs.');
     }
 
-    public function testWithNoBlackScreenOrChapterMarkTheNearlyBlackScreenNearestTheExpectedCutIsTakenAndIsUnsure(): void
+    public function testWithNoBlackScreenOrChapterMarkTheNearlyBlackScreenNearestTheExpectedCutPlacesTheUnconfirmedCut(): void
     {
         $plan = $this->find(faint: [[640.0, 640.1], [735.0, 735.2]], scenes: [[731.0, 30.0]], silences: [[730.5, 731.5]]);
 
         self::assertSame([735.1], array_map(static fn(float $cut): float => round($cut, 3), $plan->cuts));
-        self::assertSame([], $plan->unconfirmed);
-        self::assertSame([0 => 'the cut at 12:15 is at a nearly black screen'], $plan->unsure);
-        self::assertSame([0 => 'No black screen or chapter mark near 11:40, so the cut is at the nearly black screen at 12:15.'], $plan->doubts);
+        self::assertSame([0 => 700.0], $plan->unconfirmed, 'A weaker sign confirms nothing, so Allow Unconfirmed Cuts still decides the cut.');
+        self::assertSame([0 => 'the nearly black screen at 12:15'], $plan->weakSigns);
+        self::assertSame([0 => 'nothing confirms the cut at 12:15, at a nearly black screen'], $plan->unsure);
+        self::assertSame([], $plan->doubts);
         $timeline = $plan->timeline(1400.0, 1, [1, 2], []);
         self::assertSame([[640.0, 640.1], [735.0, 735.2]], $timeline['faint']);
         self::assertSame([731.0], $timeline['scenes']);
@@ -78,9 +79,19 @@ final class SplitCutFinderTest extends TestCase
 
         // The scene change at 728 is nearest but heard over sound, so the one at 726 is taken.
         self::assertSame([726.0], $plan->cuts);
-        self::assertSame([0 => 'the cut at 12:06 is at a scene change during a silence'], $plan->unsure);
-        self::assertSame([0 => 'No black screen or chapter mark near 11:40, so the cut is at the scene change during a silence at 12:06.'], $plan->doubts);
-        self::assertSame([], $plan->unconfirmed);
+        self::assertSame([0 => 'nothing confirms the cut at 12:06, at a scene change during a silence'], $plan->unsure);
+        self::assertSame([0 => 'the scene change during a silence at 12:06'], $plan->weakSigns);
+        self::assertSame([0 => 700.0], $plan->unconfirmed);
+    }
+
+    public function testWithLookForWeakerSignsOffTheWindowIsNotReadAgainAndTheCutStaysAtTheEvenShare(): void
+    {
+        $plan = $this->find(faint: [[735.0, 735.2]], weakSigns: false);
+
+        self::assertSame([700.0], $plan->cuts);
+        self::assertSame([0 => 700.0], $plan->unconfirmed);
+        self::assertSame([], $plan->weakSigns);
+        self::assertCount(1, $this->commands, 'Only the black-screen search runs.');
     }
 
     public function testWithNothingFoundTheCutIsUnconfirmedAsBefore(): void
@@ -178,10 +189,10 @@ final class SplitCutFinderTest extends TestCase
      * @param list<float> $chapters
      * @param list<float|null> $runtimes
      */
-    private function find(array $blacks = [], array $faint = [], array $scenes = [], array $silences = [], array $chapters = [], array $runtimes = [], bool $faintFails = false, ?float $series = null): SplitCutPlan
+    private function find(array $blacks = [], array $faint = [], array $scenes = [], array $silences = [], array $chapters = [], array $runtimes = [], bool $faintFails = false, ?float $series = null, bool $weakSigns = true): SplitCutPlan
     {
         return $this->finder($blacks, $faint, $scenes, $silences, $chapters, $faintFails)
-            ->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2, $runtimes, seriesEpisodeSeconds: $series), new SplitOptions());
+            ->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2, $runtimes, seriesEpisodeSeconds: $series, weakSigns: $weakSigns), new SplitOptions());
     }
 
     /**

@@ -91,6 +91,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
         'cut_search_window_ratio'     => self::DEFAULT_CUT_SEARCH_WINDOW_RATIO,
         'blackdetect_downscale_factor' => self::DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR,
         'allow_unconfirmed_cuts'      => self::DEFAULT_ALLOW_UNCONFIRMED_CUTS,
+        self::SEARCH_FOR_WEAKER_SIGNS   => self::DEFAULT_SEARCH_FOR_WEAKER_SIGNS,
         'black_min_seconds'           => SplitOptions::DEFAULT_BLACK_MIN_SECONDS,
         'black_picture_ratio'          => SplitOptions::DEFAULT_BLACK_PICTURE_RATIO,
         'black_pixel_luminance'        => SplitOptions::DEFAULT_BLACK_PIXEL_LUMINANCE,
@@ -134,6 +135,13 @@ use App\Tasks\Staging\StagedOutputInstaller;
             'type'        => 'checkbox',
             'label'       => 'Allow Unconfirmed Cuts',
             'description' => 'A cut that no black screen or chapter mark confirms is made at the exact share of the runtime, and the parts follow Finished Output, whose Wait When Unsure keeps them in Staged Files. Off, a file with such a cut is not split.',
+            'folded'      => true,
+        ],
+        [
+            'key'         => self::SEARCH_FOR_WEAKER_SIGNS,
+            'type'        => 'checkbox',
+            'label'       => 'Search for Weaker Signs',
+            'description' => 'A cut that no black screen or chapter mark confirms is put at a nearly black screen or a scene change during a silence in its search window, when there is one, rather than at the exact share of the runtime. The cut stays unconfirmed, so it is made only with Allow Unconfirmed Cuts on, and Choose Where to Cut shows these places. The window is read once more for each such cut, which adds a few seconds.',
             'folded'      => true,
         ],
         [
@@ -187,7 +195,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
         'keyframes' => true,
     ]),
     notice: [
-        'message' => 'A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. The row of a split whose cut is at a chapter mark, at a black screen far from where it was expected, or at the exact share of the runtime says why the cut is there. A split with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, whatever Finished Output says.',
+        'message' => 'A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. The row of a split whose cut is at a chapter mark, at a black screen far from where it was expected, at the exact share of the runtime, or at a weaker sign says why the cut is there. A split with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, whatever Finished Output says.',
         'type' => 'info',
     ],
     toolsFor: [
@@ -219,6 +227,15 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     /** A file whose cut nothing confirms is not split. */
     public const bool DEFAULT_ALLOW_UNCONFIRMED_CUTS = false;
 
+    /**
+     * The option that reads a window with no black screen and no chapter mark again for a nearly
+     * black screen and a scene change during a silence. It is off by default, because it makes the
+     * task read more, and the sign only places a cut that nothing confirms.
+     */
+    public const string SEARCH_FOR_WEAKER_SIGNS = 'search_for_weaker_signs';
+
+    public const bool DEFAULT_SEARCH_FOR_WEAKER_SIGNS = false;
+
     /** Half width. A value of 1 disables downscaling. */
     public const int DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR = 2;
 
@@ -240,7 +257,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     #[SkipReason(when: '*Split Only Multi-Episode Filenames* is on, and the file name names one episode, such as `S01E01`, while Sonarr links the file to two or more.')]
     private const string NO_MULTI_EPISODE_FORMAT = 'The name has no multi-episode format, such as S01E01-E02';
 
-    #[SkipReason(when: 'No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime, and turning the option on cuts the file there.', blocked: true)]
+    #[SkipReason(when: 'No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime or, with *Search for Weaker Signs* on, at a nearly black screen or a scene change during a silence, and turning the option on cuts the file there.', blocked: true)]
     private const string UNCONFIRMED_CUT = 'No black screen or chapter mark near {times}, so the file is not split';
 
     #[SkipReason(when: 'Two of the chosen cuts fall on the same moment or less than a minute apart, as when two expected cuts find the same chapter mark or black screen, so a part would hold two episodes under one name. The reason gives the gap in seconds and both times to the tenth of a second.', blocked: true)]
@@ -299,6 +316,10 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             ),
             episodeRuntimes: $runtimes,
             seriesEpisodeSeconds: $seriesEpisodeSeconds,
+            weakSigns: Cast::toBool(
+                $this->taskRunOptions->get(self::SEARCH_FOR_WEAKER_SIGNS, self::DEFAULT_SEARCH_FOR_WEAKER_SIGNS),
+                self::DEFAULT_SEARCH_FOR_WEAKER_SIGNS,
+            ),
         );
     }
 
@@ -509,7 +530,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         $unconfirmedNote = null;
         if ($plan->unconfirmed !== []) {
             $times = ListWords::joined(array_map(DurationFormatter::position(...), array_values($plan->unconfirmed)));
-            $share = self::evenShare($episodeCount, count($plan->unconfirmed));
+            $share = self::unconfirmedPlaces($plan, $episodeCount);
             if (!$this->allowsUnconfirmedCuts()) {
                 // The notes about the search, such as one that a search failed, follow the way to
                 // cut the file, because they say why nothing was found.
@@ -846,6 +867,26 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $one ? 'it goes' : 'they go',
             $one ? 'it' : 'them',
         );
+    }
+
+    /**
+     * Where the cuts nothing confirms fall. With no weaker sign among them it is the even share of
+     * the runtime, such as "the exact half", and otherwise each cut in order, at the weaker sign
+     * that placed it or at its even share, such as "the even share at 7:00 and the nearly black
+     * screen at 14:10".
+     */
+    private static function unconfirmedPlaces(SplitCutPlan $plan, int $episodeCount): string
+    {
+        $placed = array_intersect_key($plan->weakSigns, $plan->unconfirmed);
+        if ($placed === []) {
+            return self::evenShare($episodeCount, count($plan->unconfirmed));
+        }
+        $places = [];
+        foreach ($plan->unconfirmed as $index => $share) {
+            $places[] = $placed[$index] ?? sprintf('the even share at %s', DurationFormatter::position($share));
+        }
+
+        return ListWords::joined($places);
     }
 
     /**

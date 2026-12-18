@@ -82,6 +82,7 @@ final class SplitCutFinder
         $selected = [];
         $doubts = [];
         $unconfirmed = [];
+        $weakSigns = [];
 
         // Read once, because the timeline the Adjust Cuts dialog opens on draws every chapter mark.
         $chapterStarts = $this->chapterStarts($filePath);
@@ -157,10 +158,15 @@ final class SplitCutFinder
                 continue;
             }
 
-            // Neither was found, so the weaker signs are read, unless the runtimes say the file
-            // holds fewer episodes or an earlier window's read failed, as it does for each window
-            // of a file when FFmpeg lacks a filter.
-            if ($runtimesBeyond === null && !$faintFailed) {
+            // Neither was found, so the cut is unconfirmed. With Search for Weaker Signs on, the
+            // window is read again for a nearly black screen and a scene change during a silence,
+            // which places the cut, unless the runtimes say the file holds fewer episodes or an
+            // earlier window's read failed, as it does for each window of a file when FFmpeg lacks
+            // a filter. A weaker sign places the cut but does not confirm it, because as a cut of
+            // its own it split files that hold one episode and scenes inside one episode, so Allow
+            // Unconfirmed Cuts still decides whether it is made.
+            $fraction = $fractions[$index];
+            if ($search->weakSigns && $runtimesBeyond === null && !$faintFailed) {
                 $read = $this->faintCutDetector
                     ->detect($filePath, $rangeStart, $rangeEnd, $search->downscaleFactor, $options->debug)
                     ->log($this->resultHandler, __METHOD__);
@@ -174,15 +180,11 @@ final class SplitCutFinder
                     $scene = $faintBlack === null ? self::nearestInside($found->sceneChanges, $target, $rangeStart, $rangeEnd) : null;
                     $weak = $faintBlack ?? $scene;
                     if ($weak !== null) {
-                        $kind = $faintBlack !== null ? 'a nearly black screen' : 'a scene change during a silence';
+                        $kind = $faintBlack !== null ? 'nearly black screen' : 'scene change during a silence';
                         $selected[] = $weak;
-                        $doubts[$index] = sprintf(
-                            'No black screen or chapter mark near %s, so the cut is at the %s at %s.',
-                            DurationFormatter::position($fractions[$index]),
-                            substr($kind, 2),
-                            DurationFormatter::position($weak),
-                        );
-                        $unsure[$index] = sprintf('the cut at %s is at %s', DurationFormatter::position($weak), $kind);
+                        $unconfirmed[$index] = $fraction;
+                        $weakSigns[$index] = sprintf('the %s at %s', $kind, DurationFormatter::position($weak));
+                        $unsure[$index] = sprintf('nothing confirms the cut at %s, at a %s', DurationFormatter::position($weak), $kind);
                         continue;
                     }
                 }
@@ -191,7 +193,6 @@ final class SplitCutFinder
             // No black-screen candidate or chapter mark was found for this expected cut, so it
             // falls back to the exact share of the runtime, which nothing confirms. Whether the
             // cut is made there is Allow Unconfirmed Cuts' decision, which the caller reads.
-            $fraction = $fractions[$index];
             $selected[] = $fraction;
             $unconfirmed[$index] = $fraction;
             $unsure[$index] = sprintf('nothing confirms the cut at %s', DurationFormatter::position($fraction));
@@ -235,6 +236,7 @@ final class SplitCutFinder
             $faint,
             $scenes,
             $notes,
+            weakSigns: $weakSigns,
         );
     }
 
@@ -296,6 +298,7 @@ final class SplitCutFinder
             $plan->scenes,
             $notes,
             $sent,
+            $plan->weakSigns,
         );
     }
 

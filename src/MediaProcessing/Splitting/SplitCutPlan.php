@@ -13,10 +13,11 @@ namespace App\MediaProcessing\Splitting;
  * where the cut was expected. The parts of such a split
  * follow Finished Output like any other, and the sentences say on the file's row why each cut
  * is where it is. A cut whose black screen or chapter mark lies more than half the search window
- * from where it was expected is unsure, and so is one at a nearly black screen or a scene change
- * during a silence, which Finished Output's Wait When Unsure keeps in Staged Files. A cut that neither a black screen nor a chapter mark confirms sits at an even share of
- * the runtime and is unconfirmed, because Allow Unconfirmed Cuts decides it: off, the file is not
- * split, and on, the cut is made there, and it is unsure too.
+ * from where it was expected is unsure, which Finished Output's Wait When Unsure keeps in Staged
+ * Files. A cut that neither a black screen nor a chapter mark confirms is unconfirmed, because
+ * Allow Unconfirmed Cuts decides it: off, the file is not split, and on, the cut is made, and it
+ * is unsure too. It sits at an even share of the runtime, or with Search for Weaker Signs on at a
+ * nearly black screen or a scene change during a silence in its window when there is one.
  *
  * The candidates are each black stretch, nearly black stretch, and scene change during a silence
  * found in a cut's search window and each chapter mark of the file, which the Adjust Cuts dialog
@@ -33,7 +34,8 @@ final readonly class SplitCutPlan
      * @param array<int, string> $doubts One sentence per noted cut, keyed by the cut's
      *                                   position, where 0 is the cut before episode 2.
      * @param array<int, float> $unconfirmed The even share of the runtime, in seconds, of each
-     *                                   cut nothing confirms, keyed the same way.
+     *                                   cut nothing confirms, which is where it was expected,
+     *                                   keyed the same way.
      * @param array<int, string> $unsure Why each unsure cut is unsure, as the end of a sentence
      *                                   such as "the cut at 22:31 lies 2:10 from where it was
      *                                   expected", keyed the same way.
@@ -47,6 +49,10 @@ final readonly class SplitCutPlan
      * @param list<float>|null $sent What each cut is sent to FFmpeg, in seconds to the thousandth,
      *                               which starts the part after it on the keyframe nearest the
      *                               cut, or null when the keyframes could not be read.
+     * @param array<int, string> $weakSigns Where each unconfirmed cut placed at a weaker sign
+     *                                   is, such as "the nearly black screen at 12:15", keyed
+     *                                   the same way. Every other unconfirmed cut is at its even
+     *                                   share.
      */
     public function __construct(
         public array $cuts,
@@ -61,6 +67,7 @@ final readonly class SplitCutPlan
         public array $scenes = [],
         public array $notes = [],
         public ?array $sent = null,
+        public array $weakSigns = [],
     ) {}
 
     /**
