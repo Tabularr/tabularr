@@ -679,9 +679,9 @@ neither is a file change, which File History holds. The title's first folder is 
 row's old value, and when Tabularr found it is `media_titles.created_at`, so a title that never
 changed has no row. A database that held titles before step 331 created the history has one row in
 `media_title_history_start`, which says when the history began, in Unix seconds. Step 352 dates it by
-the history's first row or the pre-update backup of the update that came from below 331, whichever
-is earlier, and by its own update when it has neither, and a new database has no row, because it
-keeps every title's history from the start. A title found before that moment shows no first folder,
+the history's first row, or by its own update when the history has none, so the date may be later
+than the true start but is never earlier, and a new database has no row, because it keeps every
+title's history from the start. A title found before that moment shows no first folder,
 which the history never saw, and says "Tabularr keeps a title's history since" the day, written by
 `DateFormatter::sinceDay()`, ", and nothing has changed since then." while it has no row, and lists
 its rows as any title does once it has some.

@@ -16,8 +16,7 @@ use PHPUnit\Framework\TestCase;
  * Mirrors: src/Core/Database/Migration/Steps/V352TitleHistoryStart.php
  *
  * A database that held titles before the Title History existed records when the history began: the
- * first row of the history or the update that created it, whichever came first, and the time of
- * this update when it has neither. A new database records nothing, because it keeps every title's
+ * first row of the history, and the time of this update when it has none. A new database records nothing, because it keeps every title's
  * whole history.
  */
 final class V352TitleHistoryStartTest extends TestCase
@@ -52,10 +51,9 @@ final class V352TitleHistoryStartTest extends TestCase
         self::assertSame(0, $db->querySingle('SELECT COUNT(*) FROM media_title_history_start'));
     }
 
-    /** The history's first row is the earliest moment known, before the update's backup. */
+    /** The history's first row is the earliest moment known to come after its start. */
     public function testTheStartIsTheFirstRowOfTheHistory(): void
     {
-        $this->backup('pre_update_v0.2.0.24616-beta_from_v330_20261214_201017', '2026-12-14 20:10:17');
         $this->event(1_765_800_000);
         $this->event(1_765_900_000);
 
@@ -65,19 +63,20 @@ final class V352TitleHistoryStartTest extends TestCase
     }
 
     /**
-     * With no row in the history, the update that came from below version 331 dates it, the newest
-     * of them, and a backup of a later update or of another kind does not.
+     * A pre-update backup dates nothing, because the row of this update's backup is written after the
+     * steps, and a database restored from before step 331 keeps the rows of backups made after it. On
+     * a private copy of the shared database, at schema 330 with a 2026-12-17 backup row of an update
+     * from 330, a start taken from that row read a day before the history existed.
      */
-    public function testWithNoRowTheUpdateThatCreatedTheHistoryDatesIt(): void
+    public function testABackupOfAnEarlierUpdateDoesNotDateTheHistory(): void
     {
-        $this->backup('pre_update_v0.2.0-beta_from_v288_20261204_101010', '2026-12-04 10:10:10');
         $this->backup('pre_update_v0.2.0.23807-beta_from_v329_20261214_211026', '2026-12-14 21:10:26');
-        $this->backup('pre_update_v0.2.0.24616-beta_from_v340_20261217_145053', '2026-12-17 14:51:35');
-        $this->backup('scheduled_20261218_030000', '2026-12-18 03:00:00');
+        $this->backup('pre_update_v0.2.0.24616-beta_from_v330_20261217_145053', '2026-12-17 14:51:35');
+        $before = time();
 
         $this->apply();
 
-        self::assertSame((int) strtotime('2026-12-14 21:10:26 UTC'), $this->began());
+        self::assertGreaterThanOrEqual($before, $this->began());
     }
 
     public function testWithNothingToDateItTheHistoryBeginsWithThisUpdate(): void
