@@ -167,9 +167,16 @@ final class V352TrackAndStarterCopiesFollowTheirTemplateTest extends TestCase
         $renamed = $this->assertSucceeded($this->templates->import('english-first'))['preset_id'];
         $described = $this->assertSucceeded($this->templates->import('english-first'))['preset_id'];
         $reordered = $this->assertSucceeded($this->templates->import('english-first'))['preset_id'];
+        $skipping = $this->assertSucceeded($this->templates->import('english-first'))['preset_id'];
+        $limited = $this->assertSucceeded($this->templates->import('english-first'))['preset_id'];
         $kept = $this->assertSucceeded($this->templates->import('english-first'))['preset_id'];
         $this->forgetRecords();
         self::assertTrue($this->db->exec("UPDATE task_presets SET preset_name = 'My Order' WHERE id = $renamed"));
+        // A template's copy holds its recipe alone, so Skip Processed Files or a time limit a person set is a change.
+        foreach ([$skipping => ['skip_processed' => true], $limited => ['file_time_limit_seconds' => 600]] as $id => $option) {
+            $stored = $this->assertSucceeded($this->presets->storedCopy($id));
+            $this->ok($this->presets->updatePreset($id, ['preset_name' => $stored['name'], 'task_key' => $this->taskKey, 'description' => $stored['description'], 'options' => $option + Cast::toStringKeyedArray($stored['options'])]));
+        }
         self::assertTrue($this->db->exec("UPDATE task_presets SET description = 'Mine.' WHERE id = $described"));
         $copy = $this->assertSucceeded($this->presets->storedCopy($reordered));
         $options = Cast::toStringKeyedArray($copy['options']);
@@ -182,7 +189,9 @@ final class V352TrackAndStarterCopiesFollowTheirTemplateTest extends TestCase
         self::assertNull($this->record('task_presets', $renamed));
         self::assertNull($this->record('task_presets', $described));
         self::assertNull($this->record('task_presets', $reordered));
-        self::assertNotNull($this->record('task_presets', $kept), 'The fourth copy, English First (4), is unchanged.');
+        self::assertNull($this->record('task_presets', $skipping));
+        self::assertNull($this->record('task_presets', $limited));
+        self::assertNotNull($this->record('task_presets', $kept), 'The sixth copy, English First (6), is unchanged.');
     }
 
     /**

@@ -205,7 +205,10 @@ JSON;
             $name = RowCast::string($row['preset_name'] ?? null);
             $description = trim(RowCast::string($row['description'] ?? null));
             $options = Json::decodeValue(RowCast::string($row['options_json'] ?? null), $problem);
-            $recipe = is_array($options) && is_array($options['track_recipe'] ?? null) ? self::comparable($options['track_recipe']) : null;
+            // Templates' import writes the recipe alone, so any other option is one a person set.
+            $recipe = is_array($options) && array_keys($options) === ['track_recipe'] && is_array($options['track_recipe'])
+                ? self::comparable($options['track_recipe'])
+                : null;
             if (!is_array($options) || $recipe === null) {
                 continue;
             }
