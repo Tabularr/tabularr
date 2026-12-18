@@ -228,7 +228,7 @@ final class SqliteStatementRunner
      *
      * @return SqliteStatement|Result<never>
      */
-    private function prepareCached(string $sql, string $context, ?string $category = null): SqliteStatement|Result
+    private function prepareCached(string $sql, string $context, ?string $category = null, int $bindings = 0): SqliteStatement|Result
     {
         $cached = $this->stmtCache[$sql] ?? null;
         if ($cached !== null) {
@@ -256,6 +256,12 @@ final class SqliteStatementRunner
             )), $category);
         }
 
+        // A statement of many values, such as a write of a few hundred rows or a read of a list
+        // of IDs, is not kept, because a kept statement holds its last values until it runs again,
+        // and such statements come in as many texts as there are lengths of list.
+        if ($bindings > SettingsRegistry::SQLITE_STATEMENT_CACHE_MAX_BINDINGS) {
+            return $stmt;
+        }
         if (count($this->stmtCache) >= SettingsRegistry::SQLITE_STATEMENT_CACHE_MAX) {
             $oldestKey = array_key_first($this->stmtCache);
             if ($oldestKey !== null) {
@@ -332,7 +338,7 @@ final class SqliteStatementRunner
      */
     private function executeCachedRead(string $sql, array $bindings, string $context, ?string $category = null): SqliteResultSet|Result
     {
-        $stmt = $this->prepareCached($sql, $context, $category);
+        $stmt = $this->prepareCached($sql, $context, $category, count($bindings));
         if ($stmt instanceof Result) {
             return $stmt;
         }
@@ -519,7 +525,7 @@ final class SqliteStatementRunner
             return $this->callerSuppliedLimitFailure($sql, $context, $category);
         }
 
-        $stmt = $this->prepareCached($wrappedSql, $context, $category);
+        $stmt = $this->prepareCached($wrappedSql, $context, $category, count($bindings));
         if ($stmt instanceof Result) {
             return $stmt;
         }
@@ -667,7 +673,7 @@ final class SqliteStatementRunner
      */
     private function runWrite(string $sql, array $bindings, string $context, ?string $category): SqliteResultSet|Result
     {
-        $stmt = $this->prepareCached($sql, $context, $category);
+        $stmt = $this->prepareCached($sql, $context, $category, count($bindings));
         if ($stmt instanceof Result) {
             return $stmt;
         }
@@ -689,7 +695,7 @@ final class SqliteStatementRunner
             // The recovery closed the connection, so $stmt is dead and the cache it came
             // from is empty. The statement is prepared and bound again against the reopened
             // connection.
-            $stmt = $this->prepareCached($sql, $context, $category);
+            $stmt = $this->prepareCached($sql, $context, $category, count($bindings));
             if ($stmt instanceof Result) {
                 return $stmt;
             }

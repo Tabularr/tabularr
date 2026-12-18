@@ -255,6 +255,7 @@ final class MediaInfoWritesTogetherTest extends TestCase
             new PathAnswerWait(new InProcessPathAnswerProbe(), $logger),
             new FixedHeldFileProbe(),
             $publisher ?? new \Tests\Support\Realtime\RecordingMercurePublisher(),
+            \Tests\Support\MediaInfo\StatisticsWriterReaders::off(self::createStub(\App\Core\Process\CommandRunner::class)),
         );
     }
 

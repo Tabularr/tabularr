@@ -7,24 +7,26 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\StatusTone;
+use App\Web\Presenters\TaskLogLink;
 use App\Web\Presenters\ViewEscape;
 
 /**
  * The body of the Title History dialog: what happened to one title and when, newest first.
  *
  * Each line is one sentence with who made the change and when. A merge or a split lists the
- * changes it made under "What came along". A merge whose other title is still merged into this
+ * changes it made under "What came along". A line a task run wrote, such as a folder a library
+ * scan found renamed or moved, offers View Log, which opens that run's log over the dialog. A merge whose other title is still merged into this
  * one offers Split Apart, which asks first, and a split a person made offers Merge Again. The
  * file changes are not repeated here: Show File Changes for This Title loads the Events list of
  * the title's folder in place, which reads every file the title holds, the merged ones included.
  * An action answers with this body drawn again in place. See docs/MEDIA_IDENTITY.md "Title History".
  *
- * @param array{titleId: int, name: string, path: string, found: string, firstFolder: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string}>}|null $model
+ * @param array{titleId: int, name: string, path: string, found: string, firstFolder: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string, log: int}>}|null $model
  * @param string $notice A line saying what an action did, or why it did not.
  * @param bool $failed Whether the notice says an action failed.
  */
 
-/** @var array{titleId: int, name: string, path: string, found: string, firstFolder: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string}>}|null $model */
+/** @var array{titleId: int, name: string, path: string, found: string, firstFolder: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string, log: int}>}|null $model */
 $model = $model ?? null;
 $notice = Cast::toString($notice ?? '');
 $failed = (bool) ($failed ?? false);
@@ -86,6 +88,9 @@ $failed = (bool) ($failed ?? false);
                                     hx-target="#history-modal-body" hx-swap="innerHTML"
                                     hx-confirm="The other title is merged into this one again, with its tags, matches, and choices."
                                     data-confirm-title="Merge Again" data-confirm-ok="Merge Again">Merge Again</button>
+                        <?php endif; ?>
+                        <?php if ($line['log'] > 0): ?>
+                            <button type="button" class="btn btn--xs btn--quiet" <?= TaskLogLink::attributes($line['log'], stacked: true); ?>><?= Icon::ViewLog->html(); ?> View Log</button>
                         <?php endif; ?>
                         <span class="history-event-time"><?= ViewEscape::escape($line['when']) ?></span>
                         <?php if ($grouped): ?><i class="fa-solid fa-chevron-down history-event-chevron" aria-hidden="true"></i><?php endif; ?>

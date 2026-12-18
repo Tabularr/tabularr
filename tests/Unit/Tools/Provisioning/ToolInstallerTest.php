@@ -740,6 +740,98 @@ final class ToolInstallerTest extends TestCase
         self::assertStringContainsString('staging folder', $result->getMessage());
     }
 
+    /** An archive that holds many programs installs only the paths the package keeps. */
+    public function testAnInstallKeepsOnlyThePathsThePackageRuns(): void
+    {
+        $download = new ToolDownload(
+            package: ToolPackage::SpeechLanguageModel,
+            version: '1.0',
+            url: 'https://example.test/tool.tar.bz2',
+            sha256: hash('sha256', 'payload'),
+            bytes: strlen('payload'),
+            stripPrefix: '',
+            executables: ['sherpa-onnx-vad' => 'bin/vad', 'sherpa-onnx-offline-language-identification' => 'bin/lid'],
+            keep: ['bin/vad', 'bin/lid', 'lib'],
+        );
+        $installer = new ToolInstaller(
+            $this->downloaderYielding('payload'),
+            $this->extractorPlanting(['bin/vad' => 'v', 'bin/lid' => 'l', 'bin/tts' => 't', 'lib/libonnxruntime.so' => 'o', 'lib/nested/x.so' => 'x', 'readme.txt' => 'r']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+
+        self::assertTrue($installer->install($download)->isSuccess());
+        $dir = ManagedToolPaths::packageDir(ToolPackage::SpeechLanguageModel);
+        self::assertSame([true, true, false, true, true, false], [
+            is_file($dir . '/bin/vad'), is_file($dir . '/bin/lid'), is_file($dir . '/bin/tts'),
+            is_file($dir . '/lib/libonnxruntime.so'), is_file($dir . '/lib/nested/x.so'), is_file($dir . '/readme.txt'),
+        ]);
+    }
+
+    /** A pinned file beside the archive is downloaded, verified, and installed with the programs, and a copy without it is not current. */
+    public function testThePinnedFilesAreInstalledBesideThePrograms(): void
+    {
+        $download = $this->withFile(hash('sha256', 'payload'));
+        $installer = new ToolInstaller(
+            $this->downloaderYielding('payload'),
+            $this->extractorPlanting(['bin/tool.exe' => 'binary']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+
+        self::assertTrue($installer->install($download)->isSuccess());
+        $model = ManagedToolPaths::packageDir(ToolPackage::Ffmpeg) . '/models/model.onnx';
+        self::assertSame('payload', file_get_contents($model));
+        self::assertTrue($installer->isCurrent($download));
+
+        unlink($model);
+        self::assertFalse($installer->isCurrent($download), 'a copy whose model is gone is installed again');
+    }
+
+    /** A package with files beside its archive reports one progress over every byte it downloads. */
+    public function testTheProgressOfAPackageWithFilesCountsEveryDownload(): void
+    {
+        $seen = [];
+        $installer = new ToolInstaller(
+            $this->downloaderYielding('payload'),
+            $this->extractorPlanting(['bin/tool.exe' => 'binary']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+
+        self::assertTrue($installer->install($this->withFile(hash('sha256', 'payload')), static function (int $received, int $expected) use (&$seen): void {
+            $seen[] = [$received, $expected];
+        })->isSuccess());
+        self::assertSame([[7, 14], [14, 14]], $seen);
+    }
+
+    /** A pinned file whose SHA-256 differs installs nothing. */
+    public function testAPinnedFileWhoseHashDiffersRefusesTheInstall(): void
+    {
+        $installer = new ToolInstaller(
+            $this->downloaderYielding('payload'),
+            $this->extractorPlanting(['bin/tool.exe' => 'binary']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+
+        $result = $installer->install($this->withFile(str_repeat('0', 64)));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('does not match its expected SHA-256', $result->getMessage());
+        self::assertDirectoryDoesNotExist(ManagedToolPaths::packageDir(ToolPackage::Ffmpeg));
+    }
+
+    private function withFile(string $sha256): ToolDownload
+    {
+        return new ToolDownload(
+            package: ToolPackage::Ffmpeg,
+            version: '1.0',
+            url: 'https://example.test/tool.zip',
+            sha256: hash('sha256', 'payload'),
+            bytes: strlen('payload'),
+            stripPrefix: '',
+            executables: ['ffmpeg' => 'bin/tool.exe'],
+            files: [new \App\Tools\Provisioning\ToolDownloadFile('https://example.test/model.onnx', $sha256, strlen('payload'), 'models/model.onnx')],
+        );
+    }
+
     private function download(string $version): ToolDownload
     {
         return new ToolDownload(

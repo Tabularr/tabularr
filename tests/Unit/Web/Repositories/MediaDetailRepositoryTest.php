@@ -810,4 +810,22 @@ final class MediaDetailRepositoryTest extends TestCase
         ]);
     }
 
+    /**
+     * The path bar's crumb of a title names the title, so a title whose name another title has
+     * names its folder there instead, as two copies of one series in one library folder read the
+     * same otherwise.
+     */
+    public function testATitlePlaceNamesItsFolderWhenAnotherTitleHasItsName(): void
+    {
+        $this->seedTitle(1, 'The Office (US)', '/tv/FOREIGN/The Office (US) (2005) (Spanish) {tvdb-73244}', ['kind' => 'series']);
+        $this->seedTitle(2, 'The Office (US)', '/tv/FOREIGN/The Office (US) (2005) {tvdb-73244}', ['kind' => 'series']);
+        $this->seedTitle(3, 'The Office (AU)', '/tv/Shows/The Office (AU) (2024)', ['kind' => 'series']);
+
+        self::assertSame(
+            ['id' => 1, 'name' => 'The Office (US)', 'path' => '/tv/FOREIGN/The Office (US) (2005) (Spanish) {tvdb-73244}', 'crumb' => 'The Office (US) (2005) (Spanish) {tvdb-73244}'],
+            $this->successArray($this->repository->fetchTitlePlace(1)),
+        );
+        self::assertSame('The Office (US) (2005) {tvdb-73244}', $this->successArray($this->repository->fetchTitlePlace(2))['crumb'] ?? null);
+        self::assertSame('The Office (AU)', $this->successArray($this->repository->fetchTitlePlace(3))['crumb'] ?? null, 'A title whose name no other title has keeps its name.');
+    }
 }
