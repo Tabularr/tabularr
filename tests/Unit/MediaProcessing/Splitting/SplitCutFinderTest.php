@@ -116,9 +116,18 @@ final class SplitCutFinderTest extends TestCase
 
         self::assertSame([700.5], $plan->cuts, 'The sentence changes no cut.');
         self::assertSame(
-            'The file may hold 1 episode, not the 2 its name gives, because it runs 23:20, about as long as 1 other episode of the series, and the 2 episodes run 46:00 together.',
+            'The file may hold 1 episode, not the 2 its name gives, because it runs 23:20, about as long as 1 episode of the series usually runs, while the runtimes stored for the 2 episodes in its name add up to 46:00.',
             $plan->cutNote(),
         );
+    }
+
+    /** A file named for four episodes that runs as long as two of the series says that two run so long. */
+    public function testTheSentenceAboutSeveralEpisodesSaysTheyRun(): void
+    {
+        $plan = $this->finder()
+            ->find($this->file, 1400.0, 4, new SplitCutSearch(0.10, 30.0, 2, [700.0, 700.0, 700.0, 700.0], seriesEpisodeSeconds: 700.0), new SplitOptions());
+
+        self::assertStringContainsString('The file may hold 2 episodes, not the 4 its name gives, because it runs 23:20, about as long as 2 episodes of the series usually run,', (string) $plan->cutNote());
     }
 
     public function testTheSeriesOtherFilesAloneDoNotSayTheFileHoldsFewer(): void

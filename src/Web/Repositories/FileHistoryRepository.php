@@ -21,6 +21,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\Extensions\FileTypeService;
+use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileEventRepository;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
@@ -38,6 +39,7 @@ class FileHistoryRepository
         MainDatabase                     $mainDatabase,
         private readonly LoggerInterface $logger,
         SqliteRunnerFactory              $sqliteRunnerFactory,
+        private readonly FileHistoryIdentities $fileHistoryIdentities,
     ) {
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $this->logger, SqliteRetryPolicy::defaultWrite());
     }
@@ -47,7 +49,8 @@ class FileHistoryRepository
      *     selected_media_file_id: int,
      *     media_item_id: int,
      *     scope_path: string,
-     *     files: list<array{id: int, media_item_id: int, file_path: string, filename: string, file_extension: string, file_size: int, file_mtime: int, created_at: string, deleted_at: string|null, deleted_reason: string|null, trashed_path: string|null, had_trash_copy: bool, has_snapshot: bool}>,
+     *     files: list<array{id: int, media_item_id: int, file_path: string, filename: string, file_extension: string, file_size: int, file_mtime: int, created_at: string, deleted_at: string|null, deleted_reason: string|null, trashed_path: string|null, had_trash_copy: bool, has_snapshot: bool, line: string}>,
+     *     identities: list<array{key: string, kind: string, volume: int|null, number: int|null, held_before: bool, file_ids: list<int>}>,
      *     task_rows: list<array{task_file_history_id: int, media_file_id: int, new_media_file_id: int, task_job_id: int|null, result_status: string, created_at: string, task_key: string, task_job_status: string, report_summary: string, effect: string|null, matched: int|null, result_match_word: string, first_output_id: int}>
      * }>
      */
@@ -83,8 +86,21 @@ class FileHistoryRepository
         // no media_entry_items rows, one media_item spans a whole title, so grouping by
         // media_item_id pulls in sibling episodes. See collectRelatedFileIds().
         $relatedIds = $this->collectRelatedFileIds($mediaFileId);
+        // Then the other files of what the file holds, each episode, track, film, or extra, found
+        // through every item that holds a version of the file. See docs/MEDIA_IDENTITY.md
+        // "History by identity".
+        $identities = $this->fileHistoryIdentities->otherFilesOf($relatedIds);
+        if ($identities->isFailure()) {
+            return $identities;
+        }
+        $lineOfFile = array_fill_keys($relatedIds, FileHistoryIdentities::OWN_LINE);
+        foreach ($identities->getValue() as $identity) {
+            foreach ($identity['file_ids'] as $otherId) {
+                $lineOfFile[$otherId] ??= $identity['key'];
+            }
+        }
 
-        $in = SqlBoundList::in('mf.id', $relatedIds, new SqlPlaceholderAllocator());
+        $in = SqlBoundList::in('mf.id', array_keys($lineOfFile), new SqlPlaceholderAllocator());
 
         $versionsFetch = $this->sqliteStatementRunner->fetchAll(
             'SELECT mf.id, mf.media_item_id, mf.file_path, mf.filename, mf.file_extension, mf.file_size, mf.file_mtime, mf.created_at, mf.deleted_at, mf.deleted_reason, CASE WHEN mft.deleted_at IS NULL THEN mft.trashed_path END AS trashed_path, mft.media_file_id IS NOT NULL AS had_trash_copy,
@@ -131,6 +147,7 @@ class FileHistoryRepository
                 'trashed_path'   => $row['trashed_path'] !== null ? (string) $row['trashed_path'] : null,
                 'had_trash_copy' => (int) $row['had_trash_copy'] === 1,
                 'has_snapshot'   => (int) $row['has_snapshot'] === 1,
+                'line'           => $lineOfFile[$fileId] ?? FileHistoryIdentities::OWN_LINE,
             ];
         }
 
@@ -273,6 +290,7 @@ class FileHistoryRepository
             'media_item_id'          => $mediaItemId,
             'scope_path'             => (string) ($sourceRow['file_path'] ?? ''),
             'files'                  => $files,
+            'identities'             => FileHistoryIdentities::withTheirFiles($identities->getValue(), $lineOfFile),
             'task_rows'              => $taskRows,
         ], 'File history loaded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
@@ -321,6 +339,7 @@ class FileHistoryRepository
                 $this->fetchLineageNeighbors($frontier),
                 $this->fetchSamePathNeighbors($frontier),
                 $this->fetchItemEpisodeNeighbors($frontier),
+                $this->fetchFoundRenameNeighbors($frontier),
             );
             foreach ($neighbors as $neighborId) {
                 if (count($known) >= $maxVersions) {
@@ -381,6 +400,49 @@ class FileHistoryRepository
         }
 
         return array_map('intval', array_keys($out));
+    }
+
+    /**
+     * Both ends of each rename or move a scan found that took a file of $ids to another item of
+     * its title, as to another episode. A scan closes the old row as renamed or moved and writes
+     * the new one in the same second with the same size and edge hash, and records no event, so the
+     * two are joined here by those values. See docs/MEDIA_IDENTITY.md "History by identity".
+     *
+     * @param list<int> $ids
+     * @return list<int>
+     */
+    private function fetchFoundRenameNeighbors(array $ids): array
+    {
+        $ids = array_values(array_filter($ids, static fn(int $id): bool => $id > 0));
+        if ($ids === []) {
+            return [];
+        }
+        $allocator = new SqlPlaceholderAllocator();
+        $idRun = SqlBoundValues::of($ids, $allocator, SQLITE3_INTEGER);
+        $reasons = SqlBoundValues::of([DeleteReason::RENAMED, DeleteReason::MOVED], $allocator, SQLITE3_TEXT);
+
+        $fetch = $this->sqliteStatementRunner->fetchAll(
+            'SELECT /* bulk-read-allow: the files one or two steps from the versions of one file, which are a handful */ n.id FROM media_files o
+               JOIN media_items oi ON oi.id = o.media_item_id
+               JOIN media_items ni ON ni.media_title_id = oi.media_title_id AND ni.id <> oi.id
+               JOIN media_files n ON n.media_item_id = ni.id AND n.created_at = o.deleted_at AND n.file_size = o.file_size AND n.edge_hash = o.edge_hash AND n.id > o.id
+              WHERE o.id IN (' . $idRun->sql . ') AND o.deleted_reason IN (' . $reasons->sql . ') AND o.edge_hash IS NOT NULL
+             UNION
+             SELECT o.id FROM media_files n
+               JOIN media_files o ON o.deleted_at = n.created_at AND o.file_size = n.file_size AND o.edge_hash = n.edge_hash AND o.id < n.id
+                AND o.deleted_reason IN (' . $reasons->sql . ') AND o.media_item_id <> n.media_item_id
+               JOIN media_items oi ON oi.id = o.media_item_id
+               JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = oi.media_title_id
+              WHERE n.id IN (' . $idRun->sql . ') AND n.edge_hash IS NOT NULL',
+            [...$idRun->bindings, ...$reasons->bindings],
+            'fetchFoundRenameNeighbors',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure()) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $fetch->getValue()), static fn(int $id): bool => $id > 0));
     }
 
     /**

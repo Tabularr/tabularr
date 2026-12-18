@@ -207,6 +207,7 @@
     ],
     "rules": [
       {
+        "id": "4k",
         "name": "4K",
         "description": "Tags a title with a video track at least 3840 pixels wide, leaving out cover art.",
         "tags": [
@@ -239,6 +240,7 @@
         ]
       },
       {
+        "id": "dolby-vision",
         "name": "Dolby Vision",
         "description": "Tags a title with a video track whose HDR format is Dolby Vision.",
         "tags": [
@@ -259,6 +261,7 @@
         ]
       },
       {
+        "id": "hdr10",
         "name": "HDR10+",
         "description": "Tags a title with a video track carrying HDR10+ metadata, which MediaInfo names SMPTE ST 2094 App 4.",
         "tags": [
@@ -279,6 +282,7 @@
         ]
       },
       {
+        "id": "low-bitrate-1080p",
         "name": "Low Bitrate 1080p",
         "description": "Tags a title with a 1080p video track under 2 Mbps.",
         "tags": [
@@ -318,6 +322,7 @@
         ]
       },
       {
+        "id": "remux-by-file-name",
         "name": "Remux by File Name",
         "description": "Tags a title with a file whose name says remux.",
         "tags": [
@@ -338,6 +343,7 @@
         ]
       },
       {
+        "id": "atmos",
         "name": "Atmos",
         "description": "Tags a title with an audio track whose commercial name says Atmos.",
         "tags": [
@@ -358,6 +364,7 @@
         ]
       },
       {
+        "id": "dual-audio",
         "name": "Dual Audio",
         "description": "Tags a title with a file holding audio in two languages or more.",
         "tags": [
@@ -378,6 +385,7 @@
         ]
       },
       {
+        "id": "commentary-track",
         "name": "Commentary Track",
         "description": "Tags a title with an audio track named as a commentary.",
         "tags": [
@@ -398,6 +406,7 @@
         ]
       },
       {
+        "id": "no-english-subtitles",
         "name": "No English Subtitles",
         "description": "Tags a title with a video file or disc image that has no English subtitle track that is not forced. Every English tag counts, such as en-US, and so does a track whose Forced field is empty. A subtitle file, a cover image, or an album's music never decides a title.",
         "tags": [
@@ -436,6 +445,7 @@
         ]
       },
       {
+        "id": "anime-by-folder",
         "name": "Anime by Folder",
         "description": "Tags a title inside a folder named Anime, such as /media/Anime/Show. A folder whose name only holds the word, such as Animes or Anime-Dual, does not count.",
         "tags": [
@@ -456,6 +466,7 @@
         ]
       },
       {
+        "id": "missing-episodes",
         "name": "Missing Episodes",
         "description": "Tags a series with a season that is missing episodes, and takes the tag off once it is complete.",
         "tags": [
@@ -476,6 +487,7 @@
         ]
       },
       {
+        "id": "wrong-media-server-match",
         "name": "Wrong Media Server Match",
         "description": "Tags a series where a media server shows a file as another episode than the one its name says.",
         "tags": [

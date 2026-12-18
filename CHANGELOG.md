@@ -74,6 +74,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Library — An OptimFROG file has its length, channels, sample rate, and bit depth.** A library
+  scan reads them from the file's own header, with its tags and ReplayGain, because MediaInfo and
+  FFprobe read nothing from an OptimFROG file, so the Media Table shows its format, bitrate,
+  length, and channels as it does for any other music file.
+
 - **Tasks — Undo takes back Move Episodes into Season Folders, Set Languages of Undetermined Subtitle
   Files, Rename Subtitle Files, Rename from MediaInfo, and Replace Special Characters in Filenames.**
   A run of each offers Undo on its row of the Tasks page and in its task monitor. Undo Move puts each
@@ -504,7 +509,8 @@ All notable changes to this project are documented here. The format follows
   an Edit Tracks preset added from its Templates, and an Auto Tagging rule added from Starter Rules or
   saved unchanged from Start From now take the template's new form when an update ships one. Each one
   takes the template's new name too while it still has the template's name and no other preset of its
-  kind, or no other rule, has the new one, and a rule keeps its On switch and its tags. A preset or
+  kind, or no other rule, has the new one, and a rule keeps its On switch and its tags. A rule follows
+  its starter rule even when an update gives the starter a new name. A preset or
   rule you change in any way, its name or its description included, keeps what you saved from then
   on, even when you set it back by hand, and so does a duplicate of a preset, so an Edit Tracks preset
   you renamed no longer takes the fixes of its template. The update finds the copies you saved before
@@ -537,6 +543,18 @@ All notable changes to this project are documented here. The format follows
   which program wrote its statistics tags.** The file is listed under Deferred with what to do, and
   Retry Deferred checks it once Tabularr has read the writer, where the run used to take the file's
   overall bitrate less its audio in its place.
+- **Library — A file's History lists its own versions, then the other files of each episode it
+  holds.** Two copies of one episode shared one History, which numbered each copy as a version of
+  the other. Each file now has its own line of versions, and below them each other file of the
+  same episode, film, or extra has a section of its own, such as Other Files of Episode S01E02,
+  without a version number. A file renamed to another episode still lists the other files of the
+  episode it left, with a note that an earlier version of it was there. The update gives each file
+  its own line once, and the running time of a title, its file counts, Library History, and the
+  Episode Matching card still count each episode once.
+- **Performance — A filter on an episode field that most files match loads faster in Folder
+  view.** A rule such as Episode Number is not empty read every episode link again for each folder
+  of the page, in an order that made each read slower as later files of old episodes arrived. It
+  now reads them in an order that stays quick, about a tenth faster on a large library.
 - **UI — A preset you add from Templates takes each later fix of its template while you leave it as
   it is.** A column, filter, or style preset added from the Templates tab, and each starter preset,
   now takes the template's new form when an update ships one, its new name included while the
@@ -929,6 +947,26 @@ All notable changes to this project are documented here. The format follows
   Libraries page in another tab while it ran could be left out of that save and deleted. Both now
   wait for an edit of the libraries on another page to finish, as two edits on the Libraries page
   already did.
+- **Processing — A subtitle read from pictures has fewer wrong cues.** Convert Embedded Picture
+  Subtitles to SRT Files writes the star a French broadcaster sets before a line to show who speaks
+  as the star, where Tesseract read an x, and keeps a cue that shows only dots as "...". The name
+  Ian is no longer written lan in English, while LAN stays. A J at the start of a line becomes a
+  music note only when the line also ends with one, so a French, Italian, or Portuguese line that
+  starts with a J word stays as it is, and the repair of a dash read in a DVB track's word is made
+  only in the languages whose subtitles write a hyphen for dialogue, so Russian and Greek keep
+  their dashes. On a public French recording, 36 of 43 cues are now right, where 16 were.
+- **Tasks — A subtitle written over its original checks the free space first.** Fix Subtitle Files,
+  Edit Subtitle Files, and every other task that writes a changed subtitle in place, or keeps a copy
+  of the original in the trash, checks the disk first, as an output written beside its file
+  does, and says how much space it needs when the disk is too full, instead of failing partway.
+- **Tasks — The copy of a picture subtitle track has room in the temp folder.** Convert Embedded
+  Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks check the temp
+  folder's free space before they copy a VobSub or DVB track there, and Stop deletes the copy at
+  once, where it stayed until Clean Up Tabularr Data found it a day later.
+- **Settings — An install that fails on a certificate says so.** A tool or a language model on the
+  Media Tools page whose download server's certificate could not be checked says that, and asks
+  for the computer's list of certificate authorities to be updated, where it said only that the
+  download failed.
 - **Tasks — An NFO file that goes to the trash with its video says so on its row.** In Move to
   Trash, an NFO file of the run that waits for its video reads "Moved to the trash with" and the
   video's file name, and a dry run reads "Would move to the trash with" it, as Delete Title's rows
@@ -977,8 +1015,11 @@ All notable changes to this project are documented here. The format follows
   The task asked FFmpeg to cut at the whole second before each cut it found, and a stream copy
   starts a part on the first keyframe after that, which in a release with a keyframe every few
   seconds started the part up to ten seconds into the next episode. It now reads the keyframes near
-  each cut and starts the part on the one nearest the cut, before or after it. A cut you set with
-  Adjust Cuts is sent as you set it.
+  each cut and starts the part on the one nearest the cut, before or after it, up to 15 seconds
+  away, and otherwise on the first keyframe after the cut. Every keyframe of an HEVC video counts,
+  and the times count from the start of the video, so a TV recording whose clock starts hours from
+  zero has its keyframes read too. A cut you set with Adjust Cuts is sent as you set it, and in
+  Choose Where to Cut and Adjust Cuts the arrow keys move a cut by one frame of the video.
 - **Tasks — Two scans started at the same moment queue one Library Scan.** When two launches of a
   scan, such as a schedule and a folder change, found no waiting Library Scan at the same moment, each
   queued one, and both ran. The second launch now joins the scan the first one queued.
@@ -1149,6 +1190,13 @@ All notable changes to this project are documented here. The format follows
   Title Folders from Template, Rename Title Folders to Match Media Manager, and Rename Files to
   Episode Order now keep the run's list in a temporary file and read one title's files at a time
   before the first file, with the same results.
+- **Tasks — Every batch mode but all keeps a few thousand files at a time.**
+  A run in batches of a folder no longer holds the run's whole list of files. Accept Staged
+  Output, Move Files, and Shorten Long Paths for Windows keep their whole list as before, because
+  they took longer a few thousand files at a time. Repair Files Missing Audio or Video now
+  works one title at a time by default, so its task log names each title it works on. A run whose
+  batch mode is `all`, which `--batch-mode all` on the command line or an API call sets, still
+  holds every file at once, because it works them as one batch.
 - **Tasks — The tasks that make their own list of files work a few thousand files at a time.**
   Rename Files, Upload Files, Upload Subtitles, and Remove Empty Title Folders now keep the run's
   list in a temporary file once the task made it, with the same files in the same order. List

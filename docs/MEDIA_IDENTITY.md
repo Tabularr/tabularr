@@ -43,7 +43,7 @@ vocabularies are unrelated.
 | Value | Created by | Holds |
 |---|---|---|
 | `title` | `findOrCreateTitleItem()` | The title's own item for a part number. Every file of a movie title, the film included, and elsewhere the companions that named no entry. |
-| `entry` | `findOrCreateEntryItem()`, `createMediaItem()` when an entry is linked, and `replaceItemEntryLinks()` | One exact ordered entry set: an episode, a track, or the set a multi-episode file carries. |
+| `entry` | `findOrCreateEntryItem()`, `createMediaItem()` when an entry is linked, and `replaceItemEntryLinks()` | One file's line on an exact ordered entry set: an episode, a track, or the set a multi-episode file carries. Two copies of an episode are two such items. |
 | `dedicated` | `createMediaItem()` with no entry | One file's own item, for primary media whose entry would not resolve. It is refined later by tags or by a media server, and it never takes a companion. A file replaced under the same name keeps it, as [A file replaced under its own name keeps its item](#a-file-replaced-under-its-own-name-keeps-its-item) says. |
 | `extra` | `findOrCreateExtraItem()` | One extra of a film, a trailer or a featurette, found by its title and `extra_key`. It holds the extra's video, its replaced versions, and the companions whose key extends its key. |
 
@@ -276,11 +276,14 @@ keeps that name. Only the stored name changes, and the title keeps its ID and ev
 
 ## File and processing identifiers
 
-`media_item_id` identifies the durable logical file. `media_file_id` identifies one physical
-file version. A rename, a move, a task's replacement, and a file that changes at its own path
-each insert another `media_files` row with a new ID and normally retain the item's ID. A row's
-path, size, modification time, and edge hash are never rewritten, which
-`MediaFilesVersionColumnsAreWriteOnceRule` enforces. A scan or a restore may fill an empty edge hash.
+`media_item_id` identifies the line of versions of one physical file, and `media_file_id` one
+version on that line. An episode, a track, a film, or an extra is the identity the line holds, so
+two copies of one episode are two lines that link the same entries, as [History by
+identity](#history-by-identity) says. A rename, a move, a task's replacement, and a file that
+changes at its own path each insert another `media_files` row with a new ID and normally retain the
+item's ID. A row's path, size, modification time, and edge hash are never rewritten, which
+`MediaFilesVersionColumnsAreWriteOnceRule` enforces. A scan or a restore may fill an empty edge
+hash.
 A query for one item's file versions uses its shared key:
 
 ```sql
@@ -303,6 +306,50 @@ A move into a folder no title owns keeps the item, and no title is created. A ti
 rename moves its files one by one and points the title at the new folder once the run ends, so
 a title created for its first file would split the title in two. A scan relinks a file a move
 left on the wrong title through `ScannedFilePipeline::applyRelink()`.
+
+### History by identity
+
+An episode, a track, a film, or an extra is one identity however many files hold it, and each
+physical file has its own line of versions on an item of its own. A file of two episodes is one line
+that links two identities, and two copies of an episode are two lines that link one. The schema step
+that gives each file its own line runs `FileLineageSplit`, which splits every item that holds two
+physical files. It joins the rows of an item into physical files by, in this order, a
+`media_file_events` row from the old version to the new one, the same path, and a successor written
+in the second the old version closed with a reason that names a successor. A row whose successor
+cannot be told for certain ends its line and its successor starts one, so no row moves on a guess.
+The line that holds the newest live video or audio file keeps the item's ID, so every reference to
+the item stays, and every other line gets a new item with the same title, part, kind, and links. A
+side file stays on the line of the video whose name, now or in an earlier version, starts its own,
+because the readers of a video's side files find them on the video's item, so a subtitle that went
+missing before its video was renamed to another episode still goes with the video. A film's extra
+stays whole, because the unique index on its key lets one item hold it. A subtitle check goes with
+every line whose video had the bytes it was made on, and where that line holds the same check
+already, made by Tabularr, it takes the kind of a person's check, because only the kind says a
+person made it. A new subtitle follows its file.
+
+`media_entry_item_spans` keeps the episodes and tracks a line held before, at the positions it
+held them, with when it held them, so the History of a file renamed to another episode still lists
+the other files of the episode it left. `replaceItemEntryLinks()` writes a row for each link it
+drops or puts at another position. The step writes one for each link a file left when a scan found
+it renamed to another episode, which the scan closed as renamed or moved and wrote again in the same
+second with the same size and edge hash, and the file's line continues on the item of its new
+episode. The video and the side files renamed with it leave one row for each link.
+
+The History dialog of a file lists the file's own versions first and numbers only those, then
+under "Other Files of Episode S01E02", "Other Files of This Movie", or "Other Files of This Extra"
+the files of each other line of the identities the file holds or held, with the note "An earlier
+version of this file was on this episode." over an episode it held before. `FileHistoryIdentities`
+reads them, and Compare stays within one line. The API's file History marks each version with
+`ownVersion`.
+
+Every reader that asks about an identity rather than a line goes through
+`App\Library\Identity\SameIdentitySql`, which finds the items of the same title, kind, part, and
+key that link the same entries at the same positions. A dedicated item is only itself. A media
+server's count of the files on an episode, the media table's running time of a title and its item
+and file counts, the Library History's removal of an episode, and the stand-in a missing file has in
+a new file all count an identity once however many lines hold it. A scan that finds a new copy of
+an episode puts it on the line with the lowest item ID of that episode, because
+`findOrCreateEntryItem()` finds an item by its entries.
 
 ### A file renamed to another episode
 

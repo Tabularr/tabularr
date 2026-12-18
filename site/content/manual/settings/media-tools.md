@@ -89,6 +89,10 @@ For anywhere else, or a program with a different name, add its folder to `config
 
 An antivirus program sometimes leaves an empty file where it removed a program, and an empty file cannot run. On Windows, *Install* puts Tabularr's own copy back. On Linux, the note under *Tool Status* gives the command that installs the package again, such as `sudo apt install --reinstall mediainfo`, to run in a terminal on the server. Tell the antivirus program to leave the file alone first, or it removes it again.
 
+### An install says the certificate of the download server could not be checked
+
+Tabularr checks the certificate of every server it downloads a tool or a model from against the list of certificate authorities the computer trusts, and stops the download when the list cannot confirm it. That list is out of date or missing on the computer, or a program that inspects connections, such as an antivirus program or a company network, replaces the server's certificate with one the list does not hold. On Windows, run Windows Update, which renews the list. On Linux, install the updates of the `ca-certificates` package, such as with `sudo apt update && sudo apt install ca-certificates` on Debian or Ubuntu. Then press *Install* again.
+
 ### The field says Tabularr will not start a file
 
 The file is there, but nothing shows an administrator chose it, so Tabularr hasn't run it. Move it to one of the places above, or list its folder in `config.json`.

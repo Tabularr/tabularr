@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Extraction;
 
 use App\Core\Files\FittedFileName;
+use App\Core\Files\OutputRoom;
+use App\Core\Files\OutputTempPathProvider;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -33,6 +36,12 @@ use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
  * DVB track, so FFmpeg copies a DVB track of any container, an MKV included, into a transport
  * stream, the form a broadcast carries it in, with the times FFmpeg reads, which start where the
  * video starts.
+ *
+ * Before it copies anything, it asks for the room the copies need in the temp folder, each track's
+ * stream size and twice that for a VobSub track that goes through a temp MKV, as every output asks
+ * for its room, so a full temp disk is refused with a sentence that names its folder. Every file it
+ * writes there is recorded as a temp file of the run, so a run that is stopped has it deleted at
+ * once, and {@see release()} forgets the record once the task deletes the file.
  */
 class PictureSubtitleExtractor
 {
@@ -47,6 +56,8 @@ class PictureSubtitleExtractor
         private readonly TaskRunFileFactory $taskRunFileFactory,
         private readonly SubtitleHelper $subtitleHelper,
         private readonly ResultHandler $resultHandler,
+        private readonly OutputTempPathProvider $temps,
+        private readonly OutputRoom $room,
     ) {}
 
     /** Whether a track is a DVB subtitle, which this extractor writes as a transport stream. */
@@ -72,6 +83,16 @@ class PictureSubtitleExtractor
             && SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub);
         $others = $tracks->filter(static fn(SubtitleTrack $track): bool => !self::isDvb($track)
             && ($matroska || SubtitleFormat::fromExtension($track->getExtension()) !== SubtitleFormat::VobSub));
+        foreach ($dvb as $track) {
+            $track->setSubtitleFile($this->taskRunFileFactory->createSubtitleFile(preg_replace('/\.[^.\/\\\\]*$/', '', $track->getSubtitleFile()->getRealPath()) . '.ts'));
+        }
+        $room = $this->roomFor($taskRunFile, $tracks, $matroska)->log($this->resultHandler, __METHOD__);
+        if ($room->isFailure()) {
+            return Result::fileSystemFailure('Could not extract the picture subtitles')->withCause($room);
+        }
+        foreach (self::filesOf($tracks) as $file) {
+            $this->temps->recordWritten($file, $taskRunFile->getRealPath());
+        }
 
         if (!$others->isEmpty()) {
             $result = ($matroska
@@ -90,8 +111,7 @@ class PictureSubtitleExtractor
             }
         }
         foreach ($dvb as $track) {
-            $path = preg_replace('/\.[^.\/\\\\]*$/', '', $track->getSubtitleFile()->getRealPath()) . '.ts';
-            $track->setSubtitleFile($this->taskRunFileFactory->createSubtitleFile($path));
+            $path = $track->getSubtitleFile()->getRealPath();
             $result = $this->run($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with(
                 '-y',
                 '-i',
@@ -126,6 +146,7 @@ class PictureSubtitleExtractor
         $idx = $track->getSubtitleFile()->getRealPath();
         // The track's own name is fitted to the longest file name, so the MKV's is fitted too.
         $mkv = dirname($idx) . '/' . FittedFileName::fit('', pathinfo($idx, PATHINFO_FILENAME), '.remux.mkv');
+        $this->temps->recordWritten($mkv, $taskRunFile->getRealPath());
         try {
             $copied = $this->run($this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with(
                 '-y',
@@ -151,7 +172,65 @@ class PictureSubtitleExtractor
             if (is_file(WindowsLongPath::forPhp($mkv))) {
                 @unlink(WindowsLongPath::forPhp($mkv));
             }
+            $this->temps->release($mkv);
         }
+    }
+
+    /**
+     * Forgets the record of the files the tracks were extracted into, which the task calls once it
+     * has deleted them, or kept them as the run's options say.
+     */
+    public function release(SubtitleTrackCollection $tracks): void
+    {
+        foreach (self::filesOf($tracks) as $file) {
+            $this->temps->release($file);
+        }
+    }
+
+    /**
+     * Succeeds when the temp folder has room for every file the tracks are copied into, each
+     * track's stream size, and twice that for a VobSub track of a container other than MKV, whose
+     * temp MKV stays while mkvextract writes its two files. A track whose stream size the container
+     * does not give counts nothing, because no estimate is better than one that refuses a file that
+     * fits.
+     *
+     * @return Result<null>
+     */
+    private function roomFor(TaskRunFile $taskRunFile, SubtitleTrackCollection $tracks, bool $matroska): Result
+    {
+        $bytes = 0;
+        $folder = null;
+        foreach ($tracks as $track) {
+            $size = (int) $track->getNumberOfBytes();
+            $throughMatroska = !$matroska && !self::isDvb($track) && SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub;
+            $bytes += max(0, $size) * ($throughMatroska ? 2 : 1);
+            $folder ??= dirname($track->getSubtitleFile()->getRealPath());
+        }
+        if ($folder === null || $bytes === 0) {
+            return Result::success('No stream size to check.', LogLevel::Debug);
+        }
+
+        return $this->room->check($folder, $bytes, 'the copy of the picture subtitles of ' . LogText::path($taskRunFile->getRealPath()));
+    }
+
+    /**
+     * The files the tracks are extracted into: a VobSub track's `.idx` file and the `.sub` file
+     * beside it, and every other track's own file.
+     *
+     * @return list<string>
+     */
+    private static function filesOf(SubtitleTrackCollection $tracks): array
+    {
+        $files = [];
+        foreach ($tracks as $track) {
+            $path = $track->getSubtitleFile()->getRealPath();
+            $files[] = $path;
+            if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'idx') {
+                $files[] = substr($path, 0, -4) . '.sub';
+            }
+        }
+
+        return $files;
     }
 
     /** @return Result<null> */
@@ -174,6 +253,7 @@ class PictureSubtitleExtractor
     private function failed(TaskRunFile $taskRunFile, SubtitleTrackCollection $tracks, Result $cause): Result
     {
         $this->subtitleHelper->deleteTempFiles($taskRunFile, $tracks);
+        $this->release($tracks);
 
         return Result::commandFailure('Could not extract the picture subtitles')->withCause($cause);
     }

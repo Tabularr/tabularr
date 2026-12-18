@@ -32,7 +32,7 @@ final class EntryMediaFileCountExecutionTest extends TestCase
             edge_hash BLOB, file_mtime INTEGER, deleted_at TEXT, created_at TEXT,
             directory TEXT
         )');
-        $db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER, kind TEXT)');
+        $db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER, kind TEXT, extra_key TEXT)');
         $db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title TEXT, title_path TEXT, kind TEXT, genres TEXT)');
         $db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY, media_title_id INTEGER, number INTEGER)');
         $db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER)');

@@ -299,6 +299,37 @@ final class MediaIdentityRepositoryTest extends TestCase
     }
 
     /** A title item that gains an entry set is an entry item too, by the same rule. */
+    /**
+     * A file renamed to other episodes keeps its line of versions, and the links the line leaves
+     * are kept with when they ended, so its History still lists the other files of the episode it
+     * held before. A link the new set keeps is not kept twice.
+     */
+    public function testRelinkingKeepsTheLinksALineLeaves(): void
+    {
+        $repo = $this->createMediaIdentityRepository();
+        $titleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Show'), $this->now));
+        $volumeId = $repo->findOrCreateMediaVolume($titleId, 1, $this->now);
+        $two = $repo->findOrCreateMediaEntry($titleId, $volumeId, 2, $this->now);
+        $three = $repo->findOrCreateMediaEntry($titleId, $volumeId, 3, $this->now);
+        $four = $repo->findOrCreateMediaEntry($titleId, $volumeId, 4, $this->now);
+        self::assertNotNull($two);
+        self::assertNotNull($three);
+        self::assertNotNull($four);
+        $itemId = $this->createTitleItem($repo, $titleId);
+        self::assertTrue($repo->replaceItemEntryLinks($itemId, $titleId, [$two, $three], $this->now)->isSuccess());
+
+        self::assertTrue($repo->replaceItemEntryLinks($itemId, $titleId, [$three, $four], '2026-12-18 10:00:00')->isSuccess());
+
+        // Episode 3 was second and is first now, so the history keeps where it was, and a relink to
+        // the same order keeps nothing more.
+        self::assertTrue($repo->replaceItemEntryLinks($itemId, $titleId, [$three, $four], '2026-12-19 10:00:00')->isSuccess());
+        $result = $this->createDatabaseConnection()->query("SELECT media_entry_id, position, ended_at FROM media_entry_item_spans WHERE media_item_id = {$itemId} ORDER BY position");
+        self::assertNotFalse($result);
+        self::assertSame(['media_entry_id' => $two, 'position' => 1, 'ended_at' => '2026-12-18 10:00:00'], $result->fetchArray(SQLITE3_ASSOC));
+        self::assertSame(['media_entry_id' => $three, 'position' => 2, 'ended_at' => '2026-12-18 10:00:00'], $result->fetchArray(SQLITE3_ASSOC));
+        self::assertFalse($result->fetchArray(SQLITE3_ASSOC));
+    }
+
     public function testRelinkingATitleItemMarksItAnEntryItem(): void
     {
         $repo = $this->createMediaIdentityRepository();

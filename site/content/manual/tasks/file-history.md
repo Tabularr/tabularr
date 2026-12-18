@@ -21,6 +21,8 @@ covers:
   - web/assets/js/app/restore-job.js
   - src/Web/Controllers/MediaDetailController.php
   - src/Web/Presenters/MediaHistoryPresenter.php
+  - src/Web/Repositories/FileHistoryRepository.php
+  - src/Web/Repositories/FileHistoryIdentities.php
   - src/Web/Presenters/DeleteReasonVocabulary.php
   - src/Web/Views/partials/compare-modal.php
   - src/Web/Views/partials/_subtitle-compare.php
@@ -112,6 +114,10 @@ Each version's badge says what became of it.
 | *Joined* | {task:5819ec84} joined this part with the others into one file |
 | *Rolled back* | A restore put an earlier version back, so this one was set aside |
 | *Replaced by an upgrade* | Sonarr or Radarr upgraded the file after a task renamed it |
+
+### Other files of the same episode
+
+An episode, a song, a film, or an extra is one thing however many files hold it, and the timeline lists only the versions of the file you opened. Below them, each other file of the same episode, film, or extra has a section of its own, headed Other Files of and the episode, such as Other Files of Episode S01E02, or Other Files of This Movie for a film. A copy of the episode at another quality is one such file, and so is a part a double episode was cut from. These files have no version number, because they are not versions of this file, and the top line counts them apart from the versions. A section with the note "An earlier version of this file was on this episode." is about an episode the file left when it was renamed to another one.
 
 Runs that skipped the file or changed nothing are hidden until you choose *Skipped*, and a line above the timeline says how many there are. *Details* adds the IDs, the run numbers, each task's description, the release tags in each name, and why each version ended.
 

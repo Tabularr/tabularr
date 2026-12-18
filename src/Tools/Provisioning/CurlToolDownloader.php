@@ -49,6 +49,9 @@ final class CurlToolDownloader implements ToolDownloader
 
     private const int CONNECT_TIMEOUT_SECONDS = 30;
 
+    /** What a person does when the certificate of a download server could not be checked. */
+    public const string CERTIFICATE_ADVICE = 'Update the list of certificate authorities on this computer, then press Install again.';
+
     /**
      * The stall threshold. There is no total timeout.
      *
@@ -176,6 +179,9 @@ final class CurlToolDownloader implements ToolDownloader
             if (CurlErrno::meansUnreached($errorNumber)) {
                 return Result::commandFailure($message, LogLevel::Notice)->withFailureReason(FailureCause::Internet);
             }
+            if (CurlErrno::meansCertificateRefused($errorNumber)) {
+                return Result::commandFailure($message, LogLevel::Notice)->withFailureReason(DownloadFailure::CertificateNotChecked);
+            }
 
             return Result::commandFailure($message, LogLevel::Notice);
         }
@@ -189,9 +195,16 @@ final class CurlToolDownloader implements ToolDownloader
         return Result::success("Downloaded " . LogText::name($download->package->label()) . " " . $download->version);
     }
 
-    /** States the consequence of a failed transfer without its transport detail. */
+    /**
+     * States the consequence of a failed transfer without its transport detail. A certificate that
+     * did not pass its check says what to update, because pressing Install again fails the same way.
+     */
     private static function failureMessage(ToolPackage $package, int $errorNumber, int $status): string
     {
+        if (CurlErrno::meansCertificateRefused($errorNumber)) {
+            return $package->label() . ' cannot be installed because the certificate of the download server could not be checked. '
+                . self::CERTIFICATE_ADVICE;
+        }
         $reason = match (true) {
             CurlErrno::meansUnreached($errorNumber) => 'the download server cannot be reached',
             $errorNumber === CURLE_HTTP_RETURNED_ERROR || $status >= 400 => 'the download server returns an error',

@@ -327,14 +327,15 @@ class BatchProcessor
     }
 
     /**
-     * Whether this run lists its files in the working table and works a page of whole titles at a
-     * time, so it holds no list of the whole run: a run whose processor takes the files the
-     * search finds, and whose batches hold a file, a title, or a season. The processor's steps
-     * over the found files, its sidecars, its narrowing, and its order, are taken a buffer or a
-     * folder at a time, and one that looks at the whole run before its first file reads the run's
-     * title folders one at a time. A processor that provides its own files lists them in its own
-     * order. A processor that finds files that moved, and a run in batches of a folder or of every
-     * file, hold the whole list as before.
+     * Whether this run lists its files in the working table and works a page of whole batches at a
+     * time, so it holds no list of the whole run: every run but one whose batch is every file,
+     * which asks for the whole list in one batch, one of a task that settles its own library
+     * files, which holds them all itself, and one of a task that relocates sources, whose run by
+     * pages measured slower than its whole list. The processor's steps over the found files, its
+     * sidecars, its narrowing, and its order, are taken a buffer or a folder at a time, and one
+     * that looks at the whole run before its first file reads the run's title folders one at a
+     * time. A processor that provides its own files lists them in its own order, and a batch of a
+     * named folder holds that folder's files, as a page does.
      */
     private function runsByPage(): bool
     {
@@ -344,25 +345,29 @@ class BatchProcessor
         $processor = $this->processorInterface;
         // A task that settles its own library files, as List Library File History does, holds
         // every file it hands over with its library record, so a working table would hold them a
-        // second time and save no memory, and it measured slower.
+        // second time and save no memory, and it measured slower. A task that relocates sources,
+        // as Shorten Long Paths for Windows does, measured slower by pages too, for a third of its
+        // memory.
         if ($processor instanceof RelocatesSourcesInterface || $processor instanceof SettlesLibraryFilesInterface) {
             return false;
         }
 
-        return in_array($this->effectiveMode(ReportUnits::of($processor)), [BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON], true);
+        return $this->effectiveMode(ReportUnits::of($processor)) !== BatchMode::ALL;
     }
 
     /**
-     * Lists `$paths` with each one's title folder, or gives the failure of the first that could
+     * Lists `$paths` with each one's title folder, and with the folder whose batch it goes in when
+     * the run is in batches of the named `$folders`, or gives the failure of the first that could
      * not be listed.
      *
+     * @param list<string>|null $folders
      * @param list<string> $paths
      * @return Result<null>|null
      */
-    private function addListed(RunList $list, TitlePathResolver $titles, array $paths): ?Result
+    private function addListed(RunList $list, TitlePathResolver $titles, ?array $folders, array $paths): ?Result
     {
         foreach ($paths as $path) {
-            $kept = $list->add($path, $titles->getTitlePath($path));
+            $kept = $list->add($path, $titles->getTitlePath($path), $folders === null ? '' : BatchFileDiscoverer::folderBatchOf($folders, $path));
             if ($kept->isFailure()) {
                 return $kept;
             }
@@ -418,6 +423,17 @@ class BatchProcessor
             ), LogCategory::forClass(self::class));
         }
         $groupsUnits = $this->reportUnits !== null && $unit->groupsFiles();
+        // A run in batches of a named folder names the folder each file's batch is, and one that
+        // names no folder has no batch to make, which it says before it looks for a file.
+        $folders = null;
+        if ($effectiveMode === BatchMode::DIRECTORY) {
+            if ($this->runOptions->getDirectories() === []) {
+                $this->logger->error('Batch mode "directory" requires at least one --dir value.', LogCategory::forClass(self::class));
+
+                return;
+            }
+            $folders = $this->fileDiscoverer->namedFolders();
+        }
 
         $opened = $list->open();
         try {
@@ -464,14 +480,14 @@ class BatchProcessor
             }
             $buffer = [];
             if ($provided !== null) {
-                $failure = $this->addListed($list, $titles, $provided);
+                $failure = $this->addListed($list, $titles, $folders, $provided);
                 $provided = null;
             }
             $added = $failure !== null || $this->processorInterface instanceof ProvidesOwnFilesInterface
                 ? Result::successWithInt(0, 'No files were found.', LogLevel::Debug)
-                : $list->eachFoundInOrder(function (string $path) use ($list, $titles, $steps, $stepped, $processor, &$buffer, &$failure): bool {
+                : $list->eachFoundInOrder(function (string $path) use ($list, $titles, $folders, $steps, $stepped, $processor, &$buffer, &$failure): bool {
                     if (!$stepped) {
-                        $failure = $this->addListed($list, $titles, [$path]);
+                        $failure = $this->addListed($list, $titles, $folders, [$path]);
 
                         return $failure === null;
                     }
@@ -481,12 +497,12 @@ class BatchProcessor
                     }
                     $paths = $buffer;
                     $buffer = [];
-                    $failure = $this->addListed($list, $titles, $steps->buffer($processor, $paths));
+                    $failure = $this->addListed($list, $titles, $folders, $steps->buffer($processor, $paths));
 
                     return $failure === null;
                 });
             if ($failure === null && $added->isSuccess() && $stepped) {
-                $failure = $this->addListed($list, $titles, [...$steps->buffer($processor, $buffer), ...$steps->end($processor)]);
+                $failure = $this->addListed($list, $titles, $folders, [...$steps->buffer($processor, $buffer), ...$steps->end($processor)]);
                 $buffer = [];
             }
             if ($failure === null && $added->isSuccess() && $processor instanceof OrdersFoundFilesInterface && !$processor instanceof ProvidesOwnFilesInterface) {
@@ -495,7 +511,7 @@ class BatchProcessor
             }
             foreach ($found->getValue() as $gone) {
                 if ($failure === null) {
-                    $kept = $list->add((string) $gone, $titles->getTitlePath((string) $gone));
+                    $kept = $list->add((string) $gone, $titles->getTitlePath((string) $gone), $folders === null ? '' : BatchFileDiscoverer::folderBatchOf($folders, (string) $gone));
                     $failure = $kept->isFailure() ? $kept : null;
                 }
             }
@@ -532,7 +548,7 @@ class BatchProcessor
             $unitBatches = $unitCount > 0 && $unitMode !== null && (!$unit->keptWholeBy($asked) || $asked === $unitMode);
             $grouped = $effectiveMode !== BatchMode::SINGLE;
             if ($grouped) {
-                $ordered = $list->orderBy($unitBatches);
+                $ordered = $list->orderBy($unitBatches, $effectiveMode === BatchMode::DIRECTORY);
                 if ($ordered->isFailure()) {
                     $this->listNotWritten(ReaderMessage::of($ordered));
 

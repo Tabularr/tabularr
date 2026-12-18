@@ -3244,7 +3244,8 @@
                                                         "modifiedAt": "2026-11-01T02:14:09Z",
                                                         "createdAt": "2026-11-01T02:14:31Z",
                                                         "deletedAt": null,
-                                                        "deletedReason": null
+                                                        "deletedReason": null,
+                                                        "ownVersion": true
                                                     },
                                                     {
                                                         "id": 88400,
@@ -3255,7 +3256,8 @@
                                                         "modifiedAt": "2026-09-14T07:58:33Z",
                                                         "createdAt": "2026-09-14T08:13:05Z",
                                                         "deletedAt": "2026-11-01T02:14:31Z",
-                                                        "deletedReason": "processed"
+                                                        "deletedReason": "processed",
+                                                        "ownVersion": true
                                                     }
                                                 ],
                                                 "taskRuns": [
@@ -9363,7 +9365,7 @@
                 }
             },
             "FileVersion": {
-                "description": "One version of a file in its history.",
+                "description": "One version of a file in its history, or another file of an episode, film, or extra the file holds or held.",
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
@@ -9375,7 +9377,8 @@
                     "modifiedAt",
                     "createdAt",
                     "deletedAt",
-                    "deletedReason"
+                    "deletedReason",
+                    "ownVersion"
                 ],
                 "properties": {
                     "id": {
@@ -9420,6 +9423,10 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "ownVersion": {
+                        "description": "True for a version of the file itself, and false for another file of an episode, film, or extra it holds or held, such as a copy of the episode or the file it was cut from.",
+                        "type": "boolean"
                     }
                 }
             },
@@ -9443,7 +9450,7 @@
                         ]
                     },
                     "versions": {
-                        "description": "Every version of the file, the live one first.",
+                        "description": "Every version of the file, the live one first, then the other files of the episodes, film, or extra it holds or held.",
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/FileVersion"

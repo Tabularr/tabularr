@@ -124,32 +124,44 @@ class FfprobeClient
     /**
      * The times of the keyframes of the first video stream in $path from `$from` to `$to`
      * seconds, ascending, and the length of one frame of that stream in seconds, or 0 when its
-     * frame rate is not known. ffprobe reads from the keyframe at or before `$from`, through
-     * `-read_intervals`, and decodes no frame other than a keyframe, so a window of half a minute
-     * reads in a moment even in a long file.
+     * frame rate is not known. A keyframe is a packet flagged as one, which is where the split's
+     * segment muxer can start a part. ffprobe reads the packets from the keyframe at or before
+     * `$from`, through `-read_intervals`, and decodes none, so a window of half a minute reads in a
+     * moment even in a long file. Decoding only the keyframes is not the same, because an HEVC
+     * decoder told to skip every other frame also skips some packets flagged as keyframes, and a
+     * part would then start on a keyframe farther from its cut.
      *
      * The times are counted from the video stream's own start time, as the split's stream copy
      * counts them when it compares a keyframe with a cut. A video stream that starts at 0.04
      * seconds has a keyframe ffprobe reads at 150.04 that the split starts a part on for a cut at
      * 150 and not for a cut at 150.04, so the keyframe is at 150 here.
      *
+     * The start time and the frame rate come from a read of the stream alone, made first, because
+     * the window is read in the file's own timestamps, which begin at that start time. A transport
+     * stream recorded from a television tuner can start hours from zero, and a window read as if
+     * its timestamps started at zero holds no keyframe of it.
+     *
      * @return Result<array{times: list<float>, frame: float}>
      */
     public function keyframeTimes(string $path, float $from, float $to): Result
     {
         $from = max(0.0, $from);
+        $stream = $this->videoStreamTiming($path);
+        if ($stream->isFailure()) {
+            return $stream;
+        }
+        ['start' => $start, 'frame' => $frame] = $stream->getValue();
+
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
             ->with(
                 '-v',
                 'error',
                 '-select_streams',
                 'v:0',
-                '-skip_frame',
-                'nokey',
                 '-show_entries',
-                'frame=best_effort_timestamp_time,pts_time:stream=r_frame_rate,start_time',
+                'packet=pts_time,dts_time,flags',
                 '-read_intervals',
-                sprintf('%.3F%%%.3F', $from, $to),
+                sprintf('%.3F%%%.3F', $start + $from, $start + $to),
                 '-print_format',
                 'json',
                 $path,
@@ -163,21 +175,17 @@ class FfprobeClient
             return Result::commandFailure('ffprobe could not read the keyframes of: ' . LogText::path($path));
         }
 
-        /** @var array{frames?: array<int, array<string, mixed>>, streams?: array<int, array<string, mixed>>}|null $decoded */
+        /** @var array{packets?: array<int, array<string, mixed>>}|null $decoded */
         $decoded = Json::decodeValue($stdout, $jsonError);
-        if (!is_array($decoded) || !is_array($decoded['frames'] ?? null)) {
-            return Result::invalidJsonFailure('ffprobe returned invalid frame data for: ' . LogText::path($path));
+        if (!is_array($decoded) || !is_array($decoded['packets'] ?? null)) {
+            return Result::invalidJsonFailure('ffprobe returned invalid packet data for: ' . LogText::path($path));
         }
-        $rate = is_array($decoded['streams'][0] ?? null) ? Cast::toString($decoded['streams'][0]['r_frame_rate'] ?? '') : '';
-        $frame = 0.0;
-        if (preg_match('~^(\d+)/(\d+)$~', $rate, $parts) === 1 && (int) $parts[1] > 0) {
-            $frame = round((int) $parts[2] / (int) $parts[1], 6);
-        }
-        $stream = $decoded['streams'][0] ?? null;
-        $start = is_array($stream) && is_numeric($stream['start_time'] ?? null) ? (float) $stream['start_time'] : 0.0;
         $times = [];
-        foreach ($decoded['frames'] as $keyframe) {
-            $time = is_array($keyframe) ? ($keyframe['best_effort_timestamp_time'] ?? $keyframe['pts_time'] ?? null) : null;
+        foreach ($decoded['packets'] as $packet) {
+            if (!is_array($packet) || !str_contains(Cast::toString($packet['flags'] ?? ''), 'K')) {
+                continue;
+            }
+            $time = $packet['pts_time'] ?? $packet['dts_time'] ?? null;
             $time = is_numeric($time) ? round((float) $time - $start, 3) : null;
             if ($time !== null && $time >= $from && $time <= $to) {
                 $times[] = $time;
@@ -186,6 +194,42 @@ class FfprobeClient
         sort($times);
 
         return Result::successWithArray(['times' => array_values(array_unique($times, SORT_REGULAR)), 'frame' => $frame], 'keyframeTimes', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The start time of the first video stream in $path, in its own timestamps, and the length of
+     * one of its frames from its frame rate, or 0 when the rate is not known. A stream with no
+     * start time starts at 0.
+     *
+     * @return Result<array{start: float, frame: float}>
+     */
+    private function videoStreamTiming(string $path): Result
+    {
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
+            ->with('-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate,start_time', '-print_format', 'json', $path);
+
+        $execResult = $this->execCommand->run($command, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
+        $stdout = $this->execCommand->stdout();
+        $this->execCommand->clearOutput();
+        if ($execResult->isFailure()) {
+            $this->resultHandler->log($execResult, __METHOD__);
+            return Result::commandFailure('ffprobe could not read the video stream of: ' . LogText::path($path));
+        }
+
+        /** @var array{streams?: array<int, array<string, mixed>>}|null $decoded */
+        $decoded = Json::decodeValue($stdout, $jsonError);
+        $stream = is_array($decoded) && is_array($decoded['streams'][0] ?? null) ? $decoded['streams'][0] : null;
+        if ($stream === null) {
+            return Result::invalidJsonFailure('ffprobe found no video stream in: ' . LogText::path($path));
+        }
+        $rate = Cast::toString($stream['r_frame_rate'] ?? '');
+        $frame = 0.0;
+        if (preg_match('~^(\d+)/(\d+)$~', $rate, $parts) === 1 && (int) $parts[1] > 0) {
+            $frame = round((int) $parts[2] / (int) $parts[1], 6);
+        }
+        $start = is_numeric($stream['start_time'] ?? null) ? (float) $stream['start_time'] : 0.0;
+
+        return Result::successWithArray(['start' => $start, 'frame' => $frame], 'videoStreamTiming', LogLevel::Debug);
     }
 
     /**

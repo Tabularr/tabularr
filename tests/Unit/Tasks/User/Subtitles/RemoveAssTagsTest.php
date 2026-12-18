@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Subtitles;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Core\Files\FileTransfer;
 use App\Core\Files\HardLinkCount;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
@@ -251,6 +252,27 @@ final class RemoveAssTagsTest extends TestCase
         self::assertNotSame(self::TAGGED, file_get_contents($root . '/target.srt'));
     }
 
+    /**
+     * A subtitle installed in place, with Finished Output at Install, asks for the room an output
+     * needs, as one that waits in Staged Files does, and a disk without it leaves the subtitle and
+     * the trash as they were.
+     */
+    public function testASubtitleInstalledInPlaceAsksForTheRoomAnOutputNeeds(): void
+    {
+        [$root, $path] = $this->sidecar();
+        $installer = self::createStub(FileInstaller::class);
+        $installer->method('recordInPlaceEdit')->willReturn(Result::success());
+
+        $result = $this->fileTask($root, $installer, transfer: FileTransferFactory::sameDeviceWithFreeSpace(10.0))->processItem(new TaskRunFile($path));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('Could not install the changed subtitle', $result->getMessage());
+        self::assertStringStartsWith('The disk of ', (string) $result->getCause()?->getCause()?->getMessage());
+        self::assertStringContainsString('the output of', (string) $result->getCause()?->getCause()?->getMessage());
+        self::assertSame(self::TAGGED, file_get_contents($path));
+        self::assertSame([], glob($root . '/trash/*'));
+    }
+
     public function testASubtitleThatIsGoneFailsWithTheReason(): void
     {
         [$root, $path] = $this->sidecar();
@@ -282,6 +304,7 @@ final class RemoveAssTagsTest extends TestCase
         bool $stage = false,
         ?HardLinkGuard $guard = null,
         array $options = [],
+        ?FileTransfer $transfer = null,
     ): RemoveAssTagsFromSrtFiles {
         $taskOptions = new TaskRunOptions();
         $taskOptions->initialize($options);
@@ -300,7 +323,7 @@ final class RemoveAssTagsTest extends TestCase
             AssSrtConverterTest::textConverter(),
             $guard ?? $this->unlinkedFileGuard(),
             new SubtitleFileInstall(
-                FileTransferFactory::sameDevice(),
+                $transfer ?? FileTransferFactory::sameDevice(),
                 new FlatTrashPathProvider(static fn(): string => $root . '/trash'),
                 $installer,
                 new ResultHandler(FileTransferFactory::silentLogger()),

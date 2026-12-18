@@ -11,32 +11,37 @@ use App\MediaProcessing\Subtitles\Fixing\EnglishOcrPatterns;
  *
  * English text takes Fix Subtitles' four repairs of a capital I, which {@see EnglishOcrPatterns}
  * holds for both, and the repairs measured on 5,256 cues of real English Blu-ray subtitles on
- * 2026-12-17. Italian text takes the repair of Io, which Tesseract reads as lo, and Greek text is
- * made monotonic, because Tesseract writes polytonic marks modern Greek does not use. Text of every
- * language takes the repairs of the music note, because Tesseract has no music note in any model
- * and reads one as another sign whatever the language. Each repair was kept only where it changed
- * no cue that was already right on the cues it was tuned on, and the repairs added on 2026-12-18
- * also changed none of 200,000 written sentences of each of twenty languages, whole or wrapped
- * into two lines.
+ * 2026-12-17. Italian text takes the repair of Io, which Tesseract reads as lo, French text the
+ * repair of a speaker's star read as x, and Greek text is made monotonic, because Tesseract writes
+ * polytonic marks modern Greek does not use. Text of every language takes the repairs of the music
+ * note, because Tesseract has no music note in any model and reads one as another sign whatever the
+ * language. Each repair was kept only where it changed no cue that was already right on the cues
+ * it was tuned on. The repairs of the music note, of French, of a DVB dash, and of Ian also change
+ * no line of 400,000 typed subtitle lines of each of the twelve languages Tabularr installs a model
+ * for, whole or wrapped into two lines, apart from the Ian of English names that an earlier reading
+ * of a picture wrote as lan.
  */
 final class OcrRepairs
 {
     /**
-     * The repairs of the music note, which opens or closes a lyric line. J, >, », or D> at the start
-     * of a line, after its dialogue dash if it has one and before a letter or a quote, becomes ♪, and
-     * so does J, >, », or D at the end of a line that starts with one. A » that ends a line which
-     * starts with no note stays, because French closes a quote with it. A line that starts with one
-     * of the other signs or letters Tesseract reads a note as, such as +, 0, N, X, or JS, before a
-     * capital or a quote, and ends with another, such as », O, U, or QD, has both made notes,
-     * because a written line does not start and end that way. An asterisk is not one of those
-     * signs, because hard of hearing subtitles in German write a sound between two asterisks,
-     * such as the ringing of a telephone, and Tesseract read no note of the measured subtitles as
-     * an asterisk.
+     * The repairs of the music note, which opens or closes a lyric line. >, », or D> at the start of
+     * a line, after its dialogue dash if it has one and before a letter or a quote, becomes ♪, and
+     * so does J, >, », or D at the end of a line that starts with one. A J at the start of a line is
+     * a note only when the line also ends with a note sign, because a line of French, Italian, or
+     * Portuguese starts with a J that is a word or part of one, such as J'aime. A » that ends a line
+     * which starts with no note stays, because French closes a quote with it. A line that starts
+     * with one of the other signs or letters Tesseract reads a note as, such as +, 0, N, X, or JS,
+     * before a capital or a quote, and ends with another, such as », O, U, or QD, has both made
+     * notes, because a written line does not start and end that way. An asterisk is not one of
+     * those signs, because hard of hearing subtitles in German write a sound between two
+     * asterisks, such as the ringing of a telephone, and Tesseract read no note of the measured
+     * subtitles as an asterisk.
      *
      * @var array<non-empty-string, string>
      */
     public const array MUSIC_NOTE = [
-        '/^(-?)\h?(?:J|>|»|D>)\h+(?=[\p{L}"\'“])/mu' => '$1♪ ',
+        '/^(-?)\h?J\h+(?=[\p{L}"\'“])(.+?)\h+(?:J|>|»|D|♪)$/mu' => '$1♪ $2 ♪',
+        '/^(-?)\h?(?:>|»|D>)\h+(?=[\p{L}"\'“])/mu' => '$1♪ ',
         '/^(-?♪ .*?)\h+(?:J|>|»|D)$/mu' => '$1 ♪',
         '/^(-?)\h?(?:JS|QD|>»|[+»>)(,NXDÙJ03])\h+(?=[\p{Lu}"\'“])(.+?)\h+(?:QD|JS|\+»|7!|[+»>)(NXDOUJ035])$/mu' => '$1♪ $2 ♪',
     ];
@@ -52,12 +57,27 @@ final class OcrRepairs
     ];
 
     /**
+     * The repair of French text: the star a French broadcaster sets at the start of a line to mark
+     * who speaks, which Tesseract reads as x or *x before the capital or the dialogue dash that
+     * follows. A line of French starts with a small x before a capital or a spaced dash in no
+     * word, so the x is written as the star the picture shows, as Tesseract writes it when it reads
+     * it right.
+     *
+     * @var array<non-empty-string, string>
+     */
+    public const array FRENCH = [
+        '/^\*?x(?=-\h|\h+-?\h*\p{Lu})/mu' => '*',
+    ];
+
+    /**
      * The repairs of English text measured on real subtitles, after the four of Fix Subtitles, which
      * leave an I right after a dash alone: an I read as a small L or a pipe right after a line's
      * dialogue dash, as in -l can't; a pipe and a space before a contraction, as in | 'm; a slash
      * standing alone before a small word, as in / may, which italic lyrics give; a one next to am or
-     * before a verb a sentence starts with, as in am 1? and 1 think; to read as fo; and a pipe standing
-     * alone before a comma or a full stop, as in So was |.
+     * before a verb a sentence starts with, as in am 1? and 1 think; to read as fo; a pipe standing
+     * alone before a comma or a full stop, as in So was |; and the name Ian read as lan, whose capital
+     * I a broadcast's font draws as Tesseract reads a small L, which is no English word in small
+     * letters, while LAN in capitals is one and stays.
      *
      * @var array<non-empty-string, string>
      */
@@ -68,6 +88,7 @@ final class OcrRepairs
         '/(?<=\b[Aa]m\h)1(?=[?!.,]|$)|(?<![\p{L}\p{N},.])1(?=\h(?:am|was|have|had|will|can|think|know|mean|just|don\'t|didn\'t)\b)/mu' => 'I',
         '/(?<![\p{L}\'’])fo(?![\p{L}\'’])/u' => 'to',
         '/(?<![\p{L}\p{N}|])\|(?=[.,!?;:])/u' => 'I',
+        '/(?<![\p{L}\p{N}\'’\-])lan(?![\p{L}\p{N}\-])/u' => 'Ian',
     ];
 
     /**
@@ -78,11 +99,14 @@ final class OcrRepairs
     public static function repair(string $text, string $language, bool $dvb = false): string
     {
         $text = self::apply($text, self::MUSIC_NOTE);
-        if ($dvb) {
+        if ($dvb && in_array($language, self::DVB_HYPHEN_LANGUAGES, true)) {
             $text = self::apply($text, self::DVB);
         }
         if ($language === 'ita') {
             return self::apply($text, self::ITALIAN);
+        }
+        if ($language === 'fra') {
+            return self::apply($text, self::FRENCH);
         }
         if ($language === 'ell') {
             return self::monotonicGreek($text);
@@ -104,12 +128,23 @@ final class OcrRepairs
      * draws wide and Tesseract reads as an em dash, as in re—voiced. Measured on 2,041 cues of three
      * British recordings on 2026-12-18, two of whose text tracks are themselves readings of the
      * pictures, so each cue a repair changed against its text track was looked at in its picture.
+     * It is made only in the languages of {@see DVB_HYPHEN_LANGUAGES}.
      *
      * @var array<non-empty-string, string>
      */
     public const array DVB = [
         '/(?<=\p{L})—(?=\p{L})/u' => '-',
     ];
+
+    /**
+     * The languages whose subtitles write a hyphen for dialogue and never a dash between two
+     * letters, so a dash read there is a hyphen drawn wide. Russian and Greek subtitles write a
+     * dash for dialogue and for a break between two words, which 400,000 typed lines of each
+     * showed on 2026-12-18, so their dashes stay as read.
+     *
+     * @var list<string>
+     */
+    public const array DVB_HYPHEN_LANGUAGES = ['eng', 'spa', 'fra', 'deu', 'ita', 'por', 'nld', 'swe', 'pol', 'kor'];
 
     /**
      * The repairs of English text read from a DVB track, measured on the same recordings: 'll read

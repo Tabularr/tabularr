@@ -111,6 +111,14 @@ final class OcrModelInstaller
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
+        if ($downloaded->getFailureReason() === DownloadFailure::CertificateNotChecked) {
+            return Result::commandFailure('The ' . $model->language . ' model was not downloaded, because the certificate of the download server could not be checked. '
+                . CurlToolDownloader::CERTIFICATE_ADVICE)
+                ->withCause($downloaded)
+                ->withFailureReason(DownloadFailure::CertificateNotChecked)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
         return Result::commandFailure('The ' . $model->language . ' model was not downloaded, because the download stopped or the server answered with an error. Press Install again.')
             ->withCause($downloaded)
             ->withCategory(LogCategory::forClass(self::class));

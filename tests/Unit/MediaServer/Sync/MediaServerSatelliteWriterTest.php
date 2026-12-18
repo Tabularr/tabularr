@@ -365,7 +365,7 @@ final class MediaServerSatelliteWriterTest extends TestCase
     {
         [$entryOne, , $volumeId] = $this->seedTwoEntryCombinedItem();
         $this->linkItem(60, [$entryOne]);
-        $this->linkItem(61, [$entryOne]);
+        $this->linkItem(61, [$entryOne], 2);
         $run = $this->syncRun();
 
         self::assertNull($this->writer()->writeEntry($run, [$this->target([$entryOne], $entryOne, $volumeId)], 7, ['remote_id' => '411', 'title' => 'Seven']));
@@ -2147,10 +2147,10 @@ final class MediaServerSatelliteWriterTest extends TestCase
     }
 
     /** @param list<int> $entryIds */
-    private function linkItem(int $itemId, array $entryIds): void
+    private function linkItem(int $itemId, array $entryIds, int $part = 1): void
     {
         $old = self::OLD;
-        $this->db()->exec("INSERT INTO media_items (id, media_title_id, part_number, created_at, updated_at) VALUES ({$itemId}, 50, 1, '{$old}', '{$old}')");
+        $this->db()->exec("INSERT INTO media_items (id, media_title_id, part_number, created_at, updated_at) VALUES ({$itemId}, 50, {$part}, '{$old}', '{$old}')");
         foreach ($entryIds as $position => $entryId) {
             $this->db()->exec('INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ('
                 . $entryId . ', ' . $itemId . ", 50, " . ($position + 1) . ", '{$old}')");

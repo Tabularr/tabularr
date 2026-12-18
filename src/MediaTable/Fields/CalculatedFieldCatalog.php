@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Identity\MediaItemKind;
+use App\Library\Identity\SameIdentitySql;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\Statistics\LibraryAddedDates;
 use App\MediaInfo\MainVideoStream;
@@ -206,6 +207,17 @@ final class CalculatedFieldCatalog
     /** The placeholder for the quoted `media_items.kind` of a film's extra, which {@see MediaItemKind} spells. */
     private const string EXTRA_ITEM_KIND = '{{EXTRA_ITEM_KIND}}';
 
+    /**
+     * The placeholder for the ids of the items that hold the identity of the item `mi_c`, it
+     * included, which {@see SameIdentitySql} spells. Each copy of an episode or a film has a line
+     * of versions, an item, of its own, and the rollups that counted the files of one item count
+     * the files of one identity through it. The second spelling nests inside the first.
+     */
+    private const string IDENTITY_ITEMS = '{{IDENTITY_ITEMS}}';
+
+    /** Every item with its title, kind, and identity key, {@see SameIdentitySql::keyedItems()}. */
+    private const string KEYED_ITEMS = '{{KEYED_ITEMS}}';
+
     /** The placeholder for the test that a file sits in a disc folder below its title path, which {@see FilmFileRoleParser} spells. */
     private const string IN_DISC_FOLDER = '{{IN_DISC_FOLDER}}';
 
@@ -271,14 +283,15 @@ final class CalculatedFieldCatalog
         ],
         'file_item'           => [
             'alias' => 'cfi',
-            'sql'   => '(SELECT mf_c.media_item_id AS item_id, COUNT(*) AS file_count
-                         FROM media_files mf_c
-                         WHERE mf_c.deleted_at IS NULL AND mf_c.media_item_id IS NOT NULL
-                         GROUP BY mf_c.media_item_id)',
+            'sql'   => '(SELECT mi_c.id AS item_id,
+                                (SELECT COUNT(*) FROM media_files mf_c
+                                  WHERE mf_c.deleted_at IS NULL AND mf_c.media_item_id IN ({{IDENTITY_ITEMS}})) AS file_count
+                         FROM media_items mi_c
+                         GROUP BY mi_c.id)',
             'on'    => 'cfi.item_id = mf.media_item_id',
             'scan_index' => 'idx_media_files_media_item_id',
             'needs' => '',
-            'scope' => 'mf_c.media_item_id = mf.media_item_id',
+            'scope' => 'mi_c.id = mf.media_item_id',
         ],
         'file_dir'            => [
             'alias' => 'cfd',
@@ -329,33 +342,34 @@ final class CalculatedFieldCatalog
             'needs' => 'media_items',
             'scope' => 'mi_c.media_title_id = mi.media_title_id',
         ],
-        // A title's running time is the sum over its items of each item's longest video, so
-        // two versions of a film count once and the parts of one add up. An extra is not the
-        // title's running time and is left out. The correlated MAX keeps the rollup one
-        // GROUP BY deep, which the paged scope needs, and measured 850 ms across the
-        // reference library against 640 ms for the plain sum it replaces.
+        // A title's running time is the sum over its identities of each one's longest video, so
+        // two versions or two copies of a film count once and the parts of one add up. Each copy
+        // has an item of its own, so the longest video is taken over the items of one identity
+        // key. An extra is not the title's running time and is left out. The scope names the
+        // title, which SQLite pushes down through both groupings to the items it reads.
         'title_runtime'       => [
             'alias' => 'ctr',
-            'sql'   => "(SELECT mi_c.media_title_id AS title_id,
-                                SUM((SELECT MAX(mg_c.duration)
-                                       FROM media_files mf_c
-                                       JOIN mediainfo_general_tracks mg_c ON mg_c.media_file_id = mf_c.id
-                                      WHERE mf_c.media_item_id = mi_c.id AND mf_c.deleted_at IS NULL)) AS total_duration
-                         FROM media_items mi_c
-                         WHERE mi_c.kind <> {{EXTRA_ITEM_KIND}}
-                         GROUP BY mi_c.media_title_id)",
+            'sql'   => "(SELECT mi_c.title_id AS title_id, SUM(mi_c.duration) AS total_duration
+                         FROM (SELECT ki_c.title_id AS title_id, MAX(mg_c.duration) AS duration
+                                 FROM ({{KEYED_ITEMS}}) ki_c
+                                 JOIN media_files mf_c ON mf_c.media_item_id = ki_c.id AND mf_c.deleted_at IS NULL
+                                 JOIN mediainfo_general_tracks mg_c ON mg_c.media_file_id = mf_c.id
+                                WHERE ki_c.kind <> {{EXTRA_ITEM_KIND}}
+                                GROUP BY ki_c.title_id, ki_c.identity_key) mi_c
+                         GROUP BY mi_c.title_id)",
             'on'    => 'ctr.title_id = mi.media_title_id',
             'needs' => 'media_items',
-            'scope' => 'mi_c.media_title_id = mi.media_title_id',
+            'scope' => 'mi_c.title_id = mi.media_title_id',
         ],
+        // A title's items are its identities, so two copies of an episode count once.
         'title_items'         => [
             'alias' => 'cti',
-            'sql'   => '(SELECT mi_c.media_title_id AS title_id, COUNT(*) AS item_count
-                         FROM media_items mi_c
-                         GROUP BY mi_c.media_title_id)',
+            'sql'   => '(SELECT mi_c.title_id AS title_id, COUNT(DISTINCT mi_c.identity_key) AS item_count
+                         FROM ({{KEYED_ITEMS}}) mi_c
+                         GROUP BY mi_c.title_id)',
             'on'    => 'cti.title_id = mi.media_title_id',
             'needs' => 'media_items',
-            'scope' => 'mi_c.media_title_id = mi.media_title_id',
+            'scope' => 'mi_c.title_id = mi.media_title_id',
         ],
         'title_entries'       => [
             'alias' => 'cte',
@@ -497,14 +511,16 @@ final class CalculatedFieldCatalog
         // Entry-grain groupings
         // `file_count` counts every file on the entry, a subtitle named after the episode
         // included. `media_file_count` counts only the files that carry media, so two of them
-        // mean two copies or versions of the episode or track.
+        // mean two copies or versions of the episode or track. `item_count` counts the sets of
+        // episodes or tracks that hold the entry, each copy of a set once.
         'entry_files'         => [
             'alias' => 'cef',
             'sql'   => '(SELECT mei_c.media_entry_id AS entry_id,
                                 COUNT(DISTINCT mf_c.id) AS file_count,
                                 COUNT(DISTINCT CASE WHEN {{COUNTED_FILE_CARRIES_MEDIA}} THEN mf_c.id END) AS media_file_count,
-                                COUNT(DISTINCT mei_c.media_item_id) AS item_count
+                                COUNT(DISTINCT (SELECT MIN(media_item_id) FROM ({{IDENTITY_ITEMS}}))) AS item_count
                          FROM media_entry_items mei_c
+                         JOIN media_items mi_c ON mi_c.id = mei_c.media_item_id
                          JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id
                               AND mf_c.deleted_at IS NULL
                          GROUP BY mei_c.media_entry_id)',
@@ -1424,11 +1440,36 @@ final class CalculatedFieldCatalog
         }
 
         $beforeGroupBy = substr($sql, 0, $groupByPosition);
-        $conjunction = str_contains($beforeGroupBy, ' WHERE ') ? ' AND ' : ' WHERE ';
+        $conjunction = self::hasOuterWhere($beforeGroupBy) ? ' AND ' : ' WHERE ';
 
         return $beforeGroupBy
             . $conjunction . $table['scope']
             . substr($sql, $groupByPosition);
+    }
+
+    /**
+     * Whether the statement `$sql` has a WHERE of its own, outside its parentheses and quotes,
+     * because a subquery in its column list or its joins may have one when the statement has none.
+     */
+    private static function hasOuterWhere(string $sql): bool
+    {
+        $depth = 0;
+        $quoted = false;
+        $length = strlen($sql);
+        for ($at = 0; $at < $length; $at++) {
+            $char = $sql[$at];
+            if ($char === "'") {
+                $quoted = !$quoted;
+            } elseif (!$quoted && $char === '(') {
+                $depth++;
+            } elseif (!$quoted && $char === ')') {
+                $depth--;
+            } elseif (!$quoted && $depth === 0 && $char === ' ' && substr($sql, $at, 7) === ' WHERE ') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1453,6 +1494,8 @@ final class CalculatedFieldCatalog
             self::MUSIC_TITLE_KIND => "'" . MediaKind::Music->titleKind() . "'",
             self::EXTRA_ITEM_KIND => "'" . MediaItemKind::EXTRA . "'",
             self::IN_DISC_FOLDER => self::inDiscFolderSql(),
+            self::IDENTITY_ITEMS => SameIdentitySql::itemIds('mi_c')->sql,
+            self::KEYED_ITEMS => SameIdentitySql::keyedItems()->sql,
             self::MAX_HEIGHT_TRACK_IS_VIDEO => MainVideoStream::sqlCondition('_cvm'),
             self::COUNTED_TRACK_IS_VIDEO => MainVideoStream::sqlCondition('mv_c'),
         ]);

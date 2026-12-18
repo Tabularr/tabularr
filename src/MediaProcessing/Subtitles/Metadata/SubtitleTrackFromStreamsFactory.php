@@ -111,6 +111,8 @@ class SubtitleTrackFromStreamsFactory
         $track->setTextDescriptions(false);
         $track->setVisualImpaired($flag('VI', 'visual_impaired'));
         $track->setEnabled(true);
+        // MediaInfo's stream size, which sizes the room a copy of the track needs in the temp folder.
+        $track->setNumberOfBytes((string) ($info->streamSize ?? -1));
         $track->setSubtitleFile($this->taskRunFileFactory->createSubtitleFile($subtitlePath));
 
         return $track;

@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace App\Web\Api\V1\Resources;
 
 use App\Web\Api\V1\Http\Timestamp;
+use App\Web\Repositories\FileHistoryIdentities;
 
 /**
  * The v1 JSON shape of a file's history, `FileHistory` in `api/openapi.yaml`.
  *
  * The versions are the file's lineage as the History dialog walks it, through renames,
- * moves, task rewrites and a shared path, newest first. The task runs are the runs that
- * touched any of those versions.
+ * moves, task rewrites and a shared path, newest first, with the other files of each episode,
+ * film, or extra it holds or held, which `ownVersion` tells apart. The task runs are the runs
+ * that touched any of those files.
  */
 final class FileHistoryResource
 {
@@ -19,7 +21,7 @@ final class FileHistoryResource
      * @param array{
      *     selected_media_file_id: int,
      *     media_item_id: int,
-     *     files: list<array{id: int, file_path: string, filename: string, file_extension: string, file_size: int, file_mtime: int, created_at: string, deleted_at: string|null, deleted_reason: string|null}>,
+     *     files: list<array{id: int, file_path: string, filename: string, file_extension: string, file_size: int, file_mtime: int, created_at: string, deleted_at: string|null, deleted_reason: string|null, line?: string}>,
      *     task_rows: list<array{media_file_id: int, new_media_file_id: int, task_job_id: int|null, result_status: string, created_at: string, task_key: string, report_summary: string}>
      * } $history As `FileHistoryRepository::fetchFileHistoryByMediaFileId()` answers it.
      * @param \Closure(string): string $path Translates a server path into the caller's view.
@@ -40,6 +42,7 @@ final class FileHistoryResource
                 'createdAt'     => Timestamp::fromDb($file['created_at']),
                 'deletedAt'     => Timestamp::fromDb($file['deleted_at']),
                 'deletedReason' => $file['deleted_reason'],
+                'ownVersion'    => ($file['line'] ?? FileHistoryIdentities::OWN_LINE) === FileHistoryIdentities::OWN_LINE,
             ], $history['files']),
             'taskRuns' => array_map(static fn(array $run): array => [
                 'jobId'     => $run['task_job_id'],

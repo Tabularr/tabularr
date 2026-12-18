@@ -1611,7 +1611,7 @@
                     "key": "search_for_weaker_signs",
                     "label": "Search for Weaker Signs",
                     "type": "checkbox",
-                    "description": "A cut that no black screen or chapter mark confirms is put at a nearly black screen or a scene change during a silence in its search window, when there is one, rather than at the exact share of the runtime. The cut stays unconfirmed, so it is made only with Allow Unconfirmed Cuts on, and Choose Where to Cut shows these places. The window is read once more for each such cut, which adds a few seconds.",
+                    "description": "A cut that no black screen or chapter mark confirms is put at a nearly black screen or a scene change during a silence in its search window, when there is one, rather than at the exact share of the runtime. The cut stays unconfirmed, so it is made only with Allow Unconfirmed Cuts on, and Choose Where to Cut shows these places. The window is read once more for each such cut, which takes about as long as the search for black screens in it.",
                     "default": false,
                     "names": [
                         "Allow Unconfirmed Cuts"

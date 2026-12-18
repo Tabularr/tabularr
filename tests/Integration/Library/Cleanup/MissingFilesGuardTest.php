@@ -317,12 +317,36 @@ final class MissingFilesGuardTest extends TestCase
     public function testOneNewFileStandsInForOneMissingFile(): void
     {
         $paths = $this->library(60);
+        $this->insertItem(900, 900);
         $this->execute('UPDATE media_files SET media_item_id = 900 WHERE id <= 3');
         $this->scan(array_slice($paths, 0, 29));
         $this->execute("INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, edge_hash, file_mtime, created_at)"
             . " VALUES (900, '/media/new.mkv', 'new.mkv', 'mkv', 7, X'07', 7, CURRENT_TIMESTAMP)");
 
         self::assertSame(28, $this->judgedWithEarlier(array_slice($paths, 29, 6))->earlier);
+    }
+
+    /**
+     * Each copy of a film has a line of versions of its own, and an upgrade that arrives on the line
+     * of another copy still stands in for the copy that went missing, because both hold the film.
+     * A file of another film stands in for nothing.
+     */
+    #[DataProvider('otherLines')]
+    public function testAnUpgradeOnTheLineOfAnotherCopyStandsInForAMissingCopy(int $title, int $counted): void
+    {
+        $paths = $this->library(60);
+        $this->insertItem(901, $title);
+        $this->scan(array_slice($paths, 0, 29));
+        $this->execute("INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, edge_hash, file_mtime, created_at)"
+            . " VALUES (901, '/media/new.mkv', 'new.mkv', 'mkv', 7, X'07', 7, CURRENT_TIMESTAMP)");
+
+        self::assertSame($counted, $this->judgedWithEarlier(array_slice($paths, 29, 6))->earlier);
+    }
+
+    /** @return array<string, array{int, int}> The title of the new file's line, and the files still counted. */
+    public static function otherLines(): array
+    {
+        return ['a copy of the first film' => [1, 28], 'another film' => [900, 29]];
     }
 
     /** @return array<string, array{string}> The column every file shares. */
@@ -819,8 +843,15 @@ final class MissingFilesGuardTest extends TestCase
     private function insertFile(string $path): void
     {
         $item = $this->nextItem++;
+        $this->insertItem($item, $item);
         $this->execute('INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, edge_hash, file_mtime, created_at)'
             . " VALUES ({$item}, '{$path}', '" . basename($path) . "', 'mkv', " . (1000 + $item) . ", X'" . bin2hex('h' . $item) . "', " . (1700000000 + $item) . ", datetime('now', '-30 days'))");
+    }
+
+    /** A film's own item, of title `$title`, as a scan makes one for each line of versions. */
+    private function insertItem(int $item, int $title): void
+    {
+        $this->execute("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES ({$item}, {$title}, 1, 'title', datetime('now'), datetime('now'))");
     }
 
     private function execute(string $sql): void
