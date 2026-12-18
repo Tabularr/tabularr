@@ -82,6 +82,16 @@ All notable changes to this project are documented here. The format follows
   asks Plex, Jellyfin, and Emby for a library scan of the title, never a metadata refresh, when the
   run asked them.
 
+- **Tasks — Undo takes back Move Files, Import Files when it moved the files, and Shorten Long Paths
+  for Windows.** A run of each offers Undo on its row of the Tasks page and in its task monitor. Undo
+  Move moves each file back to the folder it came from, in another title folder or another library
+  too, with the same checks a move takes, and removes a folder it leaves empty only when the run made
+  that folder. Undo Rename gives each shortened file its earlier name back wherever the drive can hold
+  that name, and for each file it leaves, the run's result names the name and says why, such as a name
+  longer than the 255 bytes a file name on a network share can hold. Each Undo asks Plex, Jellyfin,
+  and Emby for library scans of the title folders it changed, never a metadata refresh, when the run
+  asked them.
+
 - **Processing — Split Multi-Episode Files can put a cut nothing confirms at a nearly black screen
   or a scene change during a silence.** With the new advanced option Search for Weaker Signs on, a
   cut whose search window holds no black screen and no chapter mark is sought once more at a nearly
@@ -918,6 +928,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Move Files and Import Files leave no empty folder behind for a file they put off.** When
+  a file waits because it changed moments ago or another program has it open, the folder made for it
+  is removed again, so the next file that goes there makes the folder, and Undo removes it.
+- **Media servers — Jellyfin and Emby get a library scan of the title folder, not of the whole
+  library, when Tabularr removes a folder inside a title folder or moves files into a title folder
+  they already list.** When an Undo removes a season folder that its run made, or puts episodes back
+  in a series folder that holds other episodes, a server that lists the series gets a library scan of
+  the series folder, where it got a library scan of the whole library before.
 - **Tasks — An NFO file that goes to the trash with its video says so on its row.** In Move to
   Trash, an NFO file of the run that waits for its video reads "Moved to the trash with" and the
   video's file name, and a dry run reads "Would move to the trash with" it, as Delete Title's rows
