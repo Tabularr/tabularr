@@ -268,6 +268,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
     private function installModels(OcrModelSet $set, TaskProgressReporter $reporter): Result
     {
         $models = $this->ocrModels->models($set);
+        $missingBefore = count($this->ocrModels->missing($set));
         $bytes = array_sum(array_map(static fn(OcrModel $model): int => $model->bytes, $models));
         $reporter->emit('running', 1, sprintf('Installing %s (%s)...', $set->downloadName(), $this->byteFormatter->format($bytes)), null, 'info');
         $last = -1;
@@ -285,7 +286,8 @@ class InstallExternalToolsSystemTask implements ExecutableTask
             ), null, 'debug');
         })->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
-            $reporter->emit('failed', 100, FailedRunLine::of('The install of ' . $set->downloadName(), 'no model changed', 'Install External Tools', $result), null, 'error');
+            $missingAfter = count($this->ocrModels->missing($set));
+            $reporter->emit('failed', 100, FailedRunLine::of('The install of ' . $set->downloadName(), self::partialInstall(count($models), $missingBefore - $missingAfter, $missingAfter), 'Install External Tools', $result), null, 'error');
 
             return $result;
         }
@@ -294,6 +296,21 @@ class InstallExternalToolsSystemTask implements ExecutableTask
             : 'Tool install completed: installed ' . $set->downloadName() . ' ' . \App\Tools\Provisioning\OcrModelCatalog::VERSION . '.';
 
         return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * What a failed install of a model set left, after "so": no model changed, or how many models
+     * of the set it installed before it stopped, because the models it finished stay installed and
+     * Install downloads only the rest.
+     */
+    private static function partialInstall(int $models, int $installed, int $left): string
+    {
+        if ($installed <= 0) {
+            return 'no model changed';
+        }
+
+        return $installed . ' of its ' . $models . ' models ' . ($installed === 1 ? 'was' : 'were')
+            . ' installed, and Install downloads ' . ($left === 1 ? 'the other' : 'the other ' . $left);
     }
 
     /**

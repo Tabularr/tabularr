@@ -636,7 +636,9 @@ inventory, `SubtitleInventoryService` adds each as a `SubtitleSource` that carri
 ID, and `EditorAdjustment::forStaged()` opens the editor on the Edit step with the waiting file
 chosen by its key. Apply of the Edit step writes the cues into the waiting temp file itself, with
 no trash copy, so the file keeps waiting until a person accepts it, and Edit Subtitle Files declares
-it an untracked output, because the library holds no row for it. Every other action on a waiting
+it an untracked output, because the library holds no row for it. The run registers none for it
+either, because `LiveFileRegistrar` leaves a file in the output temp folder alone, as every scan
+does, so the New Subtitles page lists only the file that Accept installs. Every other action on a waiting
 file is refused with `WaitingSubtitleFile::ONLY_EDIT`, by `SubtitleActionRules` and
 `SubtitleApplyRouter` alike, because only the Edit step leaves the staged output whole.
 

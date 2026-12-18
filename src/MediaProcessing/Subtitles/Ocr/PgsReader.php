@@ -20,6 +20,11 @@ namespace App\MediaProcessing\Subtitles\Ocr;
  * on a color picture, times its opacity, and the cue is cropped to what it shows. The run-length
  * code is unpacked with `str_repeat` and the palette applied with `strtr`, so a film's cues read in
  * a few seconds of PHP.
+ *
+ * The bytes come from a person's file, which may be damaged, so the reader never draws more than
+ * the stream says: an object larger than the video frame its presentation segment names is no
+ * cue, an object takes no more code than its first segment names, and a line of an object never
+ * grows past the object's width, however long the runs its code holds.
  */
 final class PgsReader
 {
@@ -30,6 +35,9 @@ final class PgsReader
 
     /** A cue with no later display set shows for this long, as a player shows it. */
     private const int LAST_CUE_MS = 3000;
+
+    /** The largest frame a presentation segment may name, which is larger than any disc's. */
+    private const int LARGEST_FRAME = 4096;
 
     /**
      * Every cue of the stream, or why the stream could not be read.
@@ -44,6 +52,8 @@ final class PgsReader
         $palettes = [];
         /** @var array<int, string> $objects each object's width, height, and run-length code */
         $objects = [];
+        /** @var array<int, int> $objectLengths the bytes of width, height, and code each object's first segment names */
+        $objectLengths = [];
         $presentation = null;
         $shown = null;
         $cues = [];
@@ -68,13 +78,15 @@ final class PgsReader
                 }
             } elseif ($type === self::OBJECT && strlen($body) >= 4) {
                 $id = (ord($body[0]) << 8) | ord($body[1]);
-                if ((ord($body[3]) & 0x80) !== 0) {
-                    $objects[$id] = substr($body, 7);
-                } else {
-                    $objects[$id] = ($objects[$id] ?? '') . substr($body, 4);
+                if ((ord($body[3]) & 0x80) !== 0 && strlen($body) >= 7) {
+                    $objectLengths[$id] = (ord($body[4]) << 16) | (ord($body[5]) << 8) | ord($body[6]);
+                    $objects[$id] = substr($body, 7, $objectLengths[$id]);
+                } elseif (isset($objects[$id], $objectLengths[$id])) {
+                    // A segment after the first adds code only up to the length the first one named.
+                    $objects[$id] .= substr($body, 4, max(0, $objectLengths[$id] - strlen($objects[$id])));
                 }
             } elseif ($type === self::END && $presentation !== null) {
-                [$time, $placed, $paletteId, $paletteOnly] = $presentation;
+                [$time, $placed, $paletteId, $paletteOnly, $frame] = $presentation;
                 $presentation = null;
                 if ($placed !== [] && $paletteOnly && $shown !== null) {
                     continue;
@@ -86,14 +98,14 @@ final class PgsReader
                 if ($placed === []) {
                     continue;
                 }
-                $cue = self::draw($time, $placed, $objects, $palettes[$paletteId] ?? []);
+                $cue = self::draw($time, $placed, $objects, $palettes[$paletteId] ?? [], $frame);
                 if ($cue === null) {
                     continue;
                 }
                 $previous = $cues === [] ? null : $cues[array_key_last($cues)];
-                if ($previous !== null && abs($previous->endMs - $time) < 50 && $previous->gray === $cue->gray && $previous->width === $cue->width) {
+                if ($previous !== null && abs($previous->endMs - $time) < 50 && $previous->samePicture($cue)) {
                     array_pop($cues);
-                    $cue = new PictureCue($previous->startMs, $time, $cue->width, $cue->height, $cue->gray, $cue->top);
+                    $cue = $cue->shownBetween($previous->startMs, $time);
                 }
                 $shown = $cue;
             }
@@ -106,16 +118,20 @@ final class PgsReader
     }
 
     /**
-     * The display set's time, its objects with where they go and their crop, its palette, and
-     * whether it only changes the palette of what is shown.
+     * The display set's time, its objects with where they go and their crop, its palette, whether
+     * it only changes the palette of what is shown, and the width and height of the video frame.
      *
-     * @return array{0: int, 1: list<array{0: int, 1: int, 2: int, 3: ?array{0: int, 1: int, 2: int, 3: int}}>, 2: int, 3: bool}
+     * @return array{0: int, 1: list<array{0: int, 1: int, 2: int, 3: ?array{0: int, 1: int, 2: int, 3: int}}>, 2: int, 3: bool, 4: array{0: int, 1: int}}
      */
     private static function presentation(string $body, int $time): array
     {
         if (strlen($body) < 11) {
-            return [$time, [], 0, false];
+            return [$time, [], 0, false, [0, 0]];
         }
+        $frame = [
+            min(self::LARGEST_FRAME, (ord($body[0]) << 8) | ord($body[1])),
+            min(self::LARGEST_FRAME, (ord($body[2]) << 8) | ord($body[3])),
+        ];
         $paletteOnly = (ord($body[8]) & 0x80) !== 0;
         $paletteId = ord($body[9]);
         $count = ord($body[10]);
@@ -140,18 +156,19 @@ final class PgsReader
             $placed[] = [$id, $x, $y, $crop];
         }
 
-        return [$time, $placed, $paletteId, $paletteOnly];
+        return [$time, $placed, $paletteId, $paletteOnly, $frame];
     }
 
     /**
      * The cue a display set shows, its objects placed on one canvas and cropped to what shows, or
-     * null when it shows nothing.
+     * null when it shows nothing. An object larger than the frame, or placed past it, is left out.
      *
      * @param list<array{0: int, 1: int, 2: int, 3: ?array{0: int, 1: int, 2: int, 3: int}}> $placed
      * @param array<int, string> $objects
      * @param array<int, array{0: int, 1: int}> $palette
+     * @param array{0: int, 1: int} $frame The video frame's width and height.
      */
-    private static function draw(int $time, array $placed, array $objects, array $palette): ?PictureCue
+    private static function draw(int $time, array $placed, array $objects, array $palette, array $frame): ?PictureCue
     {
         $all = '';
         $grayMap = '';
@@ -169,7 +186,7 @@ final class PgsReader
             }
             $width = (ord($raw[0]) << 8) | ord($raw[1]);
             $height = (ord($raw[2]) << 8) | ord($raw[3]);
-            if ($width === 0 || $height === 0) {
+            if ($width === 0 || $height === 0 || $x + $width > $frame[0] || $y + $height > $frame[1]) {
                 continue;
             }
             $indexes = self::indexes(substr($raw, 4), $width, $height);
@@ -234,7 +251,8 @@ final class PgsReader
     /**
      * The palette index of every pixel of an object, `$width * $height` bytes, from its run-length
      * code: a byte that is not 0 is one pixel of that index, and a 0 starts a run, of index 0 or of
-     * the index that follows, short or long as its flags say, or ends the line.
+     * the index that follows, short or long as its flags say, or ends the line. Pixels past the
+     * width before a line ends are dropped, so a line is never longer than the object.
      */
     private static function indexes(string $code, int $width, int $height): string
     {
@@ -246,7 +264,9 @@ final class PgsReader
         while ($at < $length && $y < $height) {
             $byte = ord($code[$at++]);
             if ($byte !== 0) {
-                $row .= chr($byte);
+                if (strlen($row) < $width) {
+                    $row .= chr($byte);
+                }
                 continue;
             }
             if ($at >= $length) {
@@ -267,7 +287,7 @@ final class PgsReader
             if (($flags & 0x80) !== 0 && $at < $length) {
                 $index = $code[$at++];
             }
-            $row .= str_repeat($index, $run);
+            $row .= str_repeat($index, max(0, min($run, $width - strlen($row))));
         }
         for (; $y < $height; $y++) {
             $out .= str_pad(substr($row, 0, $width), $width, "\0");

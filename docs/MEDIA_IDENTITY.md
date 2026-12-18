@@ -1310,7 +1310,9 @@ auto-deleted.
 
 The library scanner is not the only thing that creates identity. When a task touches a file
 that is not yet tracked, such as an output it just produced or a file it was pointed at
-directly, `LiveFileRegistrar::register()` registers it on the spot.
+directly, `LiveFileRegistrar::register()` registers it on the spot. A file in the output temp
+folder is left alone, because it is a task's output that waits in Staged Files, which no scan
+reads either.
 
 Both entry points share one insert core. `LiveFileRegistrar::insertNewFileRow()`
 resolves the title and the item through `MediaItemIdentityResolver` and writes the

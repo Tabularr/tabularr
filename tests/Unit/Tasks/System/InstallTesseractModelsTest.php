@@ -90,16 +90,61 @@ final class InstallTesseractModelsTest extends TestCase
         self::assertSame('Tool install completed: the Tesseract models of other subtitle languages already up to date.', $again->getMessage());
     }
 
-    private function task(): InstallExternalToolsSystemTask
+    public function testAnInstallThatStopsPartwaySaysHowManyModelsItInstalled(): void
+    {
+        // Spanish downloads and French does not, as when the connection drops halfway through the set.
+        $lines = [];
+        $reporter = $this->createMock(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $line) use (&$lines): void {
+            if ($status === 'failed') {
+                $lines[] = $line;
+            }
+        });
+
+        $result = $this->task(failing: 'fra')->execute($this->context('tesseract-languages'), $reporter);
+
+        self::assertTrue($result->isFailure());
+        self::assertFileExists(OcrModels::directory() . '/spa.traineddata');
+        self::assertSame(
+            ["The install of the Tesseract models of other subtitle languages failed, so 1 of its 2 models was installed, and Install downloads the other. The run's Run Info says why."],
+            $lines,
+        );
+    }
+
+    public function testAnInstallThatInstallsNothingSaysNoModelChanged(): void
+    {
+        $lines = [];
+        $reporter = $this->createMock(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $line) use (&$lines): void {
+            if ($status === 'failed') {
+                $lines[] = $line;
+            }
+        });
+
+        $result = $this->task(failing: 'spa')->execute($this->context('tesseract-languages'), $reporter);
+
+        self::assertTrue($result->isFailure());
+
+        self::assertSame(["The install of the Tesseract models of other subtitle languages failed, so no model changed. The run's Run Info says why."], $lines);
+    }
+
+    private function task(?string $failing = null): InstallExternalToolsSystemTask
     {
         $catalog = new OcrModelCatalog([
             'eng' => ['English', hash('sha256', 'english'), 7, OcrModelSet::English],
             'spa' => ['Spanish', hash('sha256', 'spanish'), 7, OcrModelSet::OtherLanguages],
+            'fra' => ['French', hash('sha256', 'french!'), 7, OcrModelSet::OtherLanguages],
         ]);
-        $downloader = new class implements ToolDownloader {
+        $downloader = new class ($failing) implements ToolDownloader {
+            public function __construct(private readonly ?string $failing) {}
+
             public function download(ToolDownload $download, string $destinationPath, ?callable $onProgress = null): Result
             {
-                file_put_contents($destinationPath, basename($download->url) === 'eng.traineddata' ? 'english' : 'spanish');
+                $code = basename($download->url, '.traineddata');
+                if ($code === $this->failing) {
+                    return Result::commandFailure('Tesseract cannot be installed because the download fails.');
+                }
+                file_put_contents($destinationPath, ['eng' => 'english', 'spa' => 'spanish', 'fra' => 'french!'][$code] ?? '');
 
                 return Result::success('Downloaded.');
             }
