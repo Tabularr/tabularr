@@ -174,6 +174,18 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         self::assertStringContainsString('was up to date already', $result->getMessage());
     }
 
+    /** A tool whose name starts with a small letter keeps it at the start of the sentence, because it is the program's name. */
+    public function testAToolNameKeepsItsSmallFirstLetter(): void
+    {
+        $this->markEveryPackageCurrent();
+
+        $result = $this->task($this->downloaderThatMustNotRun())
+            ->execute($this->context(['package' => 'dovi_tool']), $this->reporter());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertStringStartsWith('dovi_tool ', $result->getMessage());
+    }
+
     public function testAFailedDownloadFailsTheRunAndNamesThePackage(): void
     {
         $result = $this->task($this->downloaderFailingWith('the network is on fire'))

@@ -888,6 +888,7 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
         self::assertSame([[5, 'evaluated', JobFileEffect::Staged]], $effects);
         self::assertSame(1, $state->getTotalEvaluated());
         self::assertSame(0, $state->getTotalChanged(), 'nothing was installed');
+        self::assertSame(1, $state->getTotalStaged(), 'the run\'s sentence counts the output that waits in Staged Files');
         self::assertFileExists($part);
     }
 

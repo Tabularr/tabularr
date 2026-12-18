@@ -11,6 +11,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
+use App\Tasks\Naming\GeneratedName;
 
 /**
  * Typed model for a row in the `schedules` table, which is a recurring, self-running
@@ -60,6 +61,13 @@ final readonly class Schedule
         public ?string $startDate = null,
         /** Why Tabularr turned the schedule off, which its row shows until a person turns it on, or null. */
         public ?string $offReason = null,
+        /** The name Tabularr made from the task's label, or null for a name a person gave. */
+        public ?GeneratedName $generatedName = null,
+        /**
+         * The version of the options {@see $options} was saved in, or null for a query that does
+         * not read it. See {@see \App\Tasks\Execution\TaskOptionHistory}.
+         */
+        public ?int $optionsVersion = null,
     ) {
         $this->presetId = $presetIds[0] ?? null;
     }
@@ -105,6 +113,8 @@ final readonly class Schedule
             runDays      : RowCast::nullableString($row['run_days'] ?? null),
             startDate    : RowCast::nullableString($row['start_date'] ?? null),
             offReason    : RowCast::nullableString($row['off_reason'] ?? null),
+            generatedName: GeneratedName::fromStored($row['name_kind'] ?? null, $row['name_prefix'] ?? null, $row['name_suffix'] ?? null),
+            optionsVersion: array_key_exists('options_version', $row) ? RowCast::int($row['options_version']) : null,
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }

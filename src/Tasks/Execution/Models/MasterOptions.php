@@ -9,6 +9,7 @@ use App\Config\Cli\RunOptions;
 use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
 use App\Tasks\Batch\Models\FileSource;
+use App\Tasks\Execution\TaskOptionHistory;
 
 /**
  * The master run options are the closed set of knobs that mean the same thing for nearly
@@ -111,7 +112,11 @@ final class MasterOptions
      * `suggest` names the value catalog whose menu a list option offers. The Run Task panel
      * draws every list option as a token field, and the catalog only adds the menu.
      *
-     * @var list<array{key: string, type: string, label: string, description: string, group: string, section: string, folded?: bool, heading?: string, suggest?: ValueCatalog, min?: int, unit?: string, options?: list<string|array{value: string, label: string}>, depends_on?: string, live_only?: bool}>
+     * `earlier_keys`, `earlier_values`, and `earlier_defaults` say what a field was stored as
+     * before, which {@see \App\Tasks\Execution\SavedTaskOptions} reads a saved set through. See
+     * {@see \App\Tasks\Execution\TaskOptionHistory}.
+     *
+     * @var list<array{key: string, type: string, label: string, description: string, group: string, section: string, folded?: bool, heading?: string, suggest?: ValueCatalog, min?: int, unit?: string, options?: list<string|array{value: string, label: string}>, depends_on?: string, live_only?: bool, earlier_keys?: array<string, string|array{on: string, off: string}>, earlier_values?: array<string, string>, earlier_defaults?: list<array{version: int, value: mixed, saved: string}>}>
      */
     public const array SCHEMA = [
         [
@@ -142,6 +147,8 @@ final class MasterOptions
             'section' => 'processing',
             'live_only' => true,
             'options' => FinishedOutput::CHOICES,
+            // The Auto-accept Output switch, which installed the output when on.
+            'earlier_keys' => ['auto_accept' => ['on' => FinishedOutput::Install->value, 'off' => FinishedOutput::AlwaysWait->value]],
         ],
         [
             'key' => 'skip_processed',
@@ -363,10 +370,10 @@ final class MasterOptions
      */
     public static function schemaForOnly(array $keys): array
     {
-        return array_values(array_filter(
+        return array_values(TaskOptionHistory::shown(array_filter(
             self::SCHEMA,
             static fn(array $field): bool => in_array($field['key'], $keys, true),
-        ));
+        )));
     }
 
     /**
@@ -391,7 +398,7 @@ final class MasterOptions
             $fields[] = $field;
         }
 
-        return $fields;
+        return array_values(TaskOptionHistory::shown($fields));
     }
 
     /**

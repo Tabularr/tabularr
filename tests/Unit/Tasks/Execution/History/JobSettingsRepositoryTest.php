@@ -14,6 +14,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Tasks\Execution\History\JobSettingsRepository;
 use App\Tasks\Execution\Models\RunSettingSource;
+use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
@@ -51,7 +52,7 @@ final class JobSettingsRepositoryTest extends TestCase
         $this->db = $this->library->getDb();
         self::assertTrue($this->db->exec("INSERT INTO jobs (id, task_key) VALUES (7, '" . TaskKeys::of(CleanSubtitleFiles::class) . "')"));
 
-        $this->repository = new JobSettingsRepository($this->library, new SqliteRunnerFactory(), $logger);
+        $this->repository = new JobSettingsRepository($this->library, new SqliteRunnerFactory(), $logger, new TaskRegistry());
     }
 
     protected function tearDown(): void

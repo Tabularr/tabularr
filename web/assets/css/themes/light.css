@@ -659,7 +659,7 @@
  *                       --style-white-on-fill and --style-black-on-fill
  *   Controls:           the --ctl-* colors of each intent, at rest and under the pointer
  *   Topbar:             --topbar-bg, --topbar-border, --topbar-text, --topbar-search-text,
- *                       --topbar-btn-text-hover, --topbar-btn-border-hover,
+ *                       --topbar-btn-text-hover, --topbar-btn-border-hover, --topbar-btn-bg-active,
  *                       --topbar-logo, --scrollbar-thumb, --ctl-secondary-*
  *   Media table:        --table-bg, --table-text, --table-folder, --table-divider,
  *                       --table-folder-text-dim, --table-folder-bg-shaded,

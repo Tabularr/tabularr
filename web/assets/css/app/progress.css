@@ -20,6 +20,11 @@
     background: var(--neutral-bg-emphasis);
 }
 
+/* A track drawn before it has anything to show, such as a run's results bar before its first count. */
+.progress[hidden] {
+    display: none;
+}
+
 .progress--sm {
     height: 4px;
 }
