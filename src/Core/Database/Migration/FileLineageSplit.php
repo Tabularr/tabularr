@@ -48,7 +48,7 @@ final class FileLineageSplit
     public const array SUCCESSOR_REASONS = ['renamed', 'moved', 'processed', 'changed', 'consumed', 'joined', 'media_manager_upgraded', 'upload_replaced'];
 
     /**
-     * The extensions of a video or audio file, as {@see \App\Library\Extensions\FileTypeService::primaryMediaExtensions()}
+     * The extensions of a video or audio file, as {@see \App\Core\Files\FileTypeService::primaryMediaExtensions()}
      * named them when the step shipped. A file with no extension counts as one too.
      */
     private const array MEDIA_EXTENSIONS = [

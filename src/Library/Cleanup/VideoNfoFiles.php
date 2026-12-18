@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Cleanup;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderListing;
 use App\Core\Files\NfoWriteGate;
 use App\Core\Logging\LogCategory;
@@ -12,7 +13,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Rename\SidecarFiles;
 
 /**

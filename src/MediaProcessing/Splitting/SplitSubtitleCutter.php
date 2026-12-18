@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Splitting;
 
 use App\Core\Files\FileTransfer;
+use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderListing;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TransferOptions;
@@ -16,7 +17,6 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Rename\SidecarFiles;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\MediaProcessing\Subtitles\Timing\PgsCutter;

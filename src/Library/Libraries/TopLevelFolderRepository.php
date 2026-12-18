@@ -9,13 +9,13 @@ use App\Core\Database\PathScopeCondition;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
-use App\Library\Extensions\FileTypeService;
 
 /**
  * Reads the names directly under a library path that hold live indexed files, and the folders

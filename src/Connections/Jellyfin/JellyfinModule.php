@@ -34,8 +34,8 @@ use App\Connections\Registry\ConnectionScopeCosts;
 use App\Connections\Registry\ConnectionTypeDescriptor;
 use App\Connections\Registry\ScanRequests;
 use App\Connections\Registry\TitleQuestion;
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\SettingsPath;
-use App\Library\Extensions\FileTypeService;
 
 /**
  * The Jellyfin family adapter's connection types, Jellyfin and Emby, both media servers, and

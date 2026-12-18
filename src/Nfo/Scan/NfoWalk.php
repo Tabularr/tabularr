@@ -6,6 +6,7 @@ namespace App\Nfo\Scan;
 
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -13,7 +14,6 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Scanner\DirectoryNameIndex;
 use App\Library\Scanner\ScanTitlePathCache;

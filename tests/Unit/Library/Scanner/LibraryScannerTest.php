@@ -707,7 +707,7 @@ final class LibraryScannerTest extends TestCase
         $owedTitles = $this->createMock(\App\Library\Scanner\ScanOwedTitleReads::class);
         $owedTitles->expects(self::once())->method('takeInto')->willReturnCallback(
             static function (\App\Library\Scanner\ScanState $state) use ($owedTitlePath): \App\Library\Scanner\ScanOwedTitleTake {
-                $state->noteChangedTitlePath($owedTitlePath, \App\Library\Extensions\FileTypeService::CATEGORY_AUDIO);
+                $state->noteChangedTitlePath($owedTitlePath, \App\Core\Files\FileTypeService::CATEGORY_AUDIO);
 
                 return new \App\Library\Scanner\ScanOwedTitleTake([$owedTitlePath], 7);
             },

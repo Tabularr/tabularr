@@ -42,8 +42,8 @@ use App\Connections\Servarr\Updates\ServarrTitleRemovalProcessor;
 use App\Connections\Servarr\Updates\ServarrTrashUnmonitorProcessor;
 use App\Core\Database\Migration\OwedRefresh;
 use App\Core\Database\Migration\OwedRefreshCost;
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\SettingsPath;
-use App\Library\Extensions\FileTypeService;
 
 /** The Servarr adapter's connection types: Radarr, Sonarr and Lidarr, the media managers. */
 final class ServarrModule implements ConnectionModule

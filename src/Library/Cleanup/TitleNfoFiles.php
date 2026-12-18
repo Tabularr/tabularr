@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Library\Cleanup;
 
 use App\Core\Files\FilesystemLink;
+use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderListing;
 use App\Core\Files\NfoWriteGate;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Rename\SidecarFiles;
 
 /**

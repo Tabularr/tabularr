@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services\Files;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileTypeService;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -16,7 +17,6 @@ use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Models\MediaFile;
 use App\Library\Restore\TrashSourceResolver;

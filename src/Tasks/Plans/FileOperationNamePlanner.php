@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tasks\Plans;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderListing;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Rename\SidecarFiles;
 
 /** Fits destination names together so selected sidecars follow their video's fitted stem. */
