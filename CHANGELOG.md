@@ -64,6 +64,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Undo takes back Move Episodes into Season Folders, Set Languages of Undetermined Subtitle
+  Files, Rename Subtitle Files, Rename from MediaInfo, and Replace Special Characters in Filenames.**
+  A run of each offers Undo on its row of the Tasks page and in its task monitor. Undo Move puts each
+  episode and its subtitles back in its series folder and removes a season folder it leaves empty
+  only when the run made that folder, and Undo Rename gives each file its previous name back. Each
+  asks Plex, Jellyfin, and Emby for a library scan of the title, never a metadata refresh, when the
+  run asked them.
+
 - **Processing — Split Multi-Episode Files can put a cut nothing confirms at a nearly black screen
   or a scene change during a silence.** With the new advanced option Search for Weaker Signs on, a
   cut whose search window holds no black screen and no chapter mark is sought once more at a nearly
@@ -873,6 +881,15 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Tasks — A track's format reads the same on every page.** Staged Files, its Choose New Tracks and
+  Keep Tracks dialogs, the Changes panel, a skip that names the main track's format, and the run's
+  log name a format as the media table and the task monitor do, such as TrueHD where MediaInfo says
+  MLP FBA, while the setting that turns those names on is on.
+- **Events — A run's Started line says what it was started on.** It names a library, a title
+  folder, a folder, or a file with its count, as "Started 'Find Low Bitrate for Resolution' on 1
+  library.", where it called every target of a task a file. A command-line run on files names the
+  files.
 
 - **Tasks — A run records the NFO files it moves to the trash with a video as it ends.** When Move
   to Trash or Delete Title moved a video together with its NFO files, the run left the NFO files for
