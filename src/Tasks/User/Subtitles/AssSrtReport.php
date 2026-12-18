@@ -13,6 +13,9 @@ use App\Tasks\Batch\Results\FileReportTagTone;
 /** Words the measured formatting and timing changes for either ASS tag removal task. */
 final class AssSrtReport
 {
+    /** The label of the detail that lists the ASS tags a run translated into SRT formatting. */
+    public const string TRANSLATED_LABEL = 'Translated to SRT';
+
     public const array NOTICE = [
         'message' => 'Subtitles placed at the top or elsewhere on screen move to the bottom. Cues that showed at the same time become one cue. Colors, fonts, and effects are removed.',
         'type' => 'warning',
@@ -42,7 +45,7 @@ final class AssSrtReport
             $deleted += $conversion->deleted;
             $largest = max($largest, $conversion->largestMergedLines);
         }
-        foreach (['Translated to SRT' => $translated, 'Removed' => $removed] as $label => $counts) {
+        foreach ([self::TRANSLATED_LABEL => $translated, 'Removed' => $removed] as $label => $counts) {
             if ($counts === []) {
                 continue;
             }

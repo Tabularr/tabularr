@@ -2146,8 +2146,9 @@ final class SettingsRegistry
     /**
      * Free space a task needs on top of the source file's size before it starts, since the
      * output is about the source's size. A task on a full disk then fails at once and says
-     * why, rather than after an hour of encoding. An output estimated under a hundredth of it
-     * keeps only its own size free, as {@see \App\Core\Files\OutputTempPathProvider} says.
+     * why, rather than after an hour of encoding. A video, an audio file, or a disc image keeps
+     * it free, and a subtitle, an NFO or other text file, or a picture needs only its own size, as
+     * {@see \App\Core\Files\OutputKind} says.
      */
     public const int TEMP_FREE_SPACE_MARGIN_BYTES = 268435456;
 

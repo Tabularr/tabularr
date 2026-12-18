@@ -641,6 +641,20 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame([], $outputs[2]['subtitles']);
     }
 
+    /**
+     * A Remove ASS Tags from SRT Files output showed "2 translated to srt", the run's "Translated to
+     * SRT" detail cut to a count and set in small letters, so it says what the count counts.
+     */
+    public function testARemoveAssTagsOutputSaysHowManyAssTagsItTranslated(): void
+    {
+        foreach ([[[['text' => '\\b: 3'], ['text' => '\\i: 1']], '2 ASS tags translated to SRT formatting'], [[['text' => '\\i: 4']], '1 ASS tag translated to SRT formatting']] as [$items, $chip]) {
+            $report = new FileReport('Removed ASS tags', [FileReportDetail::tags('Translated to SRT', $items, FileReportTagTone::Changed)]);
+            $row = new StagedOutput(1, 12, 'remove_ass_tags', 41, '/tv/Movie.en.srt', 1000, 1, [new StagedFile('/tv/.tmp/a.srt', '/tv/Movie.en.srt', StagedFileRole::InPlace)], 3, '', $report);
+
+            self::assertSame([['text' => $chip, 'kind' => '']], $this->present($this->presenter(), [$row], [])['rows'][0]['tags']);
+        }
+    }
+
     public function testPresentFilesUseProbeLengthsAndReportTagsWithoutSplitting(): void
     {
         $dir = $this->createTemporaryDirectory('staged-presenter-output');

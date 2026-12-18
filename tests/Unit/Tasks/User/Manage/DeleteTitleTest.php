@@ -32,6 +32,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Manage\DeleteTitle;
 use PHPUnit\Framework\MockObject\Stub;
@@ -519,6 +520,36 @@ final class DeleteTitleTest extends TestCase
     }
 
     /**
+     * Delete Title on a title whose NFO file changed seconds ago deferred the NFO file's own row,
+     * "may still be open for writing", and then its title sweep moved that same file to the trash,
+     * so the row stayed Deferred for a file in the trash. The sweep leaves an NFO file the run
+     * deferred where it is, so the title waits for Retry Deferred, and takes the others.
+     */
+    public function testTheTitleSweepLeavesAnNfoFileTheRunDeferred(): void
+    {
+        [, $paths, $episodes] = $this->titleBatch(['S01E01', 'S01E02']);
+        $titleDir = $this->seriesDir . '/TV-MAIN-SD/Show (2020) {tvdb-123}';
+        $files = $episodes;
+        foreach (['tvshow.nfo', 'Season 01/season.nfo', 'Season 01/Show (2020) - S01E02.nfo'] as $name) {
+            file_put_contents($titleDir . '/' . $name, $name);
+        }
+        array_unshift($files, new TaskRunFile($titleDir . '/Season 01/Show (2020) - S01E02.nfo'));
+        // The admission of the batch deferred tvshow.nfo, which the batch then holds no longer.
+        $state = new ProcessState();
+        $state->incrementTotalDeferred(\App\Library\FileUse\FileUseCause::RecentModification, null, $titleDir . '/tvshow.nfo');
+
+        $this->task($this->removalReturning(Result::successWithBool(true)), processState: $state)->processBatch(new BatchContext($files));
+
+        self::assertFileExists($titleDir . '/tvshow.nfo', 'The title sweep left the NFO file the run deferred where it is.');
+        $trash = $this->trashDir . '/DeleteTitle/Show (2020) {tvdb-123}/';
+        self::assertFileDoesNotExist($trash . 'tvshow.nfo.trashed');
+        self::assertFileExists($trash . 'Season 01/season.nfo.trashed', 'Every other NFO file of the title goes.');
+        self::assertFileExists($trash . 'Season 01/Show (2020) - S01E02.nfo.trashed');
+        self::assertFileDoesNotExist($paths[0]);
+        self::assertDirectoryExists($titleDir, 'The title folder still holds the deferred NFO file.');
+    }
+
+    /**
      * A library that lists NFO files hands the run each NFO file as a file of its own, and each
      * still goes to the trash as trashed with the video it belongs to: the one it is named for, or
      * else the first video at or below its folder, so a restore of that video puts it back. Its
@@ -935,6 +966,7 @@ final class DeleteTitleTest extends TestCase
         ?\App\Core\Files\FileTransfer $transfer = null,
         array                        $selectedDirectories = [],
         ?string                      $connectionType = 'sonarr',
+        ?ProcessState                $processState = null,
     ): DeleteTitle {
         $config = $this->createConfigMock($dryRun, $notifyMediaServers, $selectedDirectories);
         $libraryRegistry = $this->createLibraryRegistryMock();
@@ -976,6 +1008,7 @@ final class DeleteTitleTest extends TestCase
             $options,
             $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class),
             $this->trashMoves,
+            $processState ?? new ProcessState(),
         );
     }
 

@@ -48,7 +48,7 @@ use App\MediaInfo\Models\MediaInfoVideo;
 final class MediaInfoDerivation
 {
     /** The version of the rules every read stores, which a fix of a rule raises with a new entry in {@see CHANGED}. */
-    public const int VERSION = 3;
+    public const int VERSION = 4;
 
     /**
      * The columns each version's rules changed, by table. Version 1 holds every value the rules work
@@ -70,6 +70,11 @@ final class MediaInfoDerivation
         ],
         // The bitrate mode of an Opus track in an Ogg file, whose encoder options are on the General track.
         3 => [
+            'mediainfo_audio_tracks' => ['bit_rate_mode'],
+        ],
+        // The bitrate mode of an Opus track whose encoder options are opusenc's and name no mode,
+        // which is opusenc's default, a variable bitrate.
+        4 => [
             'mediainfo_audio_tracks' => ['bit_rate_mode'],
         ],
     ];
@@ -102,6 +107,21 @@ final class MediaInfoDerivation
     private const array OPUS_VARIABLE = ['--cvbr', '--vbr', '--cabr'];
 
     private const array OPUS_CONSTANT = ['--ccbr', '--hard-cbr'];
+
+    /**
+     * The long options opusenc's manual lists, which opusenc writes into the encoder options of
+     * what it encodes, so options made only of these are opusenc's, and opusenc encodes with a
+     * variable bitrate when they name no mode.
+     */
+    private const array OPUSENC_OPTIONS = [
+        '--help', '--help-picture', '--version', '--license', '--quiet',
+        '--bitrate', '--vbr', '--cvbr', '--hard-cbr', '--music', '--speech', '--comp', '--framesize', '--expect-loss',
+        '--downmix-mono', '--downmix-stereo', '--no-phase-inv', '--max-delay',
+        '--title', '--artist', '--album', '--tracknumber', '--genre', '--date', '--comment', '--picture', '--padding',
+        '--discard-comments', '--discard-pictures',
+        '--raw', '--raw-bits', '--raw-rate', '--raw-chan', '--raw-endianness', '--ignorelength',
+        '--serial', '--save-range', '--set-ctl-int',
+    ];
 
     /** The key of `given_json` that keeps the ReplayGain_Gain MediaInfo gave an audio track, which the ReplayGain flag reads and no column holds. */
     public const string REPLAY_GAIN_KEY = 'ReplayGain_Gain';
@@ -356,8 +376,9 @@ final class MediaInfoDerivation
 
     /**
      * An audio track's bitrate mode: for an Opus track whose encoder options name a variable or a
-     * constant bitrate, the mode they name, because MediaInfo gives Opus no mode, and else the mode
-     * MediaInfo gave. The options are the track's own, which Matroska keeps on the track, or else
+     * constant bitrate, the mode they name, because MediaInfo gives Opus no mode, for one whose
+     * options are opusenc's and name no mode a variable bitrate, which is opusenc's default, and else
+     * the mode MediaInfo gave. The options are the track's own, which Matroska keeps on the track, or else
      * `$fileOptions`, the General track's, which an Ogg file keeps there and which are the track's
      * when the file holds no other audio track.
      */
@@ -374,7 +395,22 @@ final class MediaInfoDerivation
             return 'CBR';
         }
 
-        return $track->bitRateMode;
+        return self::areOpusencOptions($options) ? 'VBR' : $track->bitRateMode;
+    }
+
+    /**
+     * Whether encoder options are opusenc's: at least one option, and every word that starts with a
+     * dash one of {@see OPUSENC_OPTIONS}, its value after an equals sign set apart. The other words
+     * are the options' values.
+     */
+    private static function areOpusencOptions(string $options): bool
+    {
+        $names = array_map(
+            static fn(string $word): string => explode('=', $word, 2)[0],
+            array_values(array_filter(preg_split('/\s+/', trim($options)) ?: [], static fn(string $word): bool => str_starts_with($word, '-'))),
+        );
+
+        return $names !== [] && array_all($names, static fn(string $name): bool => in_array($name, self::OPUSENC_OPTIONS, true));
     }
 
     /** A track's language as a two-letter code, or null for a track whose language is not known. */

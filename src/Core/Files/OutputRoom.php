@@ -14,10 +14,11 @@ use App\Core\Utils\ByteFormatter;
 
 /**
  * Whether the disk of a folder has room for a file Tabularr is about to write there, by the one
- * rule every output keeps: a file of a hundredth of
- * {@see SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES} or more leaves the margin free beside it,
- * and a smaller file, such as a subtitle, needs only its own size, because it cannot fill a disk
- * and a disk that is nearly full is where a person most needs a small file written.
+ * rule every file keeps, which {@see OutputKind} holds: a video, an audio file, or a disc image
+ * leaves {@see SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES} free beside it, and a subtitle, an
+ * NFO or other text file, or a picture needs only its own size. The copy of an original that
+ * Tabularr keeps in the trash is sized by the kind of the file it copies, as that file's output is,
+ * so a 3 MB subtitle and its copy are written on a disk with 8 MB free.
  *
  * {@see OutputTempPathProvider} asks it for an output waiting in its temp folder, {@see FileTransfer}
  * for the text a task writes into a file, and a task for the copy of an original it keeps in the
@@ -44,11 +45,11 @@ class OutputRoom
      * Succeeds when the disk of `$folder`, or of the nearest folder above it that exists, has room
      * for `$bytes`, and fails with the refusal every output gives when it does not.
      *
-     * @param string $what What is written, as the refusal names it, such as "the output of
-     *     Movie.srt" from {@see outputOf()}.
+     * @param WrittenFile $file What is written, as the refusal names it and its kind sizes it,
+     *     such as "the output of Movie.srt" from {@see outputOf()}.
      * @return Result<null>
      */
-    public function check(string $folder, int $bytes, string $what): Result
+    public function check(string $folder, int $bytes, WrittenFile $file): Result
     {
         $existing = self::existingFolder($folder);
         $free = $existing === null ? false : ($this->freeSpace)($existing);
@@ -56,55 +57,81 @@ class OutputRoom
             return Result::success('Free space unknown; no space check.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $refusal = self::refusal($free, $bytes, $existing ?? $folder, $what);
+        $refusal = self::refusal($free, $bytes, $existing ?? $folder, $file);
 
         return $refusal === null
             ? Result::success('Enough free space.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
             : Result::fileSystemFailure($refusal)->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** "the output of" a file, as the refusal names an output that replaces or sits beside it. */
-    public static function outputOf(string $path): string
+    /**
+     * "the output of" a file, as the refusal names an output that replaces or sits beside it, of
+     * the kind of `$path`, or of a file with the extension `$extension` when the output is written
+     * in another format, as a subtitle file read from a video's picture track is.
+     */
+    public static function outputOf(string $path, ?string $extension = null): WrittenFile
     {
-        return 'the output of ' . LogText::path($path);
+        return new WrittenFile('the output of ' . LogText::path($path), OutputKind::ofPath($extension === null ? $path : 'output.' . $extension));
     }
 
     /**
      * "the copy of" a file, as the refusal names a copy a task writes elsewhere, with the number of
-     * files that go with it, such as a video's subtitles, when there are any.
+     * files that go with it, such as a video's subtitles, when there are any. It is of the kind of
+     * the file, and the files that go with it are counted in its bytes.
      */
-    public static function copyOf(string $path, int $alongside = 0): string
+    public static function copyOf(string $path, int $alongside = 0): WrittenFile
     {
-        return 'the copy of ' . LogText::path($path) . match (true) {
+        return new WrittenFile('the copy of ' . LogText::path($path) . match (true) {
             $alongside === 1 => ' and of the file that goes with it',
             $alongside > 1   => ' and of the ' . $alongside . ' files that go with it',
             default          => '',
-        };
+        }, OutputKind::ofPath($path));
     }
 
-    /** The copy of an original that Tabularr keeps in the trash, as the refusal names it. */
-    public static function trashCopyOf(string $path): string
+    /** The copy of an original that Tabularr keeps in the trash, of the kind of the original. */
+    public static function trashCopyOf(string $path): WrittenFile
     {
-        return 'the copy of ' . LogText::path($path) . ' that Tabularr keeps in the trash';
+        return new WrittenFile('the copy of ' . LogText::path($path) . ' that Tabularr keeps in the trash', OutputKind::ofPath($path));
     }
 
     /**
      * The copy of a track of `$video` that Tabularr keeps in the trash, as the refusal names it,
-     * `$kind` being the kind of track, such as subtitle or audio. A track is copied from the file a
-     * run extracted it into, whose temporary name tells a person nothing, so the video is named.
+     * `$kind` being the kind of track, subtitle or audio, which sizes it. A track is copied from the
+     * file a run extracted it into, whose temporary name tells a person nothing, so the video is
+     * named.
      */
-    public static function trashCopyOfTrack(string $kind, string $video): string
+    public static function trashCopyOfTrack(string $kind, string $video): WrittenFile
     {
-        return 'the copy of ' . (preg_match('/^[aeiou]/i', $kind) === 1 ? 'an ' : 'a ') . $kind . ' track of ' . LogText::path($video) . ' that Tabularr keeps in the trash';
+        return new WrittenFile(
+            'the copy of ' . (preg_match('/^[aeiou]/i', $kind) === 1 ? 'an ' : 'a ') . $kind . ' track of ' . LogText::path($video) . ' that Tabularr keeps in the trash',
+            match ($kind) {
+                'subtitle' => OutputKind::Small,
+                'audio'    => OutputKind::Media,
+                default    => OutputKind::Unknown,
+            },
+        );
+    }
+
+    /** The copy of a video's picture subtitle tracks that a task reads, which are subtitles. */
+    public static function pictureSubtitlesOf(string $video): WrittenFile
+    {
+        return new WrittenFile('the copy of the picture subtitles of ' . LogText::path($video), OutputKind::Small);
+    }
+
+    /** The folder of the cue pictures Tesseract reads for a video's subtitles, which are pictures. */
+    public static function picturesTesseractReadsFor(string $source): WrittenFile
+    {
+        return new WrittenFile('the folder of pictures that Tesseract reads for ' . LogText::path($source), OutputKind::Small);
     }
 
     /**
-     * The sentence that refuses `$needed` bytes on a disk with `$free` free, or null when they fit.
-     * A file under a hundredth of the margin needs its own size, and any other the margin besides.
+     * The sentence that refuses `$needed` bytes on a disk with `$free` free, or null when they fit,
+     * with the margin the kind of `$file` keeps beside it.
      */
-    public static function refusal(float $free, int $needed, string $folder, string $what): ?string
+    public static function refusal(float $free, int $needed, string $folder, WrittenFile $file): ?string
     {
-        $margin = $needed * 100 < SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES ? 0 : SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES;
+        $what = $file->what;
+        $margin = $file->kind->margin($needed);
         if ($free >= (float) $needed + (float) $margin) {
             return null;
         }

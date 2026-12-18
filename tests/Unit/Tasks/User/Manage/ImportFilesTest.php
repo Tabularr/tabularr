@@ -154,6 +154,48 @@ final class ImportFilesTest extends TestCase
     }
 
     /**
+     * A script that imports a new series through the API names its folder before the folder is
+     * made, which failed "Destination is not inside a library path", so a destination inside a
+     * library is taken whether or not it exists yet, and the import makes it.
+     */
+    public function testADestinationFolderInsideALibraryThatIsNotMadeYetIsMade(): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $declared = $this->libRoot . DIRECTORY_SEPARATOR . 'New Show (2026)' . DIRECTORY_SEPARATOR . 'Season 01';
+        $newPath = $declared . DIRECTORY_SEPARATOR . 'a.mkv';
+        $this->seed(ImportPlan::MODE_COPY, $src, $newPath, $declared);
+
+        $outcome = $this->runImport($src);
+
+        self::assertTrue($outcome->changed);
+        self::assertFileExists($newPath);
+    }
+
+    /**
+     * A folder not made yet is inside a library only when the nearest folder above it that exists
+     * is, so a folder outside every library, or one that walks out of a library through `..`, is
+     * still refused and nothing is made.
+     */
+    public function testADestinationNotMadeYetOutsideEveryLibraryIsRefused(): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        foreach ([
+            $this->tmp . DIRECTORY_SEPARATOR . 'outside' . DIRECTORY_SEPARATOR . 'New Show',
+            $this->libRoot . DIRECTORY_SEPARATOR . 'New Show' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'escaped',
+        ] as $declared) {
+            $newPath = $declared . DIRECTORY_SEPARATOR . 'a.mkv';
+            $this->seed(ImportPlan::MODE_COPY, $src, $newPath, $declared);
+
+            $result = $this->task()->processItem($this->taskRunFile($src));
+
+            self::assertTrue($result->isFailure());
+            self::assertStringStartsWith('The destination folder is outside every library', $result->getMessage());
+            self::assertDirectoryDoesNotExist($declared);
+        }
+        self::assertDirectoryDoesNotExist($this->tmp . DIRECTORY_SEPARATOR . 'escaped');
+    }
+
+    /**
  * A destination outside every library is a FAILURE, not a skip. Reported as a skip,
  * a whole import of files nobody can find would finish green.
  */
@@ -168,7 +210,7 @@ final class ImportFilesTest extends TestCase
         $result = $this->task()->processItem($this->taskRunFile($src));
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('not inside a library path', $result->getMessage());
+        self::assertStringStartsWith('The destination folder is outside every library', $result->getMessage());
         self::assertFileDoesNotExist($newPath);
     }
 
@@ -377,7 +419,8 @@ final class ImportFilesTest extends TestCase
 
     /**
      * A copy import asks the library's disk for the room of its copy first, as every output asks,
-     * so a disk one byte short is refused with the sentence that names its folder.
+     * so a video keeps the margin free beside it and a disk without it is refused with the sentence
+     * that names its folder.
      */
     public function testACopyImportToADiskWithoutRoomIsRefused(): void
     {
@@ -385,10 +428,10 @@ final class ImportFilesTest extends TestCase
         $newPath = $this->libRoot . DIRECTORY_SEPARATOR . 'a.mkv';
         $this->seed(ImportPlan::MODE_COPY, $src, $newPath);
 
-        $result = $this->task(engine: FileTransferFactory::sameDeviceWithFreeSpace((float) (filesize($src) - 1)))->processItem($this->taskRunFile($src));
+        $result = $this->task(engine: FileTransferFactory::sameDeviceWithFreeSpace((float) (filesize($src) + 1024 * 1024)))->processItem($this->taskRunFile($src));
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('a.mkv needs, so it was not written.', (string) $result->getCause()?->getMessage());
+        self::assertStringContainsString('and Tabularr keeps 256 MB free beside each output it writes, so the copy of', (string) $result->getCause()?->getMessage());
         self::assertFileDoesNotExist($newPath);
         self::assertFileExists($src);
     }
@@ -400,10 +443,10 @@ final class ImportFilesTest extends TestCase
         $newPath = $this->libRoot . DIRECTORY_SEPARATOR . 'a.mkv';
         $this->seed(ImportPlan::MODE_MOVE, $src, $newPath);
 
-        $result = $this->refusingToRename(free: (float) (filesize($src) - 1))->processItem($this->taskRunFile($src));
+        $result = $this->refusingToRename(free: (float) (filesize($src) + 1024 * 1024))->processItem($this->taskRunFile($src));
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('a.mkv needs, so it was not written.', (string) $result->getCause()?->getMessage());
+        self::assertStringContainsString('and Tabularr keeps 256 MB free beside each output it writes, so the copy of', (string) $result->getCause()?->getMessage());
         self::assertFileDoesNotExist($newPath);
         self::assertFileExists($src);
     }
@@ -527,7 +570,7 @@ final class ImportFilesTest extends TestCase
         self::assertTrue($result->isFailure());
         $report = \App\Tasks\Batch\Results\FileReport::failure($result);
         self::assertSame(match ($case) {
-            'outside library' => 'Destination is not inside a library path',
+            'outside library' => 'The destination folder is outside every library',
             'outside plan' => "Entry lands outside the plan's destination folder",
             'folder failure' => 'Could not create the destination folder',
             'wrong plan' => 'Plan is missing or of the wrong type',

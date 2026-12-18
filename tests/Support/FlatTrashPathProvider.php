@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Files\WrittenFile;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Library\Cleanup\TrashCopyDestination;
@@ -87,13 +88,13 @@ final class FlatTrashPathProvider extends TrashPathProvider
      * shape here is what lets those assertions document it.
      *
      * The anchor is ignored, because the layout is flat, but it is still declared, so a caller
-     * that forgets to pass one fails here the same way it fails in production. The name comes
-     * from the backed-up path, and a leading temp dot is dropped, both as the real provider
-     * does.
+     * that forgets to pass one fails here the same way it fails in production. The copy is not
+     * asked about room, because no test of this double is about room. The name comes from the
+     * backed-up path, and a leading temp dot is dropped, both as the real provider does.
      *
      * @return Result<string>
      */
-    public function getTrashVariantFile(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null): Result
+    public function getTrashVariantFile(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null, ?WrittenFile $copy = null): Result
     {
         $basename = ltrim(basename($backedUpRealPath), '.');
         $extension = pathinfo($basename, PATHINFO_EXTENSION);
@@ -108,7 +109,7 @@ final class FlatTrashPathProvider extends TrashPathProvider
      *
      * @return Result<TrashCopyDestination>
      */
-    public function getTrashVariantFileReusing(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null): Result
+    public function getTrashVariantFileReusing(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null, ?WrittenFile $copy = null): Result
     {
         $path = $this->getTrashVariantFile($anchorRealPath, $backedUpRealPath, $variant, $folder, $hint);
         if ($path->isFailure()) {
