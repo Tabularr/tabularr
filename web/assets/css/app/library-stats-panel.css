@@ -346,9 +346,12 @@
     padding: 0 var(--space-6) 0 var(--space-8);
 }
 
+/* One row of the name, the figures, and the badge, so it takes none of the 270px cap the full
+   band's name column has below the Narrow breakpoint. */
 .media-panel-shell[data-band="slim"] .library-stats-head {
     flex: 0 1 auto;
     flex-direction: row;
+    max-width: none;
     align-items: center;
     gap: var(--space-8);
 }

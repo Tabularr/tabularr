@@ -9,7 +9,8 @@ import {describe, expect, it} from "vitest";
  * At the narrowest supported window, 720px, those need about 255px more than the line has, so
  * below the Narrow breakpoint, 960px, the line leaves out the recent part, which the full band
  * and the drawer still show, and the name keeps its first letters before its ellipsis, so neither
- * it nor anything else is pushed out of the line.
+ * it nor anything else is pushed out of the line. The line's head holds the name, the figures, and
+ * the badge in one row, so it takes none of the 270px cap the full band's name column has there.
  *
  * jsdom draws no layout, so the test reads the rules from the stylesheet, and the widths the
  * figures above come from were measured in the browser at 720px.
@@ -41,6 +42,10 @@ describe("the library band's slim line", () => {
     it("keeps the recent part at a wider window", () => {
         expect(declarationsFor(".library-stats-shelf__eyebrow", "").display).toBeUndefined();
         expect(declarationsFor(".library-stats-shelf__count", "").display).toBeUndefined();
+    });
+
+    it("is not held to the full band's narrow name column, whose 270px cap would squeeze the name to nothing", () => {
+        expect(declarationsFor(".library-stats-head", "")["max-width"]).toBe("none");
     });
 
     it("keeps the first letters of the library's name", () => {
