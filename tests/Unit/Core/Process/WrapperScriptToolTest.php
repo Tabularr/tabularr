@@ -113,6 +113,8 @@ final class WrapperScriptToolTest extends TestCase
         yield 'a version' => ['/usr/bin/ffmpeg-7.1', ExternalTool::Ffmpeg];
         yield 'a version and an extension' => ['D:\\ffprobe-n7.1.5.exe', ExternalTool::Ffprobe];
         yield 'a version with no separator' => ['/usr/bin/ffmpeg7', ExternalTool::Ffmpeg];
+        yield 'a name of hyphenated words' => ['/data/tools/speech_language_model/bin/sherpa-onnx-vad', ExternalTool::SherpaVad];
+        yield 'a name of hyphenated words with an extension' => ['C:\\tools\\sherpa-onnx-offline-language-identification.exe', ExternalTool::SherpaLanguageId];
         yield 'a snap' => ['/snap/bin/ffmpeg', ExternalTool::Ffmpeg];
         yield 'a folder with a space' => ['C:\\Program Files\\MediaInfo\\MediaInfo.exe', ExternalTool::MediaInfo];
         yield 'a line break in the folder' => ["/opt/a\nb/ffmpeg", ExternalTool::Ffmpeg];

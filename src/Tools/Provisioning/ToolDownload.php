@@ -42,6 +42,14 @@ final readonly class ToolDownload
      *                          must appear, which
      *                          {@see \Tests\Unit\Tools\Provisioning\ToolCatalogIntegrityTest}
      *                          enforces.
+     * @param list<string> $keep
+     *                          The paths inside the package folder an install keeps, each a
+     *                          file or a folder with everything in it, with `/` between
+     *                          folders, so an archive that holds many programs installs the
+     *                          few the package runs. Empty keeps everything.
+     * @param list<ToolDownloadFile> $files
+     *                          The files the package needs beside the archive, such as the
+     *                          models its programs read.
      */
     public function __construct(
         public ToolPackage $package,
@@ -51,7 +59,21 @@ final readonly class ToolDownload
         public int $bytes,
         public string $stripPrefix,
         public array $executables,
+        public array $keep = [],
+        public array $files = [],
     ) {}
+
+    /** The bytes an install downloads: the archive's and every file's beside it. */
+    public function totalBytes(): int
+    {
+        return $this->bytes + array_sum(array_map(static fn(ToolDownloadFile $file): int => $file->bytes, $this->files));
+    }
+
+    /** This package's download of one of its files, which the downloader fetches and the installer verifies as it does an archive. */
+    public function forFile(ToolDownloadFile $file): self
+    {
+        return new self($this->package, $this->version, $file->url, $file->sha256, $file->bytes, '', []);
+    }
 
     /**
      * Where this package's copy of a tool lands, relative to the package directory.
@@ -65,15 +87,21 @@ final readonly class ToolDownload
     }
 
     /**
-     * The archive's own extension (`7z`, `zip`), lower-case.
+     * The archive's own extension (`7z`, `zip`, `tar.bz2`), lower-case.
      *
      * Taken from the URL rather than stored separately, because two fields that must agree
-     * can disagree. Query strings are not expected on these hosts but are stripped anyway.
+     * can disagree. Query strings are not expected on these hosts but are stripped anyway. A
+     * compressed tar keeps both parts, so an extractor can tell it from a lone compressed file.
      */
     public function archiveExtension(): string
     {
-        $path = (string) (parse_url($this->url, PHP_URL_PATH) ?? '');
+        $path = strtolower((string) (parse_url($this->url, PHP_URL_PATH) ?? ''));
+        foreach (['tar.gz', 'tar.bz2', 'tar.xz'] as $compressedTar) {
+            if (str_ends_with($path, '.' . $compressedTar)) {
+                return $compressedTar;
+            }
+        }
 
-        return strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        return pathinfo($path, PATHINFO_EXTENSION);
     }
 }

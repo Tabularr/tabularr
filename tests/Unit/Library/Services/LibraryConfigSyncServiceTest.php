@@ -105,6 +105,8 @@ final class LibraryConfigSyncServiceTest extends TestCase
     private BulkDeletionGuard $bulkDeletionGuard; // final. Built real over a Config stub
     private ?\App\Core\Events\EventRecorder $eventRecorder = null;
     private ?\Tests\Support\Realtime\RecordingMercurePublisher $publisher = null;
+    /** The hold a test sets on the shared database copy, or null for folders with no marker. */
+    private ?\App\Core\Database\Migration\SharedCopyHold $sharedCopyHold = null;
 
     /** What the guard's pre-flight reports going away; empty is the steady state. */
     /** @var list<string> */
@@ -1118,6 +1120,73 @@ final class LibraryConfigSyncServiceTest extends TestCase
         $this->connectionRepositoryDb->exec('DROP TABLE connections');
         self::assertTrue($this->service()->saveConnections([])->isFailure());
         self::assertSame([], $this->publisher->events);
+    }
+
+    /**
+     * A data root with no marker of its own whose database is the shared copy, in a folder whose
+     * marker names another checkout, saves no connection and no library, because the save would
+     * write this root's connections and libraries into the copy the main checkout's data root
+     * owns. Neither the tables nor config.json change.
+     */
+    public function testASaveOnARootThatNamesAnotherRootsCopyIsRefused(): void
+    {
+        $this->sharedCopyHold = $this->holdOnTheCopy(rootMarked: false);
+        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
+        $before = (string) file_get_contents($this->configPath);
+
+        $connections = $this->service()->saveConnections([
+            'radarr-1' => ['type' => 'radarr', 'name' => 'Radarr', 'address' => 'radarr.test', 'port' => 7878],
+        ]);
+        $libraries = $this->service()->saveLibraries(['films' => ['name' => 'Films', 'paths' => []]], requirePathsExist: false);
+        $added = $this->service()->addWorkFolders([]);
+
+        self::assertTrue($connections->isFailure());
+        self::assertSame(LibraryConfigSyncService::SHARED_COPY_SAVE_REFUSAL, $connections->getMessage());
+        self::assertTrue($libraries->isFailure());
+        self::assertSame(LibraryConfigSyncService::SHARED_COPY_SAVE_REFUSAL, $libraries->getMessage());
+        self::assertTrue($added->isFailure());
+        self::assertSame(LibraryConfigSyncService::SHARED_COPY_SAVE_REFUSAL, $added->getMessage());
+        self::assertSame(0, $this->connectionRepositoryDb->querySingle('SELECT COUNT(*) FROM connections'));
+        self::assertSame($before, file_get_contents($this->configPath));
+    }
+
+    /**
+     * A worktree's preview on the main checkout's own data root, which holds the marker as the
+     * copy's folder does, saves as before, because that root's config.json and the copy belong
+     * together.
+     */
+    public function testASaveOnTheMainRootFromAWorktreeGoesOn(): void
+    {
+        $this->sharedCopyHold = $this->holdOnTheCopy(rootMarked: true);
+        self::assertTrue($this->sharedCopyHold->holdsThisCode());
+        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+
+        $connections = $this->service()->saveConnections([
+            'radarr-1' => ['type' => 'radarr', 'name' => 'Radarr', 'address' => 'radarr.test', 'port' => 7878],
+        ]);
+        $libraries = $this->service()->saveLibraries(['films' => ['name' => 'Films', 'paths' => []]], requirePathsExist: false);
+
+        self::assertTrue($connections->isSuccess(), $connections->getMessage());
+        self::assertTrue($libraries->isSuccess(), $libraries->getMessage());
+        self::assertSame(1, $this->connectionRepositoryDb->querySingle('SELECT COUNT(*) FROM connections'));
+    }
+
+    /**
+     * A hold of this test's checkout on a copy in a temp folder whose marker names another
+     * checkout, on the test's data root, which holds the same marker when `$rootMarked`.
+     */
+    private function holdOnTheCopy(bool $rootMarked): \App\Core\Database\Migration\SharedCopyHold
+    {
+        $copies = $this->createTemporaryDirectory('libconfsync-shared-databases');
+        $main = $this->createTemporaryDirectory('libconfsync-main');
+        self::assertTrue(\App\Core\Database\Migration\SharedCopyGuard::writeMarker($copies, $main));
+        if ($rootMarked) {
+            self::assertTrue(\App\Core\Database\Migration\SharedCopyGuard::writeMarker($this->tempDir, $main));
+        }
+        $checkout = dirname(__DIR__, 4);
+        self::assertFileExists($checkout . '/.git', 'The suite runs from a git checkout.');
+
+        return new \App\Core\Database\Migration\SharedCopyHold($this->tempDir, $checkout, $copies . '/tabularr.db');
     }
 
     public function testAFailedConnectionSyncLeavesConfigJsonUntouched(): void
@@ -2148,8 +2217,8 @@ final class LibraryConfigSyncServiceTest extends TestCase
             $this->owedScanMerges ?? self::createStub(ScanOwedMergeRepository::class),
             $this->appFolderPlaces ?? self::createStub(AppFolderPlaces::class),
             $this->publisher ?? new \Tests\Support\Realtime\RecordingMercurePublisher(),
-            // No marker in the test's folders, so the hold never applies.
-            new \App\Core\Database\Migration\SharedCopyHold($this->tempDir, $this->tempDir, $this->tempDir . '/tabularr.db'),
+            // No marker in the test's folders unless a test sets a hold, so the hold never applies.
+            $this->sharedCopyHold ?? new \App\Core\Database\Migration\SharedCopyHold($this->tempDir, $this->tempDir, $this->tempDir . '/tabularr.db'),
         );
     }
 

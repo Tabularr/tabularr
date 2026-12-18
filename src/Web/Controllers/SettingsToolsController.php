@@ -314,8 +314,8 @@ final class SettingsToolsController
     {
         $statuses = $this->toolInventory->statuses();
 
-        // The rows are the packages Tabularr installs here, all four on Windows and dovi_tool
-        // alone on Linux and macOS, where the package manager provides the rest.
+        // The rows are the packages Tabularr installs here, every one on Windows, and dovi_tool and
+        // the speech language model on Linux and macOS, where the package manager provides the rest.
         $installed = array_values(array_filter(
             $statuses,
             fn(ToolInstallStatus $status): bool => $this->toolInventory->installsOnThisHost($status->package),
@@ -548,6 +548,7 @@ final class SettingsToolsController
                 'runningVersion'   => $status->runningVersion(),
                 'homepageUrl'      => $status->package->homepageUrl(),
                 'optional'         => !$status->package->isMediaTool(),
+                'optionalPurpose'  => $status->package->optionalPurpose(),
             ];
         }
 

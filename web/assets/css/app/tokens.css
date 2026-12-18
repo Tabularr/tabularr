@@ -275,6 +275,11 @@
     --accent-highlight-bg: color-mix(in oklab, var(--accent-highlight) 10%, transparent);
     --accent-highlight-bg-emphasis: color-mix(in oklab, var(--accent-highlight) 25%, transparent);
     --accent-highlight-border: color-mix(in oklab, var(--accent-highlight) 40%, transparent);
+    /* How much of the highlight neon a control that is on mixes into its own fill: the current
+       page's button on the top bar, and the Filters and Libraries boxes of the media table's
+       toolbar while they narrow the table. Both read this one amount, so the two washes stay
+       alike. */
+    --accent-highlight-wash: 13%;
     /* The neutral tone behind a token, a track or a toggle that is on, and its icon, such as a
        state dot for something inactive. */
     --neutral-bg-muted: color-mix(in oklab, var(--neutral) 5%, transparent);
@@ -648,7 +653,7 @@
     --topbar-btn-border: transparent;
     --topbar-btn-border-hover: transparent;
     --topbar-btn-bg-hover: color-mix(in oklch, var(--topbar-text) 13%, var(--topbar-bg));
-    --topbar-btn-bg-active: color-mix(in oklch, var(--accent-highlight) 13%, var(--topbar-bg));
+    --topbar-btn-bg-active: color-mix(in oklch, var(--accent-highlight) var(--accent-highlight-wash), var(--topbar-bg));
     --topbar-btn-text-hover: var(--topbar-text);
     --topbar-btn-text-active: var(--accent-highlight);
     --topbar-btn-focus-ring: var(--accent);
@@ -680,6 +685,12 @@
      * button, sets its own. */
     --ctl-faded-text: var(--text-muted);
     --ctl-faded-border: var(--border-muted);
+    /* The fill of a control that narrows a list while it does, such as the media toolbar's
+       Filters and Libraries boxes: --accent-highlight-wash of the highlight over the control's
+       own fill, by its -mix token, whose hue is a number, and over its hover fill on hover. It mixes in oklab, because the dark fill
+       carries a blue hue that an oklch mix keeps, which turned the wash blue rather than mint. */
+    --ctl-narrowing-bg: color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--elevated-bg-mix));
+    --ctl-narrowing-bg-hover: color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg-hover));
 
     /* Primary (filled accent) */
     --ctl-primary-bg: var(--accent);

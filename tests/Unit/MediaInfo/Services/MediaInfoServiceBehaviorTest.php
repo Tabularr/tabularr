@@ -1591,6 +1591,7 @@ final class MediaInfoServiceBehaviorTest extends TestCase
             new PathAnswerWait($this->probe, $logger),
             $this->heldFiles,
             new \Tests\Support\Realtime\RecordingMercurePublisher(),
+            \Tests\Support\MediaInfo\StatisticsWriterReaders::off(self::createStub(\App\Core\Process\CommandRunner::class)),
         );
     }
 

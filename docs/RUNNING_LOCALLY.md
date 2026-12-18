@@ -196,7 +196,10 @@ echo '{"reference_checkout": "<main>"}' > "<db dir>/shared-copy.json"
 A held start that may open the copy, because the copy is at its schema or every step is
 develop's, never syncs its own data root's `config.json` into the copy, so the copy's libraries
 and connections come from the main checkout's data root alone. Libraries and connections a person
-saves on a held preview's settings pages are written as on any root.
+saves on a held preview's settings pages are written as on any root when the preview's data root is
+the main checkout's, which holds `shared-copy.json` too, because that root's `config.json` and the
+copy belong together. On another data root that names the copy, which holds no `shared-copy.json`
+of its own, such a save is refused and nothing is written.
 
 | A worktree's code on the shared root | What happens |
 |---|---|
@@ -205,7 +208,7 @@ saves on a held preview's settings pages are written as on any root.
 | A step develop does not have, or has in another form | It does not start, and it names each such step and both schemas. |
 | A copy newer than the worktree's code | It does not start, and it names both schemas. Merging develop is the fix. |
 | `TABULARR_DB_PATH` names another database at another schema | It does not start, because updating that database would write its backup into the shared root and remove backups there by the rows it holds. |
-| Another data root's `config.json` names the copy's folder in `db_dir`, or its `TABULARR_DB_PATH` names the copy | It is held as on the shared root, by the file in the copy's folder, and it never syncs that root's `config.json` into the copy. |
+| Another data root's `config.json` names the copy's folder in `db_dir`, or its `TABULARR_DB_PATH` names the copy | It is held as on the shared root, by the file in the copy's folder, it never syncs that root's `config.json` into the copy, and a save on its Connections or Libraries page is refused. |
 | The main checkout brings the copy past the code of a preview that is running | The next request answers 503 with the page that says why. |
 | An older copy is swapped in while a worker preview runs | The next request starts the worker again, which brings the copy up as its own start would, when every step is develop's. |
 | A merge changes the worktree's steps while its preview runs | The next start compares them again. A `php -S` preview starts again at every request, and a worker preview restarts when a file changes. |

@@ -1530,7 +1530,8 @@ A `neutralValue` option names the value that leaves a list whole, and any other 
 `is-active` on the wrapper and `data-combo-narrowing` on the host element, so the host's
 siblings can follow it. `combobox--flat` draws `is-active` with a highlight edge, icon, and
 chevron, as the media toolbar's Filters and Libraries and the task dashboard's history filter
-do. `setMark()` draws the same with a badge after the value, for a state no option names, as
+do, and on the media toolbar the box's fill takes `--accent-highlight-wash` of the highlight
+as well, the amount the top bar's current page takes. `setMark()` draws the same with a badge after the value, for a state no option names, as
 the toolbar's Columns does while the preset has unsaved changes. An option's `badge` says what it is,
 as Removes Tracks on a track preset, and its `mark` draws a state of the moment before it, as Modified
 in Edit Tracks. `searchable` gives the list a
@@ -4753,7 +4754,9 @@ The highlights and gold follow the second-accent rules in every placement:
 - They are never a button's fill and never a large fill. A filled chip in one holds only a
   count in a topbar link, such as the mint count of an alert like Staged Files, the More
   Pages button's sum and the counts in its menu, and the neon count of Health.
-  The top bar's current page draws the mint at 13% behind its mint label.
+  The top bar's current page draws the mint at 13% behind its mint label, and a narrowing
+  Filters or Libraries box on the media toolbar mixes the same `--accent-highlight-wash` into
+  its fill inside its highlight edge.
 - The mint and gold never mark a status. The status colors own that, and the warning and
   danger highlights are the neon of two of them.
 - A neon is too bright to be text on a light page, so words beside it take the tone's own

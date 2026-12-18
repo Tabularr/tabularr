@@ -88,6 +88,26 @@ final class TaskResultRepositoryTest extends TestCase
         // it should update
     }
 
+    public function testAUnitRowKeepsItsLabelWhenTheTaskRecordsTheUnitsResult(): void
+    {
+        $repo = $this->createRepo();
+        $key = '/lib/Anime Dual/Long Title (2018)|Season 01';
+        $statement = $this->db->prepare(
+            'INSERT INTO "runtime"."job_data_groups" (job_id, group_key, group_label, data_json, created_at, seq, state)
+             VALUES (7, :key, :label, \'{}\', CURRENT_TIMESTAMP, 1, 0)',
+        );
+        self::assertNotFalse($statement);
+        $statement->bindValue(':key', $key);
+        $statement->bindValue(':label', 'Long Title (2018) in Anime Shows Dual: Season 01');
+        self::assertNotFalse($statement->execute());
+
+        self::assertSucceeded($repo->upsertGroup(7, $key, 'Long Title (2018): Season 01', ['release_groups' => 2]));
+
+        $data = $this->fetchGroupData(7, $key);
+        self::assertNotNull($data);
+        self::assertSame('Long Title (2018) in Anime Shows Dual: Season 01', $data['group_label'], 'the run named the unit for the whole run, so a task\'s own label for it does not replace that name');
+    }
+
     public function testUpsertGroupWithNullLabel(): void
     {
         $repo = $this->createRepo();

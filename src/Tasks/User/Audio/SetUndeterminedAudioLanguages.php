@@ -20,6 +20,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -27,6 +28,8 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\SpokenLanguage\SpokenLanguageListener;
+use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -43,25 +46,34 @@ use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
 use App\Tasks\TrackEdit\TrackEditDisposition;
 use App\Tasks\TrackEdit\TrackFileSnapshot;
 use App\Tasks\TrackEdit\TrackLabel;
 use App\Tasks\TrackEdit\TrackPropertyEdit;
+use App\Tasks\TrackEdit\TrackSnapshot;
 use App\Tasks\TrackEdit\TrackSnapshotService;
 use App\Tasks\TrackEdit\UndeterminedLanguage;
 use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
 
 /**
- * Gives an audio track tagged undetermined, or tagged with no language, the title's original
- * language, where {@see UndeterminedLanguageFinder} finds it and a media manager confirms it.
+ * Gives an audio track tagged undetermined, or tagged with no language, a language that something
+ * confirms: the title's original language, where {@see UndeterminedLanguageFinder} finds it and a
+ * media manager confirms it, or the language the speech language model hears in the track.
  *
- * Tabularr hears no speech, so a track's language comes from what the library knows of its title
- * alone, and a dub in another language looks the same. A run therefore sets only a language a
- * media manager confirms, and lists every other undetermined track with the language it found, if
- * any, and why it left the track. With Allow Unconfirmed Languages on, it also sets a language
- * nothing confirms but nothing names another for, which a person turns on after reading what a
- * dry run lists, and the dry run's check boxes leave out a file whose track is a dub.
+ * Without the model, a track's language comes from what the library knows of its title alone, and
+ * a dub in another language looks the same. A run therefore sets only a language a media manager
+ * confirms, and lists every other undetermined track with the language it found, if any, and why
+ * it left the track. With Allow Unconfirmed Languages on, it also sets a language nothing confirms
+ * but nothing names another for, which a person turns on after reading what a dry run lists, and
+ * the dry run's check boxes leave out a file whose track is a dub.
+ *
+ * With the model installed on Settings, Media Tools, which only a person does, every run listens to
+ * each undetermined track through {@see SpokenLanguageListener}, because hearing the speech is how
+ * the task tells a track's language best, and the install is the person's choice to have it. A
+ * language the model hears confirms the track, the original language or another, and a track where
+ * the model and a source name different languages is left and listed with both.
  *
  * The edit goes through {@see TrackEditApplier}, as an Edit Tracks edit of the language alone
  * does: in place with mkvpropedit for an MKV, which File History puts back, and as a new version
@@ -75,7 +87,7 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
     triggerable  : Triggerable::Yes,
     keepsNoCopy  : true,
     fileHistoryRestores: true,
-    description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.',
+    description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, or the language it speaks when the speech language model from ' . SettingsPath::Tools->value . ' hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.',
     icon         : 'fa-earth-europe',
     category     : 'audio',
     changeVerb   : 'tagged',
@@ -129,9 +141,32 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
         private readonly LanguageUtils $languageUtils,
         private readonly TaskRunOptions $taskRunOptions,
         private readonly LiveFileQuery $liveFileQuery,
+        private readonly SpokenLanguageListener $listener,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
+
+    /** Whether the speech language model is installed, read once per run, or null before the first file. */
+    private ?bool $modelInstalled = null;
+
+    /**
+     * Says once, before the first file, that installing the speech language model would let the
+     * run confirm more tracks, when it is not installed.
+     */
+    #[\Override]
+    protected function beforeBatch(BatchContext $batch): void
+    {
+        if ($this->modelInstalled !== null) {
+            return;
+        }
+        $this->modelInstalled = $this->listener->isInstalled();
+        if (!$this->modelInstalled) {
+            $this->logger->info(self::NO_MODEL_NOTE, LogCategory::forClass(self::class));
+        }
+    }
+
+    /** What a run without the speech language model says once. */
+    public const string NO_MODEL_NOTE = 'The speech language model is not installed. Installing it on ' . SettingsPath::Tools->value . ' lets this task hear which language a track speaks, so it can confirm more tracks.';
 
     #[\Override]
     public function getDefaultSearchMode(): string
@@ -171,6 +206,13 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
         $answers = $this->finder->find($file, array_values(array_map(Cast::toString(...), $managerLanguages)), PathNormalizer::baseName($taskRunFile->getRealPath()));
         if ($answers === []) {
             return ItemResult::unchanged(TaskSkip::of(self::NONE_UNDETERMINED));
+        }
+        if ($this->modelInstalled ??= $this->listener->isInstalled()) {
+            $listened = $this->listenedTo($answers, $file, $taskRunFile->getRealPath(), $record->general->duration ?? 0.0);
+            if ($listened->isFailure()) {
+                return Result::commandFailure('Could not hear the language of the audio tracks')->withCause($listened);
+            }
+            $answers = $listened->getValue();
         }
         $setUnconfirmed = $this->setsUnconfirmed();
         $set = array_values(array_filter($answers, static fn(UndeterminedLanguage $answer): bool => $answer->isSet($setUnconfirmed)));
@@ -219,6 +261,34 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
         };
     }
 
+    /**
+     * Each answer after the speech language model listened to its track.
+     *
+     * @param list<UndeterminedLanguage> $answers
+     * @return Result<list<UndeterminedLanguage>>
+     */
+    private function listenedTo(array $answers, TrackFileSnapshot $file, string $path, float $seconds): Result
+    {
+        // FFmpeg names an audio track by its place among the file's audio tracks.
+        $audio = array_values(array_filter($file->tracks, static fn(TrackSnapshot $track): bool => $track->streamKind === StreamKind::Audio));
+        usort($audio, static fn(TrackSnapshot $a, TrackSnapshot $b): int => $a->streamOrder <=> $b->streamOrder);
+        $listened = [];
+        foreach ($answers as $answer) {
+            $index = array_search($answer->track, $audio, true);
+            if ($index === false) {
+                $listened[] = $answer;
+                continue;
+            }
+            $heard = $this->listener->listen($path, $index, $seconds)->log($this->resultHandler, __METHOD__);
+            if ($heard->isFailure()) {
+                return Result::commandFailure('Could not hear the language of an audio track')->withCause($heard);
+            }
+            $listened[] = $this->finder->withHeard($answer, $heard->getValue());
+        }
+
+        return Result::successWithArray($listened, '');
+    }
+
     #[\Override]
     public function processItemCleanup(TaskRunFile $taskRunFile): void
     {
@@ -260,7 +330,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
             implode(' and ', $languages),
         ))->withDetail(FileReportDetail::tags($verb, array_map(fn(UndeterminedLanguage $answer): array => [
             'text' => TrackLabel::language($this->languageUtils, (string) $answer->language),
-            'title' => TrackLabel::place($answer->track) . ($answer->confirmed ? '. The media manager lists the file in this language' : '. Nothing confirms this language'),
+            'title' => TrackLabel::place($answer->track) . '. ' . self::confirmation($answer),
         ], $set), FileReportTagTone::Changed));
         foreach ($set as $answer) {
             if (!$answer->confirmed) {
@@ -278,6 +348,17 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
         return $report;
     }
 
+    /** What confirms the language a track takes, as the tag's tooltip says it. */
+    private static function confirmation(UndeterminedLanguage $answer): string
+    {
+        return match (true) {
+            $answer->heard !== null && $answer->managerConfirmed => 'The media manager lists the file in this language, and Tabularr heard it in the track',
+            $answer->heard !== null => 'Tabularr heard this language in the track',
+            $answer->confirmed => 'The media manager lists the file in this language',
+            default => 'Nothing confirms this language',
+        };
+    }
+
     /**
      * A line for each track the run left, which says why and names the language Tabularr found
      * for it, if any.
@@ -291,6 +372,8 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
         foreach ($left as $answer) {
             $track = TrackLabel::place($answer->track);
             $line = match (true) {
+                $answer->disagrees() => 'Left ' . $track . ' undetermined. Tabularr heard ' . TrackLabel::language($this->languageUtils, (string) $answer->heard)
+                    . ' in it, but ' . $answer->why . '.',
                 $answer->language === null => 'Left ' . $track . ' undetermined, because ' . $answer->why . '.',
                 $answer->contradicted => 'Left ' . $track . ' undetermined. The title\'s original language is '
                     . TrackLabel::language($this->languageUtils, $answer->language) . ', but ' . $answer->why . '.',
@@ -298,6 +381,9 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
                     . ', the title\'s original language, but ' . $answer->why . '.'
                     . ($setUnconfirmed ? '' : ' Allow Unconfirmed Languages sets it.'),
             };
+            if ($answer->listened && $answer->heard === null) {
+                $line .= ' Tabularr could not hear its language, because ' . $answer->heardWhy . '.';
+            }
             $lines[] = FileReportDetail::text($line);
         }
 
