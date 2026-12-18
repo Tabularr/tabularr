@@ -243,9 +243,12 @@ class EpisodeMapRepository
         $placement = $sonarr->getValue();
 
         // Where an item holds several files, its file is the one Sonarr has on one of the item's
-        // episodes, else one Sonarr keeps a record of, else its first.
+        // episodes, else one Sonarr keeps a record of, else its first, so the files of the lines of
+        // one episode set go in the order of their rows.
         $main = [];
         foreach ($videos as $itemId => $itemFiles) {
+            ksort($itemFiles);
+            $videos[$itemId] = $itemFiles;
             foreach ($itemFiles as $file) {
                 if (!isset($main[$itemId]) || self::rank($file, $itemEntries[$itemId] ?? [], $placement) > self::rank($main[$itemId], $itemEntries[$itemId] ?? [], $placement)) {
                     $main[$itemId] = $file;

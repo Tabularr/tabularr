@@ -793,12 +793,12 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     /**
      * Each copy of an episode has a line of versions of its own, an item linked to the same episodes,
      * and the map reads the lines of one episode set as it read their one item: the episode's file is
-     * the one Sonarr lists, a copy named for another episode is a doubt, and a copy of a file of two
-     * episodes is no copy.
+     * the one Sonarr lists, else the first in the database, a copy named for another episode is a
+     * doubt, and a copy of a file of two episodes is no copy.
      */
     public function testACopyOnALineOfItsOwnReadsAsACopyOnTheEpisodesItem(): void
     {
-        $this->listInSonarr([101, 102, 103, 201, 202, 203]);
+        $this->listInSonarr([101, 102, 201, 202, 203]);
         $this->exec('UPDATE metadataprovider_titles SET tvdb_id = 10');
         $this->copy(99, 103, 'Some Show - S01E03 - Paper Lanterns.mkv');
         $this->copy(1101, 101, 'Some Show - S01E01 - The Amber Gate.mp4', 'mp4');
