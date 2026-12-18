@@ -592,7 +592,7 @@ final class DeleteTitleTest extends TestCase
 
         self::assertFileExists($nfo->getRealPath());
         self::assertTrue($batch->getOutcome($nfo)?->wouldChange);
-        self::assertSame('Would move to the trash with Show (2020) - S01E01.mkv', $batch->getOutcome($nfo)?->report?->summary);
+        self::assertSame('Would move to the trash with Show (2020) - S01E01.mkv', $batch->getOutcome($nfo)->report?->summary);
     }
 
     /** A deleted film takes its movie.nfo and the NFO named for its video. */

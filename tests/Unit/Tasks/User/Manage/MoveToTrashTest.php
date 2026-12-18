@@ -358,7 +358,9 @@ final class MoveToTrashTest extends TestCase
         $this->nfoProcessor($moves)->processBatch(new BatchContext([new TaskRunFile($folder . '/ZODIAC ALONE (2007).MKV')]));
 
         self::assertFileDoesNotExist($folder . '/zodiac alone (2007).nfo');
-        self::assertSame(TrashCopyRole::TRASHED_WITH, $moves->owed[$trash . 'zodiac alone (2007).nfo.trashed']['hint']?->role ?? null);
+        $hint = $moves->owed[$trash . 'zodiac alone (2007).nfo.trashed']['hint'];
+        self::assertNotNull($hint);
+        self::assertSame(TrashCopyRole::TRASHED_WITH, $hint->role);
 
         foreach (['ZODIAC ALONE (2007).MKV', 'zodiac alone (2007).nfo'] as $name) {
             file_put_contents($folder . '/' . $name, $name);
