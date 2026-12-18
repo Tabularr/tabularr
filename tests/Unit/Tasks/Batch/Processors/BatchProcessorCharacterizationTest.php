@@ -194,10 +194,7 @@ final class SpyBatchProgressListener implements BatchProgressListener
 
     public function onListingStarted(): void {}
 
-    public function onFilesListed(array $files): array
-    {
-        return [];
-    }
+    public function onFilesListedInTable(\App\Tasks\Batch\Models\ListedFilesTable $table, int $afterSeq, int $lastSeq): void {}
 
     public function onListComplete(int $total, int $scopeFileCount, int $listed): void {}
 

@@ -258,7 +258,7 @@ final class BatchRunResultsTest extends TestCase
      * and a gone file the task does not know of is listed as not found after it.
      */
     #[DataProvider('relocatedRuns')]
-    public function testATaskThatRelocatesSourcesKeepsItsWholeList(string $mode): void
+    public function testATaskThatRelocatesSourcesGivesTheSameResultsByPage(string $mode): void
     {
         RunResultsRelocatingTask::$movedTo = [$this->shows . '/Gone (2000)/Moved.mkv' => $this->shows . '/Beta (2019)/Season 01/Beta - S01E01.mkv'];
         $options = [
@@ -273,7 +273,7 @@ final class BatchRunResultsTest extends TestCase
         $this->listOpened = 0;
         $byPage = $this->runOnce(RunResultsRelocatingTask::class, SearchMode::FILESYSTEM, $options, true);
 
-        self::assertSame(0, $this->listOpened, 'The run never opened its working table.');
+        self::assertGreaterThan(0, $this->listOpened, 'The run works a page at a time.');
         self::assertSame($whole, $byPage);
         $rows = $byPage['rows'];
         self::assertIsArray($rows);

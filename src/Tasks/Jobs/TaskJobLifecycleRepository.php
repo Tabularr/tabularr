@@ -575,6 +575,17 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     }
 
     /**
+     * Lists the files a run's working table holds after place `$afterSeq` up to place
+     * `$lastSeq`, as {@see JobListedFileRepository::seedFromWorkingTable()} says.
+     *
+     * @return Result<int> How many files were added.
+     */
+    public function seedJobFilesFromWorkingTable(int $jobId, int $afterSeq, int $lastSeq): Result
+    {
+        return $this->jobListedFiles->seedFromWorkingTable($jobId, $afterSeq, $lastSeq);
+    }
+
+    /**
      * Records one file's result in the run's list. `$effect` is what the run accomplished on it
      * and `$reportJson` its FileReport.
      *

@@ -348,7 +348,7 @@ class BatchProcessor
         // second time and save no memory, and it measured slower. A task that relocates sources,
         // as Shorten Long Paths for Windows does, measured slower by pages too, for a third of its
         // memory.
-        if ($processor instanceof RelocatesSourcesInterface || $processor instanceof SettlesLibraryFilesInterface) {
+        if ($processor instanceof SettlesLibraryFilesInterface) {
             return false;
         }
 
@@ -442,7 +442,7 @@ class BatchProcessor
             // lists as given, as a run with the whole list keeps them.
             $provided = null;
             if ($this->processorInterface instanceof ProvidesOwnFilesInterface) {
-                $found = $opened->isFailure() ? $opened : Result::successWithArray([], 'Files provided.', LogLevel::Debug);
+                $found = $opened->isFailure() ? $opened : Result::successWithArray(['relocated' => [], 'missing' => []], 'Files provided.', LogLevel::Debug);
                 $provided = $opened->isFailure() ? [] : array_values(array_map(strval(...), $this->fileDiscoverer->discover(
                     $this->processorInterface,
                     $effectiveSearchMode,
@@ -501,15 +501,20 @@ class BatchProcessor
 
                     return $failure === null;
                 });
+            // The named files the processor says are elsewhere now come after the files the run
+            // found and take the processor's steps with them, as discover() appends them.
+            $relocated = $found->getValue()['relocated'];
             if ($failure === null && $added->isSuccess() && $stepped) {
-                $failure = $this->addListed($list, $titles, $folders, [...$steps->buffer($processor, $buffer), ...$steps->end($processor)]);
+                $failure = $this->addListed($list, $titles, $folders, [...$steps->buffer($processor, [...$buffer, ...$relocated]), ...$steps->end($processor)]);
                 $buffer = [];
+            } elseif ($failure === null && $added->isSuccess() && $relocated !== []) {
+                $failure = $this->addListed($list, $titles, $folders, $relocated);
             }
             if ($failure === null && $added->isSuccess() && $processor instanceof OrdersFoundFilesInterface && !$processor instanceof ProvidesOwnFilesInterface) {
                 $ordered = $list->reorder(static fn(array $paths): array => $processor->orderFoundFiles($paths));
                 $failure = $ordered->isFailure() ? Result::databaseFailure($ordered->getMessage()) : null;
             }
-            foreach ($found->getValue() as $gone) {
+            foreach ($found->getValue()['missing'] as $gone) {
                 if ($failure === null) {
                     $kept = $list->add((string) $gone, $titles->getTitlePath((string) $gone), $folders === null ? '' : BatchFileDiscoverer::folderBatchOf($folders, (string) $gone));
                     $failure = $kept->isFailure() ? $kept : null;
@@ -557,6 +562,9 @@ class BatchProcessor
             }
 
             $groupTracker = $this->groupCompletionTrackerFactory->create();
+            if ($this->processorInterface instanceof RelocatesSourcesInterface) {
+                $groupTracker->followMovedFolders($this->processorInterface->relocatedSource(...));
+            }
             $unitTracker = $unitCount > 0 && $this->reportUnits !== null ? $this->reportUnits->trackerForPages($jobId, $unitCount) : ReportUnitTracker::none();
             $itemProcessor = $this->itemProcessorFactory->create(
                 $this->processorInterface,
@@ -792,46 +800,26 @@ class BatchProcessor
     /**
      * Writes the run's list of files in the order the run sorts them, each with its season or
      * title row, a few thousand at a time, and keeps each file's library ID in the working table.
-     * Answers false when the run ends here, because the list could not be written or Stop was asked.
+     * The list is written in SQL from the working table, whose places run from 1 to the count of
+     * listed files, so no file passes through PHP. Answers false when the run ends here, because
+     * the list could not be written or Stop was asked.
      */
     private function listFiles(RunList $list): bool
     {
-        $after = 0;
-        while (true) {
+        $total = $list->count();
+        for ($after = 0; $after < $total; $after += SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS) {
             if ($this->stoppedWhileListing()) {
                 return false;
             }
-            $read = $list->rowsAfter($after, SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS);
-            if ($read->isFailure()) {
-                $this->listNotWritten(ReaderMessage::of($read));
-
-                return false;
-            }
-            $rows = $read->getValue();
-            if ($rows === []) {
-                return true;
-            }
-            $after = $rows[count($rows) - 1]['seq'];
-            $ids = $this->progressListener->onFilesListed(array_map(
-                static fn(array $row): array => ['path' => $row['path'], 'unitId' => $row['unit_id']],
-                $rows,
-            ));
+            $this->progressListener->onFilesListedInTable($list, $after, min($total, $after + SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS));
             if ($this->progressListener->listNotWritten() !== '') {
                 $this->listNotWritten($this->progressListener->listNotWritten());
 
                 return false;
             }
-            $bySeq = [];
-            foreach ($rows as $row) {
-                $bySeq[$row['seq']] = $ids[$row['path']] ?? 0;
-            }
-            $kept = $list->setIds($bySeq);
-            if ($kept->isFailure()) {
-                $this->listNotWritten(ReaderMessage::of($kept));
-
-                return false;
-            }
         }
+
+        return true;
     }
 
     /**

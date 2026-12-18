@@ -14,6 +14,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 
@@ -146,45 +147,41 @@ class DiscoveredFilesRecorder
     }
 
     /**
-     * Lists the next files of a run that writes its list a few thousand files at a time, in the
-     * order given, each in the season or title row it names, and publishes the discovery
-     * accelerator for each chunk as {@see record()} does. The run's counts are written by
-     * {@see countDiscovered()} once its list is whole.
+     * Lists the files a run's working table holds after place `$afterSeq` up to place `$lastSeq`,
+     * for a run that writes its list a few thousand files at a time, in the run's order, each in
+     * the season or title row the table names, after it found each file's library ID in the
+     * table. The rows are written in SQL from the table, and no file passes through PHP. A reader
+     * is told of the list once it is whole, by {@see announceListed()}.
      *
-     * @param list<array{path: string, unitId: int}> $files
-     * @return Result<array<string, int>> Each file's library ID by its path, 0 for a file listed by
-     *         its path alone, or the failure of a list that could not be written.
+     * @return Result<int> How many files were added, or the failure of a list that could not be written.
      */
-    public function recordListed(int $taskJobId, array $files): Result
+    public function recordFromWorkingTable(int $taskJobId, ListedFilesTable $table, int $afterSeq, int $lastSeq): Result
     {
-        if ($taskJobId < 1 || $files === []) {
-            return Result::successWithArray([], 'No files to list.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        if ($taskJobId < 1 || $lastSeq <= $afterSeq) {
+            return Result::successWithInt(0, 'No files to list.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
-        try {
-            $ids = [];
-            foreach (array_chunk($files, SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS) as $chunk) {
-                $paths = [];
-                $unitIds = [];
-                foreach ($chunk as $file) {
-                    if (PathNormalizer::isBlank($file['path']) || isset($ids[$file['path']])) {
-                        continue;
-                    }
-                    $ids[$file['path']] = 0;
-                    $paths[] = $file['path'];
-                    $unitIds[] = $file['unitId'];
-                }
-                if ($paths === []) {
-                    continue;
-                }
-                $seeded = $this->seedChunk($taskJobId, $paths, $ids, $unitIds);
-                if ($seeded->isFailure()) {
-                    return $seeded;
-                }
-            }
+        $found = $table->resolveIds($afterSeq, $lastSeq);
+        if ($found->isFailure()) {
+            return Result::databaseFailure('Could not list the run\'s files: ' . $found->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
 
-            return Result::successWithArray($ids, 'Files listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-        } catch (\Throwable $e) {
-            return Result::databaseFailure('Could not list the run\'s files: ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
+        return $this->taskJobLifecycleRepository->seedJobFilesFromWorkingTable($taskJobId, $afterSeq, $lastSeq)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Tells an open Task Monitor that a run that wrote its list a few thousand files at a time
+     * has its list whole, with the discovery accelerator of the first files of the list, which
+     * makes the monitor read the list once, now that it shows it.
+     */
+    public function announceListed(int $taskJobId): void
+    {
+        if ($taskJobId < 1) {
+            return;
+        }
+        $ids = $this->taskJobRepository->firstListedFileIds($taskJobId, SettingsRegistry::TASK_LISTED_ANNOUNCE_IDS)->log($this->resultHandler, __METHOD__);
+        if ($ids->isSuccess() && $ids->getValue() !== []) {
+            $this->mercurePublisher->publishFilesDiscovered($taskJobId, $ids->getValue())
+                ->log($this->resultHandler, __METHOD__);
         }
     }
 

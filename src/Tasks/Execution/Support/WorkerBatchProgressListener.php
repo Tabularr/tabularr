@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Support;
 
+use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\CountFormatter;
@@ -113,18 +114,15 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         }
     }
 
-    public function onFilesListed(array $files): array
+    public function onFilesListedInTable(ListedFilesTable $table, int $afterSeq, int $lastSeq): void
     {
         if ($this->jobId < 1 || $this->listNotWritten !== '') {
-            return [];
+            return;
         }
-        $listed = $this->discoveredFilesRecorder->recordListed($this->jobId, $files)->log($this->resultHandler, __METHOD__);
+        $listed = $this->discoveredFilesRecorder->recordFromWorkingTable($this->jobId, $table, $afterSeq, $lastSeq)->log($this->resultHandler, __METHOD__);
         if ($listed->isFailure()) {
             $this->listNotWritten = ReaderMessage::of($listed);
-            return [];
         }
-
-        return $listed->getValue();
     }
 
     public function onListComplete(int $total, int $scopeFileCount, int $listed): void
@@ -138,6 +136,7 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         $this->stages?->discovered();
         $this->reporter->writeStages();
         $this->announce($listed, $eligibleFileCount, $scopeFileCount);
+        $this->discoveredFilesRecorder->announceListed($this->jobId);
     }
 
     public function useListedIds(array $ids): void

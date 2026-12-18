@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Cli;
 
+use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -242,18 +243,15 @@ final class BatchProgressBridge implements BatchProgressListener
         $this->writeStages();
     }
 
-    public function onFilesListed(array $files): array
+    public function onFilesListedInTable(ListedFilesTable $table, int $afterSeq, int $lastSeq): void
     {
         if ($this->taskJobId < 1 || $this->listNotWritten !== '') {
-            return [];
+            return;
         }
-        $listed = $this->discoveredFilesRecorder->recordListed($this->taskJobId, $files)->log($this->resultHandler, __METHOD__);
+        $listed = $this->discoveredFilesRecorder->recordFromWorkingTable($this->taskJobId, $table, $afterSeq, $lastSeq)->log($this->resultHandler, __METHOD__);
         if ($listed->isFailure()) {
             $this->listNotWritten = ReaderMessage::of($listed);
-            return [];
         }
-
-        return $listed->getValue();
     }
 
     public function onListComplete(int $total, int $scopeFileCount, int $listed): void
@@ -267,6 +265,7 @@ final class BatchProgressBridge implements BatchProgressListener
         $this->stages?->discovered();
         $this->writeStages();
         $this->announce($listed, $eligibleFileCount, $scopeFileCount);
+        $this->discoveredFilesRecorder->announceListed($this->taskJobId);
     }
 
     public function useListedIds(array $ids): void

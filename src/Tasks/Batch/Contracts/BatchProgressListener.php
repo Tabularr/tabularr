@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Contracts;
 
+use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Tasks\Execution\Models\TaskRunSummary;
 
 /**
@@ -37,15 +38,12 @@ interface BatchProgressListener
     public function onListingStarted(): void;
 
     /**
-     * Lists the next few thousand files of such a run, in the run's order, each with the season or
-     * title row it is listed in or 0, and gives the library ID of each file that has one. It
-     * announces nothing to a reader but the files themselves, which a reader shows only once
-     * {@see onListComplete()} came.
-     *
-     * @param list<array{path: string, unitId: int}> $files
-     * @return array<string, int> Each listed file's library ID by its path, 0 for a file listed by its path alone.
+     * Lists the files such a run's working table holds after place `$afterSeq` up to place
+     * `$lastSeq`, in the run's order, each with the season or title row the table names, and
+     * keeps each file's library ID in the table. It announces nothing to a reader, which shows the
+     * list only once {@see onListComplete()} came.
      */
-    public function onFilesListed(array $files): array;
+    public function onFilesListedInTable(ListedFilesTable $table, int $afterSeq, int $lastSeq): void;
 
     /**
      * Fired once such a run listed its last file, with the counts {@see onFilesDiscovered()} takes
