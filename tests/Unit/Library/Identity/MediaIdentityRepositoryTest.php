@@ -51,7 +51,7 @@ final class MediaIdentityRepositoryTest extends TestCase
         $this->runMigration();
     }
 
-    public function testFindOrCreateEntryItemReusesItemForSameEpisode(): void
+    public function testAnEpisodeNoFileHoldsKeepsOneLine(): void
     {
         $repo = $this->createMediaIdentityRepository();
         $titleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Show'), $this->now));
@@ -59,8 +59,8 @@ final class MediaIdentityRepositoryTest extends TestCase
         $memberId = $repo->findOrCreateMediaEntry($titleId, $groupId, 2, $this->now);
         self::assertNotNull($memberId);
 
-        $firstResult = $repo->findOrCreateEntryItem($titleId, [$memberId], 1, $this->now);
-        $secondResult = $repo->findOrCreateEntryItem($titleId, [$memberId], 1, $this->now);
+        $firstResult = $repo->lineForEntries($titleId, [$memberId], 1, $this->now);
+        $secondResult = $repo->lineForEntries($titleId, [$memberId], 1, $this->now);
         self::assertTrue($firstResult->isSuccess());
         self::assertTrue($secondResult->isSuccess());
         $first = $firstResult->getValue();
@@ -68,6 +68,134 @@ final class MediaIdentityRepositoryTest extends TestCase
 
         self::assertGreaterThan(0, $first);
         self::assertSame($first, $second, 'Same (title, member) must resolve to the same media_item.');
+    }
+
+    /** A second video of an episode is a second physical file, so it starts a line of versions of its own, linked to the same episode. */
+    public function testASecondVideoOfAnEpisodeStartsALineOfItsOwn(): void
+    {
+        [$repo, $db, $titleId, $entryId] = $this->episode();
+        $first = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 1, $this->now));
+        $this->insertFile($db, $first, $this->onDisk('Show - S01E02 - 1080p.mkv'));
+
+        $second = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 1, $this->now));
+
+        self::assertNotSame($first, $second);
+        self::assertSame([[$entryId, 1]], $this->linksOf($db, $second));
+        self::assertSame('entry', $this->itemKind($second));
+    }
+
+    /** A line whose videos are gone, as after an upgrade, takes the next video of its episodes as its next version. */
+    public function testAVideoContinuesALineOfItsEpisodesThatHoldsNoLiveVideo(): void
+    {
+        [$repo, $db, $titleId, $entryId] = $this->episode();
+        $line = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 1, $this->now));
+        $old = $this->insertFile($db, $line, '/lib/Show/Season 01/Show - S01E02 - 720p.mkv');
+        $this->insertFile($db, $line, '/lib/Show/Season 01/Show - S01E02 - 720p.en.srt');
+        self::assertTrue($db->exec("UPDATE media_files SET deleted_at = '{$this->now}', deleted_reason = 'missing' WHERE id = {$old}"));
+
+        self::assertSame($line, self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 1, $this->now)));
+    }
+
+    /** Only a line of the very episodes, in their order, and of the same part is continued. */
+    public function testALineOfOtherEpisodesOrAnotherPartIsNotContinued(): void
+    {
+        [$repo, $db, $titleId, $entryId] = $this->episode();
+        $otherId = $repo->findOrCreateMediaEntry($titleId, $repo->findOrCreateMediaVolume($titleId, 1, $this->now), 3, $this->now);
+        self::assertNotNull($otherId);
+        $both = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId, $otherId], 1, $this->now));
+        $partTwo = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 2, $this->now));
+
+        $single = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 1, $this->now));
+        $reversed = self::assertSucceeded($repo->lineForEntries($titleId, [$otherId, $entryId], 1, $this->now));
+
+        self::assertCount(4, array_unique([$both, $partTwo, $single, $reversed]));
+        self::assertSame([[$entryId, 1], [$otherId, 2]], $this->linksOf($db, $both));
+        self::assertSame([[$otherId, 1], [$entryId, 2]], $this->linksOf($db, $reversed));
+    }
+
+    /** A film's second copy starts a line of its own on the title, and a film whose copy is gone continues it. */
+    public function testASecondCopyOfAFilmStartsALineOfItsOwn(): void
+    {
+        $repo = $this->createMediaIdentityRepository();
+        $db = $this->createDatabaseConnection();
+        $titleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/movies/Film (2001)', 'movie'), $this->now));
+        $first = self::assertSucceeded($repo->lineForTitle($titleId, 1, $this->now));
+        $file = $this->insertFile($db, $first, $this->onDisk('Film (2001).mkv'));
+
+        $second = self::assertSucceeded($repo->lineForTitle($titleId, 1, $this->now));
+        self::assertTrue($db->exec("UPDATE media_files SET deleted_at = '{$this->now}', deleted_reason = 'missing' WHERE id = {$file}"));
+        $third = self::assertSucceeded($repo->lineForTitle($titleId, 1, $this->now));
+
+        self::assertNotSame($first, $second);
+        self::assertSame('title', $this->itemKind($second));
+        self::assertSame($first, $third);
+    }
+
+    /** A Sonarr upgrade under a new name is found before the scan marks the old path missing, and it is the old file's next version. */
+    public function testALineWhoseLiveFileIsGoneFromTheDiskTakesTheNextVideo(): void
+    {
+        [$repo, $db, $titleId, $entryId] = $this->episode();
+        $line = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 1, $this->now));
+        $this->insertFile($db, $line, $this->tempDir . '/Show - S01E02 - 720p.mkv');
+
+        self::assertSame($line, self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 1, $this->now)));
+    }
+
+    /** A title folder renamed outside Tabularr is scanned as a new title, and the old title's line joins the line its moved file took. */
+    public function testAMergedLineContinuesTheLineOfItsMovedFileAndNoCopy(): void
+    {
+        [$repo, $db, $titleId, $entryId] = $this->episode();
+        $moved = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 1, $this->now));
+        $this->insertFile($db, $moved, $this->onDisk('Show - S01E02.mkv'));
+        $copy = self::assertSucceeded($repo->newLineForEntries($titleId, [$entryId], 1, $this->now));
+        $this->insertFile($db, $copy, $this->onDisk('Show - S01E02 - 2160p.mkv'));
+        self::assertTrue($db->exec("UPDATE media_files SET edge_hash = X'01', file_size = 7 WHERE media_item_id = {$moved}"));
+        self::assertTrue($db->exec("UPDATE media_files SET edge_hash = X'02', file_size = 7 WHERE media_item_id = {$copy}"));
+        $oldTitle = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Show (2020)'), $this->now));
+        $oldEntry = $repo->findOrCreateMediaEntry($oldTitle, $repo->findOrCreateMediaVolume($oldTitle, 1, $this->now), 2, $this->now);
+        self::assertNotNull($oldEntry);
+        $old = self::assertSucceeded($repo->lineForEntries($oldTitle, [$oldEntry], 1, $this->now));
+        $oldFile = $this->insertFile($db, $old, '/lib/Show (2020)/Season 01/Show - S01E02.mkv');
+        self::assertTrue($db->exec("UPDATE media_files SET edge_hash = X'01', file_size = 7, deleted_at = '{$this->now}', deleted_reason = 'moved' WHERE id = {$oldFile}"));
+
+        self::assertSame($moved, self::assertSucceeded($repo->newLineForEntries($titleId, [$entryId], 1, $this->now, $old)));
+
+        self::assertTrue($db->exec("UPDATE media_files SET edge_hash = X'03' WHERE id = {$oldFile}"));
+        $apart = self::assertSucceeded($repo->newLineForEntries($titleId, [$entryId], 1, $this->now, $old));
+        self::assertNotContains($apart, [$moved, $copy], 'A line whose file has other bytes takes a line of its own.');
+    }
+
+    /** A file under the test's own folder, written so a line holding it counts as live. */
+    private function onDisk(string $name): string
+    {
+        $path = str_replace('\\', '/', $this->tempDir) . '/' . $name;
+        file_put_contents($path, 'video');
+
+        return $path;
+    }
+
+    /** @return array{MediaIdentityRepository, SqliteConnection, int, int} */
+    private function episode(): array
+    {
+        $repo = $this->createMediaIdentityRepository();
+        $titleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Show'), $this->now));
+        $entryId = $repo->findOrCreateMediaEntry($titleId, $repo->findOrCreateMediaVolume($titleId, 1, $this->now), 2, $this->now);
+        self::assertNotNull($entryId);
+
+        return [$repo, $this->createDatabaseConnection(), $titleId, $entryId];
+    }
+
+    /** @return list<array{int, int}> */
+    private function linksOf(SqliteConnection $db, int $itemId): array
+    {
+        $rows = $db->query('SELECT media_entry_id, position FROM media_entry_items WHERE media_item_id = ' . $itemId . ' ORDER BY position');
+        self::assertNotFalse($rows);
+        $links = [];
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $links[] = [RowCast::int($row['media_entry_id'] ?? null), RowCast::int($row['position'] ?? null)];
+        }
+
+        return $links;
     }
 
     /** A forced pass is sized by the titles of each kind under its folder, and a sibling that shares the prefix is not under it. */
@@ -113,7 +241,7 @@ final class MediaIdentityRepositoryTest extends TestCase
         $groupId = $repo->findOrCreateMediaVolume($titleId, 1, $this->now);
         $memberId = $repo->findOrCreateMediaEntry($titleId, $groupId, 5, $this->now);
         self::assertNotNull($memberId);
-        $episodeResult = $repo->findOrCreateEntryItem($titleId, [$memberId], 1, $this->now);
+        $episodeResult = $repo->lineForEntries($titleId, [$memberId], 1, $this->now);
         self::assertTrue($episodeResult->isSuccess());
         $episodeItemId = $episodeResult->getValue();
 
@@ -128,7 +256,7 @@ final class MediaIdentityRepositoryTest extends TestCase
     // Identity reuse across scans (self-healing regression)
 
     // A new/returning file is resolved via findTitleByPath() +
-    // findOrCreateMediaVolume()/findOrCreateMediaEntry() + findOrCreateEntryItem()
+    // findOrCreateMediaVolume()/findOrCreateMediaEntry() + lineForEntries()
     //. All find-or-create.
     // This proves a second scan discovering a file under a known title_path
     // reconnects to the SAME identity rather than minting new ones, which is
@@ -156,7 +284,7 @@ final class MediaIdentityRepositoryTest extends TestCase
         $groupId = $repo->findOrCreateMediaVolume($titleId, 1, $this->now);
         $memberId = $repo->findOrCreateMediaEntry($titleId, $groupId, 1, $this->now);
         self::assertNotNull($memberId);
-        $originalResult = $repo->findOrCreateEntryItem($titleId, [$memberId], 1, $this->now);
+        $originalResult = $repo->lineForEntries($titleId, [$memberId], 1, $this->now);
         self::assertTrue($originalResult->isSuccess());
         $originalItemId = $originalResult->getValue();
 
@@ -169,7 +297,7 @@ final class MediaIdentityRepositoryTest extends TestCase
         $resolvedGroupId = $repo->findOrCreateMediaVolume($resolvedTitleId, 1, $this->now);
         $resolvedMemberId = $repo->findOrCreateMediaEntry($resolvedTitleId, $resolvedGroupId, 1, $this->now);
         self::assertNotNull($resolvedMemberId);
-        $resolvedResult = $repo->findOrCreateEntryItem($resolvedTitleId, [$resolvedMemberId], 1, $this->now);
+        $resolvedResult = $repo->lineForEntries($resolvedTitleId, [$resolvedMemberId], 1, $this->now);
         self::assertTrue($resolvedResult->isSuccess());
         $resolvedItemId = $resolvedResult->getValue();
 
@@ -405,7 +533,7 @@ final class MediaIdentityRepositoryTest extends TestCase
 
         // Linking title A's new item to title B's entry must fail validation.
         // And the item insert that preceded it must be rolled back with it.
-        $result = $repo->findOrCreateEntryItem($titleA, [$entryB], 1, $this->now);
+        $result = $repo->lineForEntries($titleA, [$entryB], 1, $this->now);
         self::assertTrue($result->isFailure(), 'Cross-title entry link must fail.');
 
         $after = $db->querySingle('SELECT COUNT(*) FROM media_items');
@@ -436,7 +564,7 @@ final class MediaIdentityRepositoryTest extends TestCase
         self::assertNotNull($entryId);
 
         self::assertNotFalse($db->exec('BEGIN IMMEDIATE'), 'outer transaction opens');
-        $result = $repo->findOrCreateEntryItem($titleId, [$entryId], 1, $this->now);
+        $result = $repo->lineForEntries($titleId, [$entryId], 1, $this->now);
         self::assertTrue($result->isSuccess(), 'Entry-item creation must succeed inside an outer transaction. msg=' . $result->getMessage());
         self::assertNotFalse($db->exec('COMMIT'), 'outer transaction commits');
 
@@ -590,7 +718,7 @@ final class MediaIdentityRepositoryTest extends TestCase
         $titleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Show'), $this->now));
         $entryId = $repo->findOrCreateMediaEntry($titleId, $repo->findOrCreateMediaVolume($titleId, 1, $this->now), 1, $this->now);
         self::assertNotNull($entryId);
-        $itemId = self::assertSucceeded($repo->findOrCreateEntryItem($titleId, [$entryId], 1, $this->now));
+        $itemId = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 1, $this->now));
         $fileId = $this->insertFile($db, $itemId, '/lib/Show/Season 01/Show - s01e01 - pt2.mkv');
 
         self::assertSame($itemId, self::assertSucceeded($repo->renumberEntryItem($titleId, $itemId, 2, $this->now)));
@@ -611,9 +739,9 @@ final class MediaIdentityRepositoryTest extends TestCase
         $otherEntryId = $repo->findOrCreateMediaEntry($titleId, $volumeId, 2, $this->now);
         self::assertNotNull($entryId);
         self::assertNotNull($otherEntryId);
-        $partOne = self::assertSucceeded($repo->findOrCreateEntryItem($titleId, [$entryId], 1, $this->now));
-        $partTwo = self::assertSucceeded($repo->findOrCreateEntryItem($titleId, [$entryId], 2, $this->now));
-        $otherEpisode = self::assertSucceeded($repo->findOrCreateEntryItem($titleId, [$otherEntryId], 2, $this->now));
+        $partOne = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 1, $this->now));
+        $partTwo = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 2, $this->now));
+        $otherEpisode = self::assertSucceeded($repo->lineForEntries($titleId, [$otherEntryId], 2, $this->now));
         $fileId = $this->insertFile($db, $partOne, '/lib/Show/Season 01/Show - s01e01 - pt2.mkv');
 
         self::assertSame($partTwo, self::assertSucceeded($repo->renumberEntryItem($titleId, $partOne, 2, $this->now)));
@@ -621,6 +749,21 @@ final class MediaIdentityRepositoryTest extends TestCase
         self::assertSame($partTwo, (int) $db->querySingle('SELECT media_item_id FROM media_files WHERE id = ' . $fileId));
         self::assertSame(1, (int) $db->querySingle('SELECT part_number FROM media_items WHERE id = ' . $partOne));
         self::assertNotSame($otherEpisode, $partTwo);
+    }
+
+    /** A line of the episode at that part that holds another copy's video is another file, so the renumbered line keeps its rows and changes its part in place. */
+    public function testRenumberEntryItemLeavesALineThatHoldsAnotherCopyAlone(): void
+    {
+        [$repo, $db, $titleId, $entryId] = $this->episode();
+        $copy = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 2, $this->now));
+        $this->insertFile($db, $copy, $this->onDisk('Show - S01E02 - pt2 - 720p.mkv'));
+        $line = self::assertSucceeded($repo->lineForEntries($titleId, [$entryId], 1, $this->now));
+        $fileId = $this->insertFile($db, $line, '/lib/Show/Season 01/Show - S01E02 - pt2 - 1080p.mkv');
+
+        self::assertSame($line, self::assertSucceeded($repo->renumberEntryItem($titleId, $line, 2, $this->now)));
+
+        self::assertSame($line, (int) $db->querySingle('SELECT media_item_id FROM media_files WHERE id = ' . $fileId));
+        self::assertSame([2, 2], [(int) $db->querySingle('SELECT part_number FROM media_items WHERE id = ' . $line), (int) $db->querySingle('SELECT part_number FROM media_items WHERE id = ' . $copy)]);
     }
 
     private function createTitleItem(MediaIdentityRepository $repo, int $titleId): int

@@ -561,6 +561,12 @@ All notable changes to this project are documented here. The format follows
   episode it left, with a note that an earlier version of it was there. The update gives each file
   its own line once, and the running time of a title, its file counts, Library History, and the
   Episode Matching card still count each episode once.
+- **Library — A copy of an episode or a film that Tabularr finds later has a line of versions of its
+  own as well.** A second copy a scan finds, a file Sonarr puts on an episode that holds another
+  file, the files a merge of two titles brings in, and each part Split Multi-Episode Files cuts now
+  start their own line, and their History lists the other copies under Other Files of Episode
+  S01E02. A file that replaces another of its episode continues that file's line, and a subtitle
+  stays with the copy whose name it starts with.
 - **Performance — A filter on an episode field that most files match loads faster in Folder
   view.** A rule such as Episode Number is not empty read every episode link again for each folder
   of the page, in an order that made each read slower as later files of old episodes arrived. It
@@ -957,6 +963,17 @@ All notable changes to this project are documented here. The format follows
   Libraries page in another tab while it ran could be left out of that save and deleted. Both now
   wait for an edit of the libraries on another page to finish, as two edits on the Libraries page
   already did.
+- **Connections — A library scan reaches a series that another program moved episodes into through
+  its own folder.** When a library scan finds files that another program moved into a title folder
+  that already held files, Jellyfin and Emby get a library scan of that title folder, as after a
+  task's own move, instead of a library scan of the whole library. A task that changes a file in
+  its own folder, such as Convert Dolby Vision Profile 7 to 8.1, sends Jellyfin and Emby that title
+  folder even when Tabularr has not yet read that the server holds the title, and Jellyfin still
+  reads a movie's folder through its whole library.
+- **Tasks — A split part that starts far from its cut says so.** When no keyframe lies within 15
+  seconds of a cut, the row of Split Multi-Episode Files says how far after the cut the part
+  starts and why, such as "Part 2 starts 24 seconds after its cut, on the first keyframe after it,
+  because no keyframe lies within 15 seconds of the cut."
 - **Tasks — The pictures that Tesseract reads have room in the temp folder, and Stop deletes them.**
   Convert Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks
   check the temp folder's free space for the pictures of the cues before Tesseract reads them, and

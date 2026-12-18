@@ -443,7 +443,7 @@ final class LooseFileIdentityTest extends TestCase
         self::assertSame(['1x6', '1x7'], $this->episodesOf($items[$calm]));
         self::assertSame($items[$storm], $items['Shows/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E04E05 - Storm.en.srt'], 'The subtitle moves with its video.');
         self::assertSame($before[$pilot], $items[$pilot], 'A name that always read as two episodes stays where it is.');
-        self::assertSame(3, $stats->getRelinked());
+        self::assertSame(2, $stats->getRelinked(), 'Each video moves its own line onto its episodes, and the subtitle on that line goes with it.');
         self::assertSame($rows, $this->rows('SELECT id, file_path FROM media_files ORDER BY id'), 'Every file keeps its row and no row was written.');
         self::assertSame(1, RowCast::int($this->value('SELECT COUNT(*) FROM media_items WHERE id = ' . $before[$storm])), 'The item of the first episode stays.');
 
@@ -489,10 +489,11 @@ final class LooseFileIdentityTest extends TestCase
 
         $this->overrides = [];
         $this->buildContainer();
-        self::assertSame(2, $this->scan()->getRelinked());
+        self::assertSame(1, $this->scan()->getRelinked(), 'The video moves its own line onto both episodes, and the subtitle on that line goes with it.');
 
         $items = $this->itemsByPath();
         self::assertSame(['1x4', '1x5'], $this->episodesOf($items[$storm]));
+        self::assertSame($firstItem, $items[$storm], 'The file keeps its line of versions.');
         self::assertSame($items[$storm], $items[$subtitle]);
         $countsAfter = $this->rows($counted);
         $countsAfter[0]['(SELECT COUNT(*) FROM media_entries)'] = RowCast::int($countsAfter[0]['(SELECT COUNT(*) FROM media_entries)']) - 1;

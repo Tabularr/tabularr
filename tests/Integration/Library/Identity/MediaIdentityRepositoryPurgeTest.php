@@ -182,8 +182,8 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         self::assertNotNull($orphanEntry);
         self::assertNotNull($keptEntry);
 
-        $orphanItem = $repo->findOrCreateEntryItem($titleId, [$orphanEntry], 1, $this->now);
-        $keptItem = $repo->findOrCreateEntryItem($titleId, [$keptEntry], 1, $this->now);
+        $orphanItem = $repo->lineForEntries($titleId, [$orphanEntry], 1, $this->now);
+        $keptItem = $repo->lineForEntries($titleId, [$keptEntry], 1, $this->now);
         self::assertTrue($orphanItem->isSuccess());
         self::assertTrue($keptItem->isSuccess());
         $this->seedFile($keptItem->getValue(), '/lib/Show/S01E02.mkv');
@@ -282,7 +282,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $volumeId = $repo->findOrCreateMediaVolume($titleId, 1, $this->now);
         $entryId = $repo->findOrCreateMediaEntry($titleId, $volumeId, 1, $this->now);
         self::assertNotNull($entryId);
-        $item = $repo->findOrCreateEntryItem($titleId, [$entryId], 1, $this->now);
+        $item = $repo->lineForEntries($titleId, [$entryId], 1, $this->now);
         self::assertTrue($item->isSuccess());
         $this->seedFile($item->getValue(), '/lib/Durable/S01E01.mkv');
         $this->seedEveryTitleDependent($titleId);

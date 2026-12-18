@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Splitting;
 
+use App\Core\Utils\DurationFormatter;
+
 /**
  * The cut points chosen for a split, a sentence for each cut the choice is unsure of, the cuts
  * that nothing confirms, and every candidate the detection found.
@@ -53,6 +55,9 @@ final readonly class SplitCutPlan
      *                                   is, such as "the nearly black screen at 12:15", keyed
      *                                   the same way. Every other unconfirmed cut is at its even
      *                                   share.
+     * @param list<int> $farCuts The position of each cut with no keyframe within
+     *                           {@see SplitCutFinder::KEYFRAME_REACH_SECONDS} of it, whose part
+     *                           starts on the first keyframe after it, however far.
      */
     public function __construct(
         public array $cuts,
@@ -68,7 +73,40 @@ final readonly class SplitCutPlan
         public array $notes = [],
         public ?array $sent = null,
         public array $weakSigns = [],
+        public array $farCuts = [],
     ) {}
+
+    /**
+     * A sentence for each part whose cut has no keyframe within reach, which starts on the first
+     * keyframe after the cut however far that is, such as "Part 2 starts 24 seconds after its cut, on
+     * the first keyframe after it, because no keyframe lies within 15 seconds of the cut." The part
+     * after the first cut is part 2. Where each part starts in the original, in seconds, comes from
+     * the split, and before a split, or for a part whose start is not after its cut, the sentence
+     * says where the part starts without how far.
+     *
+     * @param list<float>|null $partStarts Where each part starts in the original, the first part included.
+     * @return list<string>
+     */
+    public function farCutNotes(?array $partStarts): array
+    {
+        $reach = (int) SplitCutFinder::KEYFRAME_REACH_SECONDS;
+        $notes = [];
+        foreach ($this->farCuts as $position) {
+            $part = $position + 2;
+            $after = isset($partStarts[$position + 1], $this->cuts[$position]) ? $partStarts[$position + 1] - $this->cuts[$position] : 0.0;
+            $notes[] = $after >= 1.0
+                ? sprintf('Part %d starts %s after its cut, on the first keyframe after it, because no keyframe lies within %d seconds of the cut.', $part, self::howFar($after), $reach)
+                : sprintf('Part %d starts on the first keyframe after its cut, because no keyframe lies within %d seconds of the cut.', $part, $reach);
+        }
+
+        return $notes;
+    }
+
+    /** How far a part starts after its cut, in whole seconds and in words, as "24 seconds" or "1 minute 35 seconds". */
+    private static function howFar(float $seconds): string
+    {
+        return DurationFormatter::words((int) floor($seconds));
+    }
 
     /**
      * The first two neighboring cuts less than {@see MINIMUM_CUT_GAP} apart, or null when each

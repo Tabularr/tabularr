@@ -38,9 +38,10 @@ final class MediaItemIdentityResolverTest extends TestCase
     {
         $identity = self::createStub(MediaIdentityRepository::class);
         $identity->method('findOrCreateTitleItem')->willReturn(Result::databaseFailure('title refused'));
+        $identity->method('lineForTitle')->willReturn(Result::databaseFailure('title refused'));
         $identity->method('findOrCreateMediaVolume')->willReturn(1);
         $identity->method('findOrCreateMediaEntry')->willReturn(1);
-        $identity->method('findOrCreateEntryItem')->willReturn(Result::databaseFailure('entry refused'));
+        $identity->method('lineForEntries')->willReturn(Result::databaseFailure('entry refused'));
         $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
 
         self::assertSame(0, $resolver->resolveItemIdForEntries(1, MediaKind::Movie, null, [], '2026-01-01', 'mkv'));
@@ -155,7 +156,7 @@ final class MediaItemIdentityResolverTest extends TestCase
             static fn(int $titleId, array $numbers): Result => Result::successWithArray($titleId === 600 && $numbers === [1001] ? [81] : []),
         );
         $identity->method('findLiveTitleFiles')->willReturn(Result::successWithArray([]));
-        $identity->expects(self::once())->method('findOrCreateEntryItem')->with(600, [81], 1)->willReturn(Result::successWithInt(920));
+        $identity->expects(self::once())->method('lineForEntries')->with(600, [81], 1)->willReturn(Result::successWithInt(920));
         $identity->expects(self::once())->method('createMediaItem')->willReturn(930);
         $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
 
@@ -215,7 +216,7 @@ final class MediaItemIdentityResolverTest extends TestCase
     private function companionIdentity(int $part, array $videos): MediaIdentityRepository&MockObject
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
-        foreach (['findOrCreateTitleItem', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'findOrCreateEntryItem', 'createMediaItem', 'findOrCreateExtraItem', 'renumberEntryItem'] as $writes) {
+        foreach (['findOrCreateTitleItem', 'lineForTitle', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'lineForEntries', 'createMediaItem', 'findOrCreateExtraItem', 'renumberEntryItem'] as $writes) {
             $identity->expects(self::never())->method($writes);
         }
         $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
@@ -239,7 +240,7 @@ final class MediaItemIdentityResolverTest extends TestCase
     public function testTheCompanionLookupNeverCreatesAnItem(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
-        foreach (['findOrCreateTitleItem', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'findOrCreateEntryItem', 'createMediaItem', 'findOrCreateExtraItem'] as $creates) {
+        foreach (['findOrCreateTitleItem', 'lineForTitle', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'lineForEntries', 'createMediaItem', 'findOrCreateExtraItem'] as $creates) {
             $identity->expects(self::never())->method($creates);
         }
         $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
@@ -262,7 +263,7 @@ final class MediaItemIdentityResolverTest extends TestCase
             ->with(93713, 1, self::anything())->willReturn(5000);
         $identity->expects(self::once())->method('findOrCreateMediaEntry')
             ->with(93713, 5000, 1, self::anything())->willReturn(880985);
-        $identity->expects(self::once())->method('findOrCreateEntryItem')
+        $identity->expects(self::once())->method('lineForEntries')
             ->with(93713, [880985], 1, self::anything())->willReturn(Result::successWithInt(900));
         $identity->expects(self::never())->method('createMediaItem');
 
@@ -301,7 +302,7 @@ final class MediaItemIdentityResolverTest extends TestCase
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
-        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        $identity->expects(self::never())->method('lineForEntries');
         $identity->expects(self::once())->method('createMediaItem')
             ->with(700, null, self::anything())->willReturn(910);
 
@@ -402,7 +403,7 @@ final class MediaItemIdentityResolverTest extends TestCase
         $identity->expects(self::never())->method('findOrCreateTitleItem');
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
         $identity->expects(self::never())->method('findOrCreateMediaEntry');
-        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        $identity->expects(self::never())->method('lineForEntries');
         $identity->expects(self::once())->method('findMediaVolume')
             ->with(600, 1)->willReturn(Result::successWithNullableInt(80));
         $identity->expects(self::once())->method('findMediaEntry')
@@ -430,7 +431,7 @@ final class MediaItemIdentityResolverTest extends TestCase
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
         $identity->expects(self::never())->method('findOrCreateMediaEntry');
-        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        $identity->expects(self::never())->method('lineForEntries');
         $identity->expects(self::never())->method('createMediaItem');
         // Season 1 exists, because the show's ten episodes are in it. Episode 11 does not.
         $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
@@ -457,7 +458,7 @@ final class MediaItemIdentityResolverTest extends TestCase
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
         $identity->expects(self::never())->method('findOrCreateMediaEntry');
-        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        $identity->expects(self::never())->method('lineForEntries');
         // Not even the season exists, which is the shape a subtitle-only folder has.
         $identity->expects(self::once())->method('findMediaVolume')
             ->with(600, 1)->willReturn(Result::successWithNullableInt(null));
@@ -483,7 +484,7 @@ final class MediaItemIdentityResolverTest extends TestCase
     public function testACompanionWhoseExactEntryItemIsMissingJoinsTheTitleItem(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
-        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        $identity->expects(self::never())->method('lineForEntries');
         $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
         $identity->method('findMediaEntry')->willReturn(Result::successWithNullableInt(84));
         $identity->expects(self::once())->method('findExactItemForEntries')
@@ -525,7 +526,7 @@ final class MediaItemIdentityResolverTest extends TestCase
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
-        $identity->expects(self::once())->method('findOrCreateTitleItem')
+        $identity->expects(self::once())->method('lineForTitle')
             ->with(500, 1, self::anything())->willReturn(Result::successWithInt(902));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
@@ -602,7 +603,7 @@ final class MediaItemIdentityResolverTest extends TestCase
             ->with(93713, 1, self::anything())->willReturn(5000);
         $identity->expects(self::once())->method('findOrCreateMediaEntry')
             ->with(93713, 5000, 1, self::anything())->willReturn(880985);
-        $identity->expects(self::once())->method('findOrCreateEntryItem')
+        $identity->expects(self::once())->method('lineForEntries')
             ->with(93713, [880985], 1, self::anything())->willReturn(Result::successWithInt(900));
         $identity->expects(self::never())->method('createMediaItem');
 
@@ -627,7 +628,7 @@ final class MediaItemIdentityResolverTest extends TestCase
                 self::assertSame(array_shift($expectedWrites), [$id, $absolute, $onlyIfNull]);
                 return Result::success();
             });
-        $identity->method('findOrCreateEntryItem')->willReturn(Result::successWithInt(900));
+        $identity->method('lineForEntries')->willReturn(Result::successWithInt(900));
 
         $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
 
@@ -649,7 +650,7 @@ final class MediaItemIdentityResolverTest extends TestCase
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
         $identity->expects(self::never())->method('findOrCreateMediaEntry');
         $identity->expects(self::once())->method('findEntriesByAbsoluteNumbers')->with(93713, [76])->willReturn(Result::successWithArray([81]));
-        $identity->expects(self::once())->method('findOrCreateEntryItem')->with(93713, [81], 1, '2026-07-07 00:00:00')->willReturn(Result::successWithInt(900));
+        $identity->expects(self::once())->method('lineForEntries')->with(93713, [81], 1, '2026-07-07 00:00:00')->willReturn(Result::successWithInt(900));
         $identity->expects(self::never())->method('createMediaItem');
 
         $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
@@ -661,7 +662,7 @@ final class MediaItemIdentityResolverTest extends TestCase
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->method('findEntriesByAbsoluteNumbers')->willReturn(Result::successWithArray([]));
-        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        $identity->expects(self::never())->method('lineForEntries');
         $identity->expects(self::once())->method('createMediaItem')->with(93713, null, '2026-07-07 00:00:00')->willReturn(901);
 
         $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
@@ -681,7 +682,7 @@ final class MediaItemIdentityResolverTest extends TestCase
                 return $id;
             });
         $identity->expects(self::never())->method('setMediaEntryAbsoluteNumber');
-        $identity->method('findOrCreateEntryItem')->willReturn(Result::successWithInt(900));
+        $identity->method('lineForEntries')->willReturn(Result::successWithInt(900));
 
         $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
 
@@ -726,7 +727,7 @@ final class MediaItemIdentityResolverTest extends TestCase
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
-        $identity->expects(self::once())->method('findOrCreateTitleItem')
+        $identity->expects(self::once())->method('lineForTitle')
             ->with(500, 1, self::anything())->willReturn(Result::successWithInt(903));
 
         $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
