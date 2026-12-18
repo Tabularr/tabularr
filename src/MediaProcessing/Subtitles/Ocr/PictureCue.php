@@ -11,9 +11,19 @@ namespace App\MediaProcessing\Subtitles\Ocr;
  * The gray is each pixel's luminance times its opacity, which is the picture over a black frame.
  * Tesseract reads light text on black as well as dark text on white, and drawing on black was
  * the best of the preparations measured on 2026-12-17.
+ *
+ * The picture is held compressed, because a reader keeps every cue of a track until Tesseract has
+ * read them, and a picture is mostly black, so a track's pictures take about as much memory as the
+ * track's own file rather than the area each cue names, which a damaged file can make as large as
+ * the frame for every cue.
  */
 final readonly class PictureCue
 {
+    /** The gray bytes compressed with zlib, or as they are when `$compressed` is false. */
+    private string $packed;
+
+    private bool $compressed;
+
     /**
      * @param int    $startMs Where the cue starts, in milliseconds of the video.
      * @param int    $endMs   Where it ends.
@@ -27,14 +37,45 @@ final readonly class PictureCue
         public int $endMs,
         public int $width,
         public int $height,
-        public string $gray,
+        string $gray,
         public int $top = 0,
-    ) {}
+    ) {
+        $packed = gzcompress($gray, 1);
+        $this->compressed = $packed !== false;
+        $this->packed = $packed !== false ? $packed : $gray;
+    }
+
+    /** The picture's gray bytes, `$width * $height` of them, row after row. */
+    public function gray(): string
+    {
+        if (!$this->compressed) {
+            return $this->packed;
+        }
+        $gray = gzuncompress($this->packed);
+
+        return $gray === false ? '' : $gray;
+    }
+
+    /**
+     * Whether the other cue shows the same picture, as a disc that draws one cue twice in a row
+     * does. The same bytes compress to the same bytes, so the compressed pictures are compared.
+     */
+    public function samePicture(self $other): bool
+    {
+        return $this->width === $other->width && $this->height === $other->height
+            && $this->compressed === $other->compressed && $this->packed === $other->packed;
+    }
 
     /** The cue with another end, as a reader closes a cue when the next display set comes. */
     public function endingAt(int $endMs): self
     {
-        return new self($this->startMs, $endMs, $this->width, $this->height, $this->gray, $this->top);
+        return clone($this, ['endMs' => $endMs]);
+    }
+
+    /** The cue shown from `$startMs` to `$endMs`, as a reader joins a cue to the same picture before it. */
+    public function shownBetween(int $startMs, int $endMs): self
+    {
+        return clone($this, ['startMs' => $startMs, 'endMs' => $endMs]);
     }
 
     /**
@@ -43,12 +84,13 @@ final readonly class PictureCue
      */
     public function pgm(int $margin = 20): string
     {
+        $gray = $this->gray();
         $width = $this->width + 2 * $margin;
         $blank = str_repeat("\0", $width * $margin);
         $side = str_repeat("\0", $margin);
         $rows = '';
         for ($y = 0; $y < $this->height; $y++) {
-            $rows .= $side . substr($this->gray, $y * $this->width, $this->width) . $side;
+            $rows .= $side . substr($gray, $y * $this->width, $this->width) . $side;
         }
 
         return 'P5' . "\n" . $width . ' ' . ($this->height + 2 * $margin) . "\n255\n" . $blank . $rows . $blank;

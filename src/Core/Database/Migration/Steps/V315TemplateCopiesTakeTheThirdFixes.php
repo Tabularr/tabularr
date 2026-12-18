@@ -34,7 +34,7 @@ use App\Core\Utils\RowCast;
  * steps 313 and 314, compared by the canonical text {@see V313TemplateCopiesTakeTheirFixes::canonical()}
  * writes, because any other preset is one a person made or changed. Its description changes only when
  * it is one the template shipped with, its name only when no other preset of its kind has the new one,
- * and a starter preset that follows its template is left to {@see \App\Web\Services\StarterPresetFollow}.
+ * and a starter preset that follows its template is left to {@see \App\Web\Services\TemplateCopyFollow}.
  */
 final class V315TemplateCopiesTakeTheThirdFixes implements MigrationStep
 {
@@ -351,7 +351,7 @@ final class V315TemplateCopiesTakeTheThirdFixes implements MigrationStep
         return $config;
     }
 
-    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\StarterPresetFollow} reads. */
+    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\TemplateCopyFollow} reads. */
     private static function isFollowingStarter(string $source): bool
     {
         $decoded = $source === '' ? null : Json::decodeValue($source, $problem);

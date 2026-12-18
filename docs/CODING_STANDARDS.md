@@ -72,6 +72,7 @@ These rules hold for every change.
   - [No backward-compatibility code inside Tabularr](#no-backward-compatibility-code-inside-tabularr)
   - [Public contracts and their deprecation period](#public-contracts-and-their-deprecation-period)
 - [Schema changes](#schema-changes)
+  - [Template fixes are file changes](#template-fixes-are-file-changes)
 - [Follow the Happy Path](#follow-the-happy-path)
 - [Result Class (No Exceptions)](#result-class-no-exceptions)
 - [Casting `mixed` Values (PHPStan)](#casting-mixed-values-phpstan)
@@ -273,6 +274,21 @@ A stored path changes in place in three cases, and each changes how the path is 
 rather than which file it names. V63 changed every separator to `/`, V123 repaired paths a
 trim had damaged, and `MediaLocationMover` moves every path under one location to another.
 A rename by a task or the file dialog still inserts a new row.
+
+### Template fixes are file changes
+
+A fix of a shipped column, filter, or style template is a change of its file under
+`web/assets/templates` and nothing else, never a schema step. Every copy of a template keeps a
+`TemplateRecord` of the template and of itself as it was saved, and `TemplateCopyFollow` gives a
+copy that nobody changed the template's present config, description, and name at the next start,
+so no step has to find the copies of a template by their name, by the template's ID, or by the text
+of an earlier form. A copy a person changed in any way, its name included, is theirs and stays as it
+is. A template's file name is its ID, which its copies keep, so a fix keeps the file's name, and a
+template under a new file name is a new template whose copies follow nothing. A step that changes
+the shape of every saved preset alike through a `PresetShapeChange` names no template and is no
+template fix. Enforced: `TemplateFixesShipAsFilesTest`, which fails a step after 349 that writes
+`ui_presets` and names a shipped template, a SHA-256, or the folder of the templates. See
+[PRESET_TEMPLATES.md "Copies follow their template"](PRESET_TEMPLATES.md#copies-follow-their-template).
 
 ## Follow the Happy Path
 

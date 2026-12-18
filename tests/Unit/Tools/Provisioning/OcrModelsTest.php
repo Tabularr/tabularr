@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Tools\Provisioning;
 
 use App\Config\AppDataRoot;
+use App\Core\Logging\LogText;
+use App\Core\Models\FailureCause;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Tools\Provisioning\OcrModelCatalog;
@@ -83,9 +85,81 @@ final class OcrModelsTest extends TestCase
         $installed = $installer->install(OcrModelSet::English);
 
         self::assertTrue($installed->isFailure());
-        self::assertStringContainsString('does not match its expected SHA-256', $installed->getMessage());
+        self::assertSame(
+            'The downloaded English model is not the file Tabularr expects, so it was not kept. Press Install again, and if the same happens, the model has changed where Tabularr downloads it.',
+            $installed->getMessage(),
+        );
         self::assertFileDoesNotExist(OcrModels::directory() . '/eng.traineddata');
         self::assertSame([], $models->installedCodes());
+    }
+
+    public function testADownloadThatStoppedEarlyIsNotKeptAndSaysSo(): void
+    {
+        [$catalog, $models] = self::fixture(['eng' => 'english model bytes']);
+        $installer = new OcrModelInstaller(self::downloader(['eng' => 'english']), $catalog, $models);
+
+        $installed = $installer->install(OcrModelSet::English);
+
+        self::assertTrue($installed->isFailure());
+        self::assertSame(
+            'The downloaded English model is 7 bytes, and Tabularr expects 19, so it was not kept. The download may have stopped early, so press Install again.',
+            $installed->getMessage(),
+        );
+        self::assertSame([], $models->installedCodes());
+        self::assertSame([], glob(OcrModels::directory() . '/*') ?: []);
+    }
+
+    public function testAModelTheServerCannotBeReachedForNamesTheModelNotTesseract(): void
+    {
+        [$catalog, $models] = self::fixture(['eng' => 'english model bytes', 'spa' => 'spanish model bytes']);
+        $unreached = new class implements ToolDownloader {
+            public function download(ToolDownload $download, string $destinationPath, ?callable $onProgress = null): Result
+            {
+                return Result::commandFailure('Tesseract cannot be installed because the download server cannot be reached.')
+                    ->withFailureReason(FailureCause::Internet);
+            }
+        };
+
+        $installed = (new OcrModelInstaller($unreached, $catalog, $models))->install(OcrModelSet::OtherLanguages);
+
+        self::assertTrue($installed->isFailure());
+        self::assertSame(
+            'The Spanish model was not downloaded, because the download server cannot be reached. Check that this computer reaches the internet, then press Install again.',
+            $installed->getMessage(),
+        );
+        self::assertSame(FailureCause::Internet, $installed->getFailureReason());
+    }
+
+    public function testAModelFolderTabularrCannotWriteToSaysWhatToCheck(): void
+    {
+        [$catalog, $models] = self::fixture(['eng' => 'english model bytes']);
+        // A folder where the model's file should go stands for a folder Tabularr cannot write.
+        mkdir(OcrModels::directory() . '/eng.traineddata', 0o777, true);
+        $installer = new OcrModelInstaller(self::downloader(['eng' => 'english model bytes']), $catalog, $models);
+
+        $installed = $installer->install(OcrModelSet::English);
+
+        self::assertTrue($installed->isFileSystemFailure());
+        self::assertSame(
+            'The English model was downloaded, but Tabularr could not put it in ' . LogText::path(OcrModels::directory()) . ', so it was not installed. Check that the account Tabularr runs as can write to that folder, then press Install again.',
+            $installed->getMessage(),
+        );
+    }
+
+    public function testADataFolderWhereTheModelsFolderCannotBeMadeSaysWhatToCheck(): void
+    {
+        [$catalog, $models] = self::fixture(['eng' => 'english model bytes']);
+        mkdir(dirname(OcrModels::directory()), 0o777, true);
+        file_put_contents(OcrModels::directory(), 'a file where the folder should be');
+        $installer = new OcrModelInstaller(self::downloader(['eng' => 'english model bytes']), $catalog, $models);
+
+        $installed = $installer->install(OcrModelSet::English);
+
+        self::assertTrue($installed->isFileSystemFailure());
+        self::assertSame(
+            'Tabularr could not create the folder ' . LogText::path(OcrModels::directory()) . ' for the models, so nothing was downloaded. Check that the account Tabularr runs as can write to its data folder, then press Install again.',
+            $installed->getMessage(),
+        );
     }
 
     public function testAModelOfAnotherSizeDoesNotCountAsInstalled(): void
@@ -109,7 +183,7 @@ final class OcrModelsTest extends TestCase
     {
         $pinned = [];
         foreach ($bytes as $code => $content) {
-            $pinned[$code] = [$code, hash('sha256', $content), strlen($content), $code === 'eng' ? OcrModelSet::English : OcrModelSet::OtherLanguages];
+            $pinned[$code] = [['eng' => 'English', 'spa' => 'Spanish'][$code] ?? $code, hash('sha256', $content), strlen($content), $code === 'eng' ? OcrModelSet::English : OcrModelSet::OtherLanguages];
         }
         $catalog = new OcrModelCatalog($pinned);
 

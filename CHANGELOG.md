@@ -70,14 +70,15 @@ All notable changes to this project are documented here. The format follows
   Dutch, Swedish, Polish, Russian, Greek, and Korean. It repairs a music note that Tesseract read as
   another sign in every language, and English text takes the repairs of a capital I that Fix
   Subtitles makes and six more measured on real subtitles. Every file waits in Staged Files,
-  because one to three cues in a hundred still need a correction, and Open in Edit Subtitles on its
-  row corrects it in the Edit step before you accept it. The text has no italics, and a DVB track of
-  a TV recording is left with its reason.
+  because Tesseract misreads some cues, and Open in Edit Subtitles on its row corrects it in the
+  Edit step before you accept it. The text has no italics, and a DVB track of a TV recording is
+  left with its reason.
 - **Settings — Tesseract and its language models are on Settings → Media Tools.** Install beside
   Tesseract downloads its English model, and Install beside Other Subtitle Languages downloads the
   models of the other nine languages, each at a pinned version whose checksum Tabularr checks. The
   Debian and RPM packages recommend Tesseract, the Arch package lists it as optional, and the
-  container image includes it. On Windows and macOS the page says how to install it.
+  container image includes it. On Windows and macOS the page says how to install it, and the
+  install guide of each system gives its command with the other media tools.
 - **Tasks — Set Languages of Undetermined Subtitle Tracks reads the language of a picture
   subtitle.** Once Tesseract and its models are installed, a PGS track, and a VobSub track of an MKV
   file, that is tagged undetermined is read on a sample of its cues and tagged by the rule a text
@@ -455,6 +456,12 @@ All notable changes to this project are documented here. The format follows
   renamed to another episode still lists the other files of the episode it left, with a note that
   an earlier version of it was there. The update gives each file its own line once, and the
   running time of a title, its file counts, and Library History still count each episode once.
+- **UI — A preset you add from Templates takes each later fix of its template while you leave it as
+  it is.** A column, filter, or style preset added from the Templates tab, and each starter preset,
+  now takes the template's new form when an update ships one, its new name included while the
+  preset still has the template's name. A preset you change in any way, its name or its description
+  included, keeps what you saved from then on, and so does a duplicate of a preset. The update finds
+  the copies you saved before it that still match a form their template had, and those follow too.
 - **Tasks — Accept Staged Output's reasons on the Tasks page are clearer.** A refused Accept names
   the Staged Files row and the first part of a join rather than "the row" and "part 1", and says
   "a file that Accept moves" rather than "a file the install moves". When the trash could not take

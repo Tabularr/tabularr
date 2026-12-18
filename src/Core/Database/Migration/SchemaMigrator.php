@@ -444,6 +444,7 @@ class SchemaMigrator
             new Steps\V346VideoBitrateFigures(),
             new Steps\V347StatisticsWriters(),
             new Steps\V348GeneratedNamesAndOptionVersions(),
+            new Steps\V349TemplateCopiesFollowTheirTemplate(),
             new Steps\V350FileLineages(),
         ];
     }
