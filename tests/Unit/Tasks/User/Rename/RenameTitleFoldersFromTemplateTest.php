@@ -35,6 +35,7 @@ use App\MediaServer\MediaServerFolderIds;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ListedRunTitles;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\ReportUnits;
 use App\Tasks\Batch\Results\MetadataChangeKind;
@@ -70,6 +71,8 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
 {
     use CreatesTemporaryDirectories;
     use HoldsFolderClaims;
+    /** Whether the run starts the task with its title folders, as a run by pages does, or with its whole list. */
+    private bool $byTitles = false;
 
     /** The titles the test holds back as matched only by search, or null for none. */
     private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
@@ -487,6 +490,13 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
     }
 
     /** Two titles of one run that the cut would give one name both keep their own, and each names the other. */
+    /** A run started with its title folders, as a run by pages starts it, leaves both titles as the whole list does. */
+    public function testARunStartedWithItsTitleFoldersLeavesBothTitles(): void
+    {
+        $this->byTitles = true;
+        $this->testTwoTitlesThatWouldGetOneNameAreBothLeft();
+    }
+
     public function testTwoTitlesThatWouldGetOneNameAreBothLeft(): void
     {
         mkdir($this->root . '/other');
@@ -497,9 +507,15 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         $task = $this->task(byFolder: true, options: ['shorten_long_titles' => true, 'most_title_characters' => 19]);
 
         $lines = [];
-        $task->beforeRun(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files), static function (string $line) use (&$lines): void {
+        $paths = array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files);
+        $report = static function (string $line) use (&$lines): void {
             $lines[] = $line;
-        });
+        };
+        if ($this->byTitles) {
+            $task->beforeRunOfTitles(ListedRunTitles::of($paths, fn(string $path): string => str_starts_with($path, $this->title . '/') ? $this->title : dirname($path)), $report);
+        } else {
+            $task->beforeRun($paths, $report);
+        }
         self::assertSame(['Working out the new folder name of title 1 of 2…', 'Working out the new folder name of title 2 of 2…'], $lines);
         $details = [];
         foreach ($files as $file) {

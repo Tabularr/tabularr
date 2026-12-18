@@ -171,6 +171,35 @@ final class StarterRuleCopyFollowTest extends TestCase
         self::assertFalse($this->assertSucceeded($this->follow(self::APP_DIR)->noteCopy('4k', $named)));
     }
 
+    /**
+     * A starter a later version renames keeps its ID, so a rule saved unchanged from it follows it and takes
+     * its new name, as a copy of a track template does, while a rule with the name and a number keeps its
+     * name and a rule a person changed stays as it is.
+     */
+    public function testACopyFollowsItsStarterThroughARename(): void
+    {
+        $copy = $this->add('4K');
+        $numbered = $this->add('4K 2');
+        $changed = $this->add('4K 3');
+        $this->save($changed, '4K 3', 'sync');
+        $renamed = $this->newerStarter(rename: 'Ultra HD');
+
+        self::assertSame(2, $this->assertSucceeded($this->follow($renamed)->follow()));
+
+        $followed = $this->assertSucceeded($this->rules->storedCopy($copy));
+        self::assertSame('Ultra HD', $followed['name']);
+        self::assertSame(self::NEWER_DESCRIPTION, $followed['config']['description'] ?? null);
+        $record = TemplateRecord::fromJson($followed['template_json']);
+        self::assertNotNull($record);
+        self::assertSame('4k', $record->template, 'The record still names the starter by its ID.');
+        self::assertSame('Ultra HD', $record->templateName);
+        self::assertSame('Ultra HD', $this->assertSucceeded($this->starters($renamed)->find('4k'))['name'] ?? null);
+        self::assertSame('4K 2', $this->assertSucceeded($this->rules->storedCopy($numbered))['name']);
+        self::assertSame(self::NEWER_DESCRIPTION, $this->assertSucceeded($this->rules->storedCopy($numbered))['config']['description'] ?? null);
+        self::assertNull(TemplateRecord::fromJson($this->assertSucceeded($this->rules->storedCopy($changed))['template_json']));
+        self::assertSame(0, $this->assertSucceeded($this->follow($renamed)->follow()), 'A second start changes nothing.');
+    }
+
     /** A rule whose starter this version no longer ships stays as it is. */
     public function testACopyOfAStarterNoLongerShippedStaysAsItIs(): void
     {
@@ -262,8 +291,8 @@ final class StarterRuleCopyFollowTest extends TestCase
         return new StarterRuleCopyFollow($this->rules, $this->starters($appDir), new MediaWriteTransaction($this->main, $logger, new SqliteRunnerFactory()), new ResultHandler($logger), $logger);
     }
 
-    /** An app folder whose 4K starter is a newer form, or that ships no 4K. */
-    private function newerStarter(bool $remove = false): string
+    /** An app folder whose 4K starter is a newer form, under another name when one is given, or that ships no 4K. */
+    private function newerStarter(bool $remove = false, ?string $rename = null): string
     {
         $dir = $this->createTemporaryDirectory('newer-starters');
         mkdir($dir . '/web/assets/templates/tag_set', 0o777, true);
@@ -280,6 +309,7 @@ final class StarterRuleCopyFollowTest extends TestCase
                 if ($remove) {
                     continue;
                 }
+                $rule['name'] = $rename ?? $rule['name'];
                 $rule['description'] = self::NEWER_DESCRIPTION;
                 $rule['conditions'] = [['source' => 'video', 'field' => 'width', 'operator' => 'gte', 'values' => ['3800'], 'track' => 'same']];
             }

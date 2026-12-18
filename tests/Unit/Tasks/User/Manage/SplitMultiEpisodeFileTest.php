@@ -286,6 +286,40 @@ final class SplitMultiEpisodeFileTest extends TestCase
     }
 
     /**
+     * A file of three episodes whose first cut nothing places and whose second a nearly black
+     * screen places names both places, the first as the even share of the runtime it stays at.
+     */
+    public function testACutAtItsEvenShareBesideOneAtAWeakerSignIsNamedAsAShareOfTheRuntime(): void
+    {
+        $ffmpeg = self::createStub(CommandRunner::class);
+        $output = '';
+        $ffmpeg->method('output')->willReturnCallback(static function () use (&$output): string {
+            return $output;
+        });
+        $ffmpeg->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$output): Result {
+            $argv = $command->argv();
+            $from = (float) $argv[(int) array_search('-ss', $argv, true) + 1];
+            $length = (float) $argv[(int) array_search('-t', $argv, true) + 1];
+            // Only the second window, around 40:00, holds a nearly black screen, from 2450 to 2450.4.
+            $output = str_contains(implode(' ', $argv), 'scdet') && $from <= 2450.0 && 2450.4 <= $from + $length
+                ? sprintf('[blackdetect @ 0x1] black_start:%s black_end:%s black_duration:0.4', 2450.0 - $from, 2450.4 - $from)
+                : '';
+
+            return Result::success();
+        });
+        $faint = new \App\MediaProcessing\Splitting\FaintCutDetector($ffmpeg, self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), ToolPaths::offPath());
+
+        $outcome = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: false, dryRun: true, ffmpeg: $ffmpeg, options: [SplitMultiEpisodeFile::SEARCH_FOR_WEAKER_SIGNS => true], faint: $faint)
+            ->processItem(new TaskRunFile('/nonexistent-xyz/Show/Season 01/Show S01E01-E03 Three Titles.mkv'))->getValue();
+
+        self::assertNotNull($outcome->report);
+        self::assertContains(
+            'Turn on Allow Unconfirmed Cuts to cut it at the even share of the runtime at 20:00 and the nearly black screen at 40:50, or set the cuts yourself with Choose Where to Cut.',
+            array_map(static fn($detail) => $detail->text, $outcome->report->details),
+        );
+    }
+
+    /**
      * A file left whole because nothing confirms a cut says too what the search could not use,
      * here the search for nearly black screens that Search for Weaker Signs turns on, which failed.
      */
@@ -324,7 +358,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
 
         self::assertSame('Would split into 2 parts', $outcome->report?->summary);
         self::assertStringContainsString(
-            'The file may hold 1 episode, not the 2 its name gives, because it runs 1:00:00, about as long as 1 other episode of the series, and the 2 episodes run 2:00:00 together.',
+            'The file may hold 1 episode, not the 2 its name gives, because it runs 1:00:00, about as long as 1 episode of the series usually runs, while the runtimes stored for the 2 episodes in its name add up to 2:00:00.',
             implode(' ', array_map(static fn($detail): string => (string) $detail->text, $outcome->report->details)),
         );
     }

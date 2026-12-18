@@ -141,7 +141,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
             'key'         => self::SEARCH_FOR_WEAKER_SIGNS,
             'type'        => 'checkbox',
             'label'       => 'Search for Weaker Signs',
-            'description' => 'A cut that no black screen or chapter mark confirms is put at a nearly black screen or a scene change during a silence in its search window, when there is one, rather than at the exact share of the runtime. The cut stays unconfirmed, so it is made only with Allow Unconfirmed Cuts on, and Choose Where to Cut shows these places. The window is read once more for each such cut, which adds a few seconds.',
+            'description' => 'A cut that no black screen or chapter mark confirms is put at a nearly black screen or a scene change during a silence in its search window, when there is one, rather than at the exact share of the runtime. The cut stays unconfirmed, so it is made only with Allow Unconfirmed Cuts on, and Choose Where to Cut shows these places. The window is read once more for each such cut, which takes about as long as the search for black screens in it.',
             'folded'      => true,
         ],
         [
@@ -895,8 +895,8 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     /**
      * Where the cuts nothing confirms fall. With no weaker sign among them it is the even share of
      * the runtime, such as "the exact half", and otherwise each cut in order, at the weaker sign
-     * that placed it or at its even share, such as "the even share at 7:00 and the nearly black
-     * screen at 14:10".
+     * that placed it or at its even share, such as "the even share of the runtime at 7:00 and the
+     * nearly black screen at 14:10".
      */
     private static function unconfirmedPlaces(SplitCutPlan $plan, int $episodeCount): string
     {
@@ -906,7 +906,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         }
         $places = [];
         foreach ($plan->unconfirmed as $index => $share) {
-            $places[] = $placed[$index] ?? sprintf('the even share at %s', DurationFormatter::position($share));
+            $places[] = $placed[$index] ?? sprintf('the even share of the runtime at %s', DurationFormatter::position($share));
         }
 
         return ListWords::joined($places);

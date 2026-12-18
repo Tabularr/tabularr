@@ -57,6 +57,53 @@ final class SidecarFilesTest extends TestCase
     }
 
     /**
+     * In a folder that ignores letter case, as on NTFS, a sidecar named like the video in other
+     * letters is the video's, and a longer name of another video still keeps its own in any case,
+     * while a folder that tells case apart keeps them apart. On lab guest 1488, 767 saw
+     * "zodiac alone (2007).nfo" stay beside "ZODIAC ALONE (2007).MKV" when the video went to the trash.
+     */
+    public function testASidecarInOtherLettersIsTheVideosWhereTheFolderIgnoresCase(): void
+    {
+        $folder = ['zodiac alone (2007).nfo', 'Zodiac Alone (2007).en.SRT', 'zodiac alone (2007) 2.mkv', 'ZODIAC ALONE (2007) 2.nfo', 'ZODIAC ALONE (2007).MKV'];
+
+        self::assertSame(['zodiac alone (2007).nfo', 'Zodiac Alone (2007).en.SRT'], SidecarFiles::sidecarNames('ZODIAC ALONE (2007).MKV', $folder, ignoreCase: true));
+        self::assertSame(['ZODIAC ALONE (2007) 2.nfo'], SidecarFiles::sidecarNames('ZODIAC ALONE (2007).MKV', $folder), 'A folder that tells case apart compares bytes, where only the capitals match.');
+        self::assertSame(['ZODIAC ALONE (2007) 2.nfo'], SidecarFiles::sidecarNames('zodiac alone (2007) 2.mkv', $folder, ignoreCase: true));
+    }
+
+    /** A sidecar in other letters takes the video's new name and keeps its own remainder. */
+    public function testASidecarInOtherLettersTakesTheNewStem(): void
+    {
+        self::assertSame('Zodiac Alone (2007).en.srt', SidecarFiles::targetName('zodiac alone (2007).en.srt', 'ZODIAC ALONE (2007).MKV', 'Zodiac Alone (2007).mkv'));
+        self::assertSame('Élite (2018).nfo', SidecarFiles::targetName('ÉLITE (2018).nfo', 'élite (2018).mkv', 'Élite (2018).mkv'));
+    }
+
+    /**
+     * On a disk that ignores case a rename of the video takes a sidecar in other letters along, and
+     * a run leaves it out as a file of its own. Read on the disk the tests run on, so it runs only
+     * where that disk ignores case, as NTFS does.
+     */
+    public function testARenameTakesASidecarInOtherLettersOnADiskThatIgnoresCase(): void
+    {
+        $dir = $this->createTemporaryDirectory('sidecar-case');
+        foreach (['ZODIAC ALONE (2007).MKV', 'zodiac alone (2007).nfo', 'zodiac alone (2007).en.srt'] as $name) {
+            file_put_contents($dir . '/' . $name, $name);
+        }
+        if (!\App\Core\Files\FolderCase::ignoresCase($dir, ['ZODIAC ALONE (2007).MKV'])) {
+            self::markTestSkipped('The disk the tests run on tells letter case apart.');
+        }
+        $sidecars = new SidecarFiles(FileTransferFactory::sameDevice(), new ResultHandler(self::createStub(LoggerInterface::class)), FixedLongNameConfig::policy(), OwedSidecarMovesFactory::repository());
+
+        $plan = $sidecars->plan($dir . '/ZODIAC ALONE (2007).MKV', 'Zodiac Alone (2007).mkv');
+
+        self::assertTrue($plan->isSuccess());
+        $moves = array_combine(array_map(static fn(SidecarMove $move): string => basename($move->oldPath), $plan->getValue()), array_map(static fn(SidecarMove $move): string => basename($move->newPath), $plan->getValue()));
+        ksort($moves);
+        self::assertSame(['zodiac alone (2007).en.srt' => 'Zodiac Alone (2007).en.srt', 'zodiac alone (2007).nfo' => 'Zodiac Alone (2007).nfo'], $moves);
+        self::assertSame([$dir . '/ZODIAC ALONE (2007).MKV'], SidecarFiles::withoutSidecars([$dir . '/ZODIAC ALONE (2007).MKV', $dir . '/zodiac alone (2007).nfo', $dir . '/zodiac alone (2007).en.srt']));
+    }
+
+    /**
      * The cases the preview's sidecarTarget() runs too.
      *
      * @return iterable<string, array{string, string, string, string}>

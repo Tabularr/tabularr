@@ -17,6 +17,8 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\Tasks\Batch\Models\RunTitle;
+use App\Tasks\Batch\Models\RunTitles;
 
 /**
  * The working table of a batch run that works a page of titles at a time: the files the run found,
@@ -32,14 +34,15 @@ use App\Core\Utils\RowCast;
  *   run sorts its list in.
  * - `temp.run_list` holds each listed file at its place in that order with its title folder.
  * - `temp.run_titles` holds each title folder's count of files, which a title's completion waits
- *   for, and `temp.run_batches` the first place and the count of each title folder or each season
+ *   for, with its first file and that file's place, which a task's `beforeRun()` reads the run's
+ *   titles by, and `temp.run_batches` the first place and the count of each title folder or each season
  *   or title row, which orders the batches of a run that works a title, a season, or a unit at a
  *   time as {@see BatchFileDiscoverer::buildBatches()} and the report units order them: by the
  *   place of each one's first file.
  * - `temp.run_unit_of`, `temp.run_units`, and `temp.run_ids` hold each file's season or title row,
  *   each such row's key, name, and batch, and each file's library ID, as the run learns them.
  */
-class RunList
+class RunList implements RunTitles
 {
     /** Rows one INSERT writes, the size that kept the prototype's listing no slower than develop's. */
     private const int ROWS_PER_INSERT = 500;
@@ -58,8 +61,11 @@ class RunList
     /** How many rows the run's list holds, written or not. */
     private int $count = 0;
 
-    /** Whether {@see orderBy()} ordered the batches by season or title row rather than by title folder. */
-    private bool $orderedByUnit = false;
+    /** What a batch of the run holds, as {@see orderBy()} last set it: a title folder, a season or title row, or a named folder. */
+    private string $batchedBy = 'title';
+
+    /** @var Result<mixed>|null The first read of {@see titles()} or {@see filesOf()} the table did not answer. */
+    private ?Result $titlesFailure = null;
 
     public function __construct(
         MainDatabase $mainDatabase,
@@ -78,6 +84,7 @@ class RunList
      */
     public function open(): Result
     {
+        $this->titlesFailure = null;
         $this->found = [];
         $this->listed = [];
         $this->count = 0;
@@ -85,7 +92,7 @@ class RunList
         return $this->each([
             ...self::dropAll(),
             'CREATE TEMP TABLE run_found (path TEXT NOT NULL, accepted INTEGER NOT NULL)',
-            'CREATE TEMP TABLE run_list (seq INTEGER PRIMARY KEY, path TEXT NOT NULL, title TEXT NOT NULL, grp TEXT NOT NULL)',
+            'CREATE TEMP TABLE run_list (seq INTEGER PRIMARY KEY, path TEXT NOT NULL, title TEXT NOT NULL, grp TEXT NOT NULL, dir TEXT NOT NULL)',
             'CREATE TEMP TABLE run_unit_of (seq INTEGER PRIMARY KEY, unit_id INTEGER NOT NULL)',
             'CREATE TEMP TABLE run_ids (seq INTEGER PRIMARY KEY, media_file_id INTEGER NOT NULL)',
             'CREATE TEMP TABLE run_relabels (unit_id INTEGER PRIMARY KEY, label TEXT NOT NULL)',
@@ -197,13 +204,14 @@ class RunList
     }
 
     /**
-     * Lists one file of the run, after every file listed before it, with its title folder.
+     * Lists one file of the run, after every file listed before it, with its title folder and, for
+     * a run in batches of a named folder, the folder whose batch it goes in.
      *
      * @return Result<null>
      */
-    public function add(string $path, string $title): Result
+    public function add(string $path, string $title, string $folder = ''): Result
     {
-        $this->listed[] = [$path, $title, $title !== '' && $title !== $path ? $title : dirname($path)];
+        $this->listed[] = [$path, $title, $title !== '' && $title !== $path ? $title : dirname($path), $folder];
         $this->count++;
 
         return count($this->listed) >= self::ROWS_PER_INSERT ? $this->flushListed() : Result::success();
@@ -300,9 +308,9 @@ class RunList
         }
         if ($moved > 0) {
             $rebuilt = $this->each([
-                'CREATE TEMP TABLE run_list_ordered AS SELECT l.path, l.title, l.grp FROM temp.run_list l LEFT JOIN temp.run_ord o ON o.seq = l.seq ORDER BY COALESCE(o.ord, l.seq)',
+                'CREATE TEMP TABLE run_list_ordered AS SELECT l.path, l.title, l.grp, l.dir FROM temp.run_list l LEFT JOIN temp.run_ord o ON o.seq = l.seq ORDER BY COALESCE(o.ord, l.seq)',
                 'DELETE FROM temp.run_list',
-                'INSERT INTO temp.run_list (seq, path, title, grp) SELECT rowid, path, title, grp FROM temp.run_list_ordered ORDER BY rowid',
+                'INSERT INTO temp.run_list (seq, path, title, grp, dir) SELECT rowid, path, title, grp, dir FROM temp.run_list_ordered ORDER BY rowid',
                 'DROP TABLE temp.run_list_ordered',
             ], 'reorder');
             if ($rebuilt->isFailure()) {
@@ -361,20 +369,30 @@ class RunList
         return $this->each([
             'DROP TABLE IF EXISTS temp.run_found',
             'CREATE INDEX temp.run_list_title ON run_list (title, seq)',
-            'CREATE TEMP TABLE run_titles (title TEXT PRIMARY KEY, files INTEGER NOT NULL) WITHOUT ROWID',
-            'INSERT INTO temp.run_titles (title, files) SELECT title, count(*) FROM temp.run_list GROUP BY title',
+            'CREATE TEMP TABLE run_titles (title TEXT PRIMARY KEY, files INTEGER NOT NULL, first INTEGER NOT NULL, first_path TEXT NOT NULL) WITHOUT ROWID',
+            'INSERT INTO temp.run_titles (title, files, first, first_path) SELECT title, count(*), min(seq), path FROM temp.run_list GROUP BY title',
+            'CREATE UNIQUE INDEX temp.run_titles_first ON run_titles (first)',
         ], 'seal');
     }
 
     /**
-     * Orders the run's batches by the place of the first file of each title folder, or of each
-     * season or title row once {@see setUnits()} named every file's, for {@see pageInOrder()}.
+     * Orders the run's batches by the place of the first file of each title folder, of each
+     * season or title row once {@see setUnits()} named every file's, or of each named folder the
+     * files were listed in, for {@see pageInOrder()}.
      *
      * @return Result<null>
      */
-    public function orderBy(bool $units): Result
+    public function orderBy(bool $units, bool $folders = false): Result
     {
-        $this->orderedByUnit = $units;
+        $this->batchedBy = $units ? 'unit' : ($folders ? 'folder' : 'title');
+        if (!$units && $folders) {
+            return $this->each([
+                'DROP TABLE IF EXISTS temp.run_batches',
+                'CREATE INDEX IF NOT EXISTS temp.run_list_dir ON run_list (dir, seq)',
+                'CREATE TEMP TABLE run_batches (first INTEGER PRIMARY KEY, batch_key TEXT NOT NULL, files INTEGER NOT NULL)',
+                'INSERT INTO temp.run_batches (first, batch_key, files) SELECT min(seq), dir, count(*) FROM temp.run_list GROUP BY dir',
+            ], 'order');
+        }
 
         return $this->each($units
             ? [
@@ -417,6 +435,109 @@ class RunList
         }
 
         return Result::successWithArray($totals, 'Title totals read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The run's title folders, read a page of titles at a time. A read the table does not answer
+     * ends them there, and {@see titlesFailure()} keeps it.
+     */
+    #[\Override]
+    public function titles(): iterable
+    {
+        $after = 0;
+        while (true) {
+            $page = $this->titlesAfter($after);
+            if ($page->isFailure()) {
+                $this->titlesFailure ??= $page;
+
+                return;
+            }
+            if ($page->getValue() === []) {
+                return;
+            }
+            foreach ($page->getValue() as $title) {
+                $after = $title['first'];
+                yield new RunTitle($title['title'], $title['first_path'], $title['files']);
+            }
+        }
+    }
+
+    #[\Override]
+    public function filesOf(array $titlePaths): array
+    {
+        $read = $this->pathsOfTitles($titlePaths);
+        if ($read->isFailure()) {
+            $this->titlesFailure ??= $read;
+
+            return [];
+        }
+
+        return $read->getValue();
+    }
+
+    /** @return Result<mixed>|null The first read of the run's titles the table did not answer, or null. */
+    public function titlesFailure(): ?Result
+    {
+        return $this->titlesFailure;
+    }
+
+    /**
+     * The title folders whose first file comes after list place `$afterFirst`, a page of them, in
+     * the order of each one's first file, each with that file and its count of files.
+     *
+     * @return Result<list<array{title: string, first: int, first_path: string, files: int}>>
+     */
+    public function titlesAfter(int $afterFirst): Result
+    {
+        $read = $this->runner->fetchAll(
+            'SELECT title, first, first_path, files FROM temp.run_titles WHERE first > :after ORDER BY first LIMIT :limit',
+            [':after' => [$afterFirst, SQLITE3_INTEGER], ':limit' => [SettingsRegistry::TASK_RUN_LIST_BATCHES_PER_READ, SQLITE3_INTEGER]],
+            'RunList titlesAfter',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $titles = [];
+        foreach ($read->getValue() as $row) {
+            $titles[] = [
+                'title'      => RowCast::string($row['title'] ?? ''),
+                'first'      => RowCast::int($row['first'] ?? 0),
+                'first_path' => RowCast::string($row['first_path'] ?? ''),
+                'files'      => RowCast::int($row['files'] ?? 0),
+            ];
+        }
+
+        return Result::successWithArray($titles, 'Titles read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The listed files of these title folders, in the list's order.
+     *
+     * @param list<string> $titles
+     * @return Result<list<string>>
+     */
+    public function pathsOfTitles(array $titles): Result
+    {
+        $paths = [];
+        foreach (array_chunk(array_values(array_unique($titles)), self::ROWS_PER_INSERT) as $chunk) {
+            $in = self::list($chunk);
+            $read = $this->runner->fetchAll(
+                'SELECT seq, path FROM temp.run_list WHERE title IN (' . $in->sql . ')',
+                $in->bindings,
+                'RunList pathsOfTitles',
+                LogCategory::forClass(self::class),
+            );
+            if ($read->isFailure()) {
+                return $read;
+            }
+            foreach ($read->getValue() as $row) {
+                $paths[RowCast::int($row['seq'] ?? 0)] = RowCast::string($row['path'] ?? '');
+            }
+        }
+        ksort($paths);
+
+        return Result::successWithArray(array_values($paths), 'Paths of titles read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -501,9 +622,11 @@ class RunList
         }
         $page = [];
         foreach ($batches as $batch) {
-            $read = $this->orderedByUnit
-                ? $this->rows('l.seq IN (SELECT seq FROM temp.run_unit_of WHERE unit_id = :unit_id) ORDER BY l.seq', [':unit_id' => [(int) $batch['key'], SQLITE3_INTEGER]], 'RunList unit')
-                : $this->rows('l.title = :title ORDER BY l.seq', [':title' => [$batch['key'], SQLITE3_TEXT]], 'RunList title');
+            $read = match ($this->batchedBy) {
+                'unit' => $this->rows('l.seq IN (SELECT seq FROM temp.run_unit_of WHERE unit_id = :unit_id) ORDER BY l.seq', [':unit_id' => [(int) $batch['key'], SQLITE3_INTEGER]], 'RunList unit'),
+                'folder' => $this->rows('l.dir = :dir ORDER BY l.seq', [':dir' => [$batch['key'], SQLITE3_TEXT]], 'RunList folder'),
+                default => $this->rows('l.title = :title ORDER BY l.seq', [':title' => [$batch['key'], SQLITE3_TEXT]], 'RunList title'),
+            };
             if ($read->isFailure()) {
                 return $read;
             }
@@ -812,7 +935,7 @@ class RunList
         $rows = $this->listed;
         $this->listed = [];
 
-        return $this->insertRows('INSERT INTO temp.run_list (path, title, grp)', 3, $rows, 'RunList list write');
+        return $this->insertRows('INSERT INTO temp.run_list (path, title, grp, dir)', 4, $rows, 'RunList list write');
     }
 
     /**

@@ -26,7 +26,9 @@ use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\RunTitles;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\StartsRunFromTitles;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -47,6 +49,8 @@ use App\Tasks\Results\TaskResultRepository;
  */
 abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implements RunStartProcessorInterface, LeadsWithConnectionsNotReadInterface
 {
+    use StartsRunFromTitles;
+
     #[SkipReason(when: 'The file belongs to no series or movie of the library, or lies outside its title folder.')]
     private const string NOT_SERIES = 'The file belongs to no series or movie';
 
@@ -168,7 +172,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
 
     /** Starts the run with no request made. */
     #[\Override]
-    public function beforeRun(array $files, ?\Closure $report = null): void
+    public function beforeRunOfTitles(RunTitles $titles, ?\Closure $report = null): void
     {
         $this->run = null;
         $this->chosen = [];

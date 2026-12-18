@@ -39,9 +39,12 @@ final class TitleHistoryPresenter
     ) {}
 
     /**
-     * The dialog's model of one title, or a failure when the title is not there.
+     * The dialog's model of one title, or a failure when the title is not there. A title found
+     * before the Title History began has no first folder, because the history never saw it, and
+     * `historySince` says since when the history is kept, as "since 2026-12-14". For any other
+     * title it is ''.
      *
-     * @return Result<array{titleId: int, name: string, path: string, found: string, firstFolder: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string, log: int}>}>
+     * @return Result<array{titleId: int, name: string, path: string, found: string, firstFolder: string, historySince: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string, log: int}>}>
      */
     public function model(int $titleId): Result
     {
@@ -58,6 +61,13 @@ final class TitleHistoryPresenter
         if ($title === null) {
             return Result::invalidArgumentFailure('This title is no longer in the library.');
         }
+        $began = $this->history->began();
+        if ($began->isFailure()) {
+            return $began;
+        }
+        $foundAt = strtotime($title['found_at'] . ' UTC');
+        $beganAt = $began->getValue();
+        $foundBefore = $beganAt !== null && $foundAt !== false && $foundAt < $beganAt;
         $labels = $this->labels($events->getValue());
 
         $byParent = [];
@@ -116,7 +126,8 @@ final class TitleHistoryPresenter
             'name'        => TitleYear::name($title['title'], $title['year']),
             'path'        => $title['path'],
             'found'       => $this->dates->event($title['found_at']),
-            'firstFolder' => $firstFolder,
+            'firstFolder' => $foundBefore ? '' : $firstFolder,
+            'historySince' => $foundBefore ? $this->dates->sinceDay($this->dates->localDate($beganAt)) : '',
             'lines'       => $lines,
         ]);
     }

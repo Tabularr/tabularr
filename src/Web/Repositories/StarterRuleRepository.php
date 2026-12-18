@@ -15,8 +15,9 @@ use App\Library\TitleTags\TagSets\TagSetRule;
 /**
  * The starter Auto Tagging rules: the rules of the Starter Rules tag set that comes with the app,
  * which a person adds one at a time from the Auto Tagging pane or the rule dialog. Each is named by
- * a slug of its rule's name and listed under the group of its tag. PRESET_TEMPLATES.md "Starter
- * rules" holds the shape.
+ * the ID its file gives it, which never changes when a later version renames the starter, so a saved
+ * copy follows it, and is listed under the group of its tag. PRESET_TEMPLATES.md "Starter rules"
+ * holds the shape.
  *
  * @phpstan-type StarterRule array{id: string, name: string, category: string, description: string, keywords: list<string>, tag: array{label: string, color: string, icon: string}, assignment_mode: string, file_match_mode: string, file_extensions: string, conditions: list<array<string, mixed>>}
  */
@@ -41,7 +42,8 @@ final readonly class StarterRuleRepository
             return $found;
         }
         $set = $found->getValue()['set'] ?? null;
-        $starters = $set === null ? [] : array_map(static fn(TagSetRule $rule): array => self::starter($set, $rule), $set->rules);
+        $ids = $found->getValue()['rule_ids'] ?? [];
+        $starters = $set === null ? [] : array_map(static fn(TagSetRule $rule, int $position): array => self::starter($set, $rule, $ids[$position] ?? ''), $set->rules, array_keys($set->rules));
         usort($starters, static fn(array $a, array $b): int => [$a['category'], $a['name']] <=> [$b['category'], $b['name']]);
 
         return Result::successWithArray($starters, sprintf('Found %s.', CountFormatter::withNoun(count($starters), 'starter rule', 'starter rules')), LogLevel::Debug)
@@ -67,20 +69,23 @@ final readonly class StarterRuleRepository
             : Result::successWithArray($starter, 'Starter rule found.', LogLevel::Debug);
     }
 
-    /** The id of a rule: its name in lowercase letters and digits joined by dashes. */
+    /**
+     * The id a rule's name gives it, its name in lowercase letters and digits joined by dashes, which a
+     * starter whose file gives it no ID of its own takes.
+     */
     public static function id(string $name): string
     {
         return trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-');
     }
 
     /** @return StarterRule */
-    private static function starter(TagSet $set, TagSetRule $rule): array
+    private static function starter(TagSet $set, TagSetRule $rule, string $id): array
     {
         $tag = $set->tag($rule->tags[0]);
         $group = $tag?->group === null ? null : $set->group($tag->group);
 
         return [
-            'id'              => self::id($rule->name),
+            'id'              => $id === '' ? self::id($rule->name) : $id,
             'name'            => $rule->name,
             'category'        => $group->name ?? 'Other',
             'description'     => $rule->description,

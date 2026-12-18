@@ -171,6 +171,17 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/SCAN (media_titles|other|mt)\b(?! USING)/', $plan);
     }
 
+    /** An album's crumb finds the albums of its name through the same index, and compares only their artists. */
+    public function testTheTitlePlaceOfAnAlbumFindsAlbumsOfItsNameThroughAnIndex(): void
+    {
+        $this->appDb()->exec("INSERT INTO media_titles (id, title, title_normalized, artist, title_path, kind, created_at, updated_at) VALUES (8, 'Some Album', 'some album', 'Some Artist', '/music/Some Artist/Some Album', 'album', '', '')");
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaDetailRepository::class)->fetchTitlePlace(8)->isSuccess());
+        $plan = $this->naming($plans, 'media_titles');
+
+        self::assertStringContainsString('idx_media_titles_search_name', $plan);
+        self::assertDoesNotMatchRegularExpression('/SCAN (media_titles|other|mt)\b(?! USING)/', $plan);
+    }
+
     /**
      * CLEAN-TITLES-QUEUE-ALBUMS: before a title follows its folder to a new place, the files, titles,
      * and library paths that stand there are counted, and the files Shorten Long Paths for Windows

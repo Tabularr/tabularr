@@ -24,6 +24,7 @@ use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackStart;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\ListedRunTitles;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
@@ -55,6 +56,9 @@ use Tests\Support\SeriesWritersFactory;
 #[UsesClass(RenameMoveList::class)]
 final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
 {
+    /** Whether the run starts the task with its title folders, as a run by pages does, or with its whole list. */
+    private bool $byTitles = false;
+
     /** @var array<string, array<string, mixed>> The job's groups by key. */
     private array $groups = [];
 
@@ -164,6 +168,17 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             '4 of 4 files stand in TMDB Aired. 2 changed their numbers, and 2 moved from Season 02 to Season 01.',
             $this->groups['series:' . $this->show]['summary'],
         );
+    }
+
+    /**
+     * A run that works a page of titles at a time starts the task with the run's title folders,
+     * which plans each series with its own files and renames the same files as a run with the
+     * whole list.
+     */
+    public function testARunStartedWithItsTitleFoldersRenamesAsTheWholeList(): void
+    {
+        $this->byTitles = true;
+        $this->testASeriesIsRenamedWithItsSubtitlesAndItsEmptiedFolderGoes();
     }
 
     public function testADryRunChangesNothingAndSaysWhatItWould(): void
@@ -956,7 +971,12 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         if ($this->claims !== null) {
             $batch->setFileMutationClaim(new \App\Tasks\Batch\Locking\FileMutationClaim($this->claims, $this->logger, 7, new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock())));
         }
-        $task->beforeRun($paths);
+        if ($this->byTitles) {
+            $titleOf = array_column($this->rows('SELECT mf.file_path, mt.title_path FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id JOIN media_titles mt ON mt.id = mi.media_title_id'), 'title_path', 'file_path');
+            $task->beforeRunOfTitles(ListedRunTitles::of($paths, static fn(string $path): string => Cast::toString($titleOf[$path] ?? '')));
+        } else {
+            $task->beforeRun($paths);
+        }
         if ($afterStart !== null) {
             $afterStart();
         }

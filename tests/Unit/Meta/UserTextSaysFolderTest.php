@@ -118,6 +118,7 @@ final class UserTextSaysFolderTest extends TestCase
     private const array ALLOWED = [
         'src/Library/References/ReferenceDirectory.php: directory' => 'A directory of references is a list of them, not a folder.',
         'src/Library/Watch/Kernel32DirectoryChanges.php: directory' => 'A parameter name in the C declarations of a Windows function.',
+        'src/Core/Files/FileSystemErrorKind.php: directory' => 'The error messages Linux, macOS, and Windows write, which Tabularr reads and never shows.',
         'src/Tasks/Batch/Processors/BatchProcessor.php: directory' => 'The batch mode named directory, a value the command line takes.',
         'src/Web/About/ProjectCredits.php: Directory' => 'Directory Opus is the name of a program.',
         'site/content/credits.json: Directory' => 'Directory Opus is the name of a program.',
