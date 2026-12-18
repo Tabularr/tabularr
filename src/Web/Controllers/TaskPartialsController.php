@@ -1149,8 +1149,16 @@ class TaskPartialsController
         $byUnit = $reportUnits !== null && $job->reportUnit->groupsFiles();
         // A batch run writes its list while it is still finding files, and the list is shown once
         // it is whole, so a count that is only how far the listing got is never read as the run's.
-        $stagesResult = $this->taskJobRepository->progressStages($id)->log($this->resultHandler, __METHOD__);
-        $stages = $stagesResult->isSuccess() ? $stagesResult->getValue() : null;
+        // Only a running run that has not counted its files or started its work can still be
+        // finding them, because a run sent back to the queue starts again at none done, so the pull
+        // of a run that works its files reads no stage list, which the live updates keep current.
+        $unfinished = JobLifecycle::isUnfinishedStatus($job->status);
+        $sendsStages = !$unfinished || $request->getIntQuery('stages', 0) === 1;
+        $stages = null;
+        if ($sendsStages || $job->scopeFileCount < 1 || $job->percent < 1) {
+            $stagesResult = $this->taskJobRepository->progressStages($id)->log($this->resultHandler, __METHOD__);
+            $stages = $stagesResult->isSuccess() ? $stagesResult->getValue() : null;
+        }
         $findingFiles = $stages !== null && BatchRunStages::stillFindingFiles($stages);
         $followMediaFileId = !$byUnit && $request->getIntQuery('follow_live', 0) === 1 && JobLifecycle::isUnfinishedStatus($job->status)
             ? ($job->currentMediaFileId ?? 0)
@@ -1207,10 +1215,7 @@ class TaskPartialsController
         // rows the stage monitor updates live, unless the pull asks for the card, as the
         // browser's pull does while push is down and no live update reaches the card. The Run
         // card rides every pull with its retries.
-        $sideStages = null;
-        if (!JobLifecycle::isUnfinishedStatus($job->status) || $request->getIntQuery('stages', 0) === 1) {
-            $sideStages = $stages;
-        }
+        $sideStages = $sendsStages ? $stages : null;
 
         $renames = $this->seriesRenames($id, $job->taskKey);
         $realRunIds = $this->realRunIdsOf($job);
