@@ -42,6 +42,7 @@ use App\Web\Services\TitleCards;
  * @param array<string, mixed>|null $gridBlock The canvas grid's first block of rows.
  * @param string $filterRefusal Why the filter could not be applied, or "". The table then has no rows.
  * @param string $filterNotice What part of the filter matches nothing, or "".
+ * @param string $waitingNotice How many files the filter leaves out while Tabularr works out a value they wait for, or "".
  * @param string $styleNotice Which services the styles on the shown columns need, or "".
  * @param string $columnNotice Why the table shows the default columns in place of the chosen preset's, or "".
  */
@@ -65,6 +66,7 @@ $gridBlock = is_array($gridBlock ?? null) ? $gridBlock : ['rows' => []];
 
 $filterRefusal = Cast::toString($filterRefusal ?? '');
 $filterNotice = Cast::toString($filterNotice ?? '');
+$waitingNotice = Cast::toString($waitingNotice ?? '');
 $styleNotice = Cast::toString($styleNotice ?? '');
 $columnNotice = Cast::toString($columnNotice ?? '');
 
@@ -183,6 +185,15 @@ if ($view !== 'tree' && $totalMatches !== null) {
         Icon::StatusWarning,
         small: true,
         attributes: ['role' => 'status', 'data-filter-notice' => true],
+    ) ?>
+<?php endif; ?>
+<?php if ($waitingNotice !== ''): ?>
+    <?= Callout::html(
+        ViewEscape::escape($waitingNotice),
+        CalloutTone::Info,
+        Icon::StatusInfo,
+        small: true,
+        attributes: ['role' => 'status', 'data-waiting-notice' => true],
     ) ?>
 <?php endif; ?>
 <?php if ($styleNotice !== ''): ?>

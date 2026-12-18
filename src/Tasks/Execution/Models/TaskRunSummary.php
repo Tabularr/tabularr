@@ -440,6 +440,11 @@ final readonly class TaskRunSummary implements TaskOutcome
                     ? 'Nothing was processed: 1 file waits for its Detailed MediaInfo. The row of the file in this run says what to do.'
                     : 'Nothing was processed: ' . CountFormatter::format($this->deferred) . ' files wait for their Detailed MediaInfo. The row of each file in this run says what to do.';
             }
+            if (array_keys($this->deferredCauses) === [FileUseCause::StatisticsWriter->value]) {
+                return $this->deferred === 1
+                    ? 'Nothing was processed: 1 file waits for Tabularr to read which program wrote its statistics tags. The row of the file in this run says what to do.'
+                    : 'Nothing was processed: ' . CountFormatter::format($this->deferred) . ' files wait for Tabularr to read which program wrote their statistics tags. The row of each file in this run says what to do.';
+            }
             $them = $this->deferred === 1 ? 'it' : 'them';
             return $this->noted(sprintf(
                 'Nothing was processed: %s deferred %s. %s',

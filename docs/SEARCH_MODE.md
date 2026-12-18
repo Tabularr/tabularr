@@ -93,7 +93,9 @@ Automatic resolves through `FileSource::effective()` first, so it is Disk for a 
 started. The task's default still decides between its query and the plain listing whenever
 the library is read.
 
-`BatchFileDiscoverer::discover()` then sources the files, and these cases come before the mode:
+`BatchFileDiscoverer::discover()` then sources the files, or `listInto()` for a run that works a
+page of titles at a time, which keeps each file in the run's working table with the same rules
+and spellings, and these cases come before the mode:
 
 - A task implementing `NarrowsFoundFilesInterface` takes fewer files than were found, such as one
   for each title, and the run counts those alone. It sees the whole list before its first file. One that
@@ -194,6 +196,10 @@ can pass it. The per-file check stays and decides each file.
 - The condition keeps every file the evaluator passes on the stored rows.
   `FilterSqlCompilerTest` runs both against the same rows on the migrated schema, for every
   field of every track type and every operator.
+- The condition also keeps a file whose value of a condition's field waits, because Tabularr is
+  working it out again by newer rules, since the per-file check reads the record as those rules
+  work it out and may pass a file whose stored value would not. MEDIAINFO_READS.md "Values
+  Tabularr works out" says which fields wait.
 - A condition on a stored column compiles. One on a key held only in Misc or Extra, and a text
   test of a decimal column, are left to the per-file check, and the other conditions still
   narrow the files.
@@ -287,7 +293,9 @@ check refuses before reading a track, such as a container it cannot rewrite. A
 `*SearchQueryTest` beside a task proves that against the check itself, through
 `Tests\Support\Tasks\SeedsAQueryPrefilterLibrary`. A file no scan has read has no MediaInfo
 rows, so a query finds it once a scan reads it. A run that names the file, a trigger's run, and
-a run on Disk walk the disk and check it at once.
+a run on Disk walk the disk and check it at once. A task whose search reads a value Tabularr works out, as Find Low Bitrate for
+Resolution and Rebuild Track Size Metadata read the video bitrate, also keeps a file whose value
+waits, with `VideoBitrate::waitsSql()` or `MediaInfoDerivation::waitsSql()`.
 
 ## Validator rules
 

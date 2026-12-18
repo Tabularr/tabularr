@@ -266,6 +266,11 @@ final class TunableConstOwnershipTest extends TestCase
         'Tasks/System/StatisticsWriterBackfillDuty.php::BUDGET_SECONDS'
             => 'STAY: how long one tick of the background runner reads before the runner turns to its '
              . 'other duties, which sets only the pace of a read every file gets once.',
+        'Tasks/System/MediaInfoDerivationDuty.php::BATCH'
+            => 'STAY: how many files one transaction works out, which changes no answer.',
+        'Tasks/System/MediaInfoDerivationDuty.php::BUDGET_SECONDS'
+            => 'STAY: how long one tick of the background runner works before the runner turns to its '
+             . 'other duties, which sets only the pace of a pass every waiting file gets once.',
         'Streaming/HlsOutputDuty.php::LIMIT_FILE'
             => 'STAY: the name of the session file that holds a limit, not the limit itself.',
         'Streaming/MatroskaKeyframeIndex.php::DEFAULT_TIMESTAMP_SCALE'

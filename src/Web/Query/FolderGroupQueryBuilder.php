@@ -801,7 +801,7 @@ final class FolderGroupQueryBuilder
         if (($rule['source'] ?? '') !== 'general') {
             return null;
         }
-        $source = FilterSetSourceBuilder::filterSetSourceForRule('folder-count', $rule, $state->useMaterializedCalcRollups, $alloc);
+        $source = FilterSetSourceBuilder::filterSetSourceForRule('folder-count', $rule, $state->useMaterializedCalcRollups, $alloc, leaveOutWaiting: true);
         return $source === null || $source->negated || $source->keyColumn !== 'id'
             ? null
             : new SqlFragment('mf.id IN (' . $source->keySelectSql . ')', $source->bindings);

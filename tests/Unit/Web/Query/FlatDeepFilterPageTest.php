@@ -9,6 +9,7 @@ use App\Core\Database\QueryPlanAuditor;
 use App\Core\Database\QueryPlanViolation;
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\RowCast;
+use App\MediaInfo\MediaInfoDerivation;
 use App\Web\Http\Request;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\FolderGroupQueryBuilder;
@@ -31,7 +32,7 @@ final class FlatDeepFilterPageTest extends TestCase
         $this->db->exec('CREATE INDEX idx_media_files_sort_group_filename ON media_files(directory, filename COLLATE NOCASE, id DESC) WHERE deleted_at IS NULL');
         $this->db->exec('CREATE INDEX idx_media_files_library_live ON media_files(library_id, created_at, id) WHERE deleted_at IS NULL');
         $this->db->exec("CREATE INDEX idx_media_files_group_dir_sorted ON media_files(COALESCE(substr(file_path, 1, length(file_path) - length(filename) - 1), '') COLLATE NOCASE) WHERE deleted_at IS NULL");
-        $this->db->exec('CREATE TABLE mediainfo_general_tracks (id INTEGER PRIMARY KEY, media_file_id INTEGER NOT NULL UNIQUE, duration REAL)');
+        $this->db->exec('CREATE TABLE mediainfo_general_tracks (id INTEGER PRIMARY KEY, media_file_id INTEGER NOT NULL UNIQUE, duration REAL, derivation_version INTEGER NOT NULL DEFAULT ' . MediaInfoDerivation::VERSION . ', waits_for_read INTEGER NOT NULL DEFAULT 0)');
         $this->db->exec("INSERT INTO media_files (id, library_id, file_path, filename, directory, deleted_at) VALUES
             (1, 1, '/a/same.mkv', 'same.mkv', '/a', NULL),
             (2, 1, '/a/Same.mkv', 'Same.mkv', '/a', NULL),

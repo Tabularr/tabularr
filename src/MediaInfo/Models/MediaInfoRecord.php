@@ -6,6 +6,7 @@ namespace App\MediaInfo\Models;
 
 use App\Core\ScriptTaskApi;
 use App\Core\Utils\Json;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\MediaInfoParseSpeed;
 
 /**
@@ -94,17 +95,19 @@ final readonly class MediaInfoRecord
 
     /**
      * A copy whose video tracks carry `$writer` as the program that wrote the file's statistics tags,
-     * as ffprobe names it, or '' when no stream names one.
+     * as ffprobe names it, or '' when no stream names one. The bitrate figure and the mark of a file
+     * that waits for its writer read the writer, so the copy works its values out again by
+     * {@see MediaInfoDerivation}, because a read works a record out before ffprobe names the writer.
      */
     public function withStatisticsWriter(string $writer): self
     {
-        return new self(
+        return MediaInfoDerivation::again(new self(
             general    : $this->general,
             videoTracks: array_map(static fn(MediaInfoVideo $video): MediaInfoVideo => $video->withStatisticsWriter($writer), $this->videoTracks),
             audioTracks: $this->audioTracks,
             textTracks : $this->textTracks,
             music      : $this->music,
-        );
+        ));
     }
 
     /**
@@ -120,9 +123,12 @@ final readonly class MediaInfoRecord
         $canonical = [];
 
         if ($this->general !== null) {
+            // The stamp and the flag follow from the values, so they are left out, as MediaInfo's own
+            // values are while no rule changed one, which keeps the hash of a row stored before
+            // Tabularr kept them.
             $canonical['general'] = $this->modelToHashArray(
                 $this->general,
-                ['id', 'mediaFileId', 'sourceMtime', 'sourceSize', 'mediainfoHash', 'createdAt', 'updatedAt', 'parseSpeed'],
+                ['id', 'mediaFileId', 'sourceMtime', 'sourceSize', 'mediainfoHash', 'createdAt', 'updatedAt', 'parseSpeed', 'derivationVersion', 'waitsForRead'],
             );
             // A count of none was empty before it was 0, and the hash of a stored row says it
             // still is, so a file that did not change is not written again for it.
@@ -174,6 +180,9 @@ final readonly class MediaInfoRecord
         $props = get_object_vars($model);
         foreach ($excludeKeys as $key) {
             unset($props[$key]);
+        }
+        if (($props['given'] ?? null) === [] || (array_key_exists('given', $props) && $props['given'] === null)) {
+            unset($props['given']);
         }
         return $props;
     }
