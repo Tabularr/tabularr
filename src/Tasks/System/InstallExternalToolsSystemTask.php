@@ -381,7 +381,8 @@ class InstallExternalToolsSystemTask implements ExecutableTask
      * "Already up to date" is about a managed copy this app installed. "Already provided by
      * this system" is about one it deliberately did not touch. Folding the second into the
      * first would tell a user their managed install is current when there is no managed
-     * install at all.
+     * install at all. Each part starts with a tool's name, which keeps its own first letter, so
+     * dovi_tool stays dovi_tool at the start of the sentence.
      *
      * @param list<string> $installed
      * @param list<string> $skipped
@@ -400,6 +401,6 @@ class InstallExternalToolsSystemTask implements ExecutableTask
             $parts[] = ListWords::joined($systemProvided) . (count($systemProvided) === 1 ? ' comes' : ' come') . ' with this system';
         }
 
-        return $parts === [] ? '' : ucfirst(implode(', ', $parts)) . '.';
+        return $parts === [] ? '' : implode(', ', $parts) . '.';
     }
 }

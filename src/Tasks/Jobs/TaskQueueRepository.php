@@ -33,7 +33,9 @@ use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\SavedTaskOptions;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRegistry;
 
 /**
@@ -874,7 +876,7 @@ class TaskQueueRepository
 
         $wanted = PathHolds::waitKey($path);
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -989,7 +991,7 @@ class TaskQueueRepository
         $wantedPlan = $this->optionsSignature($plan);
         $wantedOptions = $this->optionsSignature($options);
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -1070,7 +1072,7 @@ class TaskQueueRepository
         $wantedOptions = $this->optionsSignature($options);
 
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -1375,7 +1377,7 @@ class TaskQueueRepository
         $wantedKind = $this->kindSignature($join->taskKey, $join->options);
         $candidates = [];
         foreach ($rows->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isFailure()) {
                 continue;
             }
@@ -1883,7 +1885,7 @@ class TaskQueueRepository
 
         $jobs = [];
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isSuccess() && self::isTakenInByARunningScan($decoded->getValue(), $scanKey)) {
                 $jobs[] = $decoded->getValue();
             }
@@ -2101,7 +2103,7 @@ class TaskQueueRepository
 
         $rows = [];
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = TaskJob::fromRow($row)->log($this->resultHandler, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -2162,6 +2164,37 @@ class TaskQueueRepository
         $result->finalize();
 
         return Result::successWithBool($this->db->changes() > 0, 'Queued job claim attempted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Stores the options a claimed run starts with, as this version reads them, with this
+     * version's number, when the run waited in the queue since an earlier version of the
+     * options. The run's record then shows what it ran with. See
+     * {@see \App\Tasks\Execution\TaskOptionHistory}.
+     *
+     * @param array<string, mixed> $options
+     * @return Result<null>
+     */
+    public function settleStartingOptions(int $jobId, array $options): Result
+    {
+        $json = Json::encodeValue($options, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($json === null) {
+            return Result::invalidJsonFailure('Could not encode the options of run #' . $jobId . ' for storage.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $written = $this->sqliteStatementRunner->execute(
+            'UPDATE jobs SET options_json = :options_json, options_version = :version WHERE id = :id',
+            [
+                ':options_json' => [$json, SQLITE3_TEXT],
+                ':version'      => [TaskOptionHistory::VERSION, SQLITE3_INTEGER],
+                ':id'           => [$jobId, SQLITE3_INTEGER],
+            ],
+            'settleStartingOptions',
+            LogCategory::forClass(self::class),
+        );
+
+        return $written->isFailure()
+            ? $written
+            : Result::success('Run #' . $jobId . ' starts with the options this version reads.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -2822,5 +2855,23 @@ class TaskQueueRepository
 
         // Delegate user-facing message to the shared helper
         return SqliteBusyRetry::formatUserError($errorCode, $rawMessage, $dbPath, $operation);
+    }
+
+    /**
+     * The run a row holds, with its options read as this version names them. See
+     * {@see SavedTaskOptions::job()}.
+     *
+     * @param array<string, mixed> $row
+     * @return Result<TaskJob>
+     */
+    private function readJob(array $row, string $context): Result
+    {
+        $decoded = TaskJob::fromRow($row)->log($this->resultHandler, $context);
+        if ($decoded->isFailure()) {
+            return $decoded;
+        }
+
+        /** @var Result<TaskJob> */
+        return Result::successWithObject(SavedTaskOptions::job($decoded->getValue(), $this->taskRegistry), 'Run read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

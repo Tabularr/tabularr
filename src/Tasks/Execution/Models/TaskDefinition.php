@@ -17,6 +17,7 @@ use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\TaskCategories;
+use App\Tasks\Execution\TaskOptionHistory;
 
 class TaskDefinition
 {
@@ -675,6 +676,17 @@ class TaskDefinition
     /** @return array<int|string, mixed> */
     public function getOptionsSchema(): array
     {
+        return TaskOptionHistory::shown($this->optionsSchema);
+    }
+
+    /**
+     * The task's fields as declared, with what each was stored as before, which only
+     * {@see \App\Tasks\Execution\SavedTaskOptions} reads.
+     *
+     * @return array<int|string, mixed>
+     */
+    public function getDeclaredOptionsSchema(): array
+    {
         return $this->optionsSchema;
     }
 
@@ -1067,7 +1079,7 @@ class TaskDefinition
             'parallel_limit'                => $this->parallelLimit,
             'scope'                         => $this->scope,
             'origin'                        => $this->origin->value,
-            'options_schema'                => $this->optionsSchema,
+            'options_schema'                => TaskOptionHistory::shown($this->optionsSchema),
             'default_options'               => $this->defaultOptions,
             'offers_undo'                   => $this->offersUndo,
             'file_history_restores'         => $this->fileHistoryRestores,

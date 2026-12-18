@@ -294,12 +294,12 @@ class AcceptStagedOutput extends AbstractBatchProcessor implements RelocatesSour
     {
         return match ($installed->getFailureReason()) {
             StagedInstallRefusal::NameTaken => Result::logicFailure('A file took a name the output goes to after the output was staged. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
-            StagedInstallRefusal::FileGone => Result::logicFailure('A file the install moves is no longer there. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
-            StagedInstallRefusal::FileChanged => Result::logicFailure('A file the install moves changed after the output was staged. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::FileGone => Result::logicFailure('A file that Accept moves is no longer there. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::FileChanged => Result::logicFailure('A file that Accept moves changed after the output was staged. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
             StagedInstallRefusal::SubtitlesNotCut => Result::logicFailure('A subtitle file of the original was not cut with it. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
-            StagedInstallRefusal::RowIncomplete => Result::logicFailure('The row does not say where part 1 goes. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
-            StagedInstallRefusal::TrashRefused => Result::fileSystemFailure('The trash cannot take a file the install moves there')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
-            StagedInstallRefusal::NotMoved => Result::fileSystemFailure('A file could not be moved into place')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::RowIncomplete => Result::logicFailure('The Staged Files row does not say where the first part goes. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::TrashRefused => Result::fileSystemFailure('The trash could not take a file that Accept moves there. The Events page says why.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::NotMoved => Result::fileSystemFailure('A file could not be moved into place. The Events page says why.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
             StagedInstallRefusal::PartlyPutBack => Result::fileSystemFailure('Part of the output could not be put back. Accept puts the rest in place, and Reject tries again to put it back.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
             default => Result::fileSystemFailure('Could not install the staged output')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
         };

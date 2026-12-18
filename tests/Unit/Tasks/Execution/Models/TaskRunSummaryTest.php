@@ -17,6 +17,36 @@ use PHPUnit\Framework\TestCase;
 
 final class TaskRunSummaryTest extends TestCase
 {
+    /**
+     * A run that staged outputs for a person to accept counts them as the task monitor's Staged tab
+     * does, so the sentence of a run that changed one file and staged three accounts for all four.
+     */
+    public function testAStagedOutputIsCountedInTheSentence(): void
+    {
+        $state = new ProcessState();
+        $state->setTotalItems(4);
+        for ($i = 0; $i < 4; $i++) {
+            $state->incrementTotalEvaluated();
+        }
+        $state->incrementTotalChanged();
+        for ($i = 0; $i < 3; $i++) {
+            $state->incrementTotalStaged();
+        }
+
+        self::assertSame('Completed: 4 checked, 1 changed, 3 staged of 4.', TaskRunSummary::fromProcessState($state)->terminalMessage());
+        self::assertSame(
+            '1 of 5 files failed, 4 were checked, 1 changed, and 3 staged.',
+            (new TaskRunSummary(5, 4, 1, 0, 1, staged: 3))->terminalMessage(),
+        );
+    }
+
+    /** A finder that found one file says "1 match", as Check Files Against Checksums does for one damaged file. */
+    public function testOneMatchIsCountedInTheSingular(): void
+    {
+        self::assertSame('Completed: 21 checked, 1 match of 21.', (new TaskRunSummary(21, 21, 0, 0, 0, matched: 1))->terminalMessage());
+        self::assertSame('Completed: 21 checked, 2 matches of 21.', (new TaskRunSummary(21, 21, 0, 0, 0, matched: 2))->terminalMessage());
+    }
+
     public function testFromProcessStateCopiesCanonicalCounts(): void
     {
         $state = new ProcessState();

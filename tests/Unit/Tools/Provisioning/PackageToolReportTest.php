@@ -496,7 +496,7 @@ final class PackageToolReportTest extends TestCase
     {
         $manager = new HostPackageManager(HostDistribution::El9, 'Rocky Linux 9.8 (Blue Onyx)');
         $lines = new PackageToolReport($manager, PackageToolReport::BINARIES)->lines();
-        $instruction = $manager->instruction([HostPackage::Ffmpeg, HostPackage::MediaInfo, HostPackage::MkvToolNix, HostPackage::InotifyTools]);
+        $instruction = $manager->instruction([HostPackage::Ffmpeg, HostPackage::MediaInfo, HostPackage::MkvToolNix, HostPackage::InotifyTools, HostPackage::Bzip2]);
 
         $printed = [];
         foreach ($lines as $line) {
@@ -591,6 +591,56 @@ final class PackageToolReportTest extends TestCase
                 $package . ' is missing from every zypper install line T17 reads.',
             );
         }
+    }
+
+    /**
+     * bzip2 unpacks the speech language model, which a minimal system may lack, so the report names
+     * it beside the media tools with what waits for it.
+     */
+    public function testAMissingBzip2IsNamedWithTheSpeechLanguageModelItUnpacks(): void
+    {
+        $expected = <<<'TEXT'
+              A media tool is missing. Tabularr runs without it, and this waits:
+
+                bzip2        installing the speech language model
+
+              This command installs it:
+
+                sudo apt install bzip2
+
+              To use copies kept elsewhere, set their paths in Settings → Media Tools,
+              under Custom Executable Paths.
+            TEXT;
+
+        self::assertSame($expected, self::text(HostDistribution::Debian, ['bzip2']));
+    }
+
+    /** bzip2 is in the base repositories of EL8 and EL9, so it alone adds no repository. */
+    public function testEl9MissingOnlyBzip2AddsNoRepository(): void
+    {
+        $expected = <<<'TEXT'
+              A media tool is missing. Tabularr runs without it, and this waits:
+
+                bzip2        installing the speech language model
+
+              This command installs it:
+
+                sudo dnf install bzip2
+
+              To use copies kept elsewhere, set their paths in Settings → Media Tools,
+              under Custom Executable Paths.
+            TEXT;
+
+        self::assertSame($expected, self::text(HostDistribution::El9, ['bzip2']));
+    }
+
+    /** With a tool from EPEL, the sentence says which of them the base repositories lack. */
+    public function testEl9MissingMediaInfoAndBzip2SaysOnlySomeComeFromAnotherRepository(): void
+    {
+        $lines = self::text(HostDistribution::El9, ['mediainfo', 'bzip2']);
+
+        self::assertStringContainsString("This system's own repositories do not hold some of them. mediainfo comes\n  from EPEL.", $lines);
+        self::assertStringContainsString("    sudo dnf install epel-release\n    sudo dnf install mediainfo bzip2\n", $lines);
     }
 
     /** The `.deb` branch of T17 reads the same report, and its package line is `apt install`. */

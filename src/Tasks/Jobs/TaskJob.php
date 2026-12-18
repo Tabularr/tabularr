@@ -148,6 +148,11 @@ final readonly class TaskJob
         public ReportUnit $reportUnit = ReportUnit::File,
         /** How many of a season or title run's units ended in each tab, empty for a file run. */
         public OutcomeTally $unitCounts = new OutcomeTally(),
+        /**
+         * The version of the options {@see $options} was saved in, as `options_version` holds it,
+         * or null for a query that does not read it. See {@see \App\Tasks\Execution\TaskOptionHistory}.
+         */
+        public ?int $optionsVersion = null,
     ) {
         $this->origin = $origin !== '' ? $origin : $triggerSource;
     }
@@ -160,6 +165,16 @@ final readonly class TaskJob
     public function withPresetUids(array $presetUids): self
     {
         return clone($this, ['presetUids' => $presetUids]);
+    }
+
+    /**
+     * The job with its options read as this version names them.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function withOptions(array $options): self
+    {
+        return clone($this, ['options' => $options]);
     }
 
     /**
@@ -239,6 +254,7 @@ final readonly class TaskJob
             workerStartMark  : RowCast::string($row['worker_start_mark'] ?? null),
             reportUnit       : ReportUnit::fromStored($row['report_unit'] ?? null),
             unitCounts       : OutcomeTally::fromStored($row['unit_counts_json'] ?? null),
+            optionsVersion   : array_key_exists('options_version', $row) ? RowCast::int($row['options_version']) : null,
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
