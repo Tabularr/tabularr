@@ -854,7 +854,7 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — The task monitor names the rows of a task that works on folders as folders.** Its empty
   tabs and its page size read "No folders in this tab" and "Folders Per Page" for Remove Empty Title
   Folders, and "Title Folders Per Page" for a task that works on title folders.
-- **Tools — Installing the speech language model on a Linux system without bzip2 says to install
+- **Settings — Installing the speech language model on a Linux system without bzip2 says to install
   bzip2.** The message names the program to install and says to install the tool again, and tar's
   own words go to the log.
 
