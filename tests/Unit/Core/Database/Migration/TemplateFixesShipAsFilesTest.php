@@ -19,7 +19,7 @@ use Tests\Support\ReadsFolders;
  * template ships as a change of its file and nothing else.
  *
  * Since schema step 349 every copy of a column, filter, or style template keeps a record of its
- * template, and since step 353 every copy of a track template and of a starter Auto Tagging rule does
+ * template, and since step 352 every copy of a track template and of a starter Auto Tagging rule does
  * too, and {@see \App\Web\Services\TemplateCopyFollow},
  * {@see \App\Web\Services\TrackEditor\TrackTemplateCopyFollow}, and
  * {@see \App\Web\Services\StarterRuleCopyFollow} give a copy nobody changed the template's present form
