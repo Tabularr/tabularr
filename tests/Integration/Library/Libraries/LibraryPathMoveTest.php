@@ -24,9 +24,9 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
 use App\Library\Libraries\LibraryRepository;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Services\LibrariesAndConnectionsStart;
 use App\Library\Services\LibrariesKeptAside;
-use App\Library\Services\LibraryConfigSyncService;
 use App\MediaServer\MediaServerIdentityRefresh;
 use App\Web\Services\ConnectionFirstFill;
 use DI\Container;
@@ -40,7 +40,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * A library path moved from one library to another in one save keeps everything it had, because
  * its files stay where they are on disk.
  *
- * The save is the real {@see LibraryConfigSyncService::saveLibraries()} over the application's
+ * The save is the real {@see LibrariesAndConnectionsSave::saveLibraries()} over the application's
  * container, a migrated database and a config.json, so the library rows, the path rows and the
  * file rows are written as a person's save writes them. Each file under the moved path has a
  * MediaInfo row, a media manager row and a media server row, which the deletion cleaner would
@@ -551,10 +551,10 @@ final class LibraryPathMoveTest extends TestCase
         return $id;
     }
 
-    private function sync(): LibraryConfigSyncService
+    private function sync(): LibrariesAndConnectionsSave
     {
-        $sync = $this->container()->get(LibraryConfigSyncService::class);
-        self::assertInstanceOf(LibraryConfigSyncService::class, $sync);
+        $sync = $this->container()->get(LibrariesAndConnectionsSave::class);
+        self::assertInstanceOf(LibrariesAndConnectionsSave::class, $sync);
 
         return $sync;
     }

@@ -48,7 +48,7 @@ final class ServerScanRequestsPassTheGuardTest extends TestCase
         yield 'a metadata refresh of the items of one confirmed title' => ['->refreshItems(', ['src/MediaServer/ProviderSetup/ProviderTextRefresh.php']];
         yield 'a Plex metadata refresh of a whole library, which no code sends' => ['->refreshAll(', [
             // These refresh Tabularr's own cached identities of the servers, and send no request.
-            'src/Library/Services/LibraryConfigSyncService.php',
+            'src/Library/Services/LibrariesAndConnectionsSave.php',
             'src/MediaServer/MediaServerIdentityRefreshes.php',
         ]];
     }

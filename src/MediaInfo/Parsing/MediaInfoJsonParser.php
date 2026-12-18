@@ -207,18 +207,10 @@ class MediaInfoJsonParser
     /** @param array<string, mixed> $track */
     private function parseAudio(array $track, int $mediaFileId, int $streamKindOrder): MediaInfoAudio
     {
-        // Derive bit_rate_mode
+        // The bitrate mode MediaInfo gave, which MediaInfoDerivation works out for an Opus track from
+        // its encoder options.
         $bitRateMode = $this->toString($track['BitRate_Mode'] ?? null);
-        $audioFormat = $this->toString($track['Format'] ?? null);
         $audioExtra = Cast::toStringKeyedArray($track['extra'] ?? [], dropEmptyKeys: true);
-        if ($audioFormat === 'Opus' && isset($audioExtra['ENCODER_OPTIONS'])) {
-            $eopts = Cast::toString($audioExtra['ENCODER_OPTIONS']);
-            if (str_contains($eopts, '--cvbr') || str_contains($eopts, '--vbr') || str_contains($eopts, '--cabr')) {
-                $bitRateMode = 'VBR';
-            } elseif (str_contains($eopts, '--ccbr') || str_contains($eopts, '--hard-cbr')) {
-                $bitRateMode = 'CBR';
-            }
-        }
 
         // The ReplayGain flag is worked out from ReplayGain_Gain and the track's tags, so the given
         // value rides with the track for MediaInfoDerivation, which keeps it.

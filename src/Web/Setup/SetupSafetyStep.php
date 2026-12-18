@@ -16,7 +16,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\ResultHandler;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Tools\Provisioning\HostDistribution;
 use App\Tools\Provisioning\HostPackage;
 use App\Tools\Provisioning\HostPackageManager;
@@ -52,7 +52,7 @@ final readonly class SetupSafetyStep
         private ConnectionRegistry $connectionRegistry,
         private VersionedCache     $cache,
         private ResultHandler      $resultHandler,
-        private LibraryConfigSyncService $libraryConfigSyncService,
+        private LibrariesAndConnectionsSave $librariesAndConnectionsSave,
     ) {}
 
     /**
@@ -256,7 +256,7 @@ final readonly class SetupSafetyStep
             $connections[] = $each->id === $id ? [...$each->toArray(), 'scan_requests' => ScanRequests::App->value] : $each->toArray();
         }
 
-        return $this->libraryConfigSyncService->saveConnections($connections)->asAnswer()->log($this->resultHandler, __METHOD__);
+        return $this->librariesAndConnectionsSave->saveConnections($connections)->asAnswer()->log($this->resultHandler, __METHOD__);
     }
 
     /** Whether turning Read and Write on changes this connection's Scan Requests. */

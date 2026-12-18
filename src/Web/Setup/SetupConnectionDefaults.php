@@ -17,7 +17,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\MediaServer\FolderWatchStatusStore;
 
 /**
@@ -26,7 +26,7 @@ use App\MediaServer\FolderWatchStatusStore;
  *
  * A connection's own dialog sets the same values for it alone, so the connections can differ,
  * and a row then holds no shared value. A save writes through the same
- * {@see LibraryConfigSyncService::saveConnections()} the Connections page saves through, and
+ * {@see LibrariesAndConnectionsSave::saveConnections()} the Connections page saves through, and
  * changes only the connections whose type offers the choice. The permissions it saves are also
  * the ones a connection added later starts with.
  */
@@ -34,7 +34,7 @@ final readonly class SetupConnectionDefaults
 {
     public function __construct(
         private ConnectionRegistry $connections,
-        private LibraryConfigSyncService $configSync,
+        private LibrariesAndConnectionsSave $configSync,
         private FolderWatchStatusStore $folderWatch,
         private ConnectionStartingPermissions $starting,
         private ResultHandler $resultHandler,

@@ -28,7 +28,8 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathPresence;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Libraries\LibraryEditLock;
+use App\Library\Services\LibrariesAndConnectionsSave;
 
 /**
  * The configuration half of a settings bundle: libraries, connections, the client mount
@@ -36,7 +37,7 @@ use App\Library\Services\LibraryConfigSyncService;
  *
  * It exists because {@see SettingsBundleService} owns the bundle format and must not also
  * know where each setting is kept. The read path goes through the registries and the write
- * path through {@see \App\Library\Services\LibraryConfigSyncService}, which saves the
+ * path through {@see \App\Library\Services\LibrariesAndConnectionsSave}, which saves the
  * libraries and the connections in the database, and {@see ConfigJsonStore}, which writes
  * config.json, so an imported configuration lands through the same checks, writes, and cache
  * bumps a Settings save uses.
@@ -63,7 +64,7 @@ use App\Library\Services\LibraryConfigSyncService;
  *
  * It is not `final`, for the reason {@see SettingsBundleService} is not. That class's tests
  * double this boundary to exercise the bundle format without standing up config.json, the
- * two registries and LibraryConfigSyncService's many collaborators. The behavior here is
+ * two registries and LibrariesAndConnectionsSave's many collaborators. The behavior here is
  * covered directly by {@see \Tests\Unit\Backup\SettingsBundle\ConfigBundleSectionTest}.
  *
  * @phpstan-type ConfigSummary array{libraries:int, connections:int, global:int, missing_paths:list<string>, keys_needed:list<string>}
@@ -94,12 +95,13 @@ class ConfigBundleSection
         private readonly LibraryRegistry          $libraryRegistry,
         private readonly ConnectionRegistry       $connectionRegistry,
         private readonly SettingsStoreReader      $settingsStoreReader,
-        private readonly LibraryConfigSyncService $libraryConfigSyncService,
+        private readonly LibrariesAndConnectionsSave $librariesAndConnectionsSave,
         private readonly ConfigJsonStore          $configJsonStore,
         private readonly ResultHandler            $resultHandler,
         private readonly LoggerInterface          $logger,
         private readonly LibraryPathPresence      $libraryPathPresence,
         private readonly ConnectionServingSave    $connectionServing,
+        private readonly LibraryEditLock          $libraryEditLock,
     ) {}
 
     // Export
@@ -383,7 +385,7 @@ class ConfigBundleSection
             return Result::successWithInt(0, 'No connections in the bundle.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $saved = $this->libraryConfigSyncService->saveConnections($payload)->log($this->resultHandler, __METHOD__);
+        $saved = $this->librariesAndConnectionsSave->saveConnections($payload)->log($this->resultHandler, __METHOD__);
         if ($saved->isFailure()) {
             return Result::invalidArgumentFailure(
                 'Connections could not be saved: ' . ReaderMessage::of($saved),
@@ -410,11 +412,29 @@ class ConfigBundleSection
      * The check only asks whether each folder exists. It writes no test file, for the reason
      * {@see LibraryPathPresence} gives.
      *
+     * It holds the edit lock of the libraries from their read to their save, as an edit on the
+     * Settings → Libraries page does, so a library another page adds or changes in the same moment
+     * is not saved over.
+     *
      * @param array<int|string, mixed> $rows
      * @param list<string> $missingPaths Filled with the paths this machine does not have.
      * @return Result<int>
      */
     private function importLibraries(array $rows, array &$missingPaths): Result
+    {
+        return $this->libraryEditLock->hold(function () use ($rows, &$missingPaths): Result {
+            return $this->importLibrariesUnderLock($rows, $missingPaths);
+        });
+    }
+
+    /**
+     * {@see importLibraries()} once it holds the edit lock.
+     *
+     * @param array<int|string, mixed> $rows
+     * @param list<string> $missingPaths
+     * @return Result<int>
+     */
+    private function importLibrariesUnderLock(array $rows, array &$missingPaths): Result
     {
         $payload = [];
         $idsByName = [];
@@ -481,7 +501,7 @@ class ConfigBundleSection
             return Result::successWithInt(0, 'No libraries in the bundle.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $saved = $this->libraryConfigSyncService
+        $saved = $this->librariesAndConnectionsSave
             ->saveLibraries(array_values($payload), requirePathsExist: false)
             ->log($this->resultHandler, __METHOD__);
         if ($saved->isFailure()) {

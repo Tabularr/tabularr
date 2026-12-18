@@ -23,7 +23,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\MetadataProvider\RequiredProviderChoices;
 use App\MetadataProvider\RequiredProviders;
 use App\Web\Presenters\NewPathNfoChoice;
@@ -36,7 +36,7 @@ use App\Web\ValueCatalogs\ProviderLocaleCatalog;
  * answered on this computer, and the metadata providers with Provider Language.
  *
  * It stores nothing of its own. A connection the step adds goes through the same
- * {@see LibraryConfigSyncService::saveConnections()} the Connections page saves through, and the
+ * {@see LibrariesAndConnectionsSave::saveConnections()} the Connections page saves through, and the
  * language is the setting Settings → Metadata shows.
  */
 final readonly class SetupConnections
@@ -62,7 +62,7 @@ final readonly class SetupConnections
         private DiscoveryHosts $hosts,
         private ConnectionHealthLedger $healthLedger,
         private ConnectionMonitoringDuty $monitor,
-        private LibraryConfigSyncService $configSync,
+        private LibrariesAndConnectionsSave $configSync,
         private ConnectionFirstFill $firstFill,
         private AppSettingsRepository $settings,
         private Config $config,

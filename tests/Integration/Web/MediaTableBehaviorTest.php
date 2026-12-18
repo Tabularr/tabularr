@@ -42,7 +42,7 @@ use App\Library\Artwork\TitleArtworkFactsReader;
 use App\Library\Artwork\TitleSourceOrder;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Services\LibrariesAndConnectionsImport;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\MediaTable\Presets\MediaControlRegistry;
 use App\Web\Controllers\MediaTableController;
 use App\Web\Http\Request;
@@ -1767,7 +1767,7 @@ final class MediaTableBehaviorTest extends TestCase
      */
     public function testAMediaManagerColumnIsReadByEachFilesOwnManager(): void
     {
-        $this->value($this->service(LibraryConfigSyncService::class)->saveConnections([
+        $this->value($this->service(LibrariesAndConnectionsSave::class)->saveConnections([
             'radarr' => ['name' => 'Radarr', 'type' => 'radarr', 'address' => 'localhost', 'api_key' => 'a key of a test'],
             'sonarr' => ['name' => 'Sonarr', 'type' => 'sonarr', 'address' => 'localhost', 'api_key' => ''],
         ]));

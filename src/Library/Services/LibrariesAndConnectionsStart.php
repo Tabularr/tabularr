@@ -8,7 +8,11 @@ use App\Config\Config;
 use App\Config\ConfigSchema;
 use App\Config\Writing\ConfigJsonStore;
 use App\Config\Writing\LibrariesAndConnectionsCopy;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\KeptConnections;
 use App\Connections\Registry\StoredLibrariesAndConnections;
+use App\Core\Cache\CacheNamespace;
+use App\Core\Cache\VersionedCache;
 use App\Core\Database\Migration\OtherRootsCopy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -36,9 +40,11 @@ use App\Library\Libraries\Location\MediaLocationMover;
  *    imported, see {@see importCopyIntoNewDatabase()}.
  *
  * Every start first makes config.json agree with the database after a media location move that
- * stopped before it finished, see {@see MediaLocationMover::settleInterrupted()}, and then points
+ * stopped before it finished, see {@see MediaLocationMover::settleInterrupted()}. After the imports it
+ * brings back turned off every connection an earlier version stopped using without showing it, see
+ * {@see bringBackHiddenConnections()}, and then points
  * the files under a path a save left owed at their libraries, for a process that stopped in
- * between, see {@see LibraryConfigSyncService::settleOwedAffinity()}.
+ * between, see {@see LibrariesAndConnectionsSave::settleOwedAffinity()}.
  */
 final class LibrariesAndConnectionsStart
 {
@@ -51,10 +57,12 @@ final class LibrariesAndConnectionsStart
         private readonly LibrariesAndConnectionsImport $import,
         private readonly LibrariesAndConnectionsCopy $copy,
         private readonly StoredLibrariesAndConnections $stored,
-        private readonly LibraryConfigSyncService $saves,
+        private readonly LibrariesAndConnectionsSave $saves,
         private readonly LibrariesKeptAside $keptAside,
         private readonly OtherRootsCopy $otherRootsCopy,
         private readonly MediaLocationMover $mediaLocationMover,
+        private readonly ConnectionRepository $connections,
+        private readonly VersionedCache $cache,
         private readonly LoggerInterface $logger,
         private readonly ResultHandler $resultHandler,
     ) {}
@@ -70,9 +78,34 @@ final class LibrariesAndConnectionsStart
         }
         $this->moveOutOfConfigJson()->log($this->resultHandler, __METHOD__);
         $this->importCopyIntoNewDatabase()->log($this->resultHandler, __METHOD__);
+        $this->bringBackHiddenConnections()->log($this->resultHandler, __METHOD__);
         $this->saves->settleOwedAffinity()->log($this->resultHandler, __METHOD__);
 
         return Result::success('The libraries and the connections are ready.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Brings back, turned off and with its data, every connection a version before the database
+     * was their one store stopped using without showing it, see
+     * {@see ConnectionRepository::bringBackHidden()}, so Settings lists each and Delete Connection
+     * removes it. It runs after the imports, so each name it gives is free of every connection they
+     * added. The Events page names each one, and the copy is written again.
+     *
+     * @return Result<mixed>
+     */
+    public function bringBackHiddenConnections(): Result
+    {
+        $brought = $this->connections->bringBackHidden();
+        if ($brought->isFailure() || $brought->getValue() === []) {
+            return $brought->isFailure() ? $brought : Result::noOp('No connection was out of sight.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        foreach ([CacheNamespace::CONFIG_CONNECTIONS, CacheNamespace::CONFIG_LIBRARIES, CacheNamespace::LIBRARY_PATHS] as $namespace) {
+            $this->cache->bump($namespace)->log($this->resultHandler, __METHOD__);
+        }
+        $this->logger->warning(KeptConnections::broughtBack($brought->getValue()), LogCategory::forClass(self::class));
+        $this->copy->write()->log($this->resultHandler, __METHOD__);
+
+        return Result::success('The connections an earlier version stopped using are back, turned off.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

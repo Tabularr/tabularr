@@ -384,9 +384,11 @@ has work. An idle runner measured about 28 MB of private memory on Linux on 2026
 | `RunnerMemoryReleaseDuty` | Gives the runner's own cached memory back once it has been idle for the idle window, and when a person presses Release Cached Memory, as [PROCESS_LIFECYCLE.md](PROCESS_LIFECYCLE.md#the-background-runners-own-release) describes |
 
 Scheduling comes first, so a due schedule is never held behind a watch pass blocked on its
-inotify pipe. Every duty is an enqueuer that reads a few rows per tick and hands work to a
-task worker, or to the notification sender, which sends so the runner never waits on a
-receiver. A duty with nothing to do goes dormant and keeps the process alive, because
+inotify pipe. Most duties read a few rows per tick and hand work to a task worker, or to the
+notification sender, which sends so the runner never waits on a receiver. A duty that does its
+work in the runner, such as `MediaInfoDerivationDuty`, keeps each tick short and holds little
+memory in it, because a tick that raises what the runner holds past its memory cap starts a new
+runner after every pass, and each duty waits its first look again in the new one. A duty with nothing to do goes dormant and keeps the process alive, because
 exiting would take its neighbors down with it. A duty is wrapped against `Throwable`, which
 becomes a logged failure, and the loop continues.
 

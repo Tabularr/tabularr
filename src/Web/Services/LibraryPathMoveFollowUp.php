@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Core\Utils\ResultHandler;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\Realtime\Mercure\Events\LibraryStatsReadyEvent;
 use App\Realtime\Mercure\MercurePublisher;
@@ -19,7 +19,7 @@ use App\Realtime\RowMutation\RowMutationEvent;
  *
  * The files under the path are pointed at the library they moved to first. The save recorded the
  * path as owed, so a process that stops before this ends has the next start point them, see
- * {@see LibraryConfigSyncService::settleDeferredAffinity()}. The statistics of both libraries are
+ * {@see LibrariesAndConnectionsSave::settleDeferredAffinity()}. The statistics of both libraries are
  * marked stale, so a page shows them with its stale state and recalculates them. The open pages
  * are told, so the library band reads its figures again and a media table reloads the rows it
  * shows under its own filter, and a table filtered by either library shows the files in the
@@ -31,7 +31,7 @@ use App\Realtime\RowMutation\RowMutationEvent;
 class LibraryPathMoveFollowUp
 {
     public function __construct(
-        private readonly LibraryConfigSyncService $libraryConfigSync,
+        private readonly LibrariesAndConnectionsSave $librariesAndConnectionsSave,
         private readonly LibraryStatisticsCache   $libraryStatisticsCache,
         private readonly MercurePublisher         $mercurePublisher,
         private readonly ResultHandler            $resultHandler,
@@ -43,7 +43,7 @@ class LibraryPathMoveFollowUp
      */
     public function afterMove(array $libraryIds, array $affinityPaths): void
     {
-        $this->libraryConfigSync->settleDeferredAffinity($affinityPaths)->log($this->resultHandler, __METHOD__);
+        $this->librariesAndConnectionsSave->settleDeferredAffinity($affinityPaths)->log($this->resultHandler, __METHOD__);
         $this->libraryStatisticsCache->markStale($libraryIds)->log($this->resultHandler, __METHOD__);
         $this->mercurePublisher->publishEvent(MercureTopics::libraryStats(), LibraryStatsReadyEvent::forLibrary(null))
             ->log($this->resultHandler, __METHOD__);

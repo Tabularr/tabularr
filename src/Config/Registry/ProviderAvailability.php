@@ -34,7 +34,7 @@ use App\Connections\Registry\MissingApiKeyText;
  * Every read goes through {@see ConnectionRegistry}, which loads the stored connections through
  * {@see \App\Core\Cache\VersionedCache} under
  * {@see \App\Core\Cache\CacheNamespace::CONFIG_CONNECTIONS}, bumped by
- * {@see \App\Library\Services\LibraryConfigSyncService::saveConnections()} and its siblings.
+ * {@see \App\Library\Services\LibrariesAndConnectionsSave::saveConnections()} and its siblings.
  * Adding or removing a connection therefore reaches every FrankenPHP worker on its next
  * request, and this class inherits that.
  *

@@ -11,7 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\TaskTargetRefusalList;
 use App\Library\Libraries\LibraryRepository;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Services\WorkFolderService;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -149,7 +149,7 @@ final class WorkFolderServiceTest extends TestCase
         $repository->method('listTakenKeysAndNames')->willReturn(Result::successWithArray([
             ['config_key' => 'downloads', 'name' => 'downloads'],
         ]));
-        $sync = $this->createMock(LibraryConfigSyncService::class);
+        $sync = $this->createMock(LibrariesAndConnectionsSave::class);
         $sync->expects(self::once())->method('addWorkFolders')
             ->with([[
                 'id'          => 'downloads-2',
@@ -175,7 +175,7 @@ final class WorkFolderServiceTest extends TestCase
 
     public function testCreatingNothingWritesNothing(): void
     {
-        $sync = $this->createMock(LibraryConfigSyncService::class);
+        $sync = $this->createMock(LibrariesAndConnectionsSave::class);
         $sync->expects(self::never())->method('addWorkFolders');
 
         self::assertTrue($this->service(sync: $sync)->create([])->isSuccess());
@@ -187,7 +187,7 @@ final class WorkFolderServiceTest extends TestCase
      */
     public function testTheRemovalPathIsTheWorkFoldersOwnAndRemovesNothing(): void
     {
-        $sync = $this->createMock(LibraryConfigSyncService::class);
+        $sync = $this->createMock(LibrariesAndConnectionsSave::class);
         $sync->expects(self::never())->method('removeWorkFolder');
 
         $result = $this->service(
@@ -204,7 +204,7 @@ final class WorkFolderServiceTest extends TestCase
 
     public function testForgetRemovesTheWorkFolderOnceItsRowsArePurged(): void
     {
-        $sync = $this->createMock(LibraryConfigSyncService::class);
+        $sync = $this->createMock(LibrariesAndConnectionsSave::class);
         $sync->expects(self::once())->method('removeWorkFolder')->with('downloads')->willReturn(Result::success());
 
         $result = $this->service(
@@ -234,7 +234,7 @@ final class WorkFolderServiceTest extends TestCase
         $repository->method('listTakenKeysAndNames')->willReturn(Result::successWithArray([
             ['config_key' => 'downloads', 'name' => 'downloads'],
         ]));
-        $sync = $this->createMock(LibraryConfigSyncService::class);
+        $sync = $this->createMock(LibrariesAndConnectionsSave::class);
         $sync->expects(self::never())->method('addWorkFolders');
 
         $result = $this->service(repository: $repository, sync: $sync)->preview($this->root . '/downloads/loose.srt');
@@ -281,7 +281,7 @@ final class WorkFolderServiceTest extends TestCase
         array                     $entries = [],
         ?TaskTargetRefusalList    $refusals = null,
         ?LibraryRepository        $repository = null,
-        ?LibraryConfigSyncService $sync = null,
+        ?LibrariesAndConnectionsSave $sync = null,
         ?\App\Core\Files\UnreachableRootGuard $rootGuard = null,
     ): WorkFolderService {
         $logger = new SpyLogger();
@@ -297,7 +297,7 @@ final class WorkFolderServiceTest extends TestCase
         return new WorkFolderService(
             FixedLibraryRegistry::of($entries),
             $refusals,
-            $sync ?? self::createStub(LibraryConfigSyncService::class),
+            $sync ?? self::createStub(LibrariesAndConnectionsSave::class),
             $repository,
             $logger,
             new ResultHandler($logger),

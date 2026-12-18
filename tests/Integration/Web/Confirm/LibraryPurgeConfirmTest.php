@@ -7,7 +7,7 @@ namespace Tests\Integration\Web\Confirm;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Models\Result;
 use App\Library\Cleanup\LibraryDataPurger;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Web\Confirm\RemovedLibraryData;
 use App\Web\Confirm\ScannedData;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -121,7 +121,7 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
     {
         $this->seedAWholeTitle();
 
-        $writes = $this->writesOf(fn(): Result => $this->service(LibraryConfigSyncService::class)->saveLibraries([]));
+        $writes = $this->writesOf(fn(): Result => $this->service(LibrariesAndConnectionsSave::class)->saveLibraries([]));
 
         self::assertConfirmListsTheWrites(RemovedLibraryData::cases(), $writes, [
             'cache_versions' => 'a cache version',

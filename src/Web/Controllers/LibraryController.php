@@ -45,7 +45,7 @@ use App\Library\Cleanup\LibraryDataPurger;
 use App\Library\Libraries\LibraryEditLock;
 use App\Library\Libraries\LibraryRemoval;
 use App\Library\Libraries\LibraryRepository;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Statistics\LibraryStatisticsService;
 use App\Library\Watch\WatchScopeRecord;
 use App\Realtime\Mercure\MercureTopics;
@@ -78,7 +78,7 @@ use App\Web\Templating\ViewRenderer;
  * The Libraries settings page: the libraries, their paths, and the live checks the path
  * dialog shows while it is typed into.
  *
- * Every save goes through {@see LibraryConfigSyncService} and answers with the page's master
+ * Every save goes through {@see LibrariesAndConnectionsSave} and answers with the page's master
  * and detail partial.
  */
 class LibraryController
@@ -112,7 +112,7 @@ class LibraryController
         private readonly ViewRenderer                              $viewRenderer,
         private readonly ResultHandler                             $resultHandler,
         private readonly TaskHandler                               $taskHandler,
-        private readonly LibraryConfigSyncService                  $libraryConfigSyncService,
+        private readonly LibrariesAndConnectionsSave                  $librariesAndConnectionsSave,
         private readonly LoggerInterface                            $logger,
         private readonly ConnectionRegistry                        $connectionRegistry,
         private readonly LibraryRegistry                            $libraryRegistry,
@@ -206,7 +206,7 @@ class LibraryController
         $data = $request->getBodyParams();
         $candidatePath = Cast::toString($data['path'] ?? $request->getStringInput('path', ''));
 
-        $result = $this->libraryConfigSyncService->verifyLibraryPath($candidatePath)->asAnswer()->log($this->resultHandler, __METHOD__);
+        $result = $this->librariesAndConnectionsSave->verifyLibraryPath($candidatePath)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('verifyPath verification failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
@@ -460,7 +460,7 @@ class LibraryController
         }
 
         $servingBefore = $this->connectionFirstFill->beforeSave();
-        $result = $this->libraryConfigSyncService->saveLibraries($libraries)->asAnswer()
+        $result = $this->librariesAndConnectionsSave->saveLibraries($libraries)->asAnswer()
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('upsertLibrary saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
@@ -642,7 +642,7 @@ class LibraryController
         // later refuse one job log at a time. The Access field is left alone: read only is a
         // choice the user makes, and the app pre-selecting it would hide the fault behind a
         // setting they never chose.
-        $verified = $this->libraryConfigSyncService->verifyLibraryPath($path);
+        $verified = $this->librariesAndConnectionsSave->verifyLibraryPath($path);
         $writable = $verified->isSuccess() ? ($verified->getValue()['writable'] ?? null) : null;
         if ($writable === false) {
             $detail = Cast::toString($verified->getValue()['detail'] ?? '');
@@ -1213,7 +1213,7 @@ class LibraryController
         $servingBefore = $this->connectionFirstFill->beforeSave();
         $readNfoBefore = $existingIdx !== null && $this->libraryRegistry->findLibraryPathForPath($origPath)?->readsNfo() === true;
         $acknowledged = $this->acknowledgedPaths($request, $pathValue);
-        $result = $this->libraryConfigSyncService->saveLibraries($libraries, acknowledgedPaths: $acknowledged)->asAnswer()
+        $result = $this->librariesAndConnectionsSave->saveLibraries($libraries, acknowledgedPaths: $acknowledged)->asAnswer()
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('upsertPath saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
@@ -1345,7 +1345,7 @@ class LibraryController
         foreach ($changed as $path) {
             $before[$path] = $this->pathMetadata->stored($path);
         }
-        $result = $this->libraryConfigSyncService->saveLibraries($libraries)->asAnswer()->log($this->resultHandler, __METHOD__);
+        $result = $this->librariesAndConnectionsSave->saveLibraries($libraries)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('updatePaths saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($result, $this->pathDisplay->display(...))], 400);
@@ -1641,7 +1641,7 @@ class LibraryController
         unset($target);
 
         $servingBefore = $this->connectionFirstFill->beforeSave();
-        $result = $this->libraryConfigSyncService->saveLibraries($libraries, deferAffinity: true)->asAnswer()
+        $result = $this->librariesAndConnectionsSave->saveLibraries($libraries, deferAffinity: true)->asAnswer()
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('movePath saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));

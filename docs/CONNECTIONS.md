@@ -269,7 +269,7 @@ nothing. A restore names each connection whose boxes the backup had on and it le
 stored, so a page that does not draw the boxes takes nothing away.
 
 Setup's Connections step sets Scan Requests and each permission for every connection at once,
-through `SetupConnectionDefaults` and the same `LibraryConfigSyncService::saveConnections()` the
+through `SetupConnectionDefaults` and the same `LibrariesAndConnectionsSave::saveConnections()` the
 dialog saves through. It changes only the connections whose type offers the choice. Where the
 connections differ, the step names them under "Differs by connection" and posts a blank value,
 which keeps each connection's own until the person touches the choice. The form posts only the
@@ -333,7 +333,7 @@ the class in its module's `services()`.
 | Media server | `ConnectionLibraryFileCounts` | `App\Connections\Registry` | `ConnectionLibraryFileCountsRegistry` | `UnscannedFileCounter`, for Setup's First Scan estimate and the size of a sliced scan's walk | No |
 | Media server | `MediaServerSyncAdapter` | `App\MediaServer\Sync` | `MediaServerAdapters` | `MediaServerSync`, which the scan, the lanes, and the sync tasks call | Yes |
 | Media server | `MediaServerNotifyClient` | `App\MediaServer\Notify` | `MediaServerNotifyClients` | `MediaServerNotifier` | Yes |
-| Media server | `MediaServerIdentityRefresh` | `App\MediaServer` | `MediaServerIdentityRefreshes`, a composite | `LibraryConfigSyncService::saveConnections()` | No |
+| Media server | `MediaServerIdentityRefresh` | `App\MediaServer` | `MediaServerIdentityRefreshes`, a composite | `LibrariesAndConnectionsSave::saveConnections()` | No |
 | Media server | `MediaServerDeepLink` | `App\MediaServer` | `MediaServerDeepLinks` | `MediaRowEnricher::buildMediaServerLink()` | No |
 | Media server | `MediaServerArtworkSource` | `App\MediaServer` | `MediaServerArtworkSources` | `MediaArtworkController`, the artwork proxy | No |
 | Media server | `MediaServerCastPhotoSource` | `App\MediaServer` | `MediaServerCastPhotoSources` | `PersonPhotoController` | No |
@@ -617,7 +617,7 @@ dialog sends, so each check the dialog makes holds here too.
   is the row under them. `POST /setup/connections/save` writes the providers first, so a refused
   one leaves the language as it was. A provider with no
   connection starts on in a first run when the build carries its key, and the step's commit
-  then creates a keyless connection through `LibraryConfigSyncService::saveConnections()` and
+  then creates a keyless connection through `LibrariesAndConnectionsSave::saveConnections()` and
   queues its first fetch, as Add Connection does. Turning a provider off disables its
   connection and keeps it. A build with no key shows Add, which opens the dialog on that provider,
   and on a provider whose connection holds no key, the row says it needs one.

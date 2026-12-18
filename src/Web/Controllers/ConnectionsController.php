@@ -34,7 +34,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\MetadataSourcePrecedence;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\MediaManager\MediaManagerFilenameLayoutSources;
 use App\MediaManager\MediaManagerLibraryRescans;
@@ -70,7 +70,7 @@ final class ConnectionsController
         private readonly LibraryRepository                     $libraryRepository,
         private readonly ViewRenderer                          $viewRenderer,
         private readonly ResultHandler                         $resultHandler,
-        private readonly LibraryConfigSyncService              $libraryConfigSyncService,
+        private readonly LibrariesAndConnectionsSave              $librariesAndConnectionsSave,
         private readonly ConnectionProbe                       $connectionProbe,
         private readonly LoggerInterface                        $logger,
         private readonly ConnectionRegistry                    $connectionRegistry,
@@ -168,7 +168,7 @@ final class ConnectionsController
 
         // Before the ID check, because a new connection's ID is its folded name and a blank
         // name posts a blank ID.
-        if (self::foldName($name) === '') {
+        if (Connection::foldName($name) === '') {
             return $this->nameRefusal('Enter a name.', 'blank name id=' . $id);
         }
 
@@ -314,7 +314,7 @@ final class ConnectionsController
         }
 
         $servingBefore = $this->connectionFirstFill->beforeSave();
-        $result = $this->libraryConfigSyncService->saveConnections($connections)->asAnswer()
+        $result = $this->librariesAndConnectionsSave->saveConnections($connections)->asAnswer()
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('upsertConnection saveConnections failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
@@ -446,7 +446,7 @@ final class ConnectionsController
         }
 
         $servingBefore = $this->connectionFirstFill->beforeSave();
-        $result = $this->libraryConfigSyncService->addMediaServerToPaths($id, $paths)->asAnswer()->log($this->resultHandler, __METHOD__);
+        $result = $this->librariesAndConnectionsSave->addMediaServerToPaths($id, $paths)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('addToLibraryPaths refused id=' . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
@@ -710,7 +710,7 @@ final class ConnectionsController
             return Cast::toString($c['id'] ?? '') !== $deleteId;
         }));
 
-        $result = $this->libraryConfigSyncService->saveConnections($connections, [$deleteId])->asAnswer()
+        $result = $this->librariesAndConnectionsSave->saveConnections($connections, [$deleteId])->asAnswer()
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('deleteConnection saveConnections failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
@@ -1247,10 +1247,10 @@ final class ConnectionsController
      */
     private function nameConflict(array $connections, ?int $self, string $id, string $name, string $type): ?Response
     {
-        $folded = self::foldName($name);
+        $folded = Connection::foldName($name);
         foreach ($connections as $index => $other) {
             $otherName = ConnectionTypeCatalog::displayName(Cast::toString($other['name'] ?? ''), Cast::toString($other['type'] ?? ''));
-            if ($index === $self || (Cast::toString($other['id'] ?? '') !== $id && self::foldName($otherName) !== $folded)) {
+            if ($index === $self || (Cast::toString($other['id'] ?? '') !== $id && Connection::foldName($otherName) !== $folded)) {
                 continue;
             }
             $suggestion = self::freeName($connections, ConnectionTypeCatalog::label($type));
@@ -1277,20 +1277,14 @@ final class ConnectionsController
         $taken = [];
         foreach ($connections as $connection) {
             $taken[Cast::toString($connection['id'] ?? '')] = true;
-            $taken[self::foldName(Cast::toString($connection['name'] ?? ''))] = true;
+            $taken[Connection::foldName(Cast::toString($connection['name'] ?? ''))] = true;
         }
         $candidate = $label . ' 4K';
-        for ($n = 2; isset($taken[self::foldName($candidate)]); $n++) {
+        for ($n = 2; isset($taken[Connection::foldName($candidate)]); $n++) {
             $candidate = $label . ' ' . $n;
         }
 
         return $candidate;
-    }
-
-    /** The ID a name folds to, as `connectionIdFromName()` in app/settings-connections folds it. */
-    private static function foldName(string $name): string
-    {
-        return trim(preg_replace('/[^a-z0-9]+/', '_', strtolower(trim($name))) ?? '', '_');
     }
 
     /** A save refused over Display Name, which the dialog marks. `$reason` goes to the log. */

@@ -6,9 +6,13 @@ namespace Tests\Integration\Web\Setup;
 
 use App\Auth\ApiTokenRepository;
 use App\Auth\ApiTokenService;
+use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Config\Deployment\PortChangeNotice;
+use App\Config\Model\Library;
+use App\Config\Model\LibraryPath;
+use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Core\AppAddress;
@@ -17,7 +21,10 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Platform\HostPlatform;
+use App\Core\Process\ProcessSwitch;
 use App\Core\Utils\Cast;
+use App\Library\Libraries\LibraryEditLock;
+use App\Library\Watch\WatcherCapability;
 use App\MediaManager\MediaManagerWebhookSetup;
 use App\MediaManager\MediaManagerWebhookSetups;
 use App\MediaManager\Models\MediaManagerWebhook;
@@ -260,6 +267,52 @@ final class SetupAutomationTest extends SettingsControllerFixture
         $saved = $this->service(SetupSchedules::class)->save(['library_scan' => SetupSchedules::DAILY, 'library_scan_time' => '02:00']);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
         self::assertSame('15-minutes', $this->service(SetupSchedules::class)->view()['recentChanges']['value'], 'A row that posts nothing keeps its interval.');
+    }
+
+    /**
+     * Turning Monitoring on for every library folder holds the edit lock of the libraries from
+     * their read to their save, as an edit on the Settings, Libraries page does, so it waits for an
+     * edit another page holds the lock for, and then reads the libraries that edit saved.
+     */
+    public function testMonitoringWaitsForAnEditOfTheLibrariesOnAnotherPage(): void
+    {
+        $this->changeConfig(static function (array $document): array {
+            $document['libraries'] = [
+                (new Library('tv', 'TV Shows', '', [new LibraryPath('/srv/tv', 'series', 1, null, false)]))->toConfigArray(),
+            ];
+
+            return $document;
+        });
+        $capability = self::createStub(WatcherCapability::class);
+        $capability->method('isSupported')->willReturn(true);
+        $capability->method('unsupportedReason')->willReturn('');
+        $this->replace(WatcherCapability::class, $capability);
+        $lock = AppDataRoot::runtimeDir() . '/' . LibraryEditLock::FILE_NAME;
+        @mkdir(dirname($lock), 0775, true);
+        $holder = proc_open(
+            [PHP_BINARY, '-r', '$h = fopen($argv[1], "c"); flock($h, LOCK_EX); echo "held\n"; usleep(1500000); flock($h, LOCK_UN);', $lock],
+            [1 => ['pipe', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($holder);
+        self::assertSame("held\n", fgets($pipes[1]));
+
+        // The save starts no background runner from the test's data root.
+        $runnerSwitch = getenv(ProcessSwitch::BackgroundRunner->value);
+        putenv(ProcessSwitch::BackgroundRunner->value . '=1');
+        try {
+            $started = microtime(true);
+            $saved = $this->service(SetupSchedules::class)->save(['watch_folders' => '1']);
+            $waited = microtime(true) - $started;
+        } finally {
+            putenv($runnerSwitch === false ? ProcessSwitch::BackgroundRunner->value : ProcessSwitch::BackgroundRunner->value . '=' . $runnerSwitch);
+            fclose($pipes[1]);
+            proc_close($holder);
+        }
+
+        self::assertSucceeded($saved);
+        self::assertGreaterThan(1.0, $waited, 'The save waited for the edit that held the lock.');
+        self::assertTrue($this->service(LibraryRegistry::class)->getLibraries()[0]->paths[0]->inotifyEnabled);
     }
 
     public function testSaveWritesOnlyTheSchedulesThatChanged(): void

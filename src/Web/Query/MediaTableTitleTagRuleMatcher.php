@@ -221,6 +221,7 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
                 unknownTitleIds: $unknownTitleIds,
                 unknownReasons: $unknownReasons,
                 conditionsText: self::conditionsText($rule->conditions, $this->vocabulary()),
+                waitingTitleIds: array_values(array_intersect($unknownTitleIds, $unknown->getValue()['waiting_ids'] ?? [])),
             ),
             'Title tag rule evaluated.',
             LogLevel::Debug,
@@ -535,6 +536,7 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
         ];
 
         $requestedSources = [];
+        $waitingTitleIds = [];
         $waitingKeys = [];
         foreach ($rules as $rule) {
             $source = is_string($rule['source'] ?? null) ? $rule['source'] : '';
@@ -558,11 +560,27 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
             if ($anyWaits->getValue() === true) {
                 $sourceChecks['waiting'] = [self::WAITING_REASON, self::missingFileSatelliteSql('mediainfo_general_tracks', $fileScope->sql, ' AND NOT ' . $waits)];
                 $requestedSources['waiting'] = true;
+                // The titles with a file whose row waits are counted apart, so the preview says how
+                // many of its unknown titles wait, as a filter says how many files it leaves out. A
+                // file with no row is one MediaInfo has not read, which the check above names.
+                $waiting = $this->titleIdsWhere("EXISTS (
+                    SELECT 1
+                      FROM media_items missing_item
+                      JOIN media_files missing_file ON missing_file.media_item_id = missing_item.id
+                      JOIN mediainfo_general_tracks source_row ON source_row.media_file_id = missing_file.id
+                     WHERE missing_item.media_title_id = mt.id
+                       AND missing_file.deleted_at IS NULL{$fileScope->sql}
+                       AND {$waits}
+                )", $scopeTitleIds, $extensions, $fileScope);
+                if ($waiting->isFailure()) {
+                    return $waiting;
+                }
+                $waitingTitleIds = $waiting->getValue();
             }
         }
         if ($requestedSources === []) {
             return Result::successWithArray(
-                ['title_ids' => [], 'reasons' => []],
+                ['title_ids' => [], 'reasons' => [], 'waiting_ids' => []],
                 'Rule has no incomplete satellite sources.',
                 LogLevel::Debug,
             );
@@ -574,30 +592,45 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
             $reasons[$sourceChecks[$source][0]] = true;
             $predicates['(' . $sourceChecks[$source][1] . ')'] = true;
         }
-        // A title with no live file the rule looks at is one it does not match, so missing
-        // title data leaves it known too.
+        $rows = $this->titleIdsWhere(implode(' OR ', array_keys($predicates)), $scopeTitleIds, $extensions, $fileScope);
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray([
+            'title_ids' => $rows->getValue(),
+            'reasons' => array_keys($reasons),
+            'waiting_ids' => $waitingTitleIds,
+        ], 'Unknown title-tag rule outcomes loaded.', LogLevel::Debug);
+    }
+
+    /**
+     * The titles in scope that meet `$predicate`, one of the literal source checks of
+     * {@see unknownTitleIds()} or several joined by OR, among those with a live file the rule looks
+     * at, because a title with none is one the rule does not match, so missing data leaves it known.
+     *
+     * @param list<int> $scopeTitleIds
+     * @param list<string>|null $extensions
+     * @return Result<list<int>>
+     */
+    private function titleIdsWhere(string $predicate, array $scopeTitleIds, ?array $extensions, SqlFragment $fileScope): Result
+    {
         $looksAtFile = $extensions === null ? '' : ' AND EXISTS (SELECT 1 FROM media_items missing_item
               JOIN media_files missing_file ON missing_file.media_item_id = missing_item.id
              WHERE missing_item.media_title_id = mt.id AND missing_file.deleted_at IS NULL' . $fileScope->sql . ')';
-        /* sql-identifier: the predicates are the literal source checks selected above, scopeSql() builds a run of inline integer ids, each cast to int by the caller, and fileScope() binds every extension */
+        /* sql-identifier: the predicate is made of the literal source checks of unknownTitleIds(), scopeSql() builds a run of inline integer ids, each cast to int by the caller, and fileScope() binds every extension */
         $rows = $this->runner->fetchColumnList(
             'SELECT mt.id
                FROM media_titles mt
-              WHERE (' . implode(' OR ', array_keys($predicates)) . ')' . $looksAtFile . '
+              WHERE (' . $predicate . ')' . $looksAtFile . '
                 ' . self::scopeSql('mt.id', $scopeTitleIds) . '
               ORDER BY mt.id',
             $fileScope->bindings,
             'unknown titles',
             LogCategory::forClass(self::class),
         );
-        if ($rows->isFailure()) {
-            return $rows;
-        }
 
-        return Result::successWithArray([
-            'title_ids' => self::rowIds($rows->getValue()),
-            'reasons' => array_keys($reasons),
-        ], 'Unknown title-tag rule outcomes loaded.', LogLevel::Debug);
+        return $rows->isFailure() ? $rows : Result::successWithArray(self::rowIds($rows->getValue()));
     }
 
     /**

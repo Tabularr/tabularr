@@ -60,6 +60,32 @@ final class MediaInfoJsonParserCoverageTest extends TestCase
         self::assertSame($expected, $record->audioTracks[0]->bitRateMode);
     }
 
+    /**
+     * An Ogg file keeps the comments opusenc writes, `ENCODER_OPTIONS` among them, on its General
+     * track, as MediaInfo gave them for a file opusenc wrote with `--hard-cbr`, while Matroska keeps
+     * them on the track.
+     */
+    #[DataProvider('opusOptions')]
+    public function testTheEncoderOptionsOfAnOggOpusFileOnItsGeneralTrackGiveTheMode(string $option, string $expected): void
+    {
+        $record = $this->parser()->parse(['media' => ['track' => [
+            ['@type' => 'General', 'Format' => 'Ogg', 'extra' => ['ENCODER_OPTIONS' => $option . ' --bitrate 96']],
+            ['@type' => 'Audio', 'Format' => 'Opus', 'BitRate_Mode' => 'original'],
+        ]]], 42, 100, 200);
+        self::assertSame($expected, $record->audioTracks[0]->bitRateMode);
+    }
+
+    /** With two audio tracks the General track's options name neither, so each keeps its own mode. */
+    public function testTheGeneralTracksEncoderOptionsGiveNoModeWhenTheFileHoldsTwoAudioTracks(): void
+    {
+        $record = $this->parser()->parse(['media' => ['track' => [
+            ['@type' => 'General', 'Format' => 'Ogg', 'extra' => ['ENCODER_OPTIONS' => '--hard-cbr']],
+            ['@type' => 'Audio', 'Format' => 'Opus', 'BitRate_Mode' => 'original'],
+            ['@type' => 'Audio', 'Format' => 'Opus'],
+        ]]], 42, 100, 200);
+        self::assertSame(['original', null], [$record->audioTracks[0]->bitRateMode, $record->audioTracks[1]->bitRateMode]);
+    }
+
     public function testExtraMapsDiscardInvalidKeysAndReplayGainIsDerived(): void
     {
         $record = $this->parser()->parse(['media' => ['track' => [[

@@ -6,7 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\Realtime\Mercure\Events\LibraryStatsReadyEvent;
 use App\Realtime\Mercure\MercureEvent;
@@ -26,7 +26,7 @@ final class LibraryPathMoveFollowUpTest extends TestCase
     public function testAMovePointsItsFilesAtTheirLibraryThenMarksBothLibrariesStaleAndTellsTheOpenPages(): void
     {
         $events = [];
-        $sync = $this->createMock(LibraryConfigSyncService::class);
+        $sync = $this->createMock(LibrariesAndConnectionsSave::class);
         $sync->expects(self::once())->method('settleDeferredAffinity')->with(['/media/4K'])->willReturnCallback(
             static function () use (&$events): Result {
                 $events[] = ['files pointed at their library'];

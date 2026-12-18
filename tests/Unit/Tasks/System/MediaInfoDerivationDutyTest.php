@@ -240,6 +240,45 @@ final class MediaInfoDerivationDutyTest extends TestCase
         self::assertSame(MediaInfoDerivation::VERSION, $this->db->querySingle('SELECT derivation_version FROM mediainfo_general_tracks'));
     }
 
+    /**
+     * 762 2 OPUS-BIT-RATE-MODE: an Opus track's bit rate mode comes from its encoder options by the
+     * derivation, so a file stored before the rule knew an option gets the mode without a read, and
+     * keeps the mode MediaInfo gave.
+     */
+    public function testAnOpusTrackTakesItsModeFromItsEncoderOptionsWithoutARead(): void
+    {
+        $this->released(1, ['duration' => 60.0, 'derivation_version' => 1, 'given_json' => '{}']);
+        $this->insert('mediainfo_audio_tracks', ['media_file_id' => 1, 'format' => 'Opus', 'bit_rate_mode' => null, 'extra_json' => '{"ENCODER_OPTIONS":"--hard-cbr --bitrate 96"}']);
+        $this->insert('mediainfo_audio_tracks', ['media_file_id' => 1, 'format' => 'Opus', 'bit_rate_mode' => 'CBR', 'extra_json' => '{"ENCODER_OPTIONS":"--other"}']);
+
+        $this->runToTheEnd();
+
+        self::assertSame([['CBR'], ['CBR']], array_values(array_map(static fn(array $row): array => $row, $this->allRows('mediainfo_audio_tracks', 'bit_rate_mode'))));
+        self::assertSame(['bit_rate_mode' => null], $this->given('mediainfo_audio_tracks', 1), 'The track keeps the mode MediaInfo gave, which was none.');
+        $this->assertASecondPassChangesNothing();
+    }
+
+    /**
+     * 762 3 PROMOTED-FIELDS-LEFT-IN-MISC-JSON: a track read before step 192 kept the common video and
+     * audio fields in `misc_json`, and the derivation moves them into their columns without a read,
+     * leaving every other field there.
+     */
+    public function testFieldsAReadBeforeStep192KeptInMiscMoveToTheirColumns(): void
+    {
+        $this->released(1, ['duration' => 60.0, 'derivation_version' => 1, 'given_json' => '{}']);
+        $this->insert('mediainfo_video_tracks', ['media_file_id' => 1, 'format' => 'AVC', 'misc_json' => '{"BitRate_Mode":"VBR","BitRate_Maximum":"25000000","BitRate_Nominal":"8000000","BufferSize":"30000000","FrameRate_Mode_Original":"VFR","FrameRate_Original":"23.976","Stored_Width":"1920","Stored_Height":"1088","Format_Settings_GOP":"M=3, N=24","Kept":"yes"}']);
+        $this->insert('mediainfo_audio_tracks', ['media_file_id' => 1, 'format' => 'AAC', 'misc_json' => '{"BitRate_Minimum":"64000","Encoded_Library_Settings":"-q 5"}']);
+
+        $this->runToTheEnd();
+
+        self::assertSame(
+            [1 => ['VBR', 25000000, 8000000, 30000000, 'VFR', 23.976, 1920, 1088, 'M=3, N=24', '{"Kept":"yes"}']],
+            $this->column('mediainfo_video_tracks', 'bit_rate_mode', 'bit_rate_maximum', 'bit_rate_nominal', 'buffer_size', 'frame_rate_mode_original', 'frame_rate_original', 'stored_width', 'stored_height', 'format_settings_gop', 'misc_json'),
+        );
+        self::assertSame([1 => [64000, '-q 5', null]], $this->column('mediainfo_audio_tracks', 'bit_rate_minimum', '(SELECT value FROM shared_strings WHERE id = encoded_library_settings_id)', 'misc_json'));
+        $this->assertASecondPassChangesNothing();
+    }
+
     /** A file a scan or a task read again after the duty read its rows keeps the new read. */
     public function testAFileReadAgainMeanwhileKeepsItsNewRead(): void
     {
@@ -254,6 +293,105 @@ final class MediaInfoDerivationDutyTest extends TestCase
         self::assertTrue($counts->isSuccess(), $counts->getMessage());
         self::assertSame(['stored' => 0, 'changed' => 0], $counts->getValue());
         self::assertSame([5.0, 0], [$this->db->querySingle('SELECT duration FROM mediainfo_general_tracks'), $this->db->querySingle('SELECT derivation_version FROM mediainfo_general_tracks')]);
+    }
+
+    /**
+     * A file read again in the same second as the duty read its rows, which leaves the time of its
+     * last write as it was, keeps the new read, because the new read wrote another hash.
+     */
+    public function testAFileReadAgainInTheSameSecondKeepsItsNewRead(): void
+    {
+        $this->released(1, ['duration' => 720.0, 'mediainfo_hash' => 'first']);
+        $this->insert('mediainfo_video_tracks', ['media_file_id' => 1, 'duration' => 119.995, 'delay' => 600.0]);
+        $repository = $this->repository();
+        $stored = self::assertSucceededRecord($repository->findStoredRecordByMediaFileId(1));
+        $this->db->exec("UPDATE mediainfo_general_tracks SET duration = 5.0, mediainfo_hash = 'second'");
+
+        $counts = $repository->storeDerived([['stored' => $stored, 'derived' => MediaInfoDerivation::again($stored)]]);
+
+        self::assertTrue($counts->isSuccess(), $counts->getMessage());
+        self::assertSame(['stored' => 0, 'changed' => 0], $counts->getValue());
+        self::assertSame(5.0, $this->db->querySingle('SELECT duration FROM mediainfo_general_tracks'));
+    }
+
+    /**
+     * The writer of a file's statistics tags that a task stored after the duty read the file's rows
+     * keeps its bitrate figure, and the file waits for no other read, because the duty leaves the
+     * file to the next pass rather than write the figure and the mark it worked out without it.
+     */
+    public function testAStatisticsWriterStoredMeanwhileKeepsItsFigure(): void
+    {
+        $this->released(1, ['duration' => 600.0, 'overall_bit_rate' => 9_000_000, 'file_size' => 675_000_000, 'encoded_application' => 'Lavf60.3.100']);
+        $this->insert('mediainfo_video_tracks', ['media_file_id' => 1, 'format' => 'AVC', 'duration' => 600.0, 'stream_size' => 600_000_000, 'bit_rate' => 8_000_000, 'extra_json' => '{"BPS":"8000000","NUMBER_OF_BYTES":"600000000","_STATISTICS_WRITING_APP":"mkvmerge v80.0"}']);
+        $repository = $this->repository();
+        $stored = self::assertSucceededRecord($repository->findStoredRecordByMediaFileId(1));
+        $writer = $repository->storeStatisticsWriter($stored, 'mkvmerge');
+        self::assertTrue($writer->isSuccess() && $writer->getValue() === true, $writer->getMessage());
+        $afterWriter = $this->column('mediainfo_video_tracks', 'statistics_writer', 'bit_rate_figure', 'bit_rate_figure_source');
+
+        $counts = $repository->storeDerived([['stored' => $stored, 'derived' => MediaInfoDerivation::again($stored)]]);
+
+        self::assertTrue($counts->isSuccess(), $counts->getMessage());
+        self::assertSame(['stored' => 0, 'changed' => 0], $counts->getValue());
+        self::assertSame($afterWriter, $this->column('mediainfo_video_tracks', 'statistics_writer', 'bit_rate_figure', 'bit_rate_figure_source'));
+        self::assertSame(0, $this->db->querySingle('SELECT waits_for_read FROM mediainfo_general_tracks'));
+    }
+
+    /**
+     * A statistics writer a task read for a file whose values the duty worked out again after the
+     * task read the file's rows is not stored over them, so the file keeps the values of the present
+     * rules, and StatisticsWriterBackfillDuty reads its writer again from the rows as they are.
+     */
+    public function testAWriterReadOverValuesWorkedOutMeanwhileIsNotStored(): void
+    {
+        $this->released(1, ['duration' => 720.0, 'mediainfo_hash' => 'first']);
+        $this->insert('mediainfo_video_tracks', ['media_file_id' => 1, 'duration' => 119.995, 'delay' => 600.0]);
+        $repository = $this->repository();
+        $stored = self::assertSucceededRecord($repository->findStoredRecordByMediaFileId(1));
+        $counts = $repository->storeDerived([['stored' => $stored, 'derived' => MediaInfoDerivation::again($stored)]]);
+        self::assertSame(['stored' => 1, 'changed' => 1], $counts->getValue());
+
+        $writer = $repository->storeStatisticsWriter($stored, 'mkvmerge');
+
+        self::assertTrue($writer->isSuccess(), $writer->getMessage());
+        self::assertFalse($writer->getValue());
+        self::assertSame([null], $this->column('mediainfo_video_tracks', 'statistics_writer')[1]);
+    }
+
+    /**
+     * The duty works inside the background runner, which starts a new runner once it holds three
+     * quarters of PHP's 128 MB memory limit, 96 MB, and a runner on lab guest 1501 (Debian 13,
+     * 2026-12-18) held about 70 MB once the duty had worked a batch. A batch of 500 files there raised
+     * the memory the runner holds past 96 MB on every pass, so the runner started again every minute
+     * and the duty waited a minute after each start. A pass therefore keeps its batch within 12 MB.
+     */
+    public function testAPassKeepsItsBatchWithinWhatTheRunnerCanSpare(): void
+    {
+        $misc = json_encode(['Format_Settings_CABAC' => 'Yes', 'Format_Settings_RefFrames' => '4', 'colour_description_present' => 'Yes', 'colour_range' => 'Limited', 'Encoded_Library_Settings' => str_repeat('cabac=1 ref=4 deblock=1:-1:-1 analyse=0x3:0x113 ', 12)]);
+        $extra = json_encode(['BPS' => '8000000', 'DURATION' => '00:42:10.000000000', 'NUMBER_OF_FRAMES' => '60600', 'NUMBER_OF_BYTES' => '2530000000', '_STATISTICS_WRITING_APP' => 'mkvmerge v80.0', '_STATISTICS_TAGS' => 'BPS DURATION NUMBER_OF_FRAMES NUMBER_OF_BYTES']);
+        for ($id = 1; $id <= 2 * MediaInfoDerivationDuty::BATCH; $id++) {
+            $this->released($id, ['duration' => 2530.0, 'overall_bit_rate' => 8_400_000, 'derivation_version' => 1, 'given_json' => '{}', 'format' => 'Matroska', 'misc_json' => $misc, 'extra_json' => $extra]);
+            $this->insert('mediainfo_video_tracks', ['media_file_id' => $id, 'format' => 'AVC', 'duration' => 2530.0, 'bit_rate' => 8_000_000, 'width' => 1920, 'height' => 1080, 'frame_rate' => 23.976, 'misc_json' => $misc, 'extra_json' => $extra]);
+            foreach ([0, 1] as $order) {
+                $this->insert('mediainfo_audio_tracks', ['media_file_id' => $id, 'stream_order' => $order + 1, 'format' => 'E-AC-3', 'duration' => 2530.0, 'bit_rate' => 640_000, 'channels' => 6, 'language' => 'en', 'misc_json' => $misc, 'extra_json' => $extra]);
+                $this->insert('mediainfo_text_tracks', ['media_file_id' => $id, 'stream_order' => $order + 3, 'format' => 'UTF-8', 'language' => 'en', 'title' => 'English SDH', 'misc_json' => $misc, 'extra_json' => $extra]);
+            }
+        }
+        $duty = $this->duty();
+        $this->clock->advance(MediaInfoDerivationDuty::FIRST_LOOK_SECONDS);
+        self::assertTrue($duty->tick()->isSuccess());
+        $this->db->exec('UPDATE mediainfo_general_tracks SET derivation_version = 1');
+        $duty = $this->duty();
+        $this->clock->advance(MediaInfoDerivationDuty::FIRST_LOOK_SECONDS);
+        gc_collect_cycles();
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+
+        self::assertTrue($duty->tick()->isSuccess());
+
+        $held = memory_get_peak_usage() - $before;
+        self::assertLessThan(12 * 1024 * 1024, $held, sprintf('A pass held %.1f MB above what it started with.', $held / 1048576));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM mediainfo_general_tracks WHERE derivation_version < ' . MediaInfoDerivation::VERSION), 'The pass worked out every file.');
     }
 
     private function runToTheEnd(): void
@@ -340,6 +478,23 @@ final class MediaInfoDerivationDutyTest extends TestCase
         self::assertNotFalse($read);
         while (($row = $read->fetchArray(SQLITE3_NUM)) !== false) {
             $values[RowCast::int($row[0])] ??= array_slice($row, 1);
+        }
+
+        return $values;
+    }
+
+    /**
+     * Every row's values of `$columns`, in the order of the rows.
+     *
+     * @return list<list<mixed>>
+     */
+    private function allRows(string $table, string ...$columns): array
+    {
+        $values = [];
+        $read = $this->db->query('SELECT ' . implode(', ', $columns) . ' FROM ' . $table . ' ORDER BY media_file_id, rowid');
+        self::assertNotFalse($read);
+        while (($row = $read->fetchArray(SQLITE3_NUM)) !== false) {
+            $values[] = $row;
         }
 
         return $values;

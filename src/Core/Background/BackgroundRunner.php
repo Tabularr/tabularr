@@ -34,8 +34,11 @@ use Throwable;
  * The duties share a process because a resident one costs memory whether or not it has work.
  * On 2026-08-22 an idle background process measured about 28 MB of private memory on Linux,
  * plus about 60 MB of frankenphp text it shares with the server, and about 68 MB on Windows.
- * Every duty here is an enqueuer that does a few database reads per tick and hands the work
- * to a short-lived task worker, and each needs the same scaffolding: a leader lease with
+ * Most duties here do a few database reads per tick and hand the work to a short-lived task
+ * worker. A duty that does its work here, such as {@see \App\Tasks\System\MediaInfoDerivationDuty},
+ * keeps each tick short and the memory a tick holds small, because a tick that raises what the
+ * process holds past the memory cap below starts a new runner after every pass, and each duty
+ * waits its first look again in the new one. Every duty needs the same scaffolding: a leader lease with
  * acquire retries, memory and uptime recycle caps, a `VersionedCache::beginRequest()` per
  * iteration, and a `reopenIfReplaced()` so a restore does not leave the loop writing into
  * the inode it replaced.

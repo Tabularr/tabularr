@@ -2705,8 +2705,9 @@ What stays as it is:
 - The public services the app and its connections call, such as `github.com`, `plex.tv`, and
   `themoviedb.org`, listed in `AddressRedactor::SERVICE_DOMAINS`.
 
-The connection names come from config.json through `ConnectionHostLabels`, which the logger
-reaches through the `HostLabelSource` port. It reads the file directly and checks it for a
+The connection names come from `libraries-and-connections.json`, the copy of the libraries and
+the connections beside config.json, through `ConnectionHostLabels`, which the logger reaches
+through the `HostLabelSource` port. It reads the file directly and checks it for a
 change at most every five seconds, because `ConnectionRegistry` reads the database and logs,
 and the logger calls this for every line. A private connection host is not renamed, because it
 is readable already. `BootError` writes before any configuration is loaded, so a connection

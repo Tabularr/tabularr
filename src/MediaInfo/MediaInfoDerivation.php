@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaInfo;
 
+use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -20,7 +21,8 @@ use App\MediaInfo\Models\MediaInfoVideo;
  * clock and each video and audio track's start and length taken from its source
  * ({@see LateClockLength}), the bitrate of each video track and where it comes from
  * ({@see VideoBitrate}), each track's language as a two-letter code, whether an audio track carries
- * ReplayGain. Every read goes through {@see derive()}, and the background runner's
+ * ReplayGain, and an Opus track's bitrate mode, which its encoder options give where MediaInfo gives
+ * none. Every read goes through {@see derive()}, and the background runner's
  * MediaInfoDerivationDuty works out again, through {@see again()}, every file whose general row
  * stamps an older version. A track count MediaInfo leaves out is 0 as the read takes it, not by a
  * rule here, because a change of what a count of none means changes the saved rules that ask for it,
@@ -34,6 +36,10 @@ use App\MediaInfo\Models\MediaInfoVideo;
  * whose length rule already ran, a row of version 1 or later whose file starts late, keeps the
  * lengths it has, because its own are lost and the rule would take the start off twice.
  *
+ * A version may also move a value a stored row keeps elsewhere into its own column, as version 2
+ * moves the common video and audio fields a read before step 192 kept in `misc_json`, which needs
+ * no read and no schema step, see {@see PROMOTED}.
+ *
  * {@see CHANGED} names the columns each version's rules changed, so a file whose stamp is older waits
  * only for those columns and its other values are current. A filter, a tag rule, and a Folder view
  * count leave such a file out of a condition on a waiting column, and a column shows its value
@@ -42,7 +48,7 @@ use App\MediaInfo\Models\MediaInfoVideo;
 final class MediaInfoDerivation
 {
     /** The version of the rules every read stores, which a fix of a rule raises with a new entry in {@see CHANGED}. */
-    public const int VERSION = 1;
+    public const int VERSION = 3;
 
     /**
      * The columns each version's rules changed, by table. Version 1 holds every value the rules work
@@ -55,7 +61,47 @@ final class MediaInfoDerivation
             'mediainfo_audio_tracks'   => ['delay', 'delay_source', 'duration', 'language_normalized', 'has_replay_gain'],
             'mediainfo_text_tracks'    => ['duration', 'language_normalized'],
         ],
+        // An Opus track's bitrate mode from its encoder options, and the fields a read before step 192
+        // kept in misc_json, which move into their columns. A filter names the encoder settings by the
+        // field and the table holds them by their shared string's id, so both names are listed.
+        2 => [
+            'mediainfo_video_tracks' => ['bit_rate_mode', 'bit_rate_maximum', 'bit_rate_nominal', 'buffer_size', 'frame_rate_mode_original', 'frame_rate_original', 'stored_width', 'stored_height', 'format_settings_gop', 'misc', 'misc_json'],
+            'mediainfo_audio_tracks' => ['bit_rate_mode', 'bit_rate_minimum', 'encoded_library_settings', 'encoded_library_settings_id', 'misc', 'misc_json'],
+        ],
+        // The bitrate mode of an Opus track in an Ogg file, whose encoder options are on the General track.
+        3 => [
+            'mediainfo_audio_tracks' => ['bit_rate_mode'],
+        ],
     ];
+
+    /**
+     * The fields step 192 gave columns of their own, by table, each property with the MediaInfo field
+     * a read before that step kept in `misc_json` and the type of its column. {@see again()} moves each
+     * such field into its column, because a read since the step fills the column and leaves the field
+     * out of `misc_json`.
+     */
+    private const array PROMOTED = [
+        'mediainfo_video_tracks' => [
+            'bitRateMode'           => ['BitRate_Mode', 'string'],
+            'bitRateMaximum'        => ['BitRate_Maximum', 'int'],
+            'bitRateNominal'        => ['BitRate_Nominal', 'int'],
+            'bufferSize'            => ['BufferSize', 'int'],
+            'frameRateModeOriginal' => ['FrameRate_Mode_Original', 'string'],
+            'frameRateOriginal'     => ['FrameRate_Original', 'float'],
+            'storedWidth'           => ['Stored_Width', 'int'],
+            'storedHeight'          => ['Stored_Height', 'int'],
+            'formatSettingsGop'     => ['Format_Settings_GOP', 'string'],
+        ],
+        'mediainfo_audio_tracks' => [
+            'bitRateMinimum'         => ['BitRate_Minimum', 'int'],
+            'encodedLibrarySettings' => ['Encoded_Library_Settings', 'string'],
+        ],
+    ];
+
+    /** The options of an Opus encoder that set a variable bitrate, and those that set a constant one. */
+    private const array OPUS_VARIABLE = ['--cvbr', '--vbr', '--cabr'];
+
+    private const array OPUS_CONSTANT = ['--ccbr', '--hard-cbr'];
 
     /** The key of `given_json` that keeps the ReplayGain_Gain MediaInfo gave an audio track, which the ReplayGain flag reads and no column holds. */
     public const string REPLAY_GAIN_KEY = 'ReplayGain_Gain';
@@ -67,7 +113,7 @@ final class MediaInfoDerivation
     private const array IN_PLACE = [
         'mediainfo_general_tracks' => ['duration' => 'duration', 'overall_bit_rate' => 'overallBitRate', 'frame_count' => 'frameCount'],
         'mediainfo_video_tracks'   => ['delay' => 'delay', 'delay_source' => 'delaySource', 'duration' => 'duration', 'frame_count' => 'frameCount'],
-        'mediainfo_audio_tracks'   => ['delay' => 'delay', 'delay_source' => 'delaySource', 'duration' => 'duration'],
+        'mediainfo_audio_tracks'   => ['delay' => 'delay', 'delay_source' => 'delaySource', 'duration' => 'duration', 'bit_rate_mode' => 'bitRateMode'],
         'mediainfo_text_tracks'    => ['duration' => 'duration'],
     ];
 
@@ -97,8 +143,12 @@ final class MediaInfoDerivation
         $lateClock = $known || $general->derivationVersion === 0 || !LateClockLength::startsLate($stored);
         $restored = new MediaInfoRecord(
             general    : $general->withDerived(self::givenValues('mediainfo_general_tracks', $general->given ?? [])),
-            videoTracks: array_map(static fn(MediaInfoVideo $track): MediaInfoVideo => $track->withDerived(self::givenValues('mediainfo_video_tracks', $track->given)), $stored->videoTracks),
+            videoTracks: array_map(static fn(MediaInfoVideo $track): MediaInfoVideo => $track->withDerived([
+                ...self::promoted('mediainfo_video_tracks', $track),
+                ...self::givenValues('mediainfo_video_tracks', $track->given),
+            ]), $stored->videoTracks),
             audioTracks: array_map(static fn(MediaInfoAudio $track): MediaInfoAudio => $track->withDerived([
+                ...self::promoted('mediainfo_audio_tracks', $track),
                 ...self::givenValues('mediainfo_audio_tracks', $track->given),
                 // A row stored before Tabularr kept ReplayGain_Gain keeps the flag that value gave it.
                 'given' => !$known && $track->hasReplayGain === true && !array_key_exists(self::REPLAY_GAIN_KEY, $track->given)
@@ -170,9 +220,12 @@ final class MediaInfoDerivation
         $builder->setVideoTracks(array_map(static fn(MediaInfoVideo $track): MediaInfoVideo => $track->withDerived([
             'languageNormalized' => self::code($track->language, $languages),
         ]), $given->videoTracks));
+        // An Ogg file keeps its comments on the General track, so with one audio track they are its own.
+        $fileOptions = count($given->audioTracks) === 1 ? Cast::toStringOrNull($generalOf?->extra['ENCODER_OPTIONS'] ?? null) : null;
         $builder->setAudioTracks(array_map(static fn(MediaInfoAudio $track): MediaInfoAudio => $track->withDerived([
             'languageNormalized' => self::code($track->language, $languages),
             'hasReplayGain'      => self::carriesReplayGain($track) ?: null,
+            'bitRateMode'        => self::bitRateMode($track, $fileOptions),
         ]), $given->audioTracks));
         $builder->setTextTracks(array_map(static fn(MediaInfoText $track): MediaInfoText => $track->withDerived([
             'languageNormalized' => self::code($track->language, $languages),
@@ -270,6 +323,58 @@ final class MediaInfoDerivation
         }
 
         return $values;
+    }
+
+    /**
+     * The values of `$track` that a read before step 192 kept in its `misc_json`, as the properties of
+     * their columns, with `misc` left holding every other field, or nothing when it kept none. A
+     * column that holds a value keeps it, and its field still leaves `misc`.
+     *
+     * @return array<string, mixed>
+     */
+    private static function promoted(string $table, MediaInfoVideo|MediaInfoAudio $track): array
+    {
+        $misc = $track->misc;
+        $values = [];
+        $now = get_object_vars($track);
+        foreach (self::PROMOTED[$table] as $property => [$field, $type]) {
+            if (!array_key_exists($field, $misc)) {
+                continue;
+            }
+            if ($now[$property] === null) {
+                $values[$property] = match ($type) {
+                    'int'   => Cast::toIntOrNull($misc[$field]),
+                    'float' => Cast::toFloatOrNull($misc[$field]),
+                    default => Cast::toStringOrNull($misc[$field]),
+                };
+            }
+            unset($misc[$field]);
+        }
+
+        return $misc === $track->misc ? [] : [...$values, 'misc' => $misc];
+    }
+
+    /**
+     * An audio track's bitrate mode: for an Opus track whose encoder options name a variable or a
+     * constant bitrate, the mode they name, because MediaInfo gives Opus no mode, and else the mode
+     * MediaInfo gave. The options are the track's own, which Matroska keeps on the track, or else
+     * `$fileOptions`, the General track's, which an Ogg file keeps there and which are the track's
+     * when the file holds no other audio track.
+     */
+    private static function bitRateMode(MediaInfoAudio $track, ?string $fileOptions): ?string
+    {
+        $options = $track->format === 'Opus' ? Cast::toStringOrNull($track->extra['ENCODER_OPTIONS'] ?? null) ?? $fileOptions : null;
+        if ($options === null) {
+            return $track->bitRateMode;
+        }
+        if (array_any(self::OPUS_VARIABLE, static fn(string $option): bool => str_contains($options, $option))) {
+            return 'VBR';
+        }
+        if (array_any(self::OPUS_CONSTANT, static fn(string $option): bool => str_contains($options, $option))) {
+            return 'CBR';
+        }
+
+        return $track->bitRateMode;
     }
 
     /** A track's language as a two-letter code, or null for a track whose language is not known. */

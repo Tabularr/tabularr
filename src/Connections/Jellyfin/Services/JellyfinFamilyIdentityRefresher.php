@@ -22,7 +22,7 @@ use App\MediaServer\MediaServerIdentityRefresh;
  *
  * It is a service rather than two call sites, because two unrelated places reach it: the
  * library sync in {@see JellyfinFamilySyncService::confirmServer()} and the connection save
- * path in {@see \App\Library\Services\LibraryConfigSyncService::saveConnections()}. Both need
+ * path in {@see \App\Library\Services\LibrariesAndConnectionsSave::saveConnections()}. Both need
  * the same three steps in the same order, being probe, merge onto the connection row and
  * log, and a second hand-rolled copy is the kind of duplicate that drifts once and then
  * reports success while writing nothing.
