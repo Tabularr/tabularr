@@ -696,7 +696,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
                 (new ProcessOutcomeBuilder())
                     ->markWouldChange()
                     ->report($this->withSidecars(
-                        ShortenedNameReport::withShortened($this->renameReport($plan, $presetName, $newName, $resolved['skippedEdits']), $requestedName, $newName, $override),
+                        ShortenedNameReport::withShortened($this->renameReport($plan, $presetName, $newName, $resolved['skippedEdits'], $folder !== dirname($realPath) && $newName === basename($realPath)), $requestedName, $newName, $override),
                         $sidecars,
                         [],
                     ))
@@ -813,7 +813,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             }
             $this->sidecarFiles->followed($owed->getValue());
             $failed = array_values(array_filter($sidecars, static fn(SidecarMove $move): bool => !in_array($move, $landed, true)));
-            $report = $this->renameReport($plan, $presetName, $newName, $resolved['skippedEdits']);
+            $report = $this->renameReport($plan, $presetName, $newName, $resolved['skippedEdits'], $folder !== dirname($realPath) && $newName === basename($realPath));
             if (($plexmatch['foreign'] ?? false) && !isset($this->foreignPlexmatch[$titlePath])) {
                 $this->foreignPlexmatch[$titlePath] = true;
                 $report = $report->withDetail(FileReportDetail::text(basename($titlePath) . ': ' . RenameReport::FOREIGN_PLEXMATCH));
@@ -1007,9 +1007,14 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
      *
      * @param list<int> $skippedEdits
      */
-    private function renameReport(RenamePlan $plan, string $presetName, string $newName, array $skippedEdits): FileReport
+    private function renameReport(RenamePlan $plan, string $presetName, string $newName, array $skippedEdits, bool $movedOnly = false): FileReport
     {
         $dryRun = $this->runOptions->isDryRun();
+        // An undo that brings a file back to its folder under the name it kept, as the undo of Move
+        // Episodes into Season Folders does, says it moved it.
+        if ($plan->undoOf > 0 && $movedOnly) {
+            return FileReport::summary(($dryRun ? 'Would move' : 'Moved') . ' back to the folder before task #' . $plan->undoOf);
+        }
         $verb = $dryRun ? 'Would rename' : 'Renamed';
         $report = match ($plan->mode) {
             RenamePlan::MODE_TEMPLATE => FileReport::summary($verb . ' from a template')->withDetail(match (true) {

@@ -1308,6 +1308,7 @@ final class RenameFilesTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame('content', file_get_contents($this->tmp . '/Show - S01E06.mkv'));
         self::assertSame(!$runMadeIt, is_dir($this->tmp . '/Season 01'));
+        self::assertSame('Moved back to the folder before task #5', $result->getValue()->report?->summary, 'The file kept its name, so the row says it moved.');
     }
 
     public function testAnUndoThatCannotSaveWatchHistoryRenamesNothing(): void
