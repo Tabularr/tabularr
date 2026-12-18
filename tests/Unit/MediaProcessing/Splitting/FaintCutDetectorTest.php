@@ -11,20 +11,18 @@ use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Splitting\FaintCutDetector;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 
 final class FaintCutDetectorTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private string $file;
 
     protected function setUp(): void
     {
-        $this->file = (string) tempnam(sys_get_temp_dir(), 'faint');
-    }
-
-    protected function tearDown(): void
-    {
-        @unlink($this->file);
+        $this->file = $this->createTemporaryFile('faint', 'episodes.mkv');
     }
 
     public function testItReadsNearlyBlackScreensAndTheSceneChangesDuringASilenceAtTheirTimesInTheFile(): void

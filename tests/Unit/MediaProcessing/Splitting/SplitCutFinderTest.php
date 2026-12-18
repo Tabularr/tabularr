@@ -18,6 +18,7 @@ use App\MediaProcessing\Splitting\SplitCutSearch;
 use App\MediaProcessing\Splitting\SplitOptions;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FfprobeChaptersFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 
 /**
@@ -27,6 +28,8 @@ use Tests\Support\ToolPaths;
  */
 final class SplitCutFinderTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private string $file;
 
     /** @var list<string> */
@@ -34,12 +37,7 @@ final class SplitCutFinderTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->file = (string) tempnam(sys_get_temp_dir(), 'finder');
-    }
-
-    protected function tearDown(): void
-    {
-        @unlink($this->file);
+        $this->file = $this->createTemporaryFile('finder', 'episodes.mkv');
     }
 
     public function testABlackScreenIsTakenAndNoFurtherSearchRuns(): void
