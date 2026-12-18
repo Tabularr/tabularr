@@ -18785,6 +18785,20 @@
                 "read-only",
                 "gone",
                 "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "Stayed in its folder, because the run stopped before it reached {video}",
+                    "when": "An NFO file waited to go to the trash with its video, and the run stopped before it reached the video."
+                },
+                {
+                    "reason": "Would stay in its folder, because the run stopped before it reached {video}",
+                    "when": "In a dry run, an NFO file waited to go to the trash with its video, and the run stopped before it reached the video."
+                },
+                {
+                    "reason": "Stayed in its folder, because {video} moved away before the run reached it",
+                    "when": "An NFO file waited to go to the trash with its video, and the video moved to another folder before the run reached it."
+                }
             ]
         },
         "cc2632c1": {
