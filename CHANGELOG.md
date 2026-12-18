@@ -447,6 +447,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The path bar names a title's folder only when another title would read the same.** The last
+  part of the path bar shows the folder name rather than the title only when another title of the
+  same kind and the same year has that title, as two copies of one movie do. The movie Zodiac (2007)
+  reads "Zodiac", where it read "Zodiac (2007) {tmdb-1949}" because an album named Zodiac exists.
+- **Library — The Title History leads each line a run wrote to that run's log.** A merge that a library
+  scan makes after another app moved the files, such as Lidarr renaming an artist folder, says "Found
+  by Library Scan", and a folder that a task renamed or moved names the task, such as "By Rename Title
+  Folders to Match Media Manager", each with *View Log* for the run. Every other change Tabularr makes
+  during a run, a move of a media location included, names the run the same way. A line whose run was
+  deleted keeps its words and says Tabularr where it named the run.
+
 - **Tasks — Accept Staged Output's reasons on the Tasks page are clearer.** A refused Accept names
   the Staged Files row and the first part of a join rather than "the row" and "part 1", and says
   "a file that Accept moves" rather than "a file the install moves". When the trash could not take
@@ -814,6 +825,13 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Tasks — In Move to Trash, an NFO file that waited for its video goes to the trash when the video cannot.** When
+  the run holds an NFO file before its video, as it does for a video whose name starts with a lower case
+  letter after m or a letter outside English, and the video then could not be moved or was deleted by
+  another app before the run got to it, the NFO file now goes to the trash on its own, and you restore
+  it on its own. When the run reaches its time limit before the video, the NFO file's result says it
+  stayed in its folder, where it said that the file would go to the trash with the video.
 
 - **Tasks — A running task's counts move on a page left open.** The count under a running task's
   results bar on its Active Now card, such as "3 of 10 processed", the bar's changed, failed, and
