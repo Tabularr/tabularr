@@ -47,8 +47,12 @@ final class MediaInfoDerivationDuty implements BackgroundDuty, DutyWithBacklog
     /** How long the duty waits between two looks once no file waits. */
     public const int SETTLED_SECONDS = 3600;
 
-    /** How many files one transaction stores. */
-    public const int BATCH = 500;
+    /**
+     * How many files one transaction stores. The duty holds a batch's files twice, as stored and as
+     * worked out, inside the background runner, which starts a new runner once it holds 96 MB, so a
+     * batch stays small enough to fit beside what the runner already holds.
+     */
+    public const int BATCH = 100;
 
     private float $nextLook;
 

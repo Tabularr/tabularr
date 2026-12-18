@@ -358,6 +358,42 @@ final class MediaInfoDerivationDutyTest extends TestCase
         self::assertSame([null], $this->column('mediainfo_video_tracks', 'statistics_writer')[1]);
     }
 
+    /**
+     * The duty works inside the background runner, which starts a new runner once it holds three
+     * quarters of PHP's 128 MB memory limit, 96 MB, and a runner on lab guest 1501 (Debian 13,
+     * 2026-12-18) held about 70 MB once the duty had worked a batch. A batch of 500 files there raised
+     * the memory the runner holds past 96 MB on every pass, so the runner started again every minute
+     * and the duty waited a minute after each start. A pass therefore keeps its batch within 12 MB.
+     */
+    public function testAPassKeepsItsBatchWithinWhatTheRunnerCanSpare(): void
+    {
+        $misc = json_encode(['Format_Settings_CABAC' => 'Yes', 'Format_Settings_RefFrames' => '4', 'colour_description_present' => 'Yes', 'colour_range' => 'Limited', 'Encoded_Library_Settings' => str_repeat('cabac=1 ref=4 deblock=1:-1:-1 analyse=0x3:0x113 ', 12)]);
+        $extra = json_encode(['BPS' => '8000000', 'DURATION' => '00:42:10.000000000', 'NUMBER_OF_FRAMES' => '60600', 'NUMBER_OF_BYTES' => '2530000000', '_STATISTICS_WRITING_APP' => 'mkvmerge v80.0', '_STATISTICS_TAGS' => 'BPS DURATION NUMBER_OF_FRAMES NUMBER_OF_BYTES']);
+        for ($id = 1; $id <= 2 * MediaInfoDerivationDuty::BATCH; $id++) {
+            $this->released($id, ['duration' => 2530.0, 'overall_bit_rate' => 8_400_000, 'derivation_version' => 1, 'given_json' => '{}', 'format' => 'Matroska', 'misc_json' => $misc, 'extra_json' => $extra]);
+            $this->insert('mediainfo_video_tracks', ['media_file_id' => $id, 'format' => 'AVC', 'duration' => 2530.0, 'bit_rate' => 8_000_000, 'width' => 1920, 'height' => 1080, 'frame_rate' => 23.976, 'misc_json' => $misc, 'extra_json' => $extra]);
+            foreach ([0, 1] as $order) {
+                $this->insert('mediainfo_audio_tracks', ['media_file_id' => $id, 'stream_order' => $order + 1, 'format' => 'E-AC-3', 'duration' => 2530.0, 'bit_rate' => 640_000, 'channels' => 6, 'language' => 'en', 'misc_json' => $misc, 'extra_json' => $extra]);
+                $this->insert('mediainfo_text_tracks', ['media_file_id' => $id, 'stream_order' => $order + 3, 'format' => 'UTF-8', 'language' => 'en', 'title' => 'English SDH', 'misc_json' => $misc, 'extra_json' => $extra]);
+            }
+        }
+        $duty = $this->duty();
+        $this->clock->advance(MediaInfoDerivationDuty::FIRST_LOOK_SECONDS);
+        self::assertTrue($duty->tick()->isSuccess());
+        $this->db->exec('UPDATE mediainfo_general_tracks SET derivation_version = 1');
+        $duty = $this->duty();
+        $this->clock->advance(MediaInfoDerivationDuty::FIRST_LOOK_SECONDS);
+        gc_collect_cycles();
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+
+        self::assertTrue($duty->tick()->isSuccess());
+
+        $held = memory_get_peak_usage() - $before;
+        self::assertLessThan(12 * 1024 * 1024, $held, sprintf('A pass held %.1f MB above what it started with.', $held / 1048576));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM mediainfo_general_tracks WHERE derivation_version < ' . MediaInfoDerivation::VERSION), 'The pass worked out every file.');
+    }
+
     private function runToTheEnd(): void
     {
         $duty = $this->duty();
