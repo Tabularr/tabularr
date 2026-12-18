@@ -1699,7 +1699,7 @@ and writes "Replaced by the output of a later run" on the old run's row. A run t
 stopped, or skips the file leaves the old row as it was. A run that names no row, from the Tasks
 page or a schedule, replaces the task's row at the file's path whose original's row has ended,
 because another program changed the original and the scan gave the file a new row, which the
-skip does not know; `StagedOutputHolder::mayReplace()` asks this only for a task with an output
+skip does not know, and `StagedOutputHolder::mayReplace()` asks this only for a task with an output
 waiting. A row with the reason
 `INSTALL_UNFINISHED` is the one exception: `StagedRerun` rejects it before the launch, which puts
 the original back from the trash, because the run reads the original. Apply hands Split its cuts,
