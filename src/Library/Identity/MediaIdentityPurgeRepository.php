@@ -20,6 +20,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Cleanup\PurgeWorkTables;
@@ -270,7 +271,14 @@ class MediaIdentityPurgeRepository
      *
      * @var list<string>
      */
-    public const array TITLE_ROWS = ['tag_definition_titles', 'media_title_tags', 'title_tag_removals', 'tag_mapping_titles', 'tag_connection_items', 'runtime.title_tag_changes', 'media_title_people', 'media_title_names', 'mediamanager_titles', 'mediamanager_released_titles', 'mediamanager_title_absences', 'mediamanager_owed_paths', 'media_title_folder_choices', 'media_title_metadata_choices', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_volumes', 'metadataprovider_episode_orders', 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists', 'metadataprovider_titles', 'metadataprovider_title_choices', 'media_title_owed_merges', 'nfo_entries', 'nfo_volumes', 'nfo_titles', 'nfo_files', 'media_title_split_choices', 'media_title_events'];
+    public const array TITLE_ROWS = ['tag_definition_titles', 'media_title_tags', 'title_tag_removals', 'tag_mapping_titles', 'tag_connection_items', 'runtime.title_tag_changes', 'media_title_people', 'media_title_names', 'mediamanager_titles', 'mediamanager_released_titles', 'mediamanager_title_absences', 'mediamanager_owed_paths', 'media_title_folder_choices', 'media_title_metadata_choices', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_volumes', 'metadataprovider_episode_orders', 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists', 'metadataprovider_titles', 'metadataprovider_title_choices', 'media_title_owed_merges', 'nfo_entries', 'nfo_volumes', 'nfo_titles', 'nfo_files', 'media_title_split_choices', 'media_title_events', 'media_title_extras'];
+
+    /**
+     * Deletes the extras among `:ids` that no line names any more. `idx_media_items_title_extra`
+     * finds a line of each, so the delete reads no other line of `media_items`.
+     */
+    public const string DELETE_EXTRAS_WITHOUT_LINES_SQL = 'DELETE FROM media_title_extras WHERE id IN (SELECT value FROM json_each(:ids))
+               AND NOT EXISTS (SELECT 1 FROM media_items mi WHERE mi.media_title_extra_id = media_title_extras.id)';
 
     private const string EMPTIED_BY_MOVES_SQL = "FROM media_titles mt
              WHERE mt.merged_into_id IS NULL
@@ -883,6 +891,10 @@ class MediaIdentityPurgeRepository
             $sql = "DELETE FROM media_items
                      WHERE id IN ({$run->sql})
                        AND NOT EXISTS (SELECT 1 FROM media_files mf WHERE mf.media_item_id = media_items.id)";
+            $extras = $this->extrasOfItems($chunk);
+            if ($extras->isFailure()) {
+                return $extras;
+            }
             $unlink = $this->db->prepare("DELETE FROM media_entry_items WHERE media_item_id IN ({$run->sql}) AND NOT EXISTS (SELECT 1 FROM media_files mf WHERE mf.media_item_id = media_entry_items.media_item_id)");
             if ($unlink === false) {
                 return Result::databaseFailure('deleteOrphanedMediaItems unlink prepare failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
@@ -913,6 +925,10 @@ class MediaIdentityPurgeRepository
                 ))->withCategory(LogCategory::forClass(self::class));
             }
             $total += $this->db->changes();
+            $released = $this->deleteExtrasWithoutLines($extras->getValue());
+            if ($released->isFailure()) {
+                return $released;
+            }
         }
 
         if ($total > 0) {
@@ -920,6 +936,45 @@ class MediaIdentityPurgeRepository
         }
 
         return Result::successWithInt($total);
+    }
+
+    /**
+     * The film extras the lines `$itemIds` belong to.
+     *
+     * @param list<int> $itemIds
+     * @return Result<list<int>>
+     */
+    private function extrasOfItems(array $itemIds): Result
+    {
+        $read = $this->sqliteStatementRunner->fetchColumnList(
+            'SELECT DISTINCT media_title_extra_id FROM media_items WHERE id IN (SELECT value FROM json_each(:ids)) AND media_title_extra_id IS NOT NULL',
+            [':ids' => [Json::encodeValue(array_values($itemIds)) ?? '[]', SQLITE3_TEXT]],
+            'extrasOfItems',
+            LogCategory::forClass(self::class),
+        );
+
+        return $read->isFailure() ? $read : Result::successWithArray(array_map(RowCast::int(...), $read->getValue()));
+    }
+
+    /**
+     * Deletes the film extras among `$extraIds` that no line names any more, because the purge
+     * deleted their last line, so an extra goes with its files as an episode does.
+     *
+     * @param list<int> $extraIds
+     * @return Result<int>
+     */
+    private function deleteExtrasWithoutLines(array $extraIds): Result
+    {
+        if ($extraIds === []) {
+            return Result::successWithInt(0);
+        }
+
+        return $this->sqliteStatementRunner->execute(
+            self::DELETE_EXTRAS_WITHOUT_LINES_SQL,
+            [':ids' => [Json::encodeValue($extraIds) ?? '[]', SQLITE3_TEXT]],
+            'deleteExtrasWithoutLines',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

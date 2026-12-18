@@ -573,6 +573,14 @@ or a time limit included, stays the person's own. The step drops the two setting
 earlier versions upgraded their copies, and PRESET_TEMPLATES.md "Copies of track templates and starter
 rules" covers the rest.
 
+`V356TitleExtras` adds `media_title_extras`, one row for each extra of a film, unique on its title
+and key, and `media_items.media_title_extra_id`, which names the extra each line of a trailer or a
+featurette belongs to, and splits the lines of two copies of one extra apart with
+`FileLineageSplit`. It makes `idx_media_items_extra_key` again on the same columns and condition
+without its uniqueness. `CurrentSchema::MEDIA_ITEMS_EXTRA_KEY_INDEX` is still the unique form, which
+the released `V154FilmExtraItems` calls, and `CurrentSchema::CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX` is
+the index a database holds now. MEDIA_IDENTITY.md "Film extras" covers the rest.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

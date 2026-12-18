@@ -456,8 +456,9 @@ class TitleMerge
      * The kept title's item for what an item of the merged title holds. A line of a film or of
      * episodes is one file's versions, so it gets a new line on the kept title, linked to the kept
      * title's episodes, and joins a line of the kept title only where that line holds the same file
-     * moved there, by its bytes, as a renamed title folder that a scan read as a new title does. An
-     * extra and an unidentified file keep the rules a scan resolves a file with.
+     * moved there, by its bytes, as a renamed title folder that a scan read as a new title does. A
+     * line of an extra gets a new line of the kept title's extra of the same key, which it joins the
+     * same way, and an unidentified file keeps the rules a scan resolves a file with.
      *
      * @param array{id: int, kind: string, part: int, extraKey: ?string, entries: list<array{volume: ?int, entry: int}>} $item
      * @return Result<int>
@@ -468,7 +469,7 @@ class TitleMerge
             return $this->identity->newLineForTitle($titleId, $item['part'], $now, $item['id']);
         }
         if ($item['kind'] === MediaItemKind::EXTRA && $item['extraKey'] !== null) {
-            return $this->identity->findOrCreateExtraItem($titleId, $item['extraKey'], $now);
+            return $this->identity->newLineForExtra($titleId, $item['extraKey'], $now, $item['id']);
         }
         if ($item['kind'] === MediaItemKind::ENTRY && $item['entries'] !== []) {
             $entryIds = [];

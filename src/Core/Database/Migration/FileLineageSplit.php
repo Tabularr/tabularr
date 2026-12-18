@@ -28,8 +28,9 @@ use App\Core\Utils\RowCast;
  *
  * The line that holds the newest live video or audio file keeps the item's ID, so every reference
  * to the item stays, and every other line gets a new item with the same title, part, and kind and
- * a copy of the item's links with their positions, because it holds the same episodes. A film's
- * extra is left whole, because the unique index on its key lets one item hold it. While
+ * a copy of the item's links with their positions, because it holds the same episodes. The scope
+ * says which items are split: every item but a film's extra, or a film's extras alone, whose lines
+ * the caller then links to their extra. A version never continues across two extras. While
  * `$sideFilesApart` is false, a side file such as a subtitle stays on the line of the video whose
  * name, now or in an earlier version, starts its own, also when that video left the item they
  * shared, or on the line that keeps the item, because the readers of a video's side files still
@@ -44,6 +45,12 @@ use App\Core\Utils\RowCast;
  */
 final class FileLineageSplit
 {
+    /** Every item but a film's extra, the scope of {@see \App\Core\Database\Migration\Steps\V355FileLineages}. */
+    public const string SCOPE_ALL_BUT_EXTRAS = 'all_but_extras';
+
+    /** A film's extras alone, the scope of {@see \App\Core\Database\Migration\Steps\V356TitleExtras}. */
+    public const string SCOPE_EXTRAS = 'extras';
+
     /** The reasons a version was closed with that name a version which came in its place. */
     public const array SUCCESSOR_REASONS = ['renamed', 'moved', 'processed', 'changed', 'consumed', 'joined', 'media_manager_upgraded', 'upload_replaced'];
 
@@ -79,6 +86,7 @@ final class FileLineageSplit
         private readonly SqliteStatementRunner $runner,
         private readonly LineageStatements $statements,
         private readonly bool $sideFilesApart,
+        private readonly string $scope = self::SCOPE_ALL_BUT_EXTRAS,
     ) {
         $this->mediaExtensions = array_fill_keys(self::MEDIA_EXTENSIONS, true);
     }
@@ -119,6 +127,9 @@ final class FileLineageSplit
      */
     private function acrossItems(): Result
     {
+        if ($this->scope === self::SCOPE_EXTRAS) {
+            return Result::successWithArray([]);
+        }
         $reasons = $this->reasonList();
         $read = $this->fetchPairs(new SqlFragment(
             "SELECT o.id AS old_id, n.id AS new_id FROM media_files o
@@ -147,7 +158,7 @@ final class FileLineageSplit
     }
 
     /**
-     * The items to read, grouped by title: every item but an extra that holds two rows or more,
+     * The items to read, grouped by title: every item of the scope that holds two rows or more,
      * and every item that holds an end of a version continued on another item.
      *
      * @param array<int, list<int>> $across
@@ -156,8 +167,8 @@ final class FileLineageSplit
     private function titlesToRead(array $across): Result
     {
         $rows = $this->fetchPairs(new SqlFragment(
-            "SELECT i.id, i.media_title_id FROM media_items i
-              WHERE i.kind <> 'extra' AND i.id IN (SELECT f.media_item_id FROM media_files f WHERE f.media_item_id IS NOT NULL GROUP BY f.media_item_id HAVING COUNT(*) > 1)",
+            'SELECT i.id, i.media_title_id FROM media_items i
+              WHERE ' . $this->scopeCondition() . " AND i.id IN (SELECT f.media_item_id FROM media_files f WHERE f.media_item_id IS NOT NULL GROUP BY f.media_item_id HAVING COUNT(*) > 1)",
             [],
         ));
         if ($rows->isFailure()) {
@@ -187,6 +198,15 @@ final class FileLineageSplit
         ksort($titles);
 
         return Result::successWithArray(array_map(static fn(array $items): array => array_keys($items), $titles));
+    }
+
+    /**
+     * The condition on an item `i` that it is in the split's scope. A film's extra was one item until
+     * its key's index stopped being unique, so it is split apart from every other item.
+     */
+    private function scopeCondition(): string
+    {
+        return $this->scope === self::SCOPE_EXTRAS ? "i.kind = 'extra'" : "i.kind <> 'extra'";
     }
 
     /**
