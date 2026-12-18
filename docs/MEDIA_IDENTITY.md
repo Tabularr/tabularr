@@ -709,9 +709,10 @@ every other change Tabularr makes during a run names that run, and the dialog na
 such as "By Rename Title Folders to Match Media Manager" or "By Library Scan" for a split a scan
 makes when a file is back, with View Log for the run, and says "By Tabularr" for a change made
 outside a run or once its run is deleted. The folder writes of `MediaManagerSatelliteRepository`,
-which follow a title folder a task moved or asked Sonarr, Radarr, or Lidarr to move, and a loose
-film's title following its renamed file record that cause, because their trigger's own row names
-no run.
+which follow a title folder a task moved or asked Sonarr, Radarr, or Lidarr to move, the stored path
+moves of `MediaLocationMoveRepository`, which follow a folder a Rename Title Folders run renamed and
+move a media location, and a loose film's title following its renamed file record that cause,
+because their trigger's own row names no run.
 `TitleHistory::record()` runs a write and names the cause on the rows it added, as the merge and
 the emptied-title hand-over do, and `TitleHistory::recordOn()` does the same on a repository's
 own runner inside its transaction, which names Tabularr on the choices that Shorten Long Paths
