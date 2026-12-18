@@ -17,7 +17,6 @@ use App\Core\Utils\PerfTrace;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
-use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
 use App\Tasks\Batch\Contracts\LeavesScopeUncheckedInterface;
@@ -179,7 +178,7 @@ class BatchProcessor
             }
 
             if ($this->runsByPage()) {
-                $this->runByPage($jobId, $effectiveSearchMode, $codeStart);
+                $this->runByPage($jobId, $effectiveSearchMode, $codeStart, $leftOut);
 
                 return;
             }
@@ -327,11 +326,12 @@ class BatchProcessor
 
     /**
      * Whether this run lists its files in the working table and works a page of whole titles at a
-     * time, so it holds no list of the whole run: a run whose processor takes the files as the
-     * search finds them and in the order the run sorts them, and whose batches hold a file, a
-     * title, or a season. A processor that provides its own files, narrows or orders the found
-     * files, carries sidecars, takes the whole list before the first file, or finds files that
-     * moved, and a run in batches of a folder or of every file, hold the whole list as before.
+     * time, so it holds no list of the whole run: a run whose processor takes the files the
+     * search finds, and whose batches hold a file, a title, or a season. The processor's steps
+     * over the found files, its sidecars, its narrowing, and its order, are taken a buffer or a
+     * folder at a time. A processor that provides its own files, takes the whole list before the
+     * first file, or finds files that moved, and a run in batches of a folder or of every file,
+     * hold the whole list as before.
      */
     private function runsByPage(): bool
     {
@@ -340,15 +340,31 @@ class BatchProcessor
         }
         $processor = $this->processorInterface;
         if ($processor instanceof ProvidesOwnFilesInterface
-            || $processor instanceof NarrowsFoundFilesInterface
-            || $processor instanceof OrdersFoundFilesInterface
             || $processor instanceof RunStartProcessorInterface
-            || $processor instanceof CarriesSidecarsInterface
             || $processor instanceof RelocatesSourcesInterface) {
             return false;
         }
 
         return in_array($this->effectiveMode(ReportUnits::of($processor)), [BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON], true);
+    }
+
+    /**
+     * Lists `$paths` with each one's title folder, or gives the failure of the first that could
+     * not be listed.
+     *
+     * @param list<string> $paths
+     * @return Result<null>|null
+     */
+    private function addListed(RunList $list, TitlePathResolver $titles, array $paths): ?Result
+    {
+        foreach ($paths as $path) {
+            $kept = $list->add($path, $titles->getTitlePath($path));
+            if ($kept->isFailure()) {
+                return $kept;
+            }
+        }
+
+        return null;
     }
 
     /** The run's batch mode, raised to the unit a task reports by when the mode asked for would split one. */
@@ -375,7 +391,8 @@ class BatchProcessor
      * of the whole list run in: by the place of each title's or each unit's first file. A title is
      * asked about once, when the last of its files the run listed anywhere is done.
      */
-    private function runByPage(int $jobId, string $effectiveSearchMode, float $codeStart): void
+    /** @param list<string> $leftOut from {@see StoppedSidecarMoves::leftOut()} */
+    private function runByPage(int $jobId, string $effectiveSearchMode, float $codeStart, array $leftOut): void
     {
         $list = $this->runList;
         $titles = $this->titlePathResolver;
@@ -414,20 +431,41 @@ class BatchProcessor
                 return;
             }
 
-            // The listing pass: the files in the order the run sorts them, the gone files after.
+            // The listing pass: the files in the order the run sorts them, a buffer at a time
+            // through the processor's steps, then the files the processor takes after them, each
+            // folder in the processor's order, and the gone files after.
             $perfMark = PerfTrace::mark();
             /** @var Result<null>|null $failure */
             $failure = null;
-            $added = $list->eachFoundInOrder(static function (string $path) use ($list, $titles, &$failure): bool {
-                $kept = $list->add($path, $titles->getTitlePath($path));
-                if ($kept->isFailure()) {
-                    $failure = $kept;
+            $processor = $this->processorInterface;
+            $steps = new FoundFileSteps($leftOut);
+            $stepped = FoundFileSteps::taken($processor);
+            $steps->begin($processor);
+            $buffer = [];
+            $added = $list->eachFoundInOrder(function (string $path) use ($list, $titles, $steps, $stepped, $processor, &$buffer, &$failure): bool {
+                if (!$stepped) {
+                    $failure = $this->addListed($list, $titles, [$path]);
 
-                    return false;
+                    return $failure === null;
                 }
+                $buffer[] = $path;
+                if (count($buffer) < $list->bufferRows()) {
+                    return true;
+                }
+                $paths = $buffer;
+                $buffer = [];
+                $failure = $this->addListed($list, $titles, $steps->buffer($processor, $paths));
 
-                return true;
+                return $failure === null;
             });
+            if ($failure === null && $added->isSuccess() && $stepped) {
+                $failure = $this->addListed($list, $titles, [...$steps->buffer($processor, $buffer), ...$steps->end($processor)]);
+                $buffer = [];
+            }
+            if ($failure === null && $added->isSuccess() && $processor instanceof OrdersFoundFilesInterface) {
+                $ordered = $list->reorder(static fn(array $paths): array => $processor->orderFoundFiles($paths));
+                $failure = $ordered->isFailure() ? Result::databaseFailure($ordered->getMessage()) : null;
+            }
             foreach ($found->getValue() as $gone) {
                 if ($failure === null) {
                     $kept = $list->add((string) $gone, $titles->getTitlePath((string) $gone));
@@ -442,6 +480,10 @@ class BatchProcessor
             }
             $total = $list->count();
             $this->processState->setTotalItems($total);
+            // A processor that narrows decides which files the run is over, as discover() counts it.
+            if ($this->processorInterface instanceof NarrowsFoundFilesInterface) {
+                $this->processState->setScopeFileCount($total);
+            }
             $this->progressListener->onListingStarted();
 
             $unitCount = $groupsUnits ? $this->listUnits($jobId, $unit, $list) : 0;

@@ -39,6 +39,7 @@ use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Processors\BatchItemProcessor;
 use App\Tasks\Batch\Processors\GroupCompletionTracker;
+use App\Tasks\Batch\Processors\NarrowsInBuffers;
 use App\Tasks\Batch\Processors\OutputFileReconciler;
 use App\Tasks\Batch\Progress\DeferredResolutionBuffer;
 use App\Tasks\Batch\Progress\TaskFileChangeNotifier;
@@ -612,15 +613,24 @@ final class SettlingFixtureProcessor extends AbstractBatchProcessor implements P
 /** Settles the found paths it names. */
 final class FoundPathSettlingFixtureProcessor extends AbstractBatchProcessor implements SettlesFoundPathsInterface
 {
+    use NarrowsInBuffers;
+
     /** @var array<string, ProcessOutcome> */
     public array $settled = [];
 
     /** @var list<string> */
     public array $processed = [];
 
-    public function narrowFoundFiles(array $files): array
+    public function beginNarrowing(): void {}
+
+    public function narrowBuffer(array $files): array
     {
         return $files;
+    }
+
+    public function filesAfterNarrowing(): array
+    {
+        return [];
     }
 
     public function settlePath(string $path): ?ProcessOutcome

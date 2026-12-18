@@ -155,6 +155,29 @@ final class SidecarFilesTest extends TestCase
     }
 
     /**
+     * A run that asks a buffer at a time lists a folder once for every buffer that holds its files,
+     * so a buffer after the folder's video went keeps the answer of the first, and the run keeps
+     * only the folders its sorted listing is still inside.
+     */
+    public function testBuffersShareTheFoldersTheyListedAndKeepOnlyTheOpenOnes(): void
+    {
+        $dir = str_replace('\\', '/', $this->createTemporaryDirectory('sidecar-buffers'));
+        mkdir($dir . '/A');
+        mkdir($dir . '/B');
+        foreach (['A/Movie.mkv', 'A/Movie.en.srt', 'A/Movie.fr.srt', 'B/Film.mkv'] as $name) {
+            file_put_contents($dir . '/' . $name, $name);
+        }
+        $listed = [];
+
+        self::assertSame([$dir . '/A/Movie.mkv'], SidecarFiles::withoutSidecars([$dir . '/A/Movie.mkv', $dir . '/A/Movie.en.srt'], $listed));
+        unlink($dir . '/A/Movie.mkv');
+        self::assertSame([], SidecarFiles::withoutSidecars([$dir . '/A/Movie.fr.srt'], $listed), 'The folder is read once for the run.');
+        self::assertSame([$dir . '/A/Movie.fr.srt'], SidecarFiles::withoutSidecars([$dir . '/A/Movie.fr.srt']), 'A call that keeps nothing reads the folder again.');
+        self::assertSame([$dir . '/A'], array_keys(SidecarFiles::keepFoldersAbove($listed, $dir . '/A/Movie.fr.srt')));
+        self::assertSame([], SidecarFiles::keepFoldersAbove($listed, $dir . '/B/Film.mkv'), 'A folder the listing left goes.');
+    }
+
+    /**
      * The files in a video's `.trickplay` folder and in its folder in `Subs` go with the folder when
      * the video is renamed, so a run that renames videos never takes them as files of their own.
      * A folder that two videos of one name share stays with both, so its files stay in the run.

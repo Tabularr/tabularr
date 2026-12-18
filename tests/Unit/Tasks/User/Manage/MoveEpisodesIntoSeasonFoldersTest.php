@@ -71,6 +71,22 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
         self::assertSame([$this->series . '/Firefly (2002)/Firefly (2002) - S01E01.mkv'], $this->task()->narrowFoundFiles($found));
     }
 
+    /** A run that narrows two buffers of its found files takes the files one call over all of them takes. */
+    public function testTwoBuffersTakeTheFilesOfOneCall(): void
+    {
+        $found = [
+            $this->series . '/Firefly (2002)/Firefly (2002) - S01E01.mkv',
+            $this->series . '/Firefly (2002)/Season 01/Firefly (2002) - S01E02.mkv',
+            $this->series . '/Firefly (2002)/Firefly (2002) - S01E03.mkv',
+            $this->root . '/movies/Heat (1995)/Heat (1995).mkv',
+        ];
+        $task = $this->task();
+        $task->beginNarrowing();
+        $buffers = [...$task->narrowBuffer(array_slice($found, 0, 2)), ...$task->narrowBuffer(array_slice($found, 2)), ...$task->filesAfterNarrowing()];
+
+        self::assertSame($this->task()->narrowFoundFiles($found), $buffers);
+    }
+
     /** A series no Sonarr manages, with no season folder yet, takes the Season Folder Format, and the subtitle goes along. */
     public function testALooseEpisodeMovesIntoAFolderOfTheFormatWithItsSubtitle(): void
     {

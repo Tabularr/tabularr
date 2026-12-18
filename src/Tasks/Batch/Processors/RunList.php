@@ -86,7 +86,7 @@ class RunList
         return $this->each([
             ...self::dropAll(),
             'CREATE TEMP TABLE run_found (path TEXT NOT NULL, accepted INTEGER NOT NULL)',
-            'CREATE TEMP TABLE run_list (seq INTEGER PRIMARY KEY, path TEXT NOT NULL, title TEXT NOT NULL)',
+            'CREATE TEMP TABLE run_list (seq INTEGER PRIMARY KEY, path TEXT NOT NULL, title TEXT NOT NULL, grp TEXT NOT NULL)',
             'CREATE TEMP TABLE run_unit_of (seq INTEGER PRIMARY KEY, unit_id INTEGER NOT NULL)',
             'CREATE TEMP TABLE run_ids (seq INTEGER PRIMARY KEY, media_file_id INTEGER NOT NULL)',
             'CREATE TEMP TABLE run_units (unit_id INTEGER PRIMARY KEY, unit_key TEXT NOT NULL, label TEXT NOT NULL, title_path TEXT NOT NULL, season TEXT, named TEXT NOT NULL, seq INTEGER NOT NULL)',
@@ -203,16 +203,149 @@ class RunList
      */
     public function add(string $path, string $title): Result
     {
-        $this->listed[] = [$path, $title];
+        $this->listed[] = [$path, $title, $title !== '' && $title !== $path ? $title : dirname($path)];
         $this->count++;
 
         return count($this->listed) >= self::ROWS_PER_INSERT ? $this->flushListed() : Result::success();
+    }
+
+    /** How many found files one buffer of the listing pass holds, the rows of a page. */
+    public function bufferRows(): int
+    {
+        return $this->pageRows;
     }
 
     /** How many files the run listed. */
     public function count(): int
     {
         return $this->count;
+    }
+
+    /**
+     * Puts the files listed so far in the order `$order` gives each folder's files, for a processor
+     * that takes the run's files in another order than the run found them. A folder is a title
+     * folder, or, for files that are titles of their own, such as the videos directly in a
+     * library's own folder, the folder that holds them, so a file and every file it waits for are
+     * ordered together, and the run holds one folder's files at a time.
+     *
+     * A file that `$order` moves ahead goes just before the file that comes after it in the
+     * folder's new order, as the order of the whole list puts it just before the file that waits
+     * for it, and every other file keeps its place, so the list is in the order that `$order` over
+     * the whole list gives. A folder whose order does not hold the same files keeps its own order.
+     *
+     * @param \Closure(list<string>): list<string> $order
+     * @return Result<int> How many files moved.
+     */
+    public function reorder(\Closure $order): Result
+    {
+        $flushed = $this->flushListed();
+        if ($flushed->isFailure()) {
+            return $flushed;
+        }
+        $prepared = $this->each([
+            'CREATE INDEX IF NOT EXISTS temp.run_list_grp ON run_list (grp, seq)',
+            'DROP TABLE IF EXISTS temp.run_ord',
+            'CREATE TEMP TABLE run_ord (seq INTEGER PRIMARY KEY, ord REAL NOT NULL)',
+        ], 'reorder');
+        if ($prepared->isFailure()) {
+            return $prepared;
+        }
+        $moved = 0;
+        $after = null;
+        while (true) {
+            $groups = $this->runner->fetchAll(
+                $after === null
+                    ? 'SELECT grp FROM temp.run_list GROUP BY grp HAVING count(*) > 1 ORDER BY grp LIMIT ' . self::BATCHES_PER_READ
+                    : 'SELECT grp FROM temp.run_list WHERE grp > :after GROUP BY grp HAVING count(*) > 1 ORDER BY grp LIMIT ' . self::BATCHES_PER_READ,
+                $after === null ? [] : [':after' => [$after, SQLITE3_TEXT]],
+                'RunList groups',
+                LogCategory::forClass(self::class),
+            );
+            if ($groups->isFailure()) {
+                return $groups;
+            }
+            foreach ($groups->getValue() as $group) {
+                $after = RowCast::string($group['grp'] ?? '');
+                $files = $this->runner->fetchAll(
+                    'SELECT seq, path FROM temp.run_list WHERE grp = :grp ORDER BY seq',
+                    [':grp' => [$after, SQLITE3_TEXT]],
+                    'RunList group',
+                    LogCategory::forClass(self::class),
+                );
+                if ($files->isFailure()) {
+                    return $files;
+                }
+                $seqOf = [];
+                foreach ($files->getValue() as $file) {
+                    $seqOf[RowCast::string($file['path'] ?? '')] = RowCast::int($file['seq'] ?? null);
+                }
+                $keys = self::orderKeys($seqOf, $order(array_map(strval(...), array_keys($seqOf))));
+                if ($keys === []) {
+                    continue;
+                }
+                $moved += count($keys);
+                foreach (array_chunk($keys, self::ROWS_PER_INSERT, true) as $chunk) {
+                    $rows = [];
+                    foreach ($chunk as $seq => $key) {
+                        $rows[] = [$seq, $key];
+                    }
+                    $values = self::tuples($rows);
+                    $written = $this->runner->execute('INSERT INTO temp.run_ord (seq, ord) VALUES ' . $values->sql, $values->bindings, 'RunList order', LogCategory::forClass(self::class));
+                    if ($written->isFailure()) {
+                        return $written;
+                    }
+                }
+            }
+            if (count($groups->getValue()) < self::BATCHES_PER_READ) {
+                break;
+            }
+        }
+        if ($moved > 0) {
+            $rebuilt = $this->each([
+                'CREATE TEMP TABLE run_list_ordered AS SELECT l.path, l.title, l.grp FROM temp.run_list l LEFT JOIN temp.run_ord o ON o.seq = l.seq ORDER BY COALESCE(o.ord, l.seq)',
+                'DELETE FROM temp.run_list',
+                'INSERT INTO temp.run_list (seq, path, title, grp) SELECT rowid, path, title, grp FROM temp.run_list_ordered ORDER BY rowid',
+                'DROP TABLE temp.run_list_ordered',
+            ], 'reorder');
+            if ($rebuilt->isFailure()) {
+                return $rebuilt;
+            }
+        }
+        $dropped = $this->each(['DROP TABLE temp.run_ord', 'DROP INDEX temp.run_list_grp'], 'reorder');
+        if ($dropped->isFailure()) {
+            return $dropped;
+        }
+
+        return Result::successWithInt($moved, 'Listed files ordered.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The order key of each file of one folder that its new order moves, by its place in the list:
+     * going from the last file of the new order to the first, a file keeps its place unless the
+     * file after it in the new order comes before it, and then goes just before that file.
+     *
+     * @param array<string, int> $seqOf each file's place, in the folder's own order
+     * @param list<string> $ordered the same files in their new order
+     * @return array<int, float>
+     */
+    private static function orderKeys(array $seqOf, array $ordered): array
+    {
+        if (count($ordered) !== count($seqOf) || array_diff_key(array_flip($ordered), $seqOf) !== []) {
+            return [];
+        }
+        $step = 1.0 / (count($ordered) + 1);
+        $keys = [];
+        $next = INF;
+        for ($index = count($ordered) - 1; $index >= 0; $index--) {
+            $seq = $seqOf[$ordered[$index]];
+            $key = min((float) $seq, $next - $step);
+            if ($key !== (float) $seq) {
+                $keys[$seq] = $key;
+            }
+            $next = $key;
+        }
+
+        return $keys;
     }
 
     /**
@@ -662,7 +795,7 @@ class RunList
         foreach (array_chunk($rows, self::ROWS_PER_INSERT) as $chunk) {
             $values = self::tuples($chunk);
             $written = $this->runner->execute(
-                'INSERT INTO temp.run_list (path, title) VALUES ' . $values->sql,
+                'INSERT INTO temp.run_list (path, title, grp) VALUES ' . $values->sql,
                 $values->bindings,
                 'RunList list write',
                 LogCategory::forClass(self::class),
@@ -705,10 +838,10 @@ class RunList
     }
 
     /**
-     * The rows as `(:r0, :r1), (:r2, :r3)` with their bindings, an integer bound as one and a
-     * null as one.
+     * The rows as `(:r0, :r1), (:r2, :r3)` with their bindings, an integer, a real number, and a
+     * null each bound as one.
      *
-     * @param list<list<int|string|null>> $rows
+     * @param list<list<int|float|string|null>> $rows
      */
     private static function tuples(array $rows): SqlFragment
     {
@@ -720,7 +853,12 @@ class RunList
             foreach ($row as $value) {
                 $name = ':r' . $n++;
                 $names[] = $name;
-                $bindings[$name] = [$value, $value === null ? SQLITE3_NULL : (is_int($value) ? SQLITE3_INTEGER : SQLITE3_TEXT)];
+                $bindings[$name] = [$value, match (true) {
+                    $value === null => SQLITE3_NULL,
+                    is_int($value) => SQLITE3_INTEGER,
+                    is_float($value) => SQLITE3_FLOAT,
+                    default => SQLITE3_TEXT,
+                }];
             }
             $tuples[] = '(' . implode(', ', $names) . ')';
         }

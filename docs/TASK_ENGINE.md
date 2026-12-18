@@ -197,12 +197,12 @@ closing sentence under its name.
 
 ### A run that works a page of titles at a time
 
-A batch run whose task takes the files as the search finds them works a page of whole titles at a
-time and holds no list of the whole run, so its memory does not grow with its scope.
-`BatchProcessor::runsByPage()` decides it: the processor provides none of its own files, narrows,
-orders, or settles none of the found files, carries no sidecars, finds no sources that moved, and
-has no `beforeRun()`, and the run's batches hold one file, a title, or a season. Every other run,
-and every run in batches of a folder or of every file, holds its whole list as before.
+A batch run whose task takes the files the search finds works a page of whole titles at a time and
+holds no list of the whole run, so its memory does not grow with its scope.
+`BatchProcessor::runsByPage()` decides it: the processor provides none of its own files, finds no
+sources that moved, and has no `beforeRun()`, and the run's batches hold one file, a title, or a
+season. Every other run, and every run in batches of a folder or of every file, holds its whole list
+as before.
 
 Such a run keeps its files in `RunList`, temporary tables on the worker's own connection, which
 SQLite writes to a file of its own under the system's temporary folder and frees with the
@@ -215,7 +215,15 @@ order, rows, counts, and requests to other apps as a run with the whole list, wh
   reads the library on a read-only connection of its own (`LibraryListingReader`) one row at a
   time. A named folder inside another named folder is walked once, as its own root. The table
   gives the files back sorted byte by byte and each once, the order `sort()` gives the whole list,
-  with the named files that are gone after them.
+  with the named files that are gone after them. `FoundFileSteps` takes the processor's steps over
+  them a buffer of found files at a time, as `discover()` takes them over the whole list: a
+  processor that carries sidecars gets no sidecar of a video, with each folder's video names read
+  once while the listing is inside the folder, and a processor that narrows is asked in the three
+  steps of `NarrowsFoundFilesInterface`, so it sets up its run, and asks another app what it asks,
+  once. A processor that orders the found files is asked about one folder at a time once every
+  file is listed, through `RunList::reorder()`, a title folder or the folder that holds files that
+  are titles of their own, such as a library's own folder, so the run holds that folder's files at
+  most.
 - The listing. The run numbers its files in that order with each one's title folder, names the
   season or title row of each a page of whole titles at a time, and writes the Task Monitor's list
   a few thousand files at a time. A row's place is the place of its first file, and rows that
