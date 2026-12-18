@@ -39,7 +39,7 @@ final class OcrModelInstaller
     {
         $missing = $this->models->missing($set);
         if ($missing === []) {
-            return Result::noOp(ucfirst($set->downloadName()) . ' ' . OcrModelCatalog::VERSION . ' is already installed.')
+            return Result::noOp(ucfirst($set->alreadyInstalled()) . '.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $target = OcrModels::directory();
@@ -79,7 +79,7 @@ final class OcrModelInstaller
             @rmdir($staging);
         }
 
-        return Result::success('Installed ' . $set->downloadName() . ' ' . OcrModelCatalog::VERSION . '.')
+        return Result::success('Installed ' . $set->downloadName() . ' from release ' . OcrModelCatalog::VERSION . ' of tessdata_best.')
             ->withCategory(LogCategory::forClass(self::class));
     }
 

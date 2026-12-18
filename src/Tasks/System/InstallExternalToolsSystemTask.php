@@ -292,8 +292,8 @@ class InstallExternalToolsSystemTask implements ExecutableTask
             return $result;
         }
         $summary = $result->getStatus() === ResultStatus::NoOp
-            ? 'Tool install completed: ' . $set->downloadName() . ' already up to date.'
-            : 'Tool install completed: installed ' . $set->downloadName() . ' ' . \App\Tools\Provisioning\OcrModelCatalog::VERSION . '.';
+            ? 'Tool install completed: ' . $set->alreadyInstalled() . '.'
+            : 'Tool install completed: installed ' . $set->downloadName() . '.';
 
         return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
     }
