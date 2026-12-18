@@ -529,6 +529,8 @@ class TimelineAdjustment
             'windows' => self::pairs($timeline['windows'] ?? []),
             'blacks' => self::pairs($timeline['blacks'] ?? []),
             'chapters' => self::floats($timeline['chapters'] ?? []),
+            'faint' => self::pairs($timeline['faint'] ?? []),
+            'scenes' => self::floats($timeline['scenes'] ?? []),
             'season' => Cast::toInt($timeline['season'] ?? 0),
             'parts' => array_map(Cast::toInt(...), is_array($timeline['parts'] ?? null) ? array_values($timeline['parts']) : []),
             'episodes' => array_values(array_filter(array_map(
@@ -560,6 +562,8 @@ class TimelineAdjustment
                     'windows' => self::pairs($timeline['windows'] ?? []),
                     'blacks' => self::pairs($timeline['blacks'] ?? []),
                     'chapters' => self::floats($timeline['chapters'] ?? []),
+                    'faint' => self::pairs($timeline['faint'] ?? []),
+                    'scenes' => self::floats($timeline['scenes'] ?? []),
                 ],
             ]],
         ];

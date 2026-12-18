@@ -26,11 +26,12 @@ use App\Library\Rename\SidecarFiles;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
-use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
-use App\MediaProcessing\Splitting\BlackScreenDetector;
 use App\MediaProcessing\Splitting\MediaSplitter;
+use App\MediaProcessing\Splitting\SeriesEpisodeLength;
 use App\MediaProcessing\Splitting\SplitCompanionFiles;
+use App\MediaProcessing\Splitting\SplitCutFinder;
 use App\MediaProcessing\Splitting\SplitCutPlan;
+use App\MediaProcessing\Splitting\SplitCutSearch;
 use App\MediaProcessing\Splitting\SplitEpisodeResolver;
 use App\MediaProcessing\Splitting\SplitEpisodes;
 use App\MediaProcessing\Splitting\SplitOptions;
@@ -90,6 +91,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
         'cut_search_window_ratio'     => self::DEFAULT_CUT_SEARCH_WINDOW_RATIO,
         'blackdetect_downscale_factor' => self::DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR,
         'allow_unconfirmed_cuts'      => self::DEFAULT_ALLOW_UNCONFIRMED_CUTS,
+        self::SEARCH_FOR_WEAKER_SIGNS   => self::DEFAULT_SEARCH_FOR_WEAKER_SIGNS,
         'black_min_seconds'           => SplitOptions::DEFAULT_BLACK_MIN_SECONDS,
         'black_picture_ratio'          => SplitOptions::DEFAULT_BLACK_PICTURE_RATIO,
         'black_pixel_luminance'        => SplitOptions::DEFAULT_BLACK_PIXEL_LUMINANCE,
@@ -133,6 +135,13 @@ use App\Tasks\Staging\StagedOutputInstaller;
             'type'        => 'checkbox',
             'label'       => 'Allow Unconfirmed Cuts',
             'description' => 'A cut that no black screen or chapter mark confirms is made at the exact share of the runtime, and the parts follow Finished Output, whose Wait When Unsure keeps them in Staged Files. Off, a file with such a cut is not split.',
+            'folded'      => true,
+        ],
+        [
+            'key'         => self::SEARCH_FOR_WEAKER_SIGNS,
+            'type'        => 'checkbox',
+            'label'       => 'Search for Weaker Signs',
+            'description' => 'A cut that no black screen or chapter mark confirms is put at a nearly black screen or a scene change during a silence in its search window, when there is one, rather than at the exact share of the runtime. The cut stays unconfirmed, so it is made only with Allow Unconfirmed Cuts on, and Choose Where to Cut shows these places. The window is read once more for each such cut, which adds a few seconds.',
             'folded'      => true,
         ],
         [
@@ -186,7 +195,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
         'keyframes' => true,
     ]),
     notice: [
-        'message' => 'A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. The row of a split whose cut is at a chapter mark, at a black screen far from where it was expected, or at the exact share of the runtime says why the cut is there. A split with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, whatever Finished Output says.',
+        'message' => 'A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. The row of a split whose cut is at a chapter mark, at a black screen far from where it was expected, at the exact share of the runtime, or at a weaker sign says why the cut is there. A split with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, whatever Finished Output says.',
         'type' => 'info',
     ],
     toolsFor: [
@@ -218,14 +227,17 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     /** A file whose cut nothing confirms is not split. */
     public const bool DEFAULT_ALLOW_UNCONFIRMED_CUTS = false;
 
+    /**
+     * The option that reads a window with no black screen and no chapter mark again for a nearly
+     * black screen and a scene change during a silence. It is off by default, because it makes the
+     * task read more, and the sign only places a cut that nothing confirms.
+     */
+    public const string SEARCH_FOR_WEAKER_SIGNS = 'search_for_weaker_signs';
+
+    public const bool DEFAULT_SEARCH_FOR_WEAKER_SIGNS = false;
+
     /** Half width. A value of 1 disables downscaling. */
     public const int DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR = 2;
-
-    /**
-     * A black screen farther than this share of the search window from where the cut was
-     * expected is still used, and the file's row says how far it is.
-     */
-    private const float UNSURE_CUT_WINDOW_SHARE = 0.5;
 
     /**
      * The dialog a skipped file's row and the file's menu open to set its cuts by hand, which the
@@ -245,7 +257,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     #[SkipReason(when: '*Split Only Multi-Episode Filenames* is on, and the file name names one episode, such as `S01E01`, while Sonarr links the file to two or more.')]
     private const string NO_MULTI_EPISODE_FORMAT = 'The name has no multi-episode format, such as S01E01-E02';
 
-    #[SkipReason(when: 'No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime, and turning the option on cuts the file there.', blocked: true)]
+    #[SkipReason(when: 'No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime or, with *Search for Weaker Signs* on, at a nearly black screen or a scene change during a silence, and turning the option on cuts the file there.', blocked: true)]
     private const string UNCONFIRMED_CUT = 'No black screen or chapter mark near {times}, so the file is not split';
 
     #[SkipReason(when: 'Two of the chosen cuts fall on the same moment or less than a minute apart, as when two expected cuts find the same chapter mark or black screen, so a part would hold two episodes under one name. The reason gives the gap in seconds and both times to the tenth of a second.', blocked: true)]
@@ -284,6 +296,48 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         );
     }
 
+    /**
+     * Where the cut finder looks for each cut, as this run's options set it, with the runtime the
+     * library stores for each episode and how long the series' single-episode files run.
+     *
+     * @param list<float|null> $runtimes
+     */
+    private function cutSearch(array $runtimes, ?float $seriesEpisodeSeconds = null): SplitCutSearch
+    {
+        return new SplitCutSearch(
+            windowRatio: $this->floatOption('cut_search_window_ratio', self::DEFAULT_CUT_SEARCH_WINDOW_RATIO),
+            introPaddingSeconds: (float) Cast::toInt(
+                $this->taskRunOptions->get('intro_padding_seconds', self::DEFAULT_INTRO_PADDING_SECONDS),
+                self::DEFAULT_INTRO_PADDING_SECONDS,
+            ),
+            downscaleFactor: Cast::toInt(
+                $this->taskRunOptions->get('blackdetect_downscale_factor', self::DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR),
+                self::DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR,
+            ),
+            episodeRuntimes: $runtimes,
+            seriesEpisodeSeconds: $seriesEpisodeSeconds,
+            weakSigns: Cast::toBool(
+                $this->taskRunOptions->get(self::SEARCH_FOR_WEAKER_SIGNS, self::DEFAULT_SEARCH_FOR_WEAKER_SIGNS),
+                self::DEFAULT_SEARCH_FOR_WEAKER_SIGNS,
+            ),
+        );
+    }
+
+    /**
+     * How long the single-episode files of the file's series run, or null when the database does
+     * not answer or knows too few, which leaves the row without the sentence it would give.
+     */
+    private function seriesEpisodeSeconds(TaskRunFile $taskRunFile, ?int $season): ?float
+    {
+        $fileId = $taskRunFile->getMediaFileId();
+        if ($fileId === null) {
+            return null;
+        }
+        $read = $this->seriesEpisodeLength->secondsFor($fileId, $season)->log($this->resultHandler, __METHOD__);
+
+        return $read->isFailure() ? null : $read->getValue();
+    }
+
     /** One fractional option, read live for this run. */
     private function floatOption(string $key, float $default): float
     {
@@ -296,19 +350,19 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         ResultHandler         $resultHandler,
         private readonly MediaInfoService      $mediainfoService,
         private readonly MediaSplitter         $mediaSplitter,
-        private readonly BlackScreenDetector   $blackScreenDetector,
+        private readonly SplitCutFinder        $cutFinder,
         private readonly SplitEpisodeResolver  $splitEpisodeResolver,
         private readonly SplitSegmentNamer     $splitSegmentNamer,
         TrashPathProvider     $trashPaths,
         private readonly TaskRunOptions        $taskRunOptions,
         private readonly StagedOutputInstaller $stagedOutputInstaller,
-        private readonly FfprobeClient         $ffprobe,
         private readonly LiveFileQuery       $liveFileQuery,
         private readonly SplitSubtitleCutter $subtitleCutter,
         private readonly SplitSidecarRows    $sidecarRows,
         private readonly StagedOutputHolder  $stagedOutputHolder,
         private readonly SidecarFiles        $sidecarFiles,
         private readonly TaskPlanRegistry    $taskPlanRegistry,
+        private readonly SeriesEpisodeLength $seriesEpisodeLength,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->trashPaths = $trashPaths;
@@ -445,9 +499,13 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $cutTimes = $plan->cuts;
         } else {
             $this->logger->verbose('Calculating multi-episode split...');
-            $plan = $this->calculateCutTimes($filePath, $durationSeconds, $episodeCount, $options);
-            // The task asks ffmpeg for whole seconds, rounded down, for a cut it found itself.
-            $cutTimes = array_map(static fn(float $cut): float => floor($cut), $plan->cuts);
+            $plan = $this->cutFinder->find($filePath, $durationSeconds, $episodeCount, $this->cutSearch($found->runtimes, $this->seriesEpisodeSeconds($taskRunFile, $season)), $options);
+            // A cut the task found is sent at the keyframe nearest it, which the finder reads only
+            // for a file that is split, because a file left alone needs no keyframe.
+            if ($plan->crowdedCuts() === null && ($plan->unconfirmed === [] || $this->allowsUnconfirmedCuts())) {
+                $plan = $this->cutFinder->keyframeCuts($filePath, $plan);
+            }
+            $cutTimes = $plan->sent ?? array_map(static fn(float $cut): float => floor($cut), self::cutsToChooseFrom($plan, $this->allowsUnconfirmedCuts()));
         }
         // The timeline carries the cuts the split is sent, so the dialog's keyframe line names the
         // keyframe each part really starts on.
@@ -472,14 +530,17 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         $unconfirmedNote = null;
         if ($plan->unconfirmed !== []) {
             $times = ListWords::joined(array_map(DurationFormatter::position(...), array_values($plan->unconfirmed)));
-            $share = self::evenShare($episodeCount, count($plan->unconfirmed));
+            $share = self::unconfirmedPlaces($plan, $episodeCount);
             if (!$this->allowsUnconfirmedCuts()) {
-                return ItemResult::skippedFile(
-                    TaskSkip::of(self::UNCONFIRMED_CUT, times: $times)
-                        ->withDetail(FileReportDetail::text(sprintf('Turn on Allow Unconfirmed Cuts to cut it at %s, or set the cuts yourself with %s.', $share, self::CHOOSE_CUTS)))
-                        ->withAdjustment($timeline + ['label' => self::CHOOSE_CUTS]),
-                    $filePath,
-                );
+                // The notes about the search, such as one that a search failed, follow the way to
+                // cut the file, because they say why nothing was found.
+                $skip = TaskSkip::of(self::UNCONFIRMED_CUT, times: $times)
+                    ->withDetail(FileReportDetail::text(sprintf('Turn on Allow Unconfirmed Cuts to cut it at %s, or set the cuts yourself with %s.', $share, self::CHOOSE_CUTS)));
+                foreach ($plan->notes as $note) {
+                    $skip = $skip->withDetail(FileReportDetail::text($note));
+                }
+
+                return ItemResult::skippedFile($skip->withAdjustment($timeline + ['label' => self::CHOOSE_CUTS]), $filePath);
             }
             $unconfirmedNote = sprintf(
                 'No black screen or chapter mark near %s, so the %s at %s.',
@@ -809,6 +870,49 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     }
 
     /**
+     * The cuts the timeline opens on. A file left whole because a cut is unconfirmed opens Choose
+     * Where to Cut with that cut at its even share, as with Search for Weaker Signs off, because the
+     * dialog never opens on a place Tabularr picked and did not cut at, and draws the weaker sign as
+     * a mark the person can move the cut to.
+     *
+     * @return list<float>
+     */
+    private static function cutsToChooseFrom(SplitCutPlan $plan, bool $allowsUnconfirmed): array
+    {
+        $cuts = $plan->cuts;
+        if ($allowsUnconfirmed) {
+            return $cuts;
+        }
+        foreach ($plan->unconfirmed as $index => $share) {
+            if (isset($plan->weakSigns[$index], $cuts[$index])) {
+                $cuts[$index] = $share;
+            }
+        }
+
+        return $cuts;
+    }
+
+    /**
+     * Where the cuts nothing confirms fall. With no weaker sign among them it is the even share of
+     * the runtime, such as "the exact half", and otherwise each cut in order, at the weaker sign
+     * that placed it or at its even share, such as "the even share at 7:00 and the nearly black
+     * screen at 14:10".
+     */
+    private static function unconfirmedPlaces(SplitCutPlan $plan, int $episodeCount): string
+    {
+        $placed = array_intersect_key($plan->weakSigns, $plan->unconfirmed);
+        if ($placed === []) {
+            return self::evenShare($episodeCount, count($plan->unconfirmed));
+        }
+        $places = [];
+        foreach ($plan->unconfirmed as $index => $share) {
+            $places[] = $placed[$index] ?? sprintf('the even share at %s', DurationFormatter::position($share));
+        }
+
+        return ListWords::joined($places);
+    }
+
+    /**
      * Where a cut nothing confirms falls: the exact half of a two-episode file, and an even
      * share of the runtime, or several, in a longer one.
      */
@@ -847,167 +951,6 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
 
 
     /**
-     * Build the cut points for a multi-episode file, one fewer than the episode count.
-     *
-     * It uses the black-screen candidate nearest each expected cut target. Where none was
-     * found it uses the chapter mark nearest the target inside the same window, and the exact
-     * fraction where there is none either. blackdetect runs locally for each expected cut,
-     * which is faster on a long file. A chapter mark and a candidate far from its target are
-     * doubts, which the file's row names while the parts follow Finished Output. A cut at
-     * the exact fraction is unconfirmed, and Allow Unconfirmed Cuts decides whether it is made.
-     *
-     * Picking the black interval whose middle is nearest each expected break is ported from
-     * ffmpeg-black-split, https://github.com/slhck/ffmpeg-black-split, MIT licensed,
-     * Copyright (c) 2022-2024 Werner Robitza. Its notice is in THIRD-PARTY-NOTICES.txt.
-     */
-    private function calculateCutTimes(
-        string       $filePath,
-        float        $durationSeconds,
-        int          $episodeCount,
-        SplitOptions $options,
-    ): SplitCutPlan {
-        // The window either side of each expected cut, as a fraction of the runtime.
-        $window = $durationSeconds * Cast::toFloat(
-            $this->taskRunOptions->get('cut_search_window_ratio', self::DEFAULT_CUT_SEARCH_WINDOW_RATIO),
-            self::DEFAULT_CUT_SEARCH_WINDOW_RATIO,
-        );
-
-        // The intro moves the expected cut no farther than half the window, so a black screen at
-        // the exact fraction, as between two episodes with no intro, is always searched and never
-        // taken for one far from the cut. Without the cap a file shorter than five minutes had its
-        // whole window after the fraction and its black screen at the half was never seen.
-        $padding = min(
-            (float) Cast::toInt(
-                $this->taskRunOptions->get('intro_padding_seconds', self::DEFAULT_INTRO_PADDING_SECONDS),
-                self::DEFAULT_INTRO_PADDING_SECONDS,
-            ),
-            $window * self::UNSURE_CUT_WINDOW_SHARE,
-        );
-
-        $expectedCuts = [];
-        $fractions = [];
-        for ($k = 1; $k < $episodeCount; $k++) {
-            $baseTarget = ($durationSeconds * $k) / $episodeCount;
-            $fractions[] = max(0.0, min($durationSeconds, $baseTarget));
-
-            // The padding lets blackdetect find a candidate before the actual target, such as the
-            // intro credits. Allow Unconfirmed Cuts does not move it, because the option decides
-            // only a cut nothing confirms.
-            $expectedCuts[] = max(0.0, min($durationSeconds, $baseTarget + $padding));
-        }
-
-        $selected = [];
-        $doubts = [];
-        $unconfirmed = [];
-
-        // The downscale factor that speeds up each ffmpeg run. 1 means no downscale and 2
-        // means half width.
-        $downscaleFactor = Cast::toInt(
-            $this->taskRunOptions->get('blackdetect_downscale_factor', self::DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR),
-            self::DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR,
-        );
-
-        // Read once, because the timeline the Adjust Cuts dialog opens on draws every chapter mark.
-        $chapterStarts = $this->chapterStarts($filePath);
-        $windows = [];
-        $blacks = [];
-        $unsure = [];
-
-        foreach ($expectedCuts as $index => $target) {
-            $rangeStart = max(0.0, $target - $window);
-            $rangeEnd = min($durationSeconds, $target + $window);
-            $windows[] = [$rangeStart, $rangeEnd];
-
-            // Run blackdetect over this small range alone, which is fast, and it returns
-            // absolute timestamps. A failed sub-run falls back to no candidates.
-            $detected = $this->blackScreenDetector
-                ->detectBlackScreens($filePath, $options, $rangeStart, $rangeEnd, $downscaleFactor)
-                ->log($this->resultHandler, __METHOD__);
-            $candidates = $detected->isFailure() ? [] : $detected->getValue();
-            foreach ($candidates as $c) {
-                $blacks[] = [(float) ($c['start'] ?? 0.0), (float) ($c['end'] ?? 0.0)];
-            }
-
-            // Find the candidate closest to the target.
-            $best = null;
-            $bestDist = INF;
-            foreach ($candidates as $c) {
-                $middle = (float) ($c['middle'] ?? 0.0);
-                $dist = abs($middle - $target);
-                if ($dist < $bestDist) {
-                    $bestDist = $dist;
-                    $best = $middle;
-                }
-            }
-
-            if ($best !== null) {
-                $selected[] = (float) $best;
-                if ($bestDist > $window * self::UNSURE_CUT_WINDOW_SHARE) {
-                    $doubts[$index] = sprintf(
-                        'The black screen for the cut at %s is %s from where the cut was expected, at %s.',
-                        DurationFormatter::position((float) $best),
-                        DurationFormatter::position($bestDist),
-                        DurationFormatter::position($target),
-                    );
-                    $unsure[$index] = sprintf('the cut at %s lies %s from where it was expected', DurationFormatter::position((float) $best), DurationFormatter::position($bestDist));
-                }
-                continue;
-            }
-
-            // No black screen, so a chapter mark in the same window is the next best sign of
-            // where an episode starts. A chapter list can also mark scenes every few minutes,
-            // so the file's row says the cut was taken from one.
-            $chapter = self::nearestInside($chapterStarts, $target, $rangeStart, $rangeEnd);
-            if ($chapter !== null) {
-                $selected[] = $chapter;
-                $this->logger->verbose(sprintf(
-                    'No black-screen candidate found near %.3f s, so the cut is at the chapter mark at %.3f s.',
-                    $target,
-                    $chapter,
-                ));
-                $doubts[$index] = sprintf(
-                    'No black screen near %s, so the cut is at the chapter mark at %s.',
-                    DurationFormatter::position($fractions[$index]),
-                    DurationFormatter::position($chapter),
-                );
-                if (abs($chapter - $target) > $window * self::UNSURE_CUT_WINDOW_SHARE) {
-                    $unsure[$index] = sprintf('the cut at %s lies %s from where it was expected', DurationFormatter::position($chapter), DurationFormatter::position(abs($chapter - $target)));
-                }
-                continue;
-            }
-
-            // No black-screen candidate or chapter mark was found for this expected cut, so it
-            // falls back to the exact fraction, which nothing confirms. Whether the cut is made
-            // there is Allow Unconfirmed Cuts' decision, which the caller reads.
-            $fraction = $fractions[$index];
-            $selected[] = $fraction;
-            $unconfirmed[$index] = $fraction;
-            $unsure[$index] = sprintf('nothing confirms the cut at %s', DurationFormatter::position($fraction));
-            $this->logger->verbose(sprintf(
-                'No black-screen candidate or chapter mark found near %.3f s, so the cut would be at the exact fraction, %.3f s.',
-                $target,
-                $fraction,
-            ));
-        }
-
-        sort($selected);
-
-        return new SplitCutPlan(
-            array_values(array_map(
-                fn(float $v): float => max(0.0, min($durationSeconds, $v)),
-                $selected,
-            )),
-            $doubts,
-            $unconfirmed,
-            $unsure,
-            $expectedCuts,
-            $windows,
-            $blacks,
-            $chapterStarts,
-        );
-    }
-
-    /**
      * The cuts a person set, as a plan with the candidates the earlier detection found, so the new
      * parts open Adjust Cuts on them again. A person's cut is never unsure.
      */
@@ -1021,6 +964,8 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             windows: $hints['windows'] ?? [],
             blacks: $hints['blacks'] ?? [],
             chapters: $hints['chapters'] ?? [],
+            faint: $hints['faint'] ?? [],
+            scenes: $hints['scenes'] ?? [],
         );
     }
 
@@ -1063,39 +1008,6 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         }
 
         return array_map(static fn(int $number): mixed => $byNumber[$number] ?? $none, $chosen);
-    }
-
-    /**
-     * The chapter starts of the file, without the one at its start. A file whose chapters
-     * cannot be read is treated as one with none.
-     *
-     * @return list<float>
-     */
-    private function chapterStarts(string $filePath): array
-    {
-        $read = $this->ffprobe->chapterStarts($filePath)->log($this->resultHandler, __METHOD__);
-        if ($read->isFailure()) {
-            return [];
-        }
-
-        return array_values(array_filter($read->getValue(), static fn(float $start): bool => $start > 0.0));
-    }
-
-    /**
-     * The mark nearest the target strictly inside the window, or null when none is.
-     *
-     * @param list<float> $marks
-     */
-    private static function nearestInside(array $marks, float $target, float $from, float $to): ?float
-    {
-        $nearest = null;
-        foreach ($marks as $mark) {
-            if ($mark > $from && $mark < $to && ($nearest === null || abs($mark - $target) < abs($nearest - $target))) {
-                $nearest = $mark;
-            }
-        }
-
-        return $nearest;
     }
 
     /**

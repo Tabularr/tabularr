@@ -111,24 +111,24 @@ final class SplitMultiEpisodeFileOptionsTest extends TestCase
                 namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
                 partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
             ),
-            new BlackScreenDetector(
+            \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector(
                 $execCommand,
                 self::createStub(ResultHandler::class),
                 self::createStub(LoggerInterface::class),
                 ToolPaths::offPath(),
-            ),
+            )),
             $this->resolverParsingFromTheFilename(),
             new SplitSegmentNamer(),
             $this->trashPaths(),
             $runOptions,
             self::createStub(StagedOutputInstaller::class),
-            \Tests\Support\FfprobeChaptersFactory::none(),
             \Tests\Support\Tasks\LiveFileQueryFactory::create(),
             \Tests\Support\SplitSubtitleCutters::under(sys_get_temp_dir()),
             self::createStub(\App\MediaProcessing\Splitting\SplitSidecarRows::class),
             self::createStub(\App\Tasks\Staging\StagedOutputHolder::class),
             \Tests\Support\SidecarFilesFactory::findingNothing(),
             new \App\Tasks\Plans\TaskPlanRegistry(),
+            \Tests\Support\SeriesEpisodeLengths::unknown(),
         );
 
         $result = $task->processItem(new TaskRunFile($this->source));
