@@ -118,6 +118,28 @@ final class SqliteStatementRunnerMutationTest extends TestCase
         $oldest->execute();
     }
 
+    /**
+     * A statement of more values than the cache keeps is prepared each time it runs and not kept,
+     * so the values it bound go with it, and one of as many values as the cache keeps is kept.
+     */
+    public function testAStatementOfManyValuesIsNotKept(): void
+    {
+        $kept = SettingsRegistry::SQLITE_STATEMENT_CACHE_MAX_BINDINGS;
+        foreach ([$kept, $kept + 1] as $count) {
+            $bindings = [];
+            $placeholders = [];
+            for ($index = 0; $index < $count; $index++) {
+                $placeholders[] = ':v' . $index;
+                $bindings[':v' . $index] = [$index, SQLITE3_INTEGER];
+            }
+            $sql = 'SELECT count(*) AS value FROM (SELECT ' . implode(' UNION ALL SELECT ', $placeholders) . ')';
+            $before = count($this->db->prepared);
+            self::assertSame($count, self::assertSucceeded($this->runner->fetchScalarInt($sql, $bindings, 'values')));
+            self::assertSame($count, self::assertSucceeded($this->runner->fetchScalarInt($sql, $bindings, 'values again')));
+            self::assertCount($before + ($count > $kept ? 2 : 1), $this->db->prepared, $count . ' values');
+        }
+    }
+
     public function testReadAndWriteHelpersRecordTheirCompletedOperations(): void
     {
         PerfTrace::begin();

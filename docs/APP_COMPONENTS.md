@@ -10,6 +10,7 @@ covers:
   - src/Library/Factories/LibraryOptionsFactory.php
   - src/MediaInfo/Services/MediaInfoService.php
   - src/MediaInfo/Services/FfprobeFallbackProber.php
+  - src/MediaInfo/Services/StatisticsWriterReader.php
   - src/MediaInfo/Parsing
   - src/MediaInfo/History
   - src/MediaInfo/Compare
@@ -164,6 +165,15 @@ recovered MP3. Music tags are reshaped into the ID3 dialect and passed to
 `Track` is the track name. A recovered row records `ffprobe <version>` in
 `mediainfo_version`. ffprobe does not surface ID3 UFID frames, so
 `musicbrainz_recording_id` stays NULL on a recovered MP3.
+
+ffprobe has one other use, which is no fallback: `StatisticsWriterReader` reads which program
+wrote the statistics tags of a Matroska file that mkvmerge did not mux and whose tracks hold a
+stream size, which `MediaInfoService` asks for before it stores such a record and which the
+background runner's `StatisticsWriterBackfillDuty` asks for of the files a library already held.
+`VideoBitrate` trusts the tags only when that program is mkvpropedit or the program that wrote the
+file, so a figure FFmpeg or HandBrake copied from another file is not read as the file's own.
+[LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#the-program-that-wrote-a-matroska-files-statistics-tags)
+says when each read runs.
 
 ## Media manager and Servarr adapter
 

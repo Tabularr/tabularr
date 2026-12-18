@@ -10,7 +10,21 @@
 import {normalizeServerPath} from "app/client-paths";
 import {getDescriptor} from "app/control-registry";
 
-/** @typedef {{id: number, name: string, path: string}} TitlePlace */
+/**
+ * The label is what the path bar's crumb of the title says, the title's name, or its folder's
+ * name when another title has the same name. Empty until the server has said, when the crumb
+ * shows the name.
+ *
+ * @typedef {{id: number, name: string, path: string, label: string}} TitlePlace
+ */
+
+/**
+ * The label the server gave each title the tab has opened, by its id, so a title opened again,
+ * by Back or from the search, names itself at once as it did before.
+ *
+ * @type {Map<number, string>}
+ */
+const labels = new Map();
 
 /** @returns {HTMLInputElement|null} the title control */
 function titleControl() {
@@ -26,7 +40,12 @@ export function getTitlePlace() {
     if (!control || !Number.isFinite(id) || id < 1) {
         return null;
     }
-    return {id, name: control.dataset.titleName || "", path: control.dataset.titlePath || ""};
+    return {
+        id,
+        name: control.dataset.titleName || "",
+        path: control.dataset.titlePath || "",
+        label: control.dataset.titleLabel || "",
+    };
 }
 
 /**
@@ -35,15 +54,21 @@ export function getTitlePlace() {
  * @param {number} id
  * @param {string} name
  * @param {string} path the title's folder
+ * @param {string} [label] the crumb's label the server gave, empty when it has not said, which
+ *     takes the label it gave the title before
  */
-export function setTitlePlace(id, name, path) {
+export function setTitlePlace(id, name, path, label = "") {
     const control = titleControl();
     if (!control) {
         return;
     }
+    if (id > 0 && label !== "") {
+        labels.set(id, label);
+    }
     control.value = id > 0 ? String(id) : "";
     control.dataset.titleName = id > 0 ? name : "";
     control.dataset.titlePath = id > 0 ? path : "";
+    control.dataset.titleLabel = id > 0 ? label || labels.get(id) || "" : "";
 }
 
 /** Leaves the path as the place. */

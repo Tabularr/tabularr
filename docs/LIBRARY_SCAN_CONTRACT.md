@@ -530,6 +530,22 @@ stored. A task checks at the moment it is about to act on a file, and only for t
 step uses, which [MEDIAINFO_PARSE_SPEED.md](MEDIAINFO_PARSE_SPEED.md#tasks-that-need-detailed-mediainfo)
 describes.
 
+### The program that wrote a Matroska file's statistics tags
+
+A read of MediaInfo, the scan's own, a fast read, and a detailed read alike, also reads with
+ffprobe which program wrote the statistics tags of a Matroska file that mkvmerge did not mux and
+whose tracks hold a stream size, because MediaInfo 26.10 and earlier name no such program and the
+Bitrate column and Find Low Bitrate for Resolution trust the tags only when that program is
+mkvpropedit or the program that wrote the file. `StatisticsWriterReader` reads it under the
+mediainfo command timeout and stores it in `mediainfo_video_tracks.statistics_writer`, an empty
+text when the file names none. Such files were 3% of the Matroska files of a lab library, and each
+read took 61 ms, so a scan of new files does it in the same pass rather than owe it.
+
+A file a library held before the column existed is read in the background by the runner's
+`StatisticsWriterBackfillDuty`, newest files first, 2 seconds at a time, and never while a library
+scan runs. It finds them by the column being NULL, so it costs nothing once every file is read,
+and it rewrites only the bitrate figures and the MediaInfo hash, never the stored record.
+
 ## The mechanism: the changed-title ledger
 
 `ScanState` carries the ledger. The reconcile phase writes a title path into it whenever it
@@ -1888,7 +1904,7 @@ finished, and one path comparison per such path and root.
 
 ### A scan reads what each media server says changed before it reads the server
 
-At the start of each media server phase of a plain scan, a scan of selected paths, and Scan & Update, the scan reads one part of the change feed of each server it asks, through the code and the cursor that Get Recent Changes from Managers and Servers uses, so a change is acted on once, whichever reads it first. A title the feed names joins that server's scope, and the item IDs the feed gives replace a stored ID the server no longer holds, so the title needs no name search. A movie folder that holds two release files gets both IDs, because Jellyfin and Emby list it as two movie items. Get Recent Changes from Managers and Servers reads the titles it names in the same way, by the IDs its changes gave. A folder the feed names that Tabularr does not hold is queued for a scan, also when it lies under the scan's own folders, because the feed is read after the walk, so such a folder arrived after the walk passed it. The first read that lists the change queues the folder at once, a scan that keeps the cursor included, and records the change in the cursor under `ConnectionChangeCursor::QUEUED_SCANS`, so no later read of the same changes, a scan's or a run's of Get Recent Changes from Managers and Servers, queues the folder again. Scans that read the same changes in a row, while a server does not answer for their titles or while the changes name a title outside their folders, therefore never queue one another, and a new folder waits for no later read. A change the server makes again to the same item carries a new key, so it queues the folder once more. The read that takes the changes drops them from the record when it saves the cursor. The scan a scan queues carries every item ID the feed gave the folder, as one Get Recent Changes from Managers and Servers queues does, so it fetches the folder's title by them, because the scan that queued it took the change and a search by the folder name finds nothing when the server names the title otherwise. A scan that runs its sources in lanes reads the feeds while the lanes run, and the progress line says "reading what the server says changed" in each server's part until its read answers. The read stops after about 30 seconds. When it stops before it reaches the present, or the server says it saved most of its items again, the scan concludes nothing from the feed and reads the server as the rest of this contract says. A feed read up to the present also tells the scan what the server does not hold yet, as the next section says.
+At the start of each media server phase of a plain scan, a scan of selected paths, and Scan & Update, the scan reads one part of the change feed of each server it asks, through the code and the cursor that Get Recent Changes from Managers and Servers uses, so a change is acted on once, whichever reads it first. A title the feed names joins that server's scope, and the item IDs the feed gives replace a stored ID the server no longer holds, so the title needs no name search. A movie folder that holds two release files gets both IDs, because Jellyfin and Emby list it as two movie items. Get Recent Changes from Managers and Servers reads the titles it names in the same way, by the IDs its changes gave. A folder the feed names that Tabularr does not hold is queued for a scan, also when it lies under the scan's own folders, because the feed is read after the walk, so such a folder arrived after the walk passed it. The first read that lists the change queues the folder at once, a scan that keeps the cursor included, and records the change in the cursor under `ConnectionChangeCursor::QUEUED_SCANS`, so no later read of the same changes, a scan's or a run's of Get Recent Changes from Managers and Servers, queues the folder again. Scans that read the same changes in a row, while a server does not answer for their titles or while the changes name a title outside their folders, therefore never queue one another, and a new folder never waits for a later read. A read asks the stored cursor whether an earlier read queued the folder at the moment it is about to queue, because a scan and a run can read the same server at once and the other read may have queued and taken in the same changes since this read began, so the cursor counts both the changes it records as queued and those a read took in. A change the server makes again to the same item carries a new key, so it queues the folder once more. The read that takes the changes drops them from the record when it saves the cursor. The scan a scan queues carries every item ID the feed gave the folder, as one Get Recent Changes from Managers and Servers queues does, so it fetches the folder's title by them, because the scan that queued it took the change and a search by the folder name finds nothing when the server names the title otherwise. A scan that runs its sources in lanes reads the feeds while the lanes run, and the progress line says "reading what the server says changed" in each server's part until its read answers. The read stops after about 30 seconds. When it stops before it reaches the present, or the server says it saved most of its items again, the scan concludes nothing from the feed and reads the server as the rest of this contract says. A feed read up to the present also tells the scan what the server does not hold yet, as the next section says.
 
 ### A file the feed does not name is not on the server yet
 
@@ -2107,7 +2123,10 @@ cursor, through `ConnectionChangeCursorRepository::confirmWritable()`, because a
 saved leaves the same folders to the next run and to each scan the run queued, which would queue them
 again without end, so a run whose cursor the database refuses queues nothing. A run that is killed between
 the queue and the record has queued the folders, and the next run queues them once more, so no folder is
-lost. A media manager's failed read needs no such hold, because
+lost. Every save of a cursor keeps what other reads recorded since it began, and a read that ran out of
+time or failed saves only its count of reads that ran out of time on the stored cursor, so a run whose
+request was in flight while a scan queued a folder and took in its change neither drops the scan's record
+nor moves the cursor back from where the scan saved it. A media manager's failed read needs no such hold, because
 the read it was owed first stays due.
 
 A media server's feed names the server it read in the state, under `ConnectionChangeFeed::SERVER_STATE`:
@@ -4486,6 +4505,11 @@ unplaceable on the previous run, and on the run before that.
 | `RecentChangesSyncTest::testAScanQueuesAFolderItDoesNotHoldAlsoUnderItsOwnFolders` | a folder the feed names that Tabularr does not hold is queued, also under the scan's own folders, which the walk has passed |
 | `RecentChangesSyncTest::testScansInARowQueueAFolderOnceAtTheFirstScanThatReadsItsChange` | the first scan that reads a change queues its folder, also when it keeps the cursor, and no scan after it queues the folder again |
 | `RecentChangesSyncTest::testAFolderARunQueuedWhileAScanReadTheSameServerIsNotQueuedAgain` | a scan that saves its cursor keeps the changes a run recorded while the scan read the same server |
+| `RecentChangesSyncTest::testARunAndAScanWhoseReadsOverlapQueueAFolderOnce` | a run and a scan that both list a change before either queued its folder queue the folder once |
+| `RecentChangesSyncTest::testARunWhoseReadFailsKeepsWhatAScanRecordedMeanwhile` | a run whose read ran out of time or failed keeps the change a scan recorded while the run's request was in flight |
+| `RecentChangesSyncTest::testARunWhoseReadFailsKeepsTheCursorAScanSavedMeanwhile` | a run whose read ran out of time or failed leaves the cursor where a scan saved it while the run's request was in flight |
+| `RecentChangesSyncTest::testAFullRecordDropsItsOldestChangeWhoseFolderTheNextReadQueuesOnceMore` | a record of 5,000 changes drops the oldest, whose folder the next read queues once more and then never again |
+| `RecentChangesSyncTest::testASilentServerHoldsNoFolderAnotherServersChangesName` | a server that answers nothing holds no folder that another server's changes name |
 | `ScanEnrichmentRunnerTest::testTheProgressLineSaysTheFeedIsReadWhenTheLanesRan` | a scan in lanes says in the progress line that it reads a server's change feed while the read waits |
 | `RecentChangesSyncTest::testAScanLeavesAServerThatSavedMostOfWhatItHoldsToTheTask` | a server that saved most of its items again gives the scan nothing and keeps its cursor |
 | `RecentChangesSyncTest::testAScanReadStopsAtItsLimit` | the scan's read asks for no page past about 30 seconds and is then not the present |

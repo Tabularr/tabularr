@@ -188,7 +188,7 @@ The files in each folder follow the files' sort, which starts as *Filename* from
 
 *Libraries* in the toolbar chooses which libraries the table shows, and *All Libraries* shows all of them. A click on a library switches the table to it and closes the menu. Turn on {setting:ui.multiple_library_selection} to pick several libraries at once instead.
 
-The path bar above the table narrows it to one folder. Its buttons are *Back*, *Forward*, and *Up one level*, and *Refresh* reloads the table. Click part of the path to go to that folder, or click the folder icon at the start to type a path. The buttons at the right end of the bar list your recent paths, your favorite paths, your libraries' *Title tags*, and the *Task results* of recent runs. *Task results* shows each task's newest run, and a line under it, such as "2 earlier runs", opens that task's older runs. Each column of a run's results is wide enough for its header and its values.
+The path bar above the table narrows it to one folder. Its buttons are *Back*, *Forward*, and *Up one level*, and *Refresh* reloads the table. Click part of the path to go to that folder, or click the folder icon at the start to type a path. A title that shares its name with another title, such as a second copy of a series, shows its folder's name as the last part of the path, so the two copies read apart. The buttons at the right end of the bar list your recent paths, your favorite paths, your libraries' *Title tags*, and the *Task results* of recent runs. *Task results* shows each task's newest run, and a line under it, such as "2 earlier runs", opens that task's older runs. Each column of a run's results is wide enough for its header and its values.
 
 | Place | Shows |
 |---|---|

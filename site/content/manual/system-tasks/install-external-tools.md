@@ -1,22 +1,23 @@
 ---
 title: Install External Tools
-description: Install External Tools downloads FFmpeg, MediaInfo, or MKVToolNix into Tabularr's data folder on Windows, and dovi_tool on every system, at the version Tabularr was tested with.
+description: Install External Tools downloads FFmpeg, MediaInfo, or MKVToolNix into Tabularr's data folder on Windows, and dovi_tool and the speech language model on every system, at the version Tabularr was tested with.
 order: 57
 covers:
   - task:34c8eda0
   - src/Tasks/System/InstallExternalToolsSystemTask.php
   - src/Web/Controllers/SettingsToolsController.php
+  - src/Tools/Provisioning/ToolDownloadCatalog.php
 help:
   - task:34c8eda0
 ---
 
 ## When to use it
 
-It is the task behind a tool's *Install* button and *Install Everything Missing* on {page:Settings.Tools}. It installs FFmpeg, MediaInfo, and MKVToolNix only on Windows, because on Linux and in Docker the package manager provides them. It installs dovi_tool on every system, because no package manager carries it, and only {task:56e572fc} needs it.
+It is the task behind a tool's *Install* button and *Install Everything Missing* on {page:Settings.Tools}. It installs FFmpeg, MediaInfo, and MKVToolNix only on Windows, because on Linux and in Docker the package manager provides them. It installs dovi_tool and the speech language model on every system, because no package manager carries them, and only {task:56e572fc} needs dovi_tool, and only {task:cf3a9da4} uses the speech language model.
 
 ## What it does
 
-Most tasks refuse to start without FFmpeg, MediaInfo, or MKVToolNix, and finding the right Windows builds by hand is a chore. This task downloads and installs them for you, and dovi_tool on Windows, Linux on x86_64 and arm64, and macOS.
+Most tasks refuse to start without FFmpeg, MediaInfo, or MKVToolNix, and finding the right Windows builds by hand is a chore. This task downloads and installs them for you, and dovi_tool and the speech language model on Windows, Linux on x86_64 and arm64, and macOS.
 
 ## How it works
 
@@ -24,7 +25,7 @@ Most tasks refuse to start without FFmpeg, MediaInfo, or MKVToolNix, and finding
 
 1. It takes the named package, or every package when none is named.
 2. It downloads the version Tabularr is built for, from the tool's official source.
-3. It unpacks it into Tabularr's data folder, with the bundled 7-Zip on Windows and the system's `tar` on Linux and macOS, and makes it the copy Tabularr uses.
+3. It unpacks it into Tabularr's data folder, with the bundled 7-Zip on Windows and the system's `tar` on Linux and macOS, and makes it the copy Tabularr uses. The speech language model keeps the two programs it runs from sherpa-onnx's archive, which holds many more, and downloads its two models beside them.
 4. It tells the rest of Tabularr, so tasks can use the tool straight away.
 
 ### Undo
@@ -43,7 +44,7 @@ It needs a network connection to the download, and a system the package installs
 
 ### Tool Package
 
-`ffmpeg`, `mediainfo`, `mkvtoolnix`, or `dovi_tool`. The first three install on Windows only, and `dovi_tool` on Windows, on Linux on an x86_64 or arm64 processor, and on macOS. Any other name refuses the run. Left empty, it covers FFmpeg, MediaInfo, and MKVToolNix and skips what is already there, as the next section says. dovi_tool installs only by its name, because only the Dolby Vision conversion needs it.
+`ffmpeg`, `mediainfo`, `mkvtoolnix`, `dovi_tool`, or `speech_language_model`. The first three install on Windows only, and `dovi_tool` and `speech_language_model` on Windows, on Linux on an x86_64 or arm64 processor, and on macOS. Any other name refuses the run. Left empty, it covers FFmpeg, MediaInfo, and MKVToolNix and skips what is already there, as the next section says. dovi_tool and the speech language model install only by their names, because one task needs each.
 
 ## What it skips
 
@@ -61,7 +62,11 @@ It has no schedule.
 
 ### Empty does not always mean all three
 
-With no package named, a tool already on your system is left as it is, so the run may install fewer than three. dovi_tool is never part of it.
+With no package named, a tool already on your system is left as it is, so the run may install fewer than three. dovi_tool and the speech language model are never part of it.
+
+### The speech language model needs bzip2 on Linux
+
+sherpa-onnx publishes its programs as a `.tar.bz2` archive, which the system's `tar` unpacks with the `bzip2` program. A minimal Linux, such as a cloud image, may lack it, and the install then says so. Install it with the package manager, such as `sudo apt install bzip2` on Debian and Ubuntu, and press *Install* again. macOS's `tar` and the bundled 7-Zip on Windows need nothing more.
 
 ## Examples
 

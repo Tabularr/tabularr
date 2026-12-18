@@ -199,6 +199,40 @@ final class MediaInfoRepositoryTest extends TestCase
         ]);
     }
 
+    /**
+     * 742 1 STATISTICS-WRITER-KEPT: the program that wrote a file's statistics tags is stored on its
+     * video tracks with the read, the bitrate stored beside it trusts tags mkvpropedit refreshed, and a
+     * read that found no writer stores '', which is an answer the background read does not ask again.
+     */
+    public function testTheWriterOfTheStatisticsTagsIsStoredWithTheBitrateItGives(): void
+    {
+        $refreshed = $this->seedLiveFile($this->tempDir . '/pe-of-ff.mkv');
+        $unnamed = $this->seedLiveFile($this->tempDir . '/no-writer.mkv');
+        $unread = $this->seedLiveFile($this->tempDir . '/unread.mkv');
+        foreach ([$refreshed => "mkvpropedit v82.0 ('I'm The President') 64-bit", $unnamed => '', $unread => null] as $fileId => $writer) {
+            self::assertSucceeded($this->repo->replaceRecord(new MediaInfoRecord(
+                general: new MediaInfoGeneral(mediaFileId: $fileId, format: 'Matroska', overallBitRate: 2_117_488, encodedApplication: 'Lavf60.16.100'),
+                videoTracks: [new MediaInfoVideo(mediaFileId: $fileId, bitRate: 1_985_571, width: 1920, height: 1080, streamSize: 14_906_431, statisticsWriter: $writer)],
+                audioTracks: [new MediaInfoAudio(mediaFileId: $fileId, format: 'AAC', bitRate: 129_170, streamSize: 969_975)],
+            )));
+        }
+
+        $stored = [];
+        foreach ([$refreshed, $unnamed, $unread] as $fileId) {
+            $record = self::assertSucceeded($this->repo->findRecordByMediaFileId($fileId));
+            $row = $this->db->querySingle('SELECT bit_rate_figure, bit_rate_figure_source FROM mediainfo_video_tracks WHERE media_file_id = ' . $fileId, true);
+            self::assertIsArray($row);
+            $stored[] = [$record?->videoTracks[0]->statisticsWriter, $row['bit_rate_figure'], $row['bit_rate_figure_source']];
+        }
+        self::assertSame([
+            ["mkvpropedit v82.0 ('I'm The President') 64-bit", 1_985_571, null],
+            ['', 2_117_488, 'file_copied'],
+            [null, 2_117_488, 'file_copied'],
+        ], $stored);
+        $needing = self::assertSucceeded($this->repo->filesNeedingStatisticsWriter(10));
+        self::assertSame([$unread], array_column($needing, 'id'));
+    }
+
     /** A live file without a general track returns a successful cache miss. */
     #[DataProvider('unparsedFileLookups')]
     public function testLookupsForAnUnparsedLiveFileReturnSuccessfulNull(bool $fullRecord): void

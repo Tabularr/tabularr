@@ -183,8 +183,13 @@ FROM base
 # it the option saves, reports itself inactive and watches nothing. It is a userspace
 # package rather than the kernel's inotify, which is always present, so its absence is worth
 # fixing here rather than reporting as an unsupported host.
+#
+# bzip2 is here because the speech language model, which Settings, Media Tools installs only
+# when a person presses its Install, comes from sherpa-onnx as a .tar.bz2, and GNU tar runs the
+# bzip2 program to unpack it. It costs about 100 kB, and a container cannot keep a package a
+# person installs in it by hand.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tini ffmpeg mediainfo mkvtoolnix inotify-tools \
+    && apt-get install -y --no-install-recommends tini ffmpeg mediainfo mkvtoolnix inotify-tools bzip2 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=dovi-tool --chmod=755 /out/dovi_tool /usr/local/bin/dovi_tool
 

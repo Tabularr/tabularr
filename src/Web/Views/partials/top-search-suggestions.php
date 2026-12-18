@@ -33,11 +33,13 @@ use App\Web\Presenters\ViewEscape;
  *     tvdb_id?: string|null,
  *     tmdb_id?: string|null,
  *     imdb_id?: string|null,
+ *     place?: array{label: string, value: string, path: bool}|null,
  *     filter_rules?: list<array{source: string, field: string, operator: string, values: list<string>}>
  * }> $items
  *
  * `title` is the raw entity name the click handler filters by, and the two rendered
  * lines come pre-composed from {@see \App\Web\Presenters\GeneralSearchResultPresenter}.
+ * `place` is where a row is, set only on rows that read the same as another row of the list.
  *
  * @var bool|null $fileSearch whether the files whose names hold the query follow in a request of their own
  * @var bool|null $closeSearch whether the close matches of a misspelled query follow in a request of their own
@@ -157,6 +159,7 @@ require __DIR__ . '/_path-display.php';
     $inLibrary = ($item['in_library'] ?? true) !== false;
     $displayTitle = Cast::toString($item['display_title'] ?? '');
     $displayMeta = Cast::toStringList($item['display_meta'] ?? null);
+    $place = $item['place'] ?? null;
     ?>
     <a class="search-suggestion-item<?= $inLibrary ? '' : ' is-not-in-library'; ?>"
             role="option"
@@ -186,6 +189,9 @@ require __DIR__ . '/_path-display.php';
             <span class="suggestion-title"><?= ViewEscape::escape($displayTitle !== '' ? $displayTitle : '-'); ?></span>
             <span class="suggestion-meta parts">
                 <?= LineParts::html($displayMeta !== [] ? $displayMeta : [GeneralSearchTypeCatalog::label($entityType)]); ?>
+                <?php if (is_array($place)): ?>
+                    <span><span class="suggestion-label"><?= ViewEscape::escape($place['label']); ?></span> <?= $place['path'] ? ViewEscape::shownPath($showPath($place['value'])) : ViewEscape::name($place['value']); ?></span>
+                <?php endif; ?>
                 <?php if (!empty($item['tvdb_id'])): ?>
                     <span><span class="suggestion-label">TVDB</span> <span class="suggestion-id"><?= ViewEscape::escape(Cast::toString($item['tvdb_id'])); ?></span></span>
                 <?php endif; ?>

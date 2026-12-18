@@ -155,6 +155,7 @@ class MediaInfoService
         private readonly PathAnswerWait $folderWait,
         private readonly HeldFileProbe $heldFiles,
         private readonly MercurePublisher $publisher,
+        private readonly StatisticsWriterReader $statisticsWriters,
     ) {}
 
     /**
@@ -326,13 +327,14 @@ class MediaInfoService
 
         // Transient and trash paths get the fallback too, with the same benefit and the
         // same narrow trigger. Nothing is written here, so an unreadable file needs no verdict.
-        return Result::successWithObject($this->resolveRecordWithFallback(
+        // A task reads the bitrate of what it returns, so it carries the writer of the statistics tags.
+        return Result::successWithObject($this->statisticsWriters->complete($this->resolveRecordWithFallback(
             $record,
             $filePath,
             0,
             (int) $sourceMtime,
             (int) $sourceSize,
-        ));
+        ), $filePath));
     }
 
     /**
@@ -2241,7 +2243,9 @@ class MediaInfoService
             }
         }
 
-        $replaceResult = $this->storeRecord($record);
+        // The program that wrote the statistics tags, which MediaInfo does not name, is read with
+        // the rest of the file, so the bitrate stored with the read trusts the tags that are its own.
+        $replaceResult = $this->storeRecord($this->statisticsWriters->complete($record, $filePath));
         if ($replaceResult->isFailure()) {
             return $replaceResult;
         }
@@ -2982,7 +2986,7 @@ class MediaInfoService
         if ($createResult->isSuccess()) {
             /** @var MediaInfoRecord $created */
             $created = $createResult->getValue();
-            $record = $created->describesNoContent() ? null : $created->withParseSpeed($speed);
+            $record = $created->describesNoContent() ? null : $this->statisticsWriters->complete($created->withParseSpeed($speed), $filePath);
         }
         if ($record === null) {
             return $this->detailedReadFailure($general, $filePath, Result::successWithString($mediainfoJson), 0.0, false);

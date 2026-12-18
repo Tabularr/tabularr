@@ -60,6 +60,7 @@ final class MediaInfoServiceTest extends TestCase
                 new \App\Core\Files\PathAnswerWait(new \App\Core\Files\InProcessPathAnswerProbe(), self::createStub(LoggerInterface::class)),
                 new \Tests\Support\Files\FixedHeldFileProbe(),
                 new \Tests\Support\Realtime\RecordingMercurePublisher(),
+                \Tests\Support\MediaInfo\StatisticsWriterReaders::off(self::createStub(CommandRunner::class)),
             ])
             ->onlyMethods(['getMediaInfo', 'getMediaInfoForPathInMemory'])
             ->getMock();
@@ -108,6 +109,7 @@ final class MediaInfoServiceTest extends TestCase
                 new \App\Core\Files\PathAnswerWait(new \App\Core\Files\InProcessPathAnswerProbe(), self::createStub(LoggerInterface::class)),
                 new \Tests\Support\Files\FixedHeldFileProbe(),
                 new \Tests\Support\Realtime\RecordingMercurePublisher(),
+                \Tests\Support\MediaInfo\StatisticsWriterReaders::off(self::createStub(CommandRunner::class)),
             ])
             ->onlyMethods(['getMediaInfo', 'getMediaInfoForPathInMemory'])
             ->getMock();
@@ -419,6 +421,7 @@ final class MediaInfoServiceTest extends TestCase
             new \App\Core\Files\PathAnswerWait(new \App\Core\Files\InProcessPathAnswerProbe(), self::createStub(\App\Core\Logging\LoggerInterface::class)),
             new \Tests\Support\Files\FixedHeldFileProbe(),
             new \Tests\Support\Realtime\RecordingMercurePublisher(),
+            \Tests\Support\MediaInfo\StatisticsWriterReaders::off(self::createStub(\App\Core\Process\CommandRunner::class)),
         );
     }
 

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Tests\Integration\Web\Presenters;
 
 use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Models\Result;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ResultHandler;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
 use App\Library\TitleHistory\TitleHistoryRepository;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
@@ -58,11 +61,50 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
         );
     }
 
-    private function presenter(): TitleHistoryPresenter
+    /**
+     * A folder a library scan found already renamed or moved says the scan found it and opens that
+     * run's log, and names the app that lists the title at the new folder when one does, so the
+     * row claims nothing Tabularr did not do. A folder Tabularr moved itself still says Tabularr.
+     */
+    public function testAFolderAScanFoundMovedSaysTheScanFoundIt(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A (2005)', 'series', 'now', 'now')");
+        $this->exec("INSERT INTO jobs (id, task_key, status, created_at) VALUES (9, 'scan', 'completed', 'now')");
+        $this->moveFolder(1, '/m/A (2005) {tvdb-1}', null);
+        $this->moveFolder(1, '/n/A (2005) {tvdb-1}', TitleChangeCause::found(9, true));
+        $this->moveFolder(1, '/o/A (2005) {tvdb-1}', TitleChangeCause::found(9));
+
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('labelFor')->willReturn('Library Scan');
+        $model = $this->presenter($registry)->model(1);
+
+        self::assertTrue($model->isSuccess());
+        self::assertSame(
+            [
+                ['Folder moved from “/n/A (2005) {tvdb-1}” to “/o/A (2005) {tvdb-1}”. Found by Library Scan', 9],
+                ['Folder moved from “/m/A (2005) {tvdb-1}” to “/n/A (2005) {tvdb-1}”. Sonarr lists the title at this folder. Found by Library Scan', 9],
+                ['Folder renamed from “A (2005)” to “A (2005) {tvdb-1}”. By Tabularr', 0],
+            ],
+            array_map(static fn(array $line): array => [$line['sentence'] . ' ' . $line['who'], $line['log']], $model->getValue()['lines']),
+        );
+    }
+
+    private function moveFolder(int $titleId, string $folder, ?TitleChangeCause $cause): void
+    {
+        $runner = (new SqliteRunnerFactory())->createStatementRunner($this->main->getDb(), $this->logger);
+        $move = static fn(): Result => $runner->execute(
+            'UPDATE media_titles SET title_path = :path WHERE id = :id',
+            [':path' => [$folder, SQLITE3_TEXT], ':id' => [$titleId, SQLITE3_INTEGER]],
+            'move',
+        );
+        self::assertTrue(($cause === null ? $move() : (new TitleHistory($this->main, $this->logger, new SqliteRunnerFactory()))->record($cause, $move))->isSuccess());
+    }
+
+    private function presenter(?TaskRegistry $registry = null): TitleHistoryPresenter
     {
         return new TitleHistoryPresenter(
             new TitleHistoryRepository($this->main, $this->logger, new SqliteRunnerFactory()),
-            self::createStub(TaskRegistry::class),
+            $registry ?? self::createStub(TaskRegistry::class),
             self::createStub(DateFormatter::class),
             new ResultHandler($this->logger),
         );

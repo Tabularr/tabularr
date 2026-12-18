@@ -142,6 +142,7 @@ final class MediaInfoServicePopulateTest extends TestCase
             new \App\Core\Files\PathAnswerWait(new \App\Core\Files\InProcessPathAnswerProbe(), self::createStub(\App\Core\Logging\LoggerInterface::class)),
             new \Tests\Support\Files\FixedHeldFileProbe(),
             new \Tests\Support\Realtime\RecordingMercurePublisher(),
+            \Tests\Support\MediaInfo\StatisticsWriterReaders::off(self::createStub(\App\Core\Process\CommandRunner::class)),
         );
     }
 
@@ -1063,6 +1064,7 @@ final class MediaInfoServicePopulateTest extends TestCase
             new \App\Core\Files\PathAnswerWait($probe, self::createStub(\App\Core\Logging\LoggerInterface::class)),
             new \Tests\Support\Files\FixedHeldFileProbe(),
             new \Tests\Support\Realtime\RecordingMercurePublisher(),
+            \Tests\Support\MediaInfo\StatisticsWriterReaders::off(self::createStub(\App\Core\Process\CommandRunner::class)),
         );
     }
 
@@ -1088,6 +1090,7 @@ final class MediaInfoServicePopulateTest extends TestCase
             new \App\Core\Files\PathAnswerWait(new \App\Core\Files\InProcessPathAnswerProbe(), self::createStub(\App\Core\Logging\LoggerInterface::class)),
             new \Tests\Support\Files\FixedHeldFileProbe(),
             new \Tests\Support\Realtime\RecordingMercurePublisher(),
+            \Tests\Support\MediaInfo\StatisticsWriterReaders::off(self::createStub(\App\Core\Process\CommandRunner::class)),
         );
     }
 

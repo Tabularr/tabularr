@@ -99,7 +99,7 @@ class GeneralSearchRepository
 
         return Result::successWithArray(
             [
-                'items' => self::results($rows),
+                'items' => $this->results($rows),
                 'has_more' => $hasMore,
                 'stopped' => !$hasMore && ($deadline->wasCut() || array_any($families, static fn(GeneralSearchFamily $family): bool => $family->stopped())),
                 'close_search' => $closeSearch,
@@ -125,7 +125,7 @@ class GeneralSearchRepository
         }
         $rows = $this->attachLibraryPresence($found->getValue(), $deadline);
 
-        return Result::successWithArray(['items' => self::results($rows)], 'Close matches loaded.', LogLevel::Debug)
+        return Result::successWithArray(['items' => $this->results($rows)], 'Close matches loaded.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -181,12 +181,26 @@ class GeneralSearchRepository
     }
 
     /**
+     * The rows as results, each with the name of the library that holds its folder, which rows
+     * that read the same show to tell each other apart.
+     *
      * @param list<array<string, mixed>> $rows
      * @return list<GeneralSearchResult>
      */
-    private static function results(array $rows): array
+    private function results(array $rows): array
     {
-        return array_map(static fn(array $row): GeneralSearchResult => GeneralSearchResult::fromRow($row), $rows);
+        $libraryOf = [];
+
+        return array_map(function (array $row) use (&$libraryOf): GeneralSearchResult {
+            $path = RowCast::string($row['title_path'] ?? null);
+            $path = $path !== '' ? $path : RowCast::string($row['library_file_path'] ?? null);
+            if ($path !== '') {
+                $libraryOf[$path] ??= $this->libraryRegistry->findLibraryForPath($path)[0]->name ?? '';
+                $row['library_name'] = $libraryOf[$path];
+            }
+
+            return GeneralSearchResult::fromRow($row);
+        }, $rows);
     }
 
     /**
@@ -234,7 +248,7 @@ class GeneralSearchRepository
         ), LogCategory::forClass(self::class));
 
         return Result::successWithArray([
-            'items' => self::results($rows),
+            'items' => $this->results($rows),
             'has_more' => count($ids) > $limit,
             'complete' => $complete,
         ], 'Files loaded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
