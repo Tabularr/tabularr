@@ -62,12 +62,13 @@ class WaitingMediaInfoRepository
     }
 
     /**
-     * Whether any file waits for any of `$keys`, which two indexes answer at once.
+     * Whether any file waits for any of `$keys`, which two indexes answer at once, where a count of
+     * the files that wait reads each of them.
      *
      * @param list<string> $keys
      * @return Result<bool>
      */
-    private function anyWaits(array $keys): Result
+    public function anyWaits(array $keys): Result
     {
         $any = WaitingMediaInfo::anyWaitsSql($keys);
         if ($any === null) {

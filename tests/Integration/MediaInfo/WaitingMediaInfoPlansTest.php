@@ -68,6 +68,19 @@ final class WaitingMediaInfoPlansTest extends TestCase
         self::assertStringNotContainsString('SCAN _wait', implode("\n", [...$lengths, ...$bitrates]));
     }
 
+    /** A sort by a value that may wait asks only whether any file waits, from the same two indexes. */
+    public function testWhetherAnyFileWaitsReadsTheIndexOfTheStampOrOfTheMark(): void
+    {
+        $repository = new WaitingMediaInfoRepository($this->main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $repository->anyWaits(['general.duration', 'video.bit_rate'])->isSuccess());
+
+        self::assertStringContainsString('idx_mediainfo_general_tracks_derivation (derivation_version<?)', implode("\n", $plans));
+        self::assertStringContainsString('idx_mediainfo_general_tracks_waits_for_read', implode("\n", $plans));
+        // The index of the mark holds only the files that wait, so its scan stops at the first one.
+        self::assertDoesNotMatchRegularExpression('/SCAN mediainfo_general_tracks(?! USING COVERING INDEX idx_mediainfo_general_tracks_waits_for_read)/', implode("\n", $plans));
+    }
+
     public function testAFilterAsksOnceWhetherAnyFileWaitsAndSeeksAFilesRowOnlyThen(): void
     {
         $plan = $this->explain('SELECT mf.id FROM media_files mf WHERE mf.deleted_at IS NULL AND ' . WaitingMediaInfo::leaveOutSql('general', 'duration'));

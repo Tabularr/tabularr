@@ -670,9 +670,9 @@ class MediaTableService
         if ($waitsSql === null) {
             return null;
         }
-        $waiting = $this->waitingMediaInfo->countWaiting([$key])->log($this->resultHandler, __METHOD__);
+        $waiting = $this->waitingMediaInfo->anyWaits([$key])->log($this->resultHandler, __METHOD__);
 
-        return $waiting->isSuccess() && $waiting->getValue() > 0 ? $waitsSql : null;
+        return $waiting->isSuccess() && $waiting->getValue() === true ? $waitsSql : null;
     }
 
     /**
