@@ -813,13 +813,13 @@ final class MediaDetailRepositoryTest extends TestCase
     /**
      * The path bar's crumb of a title names the title, so a title whose name another title has
      * names its folder there instead, as two copies of one series in one library folder read the
-     * same otherwise.
+     * same otherwise. Each title stores the search key of its name, as every writer of a title does.
      */
     public function testATitlePlaceNamesItsFolderWhenAnotherTitleHasItsName(): void
     {
-        $this->seedTitle(1, 'The Office (US)', '/tv/FOREIGN/The Office (US) (2005) (Spanish) {tvdb-73244}', ['kind' => 'series']);
-        $this->seedTitle(2, 'The Office (US)', '/tv/FOREIGN/The Office (US) (2005) {tvdb-73244}', ['kind' => 'series']);
-        $this->seedTitle(3, 'The Office (AU)', '/tv/Shows/The Office (AU) (2024)', ['kind' => 'series']);
+        $this->seedTitle(1, 'The Office (US)', '/tv/FOREIGN/The Office (US) (2005) (Spanish) {tvdb-73244}', ['kind' => 'series', 'title_normalized' => 'the office (us)']);
+        $this->seedTitle(2, 'The Office (US)', '/tv/FOREIGN/The Office (US) (2005) {tvdb-73244}', ['kind' => 'series', 'title_normalized' => 'the office (us)']);
+        $this->seedTitle(3, 'The Office (AU)', '/tv/Shows/The Office (AU) (2024)', ['kind' => 'series', 'title_normalized' => 'the office (au)']);
 
         self::assertSame(
             ['id' => 1, 'name' => 'The Office (US)', 'path' => '/tv/FOREIGN/The Office (US) (2005) (Spanish) {tvdb-73244}', 'crumb' => 'The Office (US) (2005) (Spanish) {tvdb-73244}'],
@@ -827,5 +827,21 @@ final class MediaDetailRepositoryTest extends TestCase
         );
         self::assertSame('The Office (US) (2005) {tvdb-73244}', $this->successArray($this->repository->fetchTitlePlace(2))['crumb'] ?? null);
         self::assertSame('The Office (AU)', $this->successArray($this->repository->fetchTitlePlace(3))['crumb'] ?? null, 'A title whose name no other title has keeps its name.');
+    }
+
+    /**
+     * A title with no title of its own is named by its artist, so another such title of the same
+     * artist shares its name, and a title whose name differs only in letter case does not, as the
+     * names are compared as they are written.
+     */
+    public function testATitlePlaceComparesArtistNamesAndKeepsLetterCase(): void
+    {
+        $this->seedTitle(1, '', '/music/Queen/Live', ['kind' => 'album', 'artist' => 'Queen', 'title_normalized' => '']);
+        $this->seedTitle(2, '', '/music/Queen/Studio', ['kind' => 'album', 'artist' => 'Queen', 'title_normalized' => '']);
+        $this->seedTitle(3, 'Crush', '/movies/Crush (2022)', ['kind' => 'movie', 'title_normalized' => 'crush']);
+        $this->seedTitle(4, 'CRUSH', '/music/Artist/CRUSH', ['kind' => 'album', 'title_normalized' => 'crush']);
+
+        self::assertSame('Live', $this->successArray($this->repository->fetchTitlePlace(1))['crumb'] ?? null);
+        self::assertSame('Crush', $this->successArray($this->repository->fetchTitlePlace(3))['crumb'] ?? null);
     }
 }

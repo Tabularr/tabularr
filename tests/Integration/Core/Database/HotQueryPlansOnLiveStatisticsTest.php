@@ -35,6 +35,7 @@ use App\Web\Query\SharedTitleSets;
 use App\Web\Query\TitleTagHistoryQuery;
 use App\Web\Repositories\CompareProvidersRepository;
 use App\Web\Repositories\CompareSites;
+use App\Web\Repositories\MediaDetailRepository;
 use App\Web\Services\TitleManagerLinks;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -152,6 +153,22 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaServerTitleRepository::class)->itemsOfTitle(7)->isSuccess());
 
         self::assertStringContainsString('USING INDEX idx_mediaserver_titles_media_title (media_title_id=?)', $this->naming($plans, 'mediaserver_titles'));
+    }
+
+    /**
+     * 757-REVIEW-SEARCH-COPIES-AND-TITLE-HISTORY: every fetch of the Media Table on a title asks
+     * whether another title has the title's name, for the path bar's crumb, and finds those titles
+     * through the index of their search names, where reading every title's name took 23 ms on
+     * 69,613 titles.
+     */
+    public function testTheTitlePlaceOfATableFetchFindsTitlesOfItsNameThroughAnIndex(): void
+    {
+        $this->appDb()->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at) VALUES (7, 'Some Show', 'some show', '/tv/Some Show', 'series', '', '')");
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaDetailRepository::class)->fetchTitlePlace(7)->isSuccess());
+        $plan = $this->naming($plans, 'media_titles');
+
+        self::assertStringContainsString('idx_media_titles_search_name', $plan);
+        self::assertDoesNotMatchRegularExpression('/SCAN (media_titles|other|mt)\b(?! USING)/', $plan);
     }
 
     /**
