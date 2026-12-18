@@ -53,9 +53,11 @@ use App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\User\Rename\MediaManagerRenameLauncher;
+
+use function DI\autowire;
+
 use DI\Container;
 use DI\ContainerBuilder;
-use function DI\autowire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\FastMonotonicClock;
