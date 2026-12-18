@@ -8,7 +8,6 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionAnswerObserver;
 use App\Core\Utils\ResultHandler;
 use App\Library\RecentChanges\OwedRecentChangesReads;
-use App\Library\RecentChanges\RecentChangesSync;
 use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -35,7 +34,6 @@ final class OwedRecentChangesReadLauncher implements ConnectionAnswerObserver
 {
     public function __construct(
         private readonly OwedRecentChangesReads $owed,
-        private readonly RecentChangesSync $sync,
         private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
@@ -45,10 +43,6 @@ final class OwedRecentChangesReadLauncher implements ConnectionAnswerObserver
     #[Override]
     public function answered(Connection $connection): void
     {
-        $feeds = array_map(static fn(Connection $feed): string => $feed->id, $this->sync->feedConnections());
-        if (!in_array($connection->id, $feeds, true)) {
-            return;
-        }
         $taskKey = $this->taskRegistry->keyFor(RecentChangesSyncSystemTask::class);
         $active = $this->jobs->countActiveByTaskKey($taskKey)->log($this->handler, __METHOD__);
         if ($active->isFailure() || $active->getValue() > 0) {

@@ -14,7 +14,6 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Owed\OwedWorkLedger;
 use App\Library\RecentChanges\OwedRecentChangesReads;
-use App\Library\RecentChanges\RecentChangesSync;
 use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -116,19 +115,8 @@ final class OwedRecentChangesReadLauncherTest extends TestCase
         self::assertCount(2, $this->launched);
     }
 
-    public function testAConnectionWithNoChangeFeedGetsNoRun(): void
-    {
-        self::assertTrue($this->owed->owe(['radarr_main'])->isSuccess());
-
-        $this->launcher()->answered(new Connection('radarr_main', 'Radarr', 'radarr', true, '127.0.0.1', 7878, false, '', 'key-for-a-test', ''));
-
-        self::assertSame([], $this->launched);
-    }
-
     private function launcher(): OwedRecentChangesReadLauncher
     {
-        $sync = self::createStub(RecentChangesSync::class);
-        $sync->method('feedConnections')->willReturn([self::plex()]);
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('countActiveByTaskKey')->willReturnCallback(fn(): Result => Result::successWithInt($this->active));
         $start = self::createStub(AfterStartupLauncher::class);
@@ -138,7 +126,7 @@ final class OwedRecentChangesReadLauncherTest extends TestCase
             return $this->launchFails ? Result::databaseFailure('The queue did not take the run.') : Result::successWithInt(40);
         });
 
-        return new OwedRecentChangesReadLauncher($this->owed, $sync, $start, new TaskRegistry(), $jobs, new ResultHandler(self::createStub(LoggerInterface::class)));
+        return new OwedRecentChangesReadLauncher($this->owed, $start, new TaskRegistry(), $jobs, new ResultHandler(self::createStub(LoggerInterface::class)));
     }
 
     private static function plex(): Connection

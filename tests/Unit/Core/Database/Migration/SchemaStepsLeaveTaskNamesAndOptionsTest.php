@@ -29,6 +29,18 @@ final class SchemaStepsLeaveTaskNamesAndOptionsTest extends TestCase
     /** The last runtime schema step allowed to write saved options. */
     private const int LAST_RUNTIME_STEP = 120;
 
+    /**
+     * The steps after the marking step that write a key of a run's options which no task option
+     * declares, so no rename reads it, each with the keys and why. Such a step may name
+     * `options_json` and no other column of {@see COLUMNS}.
+     *
+     * @var array<string, string>
+     */
+    private const array WRITE_ONLY_UNDECLARED_KEYS = [
+        'V349OwedWork.php'            => "It marks each waiting scan whose folders it moves into scan_owed_folders with owed_folders, and reads scan_gates, which only the scan's own launch sets.",
+        'R121OwedWorkFromRuntime.php' => "It moves the counts of the runtime table scan_joins into scan_requests of each waiting scan, a record of who asked for the scan.",
+    ];
+
     /** The columns that hold a task's stored name or a saved set of its options. */
     private const array COLUMNS = ['options_json', 'settings_json', 'preset_name', 'schedule_name', 'name_kind', 'name_prefix', 'name_suffix', 'options_version'];
 
@@ -46,6 +58,9 @@ final class SchemaStepsLeaveTaskNamesAndOptionsTest extends TestCase
                 }
                 $source = (string) file_get_contents($file);
                 foreach (self::COLUMNS as $column) {
+                    if ($column === 'options_json' && isset(self::WRITE_ONLY_UNDECLARED_KEYS[basename($file)])) {
+                        continue;
+                    }
                     if (preg_match('/\b' . $column . '\b/i', $source) === 1) {
                         $offenders[] = basename($file) . ' names ' . $column;
                     }
