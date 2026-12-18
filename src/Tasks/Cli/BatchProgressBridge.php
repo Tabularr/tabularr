@@ -231,7 +231,64 @@ final class BatchProgressBridge implements BatchProgressListener
             $this->listNotWritten = ReaderMessage::of($listed);
             return;
         }
-        $freshCount = $listed->getValue();
+        // The run's row says the files were found before the first of them is worked on, so the
+        // list stays the run's whatever way the run ends.
+        $this->writeStages();
+        $this->announce($listed->getValue(), $eligibleFileCount, $scopeFileCount);
+    }
+
+    public function onListingStarted(): void
+    {
+        $this->writeStages();
+    }
+
+    public function onFilesListed(array $files): array
+    {
+        if ($this->taskJobId < 1 || $this->listNotWritten !== '') {
+            return [];
+        }
+        $listed = $this->discoveredFilesRecorder->recordListed($this->taskJobId, $files)->log($this->resultHandler, __METHOD__);
+        if ($listed->isFailure()) {
+            $this->listNotWritten = ReaderMessage::of($listed);
+            return [];
+        }
+
+        return $listed->getValue();
+    }
+
+    public function onListComplete(int $total, int $scopeFileCount, int $listed): void
+    {
+        if ($this->taskJobId < 1 || $this->listNotWritten !== '') {
+            return;
+        }
+        $eligibleFileCount = max($total, $listed);
+        $scopeFileCount = max($eligibleFileCount, $scopeFileCount);
+        $this->discoveredFilesRecorder->countDiscovered($this->taskJobId, $scopeFileCount, $eligibleFileCount);
+        $this->stages?->discovered();
+        $this->writeStages();
+        $this->announce($listed, $eligibleFileCount, $scopeFileCount);
+    }
+
+    public function useListedIds(array $ids): void
+    {
+        $this->cliDiscoveredSeenPaths = $ids;
+    }
+
+    /** Writes the run's stage list to its row at once, so the row says where the run is. */
+    private function writeStages(): void
+    {
+        if ($this->taskJobId < 1 || $this->stages === null) {
+            return;
+        }
+        $encoded = Json::encodeDisplayValue($this->stages->snapshot()->toArray());
+        if ($encoded !== null) {
+            $this->taskJobLifecycleRepository->updateStages($this->taskJobId, $encoded)->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /** Announces the run's count once its list is written, which the progress card and the Task Monitor show. */
+    private function announce(int $freshCount, int $eligibleFileCount, int $scopeFileCount): void
+    {
         if ($freshCount < 1 && $scopeFileCount < 1) {
             return;
         }

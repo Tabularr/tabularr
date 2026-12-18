@@ -11,6 +11,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaTable\Fields\CalculatedFieldCatalog;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\CalculatedRollupMaterializer;
@@ -47,7 +48,7 @@ final class CalculatedFieldExecutionTest extends TestCase
         $db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER)');
         $db->exec('CREATE TABLE media_entry_items (media_entry_id INTEGER, media_item_id INTEGER, media_title_id INTEGER, position INTEGER)');
         $db->exec('CREATE TABLE mediainfo_general_tracks (media_file_id INTEGER, duration REAL, overall_bit_rate INTEGER,
-            video_count INTEGER, audio_count INTEGER, text_count INTEGER, image_count INTEGER, menu_count INTEGER, other_count INTEGER)');
+            video_count INTEGER, audio_count INTEGER, text_count INTEGER, image_count INTEGER, menu_count INTEGER, other_count INTEGER, derivation_version INTEGER NOT NULL DEFAULT ' . MediaInfoDerivation::VERSION . ', waits_for_read INTEGER NOT NULL DEFAULT 0)');
         $db->exec('CREATE TABLE mediainfo_audio_tracks (id INTEGER PRIMARY KEY, media_file_id INTEGER, language_normalized TEXT,
             format TEXT, channels INTEGER, bit_rate INTEGER, stream_size INTEGER, title TEXT, "default" INTEGER, "forced" INTEGER)');
         $db->exec('CREATE TABLE mediainfo_text_tracks (id INTEGER PRIMARY KEY, media_file_id INTEGER, language_normalized TEXT,

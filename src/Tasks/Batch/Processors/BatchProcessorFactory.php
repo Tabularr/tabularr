@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Process\RuntimeProcessContext;
+use App\Library\Paths\TitlePathResolver;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
@@ -38,6 +39,9 @@ class BatchProcessorFactory
         private readonly LibraryChangeBroadcaster $libraryChangeBroadcaster,
         private readonly StoppedSidecarMoves $stoppedSidecarMoves,
         private readonly ?ReportUnits $reportUnits = null,
+        /** The working table of a run that works a page of titles at a time, or null for a factory whose runs hold their whole list. */
+        private readonly ?RunList $runList = null,
+        private readonly ?TitlePathResolver $titlePathResolver = null,
     ) {}
 
     /**
@@ -77,6 +81,8 @@ class BatchProcessorFactory
             $this->stoppedSidecarMoves,
             $this->reportUnits,
             $listsGoneFiles,
+            $this->runList,
+            $this->titlePathResolver,
         );
     }
 }

@@ -271,7 +271,7 @@ final class MediaInfoRepositoryTest extends TestCase
     {
         return [
             'general' => ['findGeneralByMediaFileId', 'findGeneralByMediaFileId: '],
-            'record' => ['findRecordByMediaFileId', 'findRecordByMediaFileId: findGeneral failed: '],
+            'record' => ['findRecordByMediaFileId', 'findStoredRecordByMediaFileId: findGeneral failed: '],
             'replace' => ['replaceRecord', 'replaceRecord: hasGeneral check failed: '],
         ];
     }
@@ -1800,8 +1800,7 @@ final class MediaInfoRepositoryTest extends TestCase
         'createdAt'     => 'written by the repository from DbClock, never by the caller',
         'updatedAt'     => 'written by the repository from DbClock, never by the caller',
         'mediainfoHash' => 'upsertGeneral() takes the hash as its own argument, not off the model',
-        'bitRateFigure' => 'written from VideoBitrate over the whole record, never off the model; testAVideoTrackStoresTheBitrateTabularrReads reads it',
-        'bitRateFigureSource' => 'written from VideoBitrate over the whole record, never off the model',
+        'given'         => "JSON of MediaInfo's own values with its own tests; not a bound column",
     ];
 
     /**

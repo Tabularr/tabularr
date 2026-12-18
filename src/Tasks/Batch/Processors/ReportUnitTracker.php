@@ -28,7 +28,7 @@ class ReportUnitTracker
     private array $tallies = [];
 
     /** @var array<int, int> how many files each unit holds, by unit row id */
-    private readonly array $sizes;
+    private array $sizes;
 
     /** @var array<int, true> the units whose first file started */
     private array $started = [];
@@ -45,13 +45,19 @@ class ReportUnitTracker
     /** How many of the run's units ended in each tab. */
     private OutcomeTally $runTally;
 
+    /** How many units the run listed, for a run that hands the tracker a page of titles at a time, or null. */
+    private ?int $unitCount = null;
+
+    /** How many of the run's units ended. */
+    private int $resolvedCount = 0;
+
     /**
      * @param array<string, int> $unitOf each file's unit row id, by the path the run found it at
      * @param array<int, string> $keyOf each unit's key, by its row id
      */
     public function __construct(
         private array $unitOf,
-        private readonly array $keyOf,
+        private array $keyOf,
         private readonly int $jobId,
         private readonly ?JobReportUnitRepository $repository = null,
         private readonly ?MercurePublisher $publisher = null,
@@ -68,7 +74,44 @@ class ReportUnitTracker
     /** How many of the run's units ended in each tab, with those it never reached pending. */
     public function tally(): OutcomeTally
     {
+        if ($this->unitCount !== null) {
+            return $this->runTally->plus(null, $this->unitCount - $this->resolvedCount);
+        }
+
         return $this->runTally->plus(null, count($this->sizes) - count($this->resolved));
+    }
+
+    /**
+     * A tracker for a run of `$unitCount` units that hands it the files of a page of whole titles
+     * at a time through {@see addPage()}, so it holds only those.
+     */
+    public static function forPages(int $jobId, int $unitCount, JobReportUnitRepository $repository, MercurePublisher $publisher, ResultHandler $resultHandler): self
+    {
+        $tracker = new self([], [], $jobId, $repository, $publisher, $resultHandler);
+        $tracker->unitCount = $unitCount;
+
+        return $tracker;
+    }
+
+    /**
+     * The next page's files, each with its unit row id, and the key of each of their units. The
+     * units of a page are whole, so every unit of the page before has ended.
+     *
+     * @param array<string, int> $unitOf
+     * @param array<int, string> $keyOf
+     */
+    public function addPage(array $unitOf, array $keyOf): void
+    {
+        $this->finish();
+        $this->unitOf = $unitOf;
+        $this->keyOf = $keyOf;
+        $this->started = [];
+        $this->resolved = [];
+        $sizes = [];
+        foreach ($unitOf as $unitId) {
+            $sizes[$unitId] = ($sizes[$unitId] ?? 0) + 1;
+        }
+        $this->sizes = $sizes;
     }
 
     /** A tracker for a run with no units, which does nothing. */
@@ -80,7 +123,7 @@ class ReportUnitTracker
     /** Whether the run reports by season or title. */
     public function tracksUnits(): bool
     {
-        return $this->unitOf !== [];
+        return $this->unitCount !== null || $this->unitOf !== [];
     }
 
     /** The unit row id of a file of the run, or null for a file in no unit. */
@@ -171,6 +214,7 @@ class ReportUnitTracker
     private function resolve(int $unitId, OutcomeTally $tally): void
     {
         $this->resolved[$unitId] = true;
+        $this->resolvedCount++;
         $state = ReportUnitState::worstOf($tally);
         $this->runTally = $this->runTally->plus($state->tab());
         $report = $this->reports[$unitId] ?? null;

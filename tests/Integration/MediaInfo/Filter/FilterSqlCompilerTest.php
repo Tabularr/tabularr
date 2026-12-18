@@ -24,6 +24,7 @@ use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Filter\FilterCondition;
 use App\MediaInfo\Filter\FilterSqlCompiler;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -299,10 +300,10 @@ final class FilterSqlCompilerTest extends TestCase
     public function testAFastReadFileIsKeptByAConditionOnAFieldAFastReadCanGetWrong(): void
     {
         $fast = $this->seedFile('fast-dts.mkv');
-        $this->insert('mediainfo_general_tracks', ['media_file_id' => $fast, 'source_mtime' => 1, 'source_size' => 1000, 'parse_speed' => '0']);
+        $this->insert('mediainfo_general_tracks', ['media_file_id' => $fast, 'source_mtime' => 1, 'source_size' => 1000, 'parse_speed' => '0', 'derivation_version' => MediaInfoDerivation::VERSION]);
         $this->insert('mediainfo_audio_tracks', ['media_file_id' => $fast, 'format' => 'DTS', 'format_commercial_if_any' => '']);
         $detailed = $this->seedFile('detailed-dts.mkv');
-        $this->insert('mediainfo_general_tracks', ['media_file_id' => $detailed, 'source_mtime' => 1, 'source_size' => 1000, 'parse_speed' => '1']);
+        $this->insert('mediainfo_general_tracks', ['media_file_id' => $detailed, 'source_mtime' => 1, 'source_size' => 1000, 'parse_speed' => '1', 'derivation_version' => MediaInfoDerivation::VERSION]);
         $this->insert('mediainfo_audio_tracks', ['media_file_id' => $detailed, 'format' => 'DTS', 'format_commercial_if_any' => '']);
 
         $kept = $this->kept(['mediainfo:Audio[*].Format_Commercial_IfAny=DTS-HD Master Audio']);
@@ -310,6 +311,26 @@ final class FilterSqlCompilerTest extends TestCase
         self::assertContains($this->path('fast-dts.mkv'), $kept, 'Only a fast read says the track is not DTS-HD Master Audio.');
         self::assertNotContains($this->path('detailed-dts.mkv'), $kept, 'The control: a detailed read says so for sure.');
         self::assertNotContains($this->path('fast-dts.mkv'), $this->kept(['mediainfo:Audio[*].Language=fr']), 'A fast read stores the language as the detailed read does.');
+    }
+
+    /**
+     * A file whose stored lengths an older version of the rules worked out is kept by a condition on
+     * its length, because the run works the length out again before it judges the file, and is left
+     * out by a condition on a value no rule works out. A file stamped with the present version is
+     * judged by what it stores.
+     */
+    public function testAFileWhoseValueWaitsIsKeptByAConditionOnThatValue(): void
+    {
+        $waiting = $this->seedFile('waiting.mkv');
+        $this->insert('mediainfo_general_tracks', ['media_file_id' => $waiting, 'source_mtime' => 1, 'source_size' => 1000, 'duration' => 720.0, 'format' => 'Matroska', 'derivation_version' => 0]);
+        $current = $this->seedFile('current.mkv');
+        $this->insert('mediainfo_general_tracks', ['media_file_id' => $current, 'source_mtime' => 1, 'source_size' => 1000, 'duration' => 720.0, 'format' => 'Matroska', 'derivation_version' => MediaInfoDerivation::VERSION]);
+
+        $kept = $this->kept(['mediainfo:General.Duration<200']);
+
+        self::assertContains($this->path('waiting.mkv'), $kept, 'Its length may be 120 seconds once it is worked out again.');
+        self::assertNotContains($this->path('current.mkv'), $kept, 'The control: its stored length is current.');
+        self::assertNotContains($this->path('waiting.mkv'), $this->kept(['mediainfo:General.Format=MPEG-4']), 'No rule works out the format.');
     }
 
     /** A task's own query narrowed by the filter keeps the rows both select. */
@@ -442,7 +463,8 @@ final class FilterSqlCompilerTest extends TestCase
         $sequence = $this->seeded[$key] = ($this->seeded[$key] ?? -1) + 1;
         $columns = ['media_file_id' => $mediaFileId];
         if ($type === 'General') {
-            $columns += ['source_mtime' => 1, 'source_size' => 1000];
+            // A read stamps the version of the rules that worked out its values, so no value waits.
+            $columns += ['source_mtime' => 1, 'source_size' => 1000, 'derivation_version' => MediaInfoDerivation::VERSION];
         }
         $position = 0;
         foreach (MediaInfoFieldNames::forGroup(strtolower($type)) as $column) {

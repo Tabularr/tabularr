@@ -1473,6 +1473,8 @@ class MediaTableController
             'libraryPaths'         => $allLibPaths,
             'styleEvaluator'       => $payload['style_evaluator'] ?? null,
             'filterNotice'         => Cast::toString($payload['filter_notice'] ?? ''),
+
+            'waitingNotice'        => Cast::toString($payload['waiting_notice'] ?? ''),
             'styleNotice'          => Cast::toString($payload['style_notice'] ?? ''),
             'columnNotice'         => Cast::toString($payload['column_notice'] ?? ''),
             'task_result_context'  => $payload['task_result_context'] ?? null,
@@ -1647,6 +1649,8 @@ class MediaTableController
             'styleEvaluator'          => $payload['style_evaluator'] ?? null,
             'filterRefusal'           => Cast::toString($payload['filter_refusal'] ?? ''),
             'filterNotice'            => Cast::toString($payload['filter_notice'] ?? ''),
+
+            'waitingNotice'           => Cast::toString($payload['waiting_notice'] ?? ''),
             'styleNotice'             => Cast::toString($payload['style_notice'] ?? ''),
             'columnNotice'            => Cast::toString($payload['column_notice'] ?? ''),
             'task_result_context'     => $payload['task_result_context'] ?? null,

@@ -49,9 +49,14 @@ final class FilterSetSourceBuilder
      * side instead, which is the same set of files, because a positive predicate on a
      * LEFT-JOINed column is true when a row exists and satisfies it.
      *
+     * A caller that reads the set of a rule on the general row as the rule's whole answer, as the
+     * Folder view's count and a deep Flat page do, passes `$leaveOutWaiting`, so the set lists no file
+     * whose value of the field waits, see {@see WaitingMediaInfo}. Every other caller reads the set
+     * through {@see FilterConditionBuilder}, which leaves those files out around it.
+     *
      * @param array<string, mixed> $rule
      */
-    public static function filterSetSourceForRule(string $fingerprint, array $rule, bool $materializedRollups, ?SqlPlaceholderAllocator $allocator = null): ?FilterSetSource
+    public static function filterSetSourceForRule(string $fingerprint, array $rule, bool $materializedRollups, ?SqlPlaceholderAllocator $allocator = null, bool $leaveOutWaiting = false): ?FilterSetSource
     {
         if (array_key_exists('compare_to', $rule)) {
             return null;
@@ -59,7 +64,7 @@ final class FilterSetSourceBuilder
         $operator = Cast::toString($rule['operator'] ?? '');
         $alloc = $allocator ?? new SqlPlaceholderAllocator();
         if (!FilterValueConditions::isNegativeOperator($operator)) {
-            return self::positiveFilterSetSource($fingerprint, $rule, $materializedRollups, $alloc);
+            return self::positiveFilterSetSource($fingerprint, $rule, $materializedRollups, $alloc, $leaveOutWaiting);
         }
 
         // A calculated field's set reads the library's rollup as the count does, so it saves nothing.
@@ -74,7 +79,7 @@ final class FilterSetSourceBuilder
     }
 
     /** @param array<string, mixed> $rule */
-    private static function positiveFilterSetSource(string $fingerprint, array $rule, bool $materializedRollups, SqlPlaceholderAllocator $alloc): ?FilterSetSource
+    private static function positiveFilterSetSource(string $fingerprint, array $rule, bool $materializedRollups, SqlPlaceholderAllocator $alloc, bool $leaveOutWaiting = false): ?FilterSetSource
     {
         $source = Cast::toString($rule['source'] ?? '');
         $field = Cast::toString($rule['field'] ?? '');
@@ -135,7 +140,7 @@ final class FilterSetSourceBuilder
             return self::filterSetSource($fingerprint, $predicate);
         }
 
-        return self::joinedSatelliteFilterSetSource($fingerprint, $source, $field, $operator, $values, $alloc);
+        return self::joinedSatelliteFilterSetSource($fingerprint, $source, $field, $operator, $values, $alloc, $leaveOutWaiting);
     }
 
     /**
@@ -296,6 +301,7 @@ final class FilterSetSourceBuilder
         string $operator,
         array $values,
         SqlPlaceholderAllocator $alloc,
+        bool $leaveOutWaiting = false,
     ): ?FilterSetSource {
         $fieldMeta = FilterValueConditions::resolveFilterFieldMeta($source, $field);
         $jsonArrayField = MediaColumnReferenceCatalog::holdsJsonNameList($source, $field);
@@ -311,11 +317,14 @@ final class FilterSetSourceBuilder
                 ? FilterValueConditions::buildJsonTextArrayCondition(FilterColumns::qualifiedColumn('_fs', $source, $field), $operator, $values, $alloc)
                 : FilterValueConditions::buildColumnCondition(FilterColumns::qualifiedColumn('_fs', $source, $field), $operator, $values, $fieldMeta, $alloc);
 
+            // A general row whose value of the field waits meets no rule, see WaitingMediaInfo.
+            $leaveOut = $leaveOutWaiting && $source === 'general' ? WaitingMediaInfo::generalRowLeaveOutSql('_fs', $field) : null;
+
             return $condition === null ? null : new FilterSetSource(
                 $fingerprint,
                 'id',
                 'SELECT _fs.media_file_id AS id FROM ' . $fileGrain[$source] . ' _fs'
-                . ' WHERE _fs.media_file_id IS NOT NULL AND (' . $condition->sql . ')',
+                . ' WHERE _fs.media_file_id IS NOT NULL AND (' . $condition->sql . ')' . ($leaveOut === null ? '' : ' AND ' . $leaveOut),
                 $condition->bindings,
             );
         }

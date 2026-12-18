@@ -323,6 +323,25 @@ class TaskProgressReporter
         $this->lastWrittenPercent = $percent;
     }
 
+    /**
+     * Writes the run's stage list to its row at once, without a line or a publish, so the row
+     * says where the run is before the run goes on. A run with no stage list writes nothing.
+     */
+    public function writeStages(): void
+    {
+        $snapshot = $this->stageSnapshot();
+        if ($snapshot === null || $snapshot->isEmpty()) {
+            return;
+        }
+        $encoded = Json::encodeDisplayValue($snapshot->toArray());
+        if ($encoded === null) {
+            Result::invalidJsonFailure('Could not encode task progress stages for storage.')->log($this->resultHandler, __METHOD__);
+
+            return;
+        }
+        $this->taskJobLifecycleRepository->updateStages($this->jobId, $encoded)->log($this->resultHandler, __METHOD__);
+    }
+
     /** Publishes the next stage transition even inside the normal progress interval. */
     public function forceNextStageFlush(): void
     {

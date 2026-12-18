@@ -16,8 +16,10 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\VideoBitrate;
+use App\MediaInfo\VideoBitrateSource;
 use App\MediaProcessing\Metadata\Analyzers\MediaInfoAnalyzer;
 use App\MediaProcessing\Pipeline\Contracts\RemuxProcessorInterface;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -134,7 +136,10 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
      * refuses against the size the scan recorded, those whose MediaInfo predates that size, so
      * the check reads it again, and the MKV files whose statistics tags the stored writer says
      * another program wrote, which {@see VideoBitrate::hasStatisticsOfAnotherFile()} takes as
-     * wrong whatever their sizes add up to. A byte of slack on each side keeps a file float
+     * wrong whatever their sizes add up to, and those another program than mkvmerge wrote whose
+     * video's bitrate from the tags lies far from the file's, which
+     * {@see VideoBitrate::hasFarStatisticsOfAnotherProgram()} takes as wrong too, with every file
+     * whose bitrate figure waits to be worked out again. A byte of slack on each side keeps a file float
      * rounding could tip, and `json_valid()` keeps a malformed row from failing the query.
      */
     #[\Override]
@@ -144,6 +149,11 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
         $ratio = $allocator->next();
         $muxer = VideoBitrate::programSql('sg.encoded_application');
         $writer = VideoBitrate::programSql('sw.statistics_writer');
+        $farMuxer = VideoBitrate::programSql('fg.encoded_application');
+        $far = VideoBitrateSource::FileFarFromTrack->value;
+        // A file whose bitrate figure an older version of the rules worked out is judged by the check,
+        // which works it out again. One that waits for the writer of its tags is judged by its sizes.
+        $waits = MediaInfoDerivation::waitsSql('mediainfo_video_tracks', 'bit_rate_figure', 'mf.id') ?? '0';
         $where = new SqlFragment(<<<SQL
             COALESCE(mf.file_size, 0) <= 0
             OR (SELECT mg.source_size FROM mediainfo_general_tracks mg WHERE mg.media_file_id = mf.id) IS NOT mf.file_size
@@ -180,6 +190,15 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
                   AND (EXISTS (SELECT 1 FROM mediainfo_video_tracks ss WHERE ss.media_file_id = mf.id AND ss.stream_size > 0)
                     OR EXISTS (SELECT 1 FROM mediainfo_audio_tracks sa WHERE sa.media_file_id = mf.id AND sa.stream_size > 0))
             )
+            OR EXISTS (
+                SELECT 1 FROM mediainfo_general_tracks fg
+                JOIN mediainfo_video_tracks fv ON fv.media_file_id = fg.media_file_id
+                WHERE fg.media_file_id = mf.id
+                  AND lower(trim(COALESCE(fg.format, ''))) = 'matroska'
+                  AND {$farMuxer} <> 'mkvmerge'
+                  AND fv.bit_rate_figure_source = '{$far}'
+            )
+            OR {$waits}
         SQL, [$ratio => [$this->sizeDiffRatio(), SQLITE3_FLOAT]]);
 
         return $this->liveFileQuery->select($where, $allocator);
