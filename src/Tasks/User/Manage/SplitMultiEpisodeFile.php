@@ -505,7 +505,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             if ($plan->crowdedCuts() === null && ($plan->unconfirmed === [] || $this->allowsUnconfirmedCuts())) {
                 $plan = $this->cutFinder->keyframeCuts($filePath, $plan);
             }
-            $cutTimes = $plan->sent ?? array_map(static fn(float $cut): float => floor($cut), $plan->cuts);
+            $cutTimes = $plan->sent ?? array_map(static fn(float $cut): float => floor($cut), self::cutsToChooseFrom($plan, $this->allowsUnconfirmedCuts()));
         }
         // The timeline carries the cuts the split is sent, so the dialog's keyframe line names the
         // keyframe each part really starts on.
@@ -867,6 +867,29 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $one ? 'it goes' : 'they go',
             $one ? 'it' : 'them',
         );
+    }
+
+    /**
+     * The cuts the timeline opens on. A file left whole because a cut is unconfirmed opens Choose
+     * Where to Cut with that cut at its even share, as with Search for Weaker Signs off, because the
+     * dialog never opens on a place Tabularr picked and did not cut at, and draws the weaker sign as
+     * a mark the person can move the cut to.
+     *
+     * @return list<float>
+     */
+    private static function cutsToChooseFrom(SplitCutPlan $plan, bool $allowsUnconfirmed): array
+    {
+        $cuts = $plan->cuts;
+        if ($allowsUnconfirmed) {
+            return $cuts;
+        }
+        foreach ($plan->unconfirmed as $index => $share) {
+            if (isset($plan->weakSigns[$index], $cuts[$index])) {
+                $cuts[$index] = $share;
+            }
+        }
+
+        return $cuts;
     }
 
     /**

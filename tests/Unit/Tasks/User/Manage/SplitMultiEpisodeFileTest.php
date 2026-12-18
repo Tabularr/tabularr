@@ -270,6 +270,12 @@ final class SplitMultiEpisodeFileTest extends TestCase
 
         self::assertNotNull($outcome->report);
         self::assertContains($text, array_map(static fn($detail) => $detail->text, $outcome->report->details));
+        // Choose Where to Cut opens on the even share and draws the nearly black screen as a mark,
+        // because it never opens on a place Tabularr picked and did not cut at.
+        if (!$allow) {
+            self::assertSame([1800.0], $outcome->report->adjustment['cuts'] ?? null);
+            self::assertSame([[1850.0, 1850.4]], $outcome->report->adjustment['faint'] ?? null);
+        }
     }
 
     /** @return iterable<string, array{bool, string}> */
