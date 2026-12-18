@@ -180,7 +180,7 @@ final class BatchRunResultsTest extends TestCase
 
         self::assertSame([], $task->batches, 'The run works on no file.');
         self::assertGreaterThan(0, (int) $this->db()->querySingle('SELECT count(*) FROM runtime.job_data_groups WHERE seq IS NOT NULL AND job_id = ' . self::JOB), 'The run wrote some season rows before Stop.');
-        self::assertTrue(self::stillFinding((string) $this->db()->querySingle('SELECT progress_stages_json FROM jobs WHERE id = ' . self::JOB)));
+        self::assertTrue(self::stillFinding(RowCast::string($this->db()->querySingle('SELECT progress_stages_json FROM jobs WHERE id = ' . self::JOB))));
 
         self::assertSame(0, $this->service(TaskJobLifecycleRepository::class)->finalizeUnresolvedJobFiles(self::JOB, 'canceled')->getValue());
 
