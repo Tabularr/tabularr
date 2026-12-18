@@ -745,9 +745,11 @@ class MediaIdentityRepository
      * produced 20 such rows.
      *
      * @param list<int> $orderedEntryIds
+     * @param bool $keepsDropped Whether the item may hold links this drops, which are kept in
+     *        `media_entry_item_spans`. An item made a moment ago holds none.
      * @return Result<null>
      */
-    public function replaceItemEntryLinks(int $mediaItemId, int $mediaTitleId, array $orderedEntryIds, string $now): Result
+    public function replaceItemEntryLinks(int $mediaItemId, int $mediaTitleId, array $orderedEntryIds, string $now, bool $keepsDropped = true): Result
     {
         if ($mediaItemId < 1 || $mediaTitleId < 1 || $orderedEntryIds === [] || count($orderedEntryIds) !== count(array_unique($orderedEntryIds))) {
             return Result::invalidArgumentFailure('Entry link list must be non-empty and unique.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
@@ -774,8 +776,8 @@ class MediaIdentityRepository
             return Result::invalidArgumentFailure('Entry/item links must belong to the supplied title.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $this->withSavepoint('sp_replace_item_entry_links', function () use ($mediaItemId, $mediaTitleId, $orderedEntryIds, $now): Result {
-            $kept = $this->keepDroppedLinks($mediaItemId, $orderedEntryIds, $now);
+        return $this->withSavepoint('sp_replace_item_entry_links', function () use ($mediaItemId, $mediaTitleId, $orderedEntryIds, $now, $keepsDropped): Result {
+            $kept = $keepsDropped ? $this->keepDroppedLinks($mediaItemId, $orderedEntryIds, $now) : Result::success('', LogLevel::Debug);
             if ($kept->isFailure()) {
                 return $kept;
             }
@@ -1964,7 +1966,7 @@ class MediaIdentityRepository
                 return Result::databaseFailure('Could not insert entry item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
             }
             $itemId = (int) $this->db->lastInsertRowID();
-            $links = $this->replaceItemEntryLinks($itemId, $mediaTitleId, $orderedEntryIds, $now);
+            $links = $this->replaceItemEntryLinks($itemId, $mediaTitleId, $orderedEntryIds, $now, keepsDropped: false);
             if ($links->isFailure()) {
                 return Result::databaseFailure('Could not link entry item: ' . $links->getMessage())->withCategory(LogCategory::forClass(self::class));
             }
