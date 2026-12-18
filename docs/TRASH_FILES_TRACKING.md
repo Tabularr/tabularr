@@ -232,7 +232,10 @@ A task that moves a file beside the one it works on gives the run its trash path
 and Record Trash Moves reports a run that ended early. A file it consumed goes in an `OutputFile` of
 kind `TrashConsumed` with `trashPath`. `OutputFileReconciler` records it on the file's own row, or on
 the item with `addTrashFile()` when the library does not list the file. A task whose new file takes
-the old one's name calls `addTrashFile()` itself, as Write Artwork Files does.
+the old one's name calls `addTrashFile()` itself, as Write Artwork Files does. A file that goes with
+another, such as a video's NFO file, takes the role `trashed_with` in its row, and the batch records
+it once it recorded its own files, through `TrashedWithMoves::recordMovedHere()`, which settles each
+such row of its own process that no title holds, as `OwedTrashRecordSettler` settles a stopped run's.
 
 `getTrashVariantFileReusing()` hands out the destination of a backup copy and says whether the
 trash already holds the same file there, the same size and modified time and the same xxh128
