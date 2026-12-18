@@ -17,6 +17,8 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Files\LibraryOfPathSql;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
 
 /**
  * The database half of a {@see MediaLocationMove}: what it would touch, what stands in its
@@ -417,9 +419,26 @@ class MediaLocationMoveRepository
      * of `$runningJobId`'s own task keep theirs, because a second move queued behind this one
      * names the location it was asked to move.
      *
+     * Every caller is a run of Tabularr: a task that renamed a title folder, a task that follows a
+     * folder Sonarr or Radarr moved, or a move of a media location. So each title folder it moves
+     * names that run on its Title History row, `$runningJobId` when it is given and the run of this
+     * process otherwise, and the row says Tabularr with no run outside one.
+     *
      * @return Result<array<string, int>>
      */
     public function rewrite(MediaLocationMove $move, ?int $runningJobId = null): Result
+    {
+        $cause = $runningJobId !== null && $runningJobId > 0 ? TitleChangeCause::task($runningJobId) : TitleChangeCause::tabularr();
+
+        return TitleHistory::recordOn($this->runner, $cause, fn(): Result => $this->rewriteAll($move, $runningJobId));
+    }
+
+    /**
+     * The rewrite {@see rewrite()} names its run on.
+     *
+     * @return Result<array<string, int>>
+     */
+    private function rewriteAll(MediaLocationMove $move, ?int $runningJobId): Result
     {
         foreach (self::RUNTIME_UNIQUE_CACHES as [$table, $column]) {
             $cleared = $this->deleteUnder($table, $column, $move->newPrefix);
