@@ -268,7 +268,9 @@ final class BatchRunResultsTest extends TestCase
         $byPage = $this->runOnce(RunResultsRelocatingTask::class, SearchMode::FILESYSTEM, $options, true);
 
         self::assertSame($whole, $byPage);
-        self::assertSame('Shows/Gone (2000)/Moved.mkv', strstr($byPage['rows'][7] ?? '', ' | ', true), 'The moved file is listed after the files the run found and before the gone file.');
+        $rows = $byPage['rows'];
+        self::assertIsArray($rows);
+        self::assertSame('Shows/Gone (2000)/Moved.mkv', strstr(RowCast::string($rows[7] ?? ''), ' | ', true), 'The moved file is listed after the files the run found and before the gone file.');
     }
 
     /** @return iterable<string, array{class-string<RunResultsTask>}> */
