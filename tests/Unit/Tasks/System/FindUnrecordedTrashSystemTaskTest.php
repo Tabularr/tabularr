@@ -16,6 +16,7 @@ use App\Tasks\System\FindUnrecordedTrashSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /** The run lists unless its launch picked Record in Trash or Delete, and says what it did (goal 3). */
@@ -55,6 +56,7 @@ final class FindUnrecordedTrashSystemTaskTest extends TestCase
 
         self::assertTrue($task->validate($context)->isSuccess());
         $outcome = $task->execute($context, self::createStub(TaskProgressReporter::class))->getValue();
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
 
         self::assertSame($expectedCalls, $calls);
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);

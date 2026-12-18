@@ -36,6 +36,7 @@ use App\Tasks\System\ReadNewSubtitlesSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\MigrationStates;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -77,6 +78,7 @@ final class ReadNewSubtitlesExtractionWaitTest extends TestCase
         $this->seedRows(array_keys($settle));
 
         $result = $this->task(new ExtractsOverTime($this->db, $this->clock, $settle))->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertGreaterThan(SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS, $this->clock->now());
@@ -90,6 +92,7 @@ final class ReadNewSubtitlesExtractionWaitTest extends TestCase
         $this->seedRows([1, 2]);
 
         $result = $this->task(new ExtractsOverTime($this->db, $this->clock, [1 => 10, 2 => PHP_INT_MAX]))->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(1, $this->kept(), 'The track whose extraction ended is read.');

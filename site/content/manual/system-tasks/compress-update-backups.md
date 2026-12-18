@@ -70,8 +70,11 @@ When the disk is full, the backup stays uncompressed and the run ends with error
 
 ## Examples
 
-| Run | Closing line |
-|---|---|
-| After an update of a large library | *Compress Update Backups* compressed 1 backup from before an update from 1.40 GB to 312.50 MB. |
-| With nothing to compress | No backup from before an update was waiting to be compressed. |
-| With *Compress Backups* off | *Compress Update Backups* compressed nothing, because *Compress Backups* is off on the *Settings → Backups* page. |
+The {page:Tasks} shows a run's line under the task's name and its count under the run's bar.
+
+| Run | Under the task's name | Under the run's bar |
+|---|---|---|
+| After an update of a large library | The size on disk went from 1.40 GB to 312.50 MB. | 1 update backup compressed |
+| With nothing to compress | Nothing | No changes needed |
+
+With *Compress Backups* off, the line under the task's name reads "Compress Update Backups compressed nothing, because Compress Backups is off on the Settings → Backups page."

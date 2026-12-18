@@ -1394,11 +1394,12 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         // what the phase did and its file count, so it is built before the state that describes
         // a running phase is torn down below.
         $message = $this->completionMessage($phase);
+        $checked = $this->checkedCount($phase);
 
         $this->phase = null;
         $this->detail = '';
 
-        $this->listener->onScanProgress($phase, $percent, $message);
+        $this->listener->onScanProgress($phase, $percent, $message, $checked);
         $this->logMemory($phase, 'end');
     }
 
@@ -3306,8 +3307,22 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             // gets.
             $this->plan->percentForUnits($this->phase, $this->done + $this->within, $this->total),
         );
-        $this->listener->onScanProgress($this->phase, $percent, $this->message($this->phase));
+        $this->listener->onScanProgress($this->phase, $percent, $this->message($this->phase), $this->checkedCount($this->phase));
         $this->beat();
+    }
+
+    /**
+     * The walk's count of the files it has checked, which the run's results bar shows as "2,550
+     * of 3,181 checked", so the walk's line leaves it out, or null for every other step, whose
+     * count stays in its line because it is one step's work and not the files the run checked.
+     */
+    private function checkedCount(ScanPhase $phase): ?ProgressCount
+    {
+        if ($phase !== ScanPhase::reconcile() || $this->total <= 0) {
+            return null;
+        }
+
+        return new ProgressCount('', min(max(0, $this->done), $this->total), $this->total, $phase->unit());
     }
 
     private function message(ScanPhase $phase): string
@@ -3318,7 +3333,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
     private function completionMessage(ScanPhase $phase): string
     {
         $body = $phase->label() . ' done';
-        if ($this->total > 0 && $phase->showsUnitCount()) {
+        if ($this->total > 0 && $phase->showsUnitCount() && $this->checkedCount($phase) === null) {
             $body .= ' (' . $this->count($this->total) . ' ' . $phase->unit() . ')';
         }
 
@@ -3352,6 +3367,10 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             return $walk;
         }
         $label = $phase->label();
+        if ($this->checkedCount($phase) !== null) {
+            // The results bar counts the walk's files, so the line says only what the walk does.
+            return $this->detail !== '' ? $label . ', ' . $this->detail : $label;
+        }
         if ($this->total > 0 && $phase->showsUnitCount()) {
             // The count reads as a position, "13,000 of 34,000", rather than as a total. One
             // phase is on screen here, so its label already names the unit when the unit is the

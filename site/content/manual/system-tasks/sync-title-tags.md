@@ -91,4 +91,4 @@ With no connection, each run ends with the line beside it.
 | Run | Closing line |
 |---|---|
 | *Preview Changes Only* | Title tag sync preview completed. |
-| The default | Completed: no connection syncs tags, because no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is turned on. |
+| The default | No connection syncs tags, because no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is turned on. |

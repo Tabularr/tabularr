@@ -27,6 +27,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -134,6 +135,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
         $this->removal->expects(self::never())->method('removePath');
 
         $result = $this->task()->execute($this->context(['purge_path' => '/media/old', 'then_remove' => 'path', 'remove_key' => 'movies']), $this->reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
     }
@@ -155,6 +157,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
         $this->removal->method('removePath')->willReturn(Result::invalidArgumentFailure('Path not found.'));
 
         $result = $this->task()->execute($this->context(['purge_path' => '/media/old', 'then_remove' => 'path', 'remove_key' => 'movies']), $this->reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('was purged, but the path itself could not be removed: Path not found.', $result->getMessage());
@@ -173,6 +176,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
         $this->purger->expects(self::never())->method('purgeByLibrary');
 
         $result = $this->task()->execute($this->context(['purge_library_id' => 7]), $this->reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isNoOp());
     }
@@ -221,6 +225,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
         $this->purger->expects(self::never())->method('purgeTitles');
 
         $result = $this->task()->execute($this->context(['purge_titles' => PurgeScannedDataSystemTask::PURGE_ALBUMS_WITHOUT_MEDIA, 'purge_title_ids' => '3']), $this->reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isFailure());
         self::assertSame(AlbumsWithoutMediaCleaner::CHANGED, $result->getMessage());
@@ -255,6 +260,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
     private function outcome(array $options): string
     {
         $result = $this->task()->execute($this->context($options), $this->reporter);
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);

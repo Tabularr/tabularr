@@ -137,7 +137,7 @@ final class TrashEmptySystemTask implements ExecutableTask
             $parts[] = sprintf('%s skipped, because the recorded path is outside every trash folder.', self::files($counts['outside'], 'was', 'were'));
         }
         if ($counts['failed'] > 0) {
-            $parts[] = 'The log says why some failed.';
+            $parts[] = 'The log says what went wrong.';
         }
 
         return implode(' ', $parts);

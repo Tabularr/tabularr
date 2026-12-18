@@ -462,10 +462,14 @@ All notable changes to this project are documented here. The format follows
   page a system task, such as Library Scan, Save Posters, or Get Recent Changes from Managers and
   Servers, now writes what it did under its results bar in the same words as a user task, as "1 of
   12 titles changed", "32 posters saved", or "No changes needed", and while it runs toward a number
-  it knows, as "3 of 12 checked". The line under the task's name keeps only what the results do not
-  say, such as which connection did not answer, and no longer starts with "Completed". Notifications
-  and the Events page still read the whole sentence. Runs that finished before this update show as
-  they did.
+  it knows, as "3 of 12 checked", a count that moves with the run on a page left open. A Library
+  Scan counts the files its walk has checked there while the walk runs, and counts new files apart
+  once it ends, so a first scan reads "3,181 files added"
+  and a scan that finds both reads "3 of 3,181 files added; 5 changed". The line under the task's
+  name keeps only what the results do not say, such as which connection did not answer, and no
+  longer starts with "Completed". Notifications and the Events page still read the whole sentence,
+  and a run that has nothing more to say names its task there, as "'Measure Folder Sizes' finished:
+  7 data folders measured.". Runs that finished before this update show as they did.
 
 - **Library — Tabularr asks Plex only about the Plex libraries it reads.** A scan and Get Recent
   Changes from Managers and Servers asked Plex what changed in every Plex library, also in the
@@ -802,6 +806,15 @@ All notable changes to this project are documented here. The format follows
   moved it. Such a row now says "Found by Library Scan" with View Log for that scan, and adds
   "Sonarr lists the title at this folder." when Sonarr, Radarr, or Lidarr lists the title there,
   naming that app. A folder Tabularr renamed or moved itself still says "By Tabularr".
+- **Tasks — Look for New Orders counts the shows a media server does not hold.** When the server held
+  none or only some of the series a run asked about, the run's line said once "Plex does not hold this
+  series." however many it missed. It now says how many, as "Plex does not hold 2 of the 3 shows.".
+
+- **Tasks — Read Detailed MediaInfo with nothing to read says so.** A run that found no file waiting
+  for its Detailed MediaInfo showed "Completed: no files were found in the selected location." on the
+  Tasks page, as if a chosen folder were empty. It now shows "No file waits for its Detailed
+  MediaInfo.".
+
 - **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** PHP 8.6.1 and FrankenPHP 1.14.2,
   both released on December 17, 2026, fix 15 vulnerabilities in PHP and 13 in FrankenPHP, and Go
   1.27.5, which builds them, fixes 2 in its web server. Two of PHP's reach Tabularr: a web server
@@ -854,16 +867,31 @@ All notable changes to this project are documented here. The format follows
   Container off refreshes an MKV's statistics tags with mkvpropedit, which keeps the name of the
   program that wrote the file, so an MKV that FFmpeg, HandBrake, Tdarr, or Unmanic wrote was still
   taken as one that kept another file's tags, and its audio counted as video: a 5.57 Mbps stream
-  with a TrueHD track read 9.44 Mbps and was left off the list. Tabularr now reads with ffprobe which
-  program wrote the tags, when it reads a file's MediaInfo, and trusts the tags mkvpropedit or the
-  file's own program wrote. A file already in a library gets the same read in the background after
-  the update, a few files at a time and never while a library scan runs.
+  with a TrueHD track read 9.44 Mbps and was not listed by Find Low Bitrate for Resolution.
+  Tabularr now reads with ffprobe which program wrote the tags when it reads a file's MediaInfo,
+  and trusts the tags that mkvpropedit or the file's own program wrote. A file already in a library
+  gets the same read in the background after the update, never while a library scan runs.
+- **Tasks — Rebuild Track Size Metadata refreshes an MKV whose statistics tags another program
+  wrote.** An MKV that FFmpeg, HandBrake, Tdarr, or Unmanic made from another MKV keeps that file's
+  statistics tags, and the task left such a file alone whenever the copied track sizes happened to
+  add up to the file's size. The task now takes every MKV whose tags another program wrote as one
+  with wrong track sizes, so Find Low Bitrate for Resolution and the Bitrate column read its own
+  bitrate afterwards.
 - **UI — A season's or title's row in the task monitor keeps its library and its season whole.** A
   long series name was cut at the end of the row, so two seasons of one series in two libraries
   both read "… in Anime Shows Dual:…". The row now shortens the series name and always shows the
   library and the season, with the whole name in its tooltip as before. A task that finds mixed
   seasons, such as Find Mixed Release Groups, also dropped the library from those two rows, so they
   read alike, and now names it.
+- **UI — A season's or title's row in the task monitor shows its shortened series name right
+  before the library and the season.** A row too narrow for its name left a gap after the
+  ellipsis, as "Learned t… : Season 01", and now reads "Learned t…: Season 01".
+- **Library — A scan of new MKV files reads which program wrote their statistics tags as many
+  files at once as it reads MediaInfo.** On a computer with two cores, a scan of 400 new MKV files
+  that other programs wrote took 17 seconds while it read them one after another, against 7 seconds
+  without the read, and now takes 13. A file that ffprobe could not
+  read at that moment, such as one on a share that dropped out, is read again later rather than
+  taken as one whose tags name no program.
 - **Tasks — A task leaves an original alone while another task's new file made from it waits in
   Staged Files.** A second task could change the original, which left the waiting file with nothing
   to replace, and a rerun of the first task from Choose New Tracks or another adjustment then put a

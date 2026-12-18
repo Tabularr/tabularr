@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Progress\ProgressCount;
 use App\Library\Contracts\ScanProgressListener;
 use App\Library\ValueObjects\ScanPhase;
 use Override;
@@ -19,16 +20,16 @@ use PHPUnit\Framework\Assert;
  */
 final class RecordingScanProgressListener implements ScanProgressListener
 {
-    /** @var list<array{0: ScanPhase, 1: int, 2: string}> */
+    /** @var list<array{0: ScanPhase, 1: int, 2: string, 3: ?ProgressCount}> */
     public array $events = [];
 
     #[Override]
-    public function onScanProgress(ScanPhase $phase, int $percent, string $message): void
+    public function onScanProgress(ScanPhase $phase, int $percent, string $message, ?ProgressCount $checked = null): void
     {
-        $this->events[] = [$phase, $percent, $message];
+        $this->events[] = [$phase, $percent, $message, $checked];
     }
 
-    /** @return array{0: ScanPhase, 1: int, 2: string} */
+    /** @return array{0: ScanPhase, 1: int, 2: string, 3: ?ProgressCount} */
     public function last(): array
     {
         $last = $this->events[count($this->events) - 1] ?? null;
@@ -43,6 +44,12 @@ final class RecordingScanProgressListener implements ScanProgressListener
         return $this->last()[2];
     }
 
+    /** The count of the last report that the run's results bar shows, or null for a report without one. */
+    public function lastCount(): ?ProgressCount
+    {
+        return $this->last()[3];
+    }
+
     /**
      * The phases that were reported, in first-seen order and without repeats. That is the
      * sequence a scan executed, for comparison against its
@@ -53,7 +60,7 @@ final class RecordingScanProgressListener implements ScanProgressListener
     public function distinctPhasesInOrder(): array
     {
         $phases = [];
-        foreach ($this->events as [$phase, , ]) {
+        foreach ($this->events as [$phase]) {
             if (!in_array($phase, $phases, true)) {
                 $phases[] = $phase;
             }
