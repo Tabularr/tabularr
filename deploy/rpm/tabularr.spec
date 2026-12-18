@@ -120,6 +120,9 @@ Requires(postun): systemd
 Recommends:     mediainfo
 Recommends:     mkvtoolnix
 Recommends:     inotify-tools
+# bzip2 unpacks the speech language model, which Settings, Media Tools installs as a .tar.bz2
+# that the system's tar hands to it. A minimal cloud image may not have it.
+Recommends:     bzip2
 
 # The desktop window's engine, the counterpart of the .deb's libwebkit2gtk-4.1-0. It is weak
 # so a headless server leaves it out, and tabularr-ui then opens a browser. It is named by

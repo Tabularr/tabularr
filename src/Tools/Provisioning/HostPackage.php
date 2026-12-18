@@ -10,7 +10,8 @@ namespace App\Tools\Provisioning;
  *
  * {@see ToolPackage} is the vocabulary of the managed Windows downloads, and its case values
  * are directory names under the data root. This enum adds inotify-tools, which only a Linux
- * package manager provides, and fswatch, the macOS watcher Homebrew provides. The case value is the package name on Debian, Ubuntu, Fedora and
+ * package manager provides, bzip2, which unpacks the speech language model on Linux, and fswatch,
+ * the macOS watcher Homebrew provides. The case value is the package name on Debian, Ubuntu, Fedora and
  * EL9 alike, and `nameOn()` is the name a given host installs, which `HostPackageTest` pins.
  */
 enum HostPackage: string
@@ -19,6 +20,7 @@ enum HostPackage: string
     case MediaInfo    = 'mediainfo';
     case MkvToolNix   = 'mkvtoolnix';
     case InotifyTools = 'inotify-tools';
+    case Bzip2        = 'bzip2';
     case Fswatch      = 'fswatch';
 
     /** The package name this distribution's package manager installs. */
@@ -39,6 +41,7 @@ enum HostPackage: string
             self::MediaInfo    => 'mediainfo',
             self::MkvToolNix   => 'mkvmerge',
             self::InotifyTools => 'inotifywait',
+            self::Bzip2        => 'bzip2',
             self::Fswatch      => 'fswatch',
         };
     }
