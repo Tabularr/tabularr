@@ -22149,7 +22149,7 @@
                     "key": "clean_subtitle_text",
                     "label": "Clean Extracted Subtitles",
                     "type": "checkbox",
-                    "description": "Extracted text subtitles are cleaned before placement. Image subtitles are unchanged.",
+                    "description": "Extracted SRT and ASS subtitles are cleaned before placement. WebVTT and image subtitles are placed as extracted.",
                     "default": false,
                     "heading": "Cleaning"
                 },
