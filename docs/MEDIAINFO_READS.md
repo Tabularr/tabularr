@@ -246,7 +246,8 @@ alive only now and then. When it did, they held 302 MB.
 reads: a file's length, frame count, and overall bitrate counted from the start of its clock, each
 video and audio track's start and length taken from its source (`LateClockLength`), each video track's
 bitrate figure and where it comes from (`VideoBitrate`), each track's language as a two-letter code,
-and whether an audio track carries ReplayGain. Every read goes through `derive()`, and a row keeps
+whether an audio track carries ReplayGain, and an Opus track's bitrate mode, which its encoder options
+give, because MediaInfo gives Opus none. Every read goes through `derive()`, and a row keeps
 MediaInfo's own value of each field a rule changed in its `given_json`, so the next version of the
 rules works from what MediaInfo gave and never from what an earlier rule made of it. The general row
 stamps the version in `derivation_version`. A track count MediaInfo leaves out is 0 as the read takes
@@ -254,13 +255,19 @@ it and is no rule of the derivation, because a change of what a count of none me
 rules that ask for it, which a schema step rewrites. The music tags are not in the derivation yet.
 
 A fix of a rule is a new `VERSION` with the columns it changes under its number in `CHANGED`, and no
-schema step. Until the files of an older stamp are worked out again:
+schema step. A version may also move a value a stored row keeps elsewhere into its own column, which
+reads no file either: version 2 moves the common video and audio fields that a read before schema step
+192 kept in `misc_json` into the columns that step gave them (`MediaInfoDerivation::PROMOTED`). Until the files of an older stamp are worked out again:
 
 - `MediaInfoRepository::findRecordByMediaFileId()` works a file out again in memory, so a task
   judges it by the values it will hold, and a task's SQL prefilter keeps such a file under a condition
   on a value it waits for.
 - `MediaInfoDerivationDuty`, a duty of the background runner, works the files out the newest first,
-  500 to a transaction, and checks in the transaction that the file was not read again meanwhile. It
+  500 to a transaction, and checks in the transaction that the file was not read again meanwhile and
+  that no other write changed its values, which a statistics writer stored by a task or a read in the
+  same second as the duty's own leaves the time of the last write unchanged for, so it compares the
+  hash of the values too, and a writer read stored over values the duty changed meanwhile is left to
+  `StatisticsWriterBackfillDuty` the same way. It
   waits while a library scan runs or waits, as `StatisticsWriterBackfillDuty` does, and it writes no
   MediaInfo History snapshot, because nothing was read again. Over the 134,040 files of a large
   library every file took about 40 s, and the longest transaction held the database 322 ms, with a

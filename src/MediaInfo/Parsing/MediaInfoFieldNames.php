@@ -130,8 +130,8 @@ final class MediaInfoFieldNames
     ];
 
     /**
-     * `BitRate_Mode` fills `bit_rate_mode`, which an Opus track's encoder options can
-     * override, since MediaInfo reports no mode for Opus.
+     * `BitRate_Mode` fills `bit_rate_mode`, which {@see \App\MediaInfo\MediaInfoDerivation}
+     * takes from an Opus track's encoder options, since MediaInfo reports no mode for Opus.
      *
      * @var array<string, string>
      */
