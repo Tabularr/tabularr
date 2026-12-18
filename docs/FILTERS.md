@@ -164,7 +164,7 @@ would otherwise lead, and its order jumps across the links: on a large library a
 took four times as long that way. The items come in order because SQLite builds the set in the
 order the keys arrive and appends cheaply only while each is above the last, and every later file
 of an old episode has an item ID above the episodes after it, so links read in the order of their
-episodes made each Folder view page 25% slower on a library of 699,287 files. The statement reads
+episodes made each Folder view page 25% slower on a large library. The statement reads
 the files in its own order and looks each up in the set, so a page stops at its last row rather
 than sorting every match.
 

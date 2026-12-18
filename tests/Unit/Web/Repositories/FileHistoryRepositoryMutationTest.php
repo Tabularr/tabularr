@@ -28,7 +28,7 @@ final class FileHistoryRepositoryMutationTest extends TestCase
             'CREATE TABLE media_titles (id INTEGER PRIMARY KEY, kind TEXT)',
             'CREATE TABLE media_volumes (id INTEGER PRIMARY KEY, number INTEGER)',
             'CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER)',
-            'CREATE TABLE media_entry_item_history (media_entry_id INTEGER, media_item_id INTEGER, position INTEGER)',
+            'CREATE TABLE media_entry_item_spans (media_entry_id INTEGER, media_item_id INTEGER, position INTEGER)',
             'CREATE TABLE media_entry_items (media_item_id INTEGER, media_entry_id INTEGER, position INTEGER)',
             'CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT, filename TEXT, file_extension TEXT, file_size INTEGER, file_mtime INTEGER, created_at TEXT, deleted_at TEXT, deleted_reason TEXT, edge_hash BLOB)',
             'CREATE TABLE media_file_trash_entries (media_file_id INTEGER, trashed_path TEXT, deleted_at TEXT)',

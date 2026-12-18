@@ -22,7 +22,7 @@ use App\Core\Utils\RowCast;
  * the same path, and a successor written in the same second as the old version was closed with a
  * reason that names a successor. A successor of the same size and edge hash on another item of
  * the same title, which is a file a scan found renamed to another episode, continues the line
- * there too, and the episodes the earlier item named are kept in `media_entry_item_history` with
+ * there too, and the episodes the earlier item named are kept in `media_entry_item_spans` with
  * the time the file was on them. A row whose successor cannot be told for certain ends its line,
  * and its successor starts one, so no row moves on a guess.
  *

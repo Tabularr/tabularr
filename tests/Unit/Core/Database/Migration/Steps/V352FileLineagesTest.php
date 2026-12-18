@@ -19,11 +19,11 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * Mirrors: src/Core/Database/Migration/Steps/V352FileLineages.php
  *
- * 758-ONE-IDENTITY-LANDINGS-1-AND-2, landing 1: the step splits every item that held two physical
- * files into one item per file, the line of the newest live video keeping the item's ID, keeps a side
- * file on its own video's line, continues the line of a file a scan found renamed to another episode
- * with the episodes it was on in the link history, puts each check on every line whose video had its
- * bytes, and changes nothing on a second run.
+ * The step splits every item that held two physical files into one item per file, the line of the
+ * newest live video keeping the item's ID, keeps a side file on its own video's line, continues the
+ * line of a file a scan found renamed to another episode with the episodes it was on in the link
+ * history, puts each check on every line whose video had its bytes, and changes nothing on a second
+ * run.
  */
 final class V352FileLineagesTest extends TestCase
 {
@@ -277,7 +277,7 @@ final class V352FileLineagesTest extends TestCase
     /** @return list<list<int|string>> */
     private function history(): array
     {
-        return $this->rows('SELECT media_entry_id, media_item_id, position, started_at, ended_at FROM media_entry_item_history ORDER BY id');
+        return $this->rows('SELECT media_entry_id, media_item_id, position, started_at, ended_at FROM media_entry_item_spans ORDER BY id');
     }
 
     /** @return list<list<int|string>> */

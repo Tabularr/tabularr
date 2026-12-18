@@ -2108,7 +2108,7 @@ SQL);
      * @var list<string>
      */
     public const array MEDIA_ENTRY_ITEM_HISTORY_DDL = [
-        'CREATE TABLE IF NOT EXISTS media_entry_item_history (
+        'CREATE TABLE IF NOT EXISTS media_entry_item_spans (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             media_entry_id INTEGER NOT NULL,
             media_item_id INTEGER NOT NULL,
@@ -2118,8 +2118,8 @@ SQL);
             FOREIGN KEY (media_entry_id) REFERENCES media_entries(id) ON DELETE CASCADE,
             FOREIGN KEY (media_item_id) REFERENCES media_items(id) ON DELETE CASCADE
         )',
-        'CREATE INDEX IF NOT EXISTS idx_media_entry_item_history_entry ON media_entry_item_history(media_entry_id)',
-        'CREATE INDEX IF NOT EXISTS idx_media_entry_item_history_item ON media_entry_item_history(media_item_id)',
+        'CREATE INDEX IF NOT EXISTS idx_media_entry_item_spans_entry ON media_entry_item_spans(media_entry_id)',
+        'CREATE INDEX IF NOT EXISTS idx_media_entry_item_spans_item ON media_entry_item_spans(media_item_id)',
     ];
 
     /** The unique index that lets a returning film extra find its item by its key. */

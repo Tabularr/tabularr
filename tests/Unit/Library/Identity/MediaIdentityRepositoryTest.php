@@ -323,7 +323,7 @@ final class MediaIdentityRepositoryTest extends TestCase
         // Episode 3 was second and is first now, so the history keeps where it was, and a relink to
         // the same order keeps nothing more.
         self::assertTrue($repo->replaceItemEntryLinks($itemId, $titleId, [$three, $four], '2026-12-19 10:00:00')->isSuccess());
-        $result = $this->createDatabaseConnection()->query("SELECT media_entry_id, position, ended_at FROM media_entry_item_history WHERE media_item_id = {$itemId} ORDER BY position");
+        $result = $this->createDatabaseConnection()->query("SELECT media_entry_id, position, ended_at FROM media_entry_item_spans WHERE media_item_id = {$itemId} ORDER BY position");
         self::assertNotFalse($result);
         self::assertSame(['media_entry_id' => $two, 'position' => 1, 'ended_at' => '2026-12-18 10:00:00'], $result->fetchArray(SQLITE3_ASSOC));
         self::assertSame(['media_entry_id' => $three, 'position' => 2, 'ended_at' => '2026-12-18 10:00:00'], $result->fetchArray(SQLITE3_ASSOC));

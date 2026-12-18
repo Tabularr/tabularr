@@ -109,7 +109,7 @@ final class ChildScopedPredicate
      * where `$keyOrder` names one, because SQLite builds the set in the order the keys arrive and
      * appends to it cheaply only while each key is above the last: links read in the order of their
      * episodes, where every later file of an old episode has a higher item ID, made nearly every
-     * insert a search, 111 against 80 ms on a library of 699,287 files.
+     * insert a search, which made the set take 40% longer on a large library.
      */
     public function inSetFragment(bool $outside = false, bool $mostRows = false): SqlFragment
     {

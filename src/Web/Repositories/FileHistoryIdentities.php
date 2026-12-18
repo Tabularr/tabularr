@@ -142,7 +142,7 @@ final class FileHistoryIdentities
             'SELECT l.media_entry_id, l.held_before, v.number AS volume, e.number, t.kind AS title_kind
                FROM (SELECT media_entry_id, 0 AS held_before, media_item_id, position FROM media_entry_items WHERE media_item_id IN (' . $items->sql . ')
                      UNION ALL
-                     SELECT media_entry_id, 1 AS held_before, media_item_id, position FROM media_entry_item_history WHERE media_item_id IN (' . $items->sql . ')) l
+                     SELECT media_entry_id, 1 AS held_before, media_item_id, position FROM media_entry_item_spans WHERE media_item_id IN (' . $items->sql . ')) l
                JOIN media_entries e ON e.id = l.media_entry_id
                JOIN media_volumes v ON v.id = e.media_volume_id
                JOIN media_titles t ON t.id = e.media_title_id
@@ -198,7 +198,7 @@ final class FileHistoryIdentities
                 'SELECT l.media_entry_id AS entry_id, f.id
                    FROM (SELECT media_entry_id, media_item_id FROM media_entry_items WHERE media_entry_id IN (' . $entries->sql . ')
                          UNION
-                         SELECT media_entry_id, media_item_id FROM media_entry_item_history WHERE media_entry_id IN (' . $entries->sql . ')) l
+                         SELECT media_entry_id, media_item_id FROM media_entry_item_spans WHERE media_entry_id IN (' . $entries->sql . ')) l
                    JOIN media_files f ON f.media_item_id = l.media_item_id
                   ORDER BY f.id DESC',
                 $entries->bindings,

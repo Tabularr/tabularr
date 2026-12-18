@@ -819,8 +819,8 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     /**
      * The schema step that gives each copy a line of versions of its own changes nothing the
      * Episode Matching card reads: each episode keeps its file, its length, its copies with their
-     * doubts, and the episodes it shares a file with. The shapes are those of the 161 series the step
-     * split on a library of 699,287 files: a copy Sonarr lists, one it lists neither of, one named for
+     * doubts, and the episodes it shares a file with. The shapes are those of the series the step
+     * split on a large library: a copy Sonarr lists, one it lists neither of, one named for
      * another episode, one of another container, a copy of a file of two episodes, and the second
      * part of an episode beside a copy of the first.
      */

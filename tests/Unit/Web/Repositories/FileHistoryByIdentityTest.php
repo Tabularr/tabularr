@@ -22,10 +22,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * Mirrors: src/Web/Repositories/FileHistoryIdentities.php
  *
- * 758-ONE-IDENTITY-LANDINGS-1-AND-2, landing 1: the History of a file lists the file's own line of
- * versions, then the other files of each episode, film, or extra it holds now or held before. Each
- * test is a case of the table "Where it breaks the rule, measured" in the private
- * plans/ONE_IDENTITY_PER_EPISODE.md that History by identity changes, and each failed on develop.
+ * The History of a file lists the file's own line of versions, then the other files of each
+ * episode, film, or extra it holds now or held before, as MEDIA_IDENTITY.md "History by identity"
+ * says. Each test is a case History by identity changes, and each failed before it did.
  */
 final class FileHistoryByIdentityTest extends TestCase
 {
@@ -155,7 +154,7 @@ final class FileHistoryByIdentityTest extends TestCase
         $this->item(11, 1, 'entry', [6]);
         $this->file(100, 10, '/tv/Show/Show - S01E07.mkv');
         $this->file(101, 11, '/tv/Show/Show - S01E06.mkv');
-        $this->exec("INSERT INTO media_entry_item_history (media_entry_id, media_item_id, position, started_at, ended_at) VALUES (6, 10, 1, '" . self::THEN . "', '" . self::LATER . "')");
+        $this->exec("INSERT INTO media_entry_item_spans (media_entry_id, media_item_id, position, started_at, ended_at) VALUES (6, 10, 1, '" . self::THEN . "', '" . self::LATER . "')");
 
         self::assertSame(['own' => [100], 'entry:6' => [101]], $this->lines(100));
         self::assertSame([['entry:6', 'episode', 1, 6, true]], $this->identities(100));

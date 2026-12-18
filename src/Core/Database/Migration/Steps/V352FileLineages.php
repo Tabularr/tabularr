@@ -19,7 +19,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 
 /**
- * v351 to v352: `media_entry_item_history` keeps the episodes and tracks a file's line of versions
+ * v351 to v352: `media_entry_item_spans` keeps the episodes and tracks a file's line of versions
  * held before, and every item that held two physical files is split into one item per file, so the
  * History of a file lists its own versions and then the other files of each of its episodes, as
  * docs/MEDIA_IDENTITY.md "History by identity" says.

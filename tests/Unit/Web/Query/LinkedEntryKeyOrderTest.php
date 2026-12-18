@@ -14,8 +14,8 @@ use Tests\Support\LibraryMutationDatabaseTest;
  * each file's item up in the set it builds. SQLite builds that set in the order the links arrive,
  * and appends to it cheaply only while each item ID is above the last. Every file of an old episode
  * that arrives later has a higher item ID than the episodes after it, so links read in the order of
- * their episodes made nearly every insert a search: on a library of 699,287 files the set took 111
- * ms where links read in the order of their items take 80, for each folder of a Folder view page.
+ * their episodes made nearly every insert a search: on a large library the set took 40% longer than
+ * with links read in the order of their items, for each folder of a Folder view page.
  */
 final class LinkedEntryKeyOrderTest extends LibraryMutationDatabaseTest
 {

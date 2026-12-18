@@ -327,7 +327,7 @@ every line whose video had the bytes it was made on, and where that line holds t
 already, made by Tabularr, it takes the kind of a person's check, because only the kind says a
 person made it. A new subtitle follows its file.
 
-`media_entry_item_history` keeps the episodes and tracks a line held before, at the positions it
+`media_entry_item_spans` keeps the episodes and tracks a line held before, at the positions it
 held them, with when it held them, so the History of a file renamed to another episode still lists
 the other files of the episode it left. `replaceItemEntryLinks()` writes a row for each link it
 drops or puts at another position. The step writes one for each link a file left when a scan found

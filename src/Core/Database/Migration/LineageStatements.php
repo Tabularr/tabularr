@@ -74,11 +74,11 @@ final class LineageStatements
     public function keepLinksInHistory(int $fromItemId, int $toItemId, string $started, string $ended): Result
     {
         return $this->run(new SqlFragment(
-            'INSERT INTO media_entry_item_history (media_entry_id, media_item_id, position, started_at, ended_at)
+            'INSERT INTO media_entry_item_spans (media_entry_id, media_item_id, position, started_at, ended_at)
              SELECT l.media_entry_id, :to, l.position, :started, :ended FROM media_entry_items l
               WHERE l.media_item_id = :from
                 AND NOT EXISTS (SELECT 1 FROM media_entry_items n WHERE n.media_item_id = :to AND n.media_entry_id = l.media_entry_id AND n.position = l.position)
-                AND NOT EXISTS (SELECT 1 FROM media_entry_item_history h WHERE h.media_item_id = :to AND h.media_entry_id = l.media_entry_id
+                AND NOT EXISTS (SELECT 1 FROM media_entry_item_spans h WHERE h.media_item_id = :to AND h.media_entry_id = l.media_entry_id
                                    AND h.started_at = :started AND h.ended_at = :ended)',
             [':from' => [$fromItemId, SQLITE3_INTEGER], ':to' => [$toItemId, SQLITE3_INTEGER],
                 ':started' => [$started, SQLITE3_TEXT], ':ended' => [$ended, SQLITE3_TEXT]],
