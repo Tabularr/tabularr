@@ -77,6 +77,9 @@ class GroupCompletionTracker
     /** @var array<int, array<string, true>> title groupId => the title folders its moved files are in now */
     private array $movedTo = [];
 
+    /** Whether a run that hands its files a page at a time has handed the first, which counts the run's group. */
+    private bool $pagesStarted = false;
+
     /** @var (\Closure(string): ?string)|null Where a folder the run moved is now, or null when the run moves no folder. */
     private ?\Closure $movedFolder = null;
 
@@ -158,6 +161,69 @@ class GroupCompletionTracker
             $this->groupTotal['season'][$this->seasonKeyToGroupId[$seasonKey]]++;
 
             // --- DIRECTORY ---
+            $dir = dirname($file);
+            if (!isset($this->directoryPathToGroupId[$dir])) {
+                $id = $this->nextDirectoryGroupId++;
+                $this->directoryPathToGroupId[$dir] = $id;
+                $this->groupTotal['directory'][$id] = 0;
+                $this->groupDone['directory'][$id] = 0;
+            }
+            $this->groupTotal['directory'][$this->directoryPathToGroupId[$dir]]++;
+        }
+    }
+
+    /**
+     * Adds the files of the next page of a run that works a page of titles at a time, in place
+     * of {@see buildGroupIndex()} over the whole run. A title takes its count from `$titleTotals`,
+     * the files the run listed in it wherever they are in its order, so a title whose files come
+     * apart in the run's order still completes once, after its last file. The season and folder
+     * groups count the page's files, which nothing reads at their completion, and the run's group
+     * counts `$runTotal`. The groups that ended are forgotten, so the index holds the titles in
+     * work.
+     *
+     * @param list<string> $files
+     * @param array<string, int> $titleTotals Each title folder's count of files in the run.
+     */
+    public function addPage(array $files, array $titleTotals, int $runTotal): void
+    {
+        if (!$this->pagesStarted) {
+            $this->pagesStarted = true;
+            $this->groupTotal['all'][self::ALL_GROUP_ID] = $runTotal;
+            $this->groupDone['all'][self::ALL_GROUP_ID] = 0;
+        }
+        foreach ($this->titlePathToGroupId as $titlePath => $id) {
+            if (!isset($this->groupTotal['title'][$id])) {
+                unset($this->titlePathToGroupId[$titlePath]);
+            }
+        }
+        foreach ($this->seasonKeyToGroupId as $seasonKey => $id) {
+            if (!isset($this->groupTotal['season'][$id])) {
+                unset($this->seasonKeyToGroupId[$seasonKey]);
+            }
+        }
+        foreach ($this->directoryPathToGroupId as $directory => $id) {
+            if (!isset($this->groupTotal['directory'][$id])) {
+                unset($this->directoryPathToGroupId[$directory]);
+            }
+        }
+        foreach ($files as $file) {
+            $titlePath = $this->titlePathResolver->getTitlePath($file);
+            if (!isset($this->titlePathToGroupId[$titlePath])) {
+                $id = $this->nextTitleGroupId++;
+                $this->titlePathToGroupId[$titlePath] = $id;
+                $this->groupTotal['title'][$id] = $titleTotals[$titlePath] ?? 0;
+                $this->groupDone['title'][$id] = 0;
+                $this->titlePathOf[$id] = $titlePath;
+            }
+            $season = $this->titlePathResolver->extractSeasonFolder($file);
+            $seasonKey = $titlePath . '//' . ($season ?? '__noseason__');
+            if (!isset($this->seasonKeyToGroupId[$seasonKey])) {
+                $id = $this->nextSeasonGroupId++;
+                $this->seasonKeyToGroupId[$seasonKey] = $id;
+                $this->groupTotal['season'][$id] = 0;
+                $this->groupDone['season'][$id] = 0;
+            }
+            $this->groupTotal['season'][$this->seasonKeyToGroupId[$seasonKey]]++;
             $dir = dirname($file);
             if (!isset($this->directoryPathToGroupId[$dir])) {
                 $id = $this->nextDirectoryGroupId++;

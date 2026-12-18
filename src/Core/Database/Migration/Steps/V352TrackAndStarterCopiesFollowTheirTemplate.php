@@ -18,7 +18,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
- * v350 to v351: every saved copy of a track template, an Edit Tracks preset, and of a starter Auto Tagging
+ * v351 to v352: every saved copy of a track template, an Edit Tracks preset, and of a starter Auto Tagging
  * rule that nobody changed keeps the template's ID and the fingerprint of what it holds, so it follows its
  * template from now on, as copies of column, filter, and style templates do since step 349.
  *
@@ -40,7 +40,7 @@ use App\Core\Utils\RowCast;
  * template as this version ships it, so the next start leaves it, and a copy at an earlier form records
  * its own, so the next start gives it the present form. The two settings go, because nothing reads them.
  */
-final class V351TrackAndStarterCopiesFollowTheirTemplate implements MigrationStep
+final class V352TrackAndStarterCopiesFollowTheirTemplate implements MigrationStep
 {
     /** The task key of Edit Tracks, whose presets copy track templates. */
     private const string EDIT_TRACKS = 'c89a360c';
@@ -104,7 +104,7 @@ JSON;
 
     public function targetVersion(): int
     {
-        return 351;
+        return 352;
     }
 
     public function describe(): string

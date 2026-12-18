@@ -7,7 +7,7 @@ namespace Tests\Unit\Web\Services\TrackEditor;
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\SchemaMigrator;
-use App\Core\Database\Migration\Steps\V351TrackAndStarterCopiesFollowTheirTemplate;
+use App\Core\Database\Migration\Steps\V352TrackAndStarterCopiesFollowTheirTemplate;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -215,7 +215,7 @@ final class TrackTemplateCopyFollowTest extends TestCase
         }
         self::assertTrue($this->db->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('track_presets.template_copies_version', '1')"));
         $logger = self::createStub(LoggerInterface::class);
-        $noted = (new V351TrackAndStarterCopiesFollowTheirTemplate())->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger);
+        $noted = (new V352TrackAndStarterCopiesFollowTheirTemplate())->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger);
         self::assertTrue($noted->isSuccess(), $noted->getMessage());
 
         $followed = $this->assertSucceeded($this->follow(self::APP_DIR)->follow());
@@ -275,7 +275,7 @@ final class TrackTemplateCopyFollowTest extends TestCase
     private static function tracks(): array
     {
         /** @var array<string, array{name: string, present: string, forms: list<array{retired_in: int, description: string, recipe: array<string, mixed>}>}> */
-        return json_decode(Cast::toString((new \ReflectionClassConstant(V351TrackAndStarterCopiesFollowTheirTemplate::class, 'TRACKS'))->getValue()), true, flags: JSON_THROW_ON_ERROR);
+        return json_decode(Cast::toString((new \ReflectionClassConstant(V352TrackAndStarterCopiesFollowTheirTemplate::class, 'TRACKS'))->getValue()), true, flags: JSON_THROW_ON_ERROR);
     }
 
     /**

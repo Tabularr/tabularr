@@ -11,6 +11,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
+use App\MediaInfo\MediaInfoDerivation;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\MediaTableQueryBuilder;
 use PHPUnit\Framework\TestCase;
@@ -57,7 +58,7 @@ final class TrackSameFilterExecutionTest extends TestCase
              VALUES ' . implode(', ', $files),
         );
         // MediaInfo has read every file, so a file without a track of a kind has none.
-        $this->exec('INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size) SELECT id, 1, 1 FROM media_files');
+        $this->exec('INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, derivation_version) SELECT id, 1, 1, ' . MediaInfoDerivation::VERSION . ' FROM media_files');
         $this->exec(
             "INSERT INTO mediainfo_audio_tracks (media_file_id, stream_order, stream_kind_order, language_normalized, format) VALUES
                 (1, 1, 0, 'en', 'AAC'), (1, 2, 1, 'ja', 'FLAC'),

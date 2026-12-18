@@ -42,6 +42,23 @@ final class BatchRunStages
         $this->stages->activate(self::FIND);
     }
 
+    /**
+     * Whether a stored stage list is a batch run's that had not finished finding its files: its
+     * Find Files stage did not end. The run writes its list of files while that stage is still on,
+     * so the Task Monitor shows none of the list then, and a run that ended there keeps none of it.
+     * A stage list of another kind of run, or none, answers false.
+     */
+    public static function stillFindingFiles(StageSnapshot $snapshot): bool
+    {
+        foreach ($snapshot->stages as $stage) {
+            if ($stage->key === self::FIND) {
+                return $stage->state !== StageState::Done && $stage->state !== StageState::Skipped;
+            }
+        }
+
+        return false;
+    }
+
     /** Discovery has found the files and applied the input rules. */
     public function discovered(): void
     {

@@ -32,6 +32,12 @@
     vertical-align: baseline;
 }
 
+/* A value Tabularr is working out again reads faded whatever text color a style gives its number,
+   so the fade of table.css's media-row-waiting holds, while the shape keeps its own color. */
+.media-row-waiting .style-shape {
+    color: var(--text-muted);
+}
+
 .style-shape::before {
     flex: 0 0 auto;
     box-sizing: border-box;

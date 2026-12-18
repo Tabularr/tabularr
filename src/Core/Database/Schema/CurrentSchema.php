@@ -1571,7 +1571,7 @@ final class CurrentSchema
         // Which VobSub files New Subtitles still reads the languages of. See V339VobSubLanguagesOwed.
         $this->ddl->addColumnIfMissing('media_new_subtitles', 'owes_languages', self::NEW_SUBTITLE_OWES_LANGUAGES);
         $this->db->exec(self::NEW_SUBTITLE_OWES_LANGUAGES_INDEX);
-        // The bitrate Tabularr reads for each video track and where it comes from. See V346VideoBitrateFigures.
+        // The bitrate Tabularr reads for each video track and where it comes from. See V351MediaInfoDerivationVersions.
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure', 'INTEGER');
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure_source', 'TEXT');
         // The program that wrote the statistics tags of each video's file. See V347StatisticsWriters.
@@ -1592,8 +1592,18 @@ final class CurrentSchema
             /* sql-identifier: owedWorkStatements() returns only literal DDL */
             $this->db->exec($sql);
         }
+        // The version of the rules that worked out each file's MediaInfo values, whether one of them
+        // waits for a read MediaInfo does not make, and MediaInfo's own value of each field a rule
+        // changed. See V351MediaInfoDerivationVersions.
+        $this->ddl->addColumnIfMissing('mediainfo_general_tracks', 'derivation_version', 'INTEGER NOT NULL DEFAULT 0');
+        $this->ddl->addColumnIfMissing('mediainfo_general_tracks', 'waits_for_read', 'INTEGER NOT NULL DEFAULT 0');
+        foreach (['mediainfo_general_tracks', 'mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'given_json', 'TEXT');
+        }
+        $this->db->exec(self::DERIVATION_INDEX);
+        $this->db->exec(self::WAITS_FOR_READ_INDEX);
         // The record of the track template or the starter rule a saved copy follows. See
-        // V351TrackAndStarterCopiesFollowTheirTemplate.
+        // V352TrackAndStarterCopiesFollowTheirTemplate.
         foreach (['task_presets', 'tag_definitions'] as $table) {
             $this->ddl->addColumnIfMissing($table, 'template_json', "TEXT NOT NULL DEFAULT ''");
         }
@@ -3334,6 +3344,12 @@ SQL;
      * The index of the rows a fast MediaInfo read wrote, which hold `parse_speed` `0`, the value
      * of `MediaInfoParseSpeed::Fast`. Read Detailed MediaInfo finds its files through it.
      */
+    /** The index MediaInfoDerivationDuty and the waiting counts read the files whose stamp is older from. */
+    public const string DERIVATION_INDEX = 'CREATE INDEX IF NOT EXISTS idx_mediainfo_general_tracks_derivation ON mediainfo_general_tracks(derivation_version, media_file_id)';
+
+    /** The index StatisticsWriterBackfillDuty and the waiting counts read the files that wait for a read from. */
+    public const string WAITS_FOR_READ_INDEX = 'CREATE INDEX IF NOT EXISTS idx_mediainfo_general_tracks_waits_for_read ON mediainfo_general_tracks(media_file_id) WHERE waits_for_read = 1';
+
     public const string FAST_READ_INDEX = "CREATE INDEX IF NOT EXISTS idx_mediainfo_general_tracks_fast_read ON mediainfo_general_tracks(media_file_id) WHERE parse_speed = '0'";
 
     /** The type of `mediainfo_general_tracks.parse_speed`, a `MediaInfoParseSpeed` value or null for an ffprobe row. */

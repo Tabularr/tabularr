@@ -113,6 +113,21 @@ final class VideoBitrate
     }
 
     /**
+     * Whether a video track of a Matroska file another program than mkvmerge wrote has a bitrate from
+     * its statistics tags that lies far from the file's, the figure's source
+     * {@see VideoBitrateSource::FileFarFromTrack}. FFmpeg keeps the tags mkvpropedit wrote into a
+     * file it encodes, the writer included, so the stored writer cannot tell them out, and their
+     * sizes can add up to the file with MediaInfo's general remainder. Rebuild Track Size Metadata
+     * then takes the file as one with wrong track sizes. A file mkvmerge wrote holds tags of its own
+     * streams, whatever its bitrate lies from, as a file whose fonts are attached does.
+     */
+    public static function hasFarStatisticsOfAnotherProgram(MediaInfoRecord $record): bool
+    {
+        return self::hasStatisticsTagsOfAnotherProgram($record)
+            && array_any($record->videoTracks, static fn(MediaInfoVideo $video): bool => self::of($video, $record)->source === VideoBitrateSource::FileFarFromTrack);
+    }
+
+    /**
      * The SQL of {@see programOf()} over the text `$column` holds: its first word in lowercase, or
      * '' for a column that is NULL or holds only white space, so a query and this class name the
      * same program.
@@ -123,6 +138,16 @@ final class VideoBitrate
         $trimmed = "trim({$spaced})";
 
         return "lower(substr({$trimmed}, 1, instr({$trimmed} || ' ', ' ') - 1))";
+    }
+
+    /**
+     * Whether the file `$fileId` names waits for the bitrate of its video tracks, because Tabularr is
+     * working it out again or has not read the program that wrote its statistics tags, as SQL a query
+     * keeps such a file by, so a task works it out or names it as waiting rather than leaves it out.
+     */
+    public static function waitsSql(string $fileId): string
+    {
+        return MediaInfoDerivation::waitsSql('mediainfo_video_tracks', 'bit_rate_figure', $fileId, read: true) ?? '0';
     }
 
     /**

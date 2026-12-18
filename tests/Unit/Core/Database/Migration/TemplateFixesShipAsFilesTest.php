@@ -9,7 +9,7 @@ use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\Migration\Steps\V313TemplateCopiesTakeTheirFixes;
 use App\Core\Database\Migration\Steps\V332ShortHeadersOverShortValues;
 use App\Core\Database\Migration\Steps\V334TwoWideColumnsGetALimit;
-use App\Core\Database\Migration\Steps\V351TrackAndStarterCopiesFollowTheirTemplate;
+use App\Core\Database\Migration\Steps\V352TrackAndStarterCopiesFollowTheirTemplate;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ReadsFolders;
@@ -19,11 +19,11 @@ use Tests\Support\ReadsFolders;
  * template ships as a change of its file and nothing else.
  *
  * Since schema step 349 every copy of a column, filter, or style template keeps a record of its
- * template, and since step 351 every copy of a track template and of a starter Auto Tagging rule does
+ * template, and since step 352 every copy of a track template and of a starter Auto Tagging rule does
  * too, and {@see \App\Web\Services\TemplateCopyFollow},
  * {@see \App\Web\Services\TrackEditor\TrackTemplateCopyFollow}, and
  * {@see \App\Web\Services\StarterRuleCopyFollow} give a copy nobody changed the template's present form
- * at the next start. A step after 351 that writes `ui_presets`, `task_presets`, or `tag_definitions` and
+ * at the next start. A step after 352 that writes `ui_presets`, `task_presets`, or `tag_definitions` and
  * finds the copies of a template by the template's name, its ID, the SHA-256 of an earlier form, or the
  * template's file is the patch the follow replaced, and this test fails on it. A step that changes the
  * shape of every saved preset or rule alike names no template, and passes. CODING_STANDARDS "Template
@@ -33,7 +33,7 @@ use Tests\Support\ReadsFolders;
 final class TemplateFixesShipAsFilesTest extends TestCase
 {
     /** The last step that may rewrite or recognize the copies of a template, which gives each copy its record. */
-    private const int LAST_TEMPLATE_STEP = 351;
+    private const int LAST_TEMPLATE_STEP = 352;
 
     private const string TEMPLATES = __DIR__ . '/../../../../../web/assets/templates/';
 
@@ -45,8 +45,8 @@ final class TemplateFixesShipAsFilesTest extends TestCase
                 yield 'v' . $step->targetVersion() => [$step];
             }
         }
-        // A data set keeps the test from being skipped while no step comes after 351.
-        yield 'v' . self::LAST_TEMPLATE_STEP => [new V351TrackAndStarterCopiesFollowTheirTemplate()];
+        // A data set keeps the test from being skipped while no step comes after 352.
+        yield 'v' . self::LAST_TEMPLATE_STEP => [new V352TrackAndStarterCopiesFollowTheirTemplate()];
     }
 
     #[DataProvider('laterSteps')]

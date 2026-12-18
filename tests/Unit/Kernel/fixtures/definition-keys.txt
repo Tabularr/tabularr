@@ -384,8 +384,10 @@ App\Realtime\RowMutation\RowMutationPublisher
 App\Scheduling\RunnerMemoryReleaseDuty
 App\Scheduling\SchedulingDuty
 App\Tasks\Batch\Models\ProcessState
+App\Tasks\Batch\Processors\BatchFileDiscoverer
 App\Tasks\Batch\Processors\BatchProcessorFactory
 App\Tasks\Batch\Processors\OutputFileReconciler
+App\Tasks\Batch\Processors\RunList
 App\Tasks\Batch\Progress\DiscoveredFilesRecorder
 App\Tasks\Cli\BatchProgressBridge
 App\Tasks\Cli\BatchTaskCliExecutor

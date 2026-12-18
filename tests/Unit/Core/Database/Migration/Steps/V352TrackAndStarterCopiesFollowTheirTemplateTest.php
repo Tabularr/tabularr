@@ -7,7 +7,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\SchemaMigrator;
-use App\Core\Database\Migration\Steps\V351TrackAndStarterCopiesFollowTheirTemplate;
+use App\Core\Database\Migration\Steps\V352TrackAndStarterCopiesFollowTheirTemplate;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -41,14 +41,14 @@ use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * V351 gives every Edit Tracks preset and every Auto Tagging rule that is an unchanged copy of a form its
+ * V352 gives every Edit Tracks preset and every Auto Tagging rule that is an unchanged copy of a form its
  * track template or starter rule had a record of the template, so it follows the template, and leaves
  * every preset and rule a person made or changed as it is.
  *
  * A copy at the present form is saved by Templates' own import, in English and in German, and one at an
  * earlier form as the import of the version that shipped it saved it, from the forms the step keeps.
  */
-final class V351TrackAndStarterCopiesFollowTheirTemplateTest extends TestCase
+final class V352TrackAndStarterCopiesFollowTheirTemplateTest extends TestCase
 {
     use AssertsResults;
     use CreatesTemporaryDirectories;
@@ -65,7 +65,7 @@ final class V351TrackAndStarterCopiesFollowTheirTemplateTest extends TestCase
 
     protected function setUp(): void
     {
-        $dir = $this->createTemporaryDirectory('v351-copies');
+        $dir = $this->createTemporaryDirectory('v352-copies');
         $config = self::createStub(Config::class);
         $config->method('getDbDir')->willReturn($dir);
         $config->method('getAppDir')->willReturn(self::APP_DIR);
@@ -93,9 +93,9 @@ final class V351TrackAndStarterCopiesFollowTheirTemplateTest extends TestCase
         $this->db->close();
     }
 
-    public function testItTargetsThreeHundredFiftyOne(): void
+    public function testItTargetsThreeHundredFiftyTwo(): void
     {
-        self::assertSame(351, (new V351TrackAndStarterCopiesFollowTheirTemplate())->targetVersion());
+        self::assertSame(352, (new V352TrackAndStarterCopiesFollowTheirTemplate())->targetVersion());
     }
 
     /**
@@ -329,7 +329,7 @@ final class V351TrackAndStarterCopiesFollowTheirTemplateTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->db);
-        $applied = (new V351TrackAndStarterCopiesFollowTheirTemplate())->apply($this->db, new SchemaDdlOperations($main, $logger), $logger);
+        $applied = (new V352TrackAndStarterCopiesFollowTheirTemplate())->apply($this->db, new SchemaDdlOperations($main, $logger), $logger);
         self::assertTrue($applied->isSuccess(), $applied->getMessage());
     }
 
@@ -337,14 +337,14 @@ final class V351TrackAndStarterCopiesFollowTheirTemplateTest extends TestCase
     private static function tracks(): array
     {
         /** @var array<string, array{name: string, present: string, forms: list<array{retired_in: int, description: string, recipe: array<string, mixed>}>}> */
-        return json_decode(Cast::toString((new \ReflectionClassConstant(V351TrackAndStarterCopiesFollowTheirTemplate::class, 'TRACKS'))->getValue()), true, flags: JSON_THROW_ON_ERROR);
+        return json_decode(Cast::toString((new \ReflectionClassConstant(V352TrackAndStarterCopiesFollowTheirTemplate::class, 'TRACKS'))->getValue()), true, flags: JSON_THROW_ON_ERROR);
     }
 
     /** @return array<string, array{names: list<string>, present: string, forms: list<array{retired_in: int, description: string, assignment_mode: string, file_match_mode: string, file_extensions: string, conditions: list<mixed>}>}> */
     private static function starters(): array
     {
         /** @var array<string, array{names: list<string>, present: string, forms: list<array{retired_in: int, description: string, assignment_mode: string, file_match_mode: string, file_extensions: string, conditions: list<mixed>}>}> */
-        return json_decode(Cast::toString((new \ReflectionClassConstant(V351TrackAndStarterCopiesFollowTheirTemplate::class, 'STARTERS'))->getValue()), true, flags: JSON_THROW_ON_ERROR);
+        return json_decode(Cast::toString((new \ReflectionClassConstant(V352TrackAndStarterCopiesFollowTheirTemplate::class, 'STARTERS'))->getValue()), true, flags: JSON_THROW_ON_ERROR);
     }
 
     /**

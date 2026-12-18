@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Config;
 
-use App\Core\Database\Migration\Steps\V351TrackAndStarterCopiesFollowTheirTemplate;
+use App\Core\Database\Migration\Steps\V352TrackAndStarterCopiesFollowTheirTemplate;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
@@ -364,8 +364,8 @@ final class ShippedTrackTemplatesTest extends TestCase
         ];
         mt_srand(20261129);
         $compared = 0;
-        // Step 351 keeps every form each template had, the present one first and the earlier ones oldest first.
-        $templates = json_decode(Cast::toString((new \ReflectionClassConstant(V351TrackAndStarterCopiesFollowTheirTemplate::class, 'TRACKS'))->getValue()), true, flags: JSON_THROW_ON_ERROR);
+        // Step 352 keeps every form each template had, the present one first and the earlier ones oldest first.
+        $templates = json_decode(Cast::toString((new \ReflectionClassConstant(V352TrackAndStarterCopiesFollowTheirTemplate::class, 'TRACKS'))->getValue()), true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($templates);
         foreach ($templates as $id => $template) {
             $forms = array_slice(Cast::toList(Cast::toStringKeyedArray($template)['forms'] ?? []), 1);

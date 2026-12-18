@@ -38,7 +38,7 @@ covers:
   - src/Web/Services/TemplateCopyFollow.php
   - src/Web/Services/TrackEditor/TrackTemplateCopyFollow.php
   - src/Web/Services/StarterRuleCopyFollow.php
-  - src/Core/Database/Migration/Steps/V351TrackAndStarterCopiesFollowTheirTemplate.php
+  - src/Core/Database/Migration/Steps/V352TrackAndStarterCopiesFollowTheirTemplate.php
   - src/MediaTable/Presets/TemplateRecord.php
   - src/Core/Database/Migration/Steps/V349TemplateCopiesFollowTheirTemplate.php
   - tests/Unit/Core/Database/Migration/TemplateFixesShipAsFilesTest.php
@@ -959,7 +959,7 @@ template the same way, with the same `TemplateRecord`, kept in the `template_jso
 - A preset file, a rules file, and a settings file never carry the record, so an imported copy follows
   nothing.
 
-Schema step 351 gives a record to each copy an earlier version saved that holds a form its template had,
+Schema step 352 gives a record to each copy an earlier version saved that holds a form its template had,
 which the step lists by template as that version's code wrote them, and drops the settings
 `track_presets.template_copies_version` and `title_tags.starter_copies_version`, through which the
 earlier versions upgraded their copies once for each change of a template. A track copy holds a form
@@ -1053,7 +1053,7 @@ alone and which version 4 retires. This version's copies follow their starter, s
 names version 4, `StarterRuleCopyUpgrade::VERSION`, and a later change of a starter adds nothing to the
 list. `StarterRuleCopyUpgradeTest` holds each of the twelve starters as each version shipped them, which
 `tests/Fixtures/StarterRules/shipped-forms.json` keeps from the Starter Rules set's history, and updates
-an install at each version through step 351 and the follow.
+an install at each version through step 352 and the follow.
 
 `ShippedStarterRulesTest` runs each starter against an invented library of ten titles, among
 them English subtitles tagged `en-US`, a forced-only English track, folders that only hold the

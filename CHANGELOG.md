@@ -458,6 +458,26 @@ All notable changes to this project are documented here. The format follows
   on, even when you set it back by hand, and so does a duplicate of a preset, so an Edit Tracks preset
   you renamed no longer takes the fixes of its template. The update finds the copies you saved before
   it that still match a form their template had, and those follow too.
+- **UI — A value Tabularr is working out again shows faded, and a filter leaves its file
+  out.** After an update that changes how Tabularr works out a file's length, frame count, overall
+  bitrate, video bitrate, a track's start, length, or Language Normalized, or an audio track's
+  ReplayGain, Tabularr works the value out again for every file in the background, newest files
+  first and never while a library scan runs, without reading the files again. Until then the table
+  shows the stored value faded with a tooltip and sorts it after every other value, and a filter, an
+  Auto Tagging rule, and a Folder view count leave the file out of the rule and of its opposite, with
+  a line under the path bar that says how many files wait. A task works the value out on the spot.
+  On a library of 134,000 files the update spends about half a second on these values, where it
+  spent about 1.6 seconds.
+- **Tasks — Find Low Bitrate for Resolution puts off a file whose bitrate waits for Tabularr to read
+  which program wrote its statistics tags.** The file is listed under Deferred with what to do, and
+  Retry Deferred checks it once Tabularr has read the writer, where the run used to take the file's
+  overall bitrate less its audio in its place.
+- **UI — A preset you add from Templates takes each later fix of its template while you leave it as
+  it is.** A column, filter, or style preset added from the Templates tab, and each starter preset,
+  now takes the template's new form when an update ships one, its new name included while the
+  preset still has the template's name. A preset you change in any way, its name or its description
+  included, keeps what you saved from then on, and so does a duplicate of a preset. The update finds
+  the copies you saved before it that still match a form their template had, and those follow too.
 - **UI — The path bar names a title's folder only when another title would read the same.** The last
   part of the path bar shows the folder name rather than the title only when another title of the
   same kind and the same year has that title, as two copies of one movie do. The movie Zodiac (2007)
@@ -844,6 +864,11 @@ All notable changes to this project are documented here. The format follows
   line says that the next Library Scan reads a connection it could not use.** When a connection answers
   with something Tabularr cannot use, the closing line said that the next run asks it again, though no
   run comes while the schedule is off. It now says that the next Library Scan reads it again.
+- **Tasks — Rebuild Track Size Metadata takes an MKV whose copied statistics tags name
+  mkvpropedit.** FFmpeg, HandBrake, Tdarr, and Unmanic keep the tags of the file they encode, and
+  when mkvpropedit wrote those tags the file looked as if its sizes were its own. Such an MKV, one
+  that a program other than mkvmerge wrote, now counts as having wrong track sizes when the video
+  bitrate its tags give lies more than a tenth away from the file's overall bitrate less its audio.
 - **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
   server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
   or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the
@@ -956,6 +981,13 @@ All notable changes to this project are documented here. The format follows
   staged.", as it already did for an original that changed after its output was staged, and the
   file's details in the run name the file, as in "A file took the name Show - S01E01.en.ass after
   the output was staged."
+- **Tasks — The Find tasks and most other tasks no longer run out of memory on a library of
+  millions of files.** A task held every file of its run in memory from the start, so Find Mixed
+  Release Groups passed the task worker's memory limit at about 1.6 million files and Find Low
+  Bitrate for Resolution at about 2.5 million. A task that works one file, one title, or one season
+  at a time now keeps the run's list in a temporary file and holds a few thousand files at a time,
+  with the same results, rows, and counts. A run stopped while it is still finding files now keeps
+  no file rows, and its Task Monitor says it was canceled while it was finding files.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could

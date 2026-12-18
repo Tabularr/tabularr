@@ -9,7 +9,6 @@ use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V346VideoBitrateFigures;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -41,6 +40,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\InMemoryTitleTagPinStore;
+use Tests\Support\MediaInfo\WorksOutStoredMediaInfo;
 use Tests\Support\ProvidesDefaultExtensionGroups;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\TitleTagStackFactory;
@@ -199,6 +199,28 @@ final class ShippedStarterRulesTest extends TestCase
         self::assertSame([2, 4, 8], $preview->getValue()->unknownTitleIds);
         self::assertSame([9, 10], array_values(array_diff($preview->getValue()->nonMatchingTitleIds, [])));
         self::assertSame(['MediaInfo has not read every file of the title yet'], $preview->getValue()->unknownReasons);
+    }
+
+    /**
+     * 762 2 WAITING-VALUES: a file whose language codes Tabularr is working out again matches neither
+     * a rule on them nor its negation, so its title is undecided and a tag it holds stays. Iota, a
+     * known non-match of a rule that asks for an English subtitle track, is undecided while its file
+     * waits, and the preview names the reason. A rule on a value no rule works out still decides it.
+     */
+    public function testATitleWhoseFileWaitsForTheValueARuleReadsIsUndecided(): void
+    {
+        $this->exec('UPDATE mediainfo_general_tracks SET derivation_version = 0 WHERE media_file_id = 9');
+        $english = [['source' => 'text', 'field' => 'language_normalized', 'operator' => 'eq', 'values' => ['EN']]];
+
+        $preview = $this->rules->previewConditions($english, 'any_file');
+
+        self::assertTrue($preview->isSuccess(), $preview->getMessage());
+        self::assertSame([2, 4, 8, 9], $preview->getValue()->unknownTitleIds);
+        self::assertSame([10], $preview->getValue()->nonMatchingTitleIds);
+        self::assertContains(MediaTableTitleTagRuleMatcher::WAITING_REASON, $preview->getValue()->unknownReasons);
+        $format = $this->rules->previewConditions([['source' => 'video', 'field' => 'format', 'operator' => 'eq', 'values' => ['AVC']]], 'any_file');
+        self::assertTrue($format->isSuccess(), $format->getMessage());
+        self::assertNotContains(9, $format->getValue()->unknownTitleIds, 'No rule works out the video format.');
     }
 
     /**
@@ -463,12 +485,11 @@ final class ShippedStarterRulesTest extends TestCase
             $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, video_count, audio_count, text_count, created_at, updated_at)
                 VALUES ({$id}, 1, 10, {$video}, {$audio}, {$text}, '{$now}', '{$now}')");
         }
-        // Each video track's bitrate as Tabularr reads it, which the Bitrate field reads, as the step
-        // that added it stores it for a library read before it.
-        $logger = self::createStub(LoggerInterface::class);
+        // Each video track's bitrate as Tabularr reads it, which the Bitrate field reads, as the
+        // background runner works it out for a library read before it.
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->db);
-        self::assertTrue((new V346VideoBitrateFigures())->apply($this->db, new SchemaDdlOperations($main, $logger), $logger)->isSuccess());
+        WorksOutStoredMediaInfo::all($main, self::createStub(LoggerInterface::class));
     }
 
     private function exec(string $sql): void

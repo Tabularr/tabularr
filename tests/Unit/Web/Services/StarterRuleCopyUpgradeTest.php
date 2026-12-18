@@ -6,7 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V351TrackAndStarterCopiesFollowTheirTemplate;
+use App\Core\Database\Migration\Steps\V352TrackAndStarterCopiesFollowTheirTemplate;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -32,7 +32,7 @@ use Tests\Support\AssertsResults;
 /**
  * A copy of a starter Auto Tagging rule that nobody changed takes the starter's present form through an
  * update, and a rule a person changed or made stays as they made it. An update is what an install does:
- * step 351 notes each copy at a form the install had not upgraded past, by the version it had reached,
+ * step 352 notes each copy at a form the install had not upgraded past, by the version it had reached,
  * and the next start's {@see StarterRuleCopyFollow} gives each noted copy whose starter changed the
  * present form. The forms each version shipped are the earlier forms {@see RetiredStarterRuleForms} lists,
  * which the rules-file import still reads.
@@ -466,7 +466,7 @@ final class StarterRuleCopyUpgradeTest extends TestCase
 
     /**
      * Updates an install that had upgraded its copies to `$installed`, null for one that never did, as
-     * step 351 and the next start do, and answers how many copies followed their starter.
+     * step 352 and the next start do, and answers how many copies followed their starter.
      */
     private function update(?int $installed): int
     {
@@ -475,14 +475,14 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         return $this->assertSucceeded($this->follow->follow());
     }
 
-    /** Runs step 351 on an install that had upgraded its copies to `$installed`, null for one that never did. */
+    /** Runs step 352 on an install that had upgraded its copies to `$installed`, null for one that never did. */
     private function note(?int $installed): void
     {
         if ($installed !== null) {
             self::assertTrue($this->db->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('title_tags.starter_copies_version', '$installed')"));
         }
         $logger = self::createStub(LoggerInterface::class);
-        $noted = (new V351TrackAndStarterCopiesFollowTheirTemplate())->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger);
+        $noted = (new V352TrackAndStarterCopiesFollowTheirTemplate())->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger);
         self::assertTrue($noted->isSuccess(), $noted->getMessage());
     }
 

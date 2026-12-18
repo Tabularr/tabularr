@@ -45,10 +45,14 @@ class ReportUnitGrouper
     ) {}
 
     /**
+     * With `$distinct` false the units keep their own names even where two share one, for a run
+     * that groups a few titles at a time and names the units that share a name once it grouped
+     * them all, through {@see distinctLabels()}.
+     *
      * @param list<string> $files
      * @return list<ReportUnitGroup>
      */
-    public function group(array $files, ReportUnit $unit): array
+    public function group(array $files, ReportUnit $unit, bool $distinct = true): array
     {
         if (!$unit->groupsFiles()) {
             return [];
@@ -119,10 +123,12 @@ class ReportUnitGrouper
             $paths[$key][] = $file;
         }
 
-        $labels = $this->distinctLabels(array_map(
-            static fn(array $unit): array => [$unit[0], $unit[3], $unit[2]],
-            $units,
-        ));
+        $labels = $distinct
+            ? $this->distinctLabels(array_map(
+                static fn(array $unit): array => [$unit[0], $unit[3], $unit[2]],
+                $units,
+            ))
+            : array_map(static fn(array $unit): string => $unit[0], $units);
         $groups = [];
         foreach ($units as $key => [, $titlePath, $seasonKey]) {
             $groups[] = new ReportUnitGroup((string) $key, $labels[$key], $titlePath, $seasonKey, $paths[$key]);
@@ -142,7 +148,7 @@ class ReportUnitGrouper
      * @param array<string, array{string, string, ?string}> $units each unit's label, the folder or file it names, and its season, by its key
      * @return array<string, string>
      */
-    private function distinctLabels(array $units): array
+    public function distinctLabels(array $units): array
     {
         /** @var array<string, list<string>> $byLabel */
         $byLabel = [];
