@@ -115,7 +115,6 @@ use App\Tools\Provisioning\OcrModelSet;
         ],
     ],
     mutatesFiles    : false,
-    leavesDiscTreesWhole: true,
     requiredTools   : [ExternalTool::Tesseract],
     toolsFor        : [
         ToolFiles::MKV => [ExternalTool::MkvMerge, ExternalTool::MkvExtract],
