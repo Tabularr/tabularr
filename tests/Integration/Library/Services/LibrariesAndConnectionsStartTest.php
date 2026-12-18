@@ -19,6 +19,7 @@ use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
@@ -47,6 +48,7 @@ final class LibrariesAndConnectionsStartTest extends TestCase
     private string $databaseFolder = '';
     private ?Container $container = null;
     private ?SqliteConnection $db = null;
+    private ?SpyLogger $logger = null;
     private string|false $previousDataDir = false;
 
     protected function setUp(): void
@@ -127,6 +129,35 @@ final class LibrariesAndConnectionsStartTest extends TestCase
         self::assertArrayNotHasKey('libraries', $config);
         self::assertSame('40', $this->setting(LibrariesKeptAside::KEY_AFFECTED));
         self::assertSame($keptAside, $this->setting(LibrariesKeptAside::KEY_KEPT_FILE));
+    }
+
+    /**
+     * The first start after an update brings back, turned off and with their data, the connections
+     * the version before stopped using without showing them, before it imports config.json, so
+     * Settings lists each and the copy holds it, and the Events page names them.
+     */
+    public function testAnUpdateBringsBackTheConnectionsAnEarlierVersionHid(): void
+    {
+        $this->writeConfig(4, $this->libraries(['Movies', 'Shows']), $this->connections());
+        $this->open();
+        foreach ([
+            "INSERT INTO connections (config_key, name, type, enabled, address, port, api_key, deleted_at, properties_json) VALUES ('sonarr', 'Sonarr', 'sonarr', 1, '127.0.0.1', 9, 'k', '" . self::NOW . "', '{\"config.missing\":{}}')",
+            "INSERT INTO connections (config_key, name, type, enabled, address, port, api_key, deleted_at, properties_json) VALUES ('plex@jellyfin', 'Plex', 'jellyfin', 1, '127.0.0.1', 9, 'k', '" . self::NOW . "', '{\"config.missing\":{}}')",
+        ] as $sql) {
+            self::assertTrue($this->db()->exec($sql), $this->db()->lastErrorMsg());
+        }
+
+        $started = $this->start()->run();
+
+        self::assertTrue($started->isSuccess(), $started->getMessage());
+        self::assertSame(['plex', 'plex-jellyfin', 'radarr', 'sonarr'], $this->liveConnections());
+        self::assertSame(['Plex (Jellyfin)', 'Sonarr'], $this->column('SELECT name FROM connections WHERE enabled = 0 AND deleted_at IS NULL ORDER BY name'));
+        self::assertSame(['plex', 'plex-jellyfin', 'radarr', 'sonarr'], $this->sortedKeys($this->readJson($this->copyPath())['connections'] ?? null));
+        self::assertNotNull($this->logger);
+        self::assertSame(
+            ['An earlier version of Tabularr stopped using Sonarr and Plex without showing them, so Tabularr brought them back, turned off and with their data, and Settings lists Plex as Plex (Jellyfin). Turn them on or delete them in Settings, on the Connections page.'],
+            array_values(array_filter($this->logger->messagesAt(LogLevel::Warning), static fn(string $message): bool => str_starts_with($message, 'An earlier version'))),
+        );
     }
 
     /** Once the database is the one store, a hand edit of config.json or of the copy changes nothing. */
@@ -226,6 +257,7 @@ final class LibrariesAndConnectionsStartTest extends TestCase
     {
         $config = new Config([], $this->root . '/config.json');
         $logger = new SpyLogger();
+        $this->logger = $logger;
         $databasePath = $this->databaseFolder . '/tabularr.db';
         $this->db = new SqliteConnection($databasePath);
         (new SqliteConnectionFactory())->configure($this->db, self::createStub(LoggerInterface::class));

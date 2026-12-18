@@ -11,9 +11,11 @@ use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\KeptConnections;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -39,7 +41,8 @@ use App\Library\Libraries\LibraryRepository;
  *   tables do not, see {@see merge()}.
  *
  * A connection is only ever added or updated here, never removed, because a connection leaves only
- * by Delete Connection.
+ * by Delete Connection. One whose connection ID the document gives another service stays, turned
+ * off and with its data, and the Events page says so.
  */
 final class LibrariesAndConnectionsImport
 {
@@ -54,6 +57,7 @@ final class LibrariesAndConnectionsImport
         private readonly BulkDeletionGuard $bulkDeletionGuard,
         private readonly VersionedCache $cache,
         private readonly ResultHandler $resultHandler,
+        private readonly LoggerInterface $logger,
     ) {}
 
     /**
@@ -163,6 +167,10 @@ final class LibrariesAndConnectionsImport
             $saved = $this->connectionRepository->syncFromConfig($ordered);
             if ($saved->isFailure()) {
                 return $saved;
+            }
+            $kept = $saved->getValue()['kept'];
+            if ($kept !== []) {
+                $this->logger->warning(KeptConnections::turnedOff($kept), LogCategory::forClass(self::class));
             }
             foreach ([CacheNamespace::CONFIG_CONNECTIONS, CacheNamespace::CONFIG_LIBRARIES, CacheNamespace::LIBRARY_PATHS] as $namespace) {
                 $this->cache->bump($namespace)->log($this->resultHandler, __METHOD__);

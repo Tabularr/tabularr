@@ -13,9 +13,9 @@ final class ConnectionPropertyTest extends TestCase
     {
         $cases = ConnectionProperty::cases();
 
-        self::assertCount(8, $cases);
+        self::assertCount(9, $cases);
         self::assertSame(
-            [ConnectionProperty::WatchesFolders, ConnectionProperty::WritesNfo, ConnectionProperty::PlexMachineIdentifier, ConnectionProperty::ProviderPrimaryLibraries, ConnectionProperty::ProviderAgentLibraries, ConnectionProperty::MediaServerId, ConnectionProperty::ServerChangedFrom, ConnectionProperty::MissingFromConfig],
+            [ConnectionProperty::WatchesFolders, ConnectionProperty::WritesNfo, ConnectionProperty::PlexMachineIdentifier, ConnectionProperty::ProviderPrimaryLibraries, ConnectionProperty::ProviderAgentLibraries, ConnectionProperty::MediaServerId, ConnectionProperty::ServerChangedFrom, ConnectionProperty::MissingFromConfig, ConnectionProperty::KeptFrom],
             $cases,
         );
     }
@@ -31,6 +31,7 @@ final class ConnectionPropertyTest extends TestCase
         self::assertSame('mediaserver.server_id', ConnectionProperty::MediaServerId->value);
         self::assertSame('mediaserver.changed_from', ConnectionProperty::ServerChangedFrom->value);
         self::assertSame('config.missing', ConnectionProperty::MissingFromConfig->value);
+        self::assertSame('config.kept_from', ConnectionProperty::KeptFrom->value);
     }
 
     public function testFromBackingValue(): void

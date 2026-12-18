@@ -16,6 +16,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\KeptConnections;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
@@ -129,13 +130,9 @@ class LibrariesAndConnectionsSave
         if ($saved->isFailure()) {
             return $saved;
         }
-        $missing = $saved->getValue()['missing'];
-        if ($missing !== []) {
-            $this->logger->warning(sprintf(
-                'The connection ID of %s now names another service, so Tabularr stopped using %s and kept its data. Adding a connection of that service again with the same ID brings it back.',
-                implode(', ', $missing),
-                count($missing) === 1 ? 'it' : 'them',
-            ), LogCategory::forClass(self::class));
+        $kept = $saved->getValue()['kept'];
+        if ($kept !== []) {
+            $this->logger->warning(KeptConnections::turnedOff($kept), LogCategory::forClass(self::class));
         }
 
         // What a library path may name depends on the connections, so the libraries are read

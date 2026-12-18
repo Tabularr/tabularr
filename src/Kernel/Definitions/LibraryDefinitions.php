@@ -297,6 +297,7 @@ final class LibraryDefinitions
                 self::resolve($container, \App\Library\Cleanup\BulkDeletionGuard::class),
                 self::resolve($container, VersionedCache::class),
                 self::resolve($container, ResultHandler::class),
+                self::resolve($container, \App\Core\Logging\LoggerInterface::class),
             )),
             \App\Library\Services\LibrariesAndConnectionsStart::class => autowire(),
             \App\Library\Services\LibrariesKeptAside::class => autowire(),

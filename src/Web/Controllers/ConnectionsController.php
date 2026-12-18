@@ -168,7 +168,7 @@ final class ConnectionsController
 
         // Before the ID check, because a new connection's ID is its folded name and a blank
         // name posts a blank ID.
-        if (self::foldName($name) === '') {
+        if (Connection::foldName($name) === '') {
             return $this->nameRefusal('Enter a name.', 'blank name id=' . $id);
         }
 
@@ -1247,10 +1247,10 @@ final class ConnectionsController
      */
     private function nameConflict(array $connections, ?int $self, string $id, string $name, string $type): ?Response
     {
-        $folded = self::foldName($name);
+        $folded = Connection::foldName($name);
         foreach ($connections as $index => $other) {
             $otherName = ConnectionTypeCatalog::displayName(Cast::toString($other['name'] ?? ''), Cast::toString($other['type'] ?? ''));
-            if ($index === $self || (Cast::toString($other['id'] ?? '') !== $id && self::foldName($otherName) !== $folded)) {
+            if ($index === $self || (Cast::toString($other['id'] ?? '') !== $id && Connection::foldName($otherName) !== $folded)) {
                 continue;
             }
             $suggestion = self::freeName($connections, ConnectionTypeCatalog::label($type));
@@ -1277,20 +1277,14 @@ final class ConnectionsController
         $taken = [];
         foreach ($connections as $connection) {
             $taken[Cast::toString($connection['id'] ?? '')] = true;
-            $taken[self::foldName(Cast::toString($connection['name'] ?? ''))] = true;
+            $taken[Connection::foldName(Cast::toString($connection['name'] ?? ''))] = true;
         }
         $candidate = $label . ' 4K';
-        for ($n = 2; isset($taken[self::foldName($candidate)]); $n++) {
+        for ($n = 2; isset($taken[Connection::foldName($candidate)]); $n++) {
             $candidate = $label . ' ' . $n;
         }
 
         return $candidate;
-    }
-
-    /** The ID a name folds to, as `connectionIdFromName()` in app/settings-connections folds it. */
-    private static function foldName(string $name): string
-    {
-        return trim(preg_replace('/[^a-z0-9]+/', '_', strtolower(trim($name))) ?? '', '_');
     }
 
     /** A save refused over Display Name, which the dialog marks. `$reason` goes to the log. */
