@@ -56,6 +56,6 @@ final class ExternalToolSettingsTest extends TestCase
         // The one tools key that names no tool, which ToolPathSettings reads.
         self::assertSame(['tools.trusted_folders'], array_values(array_diff($registered, $owned)));
         // A floor, so that deleting the enum's cases could not make this pass vacuously.
-        self::assertCount(9, $owned);
+        self::assertCount(10, $owned);
     }
 }

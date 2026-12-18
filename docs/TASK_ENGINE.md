@@ -1597,7 +1597,7 @@ and `StagedAdjustmentDeclarationTest` fails a list that names a kind twice or No
 |---|---|---|---|
 | `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes`, and `removes` | Split Multi-Episode Files, and Join Video Parts with `removes` | Moves, adds, or removes marks on the original's timeline, or with `removes` marks stretches of the output to cut out |
 | `ChooseItems` | `label`, `item`, `items`, `orders`, and `kept` and `left`, the lines an item whose box the person changed shows | Add AC3 Track from DTS or TrueHD, Add Stereo AAC Track, Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
-| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan |
+| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, Convert Embedded Picture Subtitles to SRT Files, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan. For Convert Embedded Picture Subtitles to SRT Files it opens the Edit step on the waiting SRT file beside its video, whose Apply writes the corrections into that file, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md) says |
 | `None` | `reason` | Every other stager | Run Again with Other Options only |
 
 The data an adjustment opens on travels in the file's report, `FileReport::$adjustment`, so a
@@ -2126,6 +2126,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Clean Subtitle Files](../site/content/manual/subtitle-tasks/clean-subtitle-files.md) | `clean-subtitle-files` | `4b48ea81` | `CleanSubtitleFiles` |
 | [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md) | `convert-dolby-vision-profile-7-to-8-1` | `56e572fc` | `ConvertDolbyVisionProfile7To81` |
 | [Convert Embedded ASS to SRT](../site/content/manual/subtitle-tasks/convert-embedded-ass-to-srt.md) | `convert-embedded-ass-to-srt` | `5ae46524` | `ConvertAssToSrt` |
+| [Convert Embedded Picture Subtitles to SRT Files](../site/content/manual/subtitle-tasks/convert-embedded-picture-subtitles-to-srt-files.md) | `convert-embedded-picture-subtitles-to-srt-files` | `38fe7369` | `ConvertEmbeddedPictureSubtitlesToSrtFiles` |
 | [Convert Embedded VTT to SRT](../site/content/manual/subtitle-tasks/convert-embedded-vtt-to-srt.md) | `convert-embedded-vtt-to-srt` | `4f522198` | `ConvertVttToSrt` |
 | [Convert Subtitle Files](../site/content/manual/subtitle-tasks/convert-subtitle-files.md) | `convert-subtitle-files` | `a5f62764` | `ConvertSubtitles` |
 | [Convert to MKV](../site/content/manual/convert-tasks/convert-to-mkv.md) | `convert-to-mkv` | `4c0462e8` | `ConvertToMkv` |

@@ -46,6 +46,7 @@ final class MasterOptions
         \App\Tasks\User\Subtitles\CleanEmbeddedSubtitles::class,
         \App\Tasks\User\Subtitles\CleanSubtitleFiles::class,
         \App\Tasks\User\Subtitles\ConvertAssToSrt::class,
+        \App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles::class,
         \App\Tasks\User\Subtitles\ConvertVttToSrt::class,
         \App\Tasks\User\Subtitles\EmbedSubtitles::class,
         \App\Tasks\User\Subtitles\ExtractSubtitles::class,

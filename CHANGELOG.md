@@ -64,6 +64,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Convert Embedded Picture Subtitles to SRT Files.** The task reads the PGS subtitle
+  tracks of a Blu-ray copy, and the VobSub subtitle tracks of a DVD copy in an MKV file, with
+  Tesseract and writes each as an SRT file beside the video, in English, Spanish, French, German,
+  Dutch, Swedish, Polish, Russian, Greek, and Korean. It repairs a music note that Tesseract read as
+  another sign in every language, and English text takes the repairs of a capital I that Fix
+  Subtitles makes and six more measured on real subtitles. Every file waits in Staged Files,
+  because one to three cues in a hundred still need a correction, and Open in Edit Subtitles on its
+  row corrects it in the Edit step before you accept it. The text has no italics, and a DVB track of
+  a TV recording is left with its reason.
+- **Settings — Tesseract and its language models are on Settings → Media Tools.** Install beside
+  Tesseract downloads its English model, and Install beside Other Subtitle Languages downloads the
+  models of the other nine languages, each at a pinned version whose checksum Tabularr checks. The
+  Debian and RPM packages recommend Tesseract, the Arch package lists it as optional, and the
+  container image includes it. On Windows and macOS the page says how to install it.
+- **Tasks — Set Languages of Undetermined Subtitle Tracks reads the language of a picture
+  subtitle.** Once Tesseract and its models are installed, a PGS track, and a VobSub track of an MKV
+  file, that is tagged undetermined is read on a sample of its cues and tagged by the rule a text
+  track is.
 - **Tasks — Set Languages of Undetermined Audio Tracks hears which language a track speaks, with
   the speech language model you install on Settings → Media Tools.** The model is sherpa-onnx with
   Silero VAD and OpenAI's Whisper, about 200 MB, and Tabularr installs it on Windows, Linux, and

@@ -60,9 +60,12 @@ class OutputTempPathProvider
      * @param string      $sourcePath The media file the output will replace.
      * @param string|null $extension  The output's container when it differs from the
      *                                source's (a conversion). Null keeps the source's.
+     * @param list<string>|null $sizedBy The files whose sizes together estimate the output's,
+     *                                   when the source does not, as for a subtitle file read
+     *                                   from a video's picture track, or null for the source.
      * @return Result<string>
      */
-    public function forSource(string $sourcePath, ?string $extension = null): Result
+    public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null): Result
     {
         $rootResult = $this->rootFor($sourcePath);
         if ($rootResult->isFailure()) {
@@ -70,7 +73,7 @@ class OutputTempPathProvider
         }
         $root = $rootResult->getValue();
 
-        return $this->issuePath($root, $sourcePath, $sourcePath, $extension, installsBeside: true);
+        return $this->issuePath($root, $sourcePath, $sourcePath, $extension, $sizedBy, installsBeside: true);
     }
 
     /**
