@@ -13,7 +13,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Process\RuntimeProcessContext;
-use App\Core\Utils\Cast;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PerfTrace;
 use App\Library\Paths\TitlePathResolver;
@@ -330,8 +329,9 @@ class BatchProcessor
     /**
      * Whether this run lists its files in the working table and works a page of whole batches at a
      * time, so it holds no list of the whole run: every run but one whose batch is every file,
-     * which asks for the whole list in one batch, and one of a task that settles its own library
-     * files, which holds them all itself. The processor's steps over the found files, its
+     * which asks for the whole list in one batch, one of a task that settles its own library
+     * files, which holds them all itself, and one of a task that relocates sources, whose run by
+     * pages measured slower than its whole list. The processor's steps over the found files, its
      * sidecars, its narrowing, and its order, are taken a buffer or a folder at a time, and one
      * that looks at the whole run before its first file reads the run's title folders one at a
      * time. A processor that provides its own files lists them in its own order, and a batch of a
@@ -345,8 +345,10 @@ class BatchProcessor
         $processor = $this->processorInterface;
         // A task that settles its own library files, as List Library File History does, holds
         // every file it hands over with its library record, so a working table would hold them a
-        // second time and save no memory, and it measured slower.
-        if ($processor instanceof SettlesLibraryFilesInterface) {
+        // second time and save no memory, and it measured slower. A task that relocates sources,
+        // as Shorten Long Paths for Windows does, measured slower by pages too, for a third of its
+        // memory.
+        if ($processor instanceof RelocatesSourcesInterface || $processor instanceof SettlesLibraryFilesInterface) {
             return false;
         }
 
@@ -440,7 +442,7 @@ class BatchProcessor
             // lists as given, as a run with the whole list keeps them.
             $provided = null;
             if ($this->processorInterface instanceof ProvidesOwnFilesInterface) {
-                $found = $opened->isFailure() ? $opened : Result::successWithArray(['moved' => [], 'gone' => []], 'Files provided.', LogLevel::Debug);
+                $found = $opened->isFailure() ? $opened : Result::successWithArray([], 'Files provided.', LogLevel::Debug);
                 $provided = $opened->isFailure() ? [] : array_values(array_map(strval(...), $this->fileDiscoverer->discover(
                     $this->processorInterface,
                     $effectiveSearchMode,
@@ -462,10 +464,9 @@ class BatchProcessor
                 return;
             }
 
-            // The listing pass: the files in the order the run sorts them, then the named files a
-            // processor that relocates sources says are elsewhere now, a buffer at a time through
-            // the processor's steps, then the files the processor takes after them, each folder in
-            // the processor's order, and the gone files after.
+            // The listing pass: the files in the order the run sorts them, a buffer at a time
+            // through the processor's steps, then the files the processor takes after them, each
+            // folder in the processor's order, and the gone files after.
             $perfMark = PerfTrace::mark();
             /** @var Result<null>|null $failure */
             $failure = null;
@@ -500,21 +501,17 @@ class BatchProcessor
 
                     return $failure === null;
                 });
-            $moved = array_values(array_map(Cast::toString(...), Cast::toList($found->getValue()['moved'] ?? [])));
-            if ($failure === null && $added->isSuccess() && !$stepped) {
-                $failure = $this->addListed($list, $titles, $folders, $moved);
-            }
             if ($failure === null && $added->isSuccess() && $stepped) {
-                $failure = $this->addListed($list, $titles, $folders, [...$steps->buffer($processor, [...$buffer, ...$moved]), ...$steps->end($processor)]);
+                $failure = $this->addListed($list, $titles, $folders, [...$steps->buffer($processor, $buffer), ...$steps->end($processor)]);
                 $buffer = [];
             }
             if ($failure === null && $added->isSuccess() && $processor instanceof OrdersFoundFilesInterface && !$processor instanceof ProvidesOwnFilesInterface) {
                 $ordered = $list->reorder(static fn(array $paths): array => $processor->orderFoundFiles($paths));
                 $failure = $ordered->isFailure() ? Result::databaseFailure($ordered->getMessage()) : null;
             }
-            foreach (array_map(Cast::toString(...), Cast::toList($found->getValue()['gone'] ?? [])) as $gone) {
+            foreach ($found->getValue() as $gone) {
                 if ($failure === null) {
-                    $kept = $list->add($gone, $titles->getTitlePath($gone), $folders === null ? '' : BatchFileDiscoverer::folderBatchOf($folders, $gone));
+                    $kept = $list->add((string) $gone, $titles->getTitlePath((string) $gone), $folders === null ? '' : BatchFileDiscoverer::folderBatchOf($folders, (string) $gone));
                     $failure = $kept->isFailure() ? $kept : null;
                 }
             }
@@ -560,9 +557,6 @@ class BatchProcessor
             }
 
             $groupTracker = $this->groupCompletionTrackerFactory->create();
-            if ($this->processorInterface instanceof RelocatesSourcesInterface) {
-                $groupTracker->followMovedFolders($this->processorInterface->relocatedSource(...));
-            }
             $unitTracker = $unitCount > 0 && $this->reportUnits !== null ? $this->reportUnits->trackerForPages($jobId, $unitCount) : ReportUnitTracker::none();
             $itemProcessor = $this->itemProcessorFactory->create(
                 $this->processorInterface,

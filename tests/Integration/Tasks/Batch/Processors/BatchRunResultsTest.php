@@ -250,13 +250,15 @@ final class BatchRunResultsTest extends TestCase
     }
 
     /**
-     * A named file that is gone but that a task which relocates sources says is elsewhere now,
-     * as Accept finds the original of a split its stopped install sent to the trash, stays an item
-     * of the run by pages as with the whole list, listed after the files the run found, and a gone
-     * file the task does not know of is listed as not found after it.
+     * A task that relocates sources keeps its whole list, as Shorten Long Paths for Windows, Move
+     * Files, and Accept Staged Output do, because writing a page at a time made a run of one of
+     * them slower than its whole list and saved a third of its memory. A named file that is gone
+     * but that the task says is elsewhere now, as Accept finds the original of a split its stopped
+     * install sent to the trash, stays an item of the run, listed after the files the run found,
+     * and a gone file the task does not know of is listed as not found after it.
      */
     #[DataProvider('relocatedRuns')]
-    public function testASourceTheTaskFindsElsewhereIsWorkedWhereItIsNowByPage(string $mode): void
+    public function testATaskThatRelocatesSourcesKeepsItsWholeList(string $mode): void
     {
         RunResultsRelocatingTask::$movedTo = [$this->shows . '/Gone (2000)/Moved.mkv' => $this->shows . '/Beta (2019)/Season 01/Beta - S01E01.mkv'];
         $options = [
@@ -268,8 +270,10 @@ final class BatchRunResultsTest extends TestCase
         ];
 
         $whole = $this->runOnce(RunResultsRelocatingTask::class, SearchMode::FILESYSTEM, $options, false);
+        $this->listOpened = 0;
         $byPage = $this->runOnce(RunResultsRelocatingTask::class, SearchMode::FILESYSTEM, $options, true);
 
+        self::assertSame(0, $this->listOpened, 'The run never opened its working table.');
         self::assertSame($whole, $byPage);
         $rows = $byPage['rows'];
         self::assertIsArray($rows);

@@ -184,14 +184,11 @@ class BatchFileDiscoverer
      * each once, as discover() sorts them. It records the run's scope count on ProcessState and
      * leaves the total to the caller, which counts the list.
      *
-     * It is for a run whose processor takes the files the search finds, one that provides none of
-     * its own. The run takes the processor's steps over them as it lists them.
+     * It is for a run whose processor takes the files the search finds: one that provides none of
+     * its own and relocates none. The run takes the processor's steps over them as it lists them.
      *
-     * @return Result<array{moved: list<string>, gone: list<string>}> The named files that are not
-     *         at their path but that a processor which relocates sources says are elsewhere now,
-     *         which the run lists after the files it found, as discover() does, and the named files
-     *         that are gone, which a run the worker starts lists after every other file as
-     *         discover() does with `$listsGoneFiles`, or none.
+     * @return Result<list<string>> The named files that are gone, which a run the worker starts
+     *         lists after its files as discover() does with `$listsGoneFiles`, or none.
      */
     public function listInto(ProcessorInterface $processor, string $effectiveSearchMode, RunList $list, bool $listsGoneFiles = false): Result
     {
@@ -211,7 +208,6 @@ class BatchFileDiscoverer
         };
 
         $missing = [];
-        $relocated = [];
         if ($this->source($processor, $effectiveSearchMode, $prefilter) === SearchMode::FILESYSTEM) {
             $this->fileSearch->searchInto($keep);
             $forgot = $failure ?? $list->forget($this->fileSearch->takeUnopenedFolders());
@@ -221,10 +217,9 @@ class BatchFileDiscoverer
                 return self::notKept($forgot);
             }
             $unseen = $this->fileSearch->getUnseenFiles();
-            $relocated = self::relocatedOf($processor, $unseen);
-            $missing = $listsGoneFiles ? array_values(array_diff($this->fileSearch->getMissingFiles(), $relocated)) : [];
-            $this->processState->setUnseenFiles(array_values(array_diff($unseen, $relocated, $missing)));
-            $scope = $this->fileSearch->getScopeFileCount() + count($relocated);
+            $missing = $listsGoneFiles ? array_values($this->fileSearch->getMissingFiles()) : [];
+            $this->processState->setUnseenFiles(array_values(array_diff($unseen, $missing)));
+            $scope = $this->fileSearch->getScopeFileCount();
         } else {
             $this->spellFoldersAsStored();
             $directories = $this->runOptions->getDirectories();
@@ -263,14 +258,14 @@ class BatchFileDiscoverer
         $this->processState->setScopeFileCount($scope + count($missing));
         $this->fileSearch->clear();
 
-        return Result::successWithArray(['moved' => $relocated, 'gone' => $missing], 'Files found.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($missing, 'Files found.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
      * The failure of a working table that could not keep the run's files.
      *
      * @param Result<mixed> $failed
-     * @return Result<array{moved: list<string>, gone: list<string>}>
+     * @return Result<list<string>>
      */
     private static function notKept(Result $failed): Result
     {
