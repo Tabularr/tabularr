@@ -49,7 +49,7 @@ final class LibrariesAndConnectionsImport
         private readonly ConnectionRegistry $connectionRegistry,
         private readonly LibraryRegistry $libraryRegistry,
         private readonly LibraryRepository $libraryRepository,
-        private readonly LibraryConfigSyncService $saves,
+        private readonly LibrariesAndConnectionsSave $saves,
         private readonly MediaFileScopeRepository $mediaFileScope,
         private readonly BulkDeletionGuard $bulkDeletionGuard,
         private readonly VersionedCache $cache,

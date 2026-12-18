@@ -57,7 +57,7 @@ use App\Realtime\Mercure\MercureTopics;
  * and the Windows installer reads. Nothing reads config.json for them, so a save never waits for
  * a file or puts the tables back after one.
  */
-class LibraryConfigSyncService
+class LibrariesAndConnectionsSave
 {
     /** The library paths' metadata choices the last save saw, as {@see choicesHash()} gives them. */
     private const string KEY_PATH_CHOICES = 'config_sync.path_choices_hash';

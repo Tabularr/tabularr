@@ -47,7 +47,7 @@ putenv('TABULARR_DB_PATH=' . $databasePath);
 // `data_dir` key inside config.json has not been read for some time. Without this, both the
 // seeder and the Playwright web server resolve <checkout>/data, seed a template config.json
 // there with no libraries, and never even open the config.json written below. The web server
-// then finds its signature mismatched, runs LibraryConfigSyncService, and soft-deletes the
+// then finds its signature mismatched, runs LibrariesAndConnectionsSave, and soft-deletes the
 // seeded library, its path, and both media_files (deleted_reason 'library_deleted'). Leaving
 // every snapshot to be taken of an empty Media Table. playwright.config.mjs sets the same
 // TABULARR_DATA_DIR for the server; the two MUST agree.

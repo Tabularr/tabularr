@@ -674,7 +674,7 @@ class LibraryRepository
         }
 
         // A path a library that already exists still configures, itself or through a folder
-        // above it, keeps its files, as LibraryConfigSyncService::purgeRemovedPaths() keeps
+        // above it, keeps its files, as LibrariesAndConnectionsSave::purgeRemovedPaths() keeps
         // them, so it removes nothing. That is a path moved to another library. A library the
         // save adds is no such case, because a save that renamed every library would otherwise
         // pass unseen, so its paths still count and the guard measures them.

@@ -34,7 +34,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\MetadataSourcePrecedence;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\MediaManager\MediaManagerFilenameLayoutSources;
 use App\MediaManager\MediaManagerLibraryRescans;
@@ -70,7 +70,7 @@ final class ConnectionsController
         private readonly LibraryRepository                     $libraryRepository,
         private readonly ViewRenderer                          $viewRenderer,
         private readonly ResultHandler                         $resultHandler,
-        private readonly LibraryConfigSyncService              $libraryConfigSyncService,
+        private readonly LibrariesAndConnectionsSave              $librariesAndConnectionsSave,
         private readonly ConnectionProbe                       $connectionProbe,
         private readonly LoggerInterface                        $logger,
         private readonly ConnectionRegistry                    $connectionRegistry,
@@ -314,7 +314,7 @@ final class ConnectionsController
         }
 
         $servingBefore = $this->connectionFirstFill->beforeSave();
-        $result = $this->libraryConfigSyncService->saveConnections($connections)->asAnswer()
+        $result = $this->librariesAndConnectionsSave->saveConnections($connections)->asAnswer()
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('upsertConnection saveConnections failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
@@ -446,7 +446,7 @@ final class ConnectionsController
         }
 
         $servingBefore = $this->connectionFirstFill->beforeSave();
-        $result = $this->libraryConfigSyncService->addMediaServerToPaths($id, $paths)->asAnswer()->log($this->resultHandler, __METHOD__);
+        $result = $this->librariesAndConnectionsSave->addMediaServerToPaths($id, $paths)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('addToLibraryPaths refused id=' . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
@@ -710,7 +710,7 @@ final class ConnectionsController
             return Cast::toString($c['id'] ?? '') !== $deleteId;
         }));
 
-        $result = $this->libraryConfigSyncService->saveConnections($connections, [$deleteId])->asAnswer()
+        $result = $this->librariesAndConnectionsSave->saveConnections($connections, [$deleteId])->asAnswer()
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('deleteConnection saveConnections failed error=' . $result->getMessage(), LogCategory::forClass(self::class));

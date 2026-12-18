@@ -28,7 +28,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\MetadataSourcePrecedence;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\MediaManager\MediaManagerFilenameLayoutSources;
 use App\MediaManager\MediaManagerLibraryRescans;
 use App\Web\Controllers\ConnectionsController;
@@ -59,8 +59,8 @@ final class ConnectionsControllerTest extends TestCase
 
     /** @var MockObject&LibraryRepository */
     private LibraryRepository $libraryRepo;
-    /** @var MockObject&LibraryConfigSyncService */
-    private LibraryConfigSyncService $syncService;
+    /** @var MockObject&LibrariesAndConnectionsSave */
+    private LibrariesAndConnectionsSave $syncService;
     /** @var MockObject&ViewRenderer */
     private ViewRenderer $viewRenderer;
     /** @var MockObject&ConnectionRegistry */
@@ -105,7 +105,7 @@ final class ConnectionsControllerTest extends TestCase
         $this->libraryRepo = $this->createMock(LibraryRepository::class);
         $this->connectionRegistry = $this->createMock(ConnectionRegistry::class);
         $this->webUrlIdentityProbe = $this->createMock(WebUrlIdentityProbe::class);
-        $this->syncService = $this->createMock(LibraryConfigSyncService::class);
+        $this->syncService = $this->createMock(LibrariesAndConnectionsSave::class);
         $this->viewRenderer = $this->createMock(ViewRenderer::class);
         $this->connectionProbe = self::createStub(ConnectionProbe::class);
         $this->servarrCommands = $this->createMock(ServarrCommandProcessor::class);

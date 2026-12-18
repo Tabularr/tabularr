@@ -12,7 +12,7 @@ use App\Core\Utils\MountMapResolver;
  *
  * It is the question an import and a restore ask about every library path they carry. Neither
  * is a person naming a path, so neither may write a test file the way
- * {@see \App\Library\Services\LibraryConfigSyncService::verifyLibraryPath()} does. A file
+ * {@see \App\Library\Services\LibrariesAndConnectionsSave::verifyLibraryPath()} does. A file
  * created in a library folder wakes every watcher on it, and a watcher such as Plex Autoscan
  * then queues a scan of the folder.
  */

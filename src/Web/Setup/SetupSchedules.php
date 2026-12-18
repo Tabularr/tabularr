@@ -15,7 +15,7 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ResultHandler;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Watch\WatcherCapability;
 use App\Scheduling\Models\Schedule;
 use App\Scheduling\Models\ScheduleCadence;
@@ -63,7 +63,7 @@ final readonly class SetupSchedules
         private ScheduleRepository       $scheduleRepository,
         private ScheduleSeeder           $scheduleSeeder,
         private LibraryRegistry          $libraryRegistry,
-        private LibraryConfigSyncService $libraryConfigSyncService,
+        private LibrariesAndConnectionsSave $librariesAndConnectionsSave,
         private NetworkShareLookup       $networkShareLookup,
         private WatcherCapability        $watcherCapability,
         private Config                   $config,
@@ -352,7 +352,7 @@ final readonly class SetupSchedules
             $libraries[] = $entry;
         }
 
-        return $this->libraryConfigSyncService->saveLibraries($libraries)->asAnswer()->log($this->resultHandler, __METHOD__);
+        return $this->librariesAndConnectionsSave->saveLibraries($libraries)->asAnswer()->log($this->resultHandler, __METHOD__);
     }
 
     private function schedule(string $systemKey): ?Schedule

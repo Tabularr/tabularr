@@ -15,7 +15,7 @@ covers:
   - src/Library/ValueObjects/ScanStart.php
   - src/Library/Health/LibrariesKeptAsideHealthCheck.php
   - src/Library/Health/RefusedScanHealthCheck.php
-  - src/Library/Services/LibraryConfigSyncService.php
+  - src/Library/Services/LibrariesAndConnectionsSave.php
   - src/Library/Scanner/ScanScopeResolver.php
   - src/Library/Scanner/ScanOutcomeSentence.php
   - src/Library/Files/MediaFileRemovalRepository.php

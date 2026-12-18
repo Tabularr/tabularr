@@ -175,7 +175,7 @@ final class SettingsBundleServiceTest extends TestCase
             ),
             new PresetSelectionSettings($this->uiPresetRepository, $resultHandler),
             // The config.json half is doubled: it writes a real file through
-            // LibraryConfigSyncService and has its own tests ({@see ConfigBundleSectionTest}).
+            // LibrariesAndConnectionsSave and has its own tests ({@see ConfigBundleSectionTest}).
             // What matters here is that this class asks for it and folds its summary in.
             $this->configBundleSection = $this->createMock(ConfigBundleSection::class),
             $resultHandler,

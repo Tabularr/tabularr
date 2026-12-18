@@ -38,7 +38,7 @@ use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Scanner\FileSearch;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\TitleTags\TitleTagRepository;
 use App\MediaServer\MediaServerIdentityRefresh;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
@@ -69,7 +69,7 @@ final class LibraryConfigCoverageTest extends TestCase
     private string $configPath;
     private SqliteConnection $db;
     private LibraryRepository $libraries;
-    private LibraryConfigSyncService $sync;
+    private LibrariesAndConnectionsSave $sync;
     private PathNavController $nav;
     private PathListController $pathLists;
     private PathNavRepository $pathListRepository;
@@ -122,7 +122,7 @@ final class LibraryConfigCoverageTest extends TestCase
         $events->method('record')->willReturnCallback(function (EventType $type, string $message): void {
             $this->events[] = $message;
         });
-        $this->sync = new LibraryConfigSyncService(
+        $this->sync = new LibrariesAndConnectionsSave(
             $config,
             $this->settings,
             $this->libraries,

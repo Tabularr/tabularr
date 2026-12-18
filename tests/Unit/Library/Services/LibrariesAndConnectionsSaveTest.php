@@ -37,7 +37,7 @@ use App\Library\Cleanup\LibraryPathDeletionCleaner;
 use App\Library\Exclusions\AppFolderPlaces;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\ScanOwedMergeRepository;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\MediaServer\MediaServerIdentityRefresh;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -50,16 +50,16 @@ use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Covers {@see LibraryConfigSyncService}, which saves the libraries and the connections into the
+ * Covers {@see LibrariesAndConnectionsSave}, which saves the libraries and the connections into the
  * database, their one store. The library repository is a mock, so a test reads what a save handed
  * it, and the connection repository is real over a migrated temporary database, because it is
  * final.
  *
  *   - The saves of the libraries, the work folders, and the connections, and what each refuses.
- *   - {@see LibraryConfigSyncService::verifyLibraryPath()} with empty and existing paths.
+ *   - {@see LibrariesAndConnectionsSave::verifyLibraryPath()} with empty and existing paths.
  */
 #[AllowMockObjectsWithoutExpectations]
-final class LibraryConfigSyncServiceTest extends TestCase
+final class LibrariesAndConnectionsSaveTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -1120,9 +1120,9 @@ final class LibraryConfigSyncServiceTest extends TestCase
         $this->libraryRegistry->method('getLibrariesAndWorkFolders')->willReturn([$library, $workFolder]);
     }
 
-    private function service(): LibraryConfigSyncService
+    private function service(): LibrariesAndConnectionsSave
     {
-        return new LibraryConfigSyncService(
+        return new LibrariesAndConnectionsSave(
             $this->config,
             $this->appSettingsRepository,
             $this->libraryRepository,

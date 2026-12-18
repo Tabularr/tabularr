@@ -37,7 +37,7 @@ use App\Core\Utils\PathReachability;
  * connections, a save, the copy of the libraries and the connections, and a two-store config.json.
  *
  * The boot path, through {@see \App\Config\Config}, and the save path, through
- * {@see \App\Library\Services\LibraryConfigSyncService}, both call in here, so the validation
+ * {@see \App\Library\Services\LibrariesAndConnectionsSave}, both call in here, so the validation
  * rules live in one place and produce typed {@see Connection} and {@see Library} models.
  * Those rules cover the default ports, key sanitization, matching a media type to a
  * connection type, path overlap and duplicate detection.

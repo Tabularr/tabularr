@@ -21,7 +21,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Notifications\NotificationTarget;
 use App\Notifications\NotificationTargetRepository;
 use App\Tasks\Triggers\Trigger;
@@ -50,7 +50,7 @@ class SecretsBundleSection
 {
     public function __construct(
         private readonly ConnectionRegistry $connectionRegistry,
-        private readonly LibraryConfigSyncService $libraryConfigSyncService,
+        private readonly LibrariesAndConnectionsSave $librariesAndConnectionsSave,
         private readonly NotificationTargetRepository $targets,
         private readonly UserRepository $users,
         private readonly ApiTokenRepository $tokens,
@@ -213,7 +213,7 @@ class SecretsBundleSection
             // A key turns a connection back on, so the save is bracketed as a settings page
             // brackets its own, and the connection starts each library it serves unfilled.
             $servingBefore = $this->connectionServing->beforeSave();
-            $saved = $this->libraryConfigSyncService->saveConnections($payload)->log($this->resultHandler, __METHOD__);
+            $saved = $this->librariesAndConnectionsSave->saveConnections($payload)->log($this->resultHandler, __METHOD__);
             $this->connectionServing->afterSave($servingBefore);
             if ($saved->isFailure()) {
                 return Result::invalidArgumentFailure('Connection keys could not be saved: ' . ReaderMessage::of($saved), LogLevel::Warning)->withCause($saved)

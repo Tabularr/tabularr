@@ -28,7 +28,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathPresence;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 
 /**
  * The configuration half of a settings bundle: libraries, connections, the client mount
@@ -36,7 +36,7 @@ use App\Library\Services\LibraryConfigSyncService;
  *
  * It exists because {@see SettingsBundleService} owns the bundle format and must not also
  * know where each setting is kept. The read path goes through the registries and the write
- * path through {@see \App\Library\Services\LibraryConfigSyncService}, which saves the
+ * path through {@see \App\Library\Services\LibrariesAndConnectionsSave}, which saves the
  * libraries and the connections in the database, and {@see ConfigJsonStore}, which writes
  * config.json, so an imported configuration lands through the same checks, writes, and cache
  * bumps a Settings save uses.
@@ -63,7 +63,7 @@ use App\Library\Services\LibraryConfigSyncService;
  *
  * It is not `final`, for the reason {@see SettingsBundleService} is not. That class's tests
  * double this boundary to exercise the bundle format without standing up config.json, the
- * two registries and LibraryConfigSyncService's many collaborators. The behavior here is
+ * two registries and LibrariesAndConnectionsSave's many collaborators. The behavior here is
  * covered directly by {@see \Tests\Unit\Backup\SettingsBundle\ConfigBundleSectionTest}.
  *
  * @phpstan-type ConfigSummary array{libraries:int, connections:int, global:int, missing_paths:list<string>, keys_needed:list<string>}
@@ -94,7 +94,7 @@ class ConfigBundleSection
         private readonly LibraryRegistry          $libraryRegistry,
         private readonly ConnectionRegistry       $connectionRegistry,
         private readonly SettingsStoreReader      $settingsStoreReader,
-        private readonly LibraryConfigSyncService $libraryConfigSyncService,
+        private readonly LibrariesAndConnectionsSave $librariesAndConnectionsSave,
         private readonly ConfigJsonStore          $configJsonStore,
         private readonly ResultHandler            $resultHandler,
         private readonly LoggerInterface          $logger,
@@ -383,7 +383,7 @@ class ConfigBundleSection
             return Result::successWithInt(0, 'No connections in the bundle.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $saved = $this->libraryConfigSyncService->saveConnections($payload)->log($this->resultHandler, __METHOD__);
+        $saved = $this->librariesAndConnectionsSave->saveConnections($payload)->log($this->resultHandler, __METHOD__);
         if ($saved->isFailure()) {
             return Result::invalidArgumentFailure(
                 'Connections could not be saved: ' . ReaderMessage::of($saved),
@@ -481,7 +481,7 @@ class ConfigBundleSection
             return Result::successWithInt(0, 'No libraries in the bundle.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $saved = $this->libraryConfigSyncService
+        $saved = $this->librariesAndConnectionsSave
             ->saveLibraries(array_values($payload), requirePathsExist: false)
             ->log($this->resultHandler, __METHOD__);
         if ($saved->isFailure()) {

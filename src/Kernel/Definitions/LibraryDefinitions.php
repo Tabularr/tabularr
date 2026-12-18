@@ -48,7 +48,7 @@ use App\Library\Scanner\ShareMountPoints;
 use App\Library\Scanner\UnreadableFileRecord;
 use App\Library\Scanner\UnreadableLibraryPathHealthCheck;
 use App\Library\Scanner\UnreadableScanPathRepository;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\TitleTags\ChangedTitleTagQueue;
 use App\Library\TitleTags\Remote\RemoteTagGateway;
@@ -260,8 +260,8 @@ final class LibraryDefinitions
             MigrationCoordinator::class      => autowire(),
             RowUpdatePublisherFactory::class => autowire(),
             // An explicit closure, because it constructs a fresh ConfigNormalizer inline.
-            LibraryConfigSyncService::class => factory(function (Container $container) {
-                return new LibraryConfigSyncService(
+            LibrariesAndConnectionsSave::class => factory(function (Container $container) {
+                return new LibrariesAndConnectionsSave(
                     self::resolve($container, Config::class),
                     self::resolve($container, AppSettingsRepository::class),
                     self::resolve($container, LibraryRepository::class),
@@ -292,7 +292,7 @@ final class LibraryDefinitions
                 self::resolve($container, \App\Connections\Registry\ConnectionRegistry::class),
                 self::resolve($container, \App\Config\Registry\LibraryRegistry::class),
                 self::resolve($container, LibraryRepository::class),
-                self::resolve($container, LibraryConfigSyncService::class),
+                self::resolve($container, LibrariesAndConnectionsSave::class),
                 self::resolve($container, \App\Library\Files\MediaFileScopeRepository::class),
                 self::resolve($container, \App\Library\Cleanup\BulkDeletionGuard::class),
                 self::resolve($container, VersionedCache::class),

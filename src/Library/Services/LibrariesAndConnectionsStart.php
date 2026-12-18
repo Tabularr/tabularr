@@ -38,7 +38,7 @@ use App\Library\Libraries\Location\MediaLocationMover;
  * Every start first makes config.json agree with the database after a media location move that
  * stopped before it finished, see {@see MediaLocationMover::settleInterrupted()}, and then points
  * the files under a path a save left owed at their libraries, for a process that stopped in
- * between, see {@see LibraryConfigSyncService::settleOwedAffinity()}.
+ * between, see {@see LibrariesAndConnectionsSave::settleOwedAffinity()}.
  */
 final class LibrariesAndConnectionsStart
 {
@@ -51,7 +51,7 @@ final class LibrariesAndConnectionsStart
         private readonly LibrariesAndConnectionsImport $import,
         private readonly LibrariesAndConnectionsCopy $copy,
         private readonly StoredLibrariesAndConnections $stored,
-        private readonly LibraryConfigSyncService $saves,
+        private readonly LibrariesAndConnectionsSave $saves,
         private readonly LibrariesKeptAside $keptAside,
         private readonly OtherRootsCopy $otherRootsCopy,
         private readonly MediaLocationMover $mediaLocationMover,

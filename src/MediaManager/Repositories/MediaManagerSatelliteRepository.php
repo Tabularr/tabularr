@@ -142,7 +142,7 @@ class MediaManagerSatelliteRepository
      * Cached through {@see VersionedCache} under {@see CacheNamespace::LIBRARY_PATHS}, the
      * namespace {@see \App\Library\Libraries\LibraryPathCache} uses.
      * {@see \App\Library\Libraries\LibraryRepository} bumps it on a library-path write, and
-     * {@see \App\Library\Services\LibraryConfigSyncService::saveConnections()} bumps it when the
+     * {@see \App\Library\Services\LibrariesAndConnectionsSave::saveConnections()} bumps it when the
      * connections behind these paths change.
      *
      * A plain instance field memoized on first read does not work here, because under

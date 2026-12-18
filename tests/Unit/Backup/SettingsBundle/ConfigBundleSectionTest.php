@@ -28,7 +28,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathPresence;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -50,7 +50,7 @@ final class ConfigBundleSectionTest extends TestCase
 
     private string $configPath;
     private ConfigBundleSection $section;
-    private LibraryConfigSyncService&\PHPUnit\Framework\MockObject\MockObject $syncService;
+    private LibrariesAndConnectionsSave&\PHPUnit\Framework\MockObject\MockObject $syncService;
     /** @var array<string, mixed>|null */
     private ?array $savedConnections = null;
 
@@ -111,7 +111,7 @@ final class ConfigBundleSectionTest extends TestCase
             new Library('downloads', 'Downloads', '', [new LibraryPath('/downloads', 'unknown', 1, null, false)], LibraryKind::WorkFolder),
         ]);
 
-        $this->syncService = $this->createMock(LibraryConfigSyncService::class);
+        $this->syncService = $this->createMock(LibrariesAndConnectionsSave::class);
         $this->syncService->method('saveConnections')->willReturnCallback(
             /** @param array<int|string, mixed> $saved */
             function (array $saved, array $deletedKeys = []) use ($connectionFailure): Result {
@@ -1048,7 +1048,7 @@ final class ConfigBundleSectionTest extends TestCase
     // Helpers
 
     /**
-     * The payload {@see LibraryConfigSyncService::saveConnections()} was handed, for the
+     * The payload {@see LibrariesAndConnectionsSave::saveConnections()} was handed, for the
      * given connection id. Captured through the double rather than read back off disk:
      * this section's contract is what it asks the config writer to persist.
      *
