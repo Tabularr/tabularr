@@ -490,7 +490,7 @@ class RunList implements RunTitles
     {
         $read = $this->runner->fetchAll(
             'SELECT title, first, first_path, files FROM temp.run_titles WHERE first > :after ORDER BY first LIMIT :limit',
-            [':after' => [$afterFirst, SQLITE3_INTEGER], ':limit' => [self::BATCHES_PER_READ, SQLITE3_INTEGER]],
+            [':after' => [$afterFirst, SQLITE3_INTEGER], ':limit' => [SettingsRegistry::TASK_RUN_LIST_BATCHES_PER_READ, SQLITE3_INTEGER]],
             'RunList titlesAfter',
             LogCategory::forClass(self::class),
         );
