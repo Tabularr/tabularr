@@ -52,12 +52,14 @@ final class TemplateCopyFollowTest extends TestCase
     private const string APP_DIR = __DIR__ . '/../../..';
 
     private SqliteConnection $db;
+    private string $dir;
     private UiPresetRepository $presets;
     private MediaTablePresetService $service;
 
     protected function setUp(): void
     {
         $dir = $this->createTemporaryDirectory('template-copies');
+        $this->dir = $dir;
         $config = self::createStub(Config::class);
         $config->method('getDbDir')->willReturn($dir);
         $config->method('getAppDir')->willReturn(self::APP_DIR);
@@ -165,6 +167,42 @@ final class TemplateCopyFollowTest extends TestCase
         self::assertSame('Movie Browser', PresetSource::stored($this->row('Movie Browser')['source_json'])?->templateRecord?->templateName, 'It still has the name the template had.');
     }
 
+    /**
+     * A person who saves a copy while a starting worker gives it its template's new form keeps their change
+     * for good: the save either lands after the follow and makes the copy theirs, or waits for the follow and
+     * then does. Read and written in steps, the follow wrote its record after the person's save, which made
+     * their form the one the copy was saved with, so the next form of the template overwrote it.
+     */
+    public function testAPersonsSaveDuringTheFollowIsNeverOverwritten(): void
+    {
+        $this->addFromTemplates('Movie Browser', 'movie-browser');
+        $id = $this->row('Movie Browser')['id'];
+        $mine = json_encode([['key' => 'file.filename', 'pinned' => true], ['key' => 'video.format']], JSON_THROW_ON_ERROR);
+        $person = $this->personOnAnotherConnection();
+        $saved = false;
+        $newer = $this->newerTemplate(['description' => 'A newer form.']);
+        $reads = 0;
+        // The follow reads the template folder once to compare and once to note what it wrote, and the person
+        // saves between the two, as a save in another worker can at any moment.
+        $follow = $this->followReading($newer, function () use (&$reads, &$saved, $person, $id, $mine): void {
+            if (++$reads === 2) {
+                $saved = $person->saveColumnPreset(new Request('POST', '/ui/media/column-presets/save', body: ['name' => 'Movie Browser', 'preset_id' => $id, 'columns_json' => $mine]))->isSuccess();
+            }
+        });
+
+        $this->assertSucceeded($follow->follow());
+        if (!$saved) {
+            // The follow held the write, so the person's save waited and lands now.
+            $this->assertSucceeded($person->saveColumnPreset(new Request('POST', '/ui/media/column-presets/save', body: ['name' => 'Movie Browser', 'preset_id' => $id, 'columns_json' => $mine])));
+        }
+        $newest = $this->newerTemplate(['description' => 'The newest form.', 'config' => [['key' => 'file.filename', 'pinned' => true], ['key' => 'file.file_size']]]);
+        $this->assertSucceeded($this->follow($newest)->follow());
+
+        $row = $this->row('Movie Browser');
+        self::assertSame(['file.filename', 'video.format'], array_column(Cast::toList(json_decode($row['config_json'], true, flags: JSON_THROW_ON_ERROR)), 'key'), 'The person\'s columns stay.');
+        self::assertNotSame('The newest form.', $row['description']);
+    }
+
     /** Saves a template through the builder's save as Import Template does. */
     private function addFromTemplates(string $name, string $id): void
     {
@@ -191,6 +229,51 @@ final class TemplateCopyFollowTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
 
         return new TemplateCopyFollow($this->presets, new PresetTemplateRepository($config, $logger), new ResultHandler($logger));
+    }
+
+    /** A follow that calls `$onRead` each time it reads the template folder. */
+    private function followReading(string $appDir, \Closure $onRead): TemplateCopyFollow
+    {
+        $config = self::createStub(Config::class);
+        $config->method('getAppDir')->willReturnCallback(static function () use ($appDir, $onRead): string {
+            $onRead();
+
+            return $appDir;
+        });
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new TemplateCopyFollow($this->presets, new PresetTemplateRepository($config, $logger), new ResultHandler($logger));
+    }
+
+    /** The preset save of a person in another worker, on its own connection to the same database. */
+    private function personOnAnotherConnection(): MediaTablePresetService
+    {
+        $config = self::createStub(Config::class);
+        $config->method('getDbDir')->willReturn($this->dir);
+        $config->method('getAppDir')->willReturn(self::APP_DIR);
+        $logger = self::createStub(LoggerInterface::class);
+        $handler = new ResultHandler($logger);
+        $main = new MainDatabase(new SystemMonotonicClock(), $config, $logger);
+        $main->getDb()->busyTimeout(20);
+        $presets = new UiPresetRepository($main, $logger, $handler, new SqliteRunnerFactory());
+        $templates = new PresetTemplateRepository($config, $logger);
+        $reader = new PresetFileReader(new PresetShapes(), null);
+        $cache = self::createStub(VersionedCache::class);
+        $cache->method('bump')->willReturn(Result::success());
+
+        return new MediaTablePresetService(
+            $presets,
+            new StylePresetRepository($presets, $cache, $handler),
+            $templates,
+            $reader,
+            \Tests\Support\References\ReferenceDirectories::holding([]),
+            new FilterValueChoicesReader(new ShippedExtensionGroups(), self::createConfiguredStub(LibraryRepository::class, ['listLibraries' => Result::successWithArray([]), 'listLibrariesWithPaths' => Result::successWithArray([])]), $handler),
+            new PresetSources($presets, new IncludedPresets($templates, $reader, $handler), new PresetSourceSeal($this->dir . '/seal.key'), $handler),
+            new TemplateCopyFollow($presets, $templates, $handler),
+            $handler,
+            $logger,
+            \Tests\Support\Config\FixedLibraryRegistry::withMusic(),
+        );
     }
 
     /**

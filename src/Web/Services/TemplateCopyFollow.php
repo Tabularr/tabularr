@@ -114,8 +114,8 @@ final readonly class TemplateCopyFollow
             return $listed;
         }
         $followed = 0;
-        foreach ($listed->getValue() as ['id' => $id, 'type' => $type, 'name' => $name, 'source' => $source]) {
-            $one = $this->followOne($id, $type, $name, $source)->log($this->resultHandler, __METHOD__);
+        foreach ($listed->getValue() as ['id' => $id, 'type' => $type]) {
+            $one = $this->presets->inOneWrite(fn(): Result => $this->followOne($id, $type), 'follow a copy of a template')->log($this->resultHandler, __METHOD__);
             $followed += $one->isSuccess() && $one->getValue() ? 1 : 0;
         }
 
@@ -124,14 +124,23 @@ final readonly class TemplateCopyFollow
     }
 
     /**
-     * Whether the copy took its template's present form.
+     * Whether the copy took its template's present form. It runs inside one write transaction and reads the
+     * copy there, so a person's save of it in another worker comes wholly before the follow, which then
+     * leaves the copy as theirs, or wholly after, which makes it theirs from then on, and a second worker
+     * that follows at the same start reads the record the first one wrote and writes nothing.
      *
      * @return Result<bool>
      */
-    private function followOne(string $id, string $type, string $current, PresetSource $source): Result
+    private function followOne(string $id, string $type): Result
     {
-        $record = $source->templateRecord;
-        if ($record === null) {
+        $found = $this->presets->findPreset($type, $id);
+        if ($found->isFailure()) {
+            return $found;
+        }
+        $preset = $found->getValue();
+        $source = $preset?->source;
+        $record = $source?->templateRecord;
+        if ($preset === null || $source === null || $record === null) {
             return Result::successWithBool(false, '', LogLevel::Debug);
         }
         $found = $this->templates->findTemplate($type, $record->template);
@@ -152,6 +161,7 @@ final readonly class TemplateCopyFollow
         if ($source->isChanged || $stored->getValue() !== $record->savedFingerprint) {
             return Result::successWithBool(false, 'Copy ' . $id . ' was changed, so it is the person\'s own.', LogLevel::Debug);
         }
+        $current = $preset->name;
         $name = $this->nameOf($type, $id, $current, $templateName, $record);
         if ($name->isFailure()) {
             return $name;

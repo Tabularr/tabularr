@@ -9,6 +9,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -60,6 +61,7 @@ class UiPresetRepository implements TitleTagReferenceStore
 
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $runner;
+    private readonly SqliteTransactionRunner $transactions;
 
     public function __construct(
         MainDatabase     $mainDatabase,
@@ -73,6 +75,7 @@ class UiPresetRepository implements TitleTagReferenceStore
             $this->logger,
             SqliteRetryPolicy::defaultWrite(),
         );
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
     }
 
     // -------------------------------------------------------------------------
@@ -364,6 +367,20 @@ class UiPresetRepository implements TitleTagReferenceStore
         }
 
         return Result::successWithArray($copies, 'Listed the copies of templates.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Runs `$work` in one write transaction that `BEGIN IMMEDIATE` opens, so that what it reads of a copy of a
+     * template is still what is stored when it writes, because a save of the same preset in another worker
+     * waits for it and then reads what it wrote. A failed `$work` writes nothing.
+     *
+     * @template T
+     * @param callable(): Result<T> $work
+     * @return Result<T>
+     */
+    public function inOneWrite(callable $work, string $context): Result
+    {
+        return $this->transactions->runSavepoint($work, $context);
     }
 
     /**
