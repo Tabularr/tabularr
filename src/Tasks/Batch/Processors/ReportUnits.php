@@ -107,6 +107,25 @@ class ReportUnits
      */
     public function nameShared(int $jobId, ReportUnit $unit, int $count, array $shared): array
     {
+        $labels = $this->nameApart($jobId, $count, $shared);
+        if ($jobId > 0 && $count > 0) {
+            $this->stamp($jobId, $unit, $count);
+        }
+
+        return $labels;
+    }
+
+    /**
+     * Names again the units of `$shared`, which hold every unit of each name they hold, as
+     * {@see nameShared()} does, for a run that reads the units that share a name a page of names
+     * at a time and stamps the run with {@see stamp()} once it named the last page.
+     *
+     * @param array<int, array{string, string, ?string}> $shared each unit that shares its name, as
+     *        its name, the folder or file it names, and its season, by its row id
+     * @return array<int, string> Each of those units' new name by its row id.
+     */
+    public function nameApart(int $jobId, int $count, array $shared): array
+    {
         $labels = [];
         if ($shared !== []) {
             $byKey = [];
@@ -117,15 +136,17 @@ class ReportUnits
                 $labels[(int) substr($key, 1)] = $label;
             }
         }
-        if ($jobId < 1 || $count < 1) {
-            return $labels;
-        }
-        if ($labels !== []) {
+        if ($jobId > 0 && $count > 0 && $labels !== []) {
             $this->repository->relabelUnits($jobId, $labels)->log($this->resultHandler, __METHOD__);
         }
-        $this->repository->stampUnits($jobId, $unit, $count)->log($this->resultHandler, __METHOD__);
 
         return $labels;
+    }
+
+    /** Stamps the run with its unit and its count of units, once it wrote and named its last unit. */
+    public function stamp(int $jobId, ReportUnit $unit, int $count): void
+    {
+        $this->repository->stampUnits($jobId, $unit, $count)->log($this->resultHandler, __METHOD__);
     }
 
     /**
