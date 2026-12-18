@@ -447,6 +447,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A preset you add from Templates takes each later fix of its template while you leave it as
+  it is.** A column, filter, or style preset added from the Templates tab, and each starter preset,
+  now takes the template's new form when an update ships one, its new name included while the
+  preset still has the template's name. A preset you change in any way, its name or its description
+  included, keeps what you saved from then on, and so does a duplicate of a preset. The update finds
+  the copies you saved before it that still match a form their template had, and those follow too.
 - **Tasks — Accept Staged Output's reasons on the Tasks page are clearer.** A refused Accept names
   the Staged Files row and the first part of a join rather than "the row" and "part 1", and says
   "a file that Accept moves" rather than "a file the install moves". When the trash could not take

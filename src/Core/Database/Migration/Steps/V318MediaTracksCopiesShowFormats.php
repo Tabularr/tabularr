@@ -33,7 +33,7 @@ use App\Core\Utils\RowCast;
  * any other preset is one a person made or changed. Every other column keeps its settings and its
  * place, and the name stays. The description stays too, except the Video Tracks and Audio Tracks
  * description the template shipped, which named the codecs and now names the formats. A starter
- * preset that follows its template is left to {@see \App\Web\Services\StarterPresetFollow}.
+ * preset that follows its template is left to {@see \App\Web\Services\TemplateCopyFollow}.
  */
 final class V318MediaTracksCopiesShowFormats implements MigrationStep
 {
@@ -210,7 +210,7 @@ final class V318MediaTracksCopiesShowFormats implements MigrationStep
         return $fixed;
     }
 
-    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\StarterPresetFollow} reads. */
+    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\TemplateCopyFollow} reads. */
     private static function isFollowingStarter(string $source): bool
     {
         $decoded = $source === '' ? null : Json::decodeValue($source, $problem);

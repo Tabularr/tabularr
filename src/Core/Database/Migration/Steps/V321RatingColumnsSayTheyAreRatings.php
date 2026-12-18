@@ -30,7 +30,7 @@ use App\Core\Utils\RowCast;
  * compared by the canonical text {@see V313TemplateCopiesTakeTheirFixes::canonical()} writes,
  * because any other preset is one a person made or changed. Every other column keeps its settings
  * and its place, and the name and the description stay. A starter preset that follows its template
- * is left to {@see \App\Web\Services\StarterPresetFollow}.
+ * is left to {@see \App\Web\Services\TemplateCopyFollow}.
  */
 final class V321RatingColumnsSayTheyAreRatings implements MigrationStep
 {
@@ -191,7 +191,7 @@ final class V321RatingColumnsSayTheyAreRatings implements MigrationStep
         return $fixed;
     }
 
-    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\StarterPresetFollow} reads. */
+    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\TemplateCopyFollow} reads. */
     private static function isFollowingStarter(string $source): bool
     {
         $decoded = $source === '' ? null : Json::decodeValue($source, $problem);

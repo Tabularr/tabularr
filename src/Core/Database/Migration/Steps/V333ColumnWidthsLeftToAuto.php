@@ -29,7 +29,7 @@ use App\Core\Utils\RowCast;
  * compared by the canonical text {@see V313TemplateCopiesTakeTheirFixes::canonical()} writes,
  * because any other preset is one a person made or changed. The columns keep their order and every other
  * setting, and the name and the description stay. A starter preset that follows its template is left
- * to {@see \App\Web\Services\StarterPresetFollow}.
+ * to {@see \App\Web\Services\TemplateCopyFollow}.
  */
 final class V333ColumnWidthsLeftToAuto implements MigrationStep
 {
@@ -342,7 +342,7 @@ final class V333ColumnWidthsLeftToAuto implements MigrationStep
             || in_array(substr($key, (int) strrpos($key, '.') + 1), self::FIXED_FIELDS, true);
     }
 
-    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\StarterPresetFollow} reads. */
+    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\TemplateCopyFollow} reads. */
     private static function isFollowingStarter(string $source): bool
     {
         $decoded = $source === '' ? null : Json::decodeValue($source, $problem);
