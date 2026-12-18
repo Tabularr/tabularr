@@ -197,7 +197,7 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
         // results bar shows, so the line says only what else happened: a pause, the files left as
         // they are, and the shares that did not answer.
         $message = trim(($stopped === 'scan' ? 'Paused for a library scan. The next run goes on after the scan. ' : '')
-            . ($left === 0 ? '' : sprintf('%s left as %s.', $left === 1 ? 'One was' : CountFormatter::format($left) . ' were', $left === 1 ? 'it was' : 'they were')));
+            . ($left === 0 ? '' : ($left === 1 ? 'The other was left as it was.' : 'The others were left as they were.')));
         $silent = $shares->silentShareSentences();
         if ($silent !== []) {
             $message .= ' ' . implode(' ', $silent);

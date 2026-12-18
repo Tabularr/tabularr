@@ -25,6 +25,7 @@ use App\Tasks\System\CompressUpdateBackupsLauncher;
 use App\Tasks\System\CompressUpdateBackupsSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -280,6 +281,7 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
         $result = $this->task()->execute(self::createStub(TaskExecutionContext::class), $reporter);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
+        SystemTaskLines::assertLeavesTheCountToTheBar($outcome);
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
 
         return new SystemTaskOutcome(str_replace("\u{00A0}", ' ', $outcome->message), $outcome->notable, $outcome->withErrors, count: $outcome->count);

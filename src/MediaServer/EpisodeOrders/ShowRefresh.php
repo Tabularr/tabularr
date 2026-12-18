@@ -27,6 +27,15 @@ readonly class ShowRefresh
         private KeptOrderRepository $kept,
     ) {}
 
+    /** The end of the refusal for a series the server does not hold. */
+    private const string NOT_HELD = 'does not hold this series.';
+
+    /** Whether `$refreshed` is the refusal for a series the server does not hold. */
+    public static function isNotHeld(Result $refreshed): bool
+    {
+        return $refreshed->isFailure() && str_ends_with($refreshed->getMessage(), ' ' . self::NOT_HELD);
+    }
+
     /**
      * Asks the server to refresh the series and forgets its kept read.
      *
@@ -41,7 +50,7 @@ readonly class ShowRefresh
         }
         $target = $targets->getValue()[0] ?? null;
         if ($server === null || $target === null) {
-            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' does not hold this series.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' ' . self::NOT_HELD, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         $shows = $this->planner->shows($server, $target);
         if ($shows->isFailure()) {

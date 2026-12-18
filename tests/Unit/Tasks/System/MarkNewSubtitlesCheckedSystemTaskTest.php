@@ -4,13 +4,27 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\Cli\RunOptions;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\Extensions\ExtensionGroupService;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleFilter;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleOrigin;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleShow;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleStatus;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Support\TaskOptionApplier;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\System\MarkNewSubtitlesCheckedSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\SystemTaskLines;
 
 /**
  * The page's filters travel to Mark New Subtitles as Checked as a query string and come back as
@@ -39,5 +53,32 @@ final class MarkNewSubtitlesCheckedSystemTaskTest extends TestCase
     {
         self::assertSame('1 subtitle is marked as checked, and New Subtitles lists it on Checked.', MarkNewSubtitlesCheckedSystemTask::outcomeSentence(1));
         self::assertSame('335,000 subtitles are marked as checked, and New Subtitles lists them on Checked.', MarkNewSubtitlesCheckedSystemTask::outcomeSentence(335000));
+    }
+
+    /** A finished run's line says nothing the bar's "120 subtitles marked" says. */
+    public function testAFinishedRunLeavesItsCountToTheBar(): void
+    {
+        $checks = self::createStub(SubtitleChecks::class);
+        $checks->method('markSelectionChecked')->willReturn(Result::successWithInt(120));
+        $taskRunOptions = new TaskRunOptions();
+        $runOptions = new RunOptions([]);
+        $task = new MarkNewSubtitlesCheckedSystemTask(
+            $checks,
+            self::createStub(NewSubtitlesNotifier::class),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            self::createStub(TaskDeadline::class),
+            $taskRunOptions,
+            new TaskOptionApplier($runOptions, $taskRunOptions, self::createStub(ExtensionGroupService::class)),
+            $runOptions,
+        );
+        $context = new TaskExecutionContext(7, 'manual', [MarkNewSubtitlesCheckedSystemTask::OPTION_FILTER => 'status=waiting'], [], null);
+        self::assertTrue($task->validate($context)->isSuccess());
+
+        $result = $task->execute($context, self::createStub(TaskProgressReporter::class));
+
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('120 subtitles marked.', $outcome->terminalMessage());
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
     }
 }
