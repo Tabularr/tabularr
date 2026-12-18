@@ -13,7 +13,6 @@ use App\Backup\LibraryList\LibraryListArchive;
 use App\Backup\LibraryList\LibraryListExporter;
 use App\Backup\LibraryList\LibraryListFolder;
 use App\Backup\LibraryList\LibraryListTitleFacts;
-use App\Backup\PendingConfigRestore;
 use App\Backup\PendingRestoreReport;
 use App\Backup\RestoreLock;
 use App\Backup\RestoreReportService;
@@ -67,7 +66,6 @@ final class BackupDefinitions
             ConnectionServingSave::class        => get(ConnectionFirstFill::class),
             // Applies a restore's settings on the boot after a deferred Windows swap. It is
             // registered so Bootstrap can resolve it rather than autowire it.
-            PendingConfigRestore::class         => autowire(),
             // The reporting sibling, on the same boot and for the same swap.
             PendingRestoreReport::class         => autowire(),
             // Backs up the database a waiting restore replaces, before the start opens anything.

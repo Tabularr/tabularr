@@ -8,7 +8,9 @@ use App\Backup\Recovery\PreUpdateBackupName;
 use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
+use App\Config\ConfigSchema;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Core\AppVersion;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\DatabaseDamageMarker;
@@ -46,7 +48,6 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
-use App\Library\Libraries\ServedConnection;
 use App\Scheduling\ScheduleRealigner;
 use App\Tasks\Execution\RunningTaskInspector;
 
@@ -72,7 +73,7 @@ class BackupService
         private readonly PendingSchemaMigration $pendingSchemaMigration,
         private readonly VersionedCache        $versionedCache,
         private readonly PowerIntentFile       $powerIntentFile,
-        private readonly ConfigRestoreSection  $configRestoreSection,
+        private readonly RestoredSettings      $restoredSettings,
         private readonly ScheduleRealigner     $scheduleRealigner,
         private readonly RestoreReportService  $restoreReportService,
         private readonly DirectoryWriteAccess  $directoryWriteAccess,
@@ -80,6 +81,7 @@ class BackupService
         private readonly SqliteIntegrityCheck  $integrityCheck,
         private readonly DatabaseDamageMarker  $damageMarker,
         private readonly ConnectionServingSave $connectionServing,
+        private readonly ConnectionRegistry    $connectionRegistry,
         private readonly RestoreLock           $restoreLock,
         private readonly BackupFileProbe       $fileProbe,
         private readonly RunningTaskInspector  $runningTasks,
@@ -1422,31 +1424,21 @@ class BackupService
      * nothing holds anything, because {@see SqliteFileSwap::applyPending()} runs in
      * MainDatabase's constructor, before any connection is opened.
      *
-     * The backup's settings are parked alongside it and applied by
-     * {@see PendingConfigRestore} on the boot that lands the database, never before. A
-     * config.json naming libraries the live database does not hold is the same broken
-     * half-restore as a database holding rows for libraries config.json does not name.
-     *
-     * What each connection served before the restore is parked with them, because the boot
-     * that applies the settings reads tables that already agree with them. A backup with no
-     * settings parks neither, so that boot compares nothing.
+     * The backup's settings wait inside the parked database, and {@see RestoredSettings} applies
+     * them on the start that lands it, never before.
      *
      * An older parked restore stays whole until this one is parked, and no restore lands with
-     * another's settings, or without its own. {@see SqliteFileSwap::park()} says how.
+     * another's report. {@see SqliteFileSwap::park()} says how.
      *
-     * @param string $configSnapshot the backup's config file bytes, or '' when it carried none
-     * @param string $servingJson what each connection serves now, or '' for a backup with no settings
      * @param string $reportJson the post-restore report, or '' when it could not be encoded
      * @return Result<bool> Whether a restart was arranged; failure means the restore
      *                      could not even be parked, and nothing was changed.
      */
-    private function deferToNextBoot(string $sourcePath, string $dbPath, string $configSnapshot, string $servingJson, string $reportJson): Result
+    private function deferToNextBoot(string $sourcePath, string $dbPath, string $reportJson): Result
     {
-        // None of these is part of the success condition: losing the settings costs the user a
-        // retype, losing the database costs them the library.
+        // The report is not part of the success condition: losing it costs the user the dialog,
+        // losing the database costs them the library.
         $parked = SqliteFileSwap::park($sourcePath, $dbPath, [
-            SqliteFileSwap::PENDING_CONFIG_SUFFIX  => $configSnapshot,
-            SqliteFileSwap::PENDING_SERVING_SUFFIX => $servingJson,
             SqliteFileSwap::PENDING_REPORT_SUFFIX  => $reportJson,
         ])->log($this->resultHandler, __METHOD__);
         if ($parked->isFailure()) {
@@ -1455,16 +1447,9 @@ class BackupService
                 . ReaderMessage::of($parked) . '). The current database is intact. Nothing changes.',
             )->withCause($parked)->withCategory(LogCategory::forClass(self::class));
         }
-        foreach ($parked->getValue() as $suffix) {
-            $this->logger->warning(match ($suffix) {
-                SqliteFileSwap::PENDING_CONFIG_SUFFIX => 'The restored database is staged, but its settings could not be parked '
-                    . 'with it. Libraries and connections keep their current configuration.',
-                SqliteFileSwap::PENDING_SERVING_SUFFIX => 'The restored database is staged, but what each connection served before could '
-                    . 'not be parked with it. A connection the restore turns on starts unfilled only '
-                    . 'where its restored settings differ from its restored row.',
-                default => 'The restore is staged, but its report could not be parked with it. The '
-                    . 'confirmation dialog will not appear after the restart.',
-            }, LogCategory::forClass(self::class));
+        if ($parked->getValue() !== []) {
+            $this->logger->warning('The restore is staged, but its report could not be parked with it. The '
+                . 'confirmation dialog will not appear after the restart.', LogCategory::forClass(self::class));
         }
 
         if (!LifecycleSupervision::isSupervised()) {
@@ -1547,25 +1532,29 @@ class BackupService
         // path, the one file in this operation that other processes hold open. The live
         // config file is never overwritten. See {@see recoverConfigSnapshot()} for where a
         // differing snapshot lands instead.
+        // The settings of the backup wait in the database it brings, with the connections as they
+        // are now and what each serves now, which are read before the swap replaces the tables
+        // they are read from. They travel with the file through every way the swap lands, and are
+        // applied once that database is the live one and its schema is current. See RestoredSettings.
+        $connectionsBefore = [];
+        foreach ($this->connectionRegistry->getConnections() as $connection) {
+            $connectionsBefore[$connection->id] = $connection->toConfigArray();
+        }
+        $servingBefore = $this->connectionServing->beforeSave();
         $restoredDb = new SqliteConnection($sourcePath);
         $configSnapshot = $this->readRestoredConfigSnapshot($restoredDb, $backupId);
         $this->markRestoredBackupCreated($restoredDb, $backup);
+        $settingsWait = RestoredSettings::leaveWaiting($restoredDb, $configSnapshot, $connectionsBefore, $servingBefore);
         $restoredDb->close();
-        $recoveredConfigPath = $this->recoverConfigSnapshot($configSnapshot);
-
-        // What each connection serves now, read before the swap replaces the tables it is
-        // read from. The restored tables already agree with the restored settings, so a
-        // snapshot taken after the swap would never see a connection the restore turns on.
-        //
-        // A backup that carried no settings keeps config.json, and with it what each
-        // connection serves, so nothing is read and nothing is compared. The restored
-        // `connections` table holds the backup's rows until ConfigRestoreSection syncs it to
-        // config.json, and a compare would start a connection config.json has switched off.
+        if (!$settingsWait) {
+            // Without them each restored connection would keep the permissions the backup gave
+            // it, and a permission is today's say, so nothing is restored.
+            return Result::runtimeFailure(
+                'The settings of the backup could not be stored with its database, so nothing was restored. Check that the disk of the database is not full, then try again.',
+            )->withCategory(LogCategory::forClass(self::class));
+        }
         $bringsSettings = ConfigRestoreSection::brings($configSnapshot);
-        $servingBefore = $bringsSettings ? $this->connectionServing->beforeSave() : null;
-        $servingJson = $bringsSettings
-            ? (Json::encodeValue($servingBefore === null ? null : array_map(static fn(ServedConnection $served): array => $served->toArray(), $servingBefore)) ?? '')
-            : '';
+        $recoveredConfigPath = $this->recoverConfigSnapshot($configSnapshot);
         $reportJson = $this->pendingRestoreReportJson($backup, $safetyBackupName, $recoveredConfigPath, $settledNotes);
 
         // The live connection is not closed here.
@@ -1586,8 +1575,6 @@ class BackupService
         // A power cut before everything below is done leaves the swap's journal, and the next
         // start applies the same three files a parked restore brings.
         $swapped = $this->swapWithWindowsRetry($sourcePath, $dbPath, [
-            SqliteFileSwap::APPLICABLE_CONFIG_SUFFIX  => $configSnapshot,
-            SqliteFileSwap::APPLICABLE_SERVING_SUFFIX => $servingJson,
             SqliteFileSwap::APPLICABLE_REPORT_SUFFIX  => $reportJson,
         ]);
         if ($swapped->isFailure()) {
@@ -1595,18 +1582,15 @@ class BackupService
             // scheduler or a task worker). Park the incoming database and let a boot with
             // nothing open apply it.
             //
-            // The settings are parked with it and applied once that swap lands. See
-            // SqliteFileSwap::park() and PendingConfigRestore. Writing
-            // config.json now points this installation's libraries at a database that is
-            // still the pre-restore one, which is the mismatch this exists to end, only
-            // backwards.
+            // The settings wait inside the parked database and are applied once that swap
+            // lands. See RestoredSettings.
             //
             // The report is parked rather than stored, because it says the restore landed
             // and on this path nothing has landed yet. SqliteFileSwap::applyPending()
             // promotes it on the boot that performs the swap, and PendingRestoreReport
             // turns it into the dialog, which is the same two-name handshake the config
             // snapshot beside it uses.
-            $deferred = $this->deferToNextBoot($sourcePath, $dbPath, $configSnapshot, $servingJson, $reportJson);
+            $deferred = $this->deferToNextBoot($sourcePath, $dbPath, $reportJson);
             // The refusal logs at verbose on Windows, where it is the normal case and the parked
             // restore is the outcome. One that left a file out of place is an error everywhere.
             $swapped->log($this->resultHandler, __METHOD__);
@@ -1696,36 +1680,18 @@ class BackupService
         // libraries writes tables in today's shape, so a save here fails on the first column the
         // older version did not have. Its settings and its report are left to the start that
         // updates it instead. The swap's record stays, the migration runner lands them beside the
-        // database as a start after a power cut does, and PendingConfigRestore and
+        // database as a start after a power cut does, and RestoredSettings and
         // PendingRestoreReport apply them once the migrator has run.
         if ($this->pendingSchemaMigration->isPending()) {
             return $this->handOffToTheMigration($backup, $dbPath, $recoveredConfigPath, $bringsSettings, $notes);
         }
 
-        // The other half of the installation follows.
-        //
-        // Libraries and connections live in config.json rather than in the database, so the
-        // swap above restores a library's contents against whatever library definitions
-        // this machine has now. Production reported the right rows, the wrong libraries and
-        // no way back to the old ones short of retyping them.
-        //
-        // This runs after the reopen, because applying settings writes the `libraries` and
-        // `connections` tables too and before the reopen those writes land in the database
-        // that was just replaced. It is never fatal. See ConfigRestoreSection::apply().
-        $configApplied = $this->configRestoreSection->apply($configSnapshot, $notes)
-            ->log($this->resultHandler, __METHOD__);
-        // As a settings page save does, each connection the restore made serve a library
-        // starts it unfilled, and one that serves its first library queues its Update. The sync
-        // turned on or off each connection the restored table held otherwise than config.json, and
-        // the files it left waiting are dated and the titles merged either way.
-        if ($bringsSettings) {
-            $this->connectionServing->afterSave($servingBefore);
-        } else {
-            $this->connectionServing->queueConnectionUseRuns();
-        }
-        $configSummary = $configApplied->isSuccess()
-            ? $configApplied->getValue()
-            : ['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0];
+        // The settings of the backup that waited in its database are applied, now that it is the
+        // live one and its schema is current. See RestoredSettings.
+        $configApplied = $this->restoredSettings->applyIfWaiting()->log($this->resultHandler, __METHOD__);
+        $settingsApplied = $configApplied->isSuccess() ? $configApplied->getValue() : [];
+        $notes = [...$notes, ...($settingsApplied['notes'] ?? [])];
+        $configSummary = $settingsApplied['summary'] ?? ['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0];
 
         // Only now is every other holder told.
         //
@@ -1802,7 +1768,7 @@ class BackupService
     {
         $backupId = $backup->id;
         if ($bringsSettings) {
-            $notes[] = 'The libraries and connections in the backup are applied when the database has been updated.';
+            $notes[] = 'The settings in the backup are applied when the database has been updated.';
         }
         $bumped = $this->databaseEpoch->bump()->log($this->resultHandler, __METHOD__);
         if ($bumped->isFailure()) {
@@ -2288,9 +2254,10 @@ class BackupService
     }
 
     /**
-     * The snapshot as it becomes the config file, without {@see SettingsRegistry::HAND_EDITED_KEYS}, what
-     * its connections permit, and the switch of the Tabularr Metadata Provider, so a backup never turns one
-     * on. It keeps the snapshot's bytes when it holds none of them.
+     * The snapshot as it becomes the config file, without {@see SettingsRegistry::HAND_EDITED_KEYS}, the
+     * switch of the Tabularr Metadata Provider, so a backup never turns one on, and the libraries and the
+     * connections of a version that kept them in config.json, which {@see RestoredSettings} brings into the
+     * database. It keeps the snapshot's bytes when it holds none of them.
      *
      * @param array<mixed> $document The decoded snapshot.
      */
@@ -2298,19 +2265,14 @@ class BackupService
     {
         $global = is_array($document['global_config'] ?? null) ? $document['global_config'] : [];
         $kept = array_diff_key($global, array_flip([...SettingsRegistry::HAND_EDITED_KEYS, 'plex_provider.enabled']));
-        $connections = array_map(
-            static fn(mixed $row): mixed => is_array($row) ? array_diff_key($row, ['allowed_changes' => true]) : $row,
-            is_array($document['connections'] ?? null) ? $document['connections'] : [],
-        );
-        $permits = $connections !== [] && $connections !== $document['connections'];
-        if ($kept === $global && !$permits) {
+        $blocks = array_key_exists('libraries', $document) || array_key_exists('connections', $document);
+        if ($kept === $global && !$blocks) {
             return $snapshot;
         }
-        if ($kept !== $global) {
-            $document['global_config'] = $kept;
-        }
-        if ($permits) {
-            $document['connections'] = $connections;
+        $document['global_config'] = $kept;
+        if ($blocks) {
+            unset($document['libraries'], $document['connections']);
+            $document['schema_version'] = ConfigSchema::VERSION;
         }
 
         return Json::encodeValue($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";

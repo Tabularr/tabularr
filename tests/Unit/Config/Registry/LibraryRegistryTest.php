@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Config\Registry;
 
 use App\Config\Config;
-use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MediaKind;
@@ -13,6 +12,7 @@ use App\Config\Model\MountMap;
 use App\Config\Model\TitleFolderException;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\CacheVersionRepository;
 use App\Core\Cache\VersionedCache;
@@ -22,14 +22,15 @@ use App\Core\Models\Result;
 use App\Core\Utils\MountMapResolver;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Library\StoresLibrariesAndConnections;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class LibraryRegistryTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use StoresLibrariesAndConnections;
 
     private string $tempDir;
-    private string $configPath;
 
     protected function setUp(): void
     {
@@ -37,7 +38,6 @@ final class LibraryRegistryTest extends TestCase
         mkdir($this->tempDir . '/movies', 0777, true);
         mkdir($this->tempDir . '/shows', 0777, true);
         mkdir($this->tempDir . '/downloads', 0777, true);
-        $this->configPath = $this->tempDir . '/config.json';
     }
 
     protected function tearDown(): void
@@ -50,26 +50,8 @@ final class LibraryRegistryTest extends TestCase
     /** @param array<string, array<string, mixed>> $connections */
     private function buildRegistry(?VersionedCache $cache = null, array $connections = ['radarr_main' => ['type' => 'radarr', 'address' => 'localhost']]): LibraryRegistry
     {
-        file_put_contents($this->configPath, json_encode([
-            'schema_version' => 2,
-            'global_config'  => [],
-            'connections'    => $connections,
-            'libraries'      => [
-                ['id' => 'movies', 'name' => 'Movies', 'paths' => [
-                    ['path' => $this->tempDir . '/movies', 'media_type' => 'movie', 'title_depth' => 2, 'connection_id' => 'radarr_main', 'inotify_enabled' => true],
-                ]],
-                ['id' => 'shows', 'name' => 'Shows', 'paths' => [
-                    ['path' => $this->tempDir . '/shows', 'media_type' => 'series'],
-                ]],
-                // Watched and linked to Radarr on purpose, so only the kind can leave it out.
-                ['id' => 'downloads', 'name' => 'Downloads', 'kind' => 'work_folder', 'paths' => [
-                    ['path' => $this->tempDir . '/downloads', 'media_type' => 'movie', 'connection_id' => 'radarr_main', 'inotify_enabled' => true],
-                ]],
-            ],
-        ], JSON_THROW_ON_ERROR));
-
+        $stored = $this->storeLibrariesAndConnections($this->tempDir, $connections, $this->libraries());
         $config = self::createStub(Config::class);
-        $config->method('getConfigJsonPath')->willReturn($this->configPath);
         $config->method('getMountMap')->willReturn(new MountMap([]));
 
         if ($cache === null) {
@@ -79,21 +61,38 @@ final class LibraryRegistryTest extends TestCase
             );
         }
 
-        $loader = new ConfigDocumentLoader();
         $normalizer = new ConfigNormalizer();
-        $connectionRegistry = new ConnectionRegistry($config, $loader, $normalizer, $cache, self::createStub(LoggerInterface::class));
+        $connectionRegistry = new ConnectionRegistry($stored, $normalizer, $cache, self::createStub(LoggerInterface::class));
         $mountMapResolver = new MountMapResolver($config, self::createStub(LoggerInterface::class));
 
-        return new LibraryRegistry($config, $loader, $normalizer, $cache, $connectionRegistry, self::createStub(LoggerInterface::class), $mountMapResolver);
+        return new LibraryRegistry($config, $stored, $normalizer, $cache, $connectionRegistry, self::createStub(LoggerInterface::class), $mountMapResolver);
     }
 
-    /** A library whose connection config.json lost loads, and serves no path through it. */
-    public function testALibraryWhoseConnectionIsMissingLoads(): void
+    /** @return list<array<string, mixed>> */
+    private function libraries(): array
     {
-        $registry = $this->buildRegistry(null, []);
+        return [
+            ['id' => 'movies', 'name' => 'Movies', 'paths' => [
+                ['path' => $this->tempDir . '/movies', 'media_type' => 'movie', 'title_depth' => 2, 'connection_id' => 'radarr_main', 'inotify_enabled' => true],
+            ]],
+            ['id' => 'shows', 'name' => 'Shows', 'paths' => [
+                ['path' => $this->tempDir . '/shows', 'media_type' => 'series'],
+            ]],
+            // Watched and linked to Radarr on purpose, so only the kind can leave it out.
+            ['id' => 'downloads', 'name' => 'Downloads', 'kind' => 'work_folder', 'paths' => [
+                ['path' => $this->tempDir . '/downloads', 'media_type' => 'movie', 'connection_id' => 'radarr_main', 'inotify_enabled' => true],
+            ]],
+        ];
+    }
+
+    /** A library whose connection was deleted loads, and serves no path through it. */
+    public function testALibraryWhoseConnectionIsDeletedLoads(): void
+    {
+        $registry = $this->buildRegistry();
+        $this->storedDatabase()->exec("UPDATE connections SET deleted_at = CURRENT_TIMESTAMP WHERE config_key = 'radarr_main'");
 
         $this->assertSame(['movies', 'shows'], $this->ids($registry->getLibraries()));
-        $this->assertSame('radarr_main', $registry->getLibraries()[0]->paths[0]->connectionId);
+        $this->assertNull($registry->getLibraries()[0]->paths[0]->connectionId);
         $this->assertNull($registry->resolveConnectionForPath($this->tempDir . '/movies/Film/film.mkv'));
     }
 
@@ -110,11 +109,7 @@ final class LibraryRegistryTest extends TestCase
     public function testALibraryPathThatNamesNoFolderIsRefusedAlone(string $path): void
     {
         $registry = $this->buildRegistry();
-        $document = json_decode((string) file_get_contents($this->configPath), true);
-        self::assertIsArray($document);
-        self::assertIsArray($document['libraries']);
-        $document['libraries'][] = ['id' => 'broken', 'name' => 'Broken', 'paths' => [['path' => $path, 'media_type' => 'movie']]];
-        file_put_contents($this->configPath, json_encode($document, JSON_THROW_ON_ERROR));
+        $this->storeLibraries([['id' => 'broken', 'name' => 'Broken', 'paths' => [], StoredLibrariesAndConnections::REFUSED_PATHS => [['path' => $path, 'media_type' => 'movie']]]]);
 
         $libraries = $registry->getLibraries();
 
@@ -164,7 +159,7 @@ final class LibraryRegistryTest extends TestCase
                 ]],
             ],
         ];
-        file_put_contents($this->configPath, json_encode($document, JSON_THROW_ON_ERROR));
+        $this->replaceStoredLibrariesAndConnections([], $document['libraries']);
         self::assertFalse($registry->hasMusicLibraries());
         self::assertFalse($registry->hasMusicLibraries());
 
@@ -175,7 +170,7 @@ final class LibraryRegistryTest extends TestCase
 
         array_pop($document['libraries'][0]['paths']);
         $document['libraries'][1]['paths'][0]['media_type'] = 'music';
-        file_put_contents($this->configPath, json_encode($document, JSON_THROW_ON_ERROR));
+        $this->replaceStoredLibrariesAndConnections([], $document['libraries']);
         self::assertTrue($registry->hasMusicLibraries());
 
         $version++;
@@ -189,17 +184,12 @@ final class LibraryRegistryTest extends TestCase
         $registry = $this->buildRegistry();
         self::assertTrue($registry->hasSeriesLibraries());
 
-        file_put_contents($this->configPath, json_encode([
-            'schema_version' => 2,
-            'global_config' => [],
-            'connections' => [],
-            'libraries' => [
-                ['id' => 'music', 'name' => 'Music', 'paths' => [['path' => $this->tempDir . '/movies', 'media_type' => 'music']]],
-                ['id' => 'downloads', 'name' => 'Downloads', 'kind' => 'work_folder', 'paths' => [
-                    ['path' => $this->tempDir . '/downloads', 'media_type' => 'series'],
-                ]],
-            ],
-        ], JSON_THROW_ON_ERROR));
+        $this->replaceStoredLibrariesAndConnections([], [
+            ['id' => 'music', 'name' => 'Music', 'paths' => [['path' => $this->tempDir . '/movies', 'media_type' => 'music']]],
+            ['id' => 'downloads', 'name' => 'Downloads', 'kind' => 'work_folder', 'paths' => [
+                ['path' => $this->tempDir . '/downloads', 'media_type' => 'series'],
+            ]],
+        ]);
         self::assertFalse($registry->hasSeriesLibraries());
         self::assertTrue($registry->hasMusicLibraries());
     }

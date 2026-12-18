@@ -18,8 +18,6 @@ use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTarget;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\DetailsKept;
-use App\Connections\Registry\MissingConnection;
-use App\Connections\Registry\MissingConnections;
 use App\Connections\Registry\ScanRequests;
 use App\Connections\Registry\SignIn\ConnectionPasswordSignInRegistry;
 use App\Connections\Registry\SignIn\ConnectionSignInRegistry;
@@ -91,7 +89,6 @@ final class ConnectionsController
         private readonly ConnectionPasswordSignInRegistry      $passwordSignIns,
         private readonly ConnectionDataStates                  $dataStates,
         private readonly ConnectionDataClearLauncher           $dataClearLauncher,
-        private readonly MissingConnections                    $missingConnections,
         private readonly ProviderDetailsChange                 $detailsChange,
         private readonly SubtitleManagerFollowsRegistry        $subtitleManagerFollows,
         private readonly LibraryStatisticsCache                $libraryStatisticsCache,
@@ -207,7 +204,6 @@ final class ConnectionsController
 
         $connections = $this->connectionArrays();
         $isNew = true;
-        $missing = null;
         // The connection as it was stored before this save, whose key a new sign-in may replace.
         $earlier = null;
 
@@ -273,15 +269,6 @@ final class ConnectionsController
         }
 
         if ($isNew) {
-            $missing = $this->missingAddedAgain(Cast::toString($body['_missing_key'] ?? ''), $name, $type);
-            // Its own key when config.json has it free. A key another service took stays there, and
-            // the missing connection takes the new one.
-            if ($missing !== null && !in_array($missing->originalKey(), array_column($connections, 'id'), true)) {
-                $id = $missing->originalKey();
-                $missing = null;
-            } elseif ($missing !== null && $missing->configKey === $missing->originalKey()) {
-                $missing = null;
-            }
             $conflict = $this->nameConflict($connections, null, $id, $name, $type);
             if ($conflict !== null) {
                 return $conflict;
@@ -326,29 +313,15 @@ final class ConnectionsController
             }
         }
 
-        // The save revives the row that holds the id, so a missing connection takes it just before.
-        if ($missing !== null) {
-            $taken = $this->missingConnections->takeKey($missing, $id)->log($this->resultHandler, __METHOD__);
-            if ($taken->isFailure() || !$taken->getValue()) {
-                $this->discardCreatedKey($body, $createdKey);
-
-                return $this->nameRefusal('Choose another name. This one belonged to another connection, so the data of ' . $missing->connection->name . ' cannot go with it.', 'missing key not taken id=' . $id);
-            }
-        }
         $servingBefore = $this->connectionFirstFill->beforeSave();
         $result = $this->libraryConfigSyncService->saveConnections($connections)->asAnswer()
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('upsertConnection saveConnections failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
             $this->discardCreatedKey($body, $createdKey);
-            if ($missing !== null) {
-                $this->missingConnections->takeKey($missing, $missing->configKey)->log($this->resultHandler, __METHOD__);
-            }
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
         }
-        // A missing connection that is added again serves its library paths once they are synced.
-        $this->libraryConfigSyncService->syncFromConfigIfNeeded()->log($this->resultHandler, __METHOD__);
-        // A connection turned on or off, or a missing one added again, left its titles waiting for
+        // A connection turned on or off left its titles waiting for
         // a merge, which the bracket queues, with no request to any connection.
         $queued = $this->connectionFirstFill->afterSave($servingBefore);
         // The library statistics count a source only while its connection is in use, so a switch
@@ -456,7 +429,7 @@ final class ConnectionsController
      *
      * POST /settings/connections/library-paths/add
      *
-     * Every checked path is written in one config.json save, so the step changes all of them or
+     * Every checked path is written in one save of the libraries, so the step changes all of them or
      * none. Skip posts nothing, which is how it leaves every path as it was.
      */
     public function addToLibraryPaths(Request $request): Response
@@ -710,7 +683,7 @@ final class ConnectionsController
 
         // This guard rejects the delete if any library path references this connection,
         // either as its Servarr manager or in its media servers. Without the second check
-        // the dangling key survives into config.json and every later library save fails
+        // the dangling key survives in the store and every later library save fails
         // with a raw ConfigNormalizer complaint about an unknown media_servers entry rather
         // than this actionable message.
         /** @var array{paths?: array<int, array{connection_config_key?: string, media_servers?: list<string>}>} $lib */
@@ -879,7 +852,7 @@ final class ConnectionsController
     }
 
     /**
-     * The fields of a type with a fixed internet base URL, set to what config.json stores for
+     * The fields of a type with a fixed internet base URL, set to what the store keeps for
      * it, because its dialog sends no address, port or path.
      *
      * The stored key is then released to an edit as it is to any connection whose address did
@@ -1101,7 +1074,7 @@ final class ConnectionsController
     }
 
     /**
-     * The connections in the config.json shape, keys included, for the upsert and delete
+     * The connections in the stored shape, keys included, for the upsert and delete
      * merge logic and the reveal route. A list the page or a partial prints passes through
      * {@see Connection::browserArrayOf()} first, so no stored key reaches the HTML.
      *
@@ -1261,21 +1234,6 @@ final class ConnectionsController
         }
 
         return false;
-    }
-
-    /**
-     * The missing connection a new one brings back with its data, or null when it is another one:
-     * the one Add Again names, or the one of the same service and name.
-     */
-    private function missingAddedAgain(string $missingKey, string $name, string $type): ?MissingConnection
-    {
-        $missing = $this->missingConnections->list()->log($this->resultHandler, __METHOD__);
-
-        return $missing->isFailure() ? null : array_find(
-            $missing->getValue(),
-            static fn(MissingConnection $candidate): bool => $candidate->connection->type === $type
-                && ($missingKey !== '' ? $candidate->configKey === $missingKey : self::foldName($candidate->connection->name) === self::foldName($name)),
-        );
     }
 
     /**

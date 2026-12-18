@@ -14,7 +14,7 @@ use App\Core\Http\TlsVerificationPolicy;
  * `ConnectionsDefinitions::MODULES` before anything reads a type. The descriptors come from
  * code and are identical on every boot, so the static state carries nothing between worker
  * requests. A read before the install throws, because an empty catalog would refuse every
- * connection in config.json as unknown.
+ * stored connection as unknown.
  *
  * The catalog also keeps the installed module names, which the DI providers read to collect
  * each port's services. It holds names and never a service, so the container still builds

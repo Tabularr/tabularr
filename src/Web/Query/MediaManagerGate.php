@@ -20,7 +20,7 @@ use App\MediaManager\MediaManagerWinningRow;
  * set, Sonarr's episodes match no condition on those columns and Radarr's movies still match
  * theirs. A file that no media manager holds passes, because no manager of it is missing.
  *
- * The rule names the connections by their config.json key, and the compiler binds each one. It
+ * The rule names the connections by their key, and the compiler binds each one. It
  * is never stored in a preset: {@see \App\Web\Services\MediaFilterRuleResolver} adds it to each
  * AND-group that reads a media manager column, and {@see \App\Web\Services\StyleEvaluator} asks
  * it as a group of its own for each style on such a column, so a style marks the files a filter
@@ -39,7 +39,7 @@ final class MediaManagerGate
     /**
      * The rule that a file's own media manager is none of these connections.
      *
-     * @param non-empty-list<string> $connectionKeys the config.json keys of the connections that cannot be used
+     * @param non-empty-list<string> $connectionKeys the keys of the connections that cannot be used
      * @return array<string, mixed>
      */
     public static function rule(array $connectionKeys): array

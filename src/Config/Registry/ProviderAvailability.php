@@ -31,7 +31,7 @@ use App\Connections\Registry\MissingApiKeyText;
  * does the reverse. {@see Connection::isUsable()} is the one rule, and this class is the
  * one reader of it.
  *
- * Every read goes through {@see ConnectionRegistry}, which loads config.json through
+ * Every read goes through {@see ConnectionRegistry}, which loads the stored connections through
  * {@see \App\Core\Cache\VersionedCache} under
  * {@see \App\Core\Cache\CacheNamespace::CONFIG_CONNECTIONS}, bumped by
  * {@see \App\Library\Services\LibraryConfigSyncService::saveConnections()} and its siblings.
@@ -295,7 +295,7 @@ final class ProviderAvailability
     }
 
     /**
-     * The enabled connections of `$types` that hold no API key, in config.json order. A caller
+     * The enabled connections of `$types` that hold no API key, in their stored order. A caller
      * with no usable connection names these, because "no connection is enabled" is untrue of them.
      *
      * @param list<string> $types `connections.type` values
@@ -312,7 +312,7 @@ final class ProviderAvailability
 
     /**
      * The enabled connections of `$types` that cannot be used, such as a Sonarr whose key is
-     * blank, in config.json order. Its rows stay, and a reader that reads them per file, as a
+     * blank, in their stored order. Its rows stay, and a reader that reads them per file, as a
      * media manager column does, reads none of them while it cannot be used.
      *
      * @param list<string> $types `connections.type` values
@@ -329,7 +329,7 @@ final class ProviderAvailability
 
     /**
      * The usable connections themselves, optionally narrowed to one `connections.type`,
-     * in config.json order.
+     * in their stored order.
      *
      * It serves a caller that needs the connection rather than merely the fact that one
      * exists. {@see \App\Connections\Servarr\Services\FilenameLayoutPuller} pulls a naming format from

@@ -35,8 +35,8 @@ enum RestoredBackup implements Consequence
     {
         return match ($this) {
             self::Database => ['database'],
-            self::Libraries => ['config.libraries'],
-            self::Connections => ['config.connections'],
+            self::Libraries => ['libraries'],
+            self::Connections => ['connections'],
             self::Preferences => [
                 'config.global_config.library_cache_size_mb', 'config.global_config.mediainfo_workers', 'config.global_config.minimum_log_level',
                 'config.global_config.scan.parallel_enrichment_processes', 'config.global_config.skip_hidden', 'config.global_config.task_log_level',

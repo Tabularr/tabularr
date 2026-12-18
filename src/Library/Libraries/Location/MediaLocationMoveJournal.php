@@ -16,12 +16,13 @@ use App\Core\Utils\Json;
 
 /**
  * The record of a media location move in flight: the config.json the move is about to
- * replace, held under an exclusive lock from before the rewrite until after the commit.
+ * replace and the ID its database transaction commits, held under an exclusive lock from
+ * before the rewrite until after the commit.
  *
- * The move writes config.json before its database transaction commits, so a process that
- * dies between the two leaves a config.json naming the new location over a database naming
- * the old one. The next config sync reads that as an outside edit and retires every library
- * path the move covered. {@see settleInterrupted()} runs before that sync. The operating
+ * The move writes config.json, whose folders and mounts name paths, before its database
+ * transaction commits, so a process that dies between the two leaves a config.json naming the
+ * new location over a database naming the old one. {@see settleInterrupted()} runs at the next
+ * start, and a database that does not hold that ID gets config.json put back. The operating
  * system releases the lock of a process that died, so a record whose lock is free and that
  * still holds a document belongs to a move that never finished.
  */
@@ -40,15 +41,16 @@ final class MediaLocationMoveJournal
     }
 
     /**
-     * Records the config.json a move is about to replace and holds the record's lock until
-     * {@see end()}. A record another process holds means another move is running.
+     * Records the config.json a move is about to replace and the ID its transaction commits,
+     * and holds the record's lock until {@see end()}. A record another process holds means
+     * another move is running.
      *
      * @param array<string, mixed> $originalConfig
      * @return Result<null>
      */
-    public function begin(array $originalConfig): Result
+    public function begin(array $originalConfig, string $moveId): Result
     {
-        $encoded = Json::encodeStored($originalConfig, MediaLocationMoveRepository::JSON_FLAGS);
+        $encoded = Json::encodeStored(['move_id' => $moveId, 'config' => $originalConfig], MediaLocationMoveRepository::JSON_FLAGS);
         if ($encoded === null) {
             return Result::invalidJsonFailure('Could not encode config.json for the media location move record.')
                 ->withCategory(LogCategory::forClass(self::class));
@@ -81,7 +83,7 @@ final class MediaLocationMoveJournal
     /**
      * Releases the record. A move that finished, or whose failure left config.json as it
      * was, empties it first. A move whose config.json could not be put back keeps it, so the
-     * next config sync puts it back.
+     * next start puts it back.
      */
     public function end(bool $keep = false): void
     {
@@ -101,11 +103,11 @@ final class MediaLocationMoveJournal
 
     /**
      * Settles a move that stopped before it finished, and answers whether a move is running
-     * now. `$settle` receives the config.json that move replaced and makes config.json and the
-     * database agree. The record is emptied only once `$settle` succeeds, so a failure is
-     * retried by the next sync.
+     * now. `$settle` receives the config.json that move replaced and the ID its transaction
+     * commits, and makes config.json and the database agree. The record is emptied only once
+     * `$settle` succeeds, so a failure is retried by the next start.
      *
-     * @param callable(array<string, mixed>): Result<mixed> $settle
+     * @param callable(array<string, mixed>, string): Result<mixed> $settle
      * @return Result<bool> true while another process holds the record
      */
     public function settleInterrupted(callable $settle): Result
@@ -136,9 +138,10 @@ final class MediaLocationMoveJournal
             $document = trim($contents) !== '' ? Json::decodeStored($contents, $error) : null;
             // A record cut short was being written when its process died, which is before the
             // move touched config.json, so there is nothing to put back.
-            if (is_array($document) && $error === null) {
-                /** @var array<string, mixed> $document */
-                $settled = $settle($document);
+            if (is_array($document) && $error === null && is_array($document['config'] ?? null) && is_string($document['move_id'] ?? null)) {
+                /** @var array<string, mixed> $original */
+                $original = $document['config'];
+                $settled = $settle($original, $document['move_id']);
                 if ($settled->isFailure()) {
                     return $settled;
                 }

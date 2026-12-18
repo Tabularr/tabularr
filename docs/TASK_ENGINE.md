@@ -108,15 +108,12 @@ Both front doors converge on the same runner and the same option applier.
 | Work | `BatchProcessor::run()`, then `processItem()` per file | The same |
 | End | `TaskJobLifecycle::finalize()` | `TaskJobLifecycle::recordTerminal()` in `TaskWorkerService` |
 
-The command line syncs `config.json`'s connections and libraries into the database before
-it checks or runs a task, as the web boot does. `CliTaskRunner` and `LibraryScanCliRunner`
-call `LibraryConfigSyncService::syncFromConfigIfNeeded()`, which does nothing when config.json
-has not changed since the last sync, so a data root the web app never opened still scans the
-libraries config.json names. A sync that runs bumps the caches built from config.json and the map
-from library path to connection, as a save of the connections does, and publishes
-`connections.changed`, so the running web workers and the background runner use a connection
-added to config.json by hand from their next request or pass, with no restart, and an open
-schedules list draws itself again.
+The command line reads the connections and the libraries from the database, their one store, as
+the web app does, so a task run from the command line checks and runs against the same libraries.
+The start of every process, the command line's included, imports config.json's libraries and
+connections once, on the update from a version that kept them there, and imports the copy of the
+libraries and the connections into a new database, see
+[DATA_DIRECTORY.md](DATA_DIRECTORY.md#the-copy-of-the-libraries-and-the-connections).
 
 `TaskJobLifecycle::openCliJob()` creates a command-line run as running, with its own process as the
 worker and its start time, in the write that creates the row. A drain claims only queued runs, so it

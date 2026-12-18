@@ -16,7 +16,7 @@ use App\Core\Utils\ResultHandler;
  * Translates a path as a remote source reports it into the local path this application
  * indexes, using an ordered set of prefix rules from remote to local. A Plex `Part.file`, a
  * Jellyfin or Emby `MediaSources[].Path` and a Servarr path are all remote paths, and the
- * rules live in `connections.<key>.path_mappings` in config.json;
+ * rules live in each connection's stored `path_mappings`;
  * {@see \App\Connections\Registry\ConnectionPathMappingStore} says why they sit beside their
  * connection rather than in a table of their own.
  *
@@ -63,7 +63,7 @@ final class PathMapper
 
     /**
      * @param list<array{remote: string, local: string}> $mappings as stored under a
-     *        connection's `path_mappings` in config.json
+     *        connection's stored `path_mappings`
      * @param list<string> $localRoots the library paths whose configured spelling a local
      *        candidate under them takes
      */

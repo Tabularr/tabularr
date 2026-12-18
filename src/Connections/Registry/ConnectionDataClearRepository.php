@@ -44,8 +44,8 @@ class ConnectionDataClearRepository
     /**
      * Records that the connection's data is owed a clear. It runs inside the caller's
      * transaction, or on its own. A clear someone asked for keeps its reason through a
-     * deletion, so taking the deletion back leaves it owed. It is the answer a connection
-     * missing from config.json waits for, so that connection's mark goes.
+     * deletion, so taking the deletion back leaves it owed. It is the answer a connection marked
+     * missing waits for, so that connection's mark goes.
      *
      * @return Result<null>
      */

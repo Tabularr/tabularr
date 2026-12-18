@@ -23,7 +23,6 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
-use App\Library\Services\LibraryConfigSyncService;
 use App\Library\Services\WorkFolderService;
 use App\Library\TitleTags\TitleTagPolicyService;
 use App\Tasks\Execution\LaunchOptionSanitizer;
@@ -70,7 +69,6 @@ final class CliTaskRunner
         private readonly LaunchOptionSanitizer                 $launchOptionSanitizer,
         private readonly LibraryPathGuard                      $libraryPathGuard,
         private readonly WorkFolderService                     $workFolderService,
-        private readonly LibraryConfigSyncService              $libraryConfigSyncService,
         private readonly LoggerFactory                         $loggerFactory,
         private readonly TaskToolPreflight                     $toolPreflight,
         private readonly TaskConnectionPreflight               $connectionPreflight,
@@ -161,10 +159,6 @@ final class CliTaskRunner
             // Each value is read by the type the task declares for its key, so JSON inside a
             // text option stays text and only a list option takes a list.
             $taskOptions = $this->taskOptionArgParser->parse($rawOptions, LaunchOptionSanitizer::valueShapes($definition));
-
-            // A data root the web never booted holds no library rows, and every check below and
-            // the task itself read them. The command line syncs config.json as the web boot does.
-            $this->libraryConfigSyncService->syncFromConfigIfNeeded()->log($this->resultHandler, __METHOD__);
 
             // Missing external tools and connections, library access and library containment, the refusals
             // TaskHandler makes at the web door. This is the one door with no launch behind it: `bin/run.php --run`
@@ -540,7 +534,7 @@ final class CliTaskRunner
             return Result::successWithArray([], '', LogLevel::Debug);
         }
 
-        // The check reads `library_paths`, which run() has synced from config.json.
+        // The check reads `library_paths`, the store of the library paths.
         // A work folder counts as inside with or without the flag, which only allows
         // creating one, as the setting does for the browser.
         $outside = $this->libraryPathGuard->pathsOutsideLibrary($targets, includeWorkFolders: true);

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Tests\Integration\Contracts;
 
 use App\Config\Config;
-use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\MountMap;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Connections\Servarr\Services\ServarrPathContexts;
 use App\Core\Cache\VersionedCache;
@@ -28,7 +28,8 @@ use Tests\Support\MediaServerSatelliteDatabase;
 
 /**
  * A scan keeps every media manager the sync would resolve one of its titles to, over the real
- * path resolution: the database rows first, then config.json through the client mounts.
+ * path resolution: the library paths the database holds, spelled as they are and through the
+ * client mounts.
  */
 final class ScanAsksEveryManagerTheSyncUsesTest extends TestCase
 {
@@ -62,7 +63,7 @@ final class ScanAsksEveryManagerTheSyncUsesTest extends TestCase
             '/media/Movies/A (2020)' => 'radarr',
             '/media/Series/Show (2021)' => 'sonarr',
             '/media/Music/10cc/Album' => 'lidarr',
-            // Spelled through the client mounts, which only config.json resolves.
+            // Spelled through the client mounts, which the settings name.
             'Z:\\Movies\\A (2020)' => 'radarr',
             'z:/Series/Show (2021)' => 'sonarr',
             '//nas/share/Music/10cc/Album' => 'lidarr',
@@ -88,28 +89,18 @@ final class ScanAsksEveryManagerTheSyncUsesTest extends TestCase
         self::assertSame(self::TYPES, $coverage->typesLeftOut(self::TYPES, ['/media/Home/B']));
     }
 
-    /** A connection assigned in config.json before the database holds it is kept, and so is one only the database holds. */
-    public function testEitherPlaceAnAssignmentLivesKeepsTheManager(): void
+    /** A library path the store gains keeps its manager, and one the store loses no longer does. */
+    public function testThePathsTheStoreHoldsDecideTheManagers(): void
     {
         $this->db()->exec("DELETE FROM library_paths WHERE path = '/media/Series'");
         $this->db()->exec("INSERT INTO library_paths (library_id, path, media_type, media_manager_connection_id) VALUES (1, '/media/Old Music', 'music', 3)");
         $contexts = $this->contexts();
         $coverage = $this->coverage($contexts);
 
-        self::assertSame('sonarr', $contexts->contextFor('/media/Series/Show')?->type);
-        self::assertSame(['radarr', 'lidarr'], $coverage->typesLeftOut(self::TYPES, ['/media/Series/Show']));
+        self::assertNull($contexts->contextFor('/media/Series/Show'));
+        self::assertSame(self::TYPES, $coverage->typesLeftOut(self::TYPES, ['/media/Series/Show']));
         self::assertSame('lidarr', $contexts->contextFor('/media/Old Music/10cc')?->type);
         self::assertSame(['radarr', 'sonarr'], $coverage->typesLeftOut(self::TYPES, ['/media/Old Music/10cc']));
-    }
-
-    /** A failed read of the assignments leaves out nothing config.json still names. */
-    public function testAFailedReadOfTheAssignmentsKeepsWhatConfigNames(): void
-    {
-        $this->db()->exec('ALTER TABLE library_paths RENAME TO library_paths_gone');
-        $coverage = $this->coverage($this->contexts());
-
-        self::assertSame(['sonarr', 'lidarr'], $coverage->typesLeftOut(self::TYPES, ['/media/Movies/A (2020)']));
-        self::assertSame([], $coverage->typesLeftOut(self::TYPES, ['/media']));
     }
 
     private function coverage(ServarrPathContexts $contexts): MediaManagerScanCoverage
@@ -134,7 +125,7 @@ final class ScanAsksEveryManagerTheSyncUsesTest extends TestCase
 
         return new ServarrPathContexts(new ServarrContextProcessor(
             $connections,
-            new LibraryRegistry($this->config(), new ConfigDocumentLoader(), new ConfigNormalizer(), $this->cache(), $connections, $logger, new MountMapResolver($this->config(), $logger)),
+            new LibraryRegistry($this->config(), $this->stored(), new ConfigNormalizer(), $this->cache(), $connections, $logger, new MountMapResolver($this->config(), $logger)),
             new MediaManagerSatelliteRepository(
                 $this->mainDatabase(),
                 $logger,
@@ -149,7 +140,12 @@ final class ScanAsksEveryManagerTheSyncUsesTest extends TestCase
 
     private function connectionRegistry(): ConnectionRegistry
     {
-        return new ConnectionRegistry($this->config(), new ConfigDocumentLoader(), new ConfigNormalizer(), $this->cache(), self::createStub(LoggerInterface::class));
+        return new ConnectionRegistry($this->stored(), new ConfigNormalizer(), $this->cache(), self::createStub(LoggerInterface::class));
+    }
+
+    private function stored(): StoredLibrariesAndConnections
+    {
+        return new StoredLibrariesAndConnections($this->mainDatabase(), new SqliteRunnerFactory(), self::createStub(LoggerInterface::class));
     }
 
     private function cache(): VersionedCache
@@ -162,19 +158,7 @@ final class ScanAsksEveryManagerTheSyncUsesTest extends TestCase
 
     private function config(): Config
     {
-        $path = $this->satelliteDbDir . '/config.json';
-        $connection = static fn(string $id, string $type, int $port): array => ['id' => $id, 'name' => ucfirst($type), 'type' => $type, 'enabled' => true, 'address' => $type . '.lab', 'port' => $port, 'api_key' => 'key'];
-        $libraryPath = static fn(string $folder, string $type, string $id): array => ['path' => $folder, 'media_type' => $type, 'title_depth' => 1, 'connection_id' => $id];
-        file_put_contents($path, (string) json_encode([
-            'connections' => [$connection('radarr_main', 'radarr', 7878), $connection('sonarr_main', 'sonarr', 8989), $connection('lidarr_main', 'lidarr', 8686)],
-            'libraries' => [['id' => 'media', 'name' => 'Media', 'paths' => [
-                $libraryPath('/media/Movies', 'movie', 'radarr_main'),
-                $libraryPath('/media/Series', 'series', 'sonarr_main'),
-                $libraryPath('/media/Music', 'music', 'lidarr_main'),
-            ]]],
-        ]));
         $config = self::createStub(Config::class);
-        $config->method('getConfigJsonPath')->willReturn($path);
         $config->method('getDbDir')->willReturn($this->satelliteDbDir);
         $config->method('getMountMap')->willReturn(new MountMap(['Z:' => '/media', '//nas/share' => '/media']));
 

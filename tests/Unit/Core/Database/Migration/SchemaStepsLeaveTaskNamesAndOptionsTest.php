@@ -54,6 +54,14 @@ final class SchemaStepsLeaveTaskNamesAndOptionsTest extends TestCase
     /** The columns that hold a task's stored name or a saved set of its options. */
     private const array COLUMNS = ['options_json', 'settings_json', 'preset_name', 'schedule_name', 'name_kind', 'name_prefix', 'name_suffix', 'options_version'];
 
+    /**
+     * The table each column holds task options in only, where its name is also a column of other
+     * tables. `settings_json` holds a run's options in `job_settings`, and the settings of a library,
+     * a library path, a connection, or a notification target elsewhere, so a step names it as a
+     * task's options only when it names that table too.
+     */
+    private const array SHARED_COLUMN_TABLES = ['settings_json' => 'job_settings'];
+
     public function testNoStepAfterTheMarkingStepWritesATaskNameOrSavedOptions(): void
     {
         $root = dirname(__DIR__, 5) . '/src/Core/Database/Migration/';
@@ -77,6 +85,10 @@ final class SchemaStepsLeaveTaskNamesAndOptionsTest extends TestCase
                 }
                 foreach (self::COLUMNS as $column) {
                     if ($column === 'options_json' && isset(self::WRITE_ONLY_UNDECLARED_KEYS[basename($file)])) {
+                        continue;
+                    }
+                    $table = self::SHARED_COLUMN_TABLES[$column] ?? null;
+                    if ($table !== null && preg_match('/\b' . $table . '\b/i', $source) !== 1) {
                         continue;
                     }
                     if (preg_match('/\b' . $column . '\b/i', $source) === 1) {

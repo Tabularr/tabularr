@@ -2768,10 +2768,9 @@ Two consequences follow:
   fails with "Nothing to scan" before the scanner runs. When every library it names is removed, the
   sentence says so instead of asking for another library. `LibraryScanSystemTask` refuses it,
   because a scanner given no folder walks nothing and would report a completed scan of an
-  empty library. The command line syncs `config.json` into `library_paths` before it reads
-  them, through the same `LibraryConfigSyncService::syncFromConfigIfNeeded()` the web boot
-  calls, so this refusal means config.json names no library rather than that the web app
-  never started on the data root.
+  empty library. The command line reads `library_paths`, the one store of the library paths, as
+  the web app does, so this refusal means the database holds no library, whether or not the web
+  app ever started on the data root.
 - A target that is a file on disk is scanned as that one file. `ScanScopeResolver` decides it
   after the folders have answered, so a `--dir` naming a film and a loose film from the
   watcher both scan the film.

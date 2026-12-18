@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Grant the service's own identity Modify on each local folder config.json names that it
+    Grant the service's own identity Modify on each local folder the data root names that it
     cannot already change, and List folder on each folder above it that it cannot list.
 
 .DESCRIPTION
@@ -13,8 +13,9 @@
     its SID type is unrestricted (service-account.ps1). Another program running as the same
     account does not carry it, so it is granted nothing.
 
-    The folders are the library paths in the data root's config.json, and the folders its
-    global_config names for the database, backups, library lists, trash, temporary files and
+    The folders are the library paths in libraries-and-connections.json, the copy of the
+    libraries that Tabularr writes beside config.json, or in config.json while there is no copy
+    yet, and the folders config.json's global_config names for the database, backups, library lists, trash, temporary files and
     transcodes, each when it sits on a local or removable disk. A UNC path is left alone,
     because only the share decides who opens it. A drive letter that is not a local disk is
     left alone, because a service has no drive letters of its own (docs/NETWORK_STORAGE.md).
@@ -46,28 +47,40 @@ $TabularrLibraryGroupSids = @('S-1-1-0', 'S-1-5-11', 'S-1-5-32-545')
 # The global_config keys that name a folder the app writes to.
 $TabularrFolderSettingKeys = @('db_dir', 'db_backup_dir', 'library_list_dir', 'trash_dir', 'temp_dir', 'transcode_dir')
 
-# The local folders config.json names, each once, libraries first.
+# The file that names the libraries: the copy Tabularr writes beside config.json after every change
+# of a library, or config.json itself while no copy is there yet, as after a version that kept the
+# libraries in config.json, until the first start of the update moves them.
+function Get-TabularrLibrariesFile([string] $DataDir) {
+    $copy = Join-Path $DataDir 'libraries-and-connections.json'
+    if (Test-Path -LiteralPath $copy) { return $copy }
+    return Join-Path $DataDir 'config.json'
+}
+
+# The local folders the data root names, each once, libraries first.
 function Get-TabularrLocalLibraryFolders([string] $DataDir) {
     $configPath = Join-Path $DataDir 'config.json'
-    if (-not (Test-Path -LiteralPath $configPath)) {
+    $librariesPath = Get-TabularrLibrariesFile $DataDir
+    $config = $null
+    $libraries = $null
+    try {
+        if (Test-Path -LiteralPath $configPath) { $config = Read-SharedText $configPath | ConvertFrom-Json }
+        if (Test-Path -LiteralPath $librariesPath) { $libraries = Read-SharedText $librariesPath | ConvertFrom-Json }
+    } catch {
         return @()
     }
-
-    try {
-        $config = Read-SharedText $configPath | ConvertFrom-Json
-    } catch {
+    if ($null -eq $config -and $null -eq $libraries) {
         return @()
     }
 
     $paths = New-Object System.Collections.Generic.List[string]
-    foreach ($library in @($config.libraries)) {
+    foreach ($library in @($(if ($null -ne $libraries) { $libraries.libraries } else { @() }))) {
         if ($null -eq $library) { continue }
         foreach ($entry in @($library.paths)) {
             if ($null -ne $entry) { $paths.Add([string] $entry.path) }
         }
     }
     foreach ($key in $TabularrFolderSettingKeys) {
-        if ($null -ne $config.global_config -and $null -ne $config.global_config.$key) {
+        if ($null -ne $config -and $null -ne $config.global_config -and $null -ne $config.global_config.$key) {
             $paths.Add([string] $config.global_config.$key)
         }
     }
@@ -303,7 +316,7 @@ function Remove-TabularrFolderRules([string] $Path, [string] $Sid) {
     grant, because the service's token carries it as well.
 
 .PARAMETER DataDir
-    The data root, whose config.json names the libraries.
+    The data root, whose copy of the libraries names them.
 
 .OUTPUTS
     One object per grant, with the Path and the Grant, Modify or List. A failure is reported

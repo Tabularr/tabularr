@@ -55,13 +55,6 @@ final class ConnectionsControllerTest extends TestCase
 {
     private int $clearLaunches = 0;
 
-    /** @var list<\App\Connections\Registry\MissingConnection> */
-    private array $missing = [];
-
-    /** @var list<array{string, string}> */
-    private array $takenKeys = [];
-
-    private bool $keyIsFree = true;
     private ConnectionsController $controller;
 
     /** @var MockObject&LibraryRepository */
@@ -113,7 +106,6 @@ final class ConnectionsControllerTest extends TestCase
         $this->connectionRegistry = $this->createMock(ConnectionRegistry::class);
         $this->webUrlIdentityProbe = $this->createMock(WebUrlIdentityProbe::class);
         $this->syncService = $this->createMock(LibraryConfigSyncService::class);
-        $this->syncService->method('syncFromConfigIfNeeded')->willReturn(Result::noOp());
         $this->viewRenderer = $this->createMock(ViewRenderer::class);
         $this->connectionProbe = self::createStub(ConnectionProbe::class);
         $this->servarrCommands = $this->createMock(ServarrCommandProcessor::class);
@@ -144,7 +136,6 @@ final class ConnectionsControllerTest extends TestCase
             new \App\Connections\Registry\SignIn\ConnectionPasswordSignInRegistry([]),
             self::createStub(\App\Web\Services\ConnectionDataStates::class),
             $this->clearLauncher(),
-            $this->missingConnections(),
             $this->detailsChange = self::createStub(\App\Web\Services\ProviderDetailsChange::class),
             new \App\MediaProcessing\Subtitles\Downloads\SubtitleManagerFollowsRegistry(['bazarr' => $this->bazarrFollows()]),
             $this->statisticsCache(),
@@ -221,20 +212,6 @@ final class ConnectionsControllerTest extends TestCase
                 return Result::successWithArray(in_array('sonarr-4k', $keys, true) && $connection->apiKey === 'bazarr-key' ? ['series' => 'sonarr-4k'] : []);
             }
         };
-    }
-
-    /** The missing connections a test puts in `$this->missing`. */
-    private function missingConnections(): \App\Connections\Registry\MissingConnections
-    {
-        $missing = self::createStub(\App\Connections\Registry\MissingConnections::class);
-        $missing->method('list')->willReturnCallback(fn(): Result => Result::successWithArray($this->missing));
-        $missing->method('takeKey')->willReturnCallback(function (\App\Connections\Registry\MissingConnection $connection, string $key): Result {
-            $this->takenKeys[] = [$connection->configKey, $key];
-
-            return Result::successWithBool($this->keyIsFree);
-        });
-
-        return $missing;
     }
 
     /** Every delete launches the task that deletes the connection's data. */
@@ -531,17 +508,6 @@ final class ConnectionsControllerTest extends TestCase
         $response = $this->controller->upsertConnection($this->mockRequest($body));
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame('<div>list</div>', $response->getBody());
-    }
-
-    /** A media server added again whose paths still name it has nothing to join. */
-    public function testAServerAddedAgainThatServesItsPathsOpensNoStep(): void
-    {
-        $this->missing = [$this->missingPlex('plex_main')];
-        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([['name' => 'Music', 'paths' => [['path' => '/m', 'media_servers' => ['plex_main']]]]]));
-        $response = $this->saveWithStep([], ['id' => 'plex_music', 'name' => 'Plex Music', 'type' => 'plex', 'port' => '32400']);
-
-        self::assertSame(200, $response->getStatusCode());
-        self::assertArrayNotHasKey('HX-Trigger', $response->getHeaders());
     }
 
     /**
@@ -2045,72 +2011,6 @@ final class ConnectionsControllerTest extends TestCase
         self::assertSame(1, $this->statisticsMarkedStale, 'A deleted connection is no longer in use, so the statistics are stale.');
     }
 
-    /** A connection added with the service and name of a missing one gets its key back, and so its data. */
-    public function testAddingAMissingConnectionAgainByNameTakesItsKey(): void
-    {
-        $this->missing = [$this->missingPlex('plex_main')];
-
-        self::assertSame(['plex_main'], $this->savedIds(['id' => 'plex_music', 'name' => 'plex  Music', 'type' => 'plex']));
-        self::assertSame([], $this->takenKeys);
-    }
-
-    /** Add Again names the connection, so another name keeps the data too. */
-    public function testAddAgainTakesItsKeyUnderAnotherName(): void
-    {
-        $this->missing = [$this->missingPlex('plex_main')];
-
-        self::assertSame(['plex_main'], $this->savedIds(['id' => 'music', 'name' => 'Music', 'type' => 'plex', '_missing_key' => 'plex_main']));
-    }
-
-    /** Another service or another name is another connection, and an edit brings nothing back. */
-    public function testAnotherConnectionTakesNoMissingKey(): void
-    {
-        $this->missing = [$this->missingPlex('plex_main')];
-
-        self::assertSame(['plex_music'], $this->savedIds(['id' => 'plex_music', 'name' => 'Plex Music', 'type' => 'emby']));
-        self::assertSame(['plex'], $this->savedIds(['id' => 'plex', 'name' => 'Plex', 'type' => 'plex']));
-        self::assertSame(['plex'], $this->savedIds(['id' => 'plex', 'name' => 'Plex', 'type' => 'plex', '_missing_key' => 'gone']));
-    }
-
-    /** A key another service holds now is not taken from it, and the missing row moves to the new key. */
-    public function testAMissingConnectionWhoseKeyIsTakenMovesToTheNewKey(): void
-    {
-        $this->missing = [$this->missingPlex('media@plex')];
-        $emby = new Connection('media', 'Media', 'emby', true, 'host', 8096, false, '', 'key', '');
-        $this->connectionRegistry->method('getConnections')->willReturn([$emby]);
-
-        self::assertSame(['media', 'plex_music'], $this->savedIds(['id' => 'plex_music', 'name' => 'Plex Music', 'type' => 'plex', '_missing_key' => 'media@plex']));
-        self::assertSame([['media@plex', 'plex_music']], $this->takenKeys);
-    }
-
-    /** A key a deleted connection still holds is refused, and a refused save gives the key back. */
-    public function testAMissingConnectionThatCannotComeBackStaysAsItWas(): void
-    {
-        $this->missing = [$this->missingPlex('media@plex')];
-        $this->connectionRegistry->method('getConnections')->willReturn([new Connection('media', 'Media', 'emby', true, 'host', 8096, false, '', 'key', '')]);
-        $this->syncService->method('saveConnections')->willReturn(Result::databaseFailure('storage refused'));
-        $body = ['_prev_id' => '', 'id' => 'plex_music', 'name' => 'Plex Music', 'type' => 'plex', '_missing_key' => 'media@plex', 'address' => 'host', 'port' => 32400, 'api_key' => 'k', 'enabled' => '1'];
-        self::assertSame(400, $this->controller->upsertConnection($this->mockRequest($body))->getStatusCode());
-        self::assertSame([['media@plex', 'plex_music'], ['media@plex', 'media@plex']], $this->takenKeys);
-
-        $this->takenKeys = [];
-        $this->keyIsFree = false;
-        $refused = $this->controller->upsertConnection($this->mockRequest($body));
-        self::assertSame(409, $refused->getStatusCode());
-        self::assertStringContainsString('the data of Plex Music cannot go with it', $refused->getBody());
-        self::assertSame([['media@plex', 'plex_music']], $this->takenKeys);
-    }
-
-    /** A missing connection whose own key config.json has again is not moved off it. */
-    public function testAMissingConnectionBackInTheFileIsNotMoved(): void
-    {
-        $this->missing = [$this->missingPlex('plex_main')];
-        $this->connectionRegistry->method('getConnections')->willReturn([new Connection('plex_main', 'Other', 'plex', true, 'host', 32400, false, '', 'key', '')]);
-
-        self::assertSame(['plex_main', 'plex_music'], $this->savedIds(['id' => 'plex_music', 'name' => 'Plex Music', 'type' => 'plex']));
-        self::assertSame([], $this->takenKeys);
-    }
-
     public function testADeleteWhosePathsCannotBeReadIsRefused(): void
     {
         $this->connectionRegistry->method('getConnections')->willReturn([]);
@@ -2118,11 +2018,6 @@ final class ConnectionsControllerTest extends TestCase
         $this->syncService->expects(self::never())->method('saveConnections');
 
         self::assertSame(500, $this->controller->deleteConnection($this->mockRequest(['_prev_id' => 'sonarr_main']))->getStatusCode());
-    }
-
-    private function missingPlex(string $configKey): \App\Connections\Registry\MissingConnection
-    {
-        return new \App\Connections\Registry\MissingConnection(5, $configKey, new Connection($configKey, 'Plex Music', 'plex', true, 'host', 32400, false, '', '', ''), []);
     }
 
     /**

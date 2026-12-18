@@ -29,7 +29,7 @@ use App\Library\Libraries\LibraryRepository;
  * once nothing else will, so a refused launch leaves no work folder behind. The nesting rules
  * and the entry's shape are in docs/LIBRARY_ACCESS.md "Tasks outside libraries".
  *
- * It reads config.json through {@see LibraryRegistry} and nothing is memoized, because under
+ * It reads the stored work folders through {@see LibraryRegistry} and nothing is memoized, because under
  * FrankenPHP worker mode a work folder added since boot has to be visible to the next launch.
  */
 class WorkFolderService
@@ -81,16 +81,11 @@ class WorkFolderService
 
             $folders[] = $folder;
         }
-        $held = $folders === [] ? null : $this->libraryConfigSyncService->heldRefusal(LibraryWriteOrigin::ConfigFile);
-        if ($held !== null) {
-            return $held;
-        }
-
         return Result::successWithArray(self::outermost($folders), '', LogLevel::Debug);
     }
 
     /**
-     * Writes a work folder for each of $folders into config.json and the tables.
+     * Writes a work folder for each of $folders into the tables.
      *
      * @param list<string> $folders what {@see foldersToCreate()} answered
      * @return Result<list<Library>> the work folders created
@@ -172,7 +167,7 @@ class WorkFolderService
     }
 
     /**
-     * The config.json entries for $folders, each with an id and a name no row holds.
+     * The stored entries for $folders, each with an id and a name no row holds.
      *
      * @param list<string> $folders
      * @return Result<list<array<string, mixed>>>
@@ -236,25 +231,17 @@ class WorkFolderService
         if ($path === '') {
             return Result::invalidArgumentFailure('No work folder has the ID ' . $id . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
-        // Asked before the purge, which cannot be undone when the save after it is refused.
-        $held = $this->libraryConfigSyncService->heldRefusal(LibraryWriteOrigin::ConfigFile);
-
-        return $held ?? Result::successWithString($path, '', LogLevel::Debug);
+        return Result::successWithString($path, '', LogLevel::Debug);
     }
 
     /**
-     * Removes the work folder $id from config.json and the tables, once Purge Scanned Data has
+     * Removes the work folder $id from the tables, once Purge Scanned Data has
      * purged its rows. The files on disk stay.
      *
      * @return Result<null>
      */
     public function forget(string $id): Result
     {
-        $held = $this->libraryConfigSyncService->heldRefusal(LibraryWriteOrigin::ConfigFile);
-        if ($held !== null) {
-            return $held;
-        }
-
         return $this->libraryConfigSyncService->removeWorkFolder($id)->log($this->resultHandler, __METHOD__);
     }
 
@@ -393,7 +380,7 @@ class WorkFolderService
     }
 
     /**
-     * The config.json entry of a new work folder. docs/LIBRARY_ACCESS.md "The entry" gives
+     * The stored entry of a new work folder. docs/LIBRARY_ACCESS.md "The entry" gives
      * each value its reason.
      *
      * @return array<string, mixed>

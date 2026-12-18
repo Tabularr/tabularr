@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
-use App\Config\Config;
 use App\Config\Loading\ConfigNormalizer;
-use App\Config\Writing\ConfigJsonStore;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
@@ -16,50 +15,31 @@ use App\Core\Utils\ResultHandler;
 
 /**
  * Reads and writes the per-connection path mapping rules, which translate a remote path to
- * a local one and live under their connection in config.json.
- *
- * They live in config.json rather than in a table. A `connection_path_mappings` table keyed
- * by the integer id of the `connections` mirror puts the parent in one store and its
- * children in another, and the mirror is rebuilt from config.json on every connection save.
- * The seam shows the first time someone exercises it: a user who deletes the data directory
- * and keeps config.json gets every connection back with its address, port and API key
- * intact and its mappings gone. The split also strands the rows of a connection deleted
- * from config.json behind a foreign key nothing looks up again.
+ * a local one and are kept in their connection's row.
  *
  * A mapping is machine wiring, like `path_mappings.client_mounts`. It describes where this
- * machine reaches a tree that the service exports. Machine wiring belongs in the file that
- * holds the connection it belongs to, and travels, or does not travel, with it.
+ * machine reaches a tree that the service exports, so it belongs with the connection and
+ * travels with it in a backup and in the copy of the libraries and the connections.
  *
- * Every method here takes the connection's config.json key rather than a row id. The
- * integer id is not identity, because the mirror's insert order assigns it and a rebuild
- * can reassign it, so a mapping addressed by it is addressed by a moving target.
+ * Every method here takes the connection's key rather than a row id, because the key is what
+ * a person's settings name.
  *
- * The write edits one key, and edits it inside the read. Handing
- * {@see \App\Library\Services\LibraryConfigSyncService::saveConnections()} a payload built
- * from a registry snapshot taken before the write replaces the whole `connections` key with
- * that snapshot, so anything another writer committed in between, a rename or another
- * connection's mappings, is put back as it was. Two browser tabs is all it takes. The edit
- * happens inside {@see ConfigJsonStore::mutate()}'s own read-modify-write, against the
- * document that call re-read and under the lock it holds, and it touches one connection's
- * `path_mappings`.
- *
- * The mirror is not re-synced, and not only because that is cheaper. Mappings are not in
- * the `connections` table, and rebuilding it reassigns the integer ids this class exists to
- * stop depending on. `CONFIG_CONNECTIONS` is still bumped, which is what makes a
- * long-lived FrankenPHP worker re-read the file.
+ * The write changes one connection's mappings in one statement, rather than saving the whole
+ * list of connections from a registry snapshot taken before it, so a rename or another
+ * connection's mappings that another tab committed in between are kept.
  */
 final class ConnectionPathMappingStore
 {
     public function __construct(
-        private readonly ConnectionRegistry $connectionRegistry,
-        private readonly ConfigJsonStore    $configJsonStore,
-        private readonly Config             $config,
-        private readonly VersionedCache     $versionedCache,
-        private readonly ResultHandler      $resultHandler,
+        private readonly ConnectionRegistry          $connectionRegistry,
+        private readonly ConnectionRepository        $connectionRepository,
+        private readonly LibrariesAndConnectionsCopy $copy,
+        private readonly VersionedCache              $versionedCache,
+        private readonly ResultHandler               $resultHandler,
     ) {}
 
     /**
-     * Every connection with its rules, in config order.
+     * Every connection with its rules, in the order a person listed them.
      *
      * @return list<array{key: string, name: string, type: string, address: string, mappings: list<array{remote: string, local: string}>}>
      */
@@ -106,42 +86,27 @@ final class ConnectionPathMappingStore
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        // Canonicalised here because this write bypasses the whole-payload path: the file
-        // must hold the same spelling a read would produce, and the editor is shown what
-        // was stored rather than what it posted.
+        // Canonicalised here, so the row holds the same spelling a read would produce, and the
+        // editor is shown what was stored rather than what it posted.
         $normalized = ConfigNormalizer::normalizePathMappings($mappings);
 
-        $applied = false;
-        $mutateResult = $this->configJsonStore->mutate(
-            $this->config->getConfigJsonPath(),
-            static function (array $document) use ($configKey, $normalized, &$applied): array {
-                /** @var array<string, mixed> $connections */
-                $connections = is_array($document['connections'] ?? null) ? $document['connections'] : [];
-                if (!is_array($connections[$configKey] ?? null)) {
-                    return $document;
-                }
-                $connections[$configKey]['path_mappings'] = $normalized;
-                $document['connections'] = $connections;
-                $applied = true;
-
-                return $document;
-            },
-        );
-        if ($mutateResult->isFailure()) {
-            return Result::fileSystemFailure($mutateResult->getMessage());
+        $saved = $this->connectionRepository->replacePathMappings($configKey, $normalized);
+        if ($saved->isFailure()) {
+            return $saved;
         }
-        if (!$applied) {
-            // The registry knew this connection at the start and config.json does not
-            // know it now, so it was deleted while this dialog was open. Saying so beats
-            // reporting a save that wrote nothing.
+        if (!$saved->getValue()) {
+            // The registry knew this connection at the start and the database does not know
+            // it now, so it was deleted while this dialog was open. Saying so beats reporting
+            // a save that wrote nothing.
             return Result::invalidArgumentFailure(
                 'Connection no longer exists: ' . $configKey,
                 LogLevel::Notice,
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        // What makes a long-lived worker (and this request's own registry) re-read the file.
+        // What makes a long-lived worker, and this request's own registry, read the rows again.
         $this->versionedCache->bump(CacheNamespace::CONFIG_CONNECTIONS)->log($this->resultHandler, __METHOD__);
+        $this->copy->write()->log($this->resultHandler, __METHOD__);
 
         return Result::successWithArray(
             $normalized,

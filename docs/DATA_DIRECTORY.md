@@ -3,6 +3,8 @@ covers:
   - src/Config/AppDataRoot.php
   - src/Config/Loading/DirectoryValidator.php
   - src/Config/Loading/ConfigDocumentLoader.php
+  - src/Config/Writing/LibrariesAndConnectionsCopy.php
+  - src/Library/Services/LibrariesAndConnectionsStart.php
   - src/Core/Files/AppDirectories.php
   - src/Core/Utils/TempPathProvider.php
   - src/Tasks/Housekeeping/RuntimeLogCapper.php
@@ -39,7 +41,14 @@ agent sets `TABULARR_DATA_DIR` to it as well.
 
 ```
 <app>/data/
-  config.json        deployment configuration (created on first run)
+  config.json        this machine's wiring: folders, server, tool paths
+                     (created on first run)
+  libraries-and-connections.json
+                     the copy of the libraries and the connections, written
+                     after every change with config.json's permissions (see below)
+  config.before-one-store.json
+                     config.json as it was, kept by an update whose import
+                     of its libraries the bulk deletion guard stopped, 0600
   claim-code.txt     a new install's one-time claim code when the claim code is
                      on, 0600, deleted once it is entered (see SECURITY.md)
   databases/         tabularr.db, runtime.db
@@ -77,6 +86,41 @@ while it is small and otherwise leaving it alone with a log line. The names are 
 and fails when the two disagree. A new directory here reaches that list, or a container that
 adopts an operator's IDs leaves it owned by the previous account and every write into it
 fails after the remap.
+
+### The copy of the libraries and the connections
+
+The database is the one store of the libraries, their paths, the work folders, and the
+connections, with every setting of each in the `libraries`, `library_paths`, and `connections`
+tables and their `settings_json` columns. config.json holds only `global_config`, the wiring of
+this machine, at config schema 5. `StoredLibrariesAndConnections` reads the tables, and
+`LibraryRegistry` and `ConnectionRegistry` answer from it through `VersionedCache`.
+
+After every save of the libraries or the connections commits, `LibrariesAndConnectionsCopy` writes
+`libraries-and-connections.json` beside config.json, with the permissions config.json has, or
+readable by its owner alone when they do not read, because it holds the API keys. It is `{"format": 1, "connections": {...}, "libraries": [...]}`, spelled as config.json
+spelled the two blocks. A lock beside it orders two saves that end at once, and the file is written
+to a temporary name and renamed over the old one. A copy that fails to write is logged as a
+warning, the save stands, and the next save writes it whole.
+
+Three readers take the copy, and nothing else reads it, so a hand edit of it, or of config.json,
+changes nothing:
+
+- `LibrariesAndConnectionsStart::importCopyIntoNewDatabase()` imports it into a database that holds
+  no library and no connection, not even a removed one, as after Start New Database or a lost
+  database.
+- `deploy/windows/installer/list-library-paths.ps1`, `lock-data-root.ps1`, and
+  `grant-library-folders.ps1` read the library paths from it, or from config.json while no copy
+  exists yet.
+- A data root that opens another root's shared database copy imports nothing of its own, see
+  [RUNNING_LOCALLY.md](RUNNING_LOCALLY.md).
+
+The first start after an update from config schema 4 or below imports config.json's two blocks a
+last time, writes the copy, and writes config.json at schema 5 without them, all under the
+config.json lock, so one process of a start moves them. An import that fails leaves config.json as
+it was for the next start. When the import would take more files out of the Media Table than the
+bulk deletion guard allows, the tables keep their libraries, config.json as it was goes to
+`config.before-one-store.json`, and Settings, Status says so, see
+[LIBRARY_BULK_DELETION_GUARD.md](LIBRARY_BULK_DELETION_GUARD.md#when-the-updates-import-trips-it).
 
 `temp/` is the app's scratch and nothing else: mediainfo and ffprobe list files, command
 wrappers, the small things nothing installs anywhere. A task's media output does not go

@@ -5,10 +5,8 @@ App\Backup\BackupService
 App\Backup\RestoreReportService
 App\Backup\StoppedBackups
 App\Config\AppSettingsRepository
-App\Config\Migration\LibraryMediaServersMigration
 App\Connections\Registry\ConnectionDataClearRepository
 App\Connections\Registry\ConnectionRepository
-App\Connections\Registry\MissingConnections
 App\Core\Cache\CacheVersionRepository
 App\Core\Database\Changes\SharedCounts
 App\Core\Events\EventRepository
@@ -25,8 +23,6 @@ App\Library\TitleTags\Remote\TitleTagSatelliteMirror
 App\Library\TitleTags\Sync\TagSyncSettingsRepository
 App\Library\TitleTags\TitleTagPolicyService
 App\Library\TitleTags\TitleTagRepository
-App\MediaManager\Repositories\MediaManagerLibraryFillRepository
-App\MediaManager\Repositories\MediaManagerOwedReadRepository
 App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisRepository
 App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRepository
 App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository
@@ -34,7 +30,6 @@ App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsRepository
 App\MediaServer\EpisodeOrders\OrderChangeRepository
 App\MediaServer\EpisodeOrders\OrderTargetRepository
 App\MediaServer\Repositories\MediaServerAnotherWorkRepository
-App\MediaServer\Repositories\MediaServerLibraryFillRepository
 App\MetadataProvider\EpisodeMap\EpisodeMapRepository
 App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore
 App\MetadataProvider\EpisodeRename\EpisodeRenameRepository

@@ -7,8 +7,8 @@ namespace App\Connections\Registry;
 use App\Config\Model\MetadataSource;
 
 /**
- * The SQL condition that a connection is in use: turned on, and not deleted. A connection missing
- * from config.json is marked deleted, so it is not in use either.
+ * The SQL condition that a connection is in use: turned on, and not deleted. A connection marked
+ * missing is marked deleted, so it is not in use either.
  *
  * A second condition, that Tabularr can ask the connection, adds that it holds an API key, which
  * {@see canBeAskedRow()} gives. It is a condition of its own rather than part of "in use", because

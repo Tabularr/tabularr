@@ -15,7 +15,7 @@ namespace App\Library\ValueObjects;
  *
  *   1. The folder was deleted, and soft-deleting its rows is correct.
  *   2. The mount is offline, or the path belongs to another machine, as when a Linux
- *      `config.json` is opened on Windows, and soft-deleting its rows destroys the index of an
+ *      database is opened on Windows, and soft-deleting its rows destroys the index of an
  *      intact library.
  *
  * Nothing at that path tells the two apart, because a missing root is missing either way, so

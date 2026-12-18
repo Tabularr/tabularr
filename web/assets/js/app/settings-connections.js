@@ -654,7 +654,7 @@ const FOLLOWS_NONE = "-";
 function connectionsOfTypes(types) {
     /** @type {Map<string, string>} */
     const found = new Map();
-    document.querySelectorAll("[data-conn-id][data-conn-type]:not([data-missing-name])").forEach(element => {
+    document.querySelectorAll("[data-conn-id][data-conn-type]").forEach(element => {
         const ds = /** @type {HTMLElement} */ (element).dataset;
         if (types.includes(ds.connType || "") && ds.connId) {found.set(ds.connId, ds.connName || ds.connId);}
     });
@@ -745,7 +745,6 @@ function openConnectionModal(cardEl) {
 
     /** @type {HTMLInputElement} */ (document.getElementById("connection-edit-index")).value = isEdit ? (ds.connId || "") : "";
     /** @type {HTMLInputElement} */ (document.getElementById("connection-id")).value = ds.connId || "";
-    /** @type {HTMLInputElement} */ (document.getElementById("connection-missing-key")).value = "";
     /** @type {HTMLInputElement} */ (document.getElementById("connection-name")).value = ds.connName || "";
 
     // Blank for a new connection until the kind picker hands over a service, since the
@@ -2410,7 +2409,7 @@ async function clearConnectionData(configKey, name) {
     if (!data) {
         return;
     }
-    if (data.cleared.length === 0 && !data.missing) {
+    if (data.cleared.length === 0) {
         toast.info((name || "This connection") + " holds no data.");
         return;
     }
@@ -2422,7 +2421,7 @@ async function clearConnectionData(configKey, name) {
         okLabel: "Clear Data",
         okVariant: "danger",
         message: name !== "" ? 'Clear the data "' + name + '" supplied?' : "Clear the data this connection supplied?",
-        detail: data.cleared.length === 0 ? "It holds no data anymore." : String(data.stays_after_clear),
+        detail: String(data.stays_after_clear),
         listLabel: "What is deleted:",
         list: data.cleared.map(String),
         task: {
@@ -2608,7 +2607,7 @@ function initConnectionActionMenus(root) {
             return;
         }
         // The menu is an icon, so its field is named after the connection it acts on.
-        const nameOnCard = container.closest(".connection-row")?.querySelector(".connection-row-name, [data-missing-name]");
+        const nameOnCard = container.closest(".connection-row")?.querySelector(".connection-row-name");
         const connectionName = (nameOnCard instanceof HTMLElement ? nameOnCard.dataset.connName || nameOnCard.textContent || "" : "").trim();
 
         createComboBox({
@@ -2624,10 +2623,8 @@ function initConnectionActionMenus(root) {
             registryId: container.id || undefined,
             onChange: function (value) {
                 const card = /** @type {HTMLElement|null} */ (container.closest(".connection-row"));
-                const nameElement = card ? /** @type {HTMLElement|null} */ (card.querySelector(".connection-row-name, [data-missing-name]")) : null;
-                if (value === "add-again" && card && nameElement) {
-                    addConnectionAgain(connectionKeyForCard(card), nameElement.dataset);
-                } else if (value === "edit" && nameElement) {
+                const nameElement = card ? /** @type {HTMLElement|null} */ (card.querySelector(".connection-row-name")) : null;
+                if (value === "edit" && nameElement) {
                     openConnectionModal(nameElement);
                 } else if (value === "path-mappings" && card) {
                     openPathMappingModal(card);
@@ -3030,26 +3027,6 @@ export function openConnectionDialogFor(type, target) {
         fillConnectionTarget(target);
     }
     return true;
-}
-
-/**
- * Opens the dialog to add a connection config.json lost, with what the app still knows of it. The
- * key is not among that, so it is entered again. The save gives the connection its data back.
- *
- * @param {string} missingKey
- * @param {DOMStringMap} ds the `data-conn-*` of its row
- */
-function addConnectionAgain(missingKey, ds) {
-    if (!openConnectionDialogFor(ds.connType || "", {address: ds.connAddress || "", port: Number(ds.connPort || 0), ssl: ds.connSsl === "1"})) {
-        return;
-    }
-    /** @type {HTMLInputElement} */ (document.getElementById("connection-missing-key")).value = missingKey;
-    /** @type {HTMLInputElement} */ (document.getElementById("connection-name")).value = ds.connName || "";
-    /** @type {HTMLInputElement} */ (document.getElementById("connection-id")).value = missingKey === ds.connId ? missingKey : connectionIdFromName(ds.connName || "");
-    /** @type {HTMLInputElement} */ (document.getElementById("connection-base-url")).value = ds.connBaseUrl || "";
-    /** @type {HTMLInputElement} */ (document.getElementById("connection-web-url")).value = ds.connWebUrl || "";
-    /** @type {HTMLInputElement} */ (document.getElementById("connection-enabled")).checked = ds.connEnabled !== "0";
-    refreshStoredKeyHint();
 }
 
 /**

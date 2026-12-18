@@ -202,8 +202,8 @@ working, and every task, menu item, and button that would change a file says why
 A new service runs as `NT AUTHORITY\NetworkService`, which holds no administrator rights. It
 reaches a share as the machine account, as LocalSystem does, so what a NAS accepts is the same
 under either. Setup grants the service the data root, and Modify on each local folder
-`config.json` names that does not already let it change files: the library folders, and the
-folders set for the database, backups, library lists, trash, temporary files, and transcodes.
+the data root names that does not already let it change files: the library folders, which
+`libraries-and-connections.json` lists, and the folders `config.json` sets for the database, backups, library lists, trash, temporary files, and transcodes.
 A folder on a drive's root usually lets every signed-in account change it already, so the
 grant mostly lands on folders under a user profile.
 
@@ -405,7 +405,8 @@ it, and the message names both fixes: the share's own path in Settings, Librarie
 Windows Account.
 
 Setup decides with the service's own view rather than the user's. `list-library-paths.ps1`
-reads the library paths from the data root's `config.json`, and `PathOutOfServiceReach` in
+reads the library paths from the data root's `libraries-and-connections.json`, or from its
+`config.json` while there is no copy yet, as after a version that kept them there, and `PathOutOfServiceReach` in
 `service-reach.iss` flags a path on a drive letter that `QueryDosDeviceW` cannot find under
 `Global\`. That namespace holds local disks and mounts made by SYSTEM, which is what a
 service sees, and an elevated Setup gets the same answer as the service would. Measured on
@@ -713,11 +714,9 @@ your configured library paths and their parent folders as suggestions. Leave a r
 both sides already agree on the path. If the service is switched off the rows are still
 there to fill in by hand, because discovery is a convenience rather than a requirement.
 
-They are stored under their connection in `config.json`
-(`connections.<key>.path_mappings`), so they travel with the connection they belong to and
-survive anything that happens to the data directory. Storing them in the database instead
-would let a wiped data directory give every connection back complete and every mapping back
-empty.
+They are stored in their connection's row in the database, as `path_mappings` in its
+settings, so they travel with the connection they belong to, in a backup and in the copy of the
+libraries and the connections, which a new database imports with every mapping.
 
 The local path, the one you already know because you typed it into a library, is on the
 left, and the path the service reports is on the right. The arrow between them points both
@@ -791,7 +790,7 @@ existing server shows no such step.
 | The spelling a scan stores and scopes by | `App\Config\LibraryPathSpelling` |
 | Translating a service's paths to yours | `App\Config\Model\PathMapper` (`toLocalCandidates()` / `toRemoteCandidates()`) |
 | The one canonical spelling of a mapping prefix | `PathMapper::normalizePrefix()`, enforced by `ConfigNormalizer::normalizePathMappings()`; mirrored on blur by `normalizePathPrefix()` in `settings-connections.js` |
-| Reading and writing the rules | `App\Connections\Registry\ConnectionPathMappingStore` (config.json, keyed by config key) |
+| Reading and writing the rules | `App\Connections\Registry\ConnectionPathMappingStore` (the connection's row, keyed by its key) |
 | Asking a service which folders it holds | `App\Web\Services\ConnectionRootFolderProbe` |
 | "Test Mappings" | `App\Web\Services\ConnectionPathMappingReport` |
 | Asking the disk whether a translated path exists | `App\Core\Utils\LocalDirectoryProbe` (memoised per report, never on the service), after `UnreachableRootGuard` |

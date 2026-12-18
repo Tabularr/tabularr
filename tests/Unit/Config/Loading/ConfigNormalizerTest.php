@@ -320,7 +320,7 @@ final class ConfigNormalizerTest extends TestCase
         ], []);
         $this->assertTrue($result->isFailure());
         $this->assertSame(
-            'A path of library a has media_type "bluray" in config.json, which may be movie, series, music, or unknown: ' . PathNormalizer::forDisplay($this->tempDir . '/movies'),
+            'A path of library a has media_type "bluray", which may be movie, series, music, or unknown: ' . PathNormalizer::forDisplay($this->tempDir . '/movies'),
             $result->getMessage(),
         );
     }

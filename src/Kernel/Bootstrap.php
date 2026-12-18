@@ -6,8 +6,8 @@ namespace App\Kernel;
 
 use App\Backup\BackupService;
 use App\Backup\LandingBackup;
-use App\Backup\PendingConfigRestore;
 use App\Backup\PendingRestoreReport;
+use App\Backup\RestoredSettings;
 use App\Backup\RestoreSettlement;
 use App\Backup\StoppedBackups;
 use App\Config\AppDataRoot;
@@ -19,12 +19,7 @@ use App\Config\Loading\ConfigNormalizer;
 use App\Config\Loading\ConfigSettingsHydrator;
 use App\Config\Loading\DirectoryValidator;
 use App\Config\Migration\AppRootKeyMigration;
-use App\Config\Migration\LibraryMediaServersMigration;
-use App\Config\Migration\LibraryReadOnlyMigration;
-use App\Config\Migration\MediaManagerScanRequestsMigration;
-use App\Config\Migration\MediaServerScanRequestsMigration;
 use App\Config\Migration\MercureLegacyKeyMigration;
-use App\Config\Migration\RestoreMonitoringMigration;
 use App\Config\Migration\RetiredConfigKeysMigration;
 use App\Config\Model\MountMap;
 use App\Connections\Registry\ConnectionTypes;
@@ -83,6 +78,7 @@ use App\Kernel\Definitions\RealtimeDefinitions;
 use App\Kernel\Definitions\TasksDefinitions;
 use App\Kernel\Definitions\UpdatesDefinitions;
 use App\Kernel\Definitions\WebDefinitions;
+use App\Library\Services\LibrariesAndConnectionsStart;
 use App\Scheduling\DatabaseOptimizeExpediter;
 use DI\Container;
 use DI\ContainerBuilder;
@@ -350,13 +346,14 @@ class Bootstrap
             $this->resolve($container, BackupService::class)->takeInWaitingBackups();
         }
 
-        // This finishes a restore that had to be split across a restart. On Windows
-        // MainDatabase's constructor swaps the database in, but the libraries and
-        // connections that belong with it live in config.json and need a container to apply.
-        // It costs one is_file() on every other boot. It runs after the migrator, because
-        // applying them writes the `libraries` and `connections` tables and a restored backup
-        // can be a schema behind. See PendingConfigRestore.
-        $this->resolve($container, PendingConfigRestore::class)->applyIfPending()
+        // The settings a restore left waiting in the restored database are applied first, then
+        // the libraries and the connections of a config.json from a version with two stores are
+        // moved into the database, or the copy is imported into a database that is new. Each reads
+        // and writes the tables, so it follows the migrator. See RestoredSettings and
+        // LibrariesAndConnectionsStart.
+        $this->resolve($container, RestoredSettings::class)->applyIfWaiting()
+            ->log($this->resolve($container, ResultHandler::class), __METHOD__);
+        $this->resolve($container, LibrariesAndConnectionsStart::class)->run()
             ->log($this->resolve($container, ResultHandler::class), __METHOD__);
 
         // A backup stopped by a kill, a service stop, or an upgrade left its row at `creating`,
@@ -365,15 +362,6 @@ class Bootstrap
         // the integrity check, which the background runner reads at its own start. See
         // StoppedBackups.
         $this->resolve($container, StoppedBackups::class)->settle(checkFiles: false)
-            ->log($this->resolve($container, ResultHandler::class), __METHOD__);
-
-        $this->resolve($container, MediaServerScanRequestsMigration::class)->run()
-            ->log($this->resolve($container, ResultHandler::class), __METHOD__);
-
-        $this->resolve($container, MediaManagerScanRequestsMigration::class)->run()
-            ->log($this->resolve($container, ResultHandler::class), __METHOD__);
-
-        $this->resolve($container, RestoreMonitoringMigration::class)->run()
             ->log($this->resolve($container, ResultHandler::class), __METHOD__);
 
         // This deletes the retired mercure_publisher_key and mercure_subscriber_key pair from
@@ -400,28 +388,6 @@ class Bootstrap
         // first takes the memo. Pinned by
         // {@see \Tests\Unit\Kernel\BootstrapMigrationOrderTest}.
         $this->resolve($container, MercureLegacyKeyMigration::class)->run()
-            ->log($this->resolve($container, ResultHandler::class), __METHOD__);
-
-        // This records `library_read_only: false` in a config.json written before the key
-        // existed, so an upgrade keeps writing the user's files while a new install, which
-        // gets the key from the template, starts read only. It is guarded by the key's own
-        // absence rather than a marker row, so it is a single document read on every boot
-        // past the first.
-        //
-        // It runs before the hydrator for the reason the Mercure migration does: Config was
-        // built from config.json before this wrote to it, and the hydrator is what pulls the
-        // write back into the live object. Hydrate first and every read on this boot returns
-        // the read-only registry default, which refuses every file change the install was
-        // doing yesterday.
-        $this->resolve($container, LibraryReadOnlyMigration::class)->run()
-            ->log($this->resolve($container, ResultHandler::class), __METHOD__);
-
-        // This writes `media_servers` into every library path that lacks it, from the retired
-        // opt-out flag, the retired list, or the files each media server already lists. It is
-        // guarded by the key's own absence, so it is a single document read on every boot past
-        // the first. It runs after the schema migrator, because it reads `mediaserver_files`,
-        // and before the hydrator, so this boot reads the lists it wrote.
-        $this->resolve($container, LibraryMediaServersMigration::class)->run()
             ->log($this->resolve($container, ResultHandler::class), __METHOD__);
 
         // This deletes the retired server.app_root from config.json. Nothing reads the key,

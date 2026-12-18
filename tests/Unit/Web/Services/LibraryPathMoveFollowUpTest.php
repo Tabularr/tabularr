@@ -27,7 +27,7 @@ final class LibraryPathMoveFollowUpTest extends TestCase
     {
         $events = [];
         $sync = $this->createMock(LibraryConfigSyncService::class);
-        $sync->expects(self::once())->method('settleDeferredAffinity')->with(['/media/4K'], 'h1')->willReturnCallback(
+        $sync->expects(self::once())->method('settleDeferredAffinity')->with(['/media/4K'])->willReturnCallback(
             static function () use (&$events): Result {
                 $events[] = ['files pointed at their library'];
 
@@ -52,7 +52,7 @@ final class LibraryPathMoveFollowUpTest extends TestCase
             },
         );
 
-        (new LibraryPathMoveFollowUp($sync, $cache, $publisher, self::createStub(ResultHandler::class)))->afterMove([7, 8], ['/media/4K'], 'h1');
+        (new LibraryPathMoveFollowUp($sync, $cache, $publisher, self::createStub(ResultHandler::class)))->afterMove([7, 8], ['/media/4K']);
 
         self::assertSame([
             ['files pointed at their library'],

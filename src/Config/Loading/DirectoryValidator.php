@@ -6,8 +6,8 @@ namespace App\Config\Loading;
 
 use App\Config\AppDataRoot;
 use App\Config\Config;
-use App\Config\Model\Library;
 use App\Config\SettingsRegistry;
+use App\Core\Database\DatabaseFileInspector;
 use App\Core\Database\MainDatabase;
 use App\Core\Files\AppDirectories;
 use App\Core\Files\ConfiguredMounts;
@@ -30,14 +30,15 @@ use App\Core\Utils\PathReachability;
 use App\Core\Utils\SettingsPath;
 
 /**
- * The boot-time configuration gate: it re-reads config.json, validates its structure,
- * creates the app-data directory tree, checks that configured directories and library paths
- * exist, and proves the app can write into each of its own directories by writing into it.
+ * The boot-time configuration gate: it re-reads config.json, creates the app-data directory
+ * tree, checks that configured directories and library paths exist, and proves the app can
+ * write into each of its own directories by writing into it.
  *
  * It runs once, from the composition root {@see \App\Kernel\Bootstrap}, right after the real
- * Config is built. Loading here rather than through the cache-backed registries
- * deliberately avoids depending on the database, and therefore on the versioned cache,
- * before {@see \App\Core\Database\Migration\SchemaMigrator} has run.
+ * Config is built. It reads the library paths from the database file with a read-only open,
+ * see {@see DatabaseFileInspector::libraryPathsOf()}, rather than through the cache-backed
+ * registries, so it depends neither on the versioned cache nor on
+ * {@see \App\Core\Database\Migration\SchemaMigrator} having run.
  *
  * Failures are handled three ways.
  *
@@ -138,26 +139,10 @@ final class DirectoryValidator
     {
         $scriptName = $config->getScriptName();
 
-        // Re-read config.json and validate its structure, failing fast on an invalid one.
+        // Re-read config.json, failing fast on one that cannot be read.
         $documentResult = (new ConfigDocumentLoader())->load($config->getConfigJsonPath());
         if ($documentResult->isFailure()) {
             throw new \RuntimeException($documentResult->getMessage());
-        }
-        $document = $documentResult->getValue();
-
-        $normalizer = new ConfigNormalizer();
-        $connectionsResult = $normalizer->normalizeConnections((array) ($document['connections'] ?? []));
-        if ($connectionsResult->isFailure()) {
-            throw new \RuntimeException($connectionsResult->getMessage());
-        }
-        $librariesResult = $normalizer->normalizeLibraries((array) ($document['libraries'] ?? []), $connectionsResult->getValue(), missingConnections: null, keptBlankPaths: null);
-        if ($librariesResult->isFailure()) {
-            throw new \RuntimeException($librariesResult->getMessage());
-        }
-        foreach ($librariesResult->getValue() as $library) {
-            if ($library->refusedPaths !== []) {
-                BootError::log(Library::blankPathRefusal($library->id), $scriptName, 'WARNING');
-            }
         }
 
         $this->createDataSubdirectories($config->getDataDir(), $scriptName);
@@ -208,8 +193,13 @@ final class DirectoryValidator
             $hasFatal = true;
         }
 
-        $unanswered = $this->uncheckedMediaPaths($config, $librariesResult->getValue(), $scriptName);
-        $notMounted = $this->unmountedAutomountPaths($config, $librariesResult->getValue(), $unanswered);
+        // The library paths come from the database, which is their one store, read before anything
+        // opens it for writing and only once its folder has answered.
+        $libraryPaths = $finding !== null && $finding->refuses
+            ? []
+            : (DatabaseFileInspector::libraryPathsOf(MainDatabase::pathFor($config)) ?? []);
+        $unanswered = $this->uncheckedMediaPaths($config, $libraryPaths, $scriptName);
+        $notMounted = $this->unmountedAutomountPaths($config, $libraryPaths, $unanswered);
 
         // The explicit app directories, resolved, because the getters apply the data_dir
         // fallback. The list lives on AppDirectories, which is also what WritePolicy asks
@@ -300,40 +290,37 @@ final class DirectoryValidator
         // above stay fatal, because they belong to the app and their absence does break the
         // process.
         $validatedPaths = [];
-        foreach ($librariesResult->getValue() as $library) {
-            foreach ($library->paths as $libraryPath) {
-                $path = $libraryPath->path;
-                if ($path === '' || isset($validatedPaths[$path]) || isset($unanswered[$path])) {
-                    continue;
-                }
-                if (isset($notMounted[$path])) {
-                    $validatedPaths[$path] = true;
-                    BootError::log(sprintf('Library path did not mount: %s. %s', LogText::path($path), $notMounted[$path]), $scriptName, 'WARNING');
-                    continue;
-                }
-                if (!is_dir($path)) {
-                    // The reason matters more here than anywhere else. This line is what a
-                    // headless CLI boot leaves behind, and saying a path does not exist,
-                    // over a mapped network drive, sends the reader looking for a deleted
-                    // folder that was never deleted. See {@see PathReachability}. The scan's
-                    // record of the shares it saw mounted is in the database, which this check
-                    // runs before, so a folder missing below one that exists is left to the
-                    // library scan, which reads that record and names a share that is away.
-                    $reason = PathReachability::explain($path, mountsUnknown: true);
-                    BootError::log(
-                        sprintf(
-                            'Library path %s: %s%s',
-                            PathReachability::refusesAccess($path) ? 'cannot be opened' : 'does not exist',
-                            LogText::path($path),
-                            $reason === '' ? '' : '. ' . $reason,
-                        ),
-                        $scriptName,
-                        'WARNING',
-                    );
-                    continue;
-                }
-                $validatedPaths[$path] = true;
+        foreach ($libraryPaths as $path) {
+            if ($path === '' || isset($validatedPaths[$path]) || isset($unanswered[$path])) {
+                continue;
             }
+            if (isset($notMounted[$path])) {
+                $validatedPaths[$path] = true;
+                BootError::log(sprintf('Library path did not mount: %s. %s', LogText::path($path), $notMounted[$path]), $scriptName, 'WARNING');
+                continue;
+            }
+            if (!is_dir($path)) {
+                // The reason matters more here than anywhere else. This line is what a
+                // headless CLI boot leaves behind, and saying a path does not exist,
+                // over a mapped network drive, sends the reader looking for a deleted
+                // folder that was never deleted. See {@see PathReachability}. The scan's
+                // record of the shares it saw mounted is in the database, which this check
+                // runs before, so a folder missing below one that exists is left to the
+                // library scan, which reads that record and names a share that is away.
+                $reason = PathReachability::explain($path, mountsUnknown: true);
+                BootError::log(
+                    sprintf(
+                        'Library path %s: %s%s',
+                        PathReachability::refusesAccess($path) ? 'cannot be opened' : 'does not exist',
+                        LogText::path($path),
+                        $reason === '' ? '' : '. ' . $reason,
+                    ),
+                    $scriptName,
+                    'WARNING',
+                );
+                continue;
+            }
+            $validatedPaths[$path] = true;
         }
 
         if ($hasFatal) {
@@ -356,14 +343,14 @@ final class DirectoryValidator
      * The trash directory is asked first, because it is checked first. A silent path stops
      * the asking, so the paths after it are unchecked too.
      *
-     * @param list<\App\Config\Model\Library> $libraries
+     * @param list<string> $libraryPaths
      * @return array<string, true>
      */
-    private function uncheckedMediaPaths(Config $config, array $libraries, string $scriptName): array
+    private function uncheckedMediaPaths(Config $config, array $libraryPaths, string $scriptName): array
     {
         $patience = SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS;
         $answers = $this->pathAnswerProbe->await(
-            self::mediaPaths($config, $libraries),
+            self::mediaPaths($config, $libraryPaths),
             $patience,
             static fn(string $path, float $silentSeconds): bool => false,
             $patience,
@@ -408,21 +395,19 @@ final class DirectoryValidator
     /**
      * The trash directory and the library paths, the paths on media storage this boot checks.
      *
-     * @param list<\App\Config\Model\Library> $libraries
+     * @param list<string> $libraryPaths
      * @return list<string>
      */
-    private static function mediaPaths(Config $config, array $libraries): array
+    private static function mediaPaths(Config $config, array $libraryPaths): array
     {
         $paths = [];
         $trash = AppDirectories::probed($config)['Trash'] ?? '';
         if ($trash !== '') {
             $paths[] = $trash;
         }
-        foreach ($libraries as $library) {
-            foreach ($library->paths as $libraryPath) {
-                if ($libraryPath->path !== '') {
-                    $paths[] = $libraryPath->path;
-                }
+        foreach ($libraryPaths as $path) {
+            if ($path !== '') {
+                $paths[] = $path;
             }
         }
 
@@ -435,14 +420,14 @@ final class DirectoryValidator
      * failed to mount, and every further question would ask systemd for another mount. Five
      * failed starts in 10 s stop the automount, and the share stays away after its server returns.
      *
-     * @param list<\App\Config\Model\Library> $libraries
+     * @param list<string> $libraryPaths
      * @param array<string, true> $unanswered
      * @return array<string, string>
      */
-    private function unmountedAutomountPaths(Config $config, array $libraries, array $unanswered): array
+    private function unmountedAutomountPaths(Config $config, array $libraryPaths, array $unanswered): array
     {
         $notMounted = [];
-        foreach (self::mediaPaths($config, $libraries) as $path) {
+        foreach (self::mediaPaths($config, $libraryPaths) as $path) {
             if (isset($unanswered[$path])) {
                 continue;
             }

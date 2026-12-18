@@ -297,14 +297,11 @@ worktree's code, and when `TABULARR_DB_PATH` names another database at another s
 would write its backup into the shared root and prune backups there by the rows that database holds.
 The preview tool asks the same before it starts a server, a started worker asks again at every
 request, because the main checkout may bring the copy past the worker's code while it runs, and a
-script exits with code 1. A held start that opens the copy never syncs its own root's `config.json`
-into it, because `LibraryConfigSyncService` asks `SharedCopyHold` first, so another root's
-connections never replace the main root's in the copy. For the same reason a save of the
-connections or the libraries on such a start, and Keep or Remove on a held library removal there,
-are refused when the start's own data root holds no file, which
-`SharedCopyHold::refusesSaves()` decides, while a worktree on the main root, which holds the file,
-saves into its `config.json` and the copy together. A data root and a database folder without
-the file, which are every install's, are never held. The
+script exits with code 1. The copy is the one store of its libraries and connections, as every
+database is, so a start that opens it imports nothing of its own data root into it. A data root
+that names the copy and holds no file of its own, which `OtherRootsCopy` tells, also starts no
+background runner, so only the main root runs schedules and the folder watcher on the copy. A data
+root and a database folder without the file, which are every install's, are never held. The
 main checkout's own previews and scripts, and `tabularr-master`, which serves the main checkout's
 code, are not held. Every started worker on a root with the file reads the copy's schemas at each
 request through `SharedCopyWatch`, and one that finds the copy older than its code, as a copy the

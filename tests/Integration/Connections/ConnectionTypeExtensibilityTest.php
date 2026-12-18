@@ -34,7 +34,7 @@ use App\Library\Scanner\Parallel\LaneScope;
 use App\Library\Scanner\ScanEnrichmentRunner;
 use App\Library\Scanner\ScanProgressReporterFactory;
 use App\Library\Scanner\ScanState;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsImport;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
 use App\MediaServer\MediaServerService;
@@ -55,6 +55,7 @@ use Tests\Support\Connections\FakeServer\FakeServerIdentityRefresh;
 use Tests\Support\Connections\FakeServer\FakeServerModule;
 use Tests\Support\Connections\FakeServer\FakeServerNotifyClient;
 use Tests\Support\Connections\FakeServer\FakeServerSyncAdapter;
+use Tests\Support\Library\ConfigJsonLibraries;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -136,7 +137,7 @@ final class ConnectionTypeExtensibilityTest extends TestCase
         ]);
         $this->container = $builder->build();
 
-        $sync = $this->service(LibraryConfigSyncService::class)->syncFromConfigIfNeeded(true);
+        $sync = $this->service(LibrariesAndConnectionsImport::class)->replace(ConfigJsonLibraries::of($this->service(Config::class)));
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         $this->seedTitle(1, 'Alpha');
         $this->seedTitle(2, 'Beta');

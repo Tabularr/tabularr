@@ -789,7 +789,7 @@ final class CurrentSchema
                 config_key TEXT,
                 name TEXT NOT NULL,
                 description TEXT,
-                -- library or work_folder, from the config.json entry's kind.
+                -- library or work_folder, the entry's kind.
                 kind TEXT NOT NULL DEFAULT 'library' CHECK (kind IN ('library', 'work_folder')),
                 deleted_at TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -813,7 +813,7 @@ final class CurrentSchema
             )",
         );
 
-        // The media servers each path names, projected from config.json `media_servers`. No
+        // The media servers each path names, a library path's `media_servers`. No
         // rows for a path is None. It is a join table rather than a column because `library_paths.media_manager_connection_id` is single-valued and owned by
         // Servarr, while a path can be served by Plex and Emby at the same time.
         $this->db->exec(
@@ -1606,6 +1606,12 @@ final class CurrentSchema
         // V352TrackAndStarterCopiesFollowTheirTemplate.
         foreach (['task_presets', 'tag_definitions'] as $table) {
             $this->ddl->addColumnIfMissing($table, 'template_json', "TEXT NOT NULL DEFAULT ''");
+        }
+        // Every setting of the libraries, their paths, and the connections, and their order. See
+        // V353LibrariesAndConnectionsKeepTheirSettings.
+        foreach (['libraries', 'library_paths', 'connections'] as $table) {
+            $this->ddl->addColumnIfMissing($table, 'settings_json', "TEXT NOT NULL DEFAULT '{}'");
+            $this->ddl->addColumnIfMissing($table, 'position', 'INTEGER NOT NULL DEFAULT 0');
         }
     }
 

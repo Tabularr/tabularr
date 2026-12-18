@@ -14,7 +14,6 @@ App\Backup\LibraryList\LibraryListArchive
 App\Backup\LibraryList\LibraryListExporter
 App\Backup\LibraryList\LibraryListFolder
 App\Backup\LibraryList\LibraryListTitleFacts
-App\Backup\PendingConfigRestore
 App\Backup\PendingRestoreReport
 App\Backup\RestoreLock
 App\Backup\RestoreReportService
@@ -34,7 +33,6 @@ App\Config\Deployment\ClaimCodeFile
 App\Config\Deployment\ClaimCodeSwitch
 App\Config\Deployment\PortChangeNotice
 App\Config\Loading\ConfigSettingsHydrator
-App\Config\Migration\LibraryProjection
 App\Config\Registry\ProviderAvailability
 App\Connections\FileFlows\FileFlowsQueueProbe
 App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient
@@ -87,9 +85,9 @@ App\Core\Database\Migration\MigrationLock
 App\Core\Database\Migration\MigrationRunnerLauncher
 App\Core\Database\Migration\MigrationRunnerStartClaim
 App\Core\Database\Migration\MigrationState
+App\Core\Database\Migration\OtherRootsCopy
 App\Core\Database\Migration\OwedRefreshCatalog
 App\Core\Database\Migration\SchemaMigrator
-App\Core\Database\Migration\SharedCopyHold
 App\Core\Database\Migration\UpdateBackup
 App\Core\Database\NewDatabaseConsent
 App\Core\Database\PageCacheCeiling
@@ -235,6 +233,9 @@ App\Library\Scanner\UnreadableFileRecord
 App\Library\Scanner\UnreadableLibraryPathHealthCheck
 App\Library\Scanner\UnreadableScanPathRepository
 App\Library\Scanner\WalkSilenceCheck
+App\Library\Services\LibrariesAndConnectionsImport
+App\Library\Services\LibrariesAndConnectionsStart
+App\Library\Services\LibrariesKeptAside
 App\Library\Services\LibraryConfigSyncService
 App\Library\Services\LiveFileRegistrar
 App\Library\Services\WorkFolderService

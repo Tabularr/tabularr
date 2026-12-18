@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Config\Model;
 
 /**
- * What a config.json `libraries` entry is for.
+ * What a stored library is for.
  *
  * A work folder is an entry the app creates for a task run on a folder outside every library.
  * Its files are tracked so the task monitor, reports and restore work, and everything that
- * treats a library as part of the collection leaves it out. The value is stored in config.json
+ * treats a library as part of the collection leaves it out. The value is stored with the library
  * as `kind` and projected into `libraries.kind`. See docs/LIBRARY_ACCESS.md "Tasks outside
  * libraries".
  */

@@ -31,7 +31,7 @@ use Override;
  * connection whose Details to Keep is Standard, a range of titles at a time.
  *
  * Saving a connection that turned Detailed off queues it. It reads which connections keep
- * Standard from config.json, so a run finds every connection that still has rows to delete, and
+ * Standard from the stored connections, so a run finds every connection that still has rows to delete, and
  * a run that stops leaves the rest to the next run, or to each title's next fetch, which keeps no
  * details. It conflicts with every task that writes a connection's rows, so no fetch writes
  * details while it deletes them.

@@ -5,20 +5,23 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Controllers;
 
 use App\Config\Config;
-use App\Config\Loading\ConfigDocumentLoader;
-use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
-use App\Config\Writing\ConfigJsonStore;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionPathMappingStore;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Cache\VersionedCache;
+use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\Repositories\MediaServerSweepRepository;
 use App\Web\Controllers\ConnectionPathMappingController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -28,7 +31,8 @@ use App\Web\Services\ConnectionRootFolderProbe;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
-use Tests\Support\UnusedTempPath;
+use Tests\Support\Library\StoresLibrariesAndConnections;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * The per-connection path-mapping editor's HTTP boundary.
@@ -42,19 +46,21 @@ use Tests\Support\UnusedTempPath;
  */
 final class ConnectionPathMappingControllerTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+    use StoresLibrariesAndConnections;
+
     private CsrfService&Stub $csrf;
-    private string $configPath;
+    private string $tempDir;
+
+    private StoredLibrariesAndConnections $stored;
 
     protected function setUp(): void
     {
         $this->csrf = self::createStub(CsrfService::class);
-        $this->configPath = UnusedTempPath::with('cfg-', '.json');
+        $this->tempDir = $this->createTemporaryDirectory('path-mapping-controller');
     }
 
-    protected function tearDown(): void
-    {
-        UnusedTempPath::sweep($this->configPath);
-    }
+    protected function tearDown(): void {}
 
     /** @param list<array{remote: string, local: string}> $mappings */
     private function connection(string $id, array $mappings = []): Connection
@@ -65,14 +71,17 @@ final class ConnectionPathMappingControllerTest extends TestCase
     /** @param list<Connection> $connections */
     private function controller(array $connections, ?LibraryRegistry $libraries = null, ?ConnectionPathMappingReport $report = null, ?ConnectionRootFolderProbe $probe = null): ConnectionPathMappingController
     {
-        $document = ['connections' => []];
+        $entries = [];
         foreach ($connections as $connection) {
-            $document['connections'][$connection->id] = $connection->toArray();
+            $entries[$connection->id] = $connection->toConfigArray();
         }
-        file_put_contents($this->configPath, (string) json_encode($document, JSON_PRETTY_PRINT));
+        $this->stored = $this->storeLibrariesAndConnections($this->tempDir, $entries, []);
+        $main = $this->storedMainDatabase();
+        $factory = new SqliteRunnerFactory();
+        $logger = self::createStub(LoggerInterface::class);
 
         $config = self::createStub(Config::class);
-        $config->method('getConfigJsonPath')->willReturn($this->configPath);
+        $config->method('getConfigJsonPath')->willReturn($this->tempDir . '/config.json');
 
         $cache = self::createStub(VersionedCache::class);
         $cache->method('bump')->willReturn(Result::successWithInt(1));
@@ -95,8 +104,8 @@ final class ConnectionPathMappingControllerTest extends TestCase
         return new ConnectionPathMappingController(
             new ConnectionPathMappingStore(
                 $registry,
-                new ConfigJsonStore(new ConfigDocumentLoader(), new ConfigNormalizer(), $cache, $resultHandler),
-                $config,
+                new ConnectionRepository($main, $factory, $logger, new MediaServerSweepRepository($main, $factory, $logger), new ConnectionDataClearRepository($main, $logger, $factory)),
+                new LibrariesAndConnectionsCopy($config, $this->stored, $logger),
                 $cache,
                 $resultHandler,
             ),
@@ -139,10 +148,9 @@ final class ConnectionPathMappingControllerTest extends TestCase
     /** @return list<array{remote: string, local: string}> */
     private function storedMappings(string $configKey): array
     {
-        $decoded = json_decode((string) file_get_contents($this->configPath), true);
-        $document = is_array($decoded) ? $decoded : [];
-        $connections = is_array($document['connections'] ?? null) ? $document['connections'] : [];
-        $connection = $connections[$configKey] ?? null;
+        $entries = $this->stored->connectionEntries();
+        self::assertTrue($entries->isSuccess(), $entries->getMessage());
+        $connection = $entries->getValue()[$configKey] ?? null;
         $mappings = is_array($connection) ? ($connection['path_mappings'] ?? []) : [];
 
         $out = [];
@@ -302,17 +310,13 @@ final class ConnectionPathMappingControllerTest extends TestCase
     public function testARefusedReplacementWriteReturns500AndPreservesTheRules(): void
     {
         $controller = $this->controller([$this->connection('radarr', [['remote' => '/old', 'local' => 'O:']])]);
-        $replacementPath = $this->configPath . '.' . getmypid() . '.tmp';
-        mkdir($replacementPath);
-        try {
-            $response = $controller->save($this->saveRequest([
-                'connection_key' => 'radarr', 'remote' => ' /new/ ', 'local' => ' N:/ ',
-            ]));
-            self::assertSame([500, ['ok' => false, 'error' => 'Failed to save path mappings.']], [$response->getStatusCode(), $this->body($response)]);
-            self::assertSame([['remote' => '/old', 'local' => 'O:']], $this->storedMappings('radarr'));
-        } finally {
-            rmdir($replacementPath);
-        }
+        $this->storedDatabase()->exec("CREATE TRIGGER refuse_connection_writes BEFORE UPDATE ON connections BEGIN SELECT RAISE(ABORT, 'refused'); END");
+
+        $response = $controller->save($this->saveRequest([
+            'connection_key' => 'radarr', 'remote' => ' /new/ ', 'local' => ' N:/ ',
+        ]));
+        self::assertSame([500, ['ok' => false, 'error' => 'Failed to save path mappings.']], [$response->getStatusCode(), $this->body($response)]);
+        self::assertSame([['remote' => '/old', 'local' => 'O:']], $this->storedMappings('radarr'));
     }
 
     public function testReportAndOfflineFoldersKeepTheirResponseContracts(): void

@@ -172,7 +172,6 @@ final class SettingsControllerPagesTest extends TestCase
             new \App\Web\Services\RestoreReportDialog(
                 $this->restoreReports,
                 new \App\Core\Utils\ByteFormatter(),
-                self::createStub(\App\Web\Services\HeldLibrariesAnswers::class),
                 $this->viewRenderer,
             ),
             $this->fileCounts(),

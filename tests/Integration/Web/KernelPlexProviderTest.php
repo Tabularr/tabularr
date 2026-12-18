@@ -27,6 +27,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Library\ConfigJsonLibraries;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -569,5 +570,7 @@ final class KernelPlexProviderTest extends TestCase
         $config['connections'] = $connections;
 
         file_put_contents($this->root . '/config.json', (string) json_encode($config, JSON_PRETTY_PRINT));
+        // A new database imports its libraries and connections from the copy, not from config.json.
+        ConfigJsonLibraries::moveIntoTheCopy($this->root . '/config.json');
     }
 }

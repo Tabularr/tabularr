@@ -227,7 +227,7 @@ final class WindowsDataRootInnerLinkTest extends TestCase
         [$code, $report] = $this->close($root);
 
         self::assertSame(0, $code, $report);
-        self::assertStringContainsString("left {$landing} as it is, where {$inner} leads, because config.json cannot be read", $report);
+        self::assertStringContainsString("left {$landing} as it is, where {$inner} leads, because the file that names the libraries cannot be read", $report);
         self::assertSame($before, $this->targetState($landing));
     }
 

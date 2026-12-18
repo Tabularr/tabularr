@@ -57,6 +57,16 @@ All notable changes to this project are documented here. The format follows
   connection reaches Tabularr only through a sync, so if you changed tags in a connection since it
   last synced, run Get Latest from Plex, Jellyfin, or Emby for a media server, and then Sync Title
   Tags, before you update.
+- **Settings — config.json no longer holds your libraries and connections.** Tabularr keeps them in
+  its database, and the first start after the update moves them out of config.json by itself, so
+  config.json keeps only the settings of this machine, such as the database folder. After every
+  change of a library or a connection, Tabularr writes a copy of them to
+  `libraries-and-connections.json` in the data folder, which a new database reads when you start a
+  new one or lose the old one. A change you make by hand to either file changes nothing, so make
+  every change on the Settings → Libraries and Settings → Connections pages. If moving them would
+  have taken more files out of the Media table than the bulk deletion guard allows, Tabularr keeps
+  the libraries it had, saves config.json as it was in `config.before-one-store.json`, and says so on
+  the Settings → Status page.
 - **Connections — Unlinking a connection tag and deleting a rule leave the titles their tags.**
   Before the update, unlinking took off the tags the link had brought in, and deleting an Auto
   Tagging rule took off the tags it had given. Now the titles keep them, so remove the tag from
@@ -474,6 +484,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Settings — Your libraries and connections are kept in one place, the database.** A change on
+  the Settings → Libraries or Settings → Connections page is saved at once and stays saved, and a
+  start no longer reads config.json to bring them up to date, which took several seconds whenever
+  config.json had changed. Held Libraries on the Settings → Status page and the list of connections
+  missing from config.json on the Settings → Connections page are gone, because a library or a
+  connection now leaves only when you remove it. A restore brings back the libraries and the
+  connections of the backup, and each connection keeps the changes you allow it today.
 - **UI — A preset or rule you add from Templates takes each later fix of its template while you leave
   it as it is.** A column, filter, or style preset added from the Templates tab, each starter preset,
   an Edit Tracks preset added from its Templates, and an Auto Tagging rule added from Starter Rules or

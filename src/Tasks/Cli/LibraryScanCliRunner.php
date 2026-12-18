@@ -19,7 +19,6 @@ use App\Library\Scanner\LibraryScanRunner;
 use App\Library\Scanner\NullScanProgressListener;
 use App\Library\Scanner\RowUpdatePublisherFactory;
 use App\Library\Scanner\ScanProgressReporterFactory;
-use App\Library\Services\LibraryConfigSyncService;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPlan;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
@@ -61,7 +60,6 @@ final class LibraryScanCliRunner
         private readonly TaskLogRepository         $taskLogRepository,
         private readonly TaskRegistry $taskRegistry,
         private readonly ScanNotifier $scanNotifier,
-        private readonly LibraryConfigSyncService $libraryConfigSyncService,
         private readonly WorkerMemoryLimit $workerMemoryLimit,
         private readonly SharedCountRefresher $sharedCounts,
         private readonly TaskProgressReporterFactory $progressReporters,
@@ -80,10 +78,6 @@ final class LibraryScanCliRunner
         // Reset the per-request cache version memo so this scan reads fresh counters, because
         // a long-running CLI loop needs the reset to be explicit.
         $this->cache->beginRequest();
-
-        // A data root the web never booted holds no library rows. The scan syncs config.json
-        // as the web boot does, and a run with no library still says so. See LibraryScanner.
-        $this->libraryConfigSyncService->syncFromConfigIfNeeded()->log($this->resultHandler, __METHOD__);
 
         $this->logger->debug('run: scanJobId=' . ($scanJobId ?? 'null'), LogCategory::forClass(self::class));
 
