@@ -390,10 +390,10 @@ class OutputTempPathProvider
         }
         $size = new ByteFormatter();
         $message = $margin === 0
-            ? sprintf('The disk of %s has %s free, less than the %s the output of %s needs, so it was not written.', $root, $size->formatStaged((int) $free), $size->formatStaged($needed), LogText::path($sourcePath))
+            ? sprintf('The disk of %s has %s free, less than the %s the output of %s needs, so it was not written.', LogText::path($root), $size->formatStaged((int) $free), $size->formatStaged($needed), LogText::path($sourcePath))
             : sprintf(
                 'The disk of %s has %s free, and Tabularr keeps %s free beside each output it writes, so the output of %s, about %s, was not written.',
-                $root,
+                LogText::path($root),
                 $size->formatStaged((int) $free),
                 $size->formatStaged($margin),
                 LogText::path($sourcePath),
