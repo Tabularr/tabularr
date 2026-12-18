@@ -1279,6 +1279,10 @@
                 {
                     "reason": "FFmpeg cannot decode OptimFROG audio",
                     "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
+                },
+                {
+                    "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -1477,6 +1481,10 @@
                 {
                     "reason": "FFmpeg cannot decode OptimFROG audio",
                     "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
+                },
+                {
+                    "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -4537,6 +4545,10 @@
                     "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 },
                 {
+                    "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
+                },
+                {
                     "reason": "The file is not in a music format Tabularr can write tags in",
                     "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, WMA, or DSF, as its first bytes say."
                 }
@@ -7430,6 +7442,10 @@
                 {
                     "reason": "FFmpeg cannot decode OptimFROG audio",
                     "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
+                },
+                {
+                    "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -14904,6 +14920,10 @@
                 {
                     "reason": "FFmpeg cannot decode OptimFROG audio",
                     "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
+                },
+                {
+                    "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -19391,6 +19411,10 @@
                 {
                     "reason": "FFmpeg cannot decode OptimFROG audio",
                     "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
+                },
+                {
+                    "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -23980,6 +24004,10 @@
                 {
                     "reason": "FFmpeg cannot decode OptimFROG audio",
                     "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
+                },
+                {
+                    "reason": "FFmpeg cannot decode TAK audio that TAK 1 wrote",
+                    "when": "The file is TAK audio that TAK 1 wrote, which FFmpeg cannot decode, so the task cannot read its sound. TAK 2 writes audio FFmpeg decodes. The tasks that write tags and cover art still change it."
                 }
             ]
         },
