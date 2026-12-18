@@ -94,6 +94,17 @@ final class StagedReplacementTest extends TestCase
         self::assertNull($this->replacement(liveFileIds: [], named: [])->replacedFor(self::TASK, 11));
     }
 
+    /**
+     * A file a run installs at once is looked up only when the run names rows or the task has an
+     * output waiting, so a run of a task with nothing waiting asks nothing more for each file.
+     */
+    public function testARunMayReplaceOnlyWhenItNamesRowsOrTheTaskHasOneWaiting(): void
+    {
+        self::assertTrue($this->replacement(liveFileIds: [], named: [7])->replacesAny(self::TASK));
+        self::assertTrue($this->replacement(liveFileIds: [], named: [], waiting: true)->replacesAny(self::TASK));
+        self::assertFalse($this->replacement(liveFileIds: [], named: [], waiting: false)->replacesAny(self::TASK));
+    }
+
     public function testAnotherPathOrAnotherTaskIsNoMatch(): void
     {
         self::assertNull($this->replacement(liveFileIds: [])->replacedFor(self::TASK, 11, '/media/Other (2018)/Other (2018).mkv'));
@@ -105,7 +116,7 @@ final class StagedReplacementTest extends TestCase
      * @param list<int> $liveFileIds the files of the staged rows that still have a live row
      * @param list<int> $named the staged rows the run names, which a rerun from Staged Files names and a plain run does not
      */
-    private function replacement(array $liveFileIds, array $named = [7]): StagedReplacement
+    private function replacement(array $liveFileIds, array $named = [7], bool $waiting = true): StagedReplacement
     {
         $runOptions = self::createStub(RunOptions::class);
         $runOptions->method('getReplacedStagedIds')->willReturn($named);
@@ -115,6 +126,7 @@ final class StagedReplacementTest extends TestCase
         $row = new StagedOutput(7, 3, self::TASK, 10, '/media/Film (2017)/Film (2017).mkv', 1000, 1, [], 900, '2026-12-17 10:00:00');
         $stagedOutputs = self::createStub(StagedOutputRepository::class);
         $stagedOutputs->method('findMany')->willReturn(Result::successWithArray([$row]));
+        $stagedOutputs->method('hasWaiting')->willReturn(Result::successWithInt($waiting ? 1 : 0));
         $stagedOutputs->method('findWaitingAt')->willReturnCallback(
             static fn(string $taskKey, string $path): Result => Result::successWithArray($taskKey === $row->taskKey && $path === $row->sourcePath ? [$row] : []),
         );

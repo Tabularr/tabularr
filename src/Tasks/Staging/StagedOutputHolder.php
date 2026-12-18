@@ -220,6 +220,16 @@ class StagedOutputHolder
     }
 
     /**
+     * Whether a file this run installs at once may replace a staged output: the run names rows to
+     * replace, or an output of the task waits for some file, whose original another program may
+     * have changed. One cheap read, so a run of a task with nothing waiting asks nothing more.
+     */
+    public function mayReplace(string $taskKey): bool
+    {
+        return $this->replacement->replacesAny($taskKey);
+    }
+
+    /**
      * The outcome of a file a run installed at once, with the staged output the run replaces for
      * that file rejected, because the new version took the place the staged one waited for. A
      * staged output that could not go stays in Staged Files, and the file's row says so.

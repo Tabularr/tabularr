@@ -27,15 +27,6 @@ final readonly class StagingSkipSet
         private array $stagedByOtherTask = [],
     ) {}
 
-    /**
-     * Whether an output of this task waits for any file, so a file the run changes may replace one
-     * whose original another program changed, as {@see StagedReplacement} finds it by its path.
-     */
-    public function hasOwnWaiting(): bool
-    {
-        return $this->staged !== [];
-    }
-
     public function isEmpty(): bool
     {
         return $this->staged === [] && $this->rejectedOn === [] && $this->stagedByOtherTask === [];

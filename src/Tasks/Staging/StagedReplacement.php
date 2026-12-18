@@ -47,6 +47,20 @@ class StagedReplacement
     ) {}
 
     /**
+     * Whether this run may replace a staged output: it names rows, or an output of the task waits
+     * for some file. A failed read says no, so the waiting rows stay as they were.
+     */
+    public function replacesAny(string $taskKey): bool
+    {
+        if ($this->config->runOptions()->getReplacedStagedIds() !== []) {
+            return true;
+        }
+        $waiting = $this->stagedOutputs->hasWaiting($taskKey)->log($this->resultHandler, __METHOD__);
+
+        return $waiting->isSuccess() && $waiting->getValue() === 1;
+    }
+
+    /**
      * The staged row of `$taskKey` this run replaces for the file, or null when it replaces none
      * for it or the row is gone already. `$sourcePath` is where the file is, which finds a row
      * whose original's row has ended at that path, among the rows a rerun names and then among the

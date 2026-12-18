@@ -240,6 +240,22 @@ class StagedOutputRepository implements HeldOutputTemps
     }
 
     /**
+     * Whether an output of this task waits for any file, which the unique key on the task and
+     * the file answers without reading the table.
+     *
+     * @return Result<int> 1 when one waits.
+     */
+    public function hasWaiting(string $taskKey): Result
+    {
+        return $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT EXISTS (SELECT 1 FROM staged_outputs WHERE task_key = :task)',
+            [':task' => [$taskKey, SQLITE3_TEXT]],
+            'hasWaiting',
+            LogCategory::forClass(self::CATEGORY),
+        );
+    }
+
+    /**
      * The rows of `$taskKey` whose original was at this path, in id order, matched as this
      * computer's disks match a path. A file another program changed while its output waited has a
      * new row at the same path, so a run finds the output it replaces by the path. The task's key
