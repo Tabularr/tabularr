@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Identity;
 
+use App\Config\Cli\RunEnvironment;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -94,7 +95,9 @@ class TitleMerges
                 continue;
             }
             [$keptId, $evidence, $keptPath] = $target;
-            $merged = $this->merge->merge($titleId, $keptId, TitleChangeCause::tabularr(), $evidence, $now)->log($this->resultHandler, __METHOD__);
+            // The files were moved by another app or a person, so the merge reads as found by the
+            // scan that found them, with that scan's log.
+            $merged = $this->merge->merge($titleId, $keptId, TitleChangeCause::found(RunEnvironment::jobId()), $evidence, $now)->log($this->resultHandler, __METHOD__);
             if ($merged->isSuccess()) {
                 $kept[] = $keptPath;
             }

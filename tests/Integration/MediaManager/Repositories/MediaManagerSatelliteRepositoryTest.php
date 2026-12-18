@@ -280,6 +280,33 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         self::assertSame(1, $this->repository->resolveMediaManagerConnectionForPath('/library/Changed')?->id);
     }
 
+    /**
+     * A title folder a task moves, such as one Rename Title Folders to Match Media Manager renames,
+     * names the task's run on its Title History row, so the row leads to the run's log, and the
+     * write still counts the titles it moved.
+     */
+    public function testAFolderATaskMovesNamesItsRunInTheTitleHistory(): void
+    {
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, created_at) VALUES (77, 'sync_title_folder_name', 'running', 'now')");
+
+        putenv('TASK_JOB_ID=77');
+        try {
+            $title = $this->repository->updateTitlePathById(1, '/library/Renamed', self::LATER);
+            $albums = $this->repository->updateAlbumTitlePathsUnderFolder('/library', '/moved', self::LATER);
+        } finally {
+            putenv('TASK_JOB_ID');
+        }
+
+        self::assertSame([1, 1], [$title->getValue(), $albums->getValue()]);
+        $rows = $this->db->query('SELECT media_title_id, value, actor, job_id FROM media_title_events WHERE action = 1 ORDER BY id');
+        self::assertNotFalse($rows);
+        $events = [];
+        while (($row = $rows->fetchArray(SQLITE3_NUM)) !== false) {
+            $events[] = $row;
+        }
+        self::assertSame([[1, '/library/Changed', 0, 77], [2, '/library/Changed Extra', 0, 77]], $events);
+    }
+
     /** Removed connections are absent from config lookup while their satellite ownership remains explicit. */
     public function testRemovedConnectionDoesNotResolveByConfigKey(): void
     {
