@@ -39,6 +39,7 @@ use App\Library\Watch\WatchScopeCounter;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\FirstScanHold;
+use App\Tasks\Jobs\ScanFoldersOwedRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\User\Convert\CleanTrackTitles;
@@ -82,6 +83,7 @@ final class WatchDutyTest extends TestCase
     private LibraryRegistry&Stub $libraries;
     private TaskHandler&MockObject $tasks;
     private TaskQueueRepository&MockObject $queue;
+    private ScanFoldersOwedRepository&MockObject $owed;
     private TaskRegistry&MockObject $taskRegistry;
     private WatcherCapability&MockObject $capability;
     private ScanExclusionPolicyFactory&Stub $exclusions;
@@ -101,6 +103,7 @@ final class WatchDutyTest extends TestCase
         $this->libraries = self::createStub(LibraryRegistry::class);
         $this->tasks = $this->createMock(TaskHandler::class);
         $this->queue = $this->createMock(TaskQueueRepository::class);
+        $this->owed = $this->createMock(ScanFoldersOwedRepository::class);
         $this->taskRegistry = $this->createMock(TaskRegistry::class);
         // No mutating task ids by default: the deferral check short-circuits, so every
         // test that predates it keeps firing scans exactly as before.
@@ -163,6 +166,7 @@ final class WatchDutyTest extends TestCase
             $links ?? self::recordedLinks([]),
             $this->scopeRecord,
             $this->firstScanHold(),
+            $this->owed,
         );
     }
 
@@ -344,7 +348,7 @@ final class WatchDutyTest extends TestCase
         $this->capability->method('maxUserWatches')->willReturn(null);
         InotifyProcessBoundary::$events = 'CREATE|' . $folder . "/episode.mkv\n";
         $this->tasks->expects(self::never())->method('launch');
-        $this->queue->expects(self::once())->method('absorbPathsIntoQueuedWatchScan')
+        $this->owed->expects(self::once())->method('addAutomaticFolders')
             ->with([$folder])->willReturn(Result::successWithInt(41));
 
         try {
@@ -359,7 +363,7 @@ final class WatchDutyTest extends TestCase
 
             $this->duty->tick()->log(new ResultHandler($this->logger), __METHOD__);
 
-            self::assertSame(['Added 1 folder to queued watch-triggered scan #41.'], $this->logLines(LogLevel::Verbose, 'queued watch-triggered scan #41'));
+            self::assertSame(['Added 1 folder to waiting library scan #41.'], $this->logLines(LogLevel::Verbose, 'waiting library scan #41'));
             $this->duty->shutdown();
             $this->duty->shutdown();
             self::assertSame(1, InotifyProcessBoundary::$stops);
@@ -1406,7 +1410,7 @@ final class WatchDutyTest extends TestCase
     public function testDueFoldersOnTheSameTickLaunchAsOneScan(): void
     {
         $captured = null;
-        $this->queue->method('absorbPathsIntoQueuedWatchScan')->willReturn(Result::successWithInt(0));
+        $this->owed->method('addAutomaticFolders')->willReturn(Result::successWithInt(0));
         $this->tasks->expects($this->once())
             ->method('launch')
             ->willReturnCallback(function (array $payload) use (&$captured): Result {
@@ -1439,8 +1443,8 @@ final class WatchDutyTest extends TestCase
     public function testDueFoldersFoldIntoAQueuedWatchScanInsteadOfLaunching(): void
     {
         $root = $this->makeTree(1);
-        $this->queue->expects($this->once())
-            ->method('absorbPathsIntoQueuedWatchScan')
+        $this->owed->expects($this->once())
+            ->method('addAutomaticFolders')
             ->with([$root . '/title-0'])
             ->willReturn(Result::successWithInt(77));
         $this->tasks->expects($this->never())->method('launch');
@@ -1449,7 +1453,7 @@ final class WatchDutyTest extends TestCase
         $debouncer->touch($root . '/title-0', 1000);
         $this->invoke('fireDueScans', [$debouncer, 1000]);
 
-        self::assertSame(['Added 1 folder to queued watch-triggered scan #77.'], $this->logLines(LogLevel::Verbose, 'queued watch-triggered scan #77'));
+        self::assertSame(['Added 1 folder to waiting library scan #77.'], $this->logLines(LogLevel::Verbose, 'waiting library scan #77'));
     }
 
     /**
@@ -1463,7 +1467,7 @@ final class WatchDutyTest extends TestCase
         $this->notStarted = [['library_id' => 3, 'name' => 'Movies', 'path' => $root . '/title-0']];
         $this->duty = $this->makeDuty();
         $absorbed = [];
-        $this->queue->method('absorbPathsIntoQueuedWatchScan')->willReturnCallback(static function (array $paths) use (&$absorbed): Result {
+        $this->owed->method('addAutomaticFolders')->willReturnCallback(static function (array $paths) use (&$absorbed): Result {
             $absorbed[] = $paths;
 
             return Result::successWithInt(0);
@@ -2764,7 +2768,7 @@ final class WatchDutyTest extends TestCase
         $root = $this->makeTree(1);
         $folder = $root . '/title-0';
         $this->setDutyState('targets', [['path' => $root, 'title_depth' => 1]]);
-        $this->queue->method('absorbPathsIntoQueuedWatchScan')->willReturn(Result::successWithInt(0));
+        $this->owed->method('addAutomaticFolders')->willReturn(Result::successWithInt(0));
         $launched = [];
         $this->tasks->method('launch')->willReturnCallback(function (array $payload) use (&$launched): Result {
             $launched[] = $payload['target_paths'] ?? null;
@@ -2828,7 +2832,7 @@ final class WatchDutyTest extends TestCase
         file_put_contents($folder . '/episode.mkv', 'bytes');
         $targets = [['path' => $root, 'title_depth' => 1]];
         $this->setDutyState('targets', $targets);
-        $this->queue->method('absorbPathsIntoQueuedWatchScan')->willReturn(Result::successWithInt(0));
+        $this->owed->method('addAutomaticFolders')->willReturn(Result::successWithInt(0));
         $payloads = [];
         $this->tasks->method('launch')->willReturnCallback(static function (array $payload) use (&$payloads): Result {
             $payloads[] = $payload;
@@ -3109,7 +3113,7 @@ final class WatchDutyTest extends TestCase
     {
         [$root, $folder, $file] = $this->watchedFile('watch-settle-absorbed');
         $absorbed = 0;
-        $this->queue->method('absorbPathsIntoQueuedWatchScan')->willReturnCallback(static function () use (&$absorbed): Result {
+        $this->owed->method('addAutomaticFolders')->willReturnCallback(static function () use (&$absorbed): Result {
             $absorbed++;
 
             return Result::successWithInt(77);
@@ -3130,7 +3134,7 @@ final class WatchDutyTest extends TestCase
     public function testAFolderWhoseLaunchFailedIsNotChecked(): void
     {
         [$root, , $file] = $this->watchedFile('watch-settle-failed');
-        $this->queue->method('absorbPathsIntoQueuedWatchScan')->willReturn(Result::successWithInt(0));
+        $this->owed->method('addAutomaticFolders')->willReturn(Result::successWithInt(0));
         $this->tasks->method('launch')->willReturn(Result::databaseFailure('queue table is gone'));
         $debouncer = new WatchDebouncer(0);
         $this->handleEventLines(['CREATE|' . $file], [['path' => $root, 'title_depth' => 1]], $debouncer, 1000);
@@ -3329,7 +3333,7 @@ final class WatchDutyTest extends TestCase
      */
     private function recordLaunches(array &$launched): void
     {
-        $this->queue->method('absorbPathsIntoQueuedWatchScan')->willReturn(Result::successWithInt(0));
+        $this->owed->method('addAutomaticFolders')->willReturn(Result::successWithInt(0));
         $this->tasks->method('launch')->willReturnCallback(static function (array $payload) use (&$launched): Result {
             $launched[] = $payload['target_paths'] ?? null;
 

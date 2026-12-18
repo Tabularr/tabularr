@@ -18,9 +18,9 @@ use App\Core\Models\Result;
  *
  * Steps 341, 342, and 344 took the start of a late clock off the lengths and the frames, and step
  * 346 stored the bitrate of each video track. A database from Tabularr 0.2.0-beta or earlier holds the
- * values MediaInfo gave, and step 349 stamps its files as waiting, so the background runner's
+ * values MediaInfo gave, and step 351 stamps its files as waiting, so the background runner's
  * MediaInfoDerivationDuty works them out by {@see \App\MediaInfo\MediaInfoDerivation}, the one copy of
- * each rule, to the values these steps gave. Step 349 also adds the two bitrate columns step 346 added.
+ * each rule, to the values these steps gave. Step 351 also adds the two bitrate columns step 346 added.
  * The version stays in the chain, because each version from the floor up has a step.
  */
 final readonly class RetiredDerivationStep implements MigrationStep
@@ -43,6 +43,6 @@ final readonly class RetiredDerivationStep implements MigrationStep
     /** @return Result<null> */
     public function apply(SqliteConnection $db, SchemaDdlOperations $ddl, LoggerInterface $logger): Result
     {
-        return Result::success('Step ' . $this->version . ' leaves the MediaInfo values to step 349 and the background runner.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Step ' . $this->version . ' leaves the MediaInfo values to step 351 and the background runner.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

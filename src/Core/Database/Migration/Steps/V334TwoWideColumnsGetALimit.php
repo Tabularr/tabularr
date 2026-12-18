@@ -27,7 +27,7 @@ use App\Core\Utils\RowCast;
  * compared by the canonical text {@see V313TemplateCopiesTakeTheirFixes::canonical()} writes, because
  * any other preset is one a person made or changed. Every other column and every other setting stays,
  * and so do the name and the description. A starter preset that follows its template is left to
- * {@see \App\Web\Services\StarterPresetFollow}.
+ * {@see \App\Web\Services\TemplateCopyFollow}.
  */
 final class V334TwoWideColumnsGetALimit implements MigrationStep
 {
@@ -153,7 +153,7 @@ final class V334TwoWideColumnsGetALimit implements MigrationStep
         return Json::encodeValue($columns, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 
-    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\StarterPresetFollow} reads. */
+    /** Whether the stored source holds a starter record, which {@see \App\Web\Services\TemplateCopyFollow} reads. */
     private static function isFollowingStarter(string $source): bool
     {
         $decoded = $source === '' ? null : Json::decodeValue($source, $problem);

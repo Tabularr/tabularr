@@ -87,6 +87,10 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
             queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT, finished_at TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )");
+        // The folders waiting scans owe, which every read of a job's target paths names.
+        foreach (\App\Core\Database\Schema\CurrentSchema::owedWorkStatements() as $statement) {
+            $this->db->exec($statement);
+        }
         $this->db->exec("CREATE TABLE IF NOT EXISTS job_preset_snapshots (
             job_id INTEGER NOT NULL,
             position INTEGER NOT NULL,

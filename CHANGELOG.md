@@ -70,14 +70,15 @@ All notable changes to this project are documented here. The format follows
   Dutch, Swedish, Polish, Russian, Greek, and Korean. It repairs a music note that Tesseract read as
   another sign in every language, and English text takes the repairs of a capital I that Fix
   Subtitles makes and six more measured on real subtitles. Every file waits in Staged Files,
-  because one to three cues in a hundred still need a correction, and Open in Edit Subtitles on its
-  row corrects it in the Edit step before you accept it. The text has no italics, and a DVB track of
-  a TV recording is left with its reason.
+  because Tesseract misreads some cues, and Open in Edit Subtitles on its row corrects it in the
+  Edit step before you accept it. The text has no italics, and a DVB track of a TV recording is
+  left with its reason.
 - **Settings — Tesseract and its language models are on Settings → Media Tools.** Install beside
   Tesseract downloads its English model, and Install beside Other Subtitle Languages downloads the
   models of the other nine languages, each at a pinned version whose checksum Tabularr checks. The
   Debian and RPM packages recommend Tesseract, the Arch package lists it as optional, and the
-  container image includes it. On Windows and macOS the page says how to install it.
+  container image includes it. On Windows and macOS the page says how to install it, and the
+  install guide of each system gives its command with the other media tools.
 - **Tasks — Set Languages of Undetermined Subtitle Tracks reads the language of a picture
   subtitle.** Once Tesseract and its models are installed, a PGS track, and a VobSub track of an MKV
   file, that is tagged undetermined is read on a sample of its cues and tagged by the rule a text
@@ -460,6 +461,23 @@ All notable changes to this project are documented here. The format follows
   which program wrote its statistics tags.** The file is listed under Deferred with what to do, and
   Retry Deferred checks it once Tabularr has read the writer, where the run used to take the file's
   overall bitrate less its audio in its place.
+- **UI — A preset you add from Templates takes each later fix of its template while you leave it as
+  it is.** A column, filter, or style preset added from the Templates tab, and each starter preset,
+  now takes the template's new form when an update ships one, its new name included while the
+  preset still has the template's name. A preset you change in any way, its name or its description
+  included, keeps what you saved from then on, and so does a duplicate of a preset. The update finds
+  the copies you saved before it that still match a form their template had, and those follow too.
+- **UI — The path bar names a title's folder only when another title would read the same.** The last
+  part of the path bar shows the folder name rather than the title only when another title of the
+  same kind and the same year has that title, as two copies of one movie do. The movie Zodiac (2007)
+  reads "Zodiac", where it read "Zodiac (2007) {tmdb-1949}" because an album named Zodiac exists.
+- **Library — The Title History leads each line a run wrote to that run's log.** A merge that a library
+  scan makes after another app moved the files, such as Lidarr renaming an artist folder, says "Found
+  by Library Scan", and a folder that a task renamed or moved names the task, such as "By Rename Title
+  Folders to Match Media Manager", each with *View Log* for the run. Every other change Tabularr makes
+  during a run, a move of a media location included, names the run the same way. A line whose run was
+  deleted keeps its words and says Tabularr where it named the run.
+
 - **Tasks — Accept Staged Output's reasons on the Tasks page are clearer.** A refused Accept names
   the Staged Files row and the first part of a join rather than "the row" and "part 1", and says
   "a file that Accept moves" rather than "a file the install moves". When the trash could not take
@@ -833,6 +851,30 @@ All notable changes to this project are documented here. The format follows
   when mkvpropedit wrote those tags the file looked as if its sizes were its own. Such an MKV, one
   that a program other than mkvmerge wrote, now counts as having wrong track sizes when the video
   bitrate its tags give lies more than a tenth away from the file's overall bitrate less its audio.
+- **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
+  server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
+  or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the
+  connection check sees it answer again, also while the task's schedule is turned off, so a new
+  folder its changes name no longer waits for the next Library Scan. The run's closing line then says
+  that Tabularr reads the server again once it answers, where it said that the next run asks it again
+  though no run came while the schedule was off. Two reads of one server that save where they read up
+  to at the same moment no longer write over each other, so a folder is no longer queued for a scan a
+  second time.
+- **Library — A folder that changes while a long Library Scan runs is never left unscanned.** The
+  folders that the folder watcher, Get Recent Changes from Managers and Servers, Sonarr, Radarr,
+  Lidarr, the API, and the scan buttons ask to scan behind a running scan now wait in one list of
+  folders that one waiting scan of each kind holds, and the running scan takes from it the folders
+  it walked. A folder asked for again in the same second as the running scan read the list could be
+  taken without its new change being read, and it now waits for the next scan. The update moves
+  every folder a waiting scan held, and the work earlier scans owed, into the new lists, so no
+  folder and no owed read is lost.
+- **Tasks — In Move to Trash, an NFO file that waited for its video goes to the trash when the video cannot.** When
+  the run holds an NFO file before its video, as it does for a video whose name starts with a lower case
+  letter after m or a letter outside English, and the video then could not be moved or was deleted by
+  another app before the run got to it, the NFO file now goes to the trash on its own, and you restore
+  it on its own. When the run reaches its time limit before the video, the NFO file's result says it
+  stayed in its folder, where it said that the file would go to the trash with the video.
+
 - **Tasks — A running task's counts move on a page left open.** The count under a running task's
   results bar on its Active Now card, such as "3 of 10 processed", the bar's changed, failed, and
   skipped parts, and the count beside the percent in the task monitor now move as the run works,

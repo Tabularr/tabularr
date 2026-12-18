@@ -40,6 +40,7 @@ use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\BuildsTrackEditLaunchPlanners;
+use Tests\Support\Tasks\NoWaitingScans;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
@@ -204,6 +205,7 @@ final class TaskHandlerDelayedTrackEditTest extends TestCase
             FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer($logger),
             self::createStub(WorkFolderService::class),
+            new NoWaitingScans(),
             $planner ?? $this->trackEditLaunchPlanner(self::createStub(MediaFileRepository::class), $logger),
         );
     }

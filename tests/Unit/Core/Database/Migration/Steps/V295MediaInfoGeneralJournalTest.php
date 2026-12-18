@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\Migration\Steps\V295MediaInfoGeneralJournal;
-use App\Core\Database\Migration\Steps\V349MediaInfoDerivationVersions;
+use App\Core\Database\Migration\Steps\V351MediaInfoDerivationVersions;
 use App\Core\Database\Schema\MediaChangeJournal;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Utils\RowCast;
@@ -32,7 +32,7 @@ final class V295MediaInfoGeneralJournalTest extends LibraryMutationDatabaseTest
         $fresh = array_intersect_key(MediaChangeJournal::TABLES, ['mediainfo_general_tracks' => true]);
         $fresh['mediainfo_general_tracks']['columns'] = array_values(array_diff($fresh['mediainfo_general_tracks']['columns'], ['derivation_version', 'waits_for_read']));
         self::assertSame($fresh, $tables, 'The step writes the triggers a fresh database had at the step.');
-        $later = (new \ReflectionClassConstant(V349MediaInfoDerivationVersions::class, 'GENERAL_JOURNAL'))->getValue();
+        $later = (new \ReflectionClassConstant(V351MediaInfoDerivationVersions::class, 'GENERAL_JOURNAL'))->getValue();
         self::assertSame(array_intersect_key(MediaChangeJournal::TABLES, ['mediainfo_general_tracks' => true]), $later, "V349 writes the general rows' triggers a fresh database has.");
     }
 
@@ -49,7 +49,7 @@ final class V295MediaInfoGeneralJournalTest extends LibraryMutationDatabaseTest
         foreach ([1, 2] as $run) {
             self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess(), 'Run ' . $run);
             // V349 then writes the general rows' change trigger with the stamp and the mark.
-            self::assertTrue((new V349MediaInfoDerivationVersions())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess(), 'Run ' . $run);
+            self::assertTrue((new V351MediaInfoDerivationVersions())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess(), 'Run ' . $run);
             self::assertSame($fresh, $this->triggers(), 'Run ' . $run);
         }
     }

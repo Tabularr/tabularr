@@ -38,7 +38,7 @@ final class PgsReaderTest extends TestCase
         self::assertIsArray($cues);
         self::assertCount(1, $cues);
         self::assertSame([1000, 2000, 4, 2, 901], [$cues[0]->startMs, $cues[0]->endMs, $cues[0]->width, $cues[0]->height, $cues[0]->top]);
-        self::assertSame("\xFF\xFF\x00\xFF\x00\xFF\xFF\xFF", $cues[0]->gray);
+        self::assertSame("\xFF\xFF\x00\xFF\x00\xFF\xFF\xFF", $cues[0]->gray());
     }
 
     public function testAPaletteOnlyUpdateContinuesTheCueAndTheNextCueStartsAnew(): void
@@ -65,7 +65,7 @@ final class PgsReaderTest extends TestCase
 
         self::assertIsArray($cues);
         self::assertSame([2, 5], [$cues[0]->width, $cues[0]->height]);
-        self::assertSame("\xFF\xFF" . "\x00\x00" . "\x00\x00" . "\x00\x00" . "\xFF\xFF", $cues[0]->gray);
+        self::assertSame("\xFF\xFF" . "\x00\x00" . "\x00\x00" . "\x00\x00" . "\xFF\xFF", $cues[0]->gray());
     }
 
     public function testTheMarginIsBlackAroundThePicture(): void
@@ -78,6 +78,71 @@ final class PgsReaderTest extends TestCase
     public function testAStreamThatIsNotPgsIsRefused(): void
     {
         self::assertSame('it is not a PGS stream at byte 0', (new PgsReader())->read(str_repeat('x', 40)));
+    }
+
+    public function testAnObjectWhoseLinesNeverEndKeepsItsOwnSize(): void
+    {
+        // 60 KB of code whose every three bytes are a run of 16,383 pixels and which never ends a
+        // line, as a damaged file can hold, draws a 4 x 2 object and no more.
+        $stream = self::rawObjectSet(90_000, 4, 2, str_repeat("\x00\x7F\xFF", 20_000))
+            . self::displaySet(180_000, [], [], []);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $cues = (new PgsReader())->read($stream);
+
+        self::assertIsArray($cues);
+        self::assertLessThan(16 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame([], $cues);
+    }
+
+    public function testAnObjectLargerThanTheVideoFrameIsNoCue(): void
+    {
+        // A presentation segment names a 1920 x 1080 frame, so an object of 65,535 x 65,535 pixels
+        // is not a picture of it.
+        $stream = self::rawObjectSet(90_000, 65_535, 65_535, "\x01\x00\x00")
+            . self::displaySet(180_000, [], [], []);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $cues = (new PgsReader())->read($stream);
+
+        self::assertLessThan(16 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame([], $cues);
+    }
+
+    public function testAnObjectTakesNoMoreCodeThanItsFirstSegmentNames(): void
+    {
+        // The first segment names 4 bytes of size and 4 of code, a line of two white pixels, and
+        // the segments after it, which a damaged file repeats, are not part of the object.
+        $first = pack('nn', 2, 1) . "\x01\x01\x00\x00";
+        $stream = self::segment(0x16, 90_000, pack('nnCnCCCC', 1920, 1080, 0x10, 1, 0x80, 0, 0, 1) . pack('nCCnn', 1, 0, 0, 0, 0))
+            . self::segment(0x14, 90_000, "\x00\x00" . pack('CCCCC', 1, ...self::WHITE))
+            . self::segment(0x15, 90_000, pack('nCC', 1, 0, 0x80) . "\x00\x00\x08" . $first)
+            . str_repeat(self::segment(0x15, 90_000, pack('nCC', 1, 0, 0x40) . str_repeat("\x00\x7F\xFF", 1000)), 50)
+            . self::segment(0x80, 90_000, '')
+            . self::displaySet(180_000, [], [], []);
+
+        $cues = (new PgsReader())->read($stream);
+
+        self::assertIsArray($cues);
+        self::assertCount(1, $cues);
+        self::assertSame([2, 1, "\xFF\xFF"], [$cues[0]->width, $cues[0]->height, $cues[0]->gray()]);
+    }
+
+    /**
+     * A display set that shows one object at 0, 0 whose size and code are given as they are, so a
+     * test can hand the reader code that no authoring tool writes.
+     */
+    private static function rawObjectSet(int $pts, int $width, int $height, string $code): string
+    {
+        $data = pack('nn', $width, $height) . $code;
+        $length = min(0xFFFFFF, strlen($data));
+
+        return self::segment(0x16, $pts, pack('nnCnCCCC', 1920, 1080, 0x10, 1, 0x80, 0, 0, 1) . pack('nCCnn', 1, 0, 0, 0, 0))
+            . self::segment(0x14, $pts, "\x00\x00" . pack('CCCCC', 1, ...self::WHITE))
+            . self::segment(0x15, $pts, pack('nCCCCC', 1, 0, 0xC0, $length >> 16, ($length >> 8) & 0xFF, $length & 0xFF) . $data)
+            . self::segment(0x80, $pts, '');
     }
 
     /**

@@ -35,6 +35,7 @@ use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Tasks\NoWaitingScans;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\ToolAvailabilityFactory;
 
@@ -94,6 +95,7 @@ final class TaskHandlerOptionRequirementsTest extends TestCase
             FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer($this->logger),
             self::createStub(WorkFolderService::class),
+            new NoWaitingScans(),
         );
     }
 

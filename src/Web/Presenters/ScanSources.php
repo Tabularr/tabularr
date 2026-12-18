@@ -8,12 +8,11 @@ use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Tasks\Jobs\TaskJob;
-use App\Tasks\Jobs\TaskQueueRepository;
 
 /**
  * Who asked for a queued scan that later launches joined, as a sentence such as "Sonarr asked for
  * this scan 41 times and the file watcher 12 times.", for the task list and the task monitor. A
- * scan one launch queued has no line. See {@see TaskQueueRepository::joinQueuedScan()}.
+ * scan one launch queued has no line. See {@see \App\Tasks\Jobs\ScanFoldersOwedRepository::addToWaitingScan()}.
  */
 final class ScanSources
 {

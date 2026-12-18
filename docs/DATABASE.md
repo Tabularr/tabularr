@@ -20,8 +20,8 @@ rules a change must follow. This document describes the parts those rules govern
 
 | File | Holds | Backed up | Losing it costs |
 |---|---|---|---|
-| `tabularr.db` | User data and configuration: libraries, the identity chain, files, presets, schedules, jobs, the trash ledgers, rejected staged outputs and track edit records, the MediaInfo snapshots of replaced versions, the subtitles a person checked for sync, what a subtitle manager recorded of each subtitle it downloaded, the checksums Record File Checksums read from each file, notices, the cache tables | Yes | The user's library |
-| `runtime.db` | What the running app produced about itself: task logs and file results, events, write probes, health and connection state, metadata provider login tokens, the requests the Tabularr Metadata Provider answered in the last seven days, the videos whose subtitle tracks a later scan lists on the New Subtitles page, the saved rounds of a scan's metadata provider lane that ended its process to wait, the files a Jellyfin or Emby walk found the server had not scanned yet, the scans in a row whose media server pass read nothing of a library that server had not filled yet, the titles Read Missing MediaInfo changed that the next Library Scan reads from the media managers and the media servers, how each subtitle on the New Subtitles page compares in timing with a subtitle track inside its video, the kinds of alert each row of that page shows, the requests that page sends a subtitle manager such as Bazarr, the rows of that page whose read of the subtitle manager's history a person waits for, the time a pass of that read last got no answer, what the Set Episode Order in Media Servers dialog read of each series and each of Plex's episode listings, the series whose new episode order a media server had not shown yet when Set Episode Order set it, what a sync found of each new GUID Plex gave a series that it held back, the series a Write .plexmatch Files run found no line for, with why, the tracks that an Edit Tracks run of a schedule or a trigger left with presets that never settle, the subtitles and other sidecars that follow a video a task is about to move, the relinks of a scan that the hand-over of an emptied title's matches has not settled yet, the speech of each video a subtitle sync asked for and the videos still waiting for it, statistics | No | History, rebuilt or regrown in use |
+| `tabularr.db` | User data and configuration: libraries, the identity chain, files, presets, schedules, jobs, the trash ledgers, rejected staged outputs and track edit records, the MediaInfo snapshots of replaced versions, the subtitles a person checked for sync, what a subtitle manager recorded of each subtitle it downloaded, the checksums Record File Checksums read from each file, the folders waiting scans owe and the work a scan or a background task owes, notices, the cache tables | Yes | The user's library |
+| `runtime.db` | What the running app produced about itself: task logs and file results, events, write probes, health and connection state, metadata provider login tokens, the requests the Tabularr Metadata Provider answered in the last seven days, the saved rounds of a scan's metadata provider lane that ended its process to wait, the files a Jellyfin or Emby walk found the server had not scanned yet, the scans in a row whose media server pass read nothing of a library that server had not filled yet, how each subtitle on the New Subtitles page compares in timing with a subtitle track inside its video, the kinds of alert each row of that page shows, the requests that page sends a subtitle manager such as Bazarr, the rows of that page whose read of the subtitle manager's history a person waits for, the time a pass of that read last got no answer, what the Set Episode Order in Media Servers dialog read of each series and each of Plex's episode listings, the series whose new episode order a media server had not shown yet when Set Episode Order set it, what a sync found of each new GUID Plex gave a series that it held back, the series a Write .plexmatch Files run found no line for, with why, the tracks that an Edit Tracks run of a schedule or a trigger left with presets that never settle, the subtitles and other sidecars that follow a video a task is about to move, the relinks of a scan that the hand-over of an emptied title's matches has not settled yet, the speech of each video a subtitle sync asked for and the videos still waiting for it, statistics | No | History, rebuilt or regrown in use |
 
 The rule decides every new table. Data the app produces at runtime and can lose without
 losing user data goes in `runtime.db`, and user data or configuration goes in the main
@@ -538,7 +538,7 @@ is judged then. It changes no match, and every other series keeps its key. METAD
 
 Steps 341, 342, 344, and 346 worked out the stored lengths, starts, frame counts, and bitrate figures
 of every file again, each with its own copy of a rule of a MediaInfo read. They are retired, and
-`RetiredDerivationStep` keeps their numbers and changes nothing, because `V349MediaInfoDerivationVersions`
+`RetiredDerivationStep` keeps their numbers and changes nothing, because `V351MediaInfoDerivationVersions`
 lets the background runner work the values out by the rules a read uses, as MEDIAINFO_READS.md
 "Values Tabularr works out" says.
 
@@ -549,7 +549,13 @@ on and `always-wait` for off, so every stored value keeps what it did. Finished 
 because Retry and Run for Real start a new run with their options. A settings file or a preset file
 written before the step is read the same way. TASK_ENGINE.md "Staged output" has the option's rules.
 
-`V349MediaInfoDerivationVersions` gives `mediainfo_general_tracks` the stamp `derivation_version` and
+`V349TemplateCopiesFollowTheirTemplate` gives each saved column, filter, and style preset that is
+still at a form one of its templates had the template's key and the fingerprint of that form, so the
+copy follows its template from then on, as a copy saved afterwards does. It changes nothing a person
+sees, and a preset at no known form stays the person's own. PRESET_TEMPLATES.md "Copies follow
+their template" covers it and the earlier steps that rewrote copies of templates by their names.
+
+`V351MediaInfoDerivationVersions` gives `mediainfo_general_tracks` the stamp `derivation_version` and
 the mark `waits_for_read`, and each MediaInfo table `given_json`, which holds MediaInfo's own value of
 each field a rule changed. A database that came through step 346 holds the values of version 1 and is
 stamped 1. One of Tabularr 0.2.0-beta or earlier holds the values MediaInfo gave and is stamped 0, and

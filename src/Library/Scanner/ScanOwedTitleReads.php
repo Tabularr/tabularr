@@ -50,10 +50,12 @@ class ScanOwedTitleReads
      */
     public function takeInto(ScanState $state, ScanScope $scope): ScanOwedTitleTake
     {
-        $takenAt = DbClock::now();
+        // The number is read before the rows, so a row written between the two reads is kept.
+        $lastWrite = $this->repository->lastWrite()->log($this->resultHandler, __METHOD__);
+        $takenSeq = $lastWrite->isSuccess() ? $lastWrite->getValue() : 0;
         $owed = $this->repository->all()->log($this->resultHandler, __METHOD__);
         if ($owed->isFailure() || $owed->getValue() === []) {
-            return new ScanOwedTitleTake([], $takenAt);
+            return new ScanOwedTitleTake([], $takenSeq);
         }
         $everything = $scope->coversEveryLibrary || $scope->givenNoPaths;
         $folders = array_map(PathNormalizer::normalize(...), [...$scope->directories, ...$scope->files]);
@@ -71,14 +73,14 @@ class ScanOwedTitleReads
             ), LogCategory::forClass(self::class));
         }
 
-        return new ScanOwedTitleTake($taken, $takenAt);
+        return new ScanOwedTitleTake($taken, $takenSeq);
     }
 
-    /** Ends the rows a finished scan read, and keeps each one written again since it began. */
+    /** Ends the rows a finished scan read, and keeps each one written again since it read them. */
     public function settle(ScanOwedTitleTake $take): void
     {
         if ($take->titlePaths !== []) {
-            $this->repository->settle($take->titlePaths, $take->takenAt)->log($this->resultHandler, __METHOD__);
+            $this->repository->settle($take->titlePaths, $take->takenSeq)->log($this->resultHandler, __METHOD__);
         }
     }
 
