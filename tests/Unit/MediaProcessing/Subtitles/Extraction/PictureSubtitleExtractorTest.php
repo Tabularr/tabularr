@@ -68,6 +68,26 @@ final class PictureSubtitleExtractorTest extends TestCase
         self::assertSame([], glob($this->dir . '/*.mkv') ?: [], 'No temp MKV is left.');
     }
 
+    /**
+     * A run's row prints the failure and each cause under it, so a tool's own message is said once,
+     * by its cause, and not again inside the line that names the step.
+     */
+    public function testATempMkvThatCannotBeWrittenSaysFfmpegsMessageOnce(): void
+    {
+        $idx = $this->dir . '/.Film_track3_[und].idx';
+
+        $result = $this->extractor(mkvextractSucceeds: true, ffmpegFailure: 'No space left on device')->extract(new TaskRunFile($this->dir . '/Film.mp4'), new SubtitleTrackCollection([$this->vobSub($idx)]));
+
+        $lines = [];
+        for ($at = $result; $at !== null; $at = $at->getCause()) {
+            $lines[] = $at->getMessage();
+        }
+        self::assertTrue($result->isFailure());
+        self::assertSame(1, substr_count(implode("\n", $lines), 'No space left on device'), implode("\n", $lines));
+        self::assertContains('FFmpeg could not copy the VobSub track into an MKV', $lines);
+        self::assertSame([], glob($this->dir . '/*.mkv') ?: [], 'No temp MKV is left.');
+    }
+
     private function vobSub(string $idx): SubtitleTrack
     {
         $track = new SubtitleTrack();
@@ -79,15 +99,20 @@ final class PictureSubtitleExtractorTest extends TestCase
         return $track;
     }
 
-    private function extractor(bool $mkvextractSucceeds): PictureSubtitleExtractor
+    private function extractor(bool $mkvextractSucceeds, ?string $ffmpegFailure = null): PictureSubtitleExtractor
     {
         $logger = new SpyLogger();
         $runner = self::createStub(CommandRunner::class);
-        $runner->method('run')->willReturnCallback(function (CommandLine $command) use ($mkvextractSucceeds): Result {
+        $runner->method('run')->willReturnCallback(function (CommandLine $command) use ($mkvextractSucceeds, $ffmpegFailure): Result {
             $argv = $command->argv();
             $this->argvs[] = $argv;
             if (in_array('matroska', $argv, true)) {
                 $out = $argv[array_key_last($argv)];
+                if ($ffmpegFailure !== null) {
+                    file_put_contents($out, 'PART');
+
+                    return Result::commandFailure($ffmpegFailure);
+                }
                 // A name past the file system's limit cannot be written, as FFmpeg finds.
                 if (strlen(basename($out)) > 255) {
                     return Result::commandFailure('File name too long');

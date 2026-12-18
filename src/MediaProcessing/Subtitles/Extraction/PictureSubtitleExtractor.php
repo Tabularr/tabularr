@@ -160,7 +160,8 @@ class PictureSubtitleExtractor
         $result = $this->runner->run($command)->log($this->resultHandler, __METHOD__);
         $result = $result->isFailure() ? $result : UnreadInput::failure($this->runner->output()) ?? $result;
         if ($result->isFailure()) {
-            return Result::commandFailure($failure . ': ' . $result->getMessage())->withCause($result);
+            // The cause carries the tool's own message, which a run's row prints under this line.
+            return Result::commandFailure($failure)->withCause($result);
         }
 
         return Result::success();
