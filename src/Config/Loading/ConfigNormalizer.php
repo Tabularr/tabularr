@@ -824,7 +824,7 @@ final class ConfigNormalizer
         if ($mediaType !== MediaKind::UNKNOWN_PATH_TYPE && MediaKind::fromPathType($mediaType) === null) {
             $allowed = array_map(static fn(MediaKind $kind): string => $kind->value, MediaKind::cases());
             $invalid = PathMessage::of(
-                'A path of library {library} has media_type "{written}" in config.json, which may be {allowed}, or {unknown}: {path}',
+                'A path of library {library} has media_type "{written}", which may be {allowed}, or {unknown}: {path}',
                 ['{path}' => $path],
                 ['{library}' => $libraryId, '{written}' => $written, '{allowed}' => implode(', ', $allowed), '{unknown}' => MediaKind::UNKNOWN_PATH_TYPE],
             );

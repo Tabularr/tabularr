@@ -25,7 +25,9 @@
 
     Where a link below the data root leads to a library, to a folder that holds one, or to a
     folder inside one, every entry stays as it is, and Setup logs it. The link's own entries are
-    closed with the root's. The libraries are the paths the data root's config.json names.
+    closed with the root's. The libraries are the paths libraries-and-connections.json names, the
+    copy Tabularr writes in the data root after every change of a library, or config.json while
+    there is no copy yet, as after a version that kept the libraries there.
 
     Without a switch, Setup runs this copy from its own temporary folder in PrepareToInstall,
     before anything is stopped or copied. It exits 1 and names the folder when the data root

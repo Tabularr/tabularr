@@ -456,8 +456,8 @@ class SettingsBundleService
     ];
 
     /**
-     * The library-selection keys, which hold `libraries` row ids. That table is rebuilt
-     * from config.json on the receiving machine and renumbers, so a carried id selects
+     * The library-selection keys, which hold `libraries` row ids. The receiving machine numbers
+     * its own rows, so a carried id selects
      * some other library; the control's own default (`__all__`) is the safe landing.
      *
      * Derived from {@see MediaControlRegistry} rather than written out, because it owns

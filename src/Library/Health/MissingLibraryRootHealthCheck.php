@@ -136,7 +136,7 @@ final class MissingLibraryRootHealthCheck implements HealthCheck
             severity   : HealthSeverity::Warning,
             title      : $count === 1 ? 'A library path names no folder' : CountFormatter::format($count) . ' libraries have a path that names no folder',
             message    : Library::blankPathRefusal(ListWords::firstAndMore($libraryIds)) . '. Scans skip '
-                . ($count === 1 ? 'it' : 'those paths') . ', and what Tabularr indexed stays as it was. Correct the path in config.json.',
+                . ($count === 1 ? 'it' : 'those paths') . ', and what Tabularr indexed stays as it was. Correct the path on the Settings, Libraries page.',
             actionUrl  : '/settings/libraries',
             actionLabel: 'Review Library Paths',
         );

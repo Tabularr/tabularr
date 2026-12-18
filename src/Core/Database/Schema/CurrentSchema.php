@@ -813,7 +813,7 @@ final class CurrentSchema
             )",
         );
 
-        // The media servers each path names, projected from config.json `media_servers`. No
+        // The media servers each path names, a library path's `media_servers`. No
         // rows for a path is None. It is a join table rather than a column because `library_paths.media_manager_connection_id` is single-valued and owned by
         // Servarr, while a path can be served by Plex and Emby at the same time.
         $this->db->exec(

@@ -139,8 +139,9 @@ final readonly class LibraryPath
     }
 
     /**
-     * The flat snake_case representation matching the config.json library `paths` entry
-     * shape. It is the boundary where a normalized model is written back to disk.
+     * The flat snake_case representation matching a library's `paths` entry, as the copy of the
+     * libraries and the connections spells it. It is the boundary where a normalized model is
+     * written back to the store.
      *
      * @return array{
      *     path: string, media_type: string, title_depth: int,

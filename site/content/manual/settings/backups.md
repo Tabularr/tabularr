@@ -79,9 +79,8 @@ After a restore:
 - A task that was waiting or running when the backup was made comes back canceled, with *The backup was restored.* as its reason, so it never runs on today's files. *Restore Complete* says how many were waiting, and you can start again any you still want.
 - A connection the restore turns on, or checks for a library path, is read in full for that library, just as when you add it in {page:Settings.Connections}.
 - When the restore turns a connection on or off, {task:ea85805a} then works out again the titles that connection holds, and for a Plex, Jellyfin, or Emby server, {task:a37d48ec} gives its files their *File Added* date again, as turning it on or off in {page:Settings.Connections} does.
-- A connection the backup's database knows about but its settings don't have is marked *Missing* in {page:Settings.Connections}, and Tabularr keeps its data until you clear it or add the connection again. A backup taken before any connection was added keeps this install's connections.
 
-A backup without settings, such as a database file copied by hand, only brings back the database. The libraries and connections then stay as this install has them, and no connection is read again. If those libraries would drop too many of the backup's files from the library, {setting:library.bulk_delete_guard_percent} keeps the backup's libraries on hold instead, and *Libraries on Hold* in *Restore Complete* names them and offers two buttons, as [Libraries on hold](#libraries-on-hold) explains. The same happens with a backup whose settings are damaged or come from a newer version. A preset or schedule in such a backup that names a library this install doesn't have then shows *Removed Library* and doesn't fall back to another library.
+The libraries and connections are kept in the database, so they come back with it. A backup made by a version of Tabularr that also kept them in `config.json` brings them back from its copy of `config.json`. A backup without settings, such as a database file copied by hand, brings back the database with the libraries and connections it holds, and your preferences stay as they are. The same happens with a backup whose settings are damaged or come from a newer version.
 
 A restore first makes a copy of the backup beside the database. When the disk that holds the database is too full for that copy, the restore stops before it changes anything, and the message says:
 
@@ -101,18 +100,15 @@ A restore stops if the backup taken before it fails. Turning {setting:backups.au
 
 A restore won't start while a task is running, because what the task does after the restore would be lost. The message names the running tasks. Let them finish, or stop them on the *Tasks* page, and restore again. Tasks that are only waiting in the queue don't stop a restore, because they are part of the database the restore replaces.
 
-### Libraries on hold
+### Where the libraries and connections are kept
 
-A restore of a backup without settings, or with settings that are damaged or come from a newer version, keeps the backup's libraries on hold when this install's libraries would drop too many of the backup's files. Tabularr then has two lists of libraries: the backup's, in the database with their files, and this install's, in `config.json`. Until you choose one, no library, library path, or work folder can be added, changed, or removed, and trying says why, with a link. {page:Settings.Status} shows the same two buttons.
+Tabularr keeps your libraries and connections in its database, with everything you set for each of them. After every change, it also writes a copy of them to `libraries-and-connections.json` in the data folder, beside `config.json`. A new database takes them from that copy, so they are still there after you start a new database with *Start New Database* or after the database is lost. The copy holds every connection's API key, so keep it as private as a backup.
 
-Press *Remove Held Libraries* when the libraries were taken out of `config.json` on purpose, or press *Keep Held Libraries* when `config.json` is wrong, as it can be after a restore, and `config.json` then takes the libraries in Tabularr's database in place of its own. Each button says the same when you rest the pointer on it.
+Tabularr reads the copy only into a new database, so a change you make in it by hand changes nothing. `config.json` holds only the settings of this machine, such as its folders, and a library or a connection you add to it by hand changes nothing either. Change them on {page:Settings.Libraries} and {page:Settings.Connections}.
 
-| Button | What it does |
-|---|---|
-| *Keep Held Libraries* | The backup's libraries stay, with their files. They replace the libraries and work folders in `config.json`, and the dialog names the ones that are lost. A kept folder that wasn't in `config.json` starts with *Monitoring* off, *Access* at *Read Only*, and its other choices at their defaults, and the result names it. Set them on {page:Settings.Libraries}. |
-| *Remove Held Libraries* | The backup's libraries and their files are removed from the *Media Table*, with their MediaInfo data and what your apps reported about them. Titles, file history, and tags stay, and no file on disk is touched. From then on the libraries in `config.json` are used, and a scan fills them. |
-
-The second button asks you to check a box first. Neither needs a restart or changes the guard. If the libraries change between when you open the dialog and when you answer, nothing happens and the new state is shown.
+<!-- fold Why config.json no longer holds them -->
+Tabularr 0.2.0-beta and earlier kept the libraries and connections in `config.json` as well as in the database. The first start after the update moves them into the database and writes `config.json` without them. If moving them would have taken more files out of the *Media Table* than {setting:library.bulk_delete_guard_percent} allows, Tabularr keeps the libraries its database held, saves `config.json` as it was in `config.before-one-store.json`, and {page:Settings.Status} says so. Check the libraries on {page:Settings.Libraries}, then delete that file, because it holds every API key.
+<!-- /fold -->
 
 ## Export Library List
 
@@ -262,7 +258,7 @@ When the database file is damaged, isn't a database, or has gone missing or is e
 | Choice | What it does |
 |---|---|
 | *Restore Backup* | Replaces the database with the backup you pick. Whatever Tabularr recorded after that backup is lost. The newest backup in the backup folder is picked at first. As with any restore, a task that was waiting in the backup comes back canceled, and *Restore Complete* opens after the next start. |
-| *Start New Database* | Starts with an empty database. Libraries and connections stay, because they are kept in `config.json`, and a library scan indexes the files again. Everything else in the database starts over, and the page lists it: tags, choices made by hand, the settings that are not in `config.json`, presets, schedules, triggers, notification targets, API tokens, the history, the outputs in *Staged Files*, and what the trash knows about its files. The sign-in account is kept in the database too, so with sign-in turned on, the page asks for a new username and password, and the account is created when the new database opens. |
+| *Start New Database* | Starts with an empty database. Libraries and connections stay, because the new database takes them from `libraries-and-connections.json` in the data folder, and a library scan indexes the files again. Everything else in the database starts over, and the page lists it: tags, choices made by hand, the settings that are not in `config.json`, presets, schedules, triggers, notification targets, API tokens, the history, the outputs in *Staged Files*, and what the trash knows about its files. The sign-in account is kept in the database too, so with sign-in turned on, the page asks for a new username and password, and the account is created when the new database opens. |
 | *Check Again* | Looks at the file again. Choose it after you connect the drive the database is on. |
 
 Both of the first two choices move the current file aside under a name ending in `.set-aside-` and the date, in the same folder, and never delete it. With sign-in turned on, the page also asks for a *Recovery Code*, which is in `runtime/database-recovery-code` in the data folder on the server. After five wrong codes the file gets a new code, so read it again.

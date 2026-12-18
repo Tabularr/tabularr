@@ -244,10 +244,11 @@ slashes, repeated separators collapsed, the trailing one dropped, and a leading 
 UNC root. Duplicates are found after that, case-sensitively, because a remote path is often on
 a Linux machine where two spellings are two folders.
 
-`ConnectionPathMappingStore` reads and writes the rules by the connection's config.json key,
-never by the integer ID of the `connections` mirror, which a rebuild can reassign. Its write
-edits one connection's `path_mappings` inside `ConfigJsonStore::mutate()`, under the lock that
-call holds, so a save from another tab is never reverted. The Path Mappings dialog and its
+`ConnectionPathMappingStore` reads and writes the rules by the connection's key, never by the
+integer ID of its `connections` row, which a new database can reassign. The rules are kept in the
+connection's `settings_json`, and its write changes one connection's `path_mappings` in one
+statement, `ConnectionRepository::replacePathMappings()`, so a save from another tab is never
+reverted. The copy of the libraries and the connections is written after it. The Path Mappings dialog and its
 Test Mappings report are described in [NETWORK_STORAGE.md](NETWORK_STORAGE.md).
 
 ## The client mount map
@@ -325,7 +326,8 @@ pair in its plan, so the Tasks page shows what moved.
 | `media_files.file_path`, `media_titles.title_path`, `plexmatch_files.folder_path`, `media_file_shortened_names.file_path`, `media_file_trash_entries.trashed_path`, the `task_trash_copies` paths and library root, `library_paths.path`, `staged_outputs.source_path` | Rewritten |
 | `runtime.mediamanager_artist_folders` and `runtime.cache_mkvmerge_entries` | Rewritten after clearing any row already under the new prefix |
 | Schedules, task presets, UI presets, staged outputs, tag definitions, tag groups, and tag sync filters | Path values inside their JSON rewritten |
-| Library paths, work folders, and the folders in `global_config` | Rewritten in config.json |
+| Library paths and work folders | Rewritten in `library_paths` |
+| The folders in `global_config` | Rewritten in config.json |
 | App settings that name a path, and the targets, options, and plan of queued jobs | Rewritten, because they decide what runs next |
 | `runtime.directory_write_probes` under the old prefix | Deleted, because the new mount answers for itself |
 | Jobs that ran or are running, their file lists, files and logs, events, and `media_file_events` | Left, because they record where something happened |
@@ -361,18 +363,18 @@ depends on the mount rather than the operating system.
 
 ### One unit
 
-A config.json edited since the last sync is synced before the move, because the recorded signature
-would hide the edit from every later sync. A removal the guard holds refuses the move.
-
-The database rewrite, the config.json write, and the recorded config signature form one unit.
-The transaction stays open while `ConfigJsonStore` writes config.json, and the signature is
-recorded inside it, so the next boot does not read the write as an outside edit. A failed config
-write rolls the transaction back, and a failed commit writes the previous config.json back.
+The database rewrite, the connection mappings, and the config.json write of the folders in
+`global_config` form one unit. The mappings move first, because they are matched against the
+library paths as they were, then the rows, then the app settings, all in one savepoint, which also
+records the move's ID as `media_location.committed_move`. config.json is written while the savepoint
+is open, and a failed write rolls it back. A failed commit writes the previous config.json back.
 
 `MediaLocationMoveJournal` covers a process that dies between the two. It holds the config.json
-being replaced under an exclusive lock for the whole move. A record whose lock is free and which
-still holds a document belongs to a move that never finished, and the next config sync settles
-it before it reads config.json, so it never retires the library paths the move covered.
+being replaced, and the move's ID, under an exclusive lock for the whole move. A record whose lock
+is free belongs to a move that stopped. The next start's
+`MediaLocationMover::settleInterrupted()` keeps the config.json of a move whose ID the database
+recorded as committed, and puts back the config.json of one that never committed, so config.json
+and the database agree.
 
 After the commit the move bumps the `VersionedCache` namespaces that hold library paths,
 connections, and write probes, so every worker reads the new paths. A refreshed copy of a database from another machine needs the move run
@@ -380,9 +382,9 @@ again, and the app never detects or repeats it on its own.
 
 ## Reasons that hold
 
-- Mappings live beside their connection in config.json. A table keyed by the mirror's ID loses
-  every mapping when the data folder is deleted and config.json kept, and strands the rows of a
-  connection removed from config.json.
+- Mappings live in their connection's row, keyed by the connection's key, and travel with it in a
+  backup and in the copy of the libraries and the connections, so a new database that imports the
+  copy keeps them.
 - A settings bundle carries each connection's mappings with it, as it carries the client mount
   map, because a rule means something only beside its connection.
 - Paths are stored absolute rather than relative to their library root, because a relative form

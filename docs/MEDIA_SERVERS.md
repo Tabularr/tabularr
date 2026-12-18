@@ -3,7 +3,6 @@ covers:
   - src/MediaServer
   - src/Connections/Plex
   - src/Connections/Jellyfin
-  - src/Config/Migration/LibraryMediaServersMigration.php
   - src/Web/Services/MediaServerFolderCheck.php
   - src/Tasks/User/Manage/AskConnectionsToRescan.php
   - task:035ebe58
@@ -395,9 +394,6 @@ folder check keep that narrowing.
   Get Latest from that server over the libraries of those paths, and the next plain scan that asks
   the server reads a library it has not settled from that server alone, see LIBRARY_SCAN_CONTRACT.md
   [A connection added after a library's first scan](LIBRARY_SCAN_CONTRACT.md#a-connection-added-after-a-librarys-first-scan).
-- `LibraryMediaServersMigration` set every path from the files each server already listed
-  when the explicit list replaced Automatic. A path with no evidence became None with an Events
-  warning, because a boot-time request to a server that is down would stall every process.
 
 ## How the app reads a server
 

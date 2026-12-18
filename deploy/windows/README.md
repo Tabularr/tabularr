@@ -229,8 +229,12 @@ Add `-ServiceAccount .\mediasvc -ServicePassword '<password>'` to run the servic
 account that can open the share. NetworkService and LocalSystem reach the network as the
 machine account, and a NAS almost never grants that. The script grants the account "Log on as
 a service", and grants the service's own identity, `NT SERVICE\tabularr`, access to
-`-DataDir` and the local folders `config.json` names. A start fails without either and says
-nothing. `-Uninstall` takes back every folder grant it recorded in `granted-folders.txt`.
+`-DataDir` and the local folders the data root names: the library folders in
+`libraries-and-connections.json`, the copy of the libraries that Tabularr writes beside
+`config.json` after every change, or in `config.json` while there is no copy yet, and the folders
+`config.json` sets for the database, backups, and the rest. A hand edit of either file changes
+nothing in Tabularr, so the libraries a grant follows are those Tabularr last saved. A start fails
+without either grant and says nothing. `-Uninstall` takes back every folder grant it recorded in `granted-folders.txt`.
 docs/NETWORK_STORAGE.md "The service's own identity" lists the grants. It reads the
 account back from the service registration after `winsw install` and stops before the start
 when Windows recorded another one. On an installed app `-WinSw` and `-FrankenPhp` default to

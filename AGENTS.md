@@ -184,8 +184,8 @@ The app runs and its database can be queried on a development machine.
 - A worktree's code on that shared root, in a preview or in a `bin/` script run with
   `TABULARR_DATA_DIR` there, updates its database copy only with the schema steps develop has,
   because the `shared-copy.json` in the root and in the copy's folder names the main checkout, and
-  a root whose `db_dir` names that folder is held the same way, never syncs its own
-  `config.json` into the copy, and refuses a save of its connections or libraries. A worktree that holds a step
+  a root whose `db_dir` names that folder is held the same way, imports nothing of its own
+  data root into the copy, and starts no background runner. A worktree that holds a step
   develop lacks, or meets a copy newer than its code, does not start: the preview tool refuses, a
   running server shows a page, and a script exits with code 1. Try such a worktree on a private
   data root with its own copy, as [docs/RUNNING_LOCALLY.md](docs/RUNNING_LOCALLY.md) "A worktree

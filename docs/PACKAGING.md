@@ -1475,9 +1475,10 @@ what is below it.
   `podman run` when its host name is the container's ID, so the update note says to add it, and
   the steps such a container gets give the `podman run` steps and also the two lines to put in a
   `tabularr.container` file and the commands that apply them.
-- An install counts as holding data, for the texts below, only when `config.json` names a library
-  or a connection, which `App\Core\Lifecycle\InstallContents` reads through
-  `deploy/docker/holds-data.php`. A container restarted before anyone set it up has a settings
+- An install counts as holding data, for the texts below, only when `libraries-and-connections.json`,
+  the copy Tabularr writes beside `config.json` after every change, or a `config.json` from a version
+  that kept them there, names a library or a connection, which `App\Core\Lifecycle\InstallContents`
+  reads through `deploy/docker/holds-data.php`. A container restarted before anyone set it up has a settings
   file and nothing else, so it is still given the line to add. A settings file that cannot be
   read counts as data, because the steps that copy data out lose nothing.
 - The log and `ContainerData` give the same lines and commands, which `ContainerDataTest` holds.
@@ -1901,7 +1902,8 @@ compiles a checker that runs its cases, and `InstallShapeDefaultTest` fails when
 pins the default or the upgrade goes missing.
 
 Leaving the shape page for the service runs `list-library-paths.ps1` from setup.exe, which
-writes each library path in `config.json` to a report, and asks before going on when the
+writes each library path in `libraries-and-connections.json`, or in `config.json` while there is
+no copy yet, to a report, and asks before going on when the
 service cannot see one of them. `PathOutOfServiceReach` in
 `deploy/windows/installer/service-reach.iss` decides that from the drive letters
 `QueryDosDeviceW` finds under `Global\`. `service-reach-check.iss` compiles a checker that runs

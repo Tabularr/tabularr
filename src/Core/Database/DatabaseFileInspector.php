@@ -99,6 +99,11 @@ final readonly class DatabaseFileInspector
      * cannot be read. A database a restore has parked to swap in is not read, because an open of
      * the outgoing file can keep the swap from renaming it.
      *
+     * A database with no write-ahead log beside it is closed, so it is read as a file that does not
+     * change, which leaves nothing beside it. A read-only open of it would create the log and its
+     * index, and a command that only looks, such as `bin/restore-backup.php --list`, writes nothing.
+     * A database with a log beside it may be open in another process, so it is read with locks.
+     *
      * @return list<string>|null
      */
     public static function libraryPathsOf(string $path): ?array
@@ -108,7 +113,9 @@ final readonly class DatabaseFileInspector
             return null;
         }
         try {
-            $db = new SqliteConnection($path, SQLITE3_OPEN_READONLY);
+            $db = is_file($path . '-wal')
+                ? new SqliteConnection($path, SQLITE3_OPEN_READONLY)
+                : new SqliteConnection(self::immutableUri($path), SQLITE3_OPEN_READONLY | self::SQLITE_OPEN_URI);
         } catch (\Exception $e) {
             BootError::log(sprintf('This start skipped checking the library paths, because %s could not be read: %s', LogText::path($path), $e->getMessage()), 'boot', 'NOTICE');
 

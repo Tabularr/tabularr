@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
-/** SQL conditions on a `connections` row that went missing from config.json. */
+/** SQL conditions on a `connections` row marked missing, see {@see ConnectionProperty::MissingFromConfig}. */
 final class MissingConnectionSql
 {
     /** The JSON path of the mark, in `properties_json`. */

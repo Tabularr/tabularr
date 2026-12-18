@@ -963,7 +963,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         ];
         yield 'an invalid media_type' => [
             $refused(['media_type' => 'bluray']),
-            'A path of library shows has media_type "bluray" in config.json, which may be movie, series, music, or unknown: Z:\\Shows',
+            'A path of library shows has media_type "bluray", which may be movie, series, music, or unknown: Z:\\Shows',
         ];
         $exceptions = [
             'title folder exceptions that are not a list' => ['Kids', 'The title folder exceptions of path Z:\\Shows must be a list.'],

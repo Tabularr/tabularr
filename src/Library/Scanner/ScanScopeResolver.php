@@ -68,8 +68,8 @@ use App\Library\ValueObjects\UnreachableDirectory;
  */
 final class ScanScopeResolver
 {
-    /** Why a folder no configured path holds is not scanned while a path of config.json names no folder. */
-    private const string REFUSED_PATH_REASON = 'No library path of config.json holds it, and one there names no folder. Correct that path.';
+    /** Why a folder no library path holds is not scanned while a library path names no folder. */
+    private const string REFUSED_PATH_REASON = 'No library path holds it, and a library path names no folder. Correct that path on the Settings, Libraries page.';
 
     public function __construct(
         private readonly RunOptions          $runOptions,

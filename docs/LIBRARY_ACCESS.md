@@ -6,7 +6,6 @@ covers:
   - src/Core/Files/WritePolicy.php
   - src/Library/Services/WorkFolderService.php
   - src/Config/Registry/LibraryRegistry.php
-  - src/Config/Migration/LibraryReadOnlyMigration.php
   - src/Tasks/Cli/CliTaskRunner.php
   - tests/Unit/Tasks/TaskWritesFilesInventoryTest.php
 ---
@@ -30,9 +29,8 @@ deployment rather than what somebody prefers to look at. `library_read_only` is 
 `Config::fileSettingBool()`, never `settingBool()`, which on a `store=file` key hands back
 the registry default forever.
 
-A new install is read only. An install that predates the key is read and write, stamped into
-the document once by `LibraryReadOnlyMigration`, so an upgrade never stops a schedule that
-has been renaming files every night.
+A new install is read only, because the shipped template sets the key. Every released version's
+config.json carries the key, so an update keeps whatever the install was doing.
 
 ## The decision order
 
@@ -294,11 +292,10 @@ user already has everything the process can do.
 
 ### The entry
 
-A work folder is an entry in config.json's `libraries` list with `"kind": "work_folder"`, and
-the `libraries` table carries the same `kind`. It lives in config.json because
-`TitlePathResolver`, `MediaItemIdentityResolver`, `TrashFileMover`, and `LibraryWriteAccess`
-read `LibraryRegistry`, and because the config sync soft-deletes every table row config.json
-does not name.
+A work folder is a row of the `libraries` table with `kind` `work_folder`, and an entry of the
+`libraries` list with `"kind": "work_folder"` in the copy of the libraries and the connections. It
+is a library row because `TitlePathResolver`, `MediaItemIdentityResolver`, `TrashFileMover`, and
+`LibraryWriteAccess` read `LibraryRegistry`, which answers for both kinds.
 
 | Field | Value |
 |---|---|

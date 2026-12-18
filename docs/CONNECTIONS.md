@@ -78,12 +78,12 @@ in it, so static code, views, and SQL helpers may read it.
 | `type` | Yes | The `connections.type` string. Lowercase letters and digits, starting with a letter. `ConnectionTypes::RESERVED_TYPES` names the words it may not be: `reconcile`, `companions`, `mediainfo`, `unlisted`, and `merge`, the scan's fixed phases, `servarr`, `nfo`, and `mediainfo`, the metadata sources that are no connection type, and `all`, whose `force-populate-all` preset a media server's `force-populate-<type>` would share. |
 | `role` | Yes | A `ConnectionRole` case: `MediaManager`, `SubtitleManager`, `MediaServer`, `Processing`, or `MetadataProvider`. The order of the cases is the order of the families in the connection dialog. |
 | `label` | Yes | The product's name in its own casing, shown by the dialog, the scan checklist, and the column groups. |
-| `defaultPort` | Yes | The vendor's port, from 1 to 65535. config.json and the dialog fall back to it. |
+| `defaultPort` | Yes | The vendor's port, from 1 to 65535. A stored connection and the dialog fall back to it. |
 | `logo` | Yes, may be null | The mark's logo key, such as `plex`, whose files are in `web/assets/img/logos/`. Null shows the generic letter tile, in the metadata priority list too. |
 | `scanRequestsDefault` | Yes, may be null | A `ScanRequests` case, or null when scanning is unsupported. Servarr declares `All`, media servers declare `Off`, and the processing types declare null. |
 | `libraryKind` | No | The `MediaKind` case a media manager's library holds: `Movie`, `Series`, or `Music`. Null for the other roles. |
 | `detailsSource` | No | Where a media manager's own details come from, as the key a title's stored metadata sources name it by. The detail band's Metadata line names it beside the manager, as [METADATA_SOURCES.md](METADATA_SOURCES.md#the-sources-a-titles-details-came-from) describes. Defaults to `null`. Sonarr declares `thetvdb`, Radarr `themoviedb`, and Lidarr `musicbrainz`. |
-| `followsKinds` | No | The `MediaKind` cases of the media managers a subtitle manager follows, one connection of each, which the dialog offers a choice for and config.json keeps in the connection's `follows`. Defaults to `[]`. Bazarr declares `Series` and `Movie`. [SUBTITLE_MANAGER_CONNECTIONS.md](SUBTITLE_MANAGER_CONNECTIONS.md#the-sonarr-and-the-radarr-a-connection-follows) has the rules. |
+| `followsKinds` | No | The `MediaKind` cases of the media managers a subtitle manager follows, one connection of each, which the dialog offers a choice for and the connection keeps in its `follows` setting. Defaults to `[]`. Bazarr declares `Series` and `Movie`. [SUBTITLE_MANAGER_CONNECTIONS.md](SUBTITLE_MANAGER_CONNECTIONS.md#the-sonarr-and-the-radarr-a-connection-follows) has the rules. |
 | `tagNoun` | No | The singular word the connection's app uses for a tag. Defaults to `tag`. |
 | `rematchControl` | No | The name of a media server's own control that matches a series or a movie to its record again, which the Episode Matching area of Metadata Matches names where no episode order has the file at its own episode number. Defaults to `Identify`, as Jellyfin and Emby name it. Plex declares `Fix Match`. |
 | `scanUnit` | No | The plural noun the scan counts this type's phase in. Defaults to `titles`. |
@@ -99,7 +99,7 @@ in it, so static code, views, and SQL helpers may read it.
 | `updateDescription` | No | The description of a media server's Get Latest task. Defaults to `null`, which says the server's data is refreshed and names the work the task leaves out, the other media servers among it. |
 | `syncOptions` | No | A `list<MediaServerSyncOption>` of the options a media server's Get Latest from All Libraries task offers before its time limit, each the `MediaServerSyncRequest` field its adapter reads. Defaults to `[]`. Plex declares its file checks and episode details. |
 | `versionRefreshes` | No | A `list<ServiceVersionRefresh>` of the refreshes a connection owes once its service reaches a version whose data the app reads. Defaults to `[]`. Sonarr declares Sonarr 5. [HEALTH.md "Owed refreshes"](HEALTH.md#owed-refreshes) has the rules. |
-| `fixedBaseUrl` | No | The https base URL of a service on the internet, without a query or a trailing slash. It takes the place of the address, port, and path mapping: config.json keeps no address for the connection, the dialog hides those fields, and the connection is usable with its key alone. A metadata provider must declare one. Its host must be in `TlsVerificationPolicy::ALWAYS_VERIFIED_DOMAINS`, so Certificate Validation never turns its check off. Defaults to `null`. |
+| `fixedBaseUrl` | No | The https base URL of a service on the internet, without a query or a trailing slash. It takes the place of the address, port, and path mapping: the connection keeps no address, the dialog hides those fields, and the connection is usable with its key alone. A metadata provider must declare one. Its host must be in `TlsVerificationPolicy::ALWAYS_VERIFIED_DOMAINS`, so Certificate Validation never turns its check off. Defaults to `null`. |
 | `attributionLogo` | No | The key of the logo in `web/assets/img/logos` that a metadata provider's terms require in its credit, which `ProviderCredit` draws as the square mark every other place shows. Defaults to `null`, which credits the provider by name. TMDB declares `tmdb`. |
 | `titlePages` | No | A metadata provider's page for a title on its site, per title kind, as a URL with `{id}` where the provider ID goes. The detail panel links each provider source to it. Defaults to `[]`, which links nowhere. TMDB declares its movie and tv pages, and TheTVDB its `/dereferrer/movie/{id}` and `/dereferrer/series/{id}` addresses, which redirect to the title page by ID. |
 | `editPages` | No | A metadata provider's pages for editing a title, per title kind and then per section, with `{id}` or `{slug}`. The sections are the `ProviderEditPage` values: `main`, `names`, `facts`, `episode_groups`, `ids`, `ratings`, and `seasons`, and a section a provider leaves out falls back to `main`. Metadata Matches' Fix opens `main`, the table after Confirm opens the section of each row, and Compare Providers opens `ids`. No link is drawn when a token the page names is empty. Defaults to `[]`. TMDB declares `/movie/{id}/edit` and `/tv/{id}/edit` with an `active_nav_item` per section, and TheTVDB `/movies/{slug}/edit` with `/movies/{slug}/translations` for names, and `/series/{id}/edit` with `/series/{id}/translate` for names and `/dereferrer/series/{id}#seasons-official` for seasons. |
@@ -143,7 +143,7 @@ setting. A request is best effort: it runs after the file and database work is d
 is logged and never fails or retries the action, and a dry run sends nothing.
 
 Media server connections store `scan_requests` as `off`, `app`, or `all`. Off is the default
-and is omitted from config.json. This app's changes permits requests after file operations
+and is left out of the connection's settings. This app's changes permits requests after file operations
 and task output. All changes also permits a scan's changed-title ledger, subject to its
 25-folder storm cap, which each server counts over the folders of every connection to it, and a
 server is known by the ID it answered with, so two addresses of one server share the cap.
@@ -161,7 +161,7 @@ Every media server connection gets follow-up reads. Finish Media Server Reads re
 title again three times, 1, 5, and 15 minutes after the scan, as
 `SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS` sets, and after that Get Recent Changes
 from Managers and Servers reads the file once the server's change feed names it, and so does each
-of the library's next two scans. Neither the dialog nor config.json has a control for them, and a
+of the library's next two scans. The dialog has no control for them, and a
 media server's Scan Requests help says what they do. A server neither asked to scan nor watching its folders skips the timed reads, and its row
 waits on the library's next scan from the start. Unknown folder monitoring permits a timed row.
 
@@ -264,8 +264,8 @@ scan's read of the media managers' root folders is shown on no page, so `rootsFo
 ## What the app may change
 
 `ConnectionChange` names each change a task makes in a connected service only when the connection
-permits it. The permitted ones are `allowed_changes` in config.json, a list of the enum's values, which
-is left out while it is empty. `Connection::allows()` answers, and a task asks it when it starts and
+permits it. The permitted ones are `allowed_changes` in the connection's settings, a list of the enum's
+values, which is left out while it is empty. `Connection::allows()` answers, and a task asks it when it starts and
 not when it is queued.
 
 A settings file and a backup never grant one. `ConnectionChange::keptBy()` is the rule of both: an import or
@@ -300,8 +300,8 @@ again also brings the warnings up to date with the connections.
 - `install()` throws `LogicException` for a class that is not a module, a malformed or reserved
   type, a type two modules declare, a port outside 1 to 65535, and a media server alias that is malformed or
   another media server's.
-- A read before the install throws, because an empty catalog would refuse every connection in
-  config.json as unknown.
+- A read before the install throws, because an empty catalog would refuse every stored
+  connection as unknown.
 - `modules()` returns the installed module names. The DI providers collect each port's services
   from it, so a test that installs a fake module beside `MODULES` reaches the fake through the
   production wiring.
@@ -483,7 +483,7 @@ Quick Connect beside them.
   so the refused save tells the user to delete it. `UrlRedactor` keeps the key out of the log
   line of the request that deletes it, whose path names it.
 - A save that stores a key a sign-in created also stores `signed_in_key_sha256`, the SHA-256 of
-  that key, on the connection in config.json. The record stays while the connection keeps the
+  that key, in the connection's settings. The record stays while the connection keeps the
   key and goes when another key takes its place, and `ConfigNormalizer` reads it only as 64 hex
   digits, so a hand edit can never make it match a key. Neither a browser nor a settings bundle
   receives it. When a later save of the same connection stores a new sign-in's key,
@@ -1003,7 +1003,7 @@ With those steps and no other edit, a type gets:
 
 - title tag sync when its module lists a `RemoteTagGateway`,
 - deep links to its web UI when its module lists a `MediaManagerDeepLink` or `MediaServerDeepLink`,
-- acceptance by config.json, with its default port, and a place in the connection dialog with its
+- acceptance as a stored connection, with its default port, and a place in the connection dialog with its
   label, port, and file change default,
 - the Test button, the background connection monitor, and path mapping's Detect when it reports
   root folders, with a 429 named as throttling rather than as unreachable,
@@ -1079,8 +1079,8 @@ every PHP file it names.
 - A deleted connection's key that is added again as another type keeps its ID.
   `ConnectionTypeChangePurges` first asks every `ConnectionTypeChangePurge` to delete what was
   stored under the old type, so no satellite row, tag link, or setting outlives it with the wrong
-  `service`. A live or missing connection whose type changes gives up its key instead, see
-  [A connection missing from config.json](#a-connection-missing-from-configjson).
+  `service`. A live connection whose type changes gives up its key instead, see
+  [How a connection leaves](#how-a-connection-leaves).
 
 ## Deleting a connection's data
 
@@ -1104,57 +1104,40 @@ it, so a stopped process owes the rest.
   the cast a Plex wrote. A credit that names no server, which an older Plex sync wrote, goes with a
   title the connection held only while no item of another server that writes cast feeds the title,
   and with a title no row names only while no other such server keeps its data. A title another
-  live or missing connection of the service holds keeps it.
+  connection of the service holds, in use or out of use, keeps it.
 - The fill records and change cursors go too, so a cleared or re-added connection is read again
   from the start.
 - The library paths, tag links and settings, trash restore records, and confirmed matches stay.
 - A connection added again while its data still goes keeps its row, and is shown as clearing.
 - The owed row holds the type that stored the data, so a server's cast goes although its key was
   added again as another service while the clear ran.
-- The run leaves a deletion that `config.json` has not taken yet, because a failed write takes it
-  back.
+- The run leaves a deletion whose save has not committed, because a save that fails takes the
+  deletion back.
 
 `ConnectionRepository::recordServerId()` keeps the ID a media server answered with before another
 server answered. Settings marks the connection until the data is cleared or kept on purpose, or
 the first server answers again. A Servarr app names no ID, so it has no mark.
 
-## A connection missing from config.json
+## How a connection leaves
 
-`config.json` can lose a connection with nobody asked: a hand edit, a file from another install, a
-restored backup, or an import. `ConnectionRepository::syncFromConfig()` then soft-deletes the row,
-which takes it out of use, and owes no clear. It sets `ConnectionProperty::MissingFromConfig` in the
-row's properties, and everything the connection stored stays. A clear is owed only for a key in
-`$deletedKeys`, which Delete Connection alone passes, because its dialog said what goes.
+The `connections` table is the one store of the connections, see
+[DATA_DIRECTORY.md](DATA_DIRECTORY.md#the-copy-of-the-libraries-and-the-connections). A connection leaves
+only by Delete Connection, whose dialog says what goes, and only a key in `$deletedKeys` of
+`ConnectionRepository::syncFromConfig()` owes a clear of its data. A save that does not name a
+connection leaves it as it is, so a settings import, which only adds and updates, and a restore's
+import of a backup's connections remove none.
 
-| Path that removes a connection | What happens to its data |
+| Path | What happens to a connection's data |
 |---|---|
 | Delete Connection | Cleared |
-| The unattended sync of `config.json`, at a start or before a task | Waits |
-| A library save over a `config.json` no sync has read | Waits. The save stamps the file as synced, so it reads the file again and syncs its connections first |
-| A connection save over a `config.json` that lost others | Waits for the others. The save leaves the file unstamped, so the next sync reads the rest of the edit |
-| A restored backup with fewer connections or none | Waits |
-| A settings import | Removes none, because it only adds and updates, and skips a row that gives a connection another type |
-| A type changed by hand or in a backup | The old service's data waits, and the new one starts with none |
+| A settings import | Kept. It skips a row that gives a connection another type |
+| A restore of a backup with fewer connections | The database the backup brings is the store, so its connections are the ones there are |
+| A key given another type by the update's import or a restore's import of a version with two stores | The old row stays under `key@type`, out of use, with `ConnectionProperty::MissingFromConfig` set, and the new service gets a row of its own |
 
-- `MissingConnections` lists them, with what each held when it went missing. The counts are stored
-  with the mark, because counting a media server takes seconds and the health issue reads them
-  behind every page. One that holds nothing has no mark.
-- Settings → Connections lists each with Add Again and Clear Data, and
-  `MissingConnectionsHealthCheck` names them.
-- A library path goes on naming a connection `config.json` lost, so the file still loads, and the
-  path is served again once the connection is back. A library save keeps those names, because no
-  page shows them, and refuses an ID no stored path names.
-- A `connections` block that cannot be read ends the sync, so no connection reads as missing.
-- A sync that finds the key again revives the row under its ID with everything it knew. Add Again,
-  or a new connection of the same service and name, takes the missing one's key. A media server
-  that answers with another ID than it did is marked then, as any changed server is.
-- Clear Data on a missing connection owes the clear a deletion owes. A clear that is owed already is
-  the answer, so a connection that goes missing during it gets no mark, and the clear goes on.
-- A key that names another service leaves the old row under `key@type`, and the new service gets a
-  row of its own. Naming the old service again brings its row back. `MissingConnections::settle()`
-  deletes what the app remembers under the key alone, such as a change cursor.
-- A missing connection still holds its titles' cast, and still answered for its titles, so a clear
-  of another connection of the service leaves both.
+A row that an earlier version marked missing from config.json, or that a type change leaves under
+`key@type`, keeps everything the connection stored, and no page lists it.
+`StoredLibrariesAndConnections` reads only rows that are not deleted, so a stored library path never
+names such a connection, and a media server or a media manager a path names is always one in use.
 
 ## The proof
 

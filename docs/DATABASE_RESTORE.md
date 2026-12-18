@@ -9,7 +9,7 @@ covers:
   - src/Backup/WaitingRestore.php
   - src/Backup/WaitingRestoreHealthCheck.php
   - src/Backup/ConfigRestoreSection.php
-  - src/Backup/PendingConfigRestore.php
+  - src/Backup/RestoredSettings.php
   - src/Backup/PendingRestoreReport.php
   - src/Backup/RestoreOutcome.php
   - src/Backup/RestoreSettlement.php
@@ -49,9 +49,10 @@ live one, the outgoing files are moved aside, the incoming file is renamed over 
 name, and every process is told to reopen. `App\Core\Database\SqliteFileSwap` is the
 authority.
 
-A restore restores more than the database. Libraries and connections live in config.json, so
-the swap alone would index the old library contents against the current library definitions.
-`App\Backup\ConfigRestoreSection` puts the rest back.
+A restore restores more than the database. The libraries and the connections live in the
+database, so the swap brings them back, and the backup's copy of config.json carries the portable
+preferences, which `App\Backup\ConfigRestoreSection` puts back. A backup from a version that also
+kept the libraries and the connections in config.json brings them from that copy too.
 
 ## What a restore restores
 
@@ -60,8 +61,8 @@ the swap alone would index the old library contents against the current library 
 | Media rows, identity chain, presets, tags | `tabularr.db` | Yes, by the swap |
 | `app_settings`: preferences, retention, and the rest | `tabularr.db` | Yes, by the swap |
 | Users and credentials | `tabularr.db`, `users` | Yes, so they revert to backup time |
-| Libraries, connections, and their API keys | config.json | Yes, by `ConfigRestoreSection` |
-| A connection's permissions, `allowed_changes` | config.json | No, it stays as it is now |
+| Libraries, connections, and their API keys | `tabularr.db` | Yes, by the swap, and from the snapshot of a backup at config schema 4 or below by `ConfigRestoreSection` |
+| A connection's permissions, `allowed_changes` | `tabularr.db`, `connections.settings_json` | No, it stays as it was before the restore |
 | Client mount map and portable preferences | config.json | Yes |
 | Directories, `tools.*`, `server.*`, `mercure_*`, `security_*` | config.json | Never |
 | `script_tasks_enabled`, `development_mode`, `skip_update_backup`, `updates.feed_url`, `tools.trusted_folders`, `plex_provider.enabled` | config.json | Never, not even into a missing config.json |
@@ -97,31 +98,40 @@ connection's permissions. Both keep the switch of a connection whose service nee
 
 `ConnectionChange::keptBy()` decides what a row of a settings file or of a backup may change, for both. A
 connection that has the same type and address here keeps what it permits now, given since or taken away
-since. One the restore brings back, or gives another address, permits nothing. `ConfigRestoreSection` reads
-today's connections from config.json, and a file that is missing or does not read has none, so a snapshot that
-becomes the missing config.json is written without `allowed_changes`.
+since. One the restore brings back, or gives another address, permits nothing. The connections of before
+are read from the outgoing tables before the swap and travel with the settings, see "The settings wait in
+the restored database" below, so the restore compares against them whichever way the swap lands. A backup
+with no settings, damaged settings, or settings from a newer version takes the same permissions.
 
-The restore's notes name each connection whose boxes the backup had on and the restore leaves off.
-`PendingConfigRestore` adds its notes to the report that waits beside it, so a restore that waited for a
+The restore's notes name each connection whose boxes the backup had on and the restore leaves off, and
+`RestoredSettings` adds them to the report that waits beside the database, so a restore that waited for a
 restart says them too.
 
 ### Libraries are replaced, not merged
 
 A library added since the backup is gone after a restore, and a connection deleted since is
-back. That is what the state it was in means, and it keeps config.json coherent with the
-restored database, because its `media_files` rows were written against that library set.
-Paths that do not resolve on this machine are reported rather than refused, because a restore
-often lands on a host whose media is not mounted yet.
+back. That is what the state it was in means, and it is coherent with the restored database,
+because its `media_files` rows were written against that library set. Paths that do not resolve
+on this machine are reported rather than refused, because a restore often lands on a host whose
+media is not mounted yet.
 
-A backup whose settings hold no connections replaces none. Today's connections stay with their
-keys, and the sync at the end of `apply()` writes their rows into the restored tables. A backup
-with no libraries keeps today's libraries in config.json, and the same sync decides between them and
-the tables' as at any start, so the bulk deletion guard can hold the removal. config.json is marked
-as synced before the backup's libraries are applied, and the mark is taken back when none follow.
+The snapshot of a backup at config schema 4 or below holds the libraries and the connections too.
+`ConfigRestoreSection` imports them into the restored tables through
+`LibrariesAndConnectionsImport::merge()`, which adds and updates and removes nothing, because the
+restored tables already hold the backup's own libraries and connections, synced from that same
+config.json when the backup was taken. The import is not measured by the bulk deletion guard, because
+it removes nothing. An import that fails is a note in Restore Complete, and the restored tables stand.
 
-A connection the restored database has and the settings do not is out of use, and what it stored
-waits for the user's answer, as CONNECTIONS.md
-[A connection missing from config.json](CONNECTIONS.md#a-connection-missing-from-configjson) says.
+### The settings wait in the restored database
+
+The settings of the backup are applied only once its database is the live one and its schema is
+current, which may be a restart later. `RestoredSettings::leaveWaiting()` writes them into the
+staged database before the swap, as the `restore.waiting_settings` row of its `app_settings`: the
+snapshot, the connections of before, and what each served. They travel inside the file through every
+way the swap lands, in place, parked for the next start, or after the power went. The start that
+opens it, or the restore in place, calls `RestoredSettings::applyIfWaiting()`, which takes
+`restore.waiting_settings_claim` so the workers of one start apply them once, applies them, and
+deletes the row. A staged database that does not take the row refuses the restore before the swap.
 
 A restore whose settings turn a connection on or off closes through `ConnectionServingSave::afterSave()`,
 as a save on the Connections page does, so it records that connection, whose titles the run owes a
@@ -273,8 +283,8 @@ test pass for the wrong reason.
    in the journal, no recovery file, no sidecar at either name, and the incoming file the one
    the journal describes. `bin/restore-backup.php` leaves that shape, because it sets the damaged
    database aside first, and the start then makes the last rename itself. After it, that start
-   leaves the settings and the report under their landed names, as "The settings land only when
-   the database does" describes.
+   leaves the report under its landed name, and the settings wait inside the database, as "The
+   settings land only when the database does" describes.
 4. Reopen this process alone. `MainDatabase` closes and reopens unconditionally, which
    rebinds the same connection object every repository captured. The epoch is not bumped
    until step 7, so this process is on the restored file while every other holder still reads
@@ -293,9 +303,9 @@ test pass for the wrong reason.
    `SqliteFileSwap::leaveToNextStart()`, which keeps the journal, and calls
    `PendingSchemaMigration::handOff()`. `MigrationCoordinator` announces the migration, which
    closes the migration gate, and starts the detached runner. The runner is the next start, so it
-   lands the settings and the report beside the database as a start after a power cut does, and
-   `PendingConfigRestore` and `PendingRestoreReport` apply them once the migrator has run. The
-   rest of this list is the restore of a backup at the current schema.
+   lands the report beside the database as a start after a power cut does, and `RestoredSettings`
+   and `PendingRestoreReport` apply the settings that wait inside the database and the report once
+   the migrator has run. The rest of this list is the restore of a backup at the current schema.
 
    The background runner reopens onto the restored file when it sees the epoch, and its lease
    claim and its duties are written for today's tables. So after a reopen
@@ -303,31 +313,21 @@ test pass for the wrong reason.
    runner runs no duty and claims nothing until the answer is no. A pass that ran no duty is
    followed by a pause of a second, which also paces a runner whose lease claim the database
    refuses, as a full disk makes it.
-6. Apply the settings. `ConfigRestoreSection` writes the backup's libraries, connections, and
-   portable preferences through `LibraryConfigSyncService`, the validate, write, sync, and
-   cache-bump path a Settings save takes, so config.json and the `libraries` and
-   `connections` tables agree. It runs after the reopen, because before it those writes would
-   land in the replaced file. It is never fatal: the database is restored, so a config that
-   could not be applied is a note in the response. The settings land inside the
-   `ConnectionServingSave` calls a Settings save makes, so a connection the restore turns on
-   or checks for a library starts that library unfilled, and one that starts serving its first
-   library queues its Update. `BackupService` reads what each connection serves before the
-   swap, because the restored tables already agree with the restored settings. The reading
-   names connections and libraries by their config.json keys, because a database built anew can
-   give one row ID to another of them. A fill record whose IDs now name another pair is forgotten.
-   A restore
-   deferred to the next boot on Windows parks that reading with the database, and
-   `PendingConfigRestore` hands it to the same calls, as "The settings land only when the
-   database does" describes. A backup that carried no settings, such as an older one or a
-   hand-made copy, keeps config.json and so what each connection serves. Its restore reads
-   nothing before the swap and compares nothing after it, on every platform. The swap brings
-   back the backup's `libraries` and `connections` tables, which can list a connection
-   config.json has switched off, so a compare would forget that connection's fill rows and
-   queue an Update the connection refuses. A snapshot that does not parse, or that a newer
-   version wrote, applies nothing either, and `ConfigRestoreSection::brings()` answers no for all
-   three. `ConfigRestoreSection` syncs those tables to config.json at the end of every restore
-   instead of leaving them for the app's next start, because the compare and a later Settings
-   save read what each connection serves from them.
+6. Apply the settings. `RestoredSettings::applyIfWaiting()` hands the settings that wait in the
+   restored database to `ConfigRestoreSection`, which writes the portable preferences, gives each
+   connection the permissions it had before the restore, and, for a backup at config schema 4 or
+   below, imports the libraries and the connections of its snapshot into the restored tables. It
+   runs after the reopen, because before it those writes would land in the replaced file. It is
+   never fatal: the database is restored, so a setting that could not be applied is a note in the
+   response. The settings land inside the `ConnectionServingSave` calls a Settings save makes, so a
+   connection the restore turns on or checks for a library starts that library unfilled, and one
+   that starts serving its first library queues its Update. `BackupService` reads what each
+   connection serves from the outgoing tables before the swap and leaves that reading in the
+   restored database with the settings. The reading names connections and libraries by their keys,
+   because a database built anew can give one row ID to another of them, and a fill record whose IDs
+   now name another pair is forgotten. A backup with no settings, damaged settings, or settings from
+   a newer version is compared the same way, because the restored tables are the connections now,
+   whatever the snapshot holds.
 7. Bump the epoch. `App\Core\Database\DatabaseEpoch` writes a token to
    `<data root>/runtime/database-epoch`. It lives outside the database, because a process
    reading it from its own orphaned copy would be told that copy is current. Every other
@@ -367,11 +367,7 @@ It has two halves, captured at two times on purpose.
 - What the database now holds, counted when the report is rendered: media files, titles,
   items, libraries, connections, settings, presets, schedules, task history, and tags. On the
   deferred path the outcome is written before the swap, so a count taken then would describe
-  the database being discarded. The removal the bulk deletion guard holds is read with it, by
-  `App\Web\Services\HeldLibrariesAnswers`. A backup with no settings leaves config.json's libraries
-  beside the backup's, and the dialog offers the two answers until one of them, or a sync, has written
-  the libraries. [LIBRARY_BULK_DELETION_GUARD.md](LIBRARY_BULK_DELETION_GUARD.md#while-a-removal-is-held)
-  describes them.
+  the database being discarded.
 
 Reading the report does not consume it. The dialog's Done button does, through a CSRF-guarded
 POST, so a reload that raced the dialog does not lose it.
@@ -672,38 +668,26 @@ newer one.
 
 ### The settings land only when the database does
 
-The config snapshot is parked beside the pending database as `<db>.pending-restore-config` and
-is not applied, because writing config.json now would point this installation's libraries at
-the pre-restore database.
+The settings of a restore are written into the staged database itself, as "The settings wait in the
+restored database" says, so they are applied only by a start that opens that database, and never
+against the pre-restore one. Nothing about them is parked beside the database.
 
-`applyPending()` renames it to `<db>.restored-config` only when the database swap succeeds,
-and that rename is the whole handshake. `PendingConfigRestore` runs at the next boot from
-`Bootstrap::initialize()` with no other way to know whether the swap happened.
-The report half travels the same way through `PendingRestoreReport`.
+`applyPending()` renames the parked report to `<db>.restored-report` only when the database swap
+succeeds, and that rename is the report's whole handshake. `PendingRestoreReport` runs at the next
+boot from `Bootstrap::initialize()`, after `RestoredSettings::applyIfWaiting()`, which adds the
+settings' notes to that report.
 
-`LandedRestoreFile` applies each of the two. The file stays until it has been applied, and every
-thread and process of the start waits on `<db>.restored.lock` meanwhile, because each goes on to
-sync the restored tables to config.json and to read the restored schedules. One that went on
-earlier would sync the config.json the restore replaces, which soft-deletes the files of a library
-only the backup lists. A start that dies while applying leaves the file for the next one, and a
-file that stopped two starts is removed, so it cannot stop every one. Exceptions in several threads
-of one launch count as one start.
+`LandedRestoreFile` applies the report. The file stays until it has been applied, and every thread
+and process of the start waits on `<db>.restored.lock` meanwhile, because each goes on to read the
+restored schedules. A start that dies while applying leaves the file for the next one, and a file
+that stopped two starts is removed, so it cannot stop every one. Exceptions in several threads of one
+launch count as one start. The promotion removes an older `<db>.restored-report` first, so a previous
+restore's never stands in for this one's.
 
-What each connection served before the restore travels the same way, as
-`<db>.pending-restore-serving` and then `<db>.restored-serving`, because at the next boot the
-restored tables already agree with the restored settings. `PendingConfigRestore` reads it, removes
-it once the snapshot is gone, and compares the applied settings with it, so a connection the
-restore turns on or checks for a library starts that library unfilled and queues its Update, as the restore in
-place does. A file that is missing or unreadable falls back to the restored tables. The
-promotion removes an older `<db>.restored-serving`, `<db>.restored-config`, and
-`<db>.restored-report` first, so a previous restore's never stand in for this one's.
-
-A backup that carried no settings parks neither file, so its boot applies nothing and compares
-nothing, as its restore in place does.
-
-An ordinary boot costs one `is_file()` for each of these files and takes no lock. On POSIX none of this runs, because the swap happens
-in place and the restore applies its own config in the request that asked for it. The exception is
-a power cut during that request, after which the next start applies what the swap's journal holds.
+An ordinary boot reads one setting for the settings and costs one `is_file()` for the report, and
+takes no lock. On POSIX the swap happens in place and the restore applies its own settings in the
+request that asked for it. The exception is a power cut during that request, after which the next
+start opens the restored database and applies what waits in it.
 
 ## The config snapshot
 
@@ -715,8 +699,8 @@ both are pruned with the backup.
 The settings half needs nothing on restore, because those rows live in `tabularr.db` and the
 swap restores them. The file half is used twice.
 
-- `ConfigRestoreSection` applies it key by key: the libraries, connections, and portable
-  preferences above.
+- `ConfigRestoreSection` applies it key by key: the portable preferences above, and the libraries
+  and connections of a snapshot at config schema 4 or below.
 - `recoverConfigSnapshot()` writes it in full as `config.restored-from-backup.json` beside
   `config.json` whenever it differs from the live file, and reports the path as
   `config_recovered_path`. That is the whole original, never-applied parts included, for an
@@ -978,16 +962,6 @@ a start sets a damaged `runtime.db` aside.
   other process has the file open, which leaving WAL mode tells, because a process that keeps
   the old file attached would go on writing into the file set aside. The Health row therefore
   says to restart Tabularr. A restore forgets only the file it replaced.
-- The startup sync of config.json fails on a damaged `tabularr.db` the same way each time, so
-  `LibraryConfigSyncService` holds the unattended sync of that config.json for
-  `SettingsRegistry::CONFIG_SYNC_FAILED_RETRY_SECONDS`, a minute, after it failed on the
-  database. The built-in server boots on every request, and without the hold each request
-  spent about two seconds on the library affinity update that failed again, so the pages that
-  say to restore a backup answered that late. A changed config.json and a sync a person starts
-  by saving settings are never held, and a forced sync that failed on the database starts the
-  hold too, because the next unattended sync would fail the same way. A stored hold that ends
-  later than a minute from now holds nothing, because only a clock that ran ahead and was set
-  right since writes one, and the sync would otherwise wait until the clock got there.
 - The Events page reads `runtime.db`, so a search whose read fails shows why in place of its
   rows, and its advice follows the report as the Health row's does: a restart when the report
   names `runtime.db` alone, and Optimize Databases first when a failed read named both files.

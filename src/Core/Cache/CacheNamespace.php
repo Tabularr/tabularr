@@ -48,10 +48,10 @@ final class CacheNamespace
      */
     public const string FIELD_POPULATION = 'field_population';
 
-    /** Normalized config.json connections in {@see \App\Connections\Registry\ConnectionRegistry}. */
+    /** The normalized stored connections in {@see \App\Connections\Registry\ConnectionRegistry}. */
     public const string CONFIG_CONNECTIONS = 'config_connections';
 
-    /** Normalized config.json libraries in {@see \App\Config\Registry\LibraryRegistry}. */
+    /** The normalized stored libraries in {@see \App\Config\Registry\LibraryRegistry}. */
     public const string CONFIG_LIBRARIES = 'config_libraries';
 
     /**

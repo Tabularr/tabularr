@@ -37,7 +37,6 @@ The checks cover, among others:
 
 - A library folder that doesn't exist, that Windows doesn't let Tabularr open, or that can't be read or written to.
 - A connection that stopped answering, or that has no API key.
-- A connection that is missing from `config.json`, with what Tabularr still has from it, which [Connections](connections.md#a-connection-marked-missing) explains.
 - A metadata provider such as TMDB that refused its key, or kept answering 429 Too Many Requests, in its last pass. The item clears after a pass that finishes without that happening.
 - An update feed whose signature doesn't check out.
 - A newer release of Tabularr, as a reminder that names the new version and the one you run. Its link opens the release notes on the website in a new tab. A dismissed reminder comes back when a still newer release is found, and it goes away once you install the update.
@@ -50,7 +49,7 @@ The checks cover, among others:
 - A notification target that keeps failing, and a script task or script target whose file changed.
 - A scan that stopped instead of marking too many of your files missing. The item names the folders and the numbers, and stays until a scan reads those folders without stopping. {setting:library.bulk_delete_guard_percent} on {page:Settings.Scanning} decides how many is too many.
 - A Temp, Trash, or *Transcode Folder* that is a library's own folder or contains one. Tabularr keeps working with it.
-- Libraries on hold, because `config.json` would remove too many of your files when Tabularr starts. The same setting decides how many is too many. The item names the libraries and offers *Keep Held Libraries* and *Remove Held Libraries*, which [Backups](backups.md#libraries-on-hold) explains.
+- The libraries an update kept, when moving the libraries out of `config.json` would have taken more of your files out of the *Media Table* than the same setting allows. The item names the file that keeps `config.json` as it was, and its link opens {page:Settings.Libraries}, where you check them. [Where the libraries and connections are kept](backups.md#where-the-libraries-and-connections-are-kept) explains.
 - On Windows, a media tool Tabularr installed that is older than the version this build of Tabularr would install. The item's link opens {page:Settings.Tools}, where you update it.
 - Damage SQLite reported in a database file. A read that failed can't say whether the damage is in `tabularr.db` or in `runtime.db`, so the item names both until {task:a5f0a296} checks each file and names the damaged one. For `tabularr.db` it then says to restore a recent backup. For `runtime.db`, which a backup doesn't hold, it says to restart Tabularr, which sets the damaged file aside and starts a new one, as [Optimize Databases](../system-tasks/optimize-databases.md) explains.
 - A restore waiting for the next start, with a *Cancel Restore* button. [Backups](backups.md#a-restore-waits-for-the-next-start) says when that happens.

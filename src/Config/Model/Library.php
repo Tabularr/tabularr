@@ -8,7 +8,7 @@ namespace App\Config\Model;
  * A configured library: a stable id/name plus its set of {@see LibraryPath}
  * entries.
  *
- * Built from config.json by {@see \App\Config\Loading\ConfigNormalizer::normalizeLibraries()};
+ * Built from the stored libraries by {@see \App\Config\Loading\ConfigNormalizer::normalizeLibraries()};
  * {@see \App\Config\Registry\LibraryRegistry::getLibraries()} hands these out so every
  * consumer (path matching, DB sync, the settings UI, the file scanner) reads the same
  * typed model rather than re-deriving fields from nested arrays.
