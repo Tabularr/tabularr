@@ -7,7 +7,9 @@ import {describe, expect, it} from "vitest";
  * out. The line holds the library's name, its figures, the Analyzing Libraries badge while a run
  * is under way, the recent count with Show in Table, the band options button, and Explore Library.
  * At the narrowest supported window, 720px, those need about 255px more than the line has, so
- * below the Narrow breakpoint, 960px, the line leaves out the recent part, which the full band
+ * below the Narrow breakpoint, 960px, the line leaves out the recent part, and below the Compact
+ * breakpoint, 1200px, the recent count drops its days, which at 960px with the badge are about
+ * 90px too many, which the full band
  * and the drawer still show, and the name keeps its first letters before its ellipsis, so neither
  * it nor anything else is pushed out of the line. The line's head holds the name, the figures, and
  * the badge in one row, so it takes none of the 270px cap the full band's name column has there.
@@ -37,6 +39,10 @@ describe("the library band's slim line", () => {
     it("leaves out the recent part below the Narrow breakpoint", () => {
         expect(declarationsFor(".library-stats-shelf__eyebrow", "(width < 960px)").display).toBe("none");
         expect(declarationsFor(".library-stats-shelf__count", "(width < 960px)").display).toBe("none");
+    });
+
+    it("drops the days of the recent count below the Compact breakpoint, so the badge fits beside it at 960px", () => {
+        expect(declarationsFor(".library-stats-shelf__since", "(width < 1200px)").display).toBe("none");
     });
 
     it("keeps the recent part at a wider window", () => {
