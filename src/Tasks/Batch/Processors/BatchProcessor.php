@@ -184,8 +184,8 @@ class BatchProcessor
             $unitIds = $this->reportUnits?->seed($jobId, $unit, $unitGroups) ?? [];
 
             // Announce the full file list once, before any batch runs, so the listener can
-            // resolve media_file_ids and seed runtime.job_files up front. Best-effort: a
-            // listener failure must never interrupt the run.
+            // resolve media_file_ids and seed runtime.job_files up front. A listener that throws
+            // never interrupts the run, but a list it could not write stops it below.
             $perfMark = PerfTrace::mark();
             try {
                 $this->progressListener->onFilesDiscovered(
@@ -197,6 +197,14 @@ class BatchProcessor
                 $this->logger->warning('Discovery listener failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
             }
             PerfTrace::add('seed_job_files', $perfMark);
+            // A run whose list could not be written stops here, before its first file, because it
+            // would change files with no record of what it changed.
+            $notListed = $this->progressListener->listNotWritten();
+            if ($notListed !== '') {
+                $this->processState->markListNotWritten($notListed);
+                $this->logger->error('The list of the run\'s files could not be saved, so no file is worked on. ' . $notListed, LogCategory::forClass(self::class));
+                return;
+            }
             $unitTracker = $this->reportUnits?->track($jobId, $unitGroups, $unitIds) ?? ReportUnitTracker::none();
 
             // Build the group-completion index before any batches run. A fresh tracker is
@@ -246,6 +254,9 @@ class BatchProcessor
             // result rows rather than layering onto them. A no-op on a first run and on a
             // job-less CLI run.
             $itemProcessor->clearPriorResults();
+            // Skip Processed reads the processed memory of a chunk of these files at a time, in
+            // this order. A list holds no copy here, because array_values() of a list is the list.
+            $itemProcessor->followRunOrder(array_values($files));
 
             if ($this->processorInterface instanceof RunStartProcessorInterface) {
                 $this->processorInterface->beforeRun(array_values(array_map(strval(...), $files)), $this->progressListener->onRunPreparing(...));

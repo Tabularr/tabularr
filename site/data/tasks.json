@@ -5996,7 +5996,7 @@
         },
         "34c8eda0": {
             "label": "Install External Tools",
-            "description": "A pinned FFmpeg, MediaInfo, MKVToolNix, or dovi_tool build, or a set of Tesseract language models, is downloaded from its official source and installed in Tabularr's data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool and the Tesseract models on every system.",
+            "description": "A pinned FFmpeg, MediaInfo, MKVToolNix, dovi_tool, or speech language model build, or a set of Tesseract language models, is downloaded from its official source and installed in Tabularr's data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool, the speech language model, and the Tesseract models on every system.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -6026,7 +6026,7 @@
                     "key": "package",
                     "label": "Tool Package",
                     "type": "text",
-                    "description": "The named package is installed: ffmpeg, mediainfo, mkvtoolnix, dovi_tool, tesseract for the English model of Tesseract, or tesseract-languages for the models of the other subtitle languages. Empty installs each of the first three this system does not already provide.",
+                    "description": "The named package is installed: ffmpeg, mediainfo, mkvtoolnix, dovi_tool, speech_language_model, tesseract for the English model of Tesseract, or tesseract-languages for the models of the other subtitle languages. Empty installs each of the first three this system does not already provide.",
                     "default": ""
                 },
                 {
@@ -19163,7 +19163,7 @@
         },
         "cf3a9da4": {
             "label": "Set Languages of Undetermined Audio Tracks",
-            "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.",
+            "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, or the language it speaks when the speech language model from Settings → Media Tools hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.",
             "notice": "",
             "category": "audio",
             "labels": [

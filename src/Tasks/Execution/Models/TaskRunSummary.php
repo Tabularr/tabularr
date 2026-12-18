@@ -112,6 +112,11 @@ final readonly class TaskRunSummary implements TaskOutcome
         public ?OutcomeTally $units = null,
         /** The unit the run reports by, which the counts of its sentence read in. */
         public ReportUnit $reportUnit = ReportUnit::File,
+        /**
+         * Why the run's list of files could not be written, in words a person reads, or '' when it
+         * was. Such a run stops before its first file and fails with this reason as its sentence.
+         */
+        public string $listNotWritten = '',
     ) {}
 
     /**
@@ -243,6 +248,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             closingLead: $state->getClosingLead(),
             units: $state->getUnitTally(),
             reportUnit: $state->getReportUnit(),
+            listNotWritten: $state->getListNotWritten(),
         );
     }
 
@@ -323,6 +329,7 @@ final readonly class TaskRunSummary implements TaskOutcome
     public function notable(): bool
     {
         return $this->runTimeLimitReachedSeconds > 0
+            || $this->listNotWritten !== ''
             || $this->closingLead !== ''
             || $this->changed > 0
             || $this->failed > 0
@@ -350,7 +357,7 @@ final readonly class TaskRunSummary implements TaskOutcome
      */
     public function terminalLifecycle(): JobLifecycle
     {
-        if ($this->runTimeLimitReachedSeconds > 0) {
+        if ($this->runTimeLimitReachedSeconds > 0 || $this->listNotWritten !== '') {
             return JobLifecycle::Failed;
         }
         return $this->failed > 0 || $this->closingLead !== '' ? JobLifecycle::CompletedWithErrors : JobLifecycle::Completed;
@@ -391,6 +398,9 @@ final readonly class TaskRunSummary implements TaskOutcome
     /** {@see terminalMessage()} without the sentence that names the connections the run could not read. */
     public function countsMessage(): string
     {
+        if ($this->listNotWritten !== '') {
+            return 'Stopped before working on any file, because the list of the run\'s files could not be saved. ' . $this->listNotWritten;
+        }
         if ($this->runTimeLimitReachedSeconds > 0) {
             return 'Stopped after ' . \App\Core\Utils\DurationFormatter::words($this->runTimeLimitReachedSeconds)
                 . ', the time limit per run, with ' . CountFormatter::format($this->evaluated) . ' of ' . CountFormatter::format($this->total) . ' files done.';

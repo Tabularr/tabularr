@@ -127,6 +127,10 @@ final readonly class VersionBannerCheck implements ToolIdentityCheck
             ExternalTool::MkvPropEdit => '/^\s*mkvpropedit v\d/mi',
             ExternalTool::DoviTool    => '/^\s*dovi_tool \d/mi',
             ExternalTool::Tesseract   => '/^\s*tesseract v?\d/mi',
+            // sherpa-onnx's programs have no version flag and answer one with their usage, which
+            // names what each of them is.
+            ExternalTool::SherpaVad   => '/^\s*This program shows how to use VAD in sherpa-onnx/mi',
+            ExternalTool::SherpaLanguageId => '/^\s*Spoken language identification with sherpa-onnx/mi',
         };
     }
 

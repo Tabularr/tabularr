@@ -90,6 +90,9 @@ class ProcessState
     private int $brokenHardLinkBytes = 0;
 
     private int $runTimeLimitReachedSeconds = 0;
+
+    /** Why the run's list of files could not be written, so it stopped before its first file, or '' when it was. */
+    private string $listNotWritten = '';
     private bool $itemStarted = false;
 
     private int $totalChanged = 0;
@@ -154,6 +157,7 @@ class ProcessState
         $this->brokenHardLinks = 0;
         $this->brokenHardLinkBytes = 0;
         $this->runTimeLimitReachedSeconds = 0;
+        $this->listNotWritten = '';
         $this->itemStarted = false;
         $this->totalChanged = 0;
         $this->totalMatched = 0;
@@ -184,6 +188,17 @@ class ProcessState
     public function markRunTimeLimitReached(int $seconds): void
     {
         $this->runTimeLimitReachedSeconds = $seconds;
+    }
+
+    /** Records that the run stopped before its first file because its list of files could not be written, and why. */
+    public function markListNotWritten(string $reason): void
+    {
+        $this->listNotWritten = $reason;
+    }
+
+    public function getListNotWritten(): string
+    {
+        return $this->listNotWritten;
     }
 
     public function getRunTimeLimitReachedSeconds(): int

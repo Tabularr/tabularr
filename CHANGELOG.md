@@ -82,6 +82,16 @@ All notable changes to this project are documented here. The format follows
   subtitle.** Once Tesseract and its models are installed, a PGS track, and a VobSub track of an MKV
   file, that is tagged undetermined is read on a sample of its cues and tagged by the rule a text
   track is.
+- **Tasks — Set Languages of Undetermined Audio Tracks hears which language a track speaks, with
+  the speech language model you install on Settings → Media Tools.** The model is sherpa-onnx with
+  Silero VAD and OpenAI's Whisper, about 200 MB, and Tabularr installs it on Windows, Linux, and
+  macOS only when you press its Install. The task then listens to the speech of each undetermined
+  track, never its opening music, and a language it hears confirms the track, the title's original
+  language or another, such as a dub's. A track where what it hears and the media manager, the
+  file name, or the track's title name different languages is left and listed with both. Without
+  the model the task works as before, and its run says once that installing it confirms more
+  tracks. The Docker image now carries bzip2, which unpacks the model's download.
+
 - **Tasks — Settings, Subtitles holds Strings to Keep and Strings to Remove for every subtitle
   clean.** A cue that holds a string you save there is kept, or removed, by every task that cleans
   subtitles and by the Clean step of Edit Subtitles, in every run, together with the strings the
@@ -786,6 +796,14 @@ All notable changes to this project are documented here. The format follows
   update, and on a Linux or macOS system set to a Chinese or Japanese legacy character set, a file
   name made for it could break the quoting of one command Tabularr runs. The hub that updates open
   pages is Mercure 1.1.9.
+- **Tasks — A second run with Skip Processed Files on no longer runs out of memory on a large
+  library.** Before its first file, such a run read every file the task had ever processed, in
+  every library, so a second run of Shorten Long Paths for Windows over a library of about 700,000
+  files could pass the task worker's memory limit and end with "Worker exited unexpectedly". A run
+  now reads what the task processed of its own files, 2,000 at a time, and skips the same files as
+  before. A run whose list of files cannot be saved, as when the disk that holds the database is
+  full, now stops before working on any file and says why, where it went on before and changed
+  files with no record of what it changed.
 - **Tasks — An Accept Staged Output run that could not install says why on the Tasks page.** The
   run's row said only "Could not install the staged output", and the reason was only in View Log.
   The row now says why, such as "A file took a name the output goes to after the output was
@@ -857,11 +875,11 @@ All notable changes to this project are documented here. The format follows
   file that Tabularr does not hold and then did not answer Tabularr's request for that title, or the
   server's changes named a title outside the folders being scanned, each Library Scan queued another
   scan of the same folders, about two a second, until Tabularr was restarted and the queue emptied by
-  hand. A folder the server's changes name is now queued for a scan once, at once, by the first scan or
-  run of Get Recent Changes from Managers and Servers that reads those changes, and no later scan or run
-  queues it again for the same changes. A server that does not answer leaves the changes for the next
-  run, which reads them again, and a database that does not let Tabularr save how far it read the
-  changes queues no scan.
+  hand. Now the first scan, or the first run of Get Recent Changes from Managers and Servers, that reads
+  a change queues a scan of the new folder it names right away, and no later scan or run queues that
+  folder again for the same change, also when a scan and a run read the server at the same time. When
+  the server does not answer, the next run reads its changes again, and while the database does not let
+  Tabularr save how far it read them, Tabularr queues no scan.
 - **Library — A scan of a new folder finds its movie or series on a media server that names it
   otherwise than the folder.** When a scan read from Plex, Jellyfin, or Emby that a folder Tabularr
   does not hold had changed, the scan it queued for that folder searched the server for the title by

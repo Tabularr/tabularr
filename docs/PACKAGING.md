@@ -2085,6 +2085,18 @@ architecture in a stage of its own, checked against the same SHA-256 with `ADD -
 Install Everything Missing, the installer's checkboxes, and the health checks leave it out,
 because only that task needs it, and the task names it when it refuses to start without it.
 
+The speech language model, which Set Languages of Undetermined Audio Tracks listens with, is
+sherpa-onnx's `sherpa-onnx-vad` and `sherpa-onnx-offline-language-identification` with Silero VAD
+and the int8 Whisper base model, and no package and no image carries it: the Install button on
+Settings → Media Tools installs it on the same four systems, only when a person presses it. The
+catalog pins each system's sherpa-onnx `.tar.bz2` by its GitHub digest, keeps the two programs and
+the libraries they load (`ToolDownload::$keep`), and downloads the three models beside them as
+pinned files (`ToolDownload::$files`), each checked by size and SHA-256 before the package is
+activated. GNU tar runs `bzip2` for the archive, which the image installs for it, and 7-Zip on
+Windows unpacks it in two passes. The Windows archive is the MT build, linked with the C++ runtime,
+so it needs no Visual C++ Redistributable, and it holds onnxruntime beside the programs, where
+Windows looks before the older copy some Windows versions keep in System32.
+
 `bin/install-tool.php` is the one implementation. The installer's three checkboxes run it from
 `post-install.ps1`, before the service starts and with `PHPRC` set. The buttons on
 Settings → Media Tools queue the [Install External Tools](../site/content/manual/system-tasks/install-external-tools.md) task, which wraps the same
@@ -2099,7 +2111,7 @@ Settings → Media Tools queue the [Install External Tools](../site/content/manu
   exits without network while that version's programs are all in the package folder. A copy
   whose program is gone, as an antivirus that quarantines a fresh `ffmpeg.exe` leaves it, is
   installed again, because the marker alone does not say the program is there.
-- `7za.exe` extracts both `.7z` and `.zip`. The build fetches it from two pinned downloads. Its
+- `7za.exe` extracts `.7z`, `.zip`, and, in two passes, `.tar.bz2`. The build fetches it from two pinned downloads. Its
   `License.txt` ships beside it. Both are pinned too, and the build checks them on cache hits.
 - The install bumps `CacheNamespace::CONFIG_GLOBAL`, because `ToolAvailability` caches every
   location there. The cached locations are also keyed to the size and modification time of each

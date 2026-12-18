@@ -57,6 +57,8 @@
     "tools.mkvpropedit_path": "",
     "tools.dovi_tool_path": "",
     "tools.tesseract_path": "",
+    "tools.sherpa_onnx_vad_path": "",
+    "tools.sherpa_onnx_language_id_path": "",
     "tools.trusted_folders": []
   },
   "path_mappings": {

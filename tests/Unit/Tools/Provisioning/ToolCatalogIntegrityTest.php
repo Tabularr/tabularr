@@ -125,7 +125,13 @@ final class ToolCatalogIntegrityTest extends TestCase
                 'The URL must name the pinned version, or the two can drift apart.',
             );
 
-            self::assertContains($download->archiveExtension(), ['7z', 'zip']);
+            // sherpa-onnx publishes its programs as a `.tar.bz2` only, which 7-Zip unpacks in two passes.
+            self::assertContains($download->archiveExtension(), ['7z', 'zip', 'tar.bz2']);
+            foreach ($download->files as $file) {
+                self::assertStringStartsWith('https://', $file->url);
+                self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $file->sha256, 'SHA-256 is lower-case hex.');
+                self::assertGreaterThan(0, $file->bytes);
+            }
 
             if ($download->stripPrefix !== '') {
                 self::assertStringEndsWith('/', $download->stripPrefix, 'A strip prefix is a directory.');

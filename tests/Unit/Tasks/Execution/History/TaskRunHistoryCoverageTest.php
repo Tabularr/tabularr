@@ -178,8 +178,7 @@ final class TaskRunHistoryCoverageTest extends TestCase
             'exists' => $this->history->exists($this->file(10)),
             'getHistory' => $this->history->getHistory($this->file(10)),
             'wasProcessedBefore' => $this->history->wasProcessedBefore(10, 'scan'),
-            'fetchProcessedFileIdSet' => $this->history->fetchProcessedFileIdSet('scan'),
-            default => $this->history->fetchProcessedFilePathMap('scan'),
+            default => $this->history->fetchProcessedAmong('scan', ['/one.mkv']),
         };
         self::assertSame(['failure', 'database_failure'], $this->outcome($result));
     }
@@ -190,8 +189,8 @@ final class TaskRunHistoryCoverageTest extends TestCase
         return [
             'exists' => ['exists', 'runtime.job_listed_files'], 'history' => ['getHistory', 'runtime.job_listed_files'],
             'processed' => ['wasProcessedBefore', 'task_processed_files'],
-            'set' => ['fetchProcessedFileIdSet', 'task_processed_files'],
-            'paths' => ['fetchProcessedFilePathMap', 'task_processed_files'],
+            'paths' => ['fetchProcessedAmong', 'task_processed_files'],
+            'files' => ['fetchProcessedAmong', 'media_files'],
         ];
     }
 
@@ -482,15 +481,14 @@ final class TaskRunHistoryCoverageTest extends TestCase
         self::assertSame(['success', true], $this->outcome($this->history->wasProcessedBefore(10, 'scan')));
     }
 
-    /** Processed sets include id one while path maps omit an empty live path. */
+    /** A processed file of id one is answered, while a live file with an empty path is not. */
     public function testProcessedIdOneAndEmptyPath(): void
     {
         $this->db->exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at)
             VALUES (1, '/one.mkv', 'one.mkv', 'mkv', 10, 1, CURRENT_TIMESTAMP)");
         $this->db->exec("UPDATE media_files SET file_path = '' WHERE id = 10");
         $this->db->exec("INSERT INTO task_processed_files (task_key, media_file_id, status) VALUES ('scan', 1, 'evaluated'), ('scan', 10, 'evaluated')");
-        self::assertSame(['success', [1 => true, 10 => true]], $this->outcome($this->history->fetchProcessedFileIdSet('scan')));
-        self::assertSame(['success', ['/one.mkv' => 1]], $this->outcome($this->history->fetchProcessedFilePathMap('scan')));
+        self::assertSame(['success', ['/one.mkv' => [1, true]]], $this->outcome($this->history->fetchProcessedAmong('scan', ['/one.mkv', ''])));
     }
 
     public function testStatusUpdateKeepsOtherHistoryRows(): void

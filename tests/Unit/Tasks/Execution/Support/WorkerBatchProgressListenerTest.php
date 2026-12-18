@@ -113,7 +113,7 @@ final class WorkerBatchProgressListenerTest extends TestCase
     public function testOnFilesDiscoveredPublishesWhenFreshFilesRecorded(): void
     {
         $recorder = self::createStub(DiscoveredFilesRecorder::class);
-        $recorder->method('record')->willReturn(4);
+        $recorder->method('record')->willReturn(\App\Core\Models\Result::successWithInt(4));
 
         $publisher = $this->createMock(MercurePublisher::class);
         $publisher->expects($this->once())->method('publishTaskEvent')->willReturn(Result::success('ok'));
@@ -122,10 +122,28 @@ final class WorkerBatchProgressListenerTest extends TestCase
         $listener->onFilesDiscovered(['/a.mkv', '/b.mkv'], 2, 5);
     }
 
+    /**
+     * A list the recorder could not write is kept as the reason in words, which stops the run, and
+     * nothing is announced for it.
+     */
+    public function testAListThatCannotBeWrittenIsKeptAsTheReasonAndNotAnnounced(): void
+    {
+        $recorder = self::createStub(DiscoveredFilesRecorder::class);
+        $recorder->method('record')->willReturn(Result::databaseFailure('database or disk is full'));
+        $publisher = $this->createMock(MercurePublisher::class);
+        $publisher->expects($this->never())->method('publishTaskEvent');
+
+        $listener = $this->makeListener($publisher, recorder: $recorder, jobId: 7);
+        self::assertSame('', $listener->listNotWritten());
+        $listener->onFilesDiscovered(['/a.mkv'], 1, 1);
+
+        self::assertSame(\App\Core\Models\ReaderMessage::DATABASE_DISK_FULL, $listener->listNotWritten());
+    }
+
     public function testOnFilesDiscoveredSilentWhenNothingFresh(): void
     {
         $recorder = self::createStub(DiscoveredFilesRecorder::class);
-        $recorder->method('record')->willReturn(0);
+        $recorder->method('record')->willReturn(\App\Core\Models\Result::successWithInt(0));
 
         $publisher = $this->createMock(MercurePublisher::class);
         $publisher->expects($this->never())->method('publishTaskEvent');
@@ -139,7 +157,7 @@ final class WorkerBatchProgressListenerTest extends TestCase
         $recorder = $this->createMock(DiscoveredFilesRecorder::class);
         $recorder->expects($this->once())->method('record')
             ->with(7, [], $this->anything(), 12, 0)
-            ->willReturn(0);
+            ->willReturn(Result::successWithInt(0));
 
         $publisher = $this->createMock(MercurePublisher::class);
         $publisher->expects($this->once())->method('publishTaskEvent')->willReturn(Result::success('ok'));
@@ -158,7 +176,7 @@ final class WorkerBatchProgressListenerTest extends TestCase
         $publisher = self::createStub(MercurePublisher::class);
         $publisher->method('publishTaskEvent')->willReturn(Result::success('ok'));
         $recorder = self::createStub(DiscoveredFilesRecorder::class);
-        $recorder->method('record')->willReturn(2);
+        $recorder->method('record')->willReturn(\App\Core\Models\Result::successWithInt(2));
         $listener = $this->makeListener($publisher, recorder: $recorder, stages: $stages);
 
         $listener->onFilesDiscovered(['/movies/a.mkv', '/movies/b.mkv'], 2, 5);
@@ -271,7 +289,7 @@ final class WorkerBatchProgressListenerTest extends TestCase
     {
         $recorder = $this->createMock(DiscoveredFilesRecorder::class);
         $recorder->expects($this->once())->method('record')
-            ->with(1, ['/a.mkv'], $this->anything(), 1, 1)->willReturn(1);
+            ->with(1, ['/a.mkv'], $this->anything(), 1, 1)->willReturn(Result::successWithInt(1));
         $publisher = $this->createMock(MercurePublisher::class);
         $publisher->expects($this->once())->method('publishTaskEvent')
             ->with(1, $this->callback(static function (\App\Realtime\Mercure\Events\TaskProgressEvent $event): bool {

@@ -103,26 +103,19 @@ class BatchItemProcessor
     private ?BatchContext $currentBatchContext = null;
 
     /**
-     * Per-run snapshot of {@see TaskRunHistory::fetchProcessedFileIdSet()}, loaded lazily on
-     * the first --skip-processed check, so one SELECT covers the whole run instead of a
-     * per-file probe. Null means not yet loaded. This object is built per run, so the
-     * snapshot cannot leak across runs.
-     *
-     * @var array<int, true>|null
+     * The run's Skip Processed answers, read for a chunk of the run's own listed files at a
+     * time, made when the first file asks. Null until then. This object is built per run, so
+     * nothing of it reaches another run.
      */
-    private ?array $processedIdSet = null;
+    private ?ProcessedFilesWindow $processedFiles = null;
 
     /**
-     * Per-run path to media_file_id snapshot of this task's processed memory
-     * ({@see TaskRunHistory::fetchProcessedFilePathMap()}), loaded lazily on the first
-     * --skip-processed file. It is keyed by current live path, so the skip decision happens
-     * at the top of the file loop, before the TaskRunFile, the identity SELECT and the in-use
-     * probes are paid for. A file renamed since it was processed misses this map and falls
-     * through to the id-keyed backstop in {@see checkItem()}. Null means not yet loaded.
+     * The run's listed files in the order it works them, which {@see BatchProcessor} gives
+     * before the first batch, so Skip Processed reads its chunks in that order.
      *
-     * @var array<string, int>|null
+     * @var list<string>
      */
-    private ?array $processedPathMap = null;
+    private array $runOrder = [];
 
     /**
      * Per-run snapshot of the files this task skips because of staging, loaded lazily on the
@@ -446,10 +439,11 @@ class BatchItemProcessor
 
             // Fast --skip-processed path. A file whose current path is in this task's
             // processed memory needs no TaskRunFile, no identity SELECT and no in-use probes:
-            // the skip decision is one hash lookup. A file renamed since it was processed
-            // misses this map and falls through to the id-keyed backstop in checkItem().
+            // the processed memory of a chunk of the run's own files is read at a time, and the
+            // skip decision is a lookup in it. A file renamed since it was processed misses it
+            // and falls through to the id-keyed backstop in checkItem().
             if ($this->runOptions->isSkipProcessed()) {
-                $processedFileId = $this->processedFilePathMap()[(string) $file] ?? null;
+                $processedFileId = $this->processedFiles()->processedIdAt((string) $file);
                 if ($processedFileId !== null) {
                     $perfMark = PerfTrace::mark();
                     $this->fastSkipProcessed((string) $file, $processedFileId);
@@ -925,7 +919,7 @@ class BatchItemProcessor
 
         if ($this->runOptions->isSkipProcessed()) {
             $mediaFileId = $taskRunFile->getMediaFileId();
-            if ($mediaFileId !== null && isset($this->processedFileIdSet()[$mediaFileId])) {
+            if ($mediaFileId !== null && $this->processedFiles()->isProcessed($mediaFileId)) {
                 $this->logger->verbose(['Skipping processed file.']);
                 return ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_PROCESSED));
             }
@@ -957,21 +951,37 @@ class BatchItemProcessor
     }
 
     /**
-     * The run's lazily loaded processed-file snapshot. A failed load resolves to an empty
-     * set, so every file is treated as not yet processed.
+     * Gives the run's listed files in the order the run works them, before its first batch.
      *
-     * @return array<int, true>
+     * @param list<string> $files
      */
-    private function processedFileIdSet(): array
+    public function followRunOrder(array $files): void
     {
-        if ($this->processedIdSet === null) {
-            $setResult = $this->taskRunHistory
-                ->fetchProcessedFileIdSet($this->taskRunHistory->currentTaskKey())
-                ->log($this->resultHandler, __METHOD__);
-            $this->processedIdSet = $setResult->isSuccess() ? $setResult->getValue() : [];
+        $this->runOrder = $files;
+        $this->processedFiles?->follow($files);
+    }
+
+    /** The run's Skip Processed answers, made when the first file asks. */
+    private function processedFiles(): ProcessedFilesWindow
+    {
+        if ($this->processedFiles === null) {
+            $taskKey = $this->taskRunHistory->currentTaskKey();
+            $this->processedFiles = new ProcessedFilesWindow(
+                function (array $paths) use ($taskKey): array {
+                    $read = $this->taskRunHistory->fetchProcessedAmong($taskKey, $paths)->log($this->resultHandler, __METHOD__);
+
+                    return $read->isSuccess() ? $read->getValue() : [];
+                },
+                function (int $mediaFileId) use ($taskKey): bool {
+                    $asked = $this->taskRunHistory->wasProcessedBefore($mediaFileId, $taskKey)->log($this->resultHandler, __METHOD__);
+
+                    return $asked->isSuccess() && $asked->getValue();
+                },
+            );
+            $this->processedFiles->follow($this->runOrder);
         }
 
-        return $this->processedIdSet;
+        return $this->processedFiles;
     }
 
     /**
@@ -987,27 +997,6 @@ class BatchItemProcessor
         }
 
         return $this->stagingSkipSet ??= $this->stagingSkips->forTask($this->taskRunHistory->currentTaskKey());
-    }
-
-    /**
-     * The run's lazily loaded path to media_file_id processed map. A failed load resolves to
-     * an empty map, so every file takes the normal per-item path, where the id-keyed set
-     * gives skip-processed its usual answer.
-     *
-     * @return array<string, int>
-     */
-    private function processedFilePathMap(): array
-    {
-        if ($this->processedPathMap === null) {
-            $perfMark = PerfTrace::mark();
-            $mapResult = $this->taskRunHistory
-                ->fetchProcessedFilePathMap($this->taskRunHistory->currentTaskKey())
-                ->log($this->resultHandler, __METHOD__);
-            $this->processedPathMap = $mapResult->isSuccess() ? $mapResult->getValue() : [];
-            PerfTrace::add('skip_map_load', $perfMark);
-        }
-
-        return $this->processedPathMap;
     }
 
     /**

@@ -856,6 +856,8 @@ final class SettingsRegistry
         'tools.mkvpropedit_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         'tools.dovi_tool_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         'tools.tesseract_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
+        'tools.sherpa_onnx_vad_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
+        'tools.sherpa_onnx_language_id_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         // The folders a person at the server trusts to hold tools, as a JSON list. No page offers it.
         'tools.trusted_folders' => ['type' => 'json', 'category' => 'server', 'default' => '[]', 'store' => self::STORE_FILE],
         // Sign out after this many idle minutes. Zero never signs out.
@@ -5468,6 +5470,14 @@ final class SettingsRegistry
      * {@see self::TASK_PATH_RESOLVE_RANGE_MIN_PATHS} so each chunk uses the faster lookup.
      */
     public const int TASK_DISCOVERY_SEED_CHUNK_PATHS = 5_000;
+
+    /**
+     * Listed files a Skip Processed run decides at a time
+     * ({@see \App\Tasks\Batch\Processors\ProcessedFilesWindow}). The run reads the processed
+     * memory of these files alone, so its memory does not grow with what the task processed
+     * before, in this library or any other.
+     */
+    public const int TASK_SKIP_PROCESSED_CHUNK_FILES = 2_000;
 
     /**
      * Target paths the task monitor's side panel lists before the rest collapse into a

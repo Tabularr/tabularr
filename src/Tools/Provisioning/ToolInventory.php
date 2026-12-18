@@ -48,7 +48,8 @@ final class ToolInventory
 
     /**
      * Whether this app installs the package on this machine: every package on Windows, and
-     * dovi_tool on every system that has a build of it, because no package manager carries it.
+     * dovi_tool and the speech language model on every system that has a build of them, because
+     * no package manager carries them.
      */
     public function installsOnThisHost(ToolPackage $package): bool
     {
@@ -57,8 +58,9 @@ final class ToolInventory
 
     /**
      * The media tools this app installs on this machine, which Install Everything Missing
-     * installs: all three on Windows and none elsewhere. dovi_tool is left to its own button,
-     * because only the Dolby Vision tasks need it, so a machine without it is missing nothing.
+     * installs: all three on Windows and none elsewhere. dovi_tool and the speech language model
+     * are left to their own buttons, because one task needs each, so a machine without them is
+     * missing nothing.
      *
      * @return list<ToolPackage>
      */
@@ -114,7 +116,7 @@ final class ToolInventory
             package: $package,
             installedVersion: $installedVersion,
             availableVersion: $download === null ? '' : $download->version,
-            downloadBytes: $download === null ? 0 : $download->bytes,
+            downloadBytes: $download === null ? 0 : $download->totalBytes(),
             resolvedPath: $resolved,
             missingTools: $missing,
             runsManagedCopy: $resolved !== null && $managed,

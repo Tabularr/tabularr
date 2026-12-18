@@ -51,8 +51,8 @@ enum HostPackage: string
 
     /**
      * The package that carries one of the media tools a managed Windows download installs, or
-     * Tesseract's program, or null for dovi_tool, which no package manager carries and Tabularr
-     * installs on every system.
+     * Tesseract's program, or null for dovi_tool and the speech language model, which no package
+     * manager carries and Tabularr installs on every system.
      */
     public static function forToolPackage(ToolPackage $package): ?self
     {
@@ -60,7 +60,7 @@ enum HostPackage: string
             ToolPackage::Ffmpeg     => self::Ffmpeg,
             ToolPackage::MediaInfo  => self::MediaInfo,
             ToolPackage::MkvToolNix => self::MkvToolNix,
-            ToolPackage::DoviTool   => null,
+            ToolPackage::DoviTool, ToolPackage::SpeechLanguageModel => null,
             ToolPackage::Tesseract  => self::Tesseract,
         };
     }

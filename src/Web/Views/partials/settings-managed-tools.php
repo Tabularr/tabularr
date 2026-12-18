@@ -8,7 +8,7 @@ declare(strict_types=1);
  * with it, so a per-binary list would offer a download per program and report two of them
  * missing after a successful install. On Windows there is a row for every package, and on
  * Linux and macOS, where the package manager provides the media tools, a row for dovi_tool
- * alone below the callout that says so.
+ * and one for the speech language model below the callout that says so.
  *
  * The whole card is the HTMX refresh target (`#managed-tools-list`, `innerHTML`), so an
  * install that finishes re-renders this and nothing else. In particular it does not
@@ -91,7 +91,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
             $runnable = !empty($row['runnable'] ?? false);
             $actionable = !empty($row['actionable'] ?? false);
             $providedBySystem = !empty($row['providedBySystem'] ?? false);
-            // dovi_tool, which only a Dolby Vision task needs, so a machine without it lacks nothing.
+            // dovi_tool or the speech language model, which only one task needs, so a machine without it lacks nothing.
             $optionalPackage = !empty($row['optional'] ?? false);
 
             // One status rather than two badges arguing with each other, and it names the
@@ -137,7 +137,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                         <span class="settings-row-desc"><?= ViewEscape::escape(ToolAvailability::emptyProgramsSentence($empty)) ?></span>
                     <?php endif; ?>
                     <?php if ($optionalPackage && !$runnable && $empty === []): ?>
-                        <span class="settings-row-desc">Optional. Convert Dolby Vision Profile 7 to 8.1 needs it.</span>
+                        <span class="settings-row-desc"><?= ViewEscape::escape(Cast::toString($row['optionalPurpose'] ?? '')) ?></span>
                     <?php elseif (!$runnable && $missing !== ''): ?>
                         <?php /* What is missing is a sentence under the name rather than words in the chip, because a chip holds a short label. */ ?>
                         <span class="settings-row-desc">Tabularr cannot find these programs: <?= ViewEscape::escape($missing) ?>.</span>

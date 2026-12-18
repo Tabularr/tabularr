@@ -8,6 +8,7 @@ use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\FailureCause;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -68,8 +69,8 @@ class InstallExternalToolsSystemTask implements ExecutableTask
     /**
      * Install every media tool this machine installs, which is FFmpeg, MediaInfo, and MKVToolNix
      * on Windows. It is the default because the button that offers "all" is the one a user with
-     * none of the three wants, and naming no package is the only way to say it. dovi_tool is
-     * installed only by its own name.
+     * none of the three wants, and naming no package is the only way to say it. dovi_tool and the
+     * speech language model are installed only by their own names.
      */
     public const string ALL_PACKAGES = '';
 
@@ -101,13 +102,14 @@ class InstallExternalToolsSystemTask implements ExecutableTask
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        // dovi_tool installs on every system that has a build of it, and the media tools only on
-        // Windows, because a package manager provides them everywhere else.
+        // dovi_tool and the speech language model install on every system that has a build of
+        // them, and the media tools only on Windows, because a package manager provides them
+        // everywhere else.
         if ($requested === null ? $this->inventory->mediaToolsInstalledOnThisHost() === [] : !$this->inventory->installsOnThisHost($requested)) {
             return Result::invalidArgumentFailure(
                 ($requested === null || $requested->isMediaTool()
                     ? 'Tabularr installs FFmpeg, MediaInfo, and MKVToolNix only on Windows. Install them with your package manager instead.'
-                    : 'dovi_tool publishes no build for this machine, so Tabularr cannot install it here.'),
+                    : LogText::name($requested->label()) . ' has no build for this machine, so Tabularr cannot install it here.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

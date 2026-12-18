@@ -99,6 +99,7 @@ Each of these starts only after you set it up, and stops when you turn it off.
 | Download a media tool on Windows | GitHub for FFmpeg, `mediaarea.net` for MediaInfo, and `mkvtoolnix.download` for MKVToolNix |
 | Download dovi_tool, on any system | GitHub |
 | Download Tesseract's language models, on any system | GitHub, at `raw.githubusercontent.com` |
+| Download the speech language model, on any system, when you press its *Install* | GitHub for sherpa-onnx's programs and Silero VAD, and `huggingface.co` for the Whisper model |
 | Search or choose an icon | `api.iconify.design` and `cdn.jsdelivr.net`, asked by Tabularr, so they never see your browser |
 | *Write Poster Addresses* in {task:7587aec0} | Tabularr asks nothing. Plex and Jellyfin fetch each poster a file names from `image.tmdb.org` or `artworks.thetvdb.com` |
 | *Send Feedback* | Your browser opens the form at `tabularr.com/feedback`. Tabularr itself sends nothing |
