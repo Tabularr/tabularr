@@ -254,8 +254,9 @@ series whose episodes were fetched in another order is due too. A forced pass fe
 resolves. One distinct provider ID is fetched once per language and country, however many titles
 hold it.
 
-- `runtime.metadataprovider_owed_fetches` lists, per provider connection, the titles that
-  connection still owes an answer. The merge writes a row for each usable connection when a
+- The `provider-fetch` rows of the owed work ledger `owed_work` list, per provider connection,
+  the titles that connection still owes an answer, with the connection as the row's source, its
+  failed tries as its attempts, and the next try as its due time. The merge writes a row for each usable connection when a
   title's tvdb, tmdb, or imdb ID changes, so an ID a sync task or a follow-up read wrote after the
   last scan reaches the provider. An ID written where the title held none is owed only to a
   connection that has not answered it, so a first scan does not end owing every title again.

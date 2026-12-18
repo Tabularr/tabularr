@@ -14,6 +14,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\Merge\ScanOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Housekeeping\NfoRowSweeper;
@@ -85,7 +86,7 @@ final class V208MergedTextsTest extends LibraryMutationDatabaseTest
         $settings = self::createStub(AppSettingsRepository::class);
         $settings->method('getByKey')->willReturn(Result::successWithArray([]));
         $precedence = new MetadataSourcePrecedence($settings, new ResultHandler($this->logger));
-        $debts = new ScanOwedMergeRepository($this->main, $this->logger, $this->factory);
+        $debts = new ScanOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $merge = new MetadataMergeService($this->main, $this->factory, $precedence, new ResultHandler($this->logger), $this->logger);
         $sweeper = self::createStub(NfoRowSweeper::class);
         $sweeper->method('run')->willReturn(Result::successWithInt(0));

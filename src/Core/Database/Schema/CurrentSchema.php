@@ -1247,10 +1247,6 @@ final class CurrentSchema
         /* sql-identifier: processLeasesSeedSql() returns a literal */
         $this->db->exec(self::processLeasesSeedSql());
 
-        // scan_owed_merges holds one row per scan whose canonical merge has not committed.
-        /* sql-identifier: scanOwedMergesDdl() returns a literal */
-        $this->db->exec(self::scanOwedMergesDdl());
-
         $this->createMediaFilesIndexes();
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_titles_tvdb_id ON media_titles(tvdb_id)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_titles_tmdb_id ON media_titles(tmdb_id)');
@@ -1580,6 +1576,11 @@ final class CurrentSchema
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'bit_rate_figure_source', 'TEXT');
         // The program that wrote the statistics tags of each video's file. See V347StatisticsWriters.
         $this->ddl->addColumnIfMissing('mediainfo_video_tracks', 'statistics_writer', 'TEXT');
+        // The folders waiting scans owe and the ledger of the scan's other owed work. See V348OwedWork.
+        foreach (self::owedWorkStatements() as $sql) {
+            /* sql-identifier: owedWorkStatements() returns only literal DDL */
+            $this->db->exec($sql);
+        }
     }
 
     /**
@@ -2201,19 +2202,60 @@ SQL;
     }
 
     /**
-     * The `scan_owed_merges` table: one row per scan that has written satellite rows and
-     * not yet committed its canonical merge. It lives in the main database, because losing a
-     * row loses the repair it stands for. See
-     * {@see \App\Library\Merge\ScanOwedMergeRepository}.
+     * The work a library scan and the background tasks owe, in three tables of the main database.
+     *
+     * `scan_folders_owed` holds each folder a source asked to scan while a scan of its kind had to
+     * wait, one row per folder of each waiting scan, so the queued job of that kind holds no paths
+     * of its own. `job_id` names the queued scan the folder waits in, which stands for the kind, and
+     * `source` the trigger source that first asked. The files a watcher's events named and the ids
+     * a media server's change gave the folders stay in the job's options, as a scan that runs reads
+     * them. See {@see \App\Tasks\Jobs\ScanFoldersOwedRepository}.
+     *
+     * `owed_work` is the ledger of the rest of the scan's owed work: one row per subject a later
+     * pass owes something, by `reason`, with the `source` that drains it, the `attempts` that
+     * failed, and the time it is `due_at`. The reason says whether the subject is `subject_id` or
+     * `subject_path`. See {@see \App\Library\Owed\OwedWorkLedger}.
+     *
+     * Every write of a row takes the next number of `owed_sequences` as its `written_seq`, so a
+     * reader that ends the rows it read ends only rows no later write touched, whatever the clock
+     * says. Both live in the main database, because a lost folder is a change no scan reads until
+     * a scan of its whole library, a lost merge debt leaves a title's columns stale, and a folder
+     * leaves its waiting scan in the same transaction that ends the scan.
+     *
+     * @return list<string>
      */
-    public static function scanOwedMergesDdl(): string
+    public static function owedWorkStatements(): array
     {
-        return <<<'SQL'
-CREATE TABLE IF NOT EXISTS scan_owed_merges (
-    job_id      INTEGER PRIMARY KEY,
-    owed_at TEXT    NOT NULL
-);
-SQL;
+        return [
+            'CREATE TABLE IF NOT EXISTS owed_sequences (
+                name  TEXT    PRIMARY KEY,
+                value INTEGER NOT NULL
+            ) WITHOUT ROWID',
+            "INSERT OR IGNORE INTO owed_sequences (name, value) VALUES ('scan_folders_owed', 0), ('owed_work', 0)",
+            'CREATE TABLE IF NOT EXISTS scan_folders_owed (
+                id            INTEGER PRIMARY KEY,
+                job_id        INTEGER NOT NULL,
+                folder        TEXT    NOT NULL,
+                source        TEXT    NOT NULL,
+                written_seq   INTEGER NOT NULL,
+                written_at    TEXT    NOT NULL,
+                UNIQUE (job_id, folder)
+            )',
+            'CREATE TABLE IF NOT EXISTS owed_work (
+                id           INTEGER PRIMARY KEY,
+                reason       TEXT    NOT NULL,
+                source       TEXT    NOT NULL DEFAULT \'\',
+                subject_id   INTEGER NOT NULL DEFAULT 0,
+                subject_path TEXT    NOT NULL DEFAULT \'\',
+                detail       TEXT,
+                attempts     INTEGER NOT NULL DEFAULT 0,
+                due_at       TEXT,
+                written_at   TEXT    NOT NULL,
+                written_seq  INTEGER NOT NULL,
+                UNIQUE (reason, source, subject_id, subject_path)
+            )',
+            'CREATE INDEX IF NOT EXISTS idx_owed_work_subject ON owed_work(reason, subject_id)',
+        ];
     }
 
     /**

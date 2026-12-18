@@ -25,6 +25,7 @@ use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\MetadataChoices\LibraryPathChoices;
 use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
 use App\MetadataProvider\EpisodeOrderChain;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
@@ -407,7 +408,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
             new OwedProviderFetches(
                 $availability,
                 new ConnectionRepository($this->main, $this->factory, $this->logger, new MediaServerSweepRepository($this->main, $this->factory, $this->logger), new ConnectionDataClearRepository($this->main, $this->logger, $this->factory)),
-                new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory),
+                new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
                 new LibraryScanService($repository, $affinity, $tasks, $handler, $this->logger, $registry),
             ),
             new CachedTitleArtwork($this->logger, (new \ReflectionClass(TitleArtworkResolver::class))->newInstanceWithoutConstructor(), new ArtworkCacheStore($this->config(), $this->logger)),

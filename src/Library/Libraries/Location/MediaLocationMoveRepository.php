@@ -466,6 +466,17 @@ class MediaLocationMoveRepository
         }
         $counts['jobs.queued'] = $queued->getValue();
 
+        // The folders waiting scans owe and the title folders the owed work names move as the
+        // queued jobs' targets do. A row that would name a folder the same waiting scan or reason
+        // owes already replaces it, because both ask for the same folder.
+        foreach ([['scan_folders_owed', 'folder'], ['owed_work', 'subject_path']] as [$table, $column]) {
+            $owed = $this->rewriteColumn($table, $column, $move, 'OR REPLACE');
+            if ($owed->isFailure()) {
+                return $owed;
+            }
+            $counts[$table . '.' . $column] = $owed->getValue();
+        }
+
         $probes = $this->deleteUnder('runtime.directory_write_probes', 'path', $move->oldPrefix);
         if ($probes->isFailure()) {
             return $probes;
@@ -583,15 +594,19 @@ class MediaLocationMoveRepository
 
     /**
      * Rewrites one path column, the prefix itself and then the range under it, as two
-     * statements so each one seeks the column's index.
+     * statements so each one seeks the column's index. `$onConflict` is `OR REPLACE` for a column
+     * a unique key holds, where a moved row takes the place of the row it would duplicate.
      *
+     * @param ''|'OR REPLACE' $onConflict
      * @return Result<int>
      */
-    private function rewriteColumn(string $table, string $column, MediaLocationMove $move): Result
+    private function rewriteColumn(string $table, string $column, MediaLocationMove $move, string $onConflict = ''): Result
     {
         $name = SqlIdentifier::quote($column);
+        $update = $onConflict === 'OR REPLACE' ? 'UPDATE OR REPLACE ' : 'UPDATE ';
         $exact = $this->runner->execute(
-            'UPDATE ' . SqlIdentifier::quote($table) . ' SET ' . $name . ' = :new WHERE ' . $name . ' = :old',
+            /* sql-identifier: the table and column are quoted names, the conflict clause one literal */
+            $update . SqlIdentifier::quote($table) . ' SET ' . $name . ' = :new WHERE ' . $name . ' = :old',
             [':new' => [$move->newPrefix, SQLITE3_TEXT], ':old' => [$move->oldPrefix, SQLITE3_TEXT]],
             'rewriteColumn exact ' . $table,
             LogCategory::forClass(self::class),
@@ -602,7 +617,8 @@ class MediaLocationMoveRepository
 
         [$lo, $hi] = PathNormalizer::prefixRange($move->oldPrefix);
         $range = $this->runner->execute(
-            'UPDATE ' . SqlIdentifier::quote($table) . ' SET ' . $name . ' = :new || substr(' . $name . ', :tail)'
+            /* sql-identifier: the table and column are quoted names, the conflict clause one literal */
+            $update . SqlIdentifier::quote($table) . ' SET ' . $name . ' = :new || substr(' . $name . ', :tail)'
             . ' WHERE ' . $name . ' >= :lo AND ' . $name . ' < :hi',
             [
                 ':new'  => [$move->newPrefix, SQLITE3_TEXT],

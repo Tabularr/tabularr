@@ -10,6 +10,7 @@ use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\CoverImage;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\MetadataProviderConnectionPurge;
 use App\MetadataProvider\Repositories\MetadataProviderConversionAbsenceRepository;
 use App\MetadataProvider\Repositories\MetadataProviderMatchRepository;
@@ -129,7 +130,7 @@ final class MetadataProviderConnectionPurgeTest extends LibraryMutationDatabaseT
             new MetadataProviderMatchRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderConversionAbsenceRepository($this->main, $this->logger, $this->factory),
             $this->artwork,
-            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
         );
     }
 }

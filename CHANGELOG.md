@@ -774,6 +774,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A folder that changes while a long Library Scan runs is never left unscanned.** The
+  folders that the folder watcher, Get Recent Changes from Managers and Servers, Sonarr, Radarr,
+  Lidarr, the API, and the scan buttons ask to scan behind a running scan now wait in one list of
+  folders that one waiting scan of each kind holds, and the running scan takes from it the folders
+  it walked. A folder asked for again in the same second as the running scan read the list could be
+  taken without its new change being read, and it now waits for the next scan. The update moves
+  every folder a waiting scan held, and the work earlier scans owed, into the new lists, so no
+  folder and no owed read is lost.
 - **UI — Two rows of the top search that read the same name their library or their folder.** Two
   copies of one series or movie, such as a dub kept in another library beside the original, showed
   the same name, year, and IDs in the top search, so a person took them for one folder. Each such

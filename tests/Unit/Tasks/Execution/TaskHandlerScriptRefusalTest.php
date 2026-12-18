@@ -29,6 +29,7 @@ use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Tasks\NoWaitingScans;
 use Tests\Support\Tasks\UsesScriptTaskDatabase;
 use Tests\Support\ToolAvailabilityFactory;
 
@@ -79,6 +80,7 @@ final class TaskHandlerScriptRefusalTest extends TestCase
             FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer(self::createStub(LoggerInterface::class)),
             self::createStub(WorkFolderService::class),
+            new NoWaitingScans(),
         );
     }
 

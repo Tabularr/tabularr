@@ -47,6 +47,8 @@ final readonly class BackupStaging
         ['media_file_trash_entries', 'filename'],
         ['job_path_locks', 'path'],
         ['mediamanager_owed_paths', 'from_path'],
+        ['scan_folders_owed', 'folder'],
+        ['owed_work', 'subject_path'],
         ['media_title_folder_choices', 'folder_name'],
         ['metadataprovider_title_choices', 'not_on_provider_folder'],
         ['nfo_files', 'root_name'],

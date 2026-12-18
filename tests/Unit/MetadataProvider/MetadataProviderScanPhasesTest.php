@@ -11,6 +11,7 @@ use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\ScanFence;
 use App\MetadataProvider\MetadataProviderScanPhases;
@@ -58,7 +59,7 @@ final class MetadataProviderScanPhasesTest extends LibraryMutationDatabaseTest
             new MediaIdentityRepository($this->main, $this->logger, $this->factory),
             self::createStub(TitlePathResolver::class),
             new ResultHandler($this->logger),
-            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
             new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(ConnectionDataClearRepository::class)),
         );
 
@@ -79,7 +80,7 @@ final class MetadataProviderScanPhasesTest extends LibraryMutationDatabaseTest
             new MediaIdentityRepository($this->main, $this->logger, $this->factory),
             self::createStub(TitlePathResolver::class),
             $handler,
-            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
             new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(ConnectionDataClearRepository::class)),
         );
 

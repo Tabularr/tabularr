@@ -16,17 +16,18 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
+use App\Library\Owed\OwedWorkLedger;
 
 /**
- * `runtime.media_file_owed_track_listings`, the videos whose subtitle tracks the New Subtitles
- * page still owes a listing.
+ * The videos whose subtitle tracks the New Subtitles page still owes a listing, the rows of the
+ * reason {@see OwedWorkLedger::TRACK_LISTING} in the owed work ledger, whose subject is the media
+ * file id.
  *
  * A scan notes each video it found new or changed, and lists the video's subtitle tracks once
  * MediaInfo has read them. A read that failed, as one of a file still being copied does, would
  * leave the video noted only in the memory of a scan that ends, so the scan owes the listing
  * here, and a later scan whose gap fill reads the video's MediaInfo takes it and lists the
- * tracks. A row of a video that is gone is dropped when it is taken. Losing the table loses only
- * the listing of those tracks, so it lives in runtime.db.
+ * tracks. A row of a video that is gone is dropped when it is taken.
  */
 class OwedTrackListingRepository
 {
@@ -34,10 +35,12 @@ class OwedTrackListingRepository
     private const int CHUNK = 500;
 
     private readonly SqliteStatementRunner $runner;
+    private readonly OwedWorkLedger $ledger;
 
-    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory, OwedWorkLedger $ledger)
     {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+        $this->ledger = $ledger;
     }
 
     /**
@@ -49,18 +52,30 @@ class OwedTrackListingRepository
     public function owe(array $mediaFileIds): Result
     {
         $now = DbClock::now();
-        foreach (array_chunk(array_values(array_unique($mediaFileIds)), self::CHUNK) as $chunk) {
-            $in = SqlFragment::inList('id', $chunk, new SqlPlaceholderAllocator());
-            $written = $this->runner->execute(
-                'INSERT OR IGNORE INTO "runtime"."media_file_owed_track_listings" (media_file_id, owed_at)
-                 SELECT id, :now FROM media_files WHERE deleted_at IS NULL AND ' . $in->sql,
-                [...$in->bindings, ':now' => [$now, SQLITE3_TEXT]],
-                'Owe the listing of subtitle tracks',
-                self::category(),
-            );
-            if ($written->isFailure()) {
-                return $written;
+        $chunks = array_chunk(array_values(array_unique($mediaFileIds)), self::CHUNK);
+        if ($chunks === []) {
+            return Result::success('No listing of subtitle tracks to owe.', LogLevel::Debug)->withCategory(self::category());
+        }
+        $written = $this->ledger->write(function (int $seq) use ($chunks, $now): Result {
+            foreach ($chunks as $chunk) {
+                $in = SqlFragment::inList('id', $chunk, new SqlPlaceholderAllocator());
+                $written = $this->runner->execute(
+                    'INSERT INTO owed_work (reason, source, subject_id, subject_path, written_at, written_seq)
+                     SELECT :reason, \'\', id, \'\', :now, :seq FROM media_files WHERE deleted_at IS NULL AND ' . $in->sql . '
+                     ON CONFLICT(reason, source, subject_id, subject_path) DO NOTHING',
+                    [...$in->bindings, ':reason' => [OwedWorkLedger::TRACK_LISTING, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':seq' => [$seq, SQLITE3_INTEGER]],
+                    'Owe the listing of subtitle tracks',
+                    self::category(),
+                );
+                if ($written->isFailure()) {
+                    return $written;
+                }
             }
+
+            return Result::success('Owed the listing of subtitle tracks.', LogLevel::Debug);
+        }, 'Owe the listing of subtitle tracks');
+        if ($written->isFailure()) {
+            return $written;
         }
 
         return Result::success('Owed the listing of subtitle tracks.', LogLevel::Debug)->withCategory(self::category());
@@ -78,17 +93,17 @@ class OwedTrackListingRepository
         $chunks = $mediaFileIds === null ? [null] : array_chunk(array_values(array_unique($mediaFileIds)), self::CHUNK);
         $taken = [];
         foreach ($chunks as $chunk) {
-            $in = $chunk === null ? SqlFragment::raw('1 = 1') : SqlFragment::inList('media_file_id', $chunk, new SqlPlaceholderAllocator());
+            $in = $chunk === null ? SqlFragment::raw('1 = 1') : SqlFragment::inList('subject_id', $chunk, new SqlPlaceholderAllocator());
             $deleted = $this->runner->executeReturning(
-                'DELETE FROM "runtime"."media_file_owed_track_listings" WHERE ' . $in->sql . ' RETURNING media_file_id',
-                $in->bindings,
+                'DELETE FROM owed_work WHERE reason = :reason AND ' . $in->sql . ' RETURNING subject_id',
+                [...$in->bindings, ':reason' => [OwedWorkLedger::TRACK_LISTING, SQLITE3_TEXT]],
                 'Take owed listings of subtitle tracks',
                 self::category(),
             );
             if ($deleted->isFailure()) {
                 return $deleted;
             }
-            $ids = array_map(static fn(array $row): int => RowCast::int($row['media_file_id'] ?? null), $deleted->getValue());
+            $ids = array_map(static fn(array $row): int => RowCast::int($row['subject_id'] ?? null), $deleted->getValue());
             if ($ids === []) {
                 continue;
             }

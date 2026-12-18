@@ -104,6 +104,7 @@ trait BuildsLaunchDoors
             FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer($logger),
             self::createStub(WorkFolderService::class),
+            new NoWaitingScans(),
         );
     }
 }

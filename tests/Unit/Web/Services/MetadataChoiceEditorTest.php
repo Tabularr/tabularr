@@ -34,6 +34,7 @@ use App\Library\MetadataChoices\MetadataChoicePart;
 use App\Library\MetadataChoices\MetadataChoicePatch;
 use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
 use App\MetadataProvider\EpisodeOrderChain;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
@@ -720,7 +721,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         $scans = new LibraryScanService($libraries, $affinity, $tasks, new ResultHandler($this->logger), $this->logger, new TaskRegistry());
         $connections = new ConnectionRepository($this->main, $this->factory, $this->logger, new MediaServerSweepRepository($this->main, $this->factory, $this->logger), new ConnectionDataClearRepository($this->main, $this->logger, $this->factory));
 
-        return new OwedProviderFetches($this->availability(), $connections, new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory), $scans);
+        return new OwedProviderFetches($this->availability(), $connections, new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)), $scans);
     }
 
     private function fields(): MetadataChoiceFields

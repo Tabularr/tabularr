@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MetadataProvider\Repositories;
 
 use App\Core\Database\Schema\RuntimeSchema;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository;
 use Tests\Support\LibraryMutationDatabaseTest;
 
@@ -22,7 +23,7 @@ final class MetadataProviderOwedFetchRepositoryTest extends LibraryMutationDatab
 
     public function testOneConnectionsSettleLeavesAnotherConnectionsRowOfTheSameTitle(): void
     {
-        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory);
+        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         self::assertTrue($owed->owe([3, 4, 0], [2, 1, 0, 2])->isSuccess());
 
         self::assertSame([1 => false, 2 => false], $owed->owed(3)->getValue());
@@ -40,7 +41,7 @@ final class MetadataProviderOwedFetchRepositoryTest extends LibraryMutationDatab
      */
     public function testATryFartherAheadThanAnyWaitIsDueAfterTheClockIsSetBack(): void
     {
-        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory);
+        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at, failures, next_try_at) VALUES
             (3, 5, '2026-11-01 00:00:00', 1, '2027-11-01 00:00:00'), (3, 6, '2026-11-01 00:00:00', 3, '2026-11-03 00:00:00')");
 
@@ -50,7 +51,7 @@ final class MetadataProviderOwedFetchRepositoryTest extends LibraryMutationDatab
 
     public function testOwingATitleAgainKeepsItsPlaceInTheQueue(): void
     {
-        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory);
+        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, 5, '2026-11-01 00:00:00')");
 
         self::assertTrue($owed->owe([3], [4, 5])->isSuccess());
@@ -65,7 +66,7 @@ final class MetadataProviderOwedFetchRepositoryTest extends LibraryMutationDatab
      */
     public function testKeepingATitleOwedKeepsItsFailuresAndOwesANewOne(): void
     {
-        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory);
+        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at, failures, next_try_at, credits) VALUES (3, 5, '2026-11-01 00:00:00', 2, '2999-01-01 00:00:00', 1)");
 
         self::assertTrue($owed->keepOwed(3, [5, 6])->isSuccess());
@@ -83,7 +84,7 @@ final class MetadataProviderOwedFetchRepositoryTest extends LibraryMutationDatab
      */
     public function testAConnectionOwesEveryMovieAndSeriesTitleItHoldsNoAnswerFor(): void
     {
-        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory);
+        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES
             (1, 'Answered', '/m/Answered', 'movie', '2026-11-01', '2026-11-01'),
             (2, 'Film', '/m/Film', 'movie', '2026-11-01', '2026-11-01'),
@@ -111,7 +112,7 @@ final class MetadataProviderOwedFetchRepositoryTest extends LibraryMutationDatab
      */
     public function testACreditsDebtSurvivesAPlainDebtOfTheSameTitle(): void
     {
-        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory);
+        $owed = new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
 
         self::assertTrue($owed->owe([3], [7], credits: true)->isSuccess());
         self::assertTrue($owed->owe([3], [7, 8])->isSuccess());

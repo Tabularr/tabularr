@@ -344,7 +344,7 @@ the IMDb ID it flagged 135, and 59 of those held the manager's or a provider's I
 the whole table takes about 1.4 s.
 
 A Plex, Jellyfin, or Emby item newly judged another work owes its title a fetch with credits from
-every usable metadata provider connection, through `runtime.metadataprovider_owed_fetches.credits`.
+every usable metadata provider connection, through a `provider-fetch` row of the owed work ledger `owed_work` whose detail is `credits`.
 The provider's stored answer can be current and hold no credits, because a title with a server's
 cast asks for none. The next provider pass that covers the title fetches it with credits even so,
 so the title shows the provider's cast. A judgment from the sync, one from the merge, and a clear of

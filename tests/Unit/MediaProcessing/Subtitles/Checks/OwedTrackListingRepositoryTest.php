@@ -9,6 +9,7 @@ use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Library\Owed\OwedWorkLedger;
 use App\MediaProcessing\Subtitles\Checks\OwedTrackListingRepository;
 use PHPUnit\Framework\TestCase;
 
@@ -26,7 +27,7 @@ final class OwedTrackListingRepositoryTest extends TestCase
         $this->db->exec("INSERT INTO media_files (id, deleted_at) VALUES (1, NULL), (2, NULL), (3, '2026-11-29 10:00:00'), (4, NULL)");
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->db);
-        $this->owed = new OwedTrackListingRepository($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
+        $this->owed = new OwedTrackListingRepository($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), new OwedWorkLedger($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory()));
     }
 
     protected function tearDown(): void

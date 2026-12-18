@@ -40,6 +40,7 @@ use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
 use App\Library\Models\ArtworkFlags;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\TitleNames\TitleName;
 use App\Library\TitleNames\TitleNameKind;
 use App\Library\TitleNames\TitleNameRepository;
@@ -4255,7 +4256,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
             ),
             $rows,
             $choices,
-            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
             new MetadataProviderConversionAbsenceRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderPassRepository($this->main, $this->logger, $this->factory),
             new TitleNameRepository($this->main, $this->logger, $this->factory),
@@ -4292,7 +4293,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     {
         $titles = new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => $this->provider]);
         $orders = new EpisodeOrderRepository($this->main, $this->logger, $this->factory);
-        $upkeep = new EpisodeOrderUpkeep($orders, new EpisodeMapRepository($this->main, $this->logger, $this->factory), new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory), $titles);
+        $upkeep = new EpisodeOrderUpkeep($orders, new EpisodeMapRepository($this->main, $this->logger, $this->factory), new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)), $titles);
 
         return new EpisodeOrderLists($orders, $upkeep, new EpisodeMapBuilder(new EpisodeMapRepository($this->main, $this->logger, $this->factory), $upkeep), $titles, $handler);
     }

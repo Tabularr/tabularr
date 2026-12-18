@@ -10,6 +10,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Library\Merge\ScanOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -24,7 +25,9 @@ final class ScanOwedMergeRepositoryTest extends TestCase
     protected function setUp(): void
     {
         $this->db = new SqliteConnection(':memory:');
-        $this->db->exec(CurrentSchema::scanOwedMergesDdl());
+        foreach (CurrentSchema::owedWorkStatements() as $statement) {
+            $this->db->exec($statement);
+        }
         $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, status TEXT)');
         $this->db->exec("INSERT INTO jobs (id, status) VALUES (1, 'running'), (2, 'completed'), (3, 'failed'), (4, 'starting'), (5, 'canceled')");
     }
@@ -88,9 +91,8 @@ final class ScanOwedMergeRepositoryTest extends TestCase
     {
         $repository = $this->repository();
         self::assertTrue($repository->record(0)->isSuccess());
-        $this->db->exec("UPDATE scan_owed_merges SET owed_at = '2026-11-25 08:00:00'");
         $read = $repository->findAbandoned(7)->getValue();
-        self::assertSame([0 => '2026-11-25 08:00:00'], $read);
+        self::assertSame([0 => 1], $read, 'The read names the write of each debt.');
 
         self::assertTrue($repository->record(0)->isSuccess());
         self::assertSame(0, $repository->settle($read)->getValue());
@@ -102,7 +104,6 @@ final class ScanOwedMergeRepositoryTest extends TestCase
     {
         $repository = $this->repository();
         self::assertTrue($repository->record(0)->isSuccess());
-        $this->db->exec("UPDATE scan_owed_merges SET owed_at = '2026-11-25 08:00:00'");
         $read = $repository->findAbandoned(0)->getValue();
         self::assertTrue($repository->record(0)->isSuccess());
 
@@ -114,8 +115,9 @@ final class ScanOwedMergeRepositoryTest extends TestCase
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->db);
 
-        return new ScanOwedMergeRepository($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
+        return new ScanOwedMergeRepository($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), new OwedWorkLedger($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory()));
     }
+
     /** A negative job id shares the debt of a scan with no job, which such a scan finds too. */
     public function testNegativeJobIdsUseTheUnownedDebt(): void
     {
@@ -142,7 +144,7 @@ final class ScanOwedMergeRepositoryTest extends TestCase
             self::assertTrue($repository->record($jobId)->isSuccess());
         }
 
-        $settled = $repository->settle(array_diff_key($repository->findAbandoned(99)->getValue(), [5 => '']));
+        $settled = $repository->settle(array_diff_key($repository->findAbandoned(99)->getValue(), [5 => 0]));
         self::assertTrue($settled->isSuccess());
         self::assertSame(2, $settled->getValue());
         $remaining = $repository->findAbandoned(99);
@@ -150,11 +152,11 @@ final class ScanOwedMergeRepositoryTest extends TestCase
         self::assertSame([5], array_keys($remaining->getValue()));
     }
 
-    /** A missing debt table produces database failures for reads and settlement. */
+    /** A missing ledger produces database failures for reads and settlement. */
     public function testQueryAndDeleteFailuresRemainDatabaseFailures(): void
     {
         $repository = $this->repository();
-        self::assertTrue($this->db->exec('DROP TABLE scan_owed_merges'));
+        self::assertTrue($this->db->exec('DROP TABLE owed_work'));
 
         self::assertTrue($repository->findAbandoned(99)->isDatabaseFailure());
         self::assertTrue($repository->settle([], 2)->isDatabaseFailure());

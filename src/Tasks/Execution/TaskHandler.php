@@ -35,6 +35,7 @@ use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Jobs\FirstScanHold;
 use App\Tasks\Jobs\QueuedJobDeferral;
 use App\Tasks\Jobs\QueuedScanJoin;
+use App\Tasks\Jobs\ScanFoldersOwedRepository;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -109,6 +110,7 @@ class TaskHandler
         private readonly WritePolicy                $writePolicy,
         private readonly LaunchOptionSanitizer      $launchOptionSanitizer,
         private readonly WorkFolderService          $workFolderService,
+        private readonly ScanFoldersOwedRepository  $owedFolders,
         private readonly ?TrackEditLaunchPlanner    $trackEditLaunchPlanner = null,
         private readonly ?TitleTagPolicyService     $titleTagPolicyService = null,
     ) {}
@@ -862,12 +864,15 @@ class TaskHandler
         }
 
         // A scan that has to wait adds its folders to a scan of the same kind already waiting,
-        // so a burst of imports, changes, and presses leaves one waiting scan, see
-        // docs/TASK_ENGINE.md "One waiting scan of each kind". A schedule, a retry, and a Run for
-        // Real keep a run of their own, because their records name it.
-        if ($shouldQueue && $validatedPlan === [] && $scanPreset !== null && $targetPaths !== []
-            && $retryOfJobId === 0 && $realRunOfJobId === 0 && !TaskExecutionContext::isScheduleSource($origin)) {
-            $joined = $this->taskQueueRepository->joinQueuedScan(new QueuedScanJoin(
+        // so a burst of imports, changes, and presses leaves one waiting scan, whose folders wait
+        // in scan_folders_owed, see docs/TASK_ENGINE.md "One waiting scan of each kind". A
+        // schedule, a retry, and a Run for Real keep a run of their own, because their records
+        // name it. A scan that may start now still keeps its folders there until a worker starts
+        // it, because a full queue can leave it waiting, and the launches after it join it then.
+        $owesFolders = $validatedPlan === [] && $scanPreset !== null && $targetPaths !== []
+            && $retryOfJobId === 0 && $realRunOfJobId === 0 && !TaskExecutionContext::isScheduleSource($origin);
+        if ($owesFolders && $shouldQueue) {
+            $joined = $this->owedFolders->addToWaitingScan(new QueuedScanJoin(
                 taskKey: $taskKey,
                 paths: $targetPaths,
                 options: $jobOptions,
@@ -941,6 +946,11 @@ class TaskHandler
         }
 
         $jobId = $jobCreateResult->getValue();
+        // The new waiting scan's folders move into scan_folders_owed, so the launches of its kind
+        // that follow add theirs to it. A scan a worker claimed meanwhile keeps them.
+        if ($owesFolders) {
+            $this->owedFolders->holdFoldersOf($jobId, $triggerSource)->log($this->resultHandler, __METHOD__);
+        }
 
         // A deferred launch, such as a background hygiene scan, skips the synchronous
         // Mercure publish and the inline queue drain. Neither immediacy nor a live push is

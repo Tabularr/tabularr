@@ -28,6 +28,7 @@ use App\Library\Identity\PeopleCreditRouter;
 use App\Library\Merge\DeferredMerge;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\ScanOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\RowUpdatePublisher;
 use App\Library\Scanner\ScanEnrichmentRunner;
@@ -3318,7 +3319,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         );
         $queued = $this->createMock(\App\Library\Scanner\QueuedWatchScans::class);
         $queued->expects(self::once())->method('foldersWithin')->with(['/raw'])
-            ->willReturn(Result::successWithObject(new \App\Library\Scanner\QueuedWatchFolders([], '2026-11-15 08:00:00')));
+            ->willReturn(Result::successWithObject(new \App\Library\Scanner\QueuedWatchFolders([], 0)));
 
         $this->runEnrichment(
             ScanGates::scan(),
@@ -3371,7 +3372,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         );
         $queued = self::createStub(\App\Library\Scanner\QueuedWatchScans::class);
         $queued->method('foldersWithin')
-            ->willReturn(Result::successWithObject(new \App\Library\Scanner\QueuedWatchFolders([], '2026-11-17 08:00:00')));
+            ->willReturn(Result::successWithObject(new \App\Library\Scanner\QueuedWatchFolders([], 0)));
 
         $this->runEnrichment(
             ScanGates::scan(),
@@ -3441,7 +3442,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         );
         $queued = self::createStub(\App\Library\Scanner\QueuedWatchScans::class);
         $queued->method('foldersWithin')
-            ->willReturn(Result::successWithObject(new \App\Library\Scanner\QueuedWatchFolders([], '2026-12-01 08:00:00')));
+            ->willReturn(Result::successWithObject(new \App\Library\Scanner\QueuedWatchFolders([], 0)));
 
         $this->runEnrichment(
             ScanGates::scan()->leavingMediaInfoUnread(),
@@ -4887,10 +4888,12 @@ final class ScanEnrichmentRunnerTest extends TestCase
     public function testAnEmptyScanWritesNoFileStatusOrCanonicalMetadata(): void
     {
         $db = new SqliteConnection(':memory:');
-        $db->exec(CurrentSchema::scanOwedMergesDdl());
+        foreach (CurrentSchema::owedWorkStatements() as $statement) {
+            $db->exec($statement);
+        }
         $db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, status TEXT)');
         $main = self::createConfiguredStub(MainDatabase::class, ['getDb' => $db]);
-        $debts = new ScanOwedMergeRepository($main, $this->logger, new SqliteRunnerFactory());
+        $debts = new ScanOwedMergeRepository($main, $this->logger, new SqliteRunnerFactory(), new OwedWorkLedger($main, $this->logger, new SqliteRunnerFactory()));
         $calls = [];
         foreach (['syncChangedTitles', 'syncForceForDirectories'] as $method) {
             $this->servarrSyncService->method($method)->willReturnCallback(static function () use (&$calls, $method): MediaManagerSyncStats {
@@ -4927,7 +4930,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
             self::assertSame([
                 [['owed reads', 'radarr'], ['owed reads', 'sonarr'], ['owed reads', 'lidarr']],
                 0,
-            ], [$calls, (int) $db->querySingle('SELECT COUNT(*) FROM scan_owed_merges')]);
+            ], [$calls, (int) $db->querySingle('SELECT COUNT(*) FROM owed_work')]);
         } finally {
             $db->close();
         }
@@ -5007,10 +5010,12 @@ final class ScanEnrichmentRunnerTest extends TestCase
     public function testAServerOutagePreservesTheOtherPassesAndSettlesTheStoredDebt(string $failed): void
     {
         $db = new SqliteConnection(':memory:');
-        $db->exec(CurrentSchema::scanOwedMergesDdl());
+        foreach (CurrentSchema::owedWorkStatements() as $statement) {
+            $db->exec($statement);
+        }
         $db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, status TEXT)');
         $main = self::createConfiguredStub(MainDatabase::class, ['getDb' => $db]);
-        $debts = new ScanOwedMergeRepository($main, $this->logger, new SqliteRunnerFactory());
+        $debts = new ScanOwedMergeRepository($main, $this->logger, new SqliteRunnerFactory(), new OwedWorkLedger($main, $this->logger, new SqliteRunnerFactory()));
         $calls = [];
         $warnings = [];
         $debtAtWrite = [];
@@ -5027,7 +5032,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         });
         $sync = static function (string $service, array $paths, DeferredMerge $deferred) use (&$calls, &$debtAtWrite, $db, $failed, $stats, $offlineServer): array {
             $calls[] = [$service, $paths];
-            $debtAtWrite[] = (int) $db->querySingle('SELECT COUNT(*) FROM scan_owed_merges');
+            $debtAtWrite[] = (int) $db->querySingle('SELECT COUNT(*) FROM owed_work');
             if ($service === $failed) {
                 return $offlineServer->syncScopedForPaths([], false);
             }
@@ -5057,7 +5062,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
             ], [
                 'calls' => $calls,
                 'debt_at_write' => $debtAtWrite,
-                'remaining_debts' => (int) $db->querySingle('SELECT COUNT(*) FROM scan_owed_merges'),
+                'remaining_debts' => (int) $db->querySingle('SELECT COUNT(*) FROM owed_work'),
                 'warnings' => $warnings,
             ]);
         } finally {
@@ -5151,10 +5156,12 @@ final class ScanEnrichmentRunnerTest extends TestCase
     public function testAFailedMergeScopeLookupLeavesItsDebtInTheDatabase(string $failedMethod): void
     {
         $db = new SqliteConnection(':memory:');
-        $db->exec(CurrentSchema::scanOwedMergesDdl());
+        foreach (CurrentSchema::owedWorkStatements() as $statement) {
+            $db->exec($statement);
+        }
         $db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, status TEXT)');
         $main = self::createConfiguredStub(MainDatabase::class, ['getDb' => $db]);
-        $debts = new ScanOwedMergeRepository($main, $this->logger, new SqliteRunnerFactory());
+        $debts = new ScanOwedMergeRepository($main, $this->logger, new SqliteRunnerFactory(), new OwedWorkLedger($main, $this->logger, new SqliteRunnerFactory()));
         $identity = self::createStub(\App\Library\Identity\MediaIdentityRepository::class);
         foreach (['findTitleIdentitiesByPaths', 'findTitleIdsUnderPaths'] as $method) {
             $identity->method($method)->willReturn($method === $failedMethod ? Result::databaseFailure('lookup failed') : Result::successWithArray([]));
@@ -5169,7 +5176,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         try {
             $this->runEnrichment(new ScanGates(), ['/raw'], [], owedScanMerges: $debts, identityRepository: $identity);
 
-            self::assertSame([1, []], [(int) $db->querySingle('SELECT COUNT(*) FROM scan_owed_merges'), $merges]);
+            self::assertSame([1, []], [(int) $db->querySingle('SELECT COUNT(*) FROM owed_work'), $merges]);
         } finally {
             $db->close();
         }

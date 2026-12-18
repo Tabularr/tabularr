@@ -11,6 +11,7 @@ use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderAsk;
@@ -564,7 +565,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         return new EpisodeOrderUpkeep(
             $this->orders(),
             new EpisodeMapRepository($this->main, $this->logger, $this->factory),
-            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
             $this->titles(),
         );
     }

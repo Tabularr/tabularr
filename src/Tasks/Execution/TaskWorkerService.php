@@ -46,6 +46,7 @@ use App\Tasks\Execution\Support\RunLogFile;
 use App\Tasks\Execution\Support\TaskProgressReporterFactory;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Execution\Support\TaskTargetWait;
+use App\Tasks\Jobs\ScanFoldersOwedRepository;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -93,6 +94,7 @@ class TaskWorkerService
         private readonly MercurePublisher $publisher,
         private readonly SharedCountRefresher $sharedCounts,
         private readonly RunWait $runWait,
+        private readonly ScanFoldersOwedRepository $owedFolders,
     ) {}
 
     /** @return Result<null> */
@@ -327,6 +329,25 @@ class TaskWorkerService
                 return Result::noOp('Task run #' . $jobId . ' was no longer waiting for a worker when its worker started.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
             }
             $claimed = true;
+            // A waiting scan whose folders wait in scan_folders_owed takes them now, so its record
+            // names what it scans and later launches queue a scan of their own. One whose folders
+            // a running scan walked meanwhile has none left and ends.
+            // A failed read leaves the run on the folders its row showed when it was read above.
+            $owed = $this->owedFolders->takeForRun($jobId)->log($this->resultHandler, __METHOD__);
+            if ($owed->isSuccess() && $owed->getValue() === 0) {
+                $this->taskJobLifecycleRepository->markFinished($jobId, 'completed')->log($this->resultHandler, __METHOD__);
+                $this->owedFolders->noteNothingLeft($jobId)->log($this->resultHandler, __METHOD__);
+
+                return Result::noOp('Task run #' . $jobId . ' had no folder left to scan.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+            }
+            if ($owed->isSuccess() && $owed->getValue() !== null) {
+                $reread = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
+                if ($reread->isSuccess()) {
+                    $job = $reread->getValue();
+                    $jobTargetPaths = $job->targetPaths;
+                    $jobPrimaryPath = $jobTargetPaths[0] ?? null;
+                }
+            }
             // A run that waited and looks again has started before, and its row kept the time.
             $this->runWait->beginRun($job->startedAt !== null);
             $this->deadline->bindJob($jobId, $this->taskJobLifecycleRepository, $this->resultHandler);
