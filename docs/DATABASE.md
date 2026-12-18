@@ -564,6 +564,14 @@ keeps its count whatever the product gives, because MediaInfo counts the frames 
 while its frame rate is that count over the track's own length rounded to three decimals, so two
 hours of 172,805 frames read 24.001 frames a second, whose product with 7,200 s is 172,807.
 
+`V348TemplateCopiesFollowTheirTemplate` gives each saved column, filter, and style preset that is
+still at a form one of its templates had the template's key and the fingerprint of that form, so the
+copy follows its template from then on, as a copy saved afterwards does. It changes nothing a person
+sees, and a preset at no known form stays the person's own. The steps 251, 256, 260, 263, 265, 275,
+and 277 rewrote copies of templates by their names, and are `RetiredTemplateCopyStep` now, which
+changes nothing, because no released database is older than schema 288.
+PRESET_TEMPLATES.md "Copies follow their template" covers both.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
