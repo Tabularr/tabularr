@@ -152,7 +152,7 @@ $showsFoundNote = $foundChoice !== null && !empty($listed) && in_array($tab, [Ta
                 <?php elseif ($isActive && ($runTotal === 0 || $findingFiles)): ?>
                     <?= EmptyState::textOpen() ?>
                         <?= EmptyState::busyTitle('Finding files') ?>
-                        <span class="empty-state__hint">The file list appears here as the task finds its files.</span>
+                        <span class="empty-state__hint">The file list appears here once the task has found its files.</span>
                     <?= EmptyState::textClose() ?>
                 <?php elseif ($status === 'failed' || $status === 'canceled'): ?>
                     <?= EmptyState::textOpen() ?>
