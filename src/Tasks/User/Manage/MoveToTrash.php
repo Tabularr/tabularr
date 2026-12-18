@@ -20,12 +20,14 @@ use App\Library\Cleanup\VideoNfoFiles;
 use App\Library\Files\TrashCopyRole;
 use App\Library\Files\TrashRecordHint;
 use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\SidecarFiles;
 use App\MediaManager\TrashUnmonitorCoordinator;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\OutputFileReconciler;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\OutputFile;
@@ -132,6 +134,18 @@ class MoveToTrash extends AbstractBatchProcessor
     private array $begun = [];
 
     /**
+     * Where each NFO file that went to the trash with its video landed, by the
+     * {@see PathNormalizer::onDiskKey()} of the place it left, so the NFO file's own item says it
+     * went with the video. Per-run state, cleared in {@see beforeBatch()}.
+     *
+     * @var array<string, string>
+     */
+    private array $movedAlong = [];
+
+    /** @var array<int, true> The videos a dry run would move to the trash, by `spl_object_id()`. */
+    private array $wouldTrash = [];
+
+    /**
      * The NFO items that wait for their video, by the `spl_object_id()` of the video, until the
      * video goes to the trash and takes them along, or stays, which {@see afterItem()} and
      * {@see afterBatch()} settle. Per-run state, cleared in {@see beforeBatch()}.
@@ -186,6 +200,8 @@ class MoveToTrash extends AbstractBatchProcessor
         $this->begun = [];
         $this->waiting = [];
         $this->heldAlong = [];
+        $this->movedAlong = [];
+        $this->wouldTrash = [];
 
         if ((bool) $this->taskRunOptions->get('unmonitor_in_media_manager', self::DEFAULT_UNMONITOR_IN_MEDIA_MANAGER)) {
             $this->unmonitorBatch($batch);
@@ -251,9 +267,12 @@ class MoveToTrash extends AbstractBatchProcessor
     }
 
     /**
-     * Settles the NFO files that waited for this video when it did not go to the trash. When the
-     * video's claim held them, the video failed after a safety policy, another run, and the file's
-     * use let it go ahead, so they go to the trash on their own, as an NFO file whose video the
+     * Settles the NFO files that waited for this video. When the video went to the trash, or a dry
+     * run would move it there, each one's row says it went with the video, and one that could not
+     * go with it goes on its own, as when the video stays.
+     *
+     * When the video did not go to the trash and its claim held them, the video failed after a
+     * safety policy, another run, and the file's use let it go ahead, so they go to the trash on their own, as an NFO file whose video the
      * trash refuses does, unless a stop was asked, which starts no other file. A video that another
      * app deleted before its turn was found gone after its claim passed the safety policies and
      * locked them with it, and nothing is left to keep them with, so they go on their own too. When
@@ -266,7 +285,16 @@ class MoveToTrash extends AbstractBatchProcessor
         $nfos = $this->waiting[spl_object_id($taskRunFile)] ?? [];
         unset($this->waiting[spl_object_id($taskRunFile)]);
         $outcome = $batch->getOutcome($taskRunFile);
-        if ($nfos === [] || isset($this->trashed[spl_object_id($taskRunFile)]) || $outcome?->wouldChange === true) {
+        if ($nfos === []) {
+            return;
+        }
+        if (isset($this->trashed[spl_object_id($taskRunFile)]) || $outcome?->wouldChange === true) {
+            foreach ($nfos as $nfo) {
+                $batch->setOutcome($nfo, $this->wentAlong($nfo, $taskRunFile) ?? $this->trashAlone($nfo));
+                if ($batch->getOutcome($nfo)?->changed === true) {
+                    $batch->reconcileItem($nfo);
+                }
+            }
             return;
         }
         foreach ($nfos as $nfo) {
@@ -361,8 +389,13 @@ class MoveToTrash extends AbstractBatchProcessor
         // An NFO file whose video comes later in the run waits for it, and the video takes it to
         // the trash as trashed with it, so restoring the video puts it back. A video that stays
         // sends it on its own, and one the run never reaches leaves it, as afterItem() and
-        // afterBatch() decide. One whose video came first went with it already.
+        // afterBatch() decide. One whose video came first went with it already, and its row says
+        // so, unless it could not go, when it goes on its own below.
         $owner = $this->nfoOwners[spl_object_id($taskRunFile)] ?? null;
+        $along = $owner !== null && isset($this->begun[spl_object_id($owner)]) ? $this->wentAlong($taskRunFile, $owner) : null;
+        if ($along !== null) {
+            return Result::successWithObject($along);
+        }
         if ($owner !== null && !isset($this->begun[spl_object_id($owner)])) {
             $this->waiting[spl_object_id($owner)][] = $taskRunFile;
             $summary = ($this->runOptions->isDryRun() ? 'Would go to the trash with ' : 'Goes to the trash with ')
@@ -390,6 +423,8 @@ class MoveToTrash extends AbstractBatchProcessor
         $trashFile = $targetResult->getValue();
 
         if ($this->runOptions->isDryRun()) {
+            $this->wouldTrash[spl_object_id($taskRunFile)] = true;
+
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($this->trashReport($taskRunFile))->build());
         }
 
@@ -446,8 +481,39 @@ class MoveToTrash extends AbstractBatchProcessor
                     ->log($this->resultHandler, __METHOD__);
             if ($moved->isFailure()) {
                 $this->logger->warning(LogText::path($nfoPath) . ' stays where it is, because it could not go to the trash with its video. ' . $moved->getMessage(), LogCategory::forClass(self::class));
+                continue;
             }
+            $this->movedAlong[PathNormalizer::onDiskKey(PathNormalizer::normalize($nfoPath))] = $target->getValue();
         }
+    }
+
+    /**
+     * The outcome of an NFO item that went to the trash with `$video`, or that a dry run would
+     * move there with it, or null when it did not go with the video. A real run marks the item
+     * as trashed with the video, so its own row takes no trash entry, because the video's restore
+     * puts it back, as Delete Title marks such a file.
+     */
+    private function wentAlong(TaskRunFile $nfo, TaskRunFile $video): ?ProcessOutcome
+    {
+        if ($this->runOptions->isDryRun()) {
+            return isset($this->wouldTrash[spl_object_id($video)])
+                ? (new ProcessOutcomeBuilder())->markWouldChange()->report(FileReport::summary('Would move to the trash with ' . $video->getBaseName()))->build()
+                : null;
+        }
+        $target = $this->movedAlong[PathNormalizer::onDiskKey(PathNormalizer::normalize($nfo->getRealPath()))] ?? null;
+        if ($target === null || !isset($this->trashed[spl_object_id($video)])) {
+            return null;
+        }
+        $videoId = $video->getMediaFileId() ?? 0;
+        if ($videoId > 0) {
+            $nfo->setItemDataValue(OutputFileReconciler::TRASHED_WITH_ITEM, $videoId);
+        }
+
+        return (new ProcessOutcomeBuilder())
+            ->markChanged()
+            ->report(FileReport::summary('Moved to the trash with ' . $video->getBaseName()))
+            ->withOutput(new OutputFile($target, OutputKind::Trash))
+            ->build();
     }
 
     /**
@@ -485,8 +551,9 @@ class MoveToTrash extends AbstractBatchProcessor
                     $videos[$file->getBaseName()] ??= $file;
                 }
             }
+            $ignoreCase = SidecarFiles::ignoresCase($folder, $names);
             foreach ($nfos as $nfo) {
-                $owner = VideoNfoFiles::ownerIn($nfo->getBaseName(), array_map('strval', array_keys($videos)), $names);
+                $owner = VideoNfoFiles::ownerIn($nfo->getBaseName(), array_map('strval', array_keys($videos)), $names, $ignoreCase);
                 if ($owner !== null) {
                     $owners[spl_object_id($nfo)] = $videos[$owner];
                 }

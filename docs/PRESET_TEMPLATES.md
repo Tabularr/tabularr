@@ -946,9 +946,9 @@ template the same way, with the same `TemplateRecord`, kept in the `template_jso
 - Add in Starter Rules, and a save of a new rule from Start From in the rule dialog, give a rule its
   record through `StarterRuleCopyFollow::noteCopy()` when the rule is the starter's, with the starter's
   name or that name with the number a second copy takes, and the record names the starter's name. A rule
-  saved with a change keeps none. A starter's ID is its name, so a starter under a new name is a new
-  starter, and the copies of the old one follow nothing. Only a rule that step 352 found under a name the
-  starter had before, such as Wrong Plex Match, takes the present name.
+  saved with a change keeps none. The record names the starter by the `id` its file gives it, which stays
+  when a later version renames the starter, so a copy follows its starter through a rename and takes the
+  new name as it takes any change of the starter.
 - `TrackTemplateCopyFollow::follow()` and `StarterRuleCopyFollow::follow()` run on every web boot after
   `TemplateCopyFollow`. A copy whose template has a new fingerprint and whose stored name, description,
   and options, or name and settings, still have the fingerprint it was saved with takes the template's
@@ -1013,11 +1013,16 @@ shipped them and still updates a database from `SchemaMigrator::MIN_SUPPORTED_VE
 
 A starter rule is a rule of Starter Rules, the tag set that comes with the app,
 `web/assets/templates/tag_set/starter-rules.json`. The file is a tag set's, with a template's
-`category`, `description`, and `keywords` beside it, and
-[TITLE_TAG_SYNC.md "Tag sets"](TITLE_TAG_SYNC.md#tag-sets) holds its shape. `IncludedTagSets` reads
-it as a stranger's set, and a set the reader refuses is left out and logged.
-`StarterRuleRepository` lists its twelve rules, each named by a slug of its name, such as
-`remux-by-file-name`, and listed under the group of its first tag. Each starter names the files
+`category`, `description`, and `keywords` beside it, and each rule has an `id` before its name,
+such as `remux-by-file-name`, which a set's file does not have.
+[TITLE_TAG_SYNC.md "Tag sets"](TITLE_TAG_SYNC.md#tag-sets) holds the set's shape. `IncludedTagSets`
+takes the rule IDs off and reads the rest as a stranger's set, and a set the reader refuses is left
+out and logged. The file of the set that Export and the preset website give carries no rule ID, so
+every version of Tabularr reads it. `StarterRuleRepository` lists its twelve rules, each named by its
+ID and listed under the group of its first tag. A starter's ID never changes, because a saved copy's
+record names it: a later version that renames a starter keeps its ID, so the copies follow it, and a
+new starter takes an ID no starter had. `IncludedTagSetsTest` fails when a starter has no ID or two
+share one. Each starter names the files
 it looks at by the groups its conditions are about: `@video, @disc` for a starter on a video's
 tracks, because a disc image holds the same tracks, `@video, @audio, @disc` for Atmos, which a
 music file can carry too, `@video` alone for Remux by File Name and Wrong Media Server Match, because a disc

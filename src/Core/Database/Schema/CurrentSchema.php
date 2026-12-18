@@ -1613,6 +1613,9 @@ final class CurrentSchema
             $this->ddl->addColumnIfMissing($table, 'settings_json', "TEXT NOT NULL DEFAULT '{}'");
             $this->ddl->addColumnIfMissing($table, 'position', 'INTEGER NOT NULL DEFAULT 0');
         }
+        // When the Title History began, which a new database leaves empty, because it keeps the
+        // history of every title from the start. See V354TitleHistoryStart.
+        $this->db->exec(self::TITLE_HISTORY_START);
     }
 
     /**
@@ -3515,6 +3518,16 @@ SQL;
     public const string MOVE_PAIR_MATCHED_WHILE_AWAY = 'INTEGER NOT NULL DEFAULT 0';
 
     public const string TITLE_MERGED_INTO = 'INTEGER REFERENCES media_titles(id) ON DELETE SET NULL';
+
+    /**
+     * The one row that says when the Title History began, in Unix seconds, for a database that
+     * held titles before step 331 kept their history. A database with no row kept the history of
+     * every title from the start.
+     */
+    public const string TITLE_HISTORY_START = 'CREATE TABLE IF NOT EXISTS media_title_history_starts (
+                id       INTEGER PRIMARY KEY CHECK (id = 1),
+                began_at INTEGER NOT NULL
+            )';
 
     /**
      * The time a Title History trigger writes, in Unix seconds, which SQLite 3.37 reads too, where

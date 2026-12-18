@@ -505,7 +505,8 @@ All notable changes to this project are documented here. The format follows
   an Edit Tracks preset added from its Templates, and an Auto Tagging rule added from Starter Rules or
   saved unchanged from Start From now take the template's new form when an update ships one. Each one
   takes the template's new name too while it still has the template's name and no other preset of its
-  kind, or no other rule, has the new one, and a rule keeps its On switch and its tags. A preset or
+  kind, or no other rule, has the new one, and a rule keeps its On switch and its tags. A rule follows
+  its starter rule even when an update gives the starter a new name. A preset or
   rule you change in any way, its name or its description included, keeps what you saved from then
   on, even when you set it back by hand, and so does a duplicate of a preset, so an Edit Tracks preset
   you renamed no longer takes the fixes of its template. The update finds the copies you saved before
@@ -942,6 +943,27 @@ All notable changes to this project are documented here. The format follows
   Media Tools page whose download server's certificate could not be checked says that, and asks
   for the computer's list of certificate authorities to be updated, where it said only that the
   download failed.
+- **Tasks — An NFO file that goes to the trash with its video says so on its row.** In Move to
+  Trash, an NFO file of the run that waits for its video reads "Moved to the trash with" and the
+  video's file name, and a dry run reads "Would move to the trash with" it, as Delete Title's rows
+  now read too, whichever of the two the run reaches first.
+- **Diagnostics — A row about a file that could not be moved, copied, or written says what the drive
+  did.** Such a row gives the reason in plain words, such as "The trash folder /srv/trash2 is
+  read-only.", in place of the transfer engine's step names and the system call's message, which
+  stay in the log file, and no row tells you to look at the Events page, where you already are.
+- **UI — An album's crumb in the path bar names its folder only beside an album of the same
+  artist.** Two albums of one name and year by different artists show their album names, because the
+  artist's crumb before them already tells them apart, and only another album of the same artist with
+  that name and year makes the crumb show the folder's name.
+- **Library — The Title History says since when Tabularr keeps it.** A title found before the update
+  that added the history no longer shows a folder as its first folder, and while nothing has changed
+  since, it says "Tabularr keeps a title's history since" that day, "and nothing has changed since
+  then."
+- **Library — A subtitle or NFO file named in other letters than its video follows the video on a
+  drive that ignores letter case.** On Windows, on macOS, and on a Linux folder that ignores letter
+  case, `MOVIE.en.srt` and `movie.nfo` go with `Movie.mkv` in every rename and move task, Move to Trash,
+  Delete Title, and Restore File Version, and a rename that changes only their letter case goes
+  through a temporary name. On a drive that tells letter case apart they stay other files.
 
 - **Tasks — A track's format reads the same on every page.** Staged Files, its Choose New Tracks and
   Keep Tracks dialogs, the Changes panel, a skip that names the main track's format, and the run's
@@ -1135,6 +1157,17 @@ All notable changes to this project are documented here. The format follows
   Season Folders, Remove Release Leftover Files, Write NFO Files, Write .plexmatch Files, and Remove
   .plexmatch Files now keep the run's list in a temporary file, as the Find tasks do, with the same
   files in the same order, and Write NFO Files still asks each connection once a run.
+- **Tasks — The tasks that read every title before they start keep a few thousand files at a time.**
+  Add Release Group Tags, Add Streaming Service Tags, Lock and Unlock Titles and Summaries in Media
+  Servers, Clean, Edit, and Fix Subtitle Files, Set Languages of Undetermined Subtitle Files, Rename
+  Title Folders from Template, Rename Title Folders to Match Media Manager, and Rename Files to
+  Episode Order now keep the run's list in a temporary file and read one title's files at a time
+  before the first file, with the same results.
+- **Tasks — The tasks that make their own list of files work a few thousand files at a time.**
+  Rename Files, Upload Files, Upload Subtitles, and Remove Empty Title Folders now keep the run's
+  list in a temporary file once the task made it, with the same files in the same order. List
+  Library File History and Add Titles Back to Media Manager keep their whole list as before,
+  because each holds every file with its library record itself.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could

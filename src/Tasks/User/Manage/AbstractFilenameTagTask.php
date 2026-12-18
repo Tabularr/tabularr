@@ -22,7 +22,9 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\RunTitles;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\StartsRunFromTitles;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -51,6 +53,8 @@ use App\Tasks\Logging\BatchLogPresenter;
  */
 abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements TaskOptionValidator, RunStartProcessorInterface
 {
+    use StartsRunFromTitles;
+
     /**
      * What Sonarr or Radarr answered this run for each title's files, keyed by the title's folder,
      * or by the file's folder when Tabularr knows no title for it, with null where it holds no
@@ -357,7 +361,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
     /** Each run asks Sonarr or Radarr afresh. */
     #[\Override]
-    public function beforeRun(array $files, ?\Closure $report = null): void
+    public function beforeRunOfTitles(RunTitles $titles, ?\Closure $report = null): void
     {
         $this->askedGroups = [];
         $this->unansweredTags = [];

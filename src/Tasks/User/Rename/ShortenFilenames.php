@@ -35,6 +35,7 @@ use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
+use App\Tasks\Batch\Models\RunTitles;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -312,6 +313,16 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
      * an earlier run cut counts as needing that cut, and it fails when the show's title the folder's
      * other episodes end up with is longer than its own, because the task cannot put the words back.
      */
+    #[\Override]
+    public function beforeRunOfTitles(RunTitles $titles, ?\Closure $report = null): void
+    {
+        $folders = [];
+        foreach ($titles->titles() as $title) {
+            $folders[] = $title->titlePath;
+        }
+        $this->beforeRun($titles->filesOf($folders), $report);
+    }
+
     #[\Override]
     public function beforeRun(array $files, ?\Closure $report = null): void
     {

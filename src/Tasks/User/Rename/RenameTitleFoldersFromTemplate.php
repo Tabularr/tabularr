@@ -20,7 +20,9 @@ use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
+use App\Tasks\Batch\Models\RunTitles;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\StartsRunFromTitles;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -97,6 +99,7 @@ use App\Tasks\User\Manage\MovedAlong;
 )]
 class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements RunStartProcessorInterface
 {
+    use StartsRunFromTitles;
     use LeavesFilesInNoTitleFolder;
     use SkipsSearchMatchedTitles;
 
@@ -156,34 +159,46 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
      * option changes names, because two titles that would get the same name both keep their own.
      */
     #[\Override]
-    public function beforeRun(array $files, ?\Closure $report = null): void
+    public function beforeRunOfTitles(RunTitles $titles, ?\Closure $report = null): void
     {
         $this->sharedNames = SharedFolderNames::none();
         if (!$this->nameOptions->any()) {
             return;
         }
-        $filesByTitle = [];
-        foreach ($files as $file) {
-            $titlePath = $this->folders->titlePathOf($file);
-            if ($titlePath !== '') {
-                $filesByTitle[$titlePath][] = $file;
-            }
+        // A title folder's files are all in the folder, so its first file says whether it is one.
+        $count = 0;
+        foreach ($titles->titles() as $title) {
+            $count += $this->folders->titlePathOf($title->firstFile) !== '' ? 1 : 0;
         }
         $newPaths = [];
         $planned = 0;
-        foreach ($filesByTitle as $titlePath => $titleFiles) {
+        foreach ($titles->titles() as $title) {
+            $titlePath = $this->folders->titlePathOf($title->firstFile);
+            if ($titlePath === '') {
+                continue;
+            }
             if ($this->deadline->stopAsked() || $this->deadline->runLimitReached()) {
                 return;
             }
             if ($report !== null) {
-                $report(sprintf('Working out the new folder name of title %s of %s…', CountFormatter::format(++$planned), CountFormatter::format(count($filesByTitle))));
+                $report(sprintf('Working out the new folder name of title %s of %s…', CountFormatter::format(++$planned), CountFormatter::format($count)));
             }
-            $plan = $this->planOf((string) $titlePath, $this->fileIdsOf($titleFiles));
+            $titleFiles = $titles->filesOf([$title->titlePath]);
+            if ($titleFiles === []) {
+                continue;
+            }
+            $plan = $this->planOf($titlePath, $this->fileIdsOf($titleFiles));
             if ($plan->state === TitleFolderTemplateState::Changes && $plan->renamesTitleFolder()) {
                 $newPaths[$plan->titlePath] = $plan->newTitlePath();
             }
         }
         $this->sharedNames = SharedFolderNames::among($newPaths);
+    }
+
+    /** The title folder the run's start reads a file under, for {@see StartsRunFromTitles}. */
+    protected function runStartTitleOf(string $file): string
+    {
+        return $this->folders->titlePathOf($file);
     }
 
     /**
