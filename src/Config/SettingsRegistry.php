@@ -855,6 +855,8 @@ final class SettingsRegistry
         'tools.mkvextract_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         'tools.mkvpropedit_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         'tools.dovi_tool_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
+        'tools.sherpa_onnx_vad_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
+        'tools.sherpa_onnx_language_id_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         // The folders a person at the server trusts to hold tools, as a JSON list. No page offers it.
         'tools.trusted_folders' => ['type' => 'json', 'category' => 'server', 'default' => '[]', 'store' => self::STORE_FILE],
         // Sign out after this many idle minutes. Zero never signs out.
@@ -1422,6 +1424,13 @@ final class SettingsRegistry
      * keeps, keyed by SQL text.
      */
     public const int SQLITE_STATEMENT_CACHE_MAX = 128;
+
+    /**
+     * The most values a statement binds for a {@see \App\Core\Database\SqliteStatementRunner}
+     * to keep it, because a kept statement holds its last values, and a statement of more values,
+     * such as a write of a few hundred rows, comes in a text of its own for each length of list.
+     */
+    public const int SQLITE_STATEMENT_CACHE_MAX_BINDINGS = 64;
 
     /**
      * How long a statement takes, in milliseconds, before
@@ -5467,6 +5476,13 @@ final class SettingsRegistry
      * {@see self::TASK_PATH_RESOLVE_RANGE_MIN_PATHS} so each chunk uses the faster lookup.
      */
     public const int TASK_DISCOVERY_SEED_CHUNK_PATHS = 5_000;
+
+    /**
+     * The batches one read of a run's order gives back in {@see \App\Tasks\Batch\Processors\RunList},
+     * a batch being a title folder, a season or title row, or a named folder, so a page of a run
+     * that works a page of batches at a time is read in few reads.
+     */
+    public const int TASK_RUN_LIST_BATCHES_PER_READ = 500;
 
     /**
      * Listed files a Skip Processed run decides at a time

@@ -767,6 +767,23 @@
     white-space: pre;
 }
 
+/* A season's or title's row: the title is the head, which shrinks to an ellipsis, and the tail is
+   where the unit is and its season, as " in Anime Shows Dual: Season 01", which keeps its own width,
+   so two rows of one title never read the same however narrow the row. A tail wider than the row is
+   cut at its end. */
+.tmr-name--unit {
+    display: flex;
+}
+
+.tmr-name--unit .tmr-name-head {
+    flex: 0 1 auto;
+}
+
+.tmr-name--unit .tmr-name-tail {
+    flex: 0 0 auto;
+    max-width: 100%;
+}
+
 /* A name the result is about, such as one Shorten Long Paths for Windows shortened, is shown whole
    and wraps, so the words it kept, the release group, and the extension can be read. */
 .tmr-name--whole {

@@ -4515,7 +4515,8 @@ settings marks, the kind picker, menus, the library cards, and the media panel's
   context sets size and placement only, as for any component.
 - Every key has a brand color, `--plex`, and a dark ground, `--plex-bg`, in `tokens.css`, for a
   dot, an edge, or a tint in that service's color. Bazarr's logo is black and white, so its
-  color is a neutral gray. MediaInfo's and MKVToolNix's blues are lifted to 60% lightness so
+  color is a neutral gray. The two Rotten Tomatoes grounds are a neutral dark gray, as Trakt's
+  is, because a red tomato is lost on a ground of its own hue. MediaInfo's and MKVToolNix's blues are lifted to 60% lightness so
   they read on the dark ground.
 - Tabularr's own lockup uses the same component through `App\Web\Presenters\Brand::logoHtml()`.
   Its context class names the two files, copied from `brand/logo/kit/` by `icons.py`, and sets

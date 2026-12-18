@@ -21,8 +21,8 @@ use App\Web\Presenters\ViewEscape;
  * One season's or title's row of a run that reports by one, and the files of it once the reader
  * opens it.
  *
- * The row is named by the unit, the series or movie folder or the show with its season, and its
- * result line is the task's report for the unit, with a line under it that counts the mix of its
+ * The row is named by the unit, the series or movie folder or the show with its season, whose title
+ * a narrow row shortens while it keeps where the unit is and its season whole, and its result line is the task's report for the unit, with a line under it that counts the mix of its
  * files, as "20 files: 19 renamed, 1 failed". A unit the task gave no report reads that count alone
  * as its result line. It opens to list
  * its files, each with its own report, and it is closed until the reader opens it. A failed unit
@@ -68,7 +68,7 @@ $unitFoundChoice = ($foundChoice ?? null) instanceof FoundFilesChoice && Outcome
                     data-action="task-monitor.toggle-unit"
                     data-unit-id="<?= (int) $unitRow->id ?>">
                 <?= Icon::ExpandRow->html('tmr-unit-chevron') ?>
-                <span class="tmr-name"<?= ValueTitle::attribute($unitName) ?>><span class="tmr-name-head"><?php if ($unitRow->newName !== ''): ?><del><?= ViewEscape::name($unitRow->name) ?></del> <ins><?= ViewEscape::name($unitRow->newName) ?></ins><?php else: ?><?= ViewEscape::name($unitRow->name) ?><?php endif; ?></span></span>
+                <span class="tmr-name<?= $unitRow->nameTail !== '' ? ' tmr-name--unit' : '' ?>"<?= ValueTitle::attribute($unitName) ?>><span class="tmr-name-head"><?php if ($unitRow->newName !== ''): ?><del><?= ViewEscape::name($unitRow->name) ?></del> <ins><?= ViewEscape::name($unitRow->newName) ?></ins><?php else: ?><?= ViewEscape::name($unitRow->nameHead()) ?><?php endif; ?></span><?php if ($unitRow->nameTail !== ''): ?><span class="tmr-name-tail"><?= ViewEscape::name($unitRow->nameTail) ?></span><?php endif; ?></span>
             </button>
             <div class="tmr-result tmr-result--<?= ViewEscape::escape($unitRow->status->value) ?>"<?= $unitRow->checkTooltip !== '' ? ' data-tooltip="' . ViewEscape::escape($unitRow->checkTooltip) . '"' : '' ?>><?= ViewEscape::escape($unitRow->resultLine()) ?></div>
             <?php if ($unitRow->showsFilesLine()): ?>

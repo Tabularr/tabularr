@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Identity;
 
+use App\Config\Cli\RunEnvironment;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -15,6 +16,7 @@ use App\Library\Libraries\Location\MediaLocationMove;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Scanner\TitleMetadataParser;
+use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\ValueObjects\TitleMetadata;
 use App\MediaManager\MediaManagerPathRouter;
 use App\MediaManager\MediaManagerTitleListing;
@@ -245,9 +247,12 @@ class MovedTitleClaims
     private function move(int $titleId, string $oldPath, string $folder, string $now): bool
     {
         // The files keep the names they had, so a name Shorten Long Paths for Windows gave one
-        // stays marked as its own at the new folder, in the same write as the title.
-        $moved = $this->writeTransaction->run(function () use ($titleId, $oldPath, $folder, $now): Result {
-            $title = $this->repository->moveTitleToPath($titleId, $folder, $now);
+        // stays marked as its own at the new folder, in the same write as the title. The Title
+        // History row names the scan's run and that the title's media manager lists it there,
+        // because the scan found the folder moved and did not move it.
+        $cause = TitleChangeCause::found(RunEnvironment::jobId(), true);
+        $moved = $this->writeTransaction->run(function () use ($titleId, $oldPath, $folder, $now, $cause): Result {
+            $title = $this->repository->moveTitleToPath($titleId, $folder, $now, $cause);
 
             return $title->isFailure() ? $title : $this->shortenedNames->moveFolder($oldPath, $folder);
         });
