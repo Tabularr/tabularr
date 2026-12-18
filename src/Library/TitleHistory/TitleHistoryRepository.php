@@ -10,6 +10,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
@@ -68,6 +69,28 @@ class TitleHistoryRepository
         }
 
         return Result::successWithArray($events);
+    }
+
+    /**
+     * When the Title History began, in Unix seconds, for a database that held titles before it,
+     * or null when it keeps the history of every title from the start. See V352TitleHistoryStart.
+     *
+     * @return Result<int|null>
+     */
+    public function began(): Result
+    {
+        $read = $this->runner->fetchOne(
+            'SELECT began_at FROM media_title_history_start WHERE id = 1',
+            [],
+            'titleHistoryBegan',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $row = $read->getValue();
+
+        return Result::successWithNullableInt(is_array($row) ? RowCast::nullableInt($row['began_at'] ?? null) : null, '', LogLevel::Debug);
     }
 
     /**

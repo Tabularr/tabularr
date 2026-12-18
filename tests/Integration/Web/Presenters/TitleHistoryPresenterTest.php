@@ -127,6 +127,45 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
         );
     }
 
+    /**
+     * A title Tabularr found before its Title History began shows no first folder, which the
+     * history never saw, and says since when the history is kept, while one found after it says
+     * where Tabularr found it. A change since the start is listed as any change is. After an update
+     * from 0.1.0-beta or 0.2.0-beta, 767 read "Nothing has changed since Tabularr found this title."
+     * on titles whose folders were renamed before the update.
+     */
+    public function testATitleFoundBeforeTheHistoryBeganSaysSinceWhenItIsKept(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES
+            (1, 'A', '/m/A', 'movie', '2026-11-01 10:00:00', 'now'),
+            (2, 'B', '/m/B', 'movie', '2026-12-15 10:00:00', 'now'),
+            (3, 'C', '/m/C', 'movie', '2026-11-01 10:00:00', 'now')");
+        $this->exec('INSERT INTO media_title_history_start (id, began_at) VALUES (1, ' . strtotime('2026-12-14 21:10:26 UTC') . ')');
+        $this->moveFolder(3, '/m/C (2001)', null);
+        $presenter = $this->presenter(dates: new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC'));
+
+        $before = $presenter->model(1)->getValue();
+        self::assertSame(['since 2026-12-14', ''], [$before['historySince'], $before['firstFolder']]);
+        self::assertSame([], $before['lines']);
+
+        $after = $presenter->model(2)->getValue();
+        self::assertSame(['', '/m/B'], [$after['historySince'], $after['firstFolder']]);
+
+        $changed = $presenter->model(3)->getValue();
+        self::assertSame(['since 2026-12-14', ''], [$changed['historySince'], $changed['firstFolder']]);
+        self::assertSame(['Folder renamed from “C” to “C (2001)”.'], array_map(static fn(array $line): string => $line['sentence'], $changed['lines']));
+    }
+
+    /** A database that kept every title's history from the start dates no start, so every title says where it was found. */
+    public function testWithNoStartEveryTitleSaysWhereItWasFound(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A', 'movie', '2020-01-01 10:00:00', 'now')");
+
+        $model = $this->presenter(dates: new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC'))->model(1)->getValue();
+
+        self::assertSame(['', '/m/A'], [$model['historySince'], $model['firstFolder']]);
+    }
+
     private function moveFolder(int $titleId, string $folder, ?TitleChangeCause $cause): void
     {
         $runner = (new SqliteRunnerFactory())->createStatementRunner($this->main->getDb(), $this->logger);
@@ -138,12 +177,12 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
         self::assertTrue(($cause === null ? $move() : (new TitleHistory($this->main, $this->logger, new SqliteRunnerFactory()))->record($cause, $move))->isSuccess());
     }
 
-    private function presenter(?TaskRegistry $registry = null): TitleHistoryPresenter
+    private function presenter(?TaskRegistry $registry = null, ?DateFormatter $dates = null): TitleHistoryPresenter
     {
         return new TitleHistoryPresenter(
             new TitleHistoryRepository($this->main, $this->logger, new SqliteRunnerFactory()),
             $registry ?? self::createStub(TaskRegistry::class),
-            self::createStub(DateFormatter::class),
+            $dates ?? self::createStub(DateFormatter::class),
             new ResultHandler($this->logger),
         );
     }
