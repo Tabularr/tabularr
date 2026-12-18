@@ -47,6 +47,10 @@ final class V154FilmExtraItems implements MigrationStep, LeavesRefreshOwed
 
     private const string LOOKUP_INDEX = 'CREATE INDEX IF NOT EXISTS idx_media_items_lookup ON media_items(media_title_id, part_number)';
 
+    /** The key's index as this step made it, unique until {@see V356TitleExtras} moved the uniqueness to the extra. */
+    private const string EXTRA_KEY_INDEX = "CREATE UNIQUE INDEX IF NOT EXISTS idx_media_items_extra_key
+        ON media_items(media_title_id, extra_key) WHERE kind = 'extra'";
+
     /** The trigger that drops with the table, by the name CurrentSchema gives it. */
     private const string DELETE_TRIGGER = 'media_items_generation_deleted';
 
@@ -153,7 +157,7 @@ final class V154FilmExtraItems implements MigrationStep, LeavesRefreshOwed
             'DROP TABLE media_items',
             'ALTER TABLE media_items_v154 RENAME TO media_items',
             self::LOOKUP_INDEX,
-            CurrentSchema::MEDIA_ITEMS_EXTRA_KEY_INDEX,
+            self::EXTRA_KEY_INDEX,
             ...$this->deleteTrigger(),
         ];
         foreach ($statements as $sql) {

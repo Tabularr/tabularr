@@ -298,7 +298,7 @@ class MediaItemIdentityResolver
         }
         $grain = $mediaKind?->grain();
         if ($grain === MediaKindGrain::Title) {
-            $extraItemId = $filePath === '' ? null : $this->findOrCreateFilmExtraItem($titleId, $filePath, $titlePath, $fileExtension, $now);
+            $extraItemId = $filePath === '' ? null : $this->findOrCreateFilmExtraItem($titleId, $filePath, $titlePath, $fileExtension, $now, $formerItemId, $startsLine);
             if ($extraItemId !== null) {
                 return $extraItemId;
             }
@@ -443,19 +443,23 @@ class MediaItemIdentityResolver
     /**
      * The extra item a movie file belongs to, or null when it belongs to the title's item.
      *
-     * A video whose path reads as an extra finds or creates the item for its key. Any other
-     * file joins an existing extra whose key its own key equals or extends, so
-     * `Trailers/Teaser.srt` and `Trailers/Teaser.en.srt` ride `Trailers/Teaser.mkv`, and it
-     * never creates one. A video is told by its extension alone here, so a file with none never
-     * mints an extra.
+     * A video whose path reads as an extra goes on a line of the extra of its key, which a second
+     * copy of the extra makes anew, as {@see MediaIdentityRepository::lineForExtra()} says, and on a
+     * new line where it starts one. Any other file joins an existing extra whose key its own key
+     * equals or extends, so `Trailers/Teaser.srt` and `Trailers/Teaser.en.srt` ride
+     * `Trailers/Teaser.mkv`, and it never creates one. A video is told by its extension alone here,
+     * so a file with none never mints an extra.
      */
-    private function findOrCreateFilmExtraItem(int $titleId, string $filePath, string $titlePath, string $fileExtension, string $now): ?int
+    private function findOrCreateFilmExtraItem(int $titleId, string $filePath, string $titlePath, string $fileExtension, string $now, ?int $formerItemId, bool $startsLine): ?int
     {
         if ($fileExtension !== '' && FileTypeService::isPrimaryMediaExtension($fileExtension)) {
             if (!$this->filmFileRoleParser->parse($filePath, $titlePath)->isExtra()) {
                 return null;
             }
-            $created = $this->mediaIdentityRepository->findOrCreateExtraItem($titleId, $this->filmFileRoleParser->extraKey($filePath, $titlePath), $now);
+            $key = $this->filmFileRoleParser->extraKey($filePath, $titlePath);
+            $created = $startsLine
+                ? $this->mediaIdentityRepository->newLineForExtra($titleId, $key, $now)
+                : $this->mediaIdentityRepository->lineForExtra($titleId, $key, $now, $formerItemId);
             if ($created->isFailure()) {
                 $this->logger->error($created->getMessage(), LogCategory::forClass(self::class));
                 return null;

@@ -1372,39 +1372,137 @@ class MediaIdentityRepository
     }
 
     /**
-     * The item of one film extra, found by its title and key or created with both.
-     *
-     * The key comes from {@see \App\Library\Scanner\FilmFileRoleParser::extraKey()}, and
-     * the unique index on it means a trailer deleted and downloaded again finds the item it had.
+     * The line of versions a new video of the film extra `$extraKey` of title `$mediaTitleId` goes
+     * on: the first line of the extra that holds no live media file, which the video continues as its
+     * next version, as a trailer deleted and downloaded again in any container does, or else a new
+     * line of the extra, because a second live video of an extra is a copy of its own. The extra is
+     * found by its key, or made. `$formerItemId` is the line of the file this one renamed or replaced,
+     * which it continues first. See docs/MEDIA_IDENTITY.md "Film extras".
      *
      * @return Result<int>
      */
-    public function findOrCreateExtraItem(int $mediaTitleId, string $extraKey, string $now): Result
+    public function lineForExtra(int $mediaTitleId, string $extraKey, string $now, ?int $formerItemId = null): Result
+    {
+        $extra = $this->findOrCreateTitleExtra($mediaTitleId, $extraKey, $now);
+        if ($extra->isFailure()) {
+            return $extra;
+        }
+        $lines = $this->extraLines($extra->getValue());
+        if ($lines->isFailure()) {
+            return $lines;
+        }
+        $candidates = $lines->getValue();
+        if ($formerItemId !== null && in_array($formerItemId, $candidates, true)) {
+            $candidates = [$formerItemId, ...array_values(array_diff($candidates, [$formerItemId]))];
+        }
+        $free = $this->firstWithoutLiveMedia($candidates);
+        if ($free->isFailure() || $free->getValue() !== null) {
+            return $free->isFailure() ? $free : Result::successWithInt((int) $free->getValue());
+        }
+
+        return $this->insertExtraItem($mediaTitleId, $extra->getValue(), $extraKey, $now);
+    }
+
+    /**
+     * A new line of the film extra `$extraKey` of title `$mediaTitleId`, for a file a split cuts or a
+     * merge brings from another title, or the line of the same file moved here when the merge passes
+     * the merged line as `$movedFromItemId`, as {@see newLineForEntries()} says.
+     *
+     * @return Result<int>
+     */
+    public function newLineForExtra(int $mediaTitleId, string $extraKey, string $now, ?int $movedFromItemId = null): Result
+    {
+        $extra = $this->findOrCreateTitleExtra($mediaTitleId, $extraKey, $now);
+        if ($extra->isFailure()) {
+            return $extra;
+        }
+        if ($movedFromItemId !== null) {
+            $lines = $this->extraLines($extra->getValue());
+            $moved = $lines->isFailure() ? $lines : $this->lineOfItsMovedFile($movedFromItemId, $lines->getValue());
+            if ($moved->isFailure() || $moved->getValue() !== null) {
+                return $moved->isFailure() ? $moved : Result::successWithInt((int) $moved->getValue());
+            }
+        }
+
+        return $this->insertExtraItem($mediaTitleId, $extra->getValue(), $extraKey, $now);
+    }
+
+    /**
+     * The row of the extra `$extraKey` of title `$mediaTitleId` in `media_title_extras`, found by the
+     * unique index on the two or made. The key comes from
+     * {@see \App\Library\Scanner\FilmFileRoleParser::extraKey()}.
+     *
+     * @return Result<int>
+     */
+    private function findOrCreateTitleExtra(int $mediaTitleId, string $extraKey, string $now): Result
     {
         if ($mediaTitleId < 1 || $extraKey === '') {
-            return Result::invalidArgumentFailure('An extra item needs a title and a key.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure('An extra needs a title and a key.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
-        $found = $this->findExtraItem($mediaTitleId, $extraKey);
-        if ($found->isFailure()) {
-            return Result::databaseFailure($found->getMessage());
+        $made = $this->sqliteStatementRunner->execute(
+            'INSERT INTO media_title_extras (media_title_id, extra_key, created_at, updated_at) VALUES (:title_id, :extra_key, :now, :now)
+             ON CONFLICT (media_title_id, extra_key) DO NOTHING',
+            [':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':extra_key' => [$extraKey, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT]],
+            'findOrCreateTitleExtra insert',
+            LogCategory::forClass(self::class),
+        );
+        if ($made->isFailure()) {
+            return Result::databaseFailure($made->getMessage());
         }
-        $foundId = $found->getValue();
-        if ($foundId !== null) {
-            return Result::successWithInt($foundId);
+        $found = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COALESCE((SELECT id FROM media_title_extras WHERE media_title_id = :title_id AND extra_key = :extra_key), 0)',
+            [':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':extra_key' => [$extraKey, SQLITE3_TEXT]],
+            'findOrCreateTitleExtra',
+            LogCategory::forClass(self::class),
+        );
+        if ($found->isFailure() || $found->getValue() < 1) {
+            return Result::databaseFailure('Could not find or make the extra ' . LogText::name($extraKey) . ' of title ' . $mediaTitleId . '.')->withCategory(LogCategory::forClass(self::class));
         }
-        $insert = $this->db->prepare('INSERT INTO media_items (media_title_id, part_number, kind, extra_key, created_at, updated_at) VALUES (:title_id, 1, :kind, :extra_key, :created_at, :updated_at)');
-        if ($insert === false) {
-            return Result::databaseFailure('Could not prepare extra item insert: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+
+        return Result::successWithInt($found->getValue());
+    }
+
+    /**
+     * The lines of one extra, oldest first.
+     *
+     * @return Result<list<int>>
+     */
+    private function extraLines(int $titleExtraId): Result
+    {
+        $lines = $this->sqliteStatementRunner->fetchColumnList(
+            'SELECT mi.id FROM media_items mi WHERE mi.media_title_extra_id = :extra ORDER BY mi.id',
+            [':extra' => [$titleExtraId, SQLITE3_INTEGER]],
+            'extraLines',
+            LogCategory::forClass(self::class),
+        );
+
+        return $lines->isFailure()
+            ? Result::databaseFailure($lines->getMessage())
+            : Result::successWithArray(array_map(RowCast::int(...), $lines->getValue()));
+    }
+
+    /** @return Result<int> */
+    private function insertExtraItem(int $mediaTitleId, int $titleExtraId, string $extraKey, string $now): Result
+    {
+        $insert = $this->sqliteStatementRunner->executeReturning(
+            'INSERT INTO media_items (media_title_id, part_number, kind, extra_key, media_title_extra_id, created_at, updated_at)
+             VALUES (:title_id, 1, :kind, :extra_key, :extra, :now, :now) RETURNING id',
+            [
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':kind' => [MediaItemKind::EXTRA, SQLITE3_TEXT],
+                ':extra_key' => [$extraKey, SQLITE3_TEXT],
+                ':extra' => [$titleExtraId, SQLITE3_INTEGER],
+                ':now' => [$now, SQLITE3_TEXT],
+            ],
+            'insertExtraItem',
+            LogCategory::forClass(self::class),
+        );
+        if ($insert->isFailure()) {
+            return Result::databaseFailure('Could not insert extra item: ' . $insert->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
-        $insert->bindValue(':title_id', $mediaTitleId, SQLITE3_INTEGER);
-        $insert->bindValue(':kind', MediaItemKind::EXTRA, SQLITE3_TEXT);
-        $insert->bindValue(':extra_key', $extraKey, SQLITE3_TEXT);
-        $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
-        $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
-        if ($insert->execute() === false) {
-            return Result::databaseFailure('Could not insert extra item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-        }
-        return Result::successWithInt((int) $this->db->lastInsertRowID());
+        $rows = $insert->getValue();
+
+        return Result::successWithInt(RowCast::int($rows[0]['id'] ?? null));
     }
 
     /**
@@ -1842,37 +1940,102 @@ class MediaIdentityRepository
     }
 
     /**
-     * Gives an extra item another key, and returns whether it did.
+     * Points the line `$mediaItemId` of a film extra at the extra its video's new key `$extraKey`
+     * names, once a rename or a move kept the line, and returns how.
      *
-     * A key another extra of the same title already holds is left with that extra, so the
-     * unique index never refuses the write and two extras never trade histories.
+     * The line joins the extra of the new key where the title holds one, because its video is a copy
+     * of that extra now. Otherwise, where another line of its extra still holds a live video, that
+     * copy keeps the extra and the line takes a new extra of the new key. Otherwise the extra goes
+     * with its one video and takes the new key, with every line of it, so a renamed trailer keeps its
+     * identity. See docs/MEDIA_IDENTITY.md "Film extras".
      *
-     * @return Result<bool>
+     * @return Result<string> One of `joined`, `own`, `rekeyed`, or `unchanged`.
      */
-    public function rekeyExtraItem(int $mediaItemId, string $extraKey, string $now): Result
+    public function followExtraKey(int $mediaItemId, string $extraKey, string $now): Result
     {
         if ($mediaItemId < 1 || $extraKey === '') {
-            return Result::invalidArgumentFailure('A rekeyed extra needs an item and a key.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure('A rekeyed extra needs a line and a key.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
-        $write = $this->sqliteStatementRunner->execute(
-            "UPDATE media_items SET extra_key = :extra_key, updated_at = :updated_at
-              WHERE id = :item_id AND kind = '" . MediaItemKind::EXTRA . "' AND extra_key <> :extra_key
-                AND NOT EXISTS (SELECT 1 FROM media_items other
-                                 WHERE other.media_title_id = media_items.media_title_id
-                                   AND other.kind = '" . MediaItemKind::EXTRA . "' AND other.extra_key = :extra_key)",
-            [
-                ':extra_key' => [$extraKey, SQLITE3_TEXT],
-                ':updated_at' => [$now, SQLITE3_TEXT],
-                ':item_id' => [$mediaItemId, SQLITE3_INTEGER],
-            ],
-            'rekeyExtraItem',
-            LogCategory::forClass(self::class),
-        );
-        if ($write->isFailure()) {
-            return Result::databaseFailure($write->getMessage());
+        $outcome = 'unchanged';
+        $done = $this->withSavepoint('sp_follow_extra_key', function () use ($mediaItemId, $extraKey, $now, &$outcome): Result {
+            $line = $this->sqliteStatementRunner->fetchOne(
+                "SELECT mi.media_title_id, mi.media_title_extra_id, mi.extra_key,
+                        (SELECT e.id FROM media_title_extras e WHERE e.media_title_id = mi.media_title_id AND e.extra_key = :extra_key) AS keyed,
+                        EXISTS (SELECT 1 FROM media_items other JOIN media_files f ON f.media_item_id = other.id
+                                 WHERE other.media_title_extra_id = mi.media_title_extra_id AND other.id <> mi.id AND f.deleted_at IS NULL
+                                   AND (f.file_extension = '' OR lower(f.file_extension) IN (SELECT value FROM json_each(:media_extensions)))) AS shared
+                   FROM media_items mi WHERE mi.id = :item AND mi.kind = '" . MediaItemKind::EXTRA . "'",
+                [
+                    ':item' => [$mediaItemId, SQLITE3_INTEGER],
+                    ':extra_key' => [$extraKey, SQLITE3_TEXT],
+                    ':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT],
+                ],
+                'followExtraKey read',
+                LogCategory::forClass(self::class),
+            );
+            if ($line->isFailure()) {
+                return Result::databaseFailure($line->getMessage());
+            }
+            $row = $line->getValue();
+            if ($row === null || RowCast::string($row['extra_key'] ?? null) === $extraKey) {
+                return Result::success('The line has the key already.', LogLevel::Debug);
+            }
+            $titleId = RowCast::int($row['media_title_id'] ?? null);
+            $extraId = RowCast::int($row['media_title_extra_id'] ?? null);
+            $keyed = RowCast::int($row['keyed'] ?? null);
+            if ($keyed < 1 && RowCast::int($row['shared'] ?? null) === 0) {
+                $outcome = 'rekeyed';
+
+                return $this->rekeyTitleExtra($extraId, $extraKey, $now);
+            }
+            if ($keyed < 1) {
+                $made = $this->findOrCreateTitleExtra($titleId, $extraKey, $now);
+                if ($made->isFailure()) {
+                    return $made;
+                }
+                $keyed = $made->getValue();
+                $outcome = 'own';
+            } else {
+                $outcome = 'joined';
+            }
+
+            return $this->sqliteStatementRunner->execute(
+                'UPDATE media_items SET media_title_extra_id = :extra, extra_key = :extra_key, updated_at = :now WHERE id = :item',
+                [':extra' => [$keyed, SQLITE3_INTEGER], ':extra_key' => [$extraKey, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':item' => [$mediaItemId, SQLITE3_INTEGER]],
+                'followExtraKey move',
+                LogCategory::forClass(self::class),
+            );
+        });
+        if ($done->isFailure()) {
+            return Result::databaseFailure($done->getMessage());
         }
 
-        return Result::successWithBool($write->getValue() > 0);
+        return Result::successWithString($outcome);
+    }
+
+    /**
+     * Gives the extra `$titleExtraId` the key `$extraKey`, and every line of it with it.
+     *
+     * @return Result<int>
+     */
+    private function rekeyTitleExtra(int $titleExtraId, string $extraKey, string $now): Result
+    {
+        $extra = $this->sqliteStatementRunner->execute(
+            'UPDATE media_title_extras SET extra_key = :extra_key, updated_at = :now WHERE id = :extra',
+            [':extra_key' => [$extraKey, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':extra' => [$titleExtraId, SQLITE3_INTEGER]],
+            'rekeyTitleExtra',
+            LogCategory::forClass(self::class),
+        );
+        if ($extra->isFailure()) {
+            return $extra;
+        }
+
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE media_items SET extra_key = :extra_key, updated_at = :now WHERE media_title_extra_id = :extra',
+            [':extra_key' => [$extraKey, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':extra' => [$titleExtraId, SQLITE3_INTEGER]],
+            'rekeyTitleExtra lines',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**
@@ -1894,32 +2057,6 @@ class MediaIdentityRepository
         $row = $result->getValue();
 
         return Result::successWithString($row === null ? '' : RowCast::string($row['kind'] ?? ''));
-    }
-
-    /**
-     * The extra item for one key, read through the unique index, whose predicate the literal
-     * kind lets the planner match.
-     *
-     * @return Result<int|null>
-     */
-    private function findExtraItem(int $mediaTitleId, string $extraKey): Result
-    {
-        $result = $this->sqliteStatementRunner->fetchOne(
-            "SELECT mi.id FROM media_items mi INDEXED BY idx_media_items_extra_key
-              WHERE mi.media_title_id = :title_id AND mi.extra_key = :extra_key AND mi.kind = '" . MediaItemKind::EXTRA . "'",
-            [
-                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
-                ':extra_key' => [$extraKey, SQLITE3_TEXT],
-            ],
-            'findExtraItem',
-            LogCategory::forClass(self::class),
-        );
-        if ($result->isFailure()) {
-            return Result::databaseFailure($result->getMessage());
-        }
-        $row = $result->getValue();
-
-        return Result::successWithNullableInt($row === null ? null : RowCast::int($row['id'] ?? null));
     }
 
     /**
