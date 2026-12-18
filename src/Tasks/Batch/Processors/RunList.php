@@ -253,10 +253,8 @@ class RunList
         $after = null;
         while (true) {
             $groups = $this->runner->fetchAll(
-                $after === null
-                    ? 'SELECT grp FROM temp.run_list GROUP BY grp HAVING count(*) > 1 ORDER BY grp LIMIT ' . self::BATCHES_PER_READ
-                    : 'SELECT grp FROM temp.run_list WHERE grp > :after GROUP BY grp HAVING count(*) > 1 ORDER BY grp LIMIT ' . self::BATCHES_PER_READ,
-                $after === null ? [] : [':after' => [$after, SQLITE3_TEXT]],
+                'SELECT grp FROM temp.run_list WHERE :first = 1 OR grp > :after GROUP BY grp HAVING count(*) > 1 ORDER BY grp LIMIT :groups',
+                [':first' => [$after === null ? 1 : 0, SQLITE3_INTEGER], ':after' => [$after ?? '', SQLITE3_TEXT], ':groups' => [SettingsRegistry::TASK_RUN_LIST_BATCHES_PER_READ, SQLITE3_INTEGER]],
                 'RunList groups',
                 LogCategory::forClass(self::class),
             );
@@ -295,7 +293,7 @@ class RunList
                     }
                 }
             }
-            if (count($groups->getValue()) < self::BATCHES_PER_READ) {
+            if (count($groups->getValue()) < SettingsRegistry::TASK_RUN_LIST_BATCHES_PER_READ) {
                 break;
             }
         }
