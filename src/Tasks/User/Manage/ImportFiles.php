@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\AppFileBoundary;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\OutputRoom;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -294,6 +295,18 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
                 $this->resultHandler->log($readOnly, __METHOD__);
 
                 return Result::fileSystemFailure('Could not import the file')->withCause($readOnly);
+            }
+        }
+
+        // A copy, and a move to another drive, which is a copy, ask the library's disk for the room
+        // of the file first, as every output asks for its room. A move on one drive is a rename,
+        // and a move that stopped after its copy has its copy there already.
+        if (!file_exists(WindowsLongPath::forPhp($newPath))) {
+            $room = ($plan->isMove()
+                ? $this->fileTransfer->roomToMove([$realPath], $newPath, OutputRoom::copyOf($realPath))
+                : $this->fileTransfer->roomToCopy($realPath, $newPath, OutputRoom::copyOf($realPath)))->log($this->resultHandler, __METHOD__);
+            if ($room->isFailure()) {
+                return Result::fileSystemFailure('Could not import the file')->withCause($room)->withCategory(LogCategory::forClass(self::class));
             }
         }
 

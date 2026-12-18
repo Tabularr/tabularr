@@ -255,9 +255,9 @@ final class EventSentencesTest extends TestCase
             'install: rename failed on one filesystem',
         ];
         yield 'the trash folder was found read-only before the move' => [
-            'A file could not be moved into place. The Events page says why.',
-            ['The output was not installed, and the original stays where it is. Film (2020).en.srt: The trash folder cannot be written: /srv/trash2: Failed to open stream: Read-only file system. Nothing can be moved to the trash until that is fixed. Check ownership and permissions on it, or set a different trash folder under Settings → Trash.'],
-            'A file could not be moved into place. The output was not installed, and the original stays where it is. Film (2020).en.srt: The trash folder /srv/trash2 is read-only. Nothing can be moved to the trash until that is fixed. Check ownership and permissions on it, or set a different trash folder under Settings → Trash.',
+            'The trash could not take a file that Accept moves there. The Events page says why.',
+            ['The output was not installed, and the original stays where it is. Film (2020).en.srt: The trash folder cannot be written: /srv/trash2: Failed to open stream: Read-only file system. Nothing can be moved to the trash until that is fixed. Make the drive writable, or choose another trash folder on Settings → Trash.'],
+            'The trash could not take a file that Accept moves there. The output was not installed, and the original stays where it is. Film (2020).en.srt: The trash folder /srv/trash2 is read-only. Nothing can be moved to the trash until that is fixed. Make the drive writable, or choose another trash folder on Settings → Trash.',
             'Failed to open stream: Read-only file system',
         ];
     }

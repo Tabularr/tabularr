@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\InstallationId;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\NfoWriteGate;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
@@ -129,6 +130,11 @@ class NfoDisk
         $planned = $this->trash->planTrashFile($path, TrashFolder::ofTheRun());
         if ($planned->isFailure()) {
             return Result::fileSystemFailure($planned->getMessage())->withCause($planned)->withCategory(LogCategory::forClass(self::class));
+        }
+        // The copy asks the trash disk for its room before a folder is made for it, as every output asks.
+        $room = $this->files->roomToCopy($path, $planned->getValue(), OutputRoom::trashCopyOf($path));
+        if ($room->isFailure()) {
+            return $room;
         }
         // The copy stands for the file the write replaces, which keeps its name throughout.
         $replaced = new TrashRecordHint(role: TrashCopyRole::REPLACED, originalPath: $path, takenBy: $path);

@@ -108,6 +108,7 @@ trait BuildsMislabeledSubtitleTask
         ?SubtitleTrackProvider $trackProvider = null,
         ?TrashPathProvider $trashPathProvider = null,
         ?ContainerSubtitleTracks $containerTracks = null,
+        float|false $freeSpace = false,
     ): CheckSubtitleLanguages {
         $config = self::createStub(Config::class);
         $config->method('getTrashDir')->willReturn($trashDir);
@@ -155,7 +156,7 @@ trait BuildsMislabeledSubtitleTask
             $languageUtils,
             $runOptions,
             $trashPathProvider ?? new FlatTrashPathProvider(static fn(): string => $trashDir),
-            FileTransferFactory::sameDevice(),
+            $freeSpace === false ? FileTransferFactory::sameDevice() : FileTransferFactory::sameDeviceWithFreeSpace($freeSpace),
             new LanguageMatcher(new LanguageUtils()),
             $containerTracks,
         );

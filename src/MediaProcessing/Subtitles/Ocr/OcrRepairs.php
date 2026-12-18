@@ -58,15 +58,15 @@ final class OcrRepairs
 
     /**
      * The repair of French text: the star a French broadcaster sets at the start of a line to mark
-     * who speaks, which Tesseract reads as x or *x before the capital or the dialogue dash that
-     * follows. A line of French starts with a small x before a capital or a spaced dash in no
-     * word, so the x is written as the star the picture shows, as Tesseract writes it when it reads
-     * it right.
+     * who speaks, which Tesseract reads as x or *x before the letter or the dialogue dash that
+     * follows. No line of 400,000 typed French lines starts with a small x standing alone before a
+     * letter or a spaced dash, so the x is written as the star the picture shows, as Tesseract
+     * writes it when it reads it right.
      *
      * @var array<non-empty-string, string>
      */
     public const array FRENCH = [
-        '/^\*?x(?=-\h|\h+-?\h*\p{Lu})/mu' => '*',
+        '/^\*?x(?=-\h|\h+-?\h*\p{L})/mu' => '*',
     ];
 
     /**

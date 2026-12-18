@@ -143,6 +143,40 @@ final class FileInstallerTest extends TestCase
         self::assertNull($item->getReplacement());
     }
 
+    /**
+     * A trash that cannot take the original's copy, whether its folder refuses or the copy fails,
+     * says so with a reason Accept Staged Output reads, so its row says the trash refused rather
+     * than that a file could not be moved into place.
+     *
+     * @return iterable<string, array{bool}>
+     */
+    public static function trashRefusals(): iterable
+    {
+        yield 'the trash folder was found unwritable' => [true];
+        yield 'the copy into the trash failed' => [false];
+    }
+
+    #[DataProvider('trashRefusals')]
+    public function testAnInPlaceInstallTheTrashRefusesSaysTheTrashRefused(bool $folderRefused): void
+    {
+        $original = $this->tempDir . '/Episode.srt';
+        $temp = $this->tempDir . '/Episode.fixed.srt';
+        file_put_contents($original, 'original');
+        file_put_contents($temp, 'processed');
+        $this->trashPathProvider->method('getTrashVariantFile')->willReturn($folderRefused
+            ? Result::fileSystemFailure('The trash folder cannot be written: /srv/trash2: Read-only file system. Nothing can be moved to the trash until that is fixed.')
+            : Result::successWithString($this->tempDir . '/trash/Episode.ORIGINAL.srt'));
+        $this->fileTransfer->method('roomToCopy')->willReturn(Result::success());
+        $this->fileTransfer->method('copy')->willReturn(Result::fileSystemFailure('The drive that holds the folder /srv/trash2 is read-only.'));
+        $this->fileTransfer->expects(self::never())->method('move');
+
+        $result = $this->installer->installInPlaceEdit($this->item($original), $temp);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(\App\Library\Cleanup\TrashFailure::CopyRefused, $result->getFailureReason());
+        self::assertSame('original', file_get_contents($original));
+    }
+
     public function testInPlaceInstallationRecordsBackupAndReleasesOutputWithoutAProgressCallback(): void
     {
         $original = $this->tempDir . '/Episode.srt';

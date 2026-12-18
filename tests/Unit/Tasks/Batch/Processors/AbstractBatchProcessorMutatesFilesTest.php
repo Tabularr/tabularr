@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Exceptions\CommandException;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
@@ -682,6 +683,68 @@ final class AbstractBatchProcessorMutatesFilesTest extends TestCase
  * real FileMutationClaim over the given queue-repository mock. Returns the
  * outcome the batch recorded for the item.
  */
+    /**
+     * A file an earlier item's claim held, as the NFO that Move to Trash takes to the trash with its
+     * video, was changed under that claim, so its own row reports the change with no warning.
+     */
+    public function testAChangeToAFileAnEarlierClaimHeldIsNoUnserializedChange(): void
+    {
+        $logger = new SpyLogger();
+        $repo = self::createStub(TaskQueueRepository::class);
+        $repo->method('tryClaimFileForProcessing')->willReturn(Result::successWithBool(true));
+        $repo->method('releaseFileClaim')->willReturn(Result::successWithInt(1));
+        $dir = $this->createTemporaryDirectory('claim-held-along');
+        foreach (['Movie.mkv', 'Movie.nfo', 'Other.nfo'] as $name) {
+            file_put_contents($dir . '/' . $name, $name);
+        }
+        $task = new TakingAlongFixtureTask(...$this->deps(logger: $logger));
+        $task->takesAlong = [$dir . '/Movie.mkv' => $dir . '/Movie.nfo'];
+
+        $outcomes = $this->runBatch($task, $repo, [$dir . '/Movie.mkv', $dir . '/Movie.nfo', $dir . '/Other.nfo']);
+
+        self::assertSame([true, true, true], array_map(static fn(?ProcessOutcome $outcome): bool => $outcome?->changed === true, $outcomes));
+        self::assertSame(
+            [TakingAlongFixtureTask::class . ' changed "' . LogText::path($dir . '/Other.nfo') . '" without claimFileForMutation(). The mutation runs unserialized.'],
+            array_values(array_filter(array_map(static fn(array $entry): string => is_string($entry['message']) ? $entry['message'] : '', $logger->entries), static fn(string $line): bool => str_contains($line, 'without claimFileForMutation'))),
+        );
+    }
+
+    /**
+     * Runs one batch of the files at `$paths`, each with its own media file ID, and gives each
+     * file's outcome in order.
+     *
+     * @param list<string> $paths
+     * @return list<?ProcessOutcome>
+     */
+    private function runBatch(AbstractBatchProcessor $task, TaskQueueRepository $queueRepository, array $paths): array
+    {
+        $claim = new FileMutationClaim($queueRepository, self::createStub(LoggerInterface::class), 7, new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()));
+        $files = [];
+        foreach ($paths as $index => $path) {
+            $file = self::createStub(TaskRunFile::class);
+            $file->method('getMediaFileId')->willReturn(40 + $index);
+            $file->method('getRealPath')->willReturn($path);
+            $files[] = $file;
+        }
+        $outcomes = [];
+        $batch = self::createStub(BatchContext::class);
+        $batch->method('getTaskRunFiles')->willReturn($files);
+        $batch->method('shouldContinueBatch')->willReturn(true);
+        $batch->method('getFileMutationClaim')->willReturn($claim);
+        $batch->method('setOutcome')->willReturnCallback(
+            static function (TaskRunFile $item, ProcessOutcome $outcome) use (&$outcomes): void {
+                $outcomes[spl_object_id($item)] = $outcome;
+            },
+        );
+        $batch->method('getOutcome')->willReturnCallback(
+            static fn(TaskRunFile $item): ?ProcessOutcome => $outcomes[spl_object_id($item)] ?? null,
+        );
+
+        $task->processBatch($batch);
+
+        return array_map(static fn(TaskRunFile $file): ?ProcessOutcome => $outcomes[spl_object_id($file)] ?? null, $files);
+    }
+
     private function runSingleItemBatch(
         AbstractBatchProcessor $task,
         TaskQueueRepository $queueRepository,
@@ -891,5 +954,26 @@ final class RelocatingFixtureTask extends AbstractBatchProcessor implements Relo
     public function relocatedSource(string $path): ?string
     {
         return $this->relocations[$path] ?? null;
+    }
+}
+
+/** A task that claims a file with the file it takes along, and reports the change of a file it took along without claiming it again. */
+#[Task(key: 'fixture-taking-along', label: 'Taking along', writesFiles: true, mutatesFiles: true)]
+final class TakingAlongFixtureTask extends AbstractBatchProcessor
+{
+    /** @var array<string, string> The file each claimed file takes along, by the claimed file's path. */
+    public array $takesAlong = [];
+
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $along = $this->takesAlong[$taskRunFile->getRealPath()] ?? null;
+        if ($along !== null) {
+            $claim = $this->claimFileForMutation($taskRunFile, [$along]);
+            if ($claim->isFailureOrNoOp()) {
+                return $claim;
+            }
+        }
+
+        return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->build());
     }
 }

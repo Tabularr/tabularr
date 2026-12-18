@@ -101,6 +101,25 @@ final class UploadSubtitlesTest extends TestCase
         self::assertFalse($run['staging']->find($run['received']->sessionKey, $run['received']->id)->isSuccess());
     }
 
+    /**
+     * The received file's copy beside the video asks that disk for its room, as every output asks,
+     * so a disk without it places nothing, keeps the old subtitle, and the row says why.
+     */
+    public function testADiskWithoutRoomBesideTheVideoPlacesNothingAndSaysWhy(): void
+    {
+        $lifecycle = $this->createMock(MediaFileLifecycleRepository::class);
+        $lifecycle->expects(self::never())->method('softDeleteFile');
+        $run = $this->replacingRun(FileRowLookup::found(['media_file_id' => 41]), $lifecycle, self::createStub(LiveFileRegistrar::class), 10.0);
+
+        $files = $run['task']->provideFiles(self::createStub(BatchProgressListener::class), $run['claim']);
+
+        self::assertSame('old subtitle', file_get_contents($run['target']));
+        $row = $run['task']->settledOutcome($files[0]);
+        self::assertNotNull($row);
+        self::assertStringContainsString('has 10 B free, less than the ', (string) $row->report?->summary);
+        self::assertStringContainsString('Episode S01E04.en.srt needs, so it was not written.', (string) $row->report?->summary);
+    }
+
     /** A replaced file the library does not list has no row to keep its trash path, so the item records the copy. */
     public function testAReplacedFileTheLibraryDoesNotListIsRecordedOnTheItem(): void
     {
@@ -142,7 +161,7 @@ final class UploadSubtitlesTest extends TestCase
      * @param Result<array<string, mixed>|null> $replacedRow
      * @return array{task: UploadSubtitles, claim: FileMutationClaim, target: string, trash: string, contents: string, staging: ReceivedSubtitleStaging, received: \App\MediaProcessing\Subtitles\Received\ReceivedSubtitleFile}
      */
-    private function replacingRun(Result $replacedRow, MediaFileLifecycleRepository $lifecycle, LiveFileRegistrar $registrar): array
+    private function replacingRun(Result $replacedRow, MediaFileLifecycleRepository $lifecycle, LiveFileRegistrar $registrar, ?float $free = null): array
     {
         $root = PathNormalizer::normalize($this->createTemporaryDirectory('received-install'));
         AppDataRoot::setAppRootForTests($root . '/app');
@@ -217,7 +236,7 @@ final class UploadSubtitlesTest extends TestCase
             $media,
             $lifecycle,
             $trash,
-            $this->guardedTransfer(sys_get_temp_dir(), FileTransferFactory::sameDevice()),
+            $this->guardedTransfer(sys_get_temp_dir(), $free === null ? FileTransferFactory::sameDevice() : FileTransferFactory::sameDeviceWithFreeSpace($free)),
             self::createStub(SubtitleConverterFactory::class),
             self::createStub(TaskRunFileFactory::class),
             $registrar,

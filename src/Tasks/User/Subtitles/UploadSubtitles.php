@@ -10,6 +10,7 @@ use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TransferOptions;
 use App\Core\Files\WritePolicy;
@@ -360,7 +361,15 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
         $scratchExtension = $sourceExtension === 'ssa' && $entry->convertToSrt ? 'ass' : $sourceExtension;
         $tempInput = $tempDir . '/received-' . $entry->receivedId . '.' . $scratchExtension;
         $tempOutput = $tempDir . '/received-' . $entry->receivedId . '.srt';
-        $copied = $this->fileTransfer->copy($this->staging->pathFor($received), $tempInput, TransferOptions::labeled('subtitle-upload'))
+        // The copy beside the video, and the SRT file a conversion writes beside it, ask that disk
+        // for their room first, as every output asks for its room.
+        $staged = $this->staging->pathFor($received);
+        $room = $this->fileTransfer->roomToCopyAll($entry->convertToSrt ? [$staged, $staged] : [$staged], $tempInput, OutputRoom::outputOf($target))
+            ->log($this->resultHandler, __METHOD__);
+        if ($room->isFailure()) {
+            return $this->notPlaced($room->getMessage());
+        }
+        $copied = $this->fileTransfer->copy($staged, $tempInput, TransferOptions::labeled('subtitle-upload'))
             ->log($this->resultHandler, __METHOD__);
         if ($copied->isFailure()) {
             $this->logger->error('Could not stage subtitle beside its video: ' . $copied->getMessage(), LogCategory::forClass(self::class));
