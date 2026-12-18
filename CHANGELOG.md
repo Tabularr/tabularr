@@ -983,7 +983,7 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Staged Files names the ASS tags Remove ASS Tags from SRT Files translated.** The
   output's row reads "2 ASS tags translated to SRT formatting" in place of "2 translated to srt",
   and counts every tag, so an italic line's opening and closing tags are two.
-- **Media Table — The library band has the band options button.** It sits to the left of Explore
+- **UI — The library band has the band options button.** It sits to the left of Explore
   Library on the full band and on the slim line, and shows Full, Slim, and Pin Open Across
   Selections, so a slim band can be made full again without opening a title first.
 - **API — Import Files makes a destination folder inside a library that does not exist yet.** A
