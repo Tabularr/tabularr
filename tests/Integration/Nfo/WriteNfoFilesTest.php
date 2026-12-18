@@ -111,6 +111,23 @@ final class WriteNfoFilesTest extends NfoWriterDatabaseTest
         self::assertNull($task->settlePath($this->seriesFile()), 'A run starts without the files of the one before.');
     }
 
+    /** A run that narrows two buffers takes the files one call takes, and asks the media managers once. */
+    public function testTwoBuffersTakeTheFilesOfOneCallAndAskTheManagersOnce(): void
+    {
+        $first = substr($this->episodeFile(1), 0, -4) . '.mkv';
+        $second = substr($this->episodeFile(2), 0, -4) . '.mkv';
+        $movie = $this->movie . '/Alien (1979).mkv';
+        $whole = $this->task()->narrowFoundFiles([$movie, $first, $second]);
+        $this->asked = 0;
+        $task = $this->task();
+        $task->beginNarrowing();
+        $buffers = [...$task->narrowBuffer([$movie, $first]), ...$task->narrowBuffer([$second]), ...$task->filesAfterNarrowing()];
+
+        self::assertSame($whole, $buffers);
+        self::assertSame(1, $this->asked, 'The media managers are asked once in the run.');
+        self::assertSame(basename(dirname($this->seriesFile())), $task->rowSubject($this->seriesFile()));
+    }
+
     /** An album's tracks are no rows, and its file is one, once. */
     public function testAnAlbumsFileTakesThePlaceOfItsTracks(): void
     {

@@ -104,6 +104,37 @@ final class PlexmatchTasksTest extends TestCase
         self::assertSame(['/tv/C'], $this->asked->titlePaths, 'The next run is its own.');
     }
 
+    /**
+     * A run that narrows two buffers of its found files takes the files one call takes, knows every
+     * series of both before its first file, and looks for the leftovers once, after the last buffer.
+     */
+    public function testTwoBuffersTakeTheFilesOfOneCallAndKnowEverySeries(): void
+    {
+        $found = ['/tv/A/S01E01.mkv', '/tv/A/S01E02.mkv', '/tv/B/S01E01.mkv', '/loose.mkv'];
+        foreach ([WritePlexmatchFiles::class, RemovePlexmatchFiles::class] as $class) {
+            $whole = $this->task($class)->narrowFoundFiles($found);
+            $this->lookedAmong = [];
+            $task = $this->task($class);
+            $task->beginNarrowing();
+            $first = $task->narrowBuffer(array_slice($found, 0, 2));
+            self::assertSame([], $this->lookedAmong, 'The leftovers wait for the last buffer.');
+            $buffers = [...$first, ...$task->narrowBuffer(array_slice($found, 2)), ...$task->filesAfterNarrowing()];
+
+            self::assertSame($whole, $buffers, $class);
+            self::assertSucceeded($task->processItem(new TaskRunFile('/tv/A/S01E01.mkv')));
+            self::assertSame(['/tv/A', '/tv/B'], $this->asked?->titlePaths, $class);
+            if ($class === RemovePlexmatchFiles::class) {
+                self::assertSame(['/tv/A', '/tv/B'], $this->titlesLookedAmong());
+            }
+        }
+    }
+
+    /** @return array<mixed>|null The title folders the last look for leftovers was among. */
+    private function titlesLookedAmong(): ?array
+    {
+        return $this->lookedAmong[1] ?? null;
+    }
+
     public function testTheOptionsReachTheRun(): void
     {
         $task = $this->task(RemovePlexmatchFiles::class, ['save_watch_history' => false, 'refresh_in_plex' => false], true);
