@@ -892,6 +892,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Trash — An NFO file that goes to the trash with its video says so on its row.** In Move to
+  Trash, an NFO file of the run that waits for its video reads "Moved to the trash with" and the
+  video's file name, and a dry run reads "Would move to the trash with" it, as Delete Title's rows
+  now read too, whichever of the two the run reaches first.
+- **Events — A row about a file that could not be moved, copied, or written says what the drive
+  did.** Such a row gives the reason in plain words, such as "The trash folder /srv/trash2 is
+  read-only.", in place of the transfer engine's step names and the system call's message, which
+  stay in the log file, and no row tells you to look at the Events page, where you already are.
+- **Media Table — An album's crumb in the path bar names its folder only beside an album of the same
+  artist.** Two albums of one name and year by different artists show their album names, because the
+  artist's crumb before them already tells them apart, and only another album of the same artist with
+  that name and year makes the crumb show the folder's name.
+- **Library — The Title History says since when Tabularr keeps it.** A title found before the update
+  that added the history no longer shows a folder as its first folder, and while nothing has changed
+  since, it says "Tabularr keeps a title's history since" that day, "and nothing has changed since
+  then."
+- **Library — A subtitle or NFO file named in other letters than its video follows the video on a
+  drive that ignores letter case.** On Windows, on macOS, and on a Linux folder that ignores letter
+  case, `MOVIE.en.srt` and `movie.nfo` go with `Movie.mkv` in every rename and move task, Move to Trash,
+  Delete Title, and Restore File Version, and a rename that changes only their letter case goes
+  through a temporary name. On a drive that tells letter case apart they stay other files.
+
 - **Tasks — A track's format reads the same on every page.** Staged Files, its Choose New Tracks and
   Keep Tracks dialogs, the Changes panel, a skip that names the main track's format, and the run's
   log name a format as the media table and the task monitor do, such as TrueHD where MediaInfo says
