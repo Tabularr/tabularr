@@ -14,7 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v352 to v353: the database records when its Title History began, so a title Tabularr found before
+ * v353 to v354: the database records when its Title History began, so a title Tabularr found before
  * then says that its history starts at that date rather than that nothing changed since Tabularr
  * found it, and shows no first folder, which the history never saw. See docs/MEDIA_IDENTITY.md
  * "Title History".
@@ -27,11 +27,11 @@ use App\Core\Models\Result;
  * keeps the rows of backups made after it. A database with no title records no date, because every
  * title it finds from now on has its whole history. A second run finds the row and changes nothing.
  */
-final class V353TitleHistoryStart implements MigrationStep
+final class V354TitleHistoryStart implements MigrationStep
 {
     public function targetVersion(): int
     {
-        return 353;
+        return 354;
     }
 
     public function describe(): string

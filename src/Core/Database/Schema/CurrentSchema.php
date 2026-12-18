@@ -1608,7 +1608,7 @@ final class CurrentSchema
             $this->ddl->addColumnIfMissing($table, 'template_json', "TEXT NOT NULL DEFAULT ''");
         }
         // When the Title History began, which a new database leaves empty, because it keeps the
-        // history of every title from the start. See V353TitleHistoryStart.
+        // history of every title from the start. See V354TitleHistoryStart.
         $this->db->exec(self::TITLE_HISTORY_START);
     }
 

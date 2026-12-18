@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V353TitleHistoryStart;
+use App\Core\Database\Migration\Steps\V354TitleHistoryStart;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -13,13 +13,13 @@ use App\Core\Logging\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V353TitleHistoryStart.php
+ * Mirrors: src/Core/Database/Migration/Steps/V354TitleHistoryStart.php
  *
  * A database that held titles before the Title History existed records when the history began: the
  * first row of the history, and the time of this update when it has none. A new database records nothing, because it keeps every title's
  * whole history.
  */
-final class V353TitleHistoryStartTest extends TestCase
+final class V354TitleHistoryStartTest extends TestCase
 {
     private SqliteConnection $db;
     private SchemaDdlOperations $ddl;
@@ -109,7 +109,7 @@ final class V353TitleHistoryStartTest extends TestCase
 
     private function apply(): void
     {
-        self::assertTrue((new V353TitleHistoryStart())->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class))->isSuccess());
+        self::assertTrue((new V354TitleHistoryStart())->apply($this->db, $this->ddl, self::createStub(LoggerInterface::class))->isSuccess());
     }
 
     private function began(): int

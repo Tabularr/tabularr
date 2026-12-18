@@ -73,7 +73,7 @@ class TitleHistoryRepository
 
     /**
      * When the Title History began, in Unix seconds, for a database that held titles before it,
-     * or null when it keeps the history of every title from the start. See V353TitleHistoryStart.
+     * or null when it keeps the history of every title from the start. See V354TitleHistoryStart.
      *
      * @return Result<int|null>
      */
