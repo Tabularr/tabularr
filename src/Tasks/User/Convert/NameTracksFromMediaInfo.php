@@ -247,7 +247,9 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
             return HardLinkGuard::deferral($applied);
         }
 
-        return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->report($report)->build());
+        // The file changed where it stands, so its title gets a library scan in each media server,
+        // which reads the tracks again.
+        return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report)->build());
     }
 
     #[\Override]

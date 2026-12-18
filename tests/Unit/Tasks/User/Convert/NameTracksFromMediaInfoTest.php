@@ -56,6 +56,7 @@ final class NameTracksFromMediaInfoTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', self::remux());
 
         self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame([
             ['track' => '201', 'title' => 'English 5.1 DTS-HD MA'],
             ['track' => '202', 'title' => 'English 2.0 DD Commentary'],
@@ -107,8 +108,9 @@ final class NameTracksFromMediaInfoTest extends TestCase
     /** Every container but an MKV is copied by FFmpeg, which names each track by its stream order. */
     public function testAnMp4IsCopiedWithTheNewTitles(): void
     {
-        $this->runOn('Movie.mp4', self::remux(), ['subtitle_title_template' => '']);
+        $outcome = $this->runOn('Movie.mp4', self::remux(), ['subtitle_title_template' => '']);
 
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame([], $this->mkvTitles);
         self::assertSame([1, 2], array_column($this->ffmpegUpdates, 'streamIndex'));
         self::assertSame(['English 5.1 DTS-HD MA', 'English 2.0 DD Commentary'], array_column($this->ffmpegUpdates, 'newTitle'));
