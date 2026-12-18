@@ -47,6 +47,12 @@ use App\Library\ValueObjects\TitleMetadata;
 class MediaIdentityRepository
 {
     /**
+     * The lines of one extra, oldest first, which `idx_media_items_title_extra` serves, because a
+     * library holds far fewer lines of an extra than films and episodes.
+     */
+    public const string EXTRA_LINES_SQL = 'SELECT /* bulk-read-allow: the lines of one extra, one for each copy of a trailer or a featurette */ mi.id FROM media_items mi WHERE mi.media_title_extra_id = :extra ORDER BY mi.id';
+
+    /**
      * The extra item a file row is on, with the item's key and its title's path. `NOT INDEXED`
      * keeps the planner from reading the small partial index of every extra once for each file a
      * move takes, so it seeks the file's row and then its item by the item's own key.
@@ -1470,7 +1476,7 @@ class MediaIdentityRepository
     private function extraLines(int $titleExtraId): Result
     {
         $lines = $this->sqliteStatementRunner->fetchColumnList(
-            'SELECT /* bulk-read-allow: the lines of one extra, one for each copy of a trailer or a featurette */ mi.id FROM media_items mi WHERE mi.media_title_extra_id = :extra ORDER BY mi.id',
+            self::EXTRA_LINES_SQL,
             [':extra' => [$titleExtraId, SQLITE3_INTEGER]],
             'extraLines',
             LogCategory::forClass(self::class),

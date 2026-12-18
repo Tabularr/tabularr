@@ -273,6 +273,13 @@ class MediaIdentityPurgeRepository
      */
     public const array TITLE_ROWS = ['tag_definition_titles', 'media_title_tags', 'title_tag_removals', 'tag_mapping_titles', 'tag_connection_items', 'runtime.title_tag_changes', 'media_title_people', 'media_title_names', 'mediamanager_titles', 'mediamanager_released_titles', 'mediamanager_title_absences', 'mediamanager_owed_paths', 'media_title_folder_choices', 'media_title_metadata_choices', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_volumes', 'metadataprovider_episode_orders', 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists', 'metadataprovider_titles', 'metadataprovider_title_choices', 'media_title_owed_merges', 'nfo_entries', 'nfo_volumes', 'nfo_titles', 'nfo_files', 'media_title_split_choices', 'media_title_events', 'media_title_extras'];
 
+    /**
+     * Deletes the extras among `:ids` that no line names any more. `idx_media_items_title_extra`
+     * finds a line of each, so the delete reads no other line of `media_items`.
+     */
+    public const string DELETE_EXTRAS_WITHOUT_LINES_SQL = 'DELETE FROM media_title_extras WHERE id IN (SELECT value FROM json_each(:ids))
+               AND NOT EXISTS (SELECT 1 FROM media_items mi WHERE mi.media_title_extra_id = media_title_extras.id)';
+
     private const string EMPTIED_BY_MOVES_SQL = "FROM media_titles mt
              WHERE mt.merged_into_id IS NULL
                AND EXISTS (SELECT 1 FROM media_files mf
@@ -963,8 +970,7 @@ class MediaIdentityPurgeRepository
         }
 
         return $this->sqliteStatementRunner->execute(
-            'DELETE FROM media_title_extras WHERE id IN (SELECT value FROM json_each(:ids))
-               AND NOT EXISTS (SELECT 1 FROM media_items mi WHERE mi.media_title_extra_id = media_title_extras.id)',
+            self::DELETE_EXTRAS_WITHOUT_LINES_SQL,
             [':ids' => [Json::encodeValue($extraIds) ?? '[]', SQLITE3_TEXT]],
             'deleteExtrasWithoutLines',
             LogCategory::forClass(self::class),
