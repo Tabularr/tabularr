@@ -247,7 +247,8 @@ reads: a file's length, frame count, and overall bitrate counted from the start 
 video and audio track's start and length taken from its source (`LateClockLength`), each video track's
 bitrate figure and where it comes from (`VideoBitrate`), each track's language as a two-letter code,
 whether an audio track carries ReplayGain, and an Opus track's bitrate mode, which its encoder options
-give, because MediaInfo gives Opus none. Every read goes through `derive()`, and a row keeps
+give, because MediaInfo gives Opus none. A Matroska file keeps the options on the track and an Ogg file
+on its General track, which are the track's own when the file holds one audio track. Every read goes through `derive()`, and a row keeps
 MediaInfo's own value of each field a rule changed in its `given_json`, so the next version of the
 rules works from what MediaInfo gave and never from what an earlier rule made of it. The general row
 stamps the version in `derivation_version`. A track count MediaInfo leaves out is 0 as the read takes

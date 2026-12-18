@@ -48,7 +48,7 @@ use App\MediaInfo\Models\MediaInfoVideo;
 final class MediaInfoDerivation
 {
     /** The version of the rules every read stores, which a fix of a rule raises with a new entry in {@see CHANGED}. */
-    public const int VERSION = 2;
+    public const int VERSION = 3;
 
     /**
      * The columns each version's rules changed, by table. Version 1 holds every value the rules work
@@ -67,6 +67,10 @@ final class MediaInfoDerivation
         2 => [
             'mediainfo_video_tracks' => ['bit_rate_mode', 'bit_rate_maximum', 'bit_rate_nominal', 'buffer_size', 'frame_rate_mode_original', 'frame_rate_original', 'stored_width', 'stored_height', 'format_settings_gop', 'misc', 'misc_json'],
             'mediainfo_audio_tracks' => ['bit_rate_mode', 'bit_rate_minimum', 'encoded_library_settings', 'encoded_library_settings_id', 'misc', 'misc_json'],
+        ],
+        // The bitrate mode of an Opus track in an Ogg file, whose encoder options are on the General track.
+        3 => [
+            'mediainfo_audio_tracks' => ['bit_rate_mode'],
         ],
     ];
 
@@ -216,10 +220,12 @@ final class MediaInfoDerivation
         $builder->setVideoTracks(array_map(static fn(MediaInfoVideo $track): MediaInfoVideo => $track->withDerived([
             'languageNormalized' => self::code($track->language, $languages),
         ]), $given->videoTracks));
+        // An Ogg file keeps its comments on the General track, so with one audio track they are its own.
+        $fileOptions = count($given->audioTracks) === 1 ? Cast::toStringOrNull($generalOf?->extra['ENCODER_OPTIONS'] ?? null) : null;
         $builder->setAudioTracks(array_map(static fn(MediaInfoAudio $track): MediaInfoAudio => $track->withDerived([
             'languageNormalized' => self::code($track->language, $languages),
             'hasReplayGain'      => self::carriesReplayGain($track) ?: null,
-            'bitRateMode'        => self::bitRateMode($track),
+            'bitRateMode'        => self::bitRateMode($track, $fileOptions),
         ]), $given->audioTracks));
         $builder->setTextTracks(array_map(static fn(MediaInfoText $track): MediaInfoText => $track->withDerived([
             'languageNormalized' => self::code($track->language, $languages),
@@ -351,11 +357,13 @@ final class MediaInfoDerivation
     /**
      * An audio track's bitrate mode: for an Opus track whose encoder options name a variable or a
      * constant bitrate, the mode they name, because MediaInfo gives Opus no mode, and else the mode
-     * MediaInfo gave.
+     * MediaInfo gave. The options are the track's own, which Matroska keeps on the track, or else
+     * `$fileOptions`, the General track's, which an Ogg file keeps there and which are the track's
+     * when the file holds no other audio track.
      */
-    private static function bitRateMode(MediaInfoAudio $track): ?string
+    private static function bitRateMode(MediaInfoAudio $track, ?string $fileOptions): ?string
     {
-        $options = $track->format === 'Opus' ? Cast::toStringOrNull($track->extra['ENCODER_OPTIONS'] ?? null) : null;
+        $options = $track->format === 'Opus' ? Cast::toStringOrNull($track->extra['ENCODER_OPTIONS'] ?? null) ?? $fileOptions : null;
         if ($options === null) {
             return $track->bitRateMode;
         }
