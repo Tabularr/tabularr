@@ -42,6 +42,7 @@ final class StoredJsonDiagnosticsTest extends TestCase
         $repository = $reflection->newInstanceWithoutConstructor();
         $reflection->getProperty('logger')->setValue($repository, $logger);
         $reflection->getProperty('sqliteStatementRunner')->setValue($repository, new SqliteStatementRunner($database, $logger));
+        $reflection->getProperty('taskRegistry')->setValue($repository, new \App\Tasks\Execution\TaskRegistry());
 
         self::assertSame([], self::assertSucceeded($repository->presetSnapshotOptions(812)));
         self::assertSame([
@@ -113,6 +114,7 @@ final class StoredJsonDiagnosticsTest extends TestCase
         $repository = $reflection->newInstanceWithoutConstructor();
         $reflection->getProperty('resultHandler')->setValue($repository, new ResultHandler($logger));
         $reflection->getProperty('sqliteStatementRunner')->setValue($repository, new SqliteStatementRunner($database, $logger));
+        $reflection->getProperty('taskRegistry')->setValue($repository, new \App\Tasks\Execution\TaskRegistry());
 
         $jobs = self::assertSucceeded($repository->pastDeadlines(1000.0));
         self::assertSame([], $jobs[0]->options);
