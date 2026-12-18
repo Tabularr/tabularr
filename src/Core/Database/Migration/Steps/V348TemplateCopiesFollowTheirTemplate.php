@@ -1693,7 +1693,7 @@ final class V348TemplateCopiesFollowTheirTemplate implements MigrationStep
         ['followed' => $followed, 'starters' => $starters, 'own' => $own] = $counts->getValue();
         if ($followed + $starters + $own > 0) {
             $logger->info(sprintf(
-                '%d saved copies of templates follow their template from now on, %d of them starter presets, and %d presets named as a template are a person\'s own.',
+                'Saved copies of templates that follow their template from now on: %d, of which %d are starter presets. Presets named as a template that are a person\'s own: %d.',
                 $followed + $starters,
                 $starters,
                 $own,

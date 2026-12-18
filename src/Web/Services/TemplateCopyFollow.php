@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaTable\Presets\PresetOrigin;
 use App\MediaTable\Presets\PresetSource;
@@ -118,7 +119,7 @@ final readonly class TemplateCopyFollow
             $followed += $one->isSuccess() && $one->getValue() ? 1 : 0;
         }
 
-        return Result::successWithInt($followed, $followed . ' copies of templates followed their template.', $followed === 0 ? LogLevel::Debug : LogLevel::Info)
+        return Result::successWithInt($followed, CountFormatter::withNoun($followed, 'copy', 'copies') . ' of templates followed their template.', $followed === 0 ? LogLevel::Debug : LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
