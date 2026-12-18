@@ -313,6 +313,10 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
         // invocation either way.
         $claim = $this->claimFileForMutation($taskRunFile);
         if ($claim->isFailureOrNoOp()) {
+            // The folders made for this file go with it, so the next file that goes there makes
+            // them and a moving import writes them down for Undo.
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
             return $claim;
         }
 

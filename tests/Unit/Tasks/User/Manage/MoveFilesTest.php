@@ -1062,6 +1062,23 @@ final class MoveFilesTest extends TestCase
         self::assertSame([true, 'content', false], [$result->isRuntimeFailure(), file_get_contents($src), file_exists($dest . '/a.mkv')]);
     }
 
+    /**
+     * A file whose claim is refused leaves no folder made for it, as a refused move leaves none, so
+     * the next file of the run that goes there makes the folder and writes it down for Undo.
+     */
+    public function testAFileRefusedAtItsClaimLeavesNoFolderMadeForIt(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $dest = $this->tmp . '/dest/Made';
+        $this->seed($dest, $src);
+        $task = $this->task();
+        $file = $this->taskRunFile($src);
+        $this->denyMutation($task, $file);
+        $result = $task->processItem($file);
+
+        self::assertSame([true, true, false], [$result->isRuntimeFailure(), is_file($src), is_dir($this->tmp . '/dest')]);
+    }
+
     public function testAVideosSidecarsMoveWithIt(): void
     {
         $src = $this->makeFile('src/Movie (2020).mkv');

@@ -715,6 +715,25 @@ final class ImportFilesTest extends TestCase
         self::assertFileDoesNotExist($newPath);
     }
 
+    /**
+     * A file whose claim is refused leaves no folder made for it, as a refused move leaves none, so
+     * the next file of the import that goes there makes the folder and writes it down for Undo.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('claimedImportModes')]
+    public function testAFileRefusedAtItsClaimLeavesNoFolderMadeForIt(string $mode): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $made = $this->libRoot . DIRECTORY_SEPARATOR . 'Show';
+        $this->seed($mode, $src, $made . DIRECTORY_SEPARATOR . 'Season 01' . DIRECTORY_SEPARATOR . 'a.mkv', $this->libRoot);
+        $task = $this->task();
+        $file = $this->taskRunFile($src);
+        $this->denyMutation($task, $file);
+
+        $result = $task->processItem($file);
+
+        self::assertSame([true, true, false], [$result->isRuntimeFailure(), is_file($src), is_dir($made)]);
+    }
+
     /** @return array<string, array{string}> */
     public static function claimedImportModes(): array
     {

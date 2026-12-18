@@ -310,6 +310,10 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         // checks above, with every sidecar that goes with it.
         $claim = $this->claimFileForMutation($taskRunFile, MovedAlong::ofSidecars($sidecars));
         if ($claim->isFailureOrNoOp()) {
+            // The folders made for this file go with it, so the next file that goes there makes
+            // them and writes them down for Undo.
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
             return $claim;
         }
 
@@ -409,10 +413,14 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         }
         $claim = $this->claimFileForMutation($taskRunFile);
         if ($claim->isFailureOrNoOp()) {
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
             return $claim;
         }
         $moved = $this->fileTransfer->moveLink($realPath, $newPath)->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
             return Result::fileSystemFailure('Could not move the link')->withCause($moved)->withCategory(LogCategory::forClass(self::class));
         }
 
