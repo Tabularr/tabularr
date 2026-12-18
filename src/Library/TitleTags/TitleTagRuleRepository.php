@@ -225,6 +225,26 @@ final class TitleTagRuleRepository
     }
 
     /**
+     * Whether another rule has the name, compared as rule names are, so that a copy that follows its starter
+     * cannot take it.
+     *
+     * @return Result<bool>
+     */
+    public function isNameTakenByAnother(string $nameNormalized, int $ruleId): Result
+    {
+        $found = $this->runner->fetchOne(
+            "SELECT id FROM tag_definitions WHERE kind = 'rule' AND name_normalized = :name_normalized AND id <> :id",
+            [':name_normalized' => [$nameNormalized, SQLITE3_TEXT], ':id' => [$ruleId, SQLITE3_INTEGER]],
+            'isNameTakenByAnother',
+            LogCategory::forClass(self::class),
+        );
+
+        return $found->isFailure()
+            ? $found
+            : Result::successWithBool($found->getValue() !== null, 'Looked for the name.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Keeps a rule's record of the starter it is a copy of, empty for none.
      *
      * @return Result<null>

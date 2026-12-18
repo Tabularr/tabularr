@@ -451,9 +451,9 @@ All notable changes to this project are documented here. The format follows
 - **UI — A preset or rule you add from Templates takes each later fix of its template while you leave
   it as it is.** A column, filter, or style preset added from the Templates tab, each starter preset,
   an Edit Tracks preset added from its Templates, and an Auto Tagging rule added from Starter Rules or
-  saved unchanged from Start From now take the template's new form when an update ships one. A column,
-  filter, or style preset takes the new name too while it still has the template's name, an Edit
-  Tracks preset and a rule keep their names, and a rule keeps its On switch and its tags. A preset or
+  saved unchanged from Start From now take the template's new form when an update ships one. Each one
+  takes the template's new name too while it still has the template's name and no other preset of its
+  kind, or no other rule, has the new one, and a rule keeps its On switch and its tags. A preset or
   rule you change in any way, its name or its description included, keeps what you saved from then
   on, even when you set it back by hand, and so does a duplicate of a preset, so an Edit Tracks preset
   you renamed no longer takes the fixes of its template. The update finds the copies you saved before

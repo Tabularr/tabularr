@@ -184,7 +184,7 @@ name is used rather than a new one. The same twelve are the *Starter Rules* [tag
 which adds them all at once with their groups.
 
 A rule you add from *Starter Rules*, or save from *Start From* without a change, takes a later fix of
-its starter when an update ships one, and keeps its name, its tags, and whether it is on. A rule you
+its starter when an update ships one, and keeps its tags and whether it is on. A rule you
 change in any way, its name included, stays as you saved it, even when you set it back by hand.
 
 *Send Stopped* beside a rule's name means one of its tags reaches a connection whose own auto tagging rule adds the same tag, so this rule doesn't send it there. Hovering it names the linked connection's rule, as [Sending to connections](#sending-to-connections) explains.
@@ -291,7 +291,7 @@ Tags a series where a media server shows a file as another episode than the one 
 
 In the sentence: *any file* and `@video`, because a media server doesn't match a disc image to an episode. A server you haven't connected has no *Episode Match* to read, so the rule looks at the ones you have. *Not Matched* finds the files a server hasn't matched at all.
 
-A rule you added as Wrong Plex Match, which looked at Plex alone, looks at every media server after the update, as long as you haven't changed it. It keeps its name and its tag. A rule you changed stays as you left it.
+A rule you added as Wrong Plex Match, which looked at Plex alone, looks at every media server after the update, as long as you haven't changed it. It keeps its tag, and the first update that changes the rule also names it Wrong Media Server Match, unless another rule has that name. A rule you changed stays as you left it.
 
 #### A season with missing episodes
 

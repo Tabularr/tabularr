@@ -154,7 +154,8 @@ final class StarterRuleCopyUpgradeTest extends TestCase
 
     /**
      * An unchanged copy of Wrong Plex Match, which looked only at Plex, looks at every media server
-     * after the update, and keeps its name, its switch, and its tag. A copy a person changed stays.
+     * after the update and takes the starter's present name, as a copy of a column template takes its
+     * template's, and keeps its switch and its tag. A copy a person changed stays.
      */
     public function testAnUnchangedWrongPlexMatchLooksAtEveryMediaServer(): void
     {
@@ -169,7 +170,7 @@ final class StarterRuleCopyUpgradeTest extends TestCase
 
         $rule = $this->rule($copy);
         $present = $this->present('Wrong Media Server Match');
-        self::assertSame(['Wrong Plex Match', true, [7]], [$rule->name, $rule->enabled, $rule->tagIds]);
+        self::assertSame(['Wrong Media Server Match', true, [7]], [$rule->name, $rule->enabled, $rule->tagIds]);
         self::assertSame(['plex_entry', 'jellyfin_entry', 'emby_entry'], array_column($rule->conditions, 'source'));
         self::assertSame(TitleTagRuleService::normalizeConditions($present['conditions']), $rule->conditions);
         self::assertSame($present['description'], $rule->description);

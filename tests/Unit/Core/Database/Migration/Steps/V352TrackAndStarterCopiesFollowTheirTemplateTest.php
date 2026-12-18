@@ -123,6 +123,9 @@ final class V352TrackAndStarterCopiesFollowTheirTemplateTest extends TestCase
             $file = $this->template($id);
             $names = in_array('en', TrackTemplateLanguage::languages(Cast::toStringKeyedArray($file['config'])), true) && !in_array($code, TrackTemplateLanguage::languages(Cast::toStringKeyedArray($file['config'])), true);
             self::assertSame($code === 'de' && $names ? 'de' : '', $record->language, "$id $code");
+            // The record names the template's name as Templates wrote it, so a second copy with a number keeps
+            // its name when the template is renamed, as Templates' own record says.
+            self::assertSame($record->language === 'de' ? TrackTemplateLanguage::in($file, 'de', 'German')['name'] : $file['name'], $record->templateName, "$id $code");
         }
     }
 
@@ -224,6 +227,7 @@ final class V352TrackAndStarterCopiesFollowTheirTemplateTest extends TestCase
             if ($record !== null) {
                 self::assertSame($id, $record->template);
                 self::assertSame($retired === 0 ? self::starters()[$id]['present'] : $record->savedFingerprint, $record->templateFingerprint);
+                self::assertSame(self::starters()[$id]['names'][0], $record->templateName, "$id rule $ruleId");
             }
         }
     }

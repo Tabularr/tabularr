@@ -216,13 +216,13 @@ JSON;
             if ($record === null) {
                 continue;
             }
-            [$template, $language, $present] = $record;
+            [$template, $language, $present, $templateName] = $record;
             $saved = V349TemplateCopiesFollowTheirTemplate::fingerprint(['config' => $options, 'description' => RowCast::string($row['description'] ?? null), 'name' => $name]);
             $written = self::write($runner, 'task_presets', RowCast::int($row['id'] ?? null), [
                 'template' => $template,
                 'template_fingerprint' => $present ?? $saved,
                 'saved_fingerprint' => $saved,
-                'template_name' => $name,
+                'template_name' => $templateName,
             ] + ($language === self::ENGLISH ? [] : ['language' => $language]), $category);
             if ($written->isFailure()) {
                 return $written;
@@ -257,13 +257,13 @@ JSON;
             if ($match === null) {
                 continue;
             }
-            [$starter, $present] = $match;
+            [$starter, $present, $starterName] = $match;
             $saved = V349TemplateCopiesFollowTheirTemplate::fingerprint(['config' => $config, 'description' => '', 'name' => RowCast::string($row['name'] ?? null)]);
             $written = self::write($runner, 'tag_definitions', RowCast::int($row['id'] ?? null), [
                 'template' => $starter,
                 'template_fingerprint' => $present ?? $saved,
                 'saved_fingerprint' => $saved,
-                'template_name' => RowCast::string($row['name'] ?? null),
+                'template_name' => $starterName,
             ], $category);
             if ($written->isFailure()) {
                 return $written;
@@ -275,13 +275,14 @@ JSON;
     }
 
     /**
-     * The template a copy holds a form of, the language it was written for, and the fingerprint of the
-     * template as this version ships it when the copy holds the present form, or null for a preset that
-     * holds no form of a template.
+     * The template a copy holds a form of, the language it was written for, the fingerprint of the template
+     * as this version ships it when the copy holds the present form, and the template's name as Templates
+     * wrote it for that language, without the number a second copy takes, or null for a preset that holds
+     * no form of a template.
      *
      * @param array<string, mixed> $templates
      * @param array<array-key, mixed> $recipe
-     * @return array{0: string, 1: string, 2: ?string}|null
+     * @return array{0: string, 1: string, 2: ?string, 3: string}|null
      */
     private static function trackRecord(array $templates, array $recipe, string $description, string $name, int $reached): ?array
     {
@@ -319,7 +320,7 @@ JSON;
                         continue;
                     }
 
-                    return [(string) $id, $code, $retired === 0 ? Cast::toString($template['present'] ?? null) : null];
+                    return [(string) $id, $code, $retired === 0 ? Cast::toString($template['present'] ?? null) : null, $swaps ? (string) preg_replace('/ \(\d+\)$/Du', '', $name) : $templateName];
                 }
             }
         }
@@ -328,12 +329,13 @@ JSON;
     }
 
     /**
-     * The starter a rule holds a form of and the starter's fingerprint as this version ships it when the
-     * rule holds the present form, or null for a rule that holds no form of a starter.
+     * The starter a rule holds a form of, the starter's fingerprint as this version ships it when the rule
+     * holds the present form, and the starter's name that the rule's name is, or null for a rule that holds
+     * no form of a starter.
      *
      * @param array<string, mixed> $starters
      * @param array<array-key, mixed> $config
-     * @return array{0: string, 1: ?string}|null
+     * @return array{0: string, 1: ?string, 2: string}|null
      */
     private static function starterOf(array $starters, array $config, string $name, int $reached): ?array
     {
@@ -355,7 +357,7 @@ JSON;
                 foreach (Cast::toList($starter['names'] ?? null) as $starterName) {
                     // A second copy of a starter takes its name with the next number.
                     if (is_string($starterName) && preg_match('/^' . preg_quote($starterName, '/') . '( \d+)?$/D', $name) === 1) {
-                        return [(string) $id, $retired === 0 ? Cast::toString($starter['present'] ?? null) : null];
+                        return [(string) $id, $retired === 0 ? Cast::toString($starter['present'] ?? null) : null, $starterName];
                     }
                 }
             }

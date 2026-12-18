@@ -27,8 +27,10 @@ use App\Web\Repositories\StarterRuleRepository;
  * unchanged from Start From in the rule dialog, gets it from {@see noteCopy()}, and a copy an earlier
  * version saved from the schema step that recognized it. The first web boot of each worker compares the
  * record with the starter. A copy whose name and settings are still what was saved follows its starter,
- * and keeps its name, its On switch, and its output tags, and a copy that is on reconciles again so that
- * its tags follow the new conditions. A copy a person changed in any way, its name included, is their own
+ * and keeps its On switch and its output tags, and a copy that is on reconciles again so that its tags
+ * follow the new conditions. It takes the starter's present name while it has the name the starter had, as
+ * a copy of a column template does, unless another rule has the present one, which happens to a copy that
+ * schema step 352 found under a name the starter had before, because a starter's ID is its name. A copy a person changed in any way, its name included, is their own
  * for good, because the save of a change clears its record, and so is one whose starter this version no
  * longer ships. Turning a copy on or off is no change of the copy.
  *
@@ -67,7 +69,7 @@ final readonly class StarterRuleCopyFollow
         if ($starter === null || !self::holds($config, $starter) || preg_match('/^' . preg_quote($starter['name'], '/') . '( \d+)?$/Du', $copy['name']) !== 1) {
             return Result::successWithBool(false, 'The rule ' . $ruleId . ' is no unchanged copy of the starter ' . $starterId . '.', LogLevel::Debug);
         }
-        $record = new TemplateRecord($starterId, self::fingerprintOf($starter), self::savedFingerprint($copy), $copy['name']);
+        $record = new TemplateRecord($starterId, self::fingerprintOf($starter), self::savedFingerprint($copy), $starter['name']);
         $noted = $this->rules->noteTemplateRecord($ruleId, $record->json())->log($this->resultHandler, __METHOD__);
 
         return $noted->isFailure()
@@ -143,10 +145,14 @@ final readonly class StarterRuleCopyFollow
         if (self::savedFingerprint($copy) !== $record->savedFingerprint) {
             return Result::successWithBool(false, 'Rule ' . $ruleId . ' was changed, so it is the person\'s own.', LogLevel::Debug);
         }
+        $name = $this->nameOf($ruleId, $copy['name'], $starter['name'], $record);
+        if ($name->isFailure()) {
+            return $name;
+        }
         $saved = $this->rules->saveRow(
             $ruleId,
-            $copy['name'],
-            TitleTagRuleService::normalizedName($copy['name']),
+            $name->getValue(),
+            TitleTagRuleService::normalizedName($name->getValue()),
             $copy['enabled'],
             $starter['assignment_mode'],
             $starter['file_match_mode'],
@@ -167,17 +173,40 @@ final readonly class StarterRuleCopyFollow
         if ($now->isFailure()) {
             return $now;
         }
-        $noted = $this->rules->noteTemplateRecord($ruleId, new TemplateRecord($record->template, self::fingerprintOf($starter), self::savedFingerprint($now->getValue()), $record->templateName)->json());
+        // A rule that kept the starter's earlier name, because another rule has the present one, still has the
+        // name the starter had, so it takes the present name at a later change once it is free.
+        $templateName = $name->getValue() === $starter['name'] ? $starter['name'] : $record->templateName;
+        $noted = $this->rules->noteTemplateRecord($ruleId, new TemplateRecord($record->template, self::fingerprintOf($starter), self::savedFingerprint($now->getValue()), $templateName)->json());
         if ($noted->isFailure()) {
             return $noted;
         }
         $this->logger->info(sprintf(
-            'The Auto Tagging rule "%s" was an unchanged copy of the starter rule "%s", so it now has the starter\'s present conditions, file extensions, and description.',
+            'The Auto Tagging rule "%s" was an unchanged copy of the starter rule "%s", so it now has the starter\'s present conditions, file extensions, and description%s.',
             LogText::name($copy['name']),
             LogText::name($starter['name']),
+            $name->getValue() === $copy['name'] ? '' : ', and its present name',
         ), LogCategory::forClass(self::class));
 
         return Result::successWithBool(true, 'Rule ' . $ruleId . ' follows its starter ' . $record->template . '.', LogLevel::Debug);
+    }
+
+    /**
+     * The name a following rule takes: the starter's present name while the rule has the name the starter had
+     * and no other rule has the present one, and else the name it has, as a copy of a column template does.
+     *
+     * @return Result<string>
+     */
+    private function nameOf(int $ruleId, string $current, string $starterName, TemplateRecord $record): Result
+    {
+        if ($starterName === '' || $starterName === $current || $current !== $record->templateName) {
+            return Result::successWithString($current, 'The rule keeps its name.', LogLevel::Debug);
+        }
+        $taken = $this->rules->isNameTakenByAnother(TitleTagRuleService::normalizedName($starterName), $ruleId);
+        if ($taken->isFailure()) {
+            return $taken;
+        }
+
+        return Result::successWithString($taken->getValue() ? $current : $starterName, 'The name of the rule was chosen.', LogLevel::Debug);
     }
 
     /**

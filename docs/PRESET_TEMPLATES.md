@@ -940,15 +940,22 @@ template the same way, with the same `TemplateRecord`, kept in the `template_jso
 
 - `TrackPresetTemplates::import()`, which Templates and the starter presets of a new install save
   through, gives a copy its record through `TrackTemplateCopyFollow::noteCopy()`. The record names the
-  language Templates wrote the copy for, empty for English, and the copy follows in that language.
+  language Templates wrote the copy for, empty for English, and the copy follows in that language, and
+  it names the template's name as Templates wrote it for that language, so a second copy saved with a
+  number keeps its name.
 - Add in Starter Rules, and a save of a new rule from Start From in the rule dialog, give a rule its
   record through `StarterRuleCopyFollow::noteCopy()` when the rule is the starter's, with the starter's
-  name or that name with the number a second copy takes. A rule saved with a change keeps none.
+  name or that name with the number a second copy takes, and the record names the starter's name. A rule
+  saved with a change keeps none. A starter's ID is its name, so a starter under a new name is a new
+  starter, and the copies of the old one follow nothing. Only a rule that step 352 found under a name the
+  starter had before, such as Wrong Plex Match, takes the present name.
 - `TrackTemplateCopyFollow::follow()` and `StarterRuleCopyFollow::follow()` run on every web boot after
   `TemplateCopyFollow`. A copy whose template has a new fingerprint and whose stored name, description,
   and options, or name and settings, still have the fingerprint it was saved with takes the template's
   present recipe and description, or the starter's present conditions, modes, file extensions, and
-  description. It keeps its name. A rule keeps its On switch and its output tags, and one that is on
+  description. It takes the template's new name, written for its language, or the starter's present
+  name, only while it has the name in its record and no other Edit Tracks preset, or no other rule, has
+  the new one, as a copy of a column template does. A rule keeps its On switch and its output tags, and one that is on
   reconciles again. Each copy is read and written in one write transaction, so a person's save in
   another worker comes wholly before or wholly after it, and a second worker that follows at the same
   start writes nothing.
@@ -972,7 +979,8 @@ not yet upgraded its copies past it, by the setting the step drops, because a co
 the install had upgraded is one a person set back by hand. A renamed copy is a person's own, as it is
 after this version. A copy at the form this version ships records the fingerprint of the template, so it
 stays as it is, and a copy at an earlier form records its own, so the next start gives it the present
-form.
+form. The record names the name the copy has without its number, which for a rule can be a name the
+starter had before, so such a rule takes the starter's present name when it next follows.
 
 Steps 313 to 334 brought the fixes of their versions to the copies of the templates they changed. Each
 finds a copy by a name its template had and by the SHA-256 of each form an install saved, as

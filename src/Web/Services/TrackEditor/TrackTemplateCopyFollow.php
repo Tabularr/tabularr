@@ -31,8 +31,9 @@ use App\Web\ValueCatalogs\LanguageCatalog;
  * gets it from {@see noteCopy()}, and a copy an earlier version saved from the schema step that recognized
  * it. The record names the language Templates wrote the copy for, and the copy follows in that language.
  * The first web boot of each worker compares the record with the template file. A copy whose name,
- * description, and options are still what was saved follows its template, and keeps its name and its run
- * options. A copy a person changed in any way, its name included, is their own for good, because the save
+ * description, and options are still what was saved follows its template and keeps its run options, and it
+ * takes the template's new name while it has the name the template had, as a copy of a column template
+ * does, unless another preset has the new one. A copy a person changed in any way, its name included, is their own for good, because the save
  * of a change clears its record, and so is one whose template this version no longer ships. A follow saves
  * through the recipe's parser, so a new template that this install cannot read leaves the copy as it was.
  *
@@ -67,12 +68,13 @@ final readonly class TrackTemplateCopyFollow
             return $stored;
         }
         $copy = $stored->getValue();
+        $code = $language === TrackTemplateLanguage::CODE ? '' : $language;
         $record = new TemplateRecord(
             $template,
             $file->getValue()['fingerprint'],
             self::savedFingerprint($copy),
-            $copy['name'],
-            $language === TrackTemplateLanguage::CODE ? '' : $language,
+            $this->inLanguage($file->getValue()['template'], $code)['name'],
+            $code,
         );
 
         return $this->presets->noteTemplateRecord($presetId, $record->json())->log($this->resultHandler, __METHOD__);
@@ -132,6 +134,10 @@ final readonly class TrackTemplateCopyFollow
             return Result::successWithBool(false, 'Copy ' . $presetId . ' was changed, so it is the person\'s own.', LogLevel::Debug);
         }
         $written = $this->inLanguage($file['template'], $record->language);
+        $name = $this->nameOf($presetId, $copy['name'], $written['name'], $record);
+        if ($name->isFailure()) {
+            return $name;
+        }
         $options = $copy['options'];
         $options['track_recipe'] = TrackRecipeCodec::regenerateRuleIds(Cast::toStringKeyedArray($written['config']));
         /** @var array<string, mixed> $options */
@@ -140,7 +146,7 @@ final readonly class TrackTemplateCopyFollow
             return $normalized;
         }
         $saved = $this->presets->updatePreset($presetId, [
-            'preset_name' => $copy['name'],
+            'preset_name' => $name->getValue(),
             'task_key'    => $this->taskRegistry->keyFor(EditTracks::class),
             'description' => $written['description'],
             'options'     => $normalized->getValue(),
@@ -156,19 +162,42 @@ final readonly class TrackTemplateCopyFollow
             $record->template,
             $file['fingerprint'],
             self::savedFingerprint($now->getValue()),
-            $record->templateName,
+            // A copy that kept the template's earlier name, because another preset has the new one, still
+            // has the name the template had, so it takes the new name at a later change once it is free.
+            $name->getValue() === $written['name'] ? $written['name'] : $record->templateName,
             $record->language,
         )->json());
         if ($noted->isFailure()) {
             return $noted;
         }
         $this->logger->info(sprintf(
-            'The Edit Tracks preset "%s" was an unchanged copy of the template "%s", so it now has the template\'s present order and description.',
+            'The Edit Tracks preset "%s" was an unchanged copy of the template "%s", so it now has the template\'s present order and description%s.',
             LogText::name($copy['name']),
             LogText::name($written['name']),
+            $name->getValue() === $copy['name'] ? '' : ', and its present name',
         ), LogCategory::forClass(self::class));
 
         return Result::successWithBool(true, 'Copy ' . $presetId . ' follows its template ' . $record->template . '.', LogLevel::Debug);
+    }
+
+    /**
+     * The name a following copy takes: the template's present name in the copy's language while the copy has
+     * the name the template had and no other Edit Tracks preset has the present one, and else the name it has,
+     * as a copy of a column template does.
+     *
+     * @return Result<string>
+     */
+    private function nameOf(int $presetId, string $current, string $templateName, TemplateRecord $record): Result
+    {
+        if ($templateName === '' || $templateName === $current || $current !== $record->templateName) {
+            return Result::successWithString($current, 'The copy keeps its name.', LogLevel::Debug);
+        }
+        $taken = $this->presets->isNameTakenByAnother($this->taskRegistry->keyFor(EditTracks::class), $templateName, $presetId);
+        if ($taken->isFailure()) {
+            return $taken;
+        }
+
+        return Result::successWithString($taken->getValue() ? $current : $templateName, 'The name of the copy was chosen.', LogLevel::Debug);
     }
 
     /**

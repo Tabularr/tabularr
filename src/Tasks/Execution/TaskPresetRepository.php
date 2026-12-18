@@ -797,6 +797,24 @@ class TaskPresetRepository
     }
 
     /**
+     * Whether another preset of the task has the name, ignoring case, so that a copy that follows its
+     * template cannot take it.
+     *
+     * @return Result<bool>
+     */
+    public function isNameTakenByAnother(string $taskKey, string $name, int $presetId): Result
+    {
+        $available = $this->checkNameAvailable($name, $taskKey, $presetId);
+        if ($available->isInvalidArgumentFailure()) {
+            return Result::successWithBool(true, 'Another preset has the name.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $available->isFailure()
+            ? $available
+            : Result::successWithBool(false, 'No other preset has the name.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Refuses a name another preset of $taskKey holds, ignoring case.
      *
      * @return Result<null>

@@ -120,6 +120,33 @@ final class TrackTemplateCopyFollowTest extends TestCase
         self::assertSame(0, $this->assertSucceeded($this->follow($newer)->follow()), 'A second start changes nothing.');
     }
 
+    /**
+     * A copy that still has its template's name takes the template's new name in its own language, as a
+     * copy of a column template does, while a second copy with a number keeps its name. A copy keeps the
+     * earlier name while another preset has the new one, and takes it at a later change of the template once
+     * the name is free.
+     */
+    public function testACopyWithItsTemplatesNameTakesTheNewName(): void
+    {
+        $english = $this->import('en');
+        $second = $this->import('en');
+        $german = $this->import('de');
+        $other = $this->import('de');
+        $this->save($other, ['preset_name' => 'German Leads']);
+
+        self::assertSame(3, $this->assertSucceeded($this->follow($this->newerTemplate(null, 'English Leads'))->follow()));
+
+        $names = fn(): array => array_map(fn(int $id): string => $this->assertSucceeded($this->presets->storedCopy($id))['name'], [$english, $second, $german]);
+        self::assertSame(['English Leads', 'English First (2)', 'German First'], $names());
+        self::assertSame('English Leads', TemplateRecord::fromJson($this->assertSucceeded($this->presets->storedCopy($english))['template_json'])?->templateName);
+        self::assertSame('German First', TemplateRecord::fromJson($this->assertSucceeded($this->presets->storedCopy($german))['template_json'])?->templateName);
+
+        $this->save($other, ['preset_name' => 'Mine']);
+        self::assertSame(3, $this->assertSucceeded($this->follow($this->newerTemplate(null, 'English Leads', 'Puts English audio first.'))->follow()));
+
+        self::assertSame(['English Leads', 'English First (2)', 'German Leads'], $names());
+    }
+
     /** A copy a person renamed keeps its form, because a rename makes the copy theirs. */
     public function testARenamedCopyIsThePersonsOwn(): void
     {
@@ -312,11 +339,12 @@ final class TrackTemplateCopyFollowTest extends TestCase
 
     /**
      * An app folder whose English First is a newer form, with the subtitles' order left out, or with
-     * `$recipe` in place of its recipe.
+     * `$recipe` in place of its recipe, with `$name` in place of its name when one is given, and with
+     * `$description`.
      *
      * @param array<string, mixed>|null $recipe
      */
-    private function newerTemplate(?array $recipe = null): string
+    private function newerTemplate(?array $recipe = null, ?string $name = null, string $description = self::NEWER_DESCRIPTION): string
     {
         $dir = $this->createTemporaryDirectory('newer-tracks');
         mkdir($dir . '/web/assets/templates/tracks', 0o777, true);
@@ -328,7 +356,8 @@ final class TrackTemplateCopyFollowTest extends TestCase
         $config = Cast::toStringKeyedArray($template['config']);
         unset($config['text']);
         $template['config'] = $recipe === null ? $config : ['version' => 2] + $recipe;
-        $template['description'] = self::NEWER_DESCRIPTION;
+        $template['description'] = $description;
+        $template['name'] = $name ?? $template['name'];
         self::assertNotFalse(file_put_contents($path, json_encode($template, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT)));
 
         return $dir;

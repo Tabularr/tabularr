@@ -92,6 +92,41 @@ final class StarterRuleCopyFollowTest extends TestCase
         self::assertSame(0, $this->assertSucceeded($this->follow($newer)->follow()), 'A second start changes nothing.');
     }
 
+    /**
+     * A rule that step 352 found under a name the starter had before takes the starter's present name when it
+     * follows, as a copy of a column template does, while a rule with that name and a number keeps its name,
+     * and a rule keeps the earlier name while another rule has the present one.
+     */
+    public function testACopyWithItsStartersEarlierNameTakesThePresentName(): void
+    {
+        $earlier = $this->saveFrom('Ultra HD');
+        $numbered = $this->saveFrom('Ultra HD 2');
+        foreach ([$earlier, $numbered] as $ruleId) {
+            $copy = $this->assertSucceeded($this->rules->storedCopy($ruleId));
+            $this->assertSucceeded($this->rules->noteTemplateRecord($ruleId, new TemplateRecord('4k', hash('sha256', 'an earlier form'), TemplateRecord::fingerprintOf($copy['config'], '', $copy['name']), 'Ultra HD')->json()));
+        }
+
+        self::assertSame(2, $this->assertSucceeded($this->follow(self::APP_DIR)->follow()));
+
+        self::assertSame('4K', $this->assertSucceeded($this->rules->storedCopy($earlier))['name']);
+        self::assertSame('4K', TemplateRecord::fromJson($this->assertSucceeded($this->rules->storedCopy($earlier))['template_json'])?->templateName);
+        self::assertSame('Ultra HD 2', $this->assertSucceeded($this->rules->storedCopy($numbered))['name']);
+    }
+
+    /** A rule keeps the starter's earlier name while another rule has the present one. */
+    public function testACopyKeepsItsNameWhileAnotherRuleHasThePresentOne(): void
+    {
+        $this->saveFrom('4K', 'sync');
+        $earlier = $this->saveFrom('Ultra HD');
+        $copy = $this->assertSucceeded($this->rules->storedCopy($earlier));
+        $this->assertSucceeded($this->rules->noteTemplateRecord($earlier, new TemplateRecord('4k', hash('sha256', 'an earlier form'), TemplateRecord::fingerprintOf($copy['config'], '', $copy['name']), 'Ultra HD')->json()));
+
+        self::assertSame(1, $this->assertSucceeded($this->follow(self::APP_DIR)->follow()));
+
+        self::assertSame('Ultra HD', $this->assertSucceeded($this->rules->storedCopy($earlier))['name']);
+        self::assertSame('Ultra HD', TemplateRecord::fromJson($this->assertSucceeded($this->rules->storedCopy($earlier))['template_json'])?->templateName);
+    }
+
     /** A rule a person renamed, or changed and set back, is theirs, while one they only turned on follows. */
     public function testAChangedCopyIsThePersonsOwn(): void
     {
