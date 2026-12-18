@@ -24,16 +24,18 @@ let observer = null;
 const watched = new WeakSet();
 
 /**
- * The width the head takes: that of its first `count` characters that fit with the ellipsis in
- * `room`, or null when the whole text fits and the head keeps its own width.
+ * The width the head takes: that of its first characters that fit with the ellipsis in `room`, up
+ * to the last that is not a space, so the title reads "Strongest…" and never "Strongest …", or null
+ * when the whole text fits and the head keeps its own width.
  *
  * @param {(count: number) => number} widthOf the width of the head's first `count` characters
- * @param {number} length how many characters the head holds
+ * @param {string} text the head's text
  * @param {number} room the width the row leaves the head
  * @param {number} ellipsisWidth the width of the ellipsis
  * @returns {number|null}
  */
-export function fittedHeadWidth(widthOf, length, room, ellipsisWidth) {
+export function fittedHeadWidth(widthOf, text, room, ellipsisWidth) {
+    const length = text.length;
     if (widthOf(length) <= room) {
         return null;
     }
@@ -47,6 +49,9 @@ export function fittedHeadWidth(widthOf, length, room, ellipsisWidth) {
         } else {
             high = middle - 1;
         }
+    }
+    while (low > 0 && /\s/.test(text[low - 1])) {
+        low--;
     }
 
     return Math.min(room, widthOf(low) + ellipsisWidth);
@@ -65,8 +70,12 @@ export function fitUnitName(name) {
     }
     head.style.removeProperty("flex");
     head.style.removeProperty("width");
-    const room = name.clientWidth - tail.offsetWidth;
-    if (room <= 0 || head.scrollWidth <= room) {
+    // The measured boxes are drawn sizes, which a scale animation shrinks while the monitor opens
+    // without a resize to fit the row again after it, so each is divided by the row's drawn scale.
+    const scale = drawnScale(name);
+    // Fractions count, because a whole-pixel width would cut a title that fits to the pixel.
+    const room = (name.getBoundingClientRect().width - tail.getBoundingClientRect().width) / scale;
+    if (room <= 0 || head.scrollWidth <= Math.floor(room)) {
         return;
     }
     const text = firstText(head);
@@ -80,15 +89,19 @@ export function fitUnitName(name) {
         range.setEnd(text, count);
         const box = range.getBoundingClientRect();
 
-        return count === 0 ? 0 : box.right - start;
+        return count === 0 ? 0 : (box.right - start) / scale;
     };
-    const width = fittedHeadWidth(widthOf, text.length, room, ellipsisWidth(head));
+    // Half a pixel of slack, so a title the browser draws whole is never measured as cut.
+    if (widthOf(text.length) <= room + 0.5) {
+        return;
+    }
+    const width = fittedHeadWidth(widthOf, text.data, room, ellipsisWidth(head) / scale);
     if (width === null) {
         return;
     }
-    // Half a pixel more than measured, so rounding never cuts one character more than measured.
+    // Rounded up to half a pixel, so rounding never cuts one character more than measured.
     head.style.flex = "0 0 auto";
-    head.style.width = `${Math.min(room, Math.ceil((width + 0.5) * 2) / 2)}px`;
+    head.style.width = `${Math.min(room, Math.ceil(width * 2) / 2)}px`;
 }
 
 /**
@@ -114,6 +127,26 @@ export function initUnitNameFit() {
         observer = new ResizeObserver((entries) => entries.forEach((entry) => fitUnitNames(entry.target)));
     }
     void document.fonts?.ready.then(() => fitUnitNames(document));
+}
+
+/**
+ * How many drawn pixels a pixel of the page's layout takes in `element`, which is below 1 while a
+ * transform shrinks it and 1 otherwise.
+ *
+ * @param {HTMLElement} element
+ * @returns {number}
+ */
+function drawnScale(element) {
+    const style = getComputedStyle(element);
+    let laidOut = parseFloat(style.width);
+    if (style.boxSizing !== "border-box") {
+        for (const side of ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]) {
+            laidOut += parseFloat(style[/** @type {any} */ (side)]) || 0;
+        }
+    }
+    const drawn = element.getBoundingClientRect().width;
+
+    return laidOut > 0 && drawn > 0 ? drawn / laidOut : 1;
 }
 
 /**
