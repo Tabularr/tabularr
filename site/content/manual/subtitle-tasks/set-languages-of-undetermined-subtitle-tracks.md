@@ -14,7 +14,7 @@ help:
 
 ## When to use it
 
-Reach for it when a player lists a subtitle track inside a video as an unknown or undetermined language, because the track carries no language tag. The task reads the track's text, and when the text reads clearly as one language it tags the track with that language. A PGS picture subtitle, and a VobSub picture subtitle of a Matroska file, is read too once Tesseract and its models are installed on {page:Settings.Tools}. A track Tabularr is not sure of, and a DVB picture subtitle, keep their tag and are listed, so you choose their language yourself in *Edit Tracks*.
+Reach for it when a player lists a subtitle track inside a video as an unknown or undetermined language, because the track carries no language tag. The task reads the track's text, and when the text reads clearly as one language it tags the track with that language. A PGS, VobSub, or DVB picture subtitle is read too once Tesseract and its models are installed on {page:Settings.Tools}. A track Tabularr is not sure of keeps its tag and is listed, so you choose its language yourself in *Edit Tracks*.
 
 ## What it does
 
@@ -26,9 +26,9 @@ A player and a media server read a subtitle track's language from its tag. A tra
 
 1. It looks in the library database for videos whose media information lists a subtitle track with no language. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
 2. It reads an MKV's subtitle tracks with mkvmerge, and an MP4's or an M4V's with FFprobe beside its stored media information, and takes each one tagged `und` or with no tag. An MP4 or an M4V whose stored media information is older than the file is left until a scan reads it again, because its tracks may not be the file's.
-3. A DVB picture subtitle, and a VobSub picture subtitle of a file other than Matroska, is not read, so it keeps its tag and the row says so. A PGS picture subtitle, and a VobSub picture subtitle of a Matroska file, is read with Tesseract when Tesseract runs and at least one of its models is installed, and otherwise keeps its tag with a row that says what reads it.
+3. A PGS, VobSub, or DVB picture subtitle is read with Tesseract when Tesseract runs and at least one of its models is installed, and otherwise keeps its tag with a row that says what reads it. A VobSub track of an MP4 or an M4V is first copied alone into an MKV file in the temp folder, which is deleted once the track is out.
 4. It copies each text track out of the video and reads which language it reads as. Of a picture track, Tesseract reads 60 cues spread over the track with every installed model at once, and their text is read the same way. Fewer cues left more tracks unsure, and no number of cues set a wrong language.
-5. A track Tabularr is not sure of keeps its tag, and the row says why: too little text, two languages in its lines, two close languages that read alike, or few words of a language Tabularr knows. The row names the language it reads most like.
+5. A track Tabularr is not sure of keeps its tag, and the row says why: too little text, two languages in its lines, another language in more than a third of its cues, two close languages that read alike, or few words of a language Tabularr knows. The row names the language it reads most like. A track of one language with a few cues of another, such as a song, is still set.
 6. When *Languages to Set* lists languages and a track reads as another one, the track keeps its tag.
 7. For an MKV, it writes each language into the file's header with mkvpropedit, where the file stands.
 8. For an MP4 or an M4V, it writes a new file with FFmpeg that copies every track and carries the new languages, and installs it in the original's place.
@@ -67,9 +67,13 @@ A video skipped with a reason keeps every tag. To choose the language of a track
 
 ## Pitfalls and quirks
 
-### A picture subtitle is read only as PGS or VobSub, and only with Tesseract
+### A picture subtitle is read only with Tesseract
 
-A PGS, VobSub, or DVB track is a series of pictures. Tabularr reads the text of a PGS track, and of a VobSub track of a Matroska file, with Tesseract, which {page:Settings.Tools} says how to install, and the language models *Install* there downloads. A track whose language has no installed model is read with the models that are installed, so its text may read as no language Tabularr is sure of, and *Install* on the *Other Subtitle Languages* line lets it read. A DVB track, a VobSub track of another container, and a PGS or VobSub track while Tesseract or every model is missing, keeps its `und` tag and is named in the row, so you can set it in *Edit Tracks*.
+A PGS, VobSub, or DVB track is a series of pictures. Tabularr reads its text with Tesseract, which {page:Settings.Tools} says how to install, and the language models *Install* there downloads. A track whose language has no installed model is read with the models that are installed, so its text may read as no language Tabularr is sure of, and *Install* on the *Other Subtitle Languages* line lets it read. A picture track while Tesseract or every model is missing keeps its `und` tag and is named in the row, so you can set it in *Edit Tracks*.
+
+### A track in two languages keeps its tag
+
+A dual subtitle, which shows two languages in every cue, and a track whose cues take turns in two languages keep their tag, because either language alone would be half the truth. The row says why and names the language it reads most like.
 
 ### A forced track is often too short
 
@@ -78,6 +82,10 @@ A forced track of a few lines often holds too little text to tell its language, 
 ### A dialect is written as its language
 
 The text tells a language, not a region, so a track in Brazilian Portuguese is tagged `pt`, not `pt-BR`. Set the region in *Edit Tracks* when it matters to you.
+
+### A media server reads the language at its next scan
+
+Turn on *Ask Connections to Rescan* for the run, so Plex, Jellyfin, and Emby read the new languages without waiting for their own scan.
 
 ## Examples
 

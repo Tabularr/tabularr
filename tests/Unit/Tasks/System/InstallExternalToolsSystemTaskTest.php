@@ -496,6 +496,17 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         self::assertSame('Stopped after 5 seconds, the time limit per run.', $result->getMessage());
     }
 
+    /** A failure that ends its own sentence, as the bzip2 one does, gets no second period from the run's summary. */
+    public function testAFailureThatEndsItsSentenceGetsNoSecondPeriod(): void
+    {
+        $result = $this->task($this->downloaderFailingWith('Install bzip2 and install the tool again.'))
+            ->execute($this->context(['package' => 'mediainfo']), $this->reporter());
+
+        self::assertTrue($result->isFailure());
+        self::assertStringEndsWith('Install bzip2 and install the tool again.', $result->getMessage());
+        self::assertStringNotContainsString('..', $result->getMessage());
+    }
+
     private function task(ToolDownloader $downloader, ?ToolDownloadCatalog $catalog = null, ?\App\Tasks\Execution\TaskDeadline $deadline = null, ?SpyLogger $logger = null): InstallExternalToolsSystemTask
     {
         $catalog ??= new ToolDownloadCatalog();

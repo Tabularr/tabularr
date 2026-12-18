@@ -397,7 +397,8 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
         $noun = array_all($marked, static fn(TrackSnapshot $track): bool => $track->streamKind === StreamKind::Audio)
             ? ['audio track', 'audio tracks'] : ['track', 'tracks'];
         $report = FileReport::summary($verb . ' ' . CountFormatter::withNoun(count($marked), $noun[0], $noun[1]) . ' as commentary')
-            ->withDetail(FileReportDetail::tags($verb, array_map(fn(TrackSnapshot $track): array => TrackLabel::of($this->languageUtils, $track), $marked), FileReportTagTone::Changed));
+            ->withDetail(FileReportDetail::tags($verb, array_map(fn(TrackSnapshot $track): array => TrackLabel::of($this->languageUtils, $track), $marked), FileReportTagTone::Changed)
+                ->withFormats(TrackLabel::formats($marked)));
 
         foreach ($this->leftLines($left) as $line) {
             $report = $report->withDetail($line);
@@ -416,7 +417,7 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
     {
         return array_map(fn(array $one): FileReportDetail => FileReportDetail::text(
             'Left ' . TrackLabel::line($this->languageUtils, $one[0]) . ' as it is, because ' . $one[1] . '. Edit Tracks marks it if it is a commentary.',
-        ), $left);
+        )->withFormats([TrackLabel::format($one[0])]), $left);
     }
 
     /** @return list<string> */

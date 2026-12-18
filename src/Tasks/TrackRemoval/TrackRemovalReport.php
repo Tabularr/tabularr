@@ -6,6 +6,7 @@ namespace App\Tasks\TrackRemoval;
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoText;
 use App\Tasks\Batch\Results\FileReport;
@@ -29,7 +30,7 @@ final class TrackRemovalReport
         $verb = $dryRun ? 'Would remove' : 'Removed';
 
         return FileReport::summary(sprintf('%s %s', $verb, CountFormatter::withNoun($count, $kind . ' track', $kind . ' tracks')))
-            ->withDetail(FileReportDetail::tags($verb, self::tagItems($languageUtils, $removedTracks, $reasons), FileReportTagTone::Removed));
+            ->withDetail(FileReportDetail::tags($verb, self::tagItems($languageUtils, $removedTracks, $reasons), FileReportTagTone::Removed)->withFormats(self::formats($removedTracks)));
     }
 
     /**
@@ -42,7 +43,7 @@ final class TrackRemovalReport
      */
     public static function keptAll(LanguageUtils $languageUtils, array $tracks, array $reasons): FileReportDetail
     {
-        return FileReportDetail::tags('Kept', self::tagItems($languageUtils, $tracks, $reasons), FileReportTagTone::Kept);
+        return FileReportDetail::tags('Kept', self::tagItems($languageUtils, $tracks, $reasons), FileReportTagTone::Kept)->withFormats(self::formats($tracks));
     }
 
     /**
@@ -53,7 +54,22 @@ final class TrackRemovalReport
      */
     public static function keptByPerson(LanguageUtils $languageUtils, array $tracks): FileReportDetail
     {
-        return FileReportDetail::tags('Kept as you chose', self::tagItems($languageUtils, $tracks, []), FileReportTagTone::Kept);
+        return FileReportDetail::tags('Kept as you chose', self::tagItems($languageUtils, $tracks, []), FileReportTagTone::Kept)->withFormats(self::formats($tracks));
+    }
+
+    /**
+     * MediaInfo's formats of the tracks, which the task monitor names as the media table does.
+     *
+     * @param list<MediaInfoAudio|MediaInfoText> $tracks
+     * @return list<array{kind: string, format: string, profile: string}>
+     */
+    private static function formats(array $tracks): array
+    {
+        return array_map(static fn(MediaInfoAudio|MediaInfoText $track): array => [
+            'kind'    => $track instanceof MediaInfoAudio ? MediaInfoDisplayLabels::KIND_AUDIO : MediaInfoDisplayLabels::KIND_TEXT,
+            'format'  => trim((string) $track->format),
+            'profile' => $track instanceof MediaInfoAudio ? trim((string) $track->formatProfile) : '',
+        ], $tracks);
     }
 
     /**

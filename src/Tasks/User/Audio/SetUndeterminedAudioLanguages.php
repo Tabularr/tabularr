@@ -39,6 +39,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsAudioFfmpegCannotDecode;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
@@ -116,6 +117,8 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
 )]
 class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
 {
+    use SkipsAudioFfmpegCannotDecode;
+
     /** A language nothing confirms could be a dub's, so a run sets one only when a person asks. */
     public const bool DEFAULT_SET_UNCONFIRMED = false;
 
@@ -189,6 +192,10 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        $undecodable = self::undecodableAudioSkip($taskRunFile);
+        if ($undecodable !== null) {
+            return $undecodable;
+        }
         $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $read = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
@@ -331,13 +338,13 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
         ))->withDetail(FileReportDetail::tags($verb, array_map(fn(UndeterminedLanguage $answer): array => [
             'text' => TrackLabel::language($this->languageUtils, (string) $answer->language),
             'title' => TrackLabel::place($answer->track) . '. ' . self::confirmation($answer),
-        ], $set), FileReportTagTone::Changed));
+        ], $set), FileReportTagTone::Changed)->withFormats(array_map(static fn(UndeterminedLanguage $answer): array => TrackLabel::format($answer->track), $set)));
         foreach ($set as $answer) {
             if (!$answer->confirmed) {
                 $report = $report->withDetail(FileReportDetail::text(
                     ($dryRun ? 'Would set ' : 'Set ') . TrackLabel::place($answer->track) . ' to ' . TrackLabel::language($this->languageUtils, (string) $answer->language)
                     . ', which nothing confirms, because ' . $answer->why . '.',
-                ));
+                )->withFormats([TrackLabel::format($answer->track)]));
             }
         }
 
@@ -384,7 +391,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
             if ($answer->listened && $answer->heard === null) {
                 $line .= ' Tabularr could not hear its language, because ' . $answer->heardWhy . '.';
             }
-            $lines[] = FileReportDetail::text($line);
+            $lines[] = FileReportDetail::text($line)->withFormats([TrackLabel::format($answer->track)]);
         }
 
         return $lines;

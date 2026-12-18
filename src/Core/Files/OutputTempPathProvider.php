@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\ScriptTaskApi;
+use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ProcessUtils;
 use App\Core\Utils\ResultHandler;
@@ -63,9 +64,12 @@ class OutputTempPathProvider
      * @param list<string>|null $sizedBy The files whose sizes together estimate the output's,
      *                                   when the source does not, as for a subtitle file read
      *                                   from a video's picture track, or null for the source.
+     * @param int|null $outputBytes The output's size, when the task knows it before it writes,
+     *                              as for a subtitle it has read or a script it has written,
+     *                              which takes the place of every other estimate.
      * @return Result<string>
      */
-    public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null): Result
+    public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
     {
         $rootResult = $this->rootFor($sourcePath);
         if ($rootResult->isFailure()) {
@@ -73,7 +77,7 @@ class OutputTempPathProvider
         }
         $root = $rootResult->getValue();
 
-        return $this->issuePath($root, $sourcePath, $sourcePath, $extension, $sizedBy, installsBeside: true);
+        return $this->issuePath($root, $sourcePath, $sourcePath, $extension, $sizedBy, installsBeside: true, outputBytes: $outputBytes);
     }
 
     /**
@@ -109,9 +113,10 @@ class OutputTempPathProvider
      * @param bool $installsBeside Whether the output installs beside the source, so a root in
      *                             another folder also needs room there for the output's copy,
      *                             while the original still holds its own.
+     * @param int|null $outputBytes The output's known size, which takes the place of `$sizedBy`.
      * @return Result<string>
      */
-    private function issuePath(string $root, string $sourcePath, string $namePath, ?string $extension, ?array $sizedBy = null, bool $installsBeside = false): Result
+    private function issuePath(string $root, string $sourcePath, string $namePath, ?string $extension, ?array $sizedBy = null, bool $installsBeside = false, ?int $outputBytes = null): Result
     {
         $this->removeAbandonedOutputs($sourcePath);
 
@@ -122,13 +127,13 @@ class OutputTempPathProvider
             )->withCause($created)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $spaceResult = $this->checkFreeSpace($root, $sourcePath, $sizedBy ?? [$sourcePath]);
+        $spaceResult = $this->checkFreeSpace($root, $sourcePath, $sizedBy ?? [$sourcePath], $outputBytes);
         if ($spaceResult->isFailure()) {
             return $spaceResult;
         }
         $beside = dirname($sourcePath);
         if ($installsBeside && !PathNormalizer::equalsOnDisk($root, TempDirectoryNames::outputTempDirectoryFor($beside))) {
-            $besideResult = $this->checkFreeSpace($beside, $sourcePath, $sizedBy ?? [$sourcePath]);
+            $besideResult = $this->checkFreeSpace($beside, $sourcePath, $sizedBy ?? [$sourcePath], $outputBytes);
             if ($besideResult->isFailure()) {
                 return $besideResult;
             }
@@ -340,18 +345,21 @@ class OutputTempPathProvider
     /**
      * Refuse before the work starts when the chosen root cannot hold the output.
      *
-     * The source's own size is the estimate: a remux is roughly its input, a re-encode is
-     * usually smaller, and the margin covers the cases where "roughly" is generous.
+     * The source's own size is the estimate unless the caller gives a better one: a remux is
+     * roughly its input, a re-encode is usually smaller, and the margin covers the cases where
+     * "roughly" is generous. An output estimated under a hundredth of the margin, such as a
+     * subtitle file, keeps only its own size free, because it cannot fill a disk, and a disk that
+     * is nearly full is where a person most needs a small file written.
      * `disk_free_space()` returning false is not a refusal, because a share that will not
      * answer the question has not said no.
      *
      * @param list<string> $sizedBy
      * @return Result<string>
      */
-    private function checkFreeSpace(string $root, string $sourcePath, array $sizedBy): Result
+    private function checkFreeSpace(string $root, string $sourcePath, array $sizedBy, ?int $outputBytes = null): Result
     {
-        $needed = 0;
-        foreach ($sizedBy as $path) {
+        $needed = $outputBytes ?? 0;
+        foreach ($outputBytes === null ? $sizedBy : [] as $path) {
             $size = @filesize(WindowsLongPath::forPhp($path));
             if ($size === false) {
                 return Result::successWithString($root, 'Source size unknown; no space check.', LogLevel::Debug)
@@ -371,21 +379,23 @@ class OutputTempPathProvider
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        $required = (float) $needed + (float) SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES;
-        if ($free >= $required) {
+        $margin = $needed * 100 < SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES ? 0 : SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES;
+        if ($free >= (float) $needed + (float) $margin) {
             return Result::successWithString($root, 'Enough free space.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
+        $size = new ByteFormatter();
+        $message = $margin === 0
+            ? sprintf('The disk of %s has %s free, less than the %s the output of %s needs, so it was not written.', $root, $size->formatStaged((int) $free), $size->formatStaged($needed), LogText::path($sourcePath))
+            : sprintf(
+                'The disk of %s has %s free, and Tabularr keeps %s free beside each output it writes, so the output of %s, about %s, was not written.',
+                $root,
+                $size->formatStaged((int) $free),
+                $size->formatStaged($margin),
+                LogText::path($sourcePath),
+                $size->formatStaged($needed),
+            );
 
-        return Result::fileSystemFailure(sprintf(
-            'Not enough free space in %s for the output of %s: %d bytes free, %d needed '
-            . '(the source is %d bytes, plus a %d byte margin).',
-            $root,
-            LogText::path($sourcePath),
-            (int) $free,
-            (int) $required,
-            $needed,
-            SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES,
-        ))->withCategory(LogCategory::forClass(self::class));
+        return Result::fileSystemFailure($message)->withCategory(LogCategory::forClass(self::class));
     }
 }

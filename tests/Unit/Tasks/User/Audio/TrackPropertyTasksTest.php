@@ -38,6 +38,7 @@ use App\Tasks\TrackEdit\TrackSourceMatcher;
 use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
 use App\Tasks\User\Audio\MarkCommentaryTracks;
 use App\Tasks\User\Audio\SetUndeterminedAudioLanguages;
+use App\Web\Presenters\ReportFormatNames;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Logging\SpyLogger;
@@ -228,6 +229,34 @@ final class TrackPropertyTasksTest extends TestCase
     private static function lines(ProcessOutcome $outcome): array
     {
         return array_values(array_filter(array_map(static fn($detail): string => $detail->text, $outcome->report->details ?? [])));
+    }
+
+    /**
+     * The task monitor names a track's format as the media table does, TrueHD for MediaInfo's
+     * "MLP FBA", in the row of the tracks a run marked and in the line of a track it left, while
+     * the stored report keeps MediaInfo's own format.
+     */
+    public function testTheMonitorNamesAMarkedTracksFormatAsTheMediaTableDoes(): void
+    {
+        $report = self::outcome($this->mark(self::record([
+            self::audio(1, 'en', 'English', default: true, format: 'MLP FBA'),
+            self::audio(2, 'en', "Director's Commentary", default: false, format: 'MLP FBA'),
+        ])))->report;
+        self::assertNotNull($report);
+
+        $shown = ReportFormatNames::shown($report, true);
+
+        self::assertSame("Audio 2, TrueHD, Director's Commentary", $shown->details[0]->items[0]['title']);
+        self::assertSame("Audio 2, MLP FBA, Director's Commentary", $report->details[0]->items[0]['title']);
+    }
+
+    /** A language a run set is named with the track's format as the media table names it. */
+    public function testTheMonitorNamesTheFormatOfATrackWhoseLanguageWasSet(): void
+    {
+        $report = self::outcome($this->setLanguages(self::record([self::audio(1, 'und', format: 'MLP FBA')]), 'Japanese', ['Japanese']))->report;
+        self::assertNotNull($report);
+
+        self::assertStringStartsWith('Audio 1, TrueHD.', ReportFormatNames::shown($report, true)->details[0]->items[0]['title']);
     }
 
     public function testACommentaryTrackBesideTheFilmsOwnIsMarkedWhereItStands(): void

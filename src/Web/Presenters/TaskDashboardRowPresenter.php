@@ -177,9 +177,12 @@ final class TaskDashboardRowPresenter
         $positive = min($total, max(0, $positive));
         $failed = min($total - $positive, max(0, $fail));
         $skipped = min($total - $positive - $failed, max(0, $skip));
+        // The evaluated files leave the failed ones out, so the files checked and left as they
+        // were are the evaluated files less the changed or matched ones, and the parts add up to
+        // the files settled with no empty share where the failed files would be counted twice.
         $neutral = min(
             $total - $positive - $failed - $skipped,
-            max(0, $evaluated - $positive - $failed),
+            max(0, $evaluated - $positive),
         );
         $blockedSkipped = min($skipped, $blocked->skipped);
         $blockedUnchanged = min($neutral, $blocked->unchanged);
