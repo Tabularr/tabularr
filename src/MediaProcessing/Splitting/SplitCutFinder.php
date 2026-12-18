@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Splitting;
 
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
@@ -34,6 +35,9 @@ final class SplitCutFinder
      * expected is still used, and the file's row says how far it is.
      */
     public const float UNSURE_CUT_WINDOW_SHARE = 0.5;
+
+    /** How far on each side of a cut its keyframes are read, in seconds. */
+    public const float KEYFRAME_REACH_SECONDS = 15.0;
 
     public function __construct(
         private readonly BlackScreenDetector $blackScreenDetector,
@@ -66,7 +70,7 @@ final class SplitCutFinder
         $expectedCuts = [];
         $fractions = [];
         for ($k = 1; $k < $episodeCount; $k++) {
-            $baseTarget = ($durationSeconds * $k) / $episodeCount;
+            $baseTarget = $search->expectedAt($k, $episodeCount, $durationSeconds);
             $fractions[] = max(0.0, min($durationSeconds, $baseTarget));
 
             // The padding lets blackdetect find a candidate before the actual target, such as the
@@ -201,11 +205,16 @@ final class SplitCutFinder
         if ($faintFailed) {
             $notes[] = 'The search for nearly black screens and scene changes during a silence failed, so the cuts were looked for without it.';
         }
-        if ($runtimesBeyond !== null && $unconfirmed !== []) {
+        $held = $search->episodesHeld($durationSeconds, $episodeCount);
+        if ($held !== null) {
             $notes[] = sprintf(
-                'The file runs %s, but the runtimes of its episodes add up to %s, so it may hold fewer episodes than its name gives.',
+                'The file may hold %s, not the %s its name gives, because it runs %s, about as long as %s of the series, and the %s run %s together.',
+                CountFormatter::withNoun($held, 'episode', 'episodes'),
+                CountFormatter::format($episodeCount),
                 DurationFormatter::position($durationSeconds),
-                DurationFormatter::position($runtimesBeyond),
+                CountFormatter::withNoun($held, 'other episode', 'other episodes'),
+                CountFormatter::withNoun($episodeCount, 'episode', 'episodes'),
+                DurationFormatter::position((float) $search->runtimesBeyond($durationSeconds, $episodeCount)),
             );
         }
 
@@ -226,6 +235,67 @@ final class SplitCutFinder
             $faint,
             $scenes,
             $notes,
+        );
+    }
+
+    /**
+     * The plan with what each cut is sent to FFmpeg: the time of the keyframe nearest the cut,
+     * before or after it, so the part after it starts there.
+     *
+     * The split copies the streams, so a part starts on the first keyframe at or after the time it
+     * is sent. Sending the cut itself starts the part on the next keyframe, which can lie seconds
+     * into the next episode, and the keyframe nearest the cut keeps each part closest to its own
+     * episode. Each time is sent a thousandth of a second before its keyframe, so a keyframe time
+     * rounded up by a fraction of a millisecond is never passed over. A cut whose keyframes cannot
+     * be read is sent as the whole second before it, and the plan's notes say so, and so is a cut
+     * with no keyframe within {@see KEYFRAME_REACH_SECONDS}, whose part starts on the first
+     * keyframe after it whichever time is sent.
+     */
+    public function keyframeCuts(string $filePath, SplitCutPlan $plan): SplitCutPlan
+    {
+        $sent = [];
+        $unread = false;
+        foreach ($plan->cuts as $cut) {
+            $read = $this->ffprobe
+                ->keyframeTimes($filePath, $cut - self::KEYFRAME_REACH_SECONDS, $cut + self::KEYFRAME_REACH_SECONDS)
+                ->log($this->resultHandler, __METHOD__);
+            if ($read->isFailure()) {
+                $unread = true;
+                $sent[] = floor($cut);
+                continue;
+            }
+            $nearest = null;
+            foreach ($read->getValue()['times'] as $keyframe) {
+                if ($nearest === null || abs($keyframe - $cut) < abs($nearest - $cut)) {
+                    $nearest = $keyframe;
+                }
+            }
+            if ($nearest === null) {
+                // No keyframe within reach, so the part starts on the first one after the cut
+                // whichever time is sent.
+                $sent[] = floor($cut);
+                continue;
+            }
+            $sent[] = max(0.0, round($nearest - 0.001, 3));
+        }
+        $notes = $plan->notes;
+        if ($unread) {
+            $notes[] = 'The keyframes near a cut could not be read, so its part starts on the first keyframe after the whole second before the cut.';
+        }
+
+        return new SplitCutPlan(
+            $plan->cuts,
+            $plan->doubts,
+            $plan->unconfirmed,
+            $plan->unsure,
+            $plan->expected,
+            $plan->windows,
+            $plan->blacks,
+            $plan->chapters,
+            $plan->faint,
+            $plan->scenes,
+            $notes,
+            $sent,
         );
     }
 

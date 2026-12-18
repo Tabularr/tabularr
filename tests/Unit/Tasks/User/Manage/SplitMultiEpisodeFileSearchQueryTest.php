@@ -185,6 +185,7 @@ final class SplitMultiEpisodeFileSearchQueryTest extends TestCase
             self::createStub(\App\Tasks\Staging\StagedOutputHolder::class),
             \Tests\Support\SidecarFilesFactory::findingNothing(),
             new \App\Tasks\Plans\TaskPlanRegistry(),
+            \Tests\Support\SeriesEpisodeLengths::unknown(),
         );
     }
 

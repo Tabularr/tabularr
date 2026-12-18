@@ -120,7 +120,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
      * @param Result<MediaInfoRecord> $mediainfo
      * @param array<string, mixed> $options
      */
-    private function task(Result $mediainfo, bool $allowUnconfirmedCuts, bool $dryRun, ?TrashPathProvider $trashPaths = null, ?\App\MediaProcessing\Splitting\SplitEpisodeResolver $resolver = null, ?CommandRunner $ffmpeg = null, array $options = [], ?\App\MediaProcessing\Splitting\FaintCutDetector $faint = null): SplitMultiEpisodeFile
+    private function task(Result $mediainfo, bool $allowUnconfirmedCuts, bool $dryRun, ?TrashPathProvider $trashPaths = null, ?\App\MediaProcessing\Splitting\SplitEpisodeResolver $resolver = null, ?CommandRunner $ffmpeg = null, array $options = [], ?\App\MediaProcessing\Splitting\FaintCutDetector $faint = null, ?\App\MediaProcessing\Splitting\SeriesEpisodeLength $series = null, ?\App\MediaProcessing\Pipeline\Processors\FfprobeClient $ffprobe = null, ?CommandRunner $splitRunner = null): SplitMultiEpisodeFile
     {
         $config = self::createStub(Config::class);
         $masterOptions = self::createStub(RunOptions::class);
@@ -139,7 +139,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
         $detector = new BlackScreenDetector($ffmpeg ?? $execCommand, $resultHandler, $logger, ToolPaths::offPath());
         $splitter = new MediaSplitter(
             new SplitSegmentNamer(),
-            $execCommand,
+            $splitRunner ?? $execCommand,
             $resultHandler,
             $logger,
             ToolPaths::offPath(),
@@ -158,7 +158,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             $resultHandler,
             $mediainfoService,
             $splitter,
-            \Tests\Support\SplitCutFinderFactory::with($detector, faint: $faint),
+            \Tests\Support\SplitCutFinderFactory::with($detector, $ffprobe, $faint),
             $resolver ?? $this->resolverParsingFromTheFilename(),
             new SplitSegmentNamer(),
             $trashPaths ?? $this->trashPaths(),
@@ -170,6 +170,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             self::createStub(\App\Tasks\Staging\StagedOutputHolder::class),
             \Tests\Support\SidecarFilesFactory::findingNothing(),
             new \App\Tasks\Plans\TaskPlanRegistry(),
+            $series ?? \Tests\Support\SeriesEpisodeLengths::unknown(),
         );
     }
 
@@ -258,6 +259,59 @@ final class SplitMultiEpisodeFileTest extends TestCase
             ['Turn on Allow Unconfirmed Cuts to cut it at the exact half, or set the cuts yourself with Choose Where to Cut.', 'The search for nearly black screens and scene changes during a silence failed, so the cuts were looked for without it.'],
             array_map(static fn($detail) => $detail->text, $outcome->report->details),
         );
+    }
+
+    /**
+     * A file whose episodes' runtimes and whose series' other files both say it holds fewer
+     * episodes than its name gives says so on its row, and the sentence changes no cut.
+     */
+    public function testAFileHoldingFewerEpisodesThanItsNameGivesSaysSoOnItsRow(): void
+    {
+        $identity = self::createStub(\App\Library\Identity\MediaIdentityRepository::class);
+        $identity->method('findEntryById')->willReturnCallback(static fn(int $id): Result => Result::successWithArray(['number' => $id, 'media_volume_id' => 10, 'duration' => 3600]));
+        $identity->method('findVolumeById')->willReturn(Result::successWithArray(['number' => 1]));
+        $resolver = new \App\MediaProcessing\Splitting\SplitEpisodeResolver($identity, self::createStub(\App\Library\Identity\MediaItemIdentityResolver::class), self::createStub(LoggerInterface::class));
+        $file = new TaskRunFile(self::TWO_EP);
+        $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 7, 'media_entry_ids' => [1, 2]]);
+
+        $outcome = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: true, resolver: $resolver, series: \Tests\Support\SeriesEpisodeLengths::of(3500.0))
+            ->processItem($file)->getValue();
+
+        self::assertSame('Would split into 2 parts', $outcome->report?->summary);
+        self::assertStringContainsString(
+            'The file may hold 1 episode, not the 2 its name gives, because it runs 1:00:00, about as long as 1 other episode of the series, and the 2 episodes run 2:00:00 together.',
+            implode(' ', array_map(static fn($detail): string => (string) $detail->text, $outcome->report->details)),
+        );
+    }
+
+    /**
+     * A cut the task found is sent to FFmpeg at the keyframe nearest it, a thousandth of a second
+     * before, so the part after it starts on that keyframe and not on the next one.
+     */
+    public function testACutIsSentAtTheKeyframeNearestIt(): void
+    {
+        $folder = $this->createTemporaryDirectory('split-keyframe');
+        $file = $folder . '/Show S01E01-E02 Both Titles.mkv';
+        file_put_contents($file, 'video');
+        $argv = [];
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$argv): Result {
+            $argv[] = $command->argv();
+
+            return Result::commandFailure('stand-in ffmpeg');
+        });
+        $runner->method('output')->willReturn('');
+        // Nothing confirms the cut, so with Allow Unconfirmed Cuts on it is the exact half, 1800,
+        // and the keyframe at 1797.52 is nearer than the one at 1805.
+        $probe = \Tests\Support\FfprobeChaptersFactory::withKeyframes([], [1790.0, 1797.52, 1805.0]);
+
+        $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: false, ffmpeg: $runner, ffprobe: $probe, splitRunner: $runner)
+            ->processItem(new TaskRunFile($file));
+        self::assertFalse($result->isSuccess(), 'The stand-in FFmpeg writes no parts, so the split fails after it ran.');
+
+        $segments = array_values(array_filter($argv, static fn(array $args): bool => in_array('-segment_times', $args, true)));
+        self::assertNotSame([], $segments, 'The split ran FFmpeg.');
+        self::assertSame('1797.519', $segments[0][(int) array_search('-segment_times', $segments[0], true) + 1]);
     }
 
     /**

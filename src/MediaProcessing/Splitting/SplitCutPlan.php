@@ -44,6 +44,9 @@ final readonly class SplitCutPlan
      * @param list<array{float, float}> $faint Each nearly black stretch found in a window, start and end.
      * @param list<float> $scenes Each scene change during a silence found in a window, in seconds.
      * @param list<string> $notes Whole sentences about the search as a whole.
+     * @param list<float>|null $sent What each cut is sent to FFmpeg, in seconds to the thousandth,
+     *                               which starts the part after it on the keyframe nearest the
+     *                               cut, or null when the keyframes could not be read.
      */
     public function __construct(
         public array $cuts,
@@ -57,6 +60,7 @@ final readonly class SplitCutPlan
         public array $faint = [],
         public array $scenes = [],
         public array $notes = [],
+        public ?array $sent = null,
     ) {}
 
     /**

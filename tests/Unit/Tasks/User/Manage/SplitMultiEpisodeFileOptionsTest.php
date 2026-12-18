@@ -128,6 +128,7 @@ final class SplitMultiEpisodeFileOptionsTest extends TestCase
             self::createStub(\App\Tasks\Staging\StagedOutputHolder::class),
             \Tests\Support\SidecarFilesFactory::findingNothing(),
             new \App\Tasks\Plans\TaskPlanRegistry(),
+            \Tests\Support\SeriesEpisodeLengths::unknown(),
         );
 
         $result = $task->processItem(new TaskRunFile($this->source));

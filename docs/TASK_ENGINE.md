@@ -1707,7 +1707,18 @@ The file menu's Edit, Episode Cuts shows only on a video whose split waits in St
 whose last run with a timeline skipped it. The menu asks `GET /ui/timeline/offered` when it opens,
 so the Media Table reads nothing for it. Split's report holds its timeline: the runtime, the cuts it sent FFmpeg, each cut's
 expected place and search window, every black stretch and chapter mark found, and the episodes a
-part may become. A skip because nothing confirms a cut carries the same timeline.
+part may become. A cut the task found is sent a thousandth of a second before the keyframe nearest
+it, which `SplitCutFinder::keyframeCuts()` reads within 15 seconds of the cut, because the stream
+copy starts a part on the first keyframe at or after the time sent, and the timeline carries that
+time so the dialog's keyframe line names the keyframe the part starts on. A cut a person set is
+sent as set. A skip because nothing confirms a cut carries the same timeline.
+
+`SplitCutSearch::episodesHeld()` says a file may hold fewer episodes than its name gives only when
+two things agree: the file runs less than 0.6 of the runtimes Tabularr stores for its episodes, and
+its length is about that of fewer episodes of the series, the median length of the series' files
+that hold one episode each, which `SeriesEpisodeLength` reads from the same season when it has at
+least three and otherwise from the whole series. Either alone named files that hold every episode
+their names give. The row then carries a sentence that says so, and the sentence changes no cut.
 
 `StagedRerun` runs a task again for staged files, for Run Again with Other Options on the Staged
 Files page and for Apply in the timeline dialog, `TimelineAdjustment`. It launches the task on the

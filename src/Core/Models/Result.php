@@ -220,6 +220,16 @@ final class Result
         return $result;
     }
 
+    /** @return self<float|null> */
+    #[\NoDiscard("Result must be returned up the chain or logged via ->log(\$resultHandler).")]
+    public static function successWithNullableFloat(?float $value, string $message = '', LogLevel $logLevel = LogLevel::Info): self
+    {
+        /** @var self<float|null> $result */
+        $result = new self(ResultStatus::Success, null, $message, $logLevel);
+        $result->value = $value;
+        return $result;
+    }
+
     /**
      * @template TArr of array
      * @param TArr $value

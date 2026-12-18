@@ -27,13 +27,49 @@ final readonly class SplitCutSearch
      *            where 1 reads it whole
      * @param list<float|null> $episodeRuntimes the runtime the library stores for each episode
      *        the file is named for, in seconds, or null where it stores none
+     * @param list<float>|null $expectedShares where each cut is expected, as a share of the file's
+     *        runtime from 0 to 1 in cut order, or null for the even share, where the cut before
+     *        episode k + 1 of n is expected at k / n of the runtime
+     * @param float|null $seriesEpisodeSeconds how long the series' files that hold one episode
+     *        each run, as {@see SeriesEpisodeLength} reads it, or null when too few such files are
+     *        known
      */
     public function __construct(
         public float $windowRatio,
         public float $introPaddingSeconds,
         public int $downscaleFactor,
         public array $episodeRuntimes = [],
+        public ?array $expectedShares = null,
+        public ?float $seriesEpisodeSeconds = null,
     ) {}
+
+    /**
+     * How many episodes the file seems to hold, when both its episodes' stored runtimes and the
+     * length of the series' other files say it holds fewer than its name gives, or null otherwise.
+     *
+     * Either measure alone is often wrong: a children's series whose providers give each story
+     * the half hour of its broadcast slot runs short of its runtimes, and a series whose files
+     * each hold two stories under one number runs as long as one of its files. Only where both
+     * agree is the file taken to hold fewer.
+     */
+    public function episodesHeld(float $durationSeconds, int $episodeCount): ?int
+    {
+        if ($this->runtimesBeyond($durationSeconds, $episodeCount) === null
+            || $this->seriesEpisodeSeconds === null || $this->seriesEpisodeSeconds <= 0.0) {
+            return null;
+        }
+        $held = max(1, (int) round($durationSeconds / $this->seriesEpisodeSeconds));
+
+        return $held < $episodeCount ? $held : null;
+    }
+
+    /** Where the cut before episode $k + 1 of $episodeCount is expected, in seconds. */
+    public function expectedAt(int $k, int $episodeCount, float $durationSeconds): float
+    {
+        $share = $this->expectedShares[$k - 1] ?? null;
+
+        return $share !== null ? $durationSeconds * $share : ($durationSeconds * $k) / $episodeCount;
+    }
 
     /**
      * The runtimes of the file's episodes added up, when the library stores one for every episode

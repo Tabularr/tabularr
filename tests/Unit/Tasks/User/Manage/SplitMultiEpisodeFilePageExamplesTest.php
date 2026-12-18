@@ -48,8 +48,8 @@ use Tests\Support\TrashPathProviderFactory;
  * answers the Before block's black screens that fall inside the window it is asked about, in
  * times from the window's start as FFmpeg reports them. The segment muxer writes one file per
  * part and a segment list that starts each later part on the Before block's first keyframe at
- * or after its cut. The Before block's stored titles reach the task through the identity chain,
- * and its chapters through ffprobe.
+ * or after the time it is sent. The Before block's stored titles reach the task through the
+ * identity chain, and its chapters and keyframes through ffprobe.
  */
 final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
 {
@@ -197,7 +197,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
             $resultHandler,
             $mediainfo,
             $splitter,
-            \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector($ffmpeg, $resultHandler, $logger, ToolPaths::offPath()), FfprobeChaptersFactory::at(...$chapters)),
+            \Tests\Support\SplitCutFinderFactory::with(new BlackScreenDetector($ffmpeg, $resultHandler, $logger, ToolPaths::offPath()), FfprobeChaptersFactory::withKeyframes($chapters, $keyframes)),
             $this->resolverStoring($name, $titles),
             new SplitSegmentNamer(),
             TrashPathProviderFactory::create($config, new \App\Core\Process\RuntimeProcessContext(), self::createStub(TitlePathResolver::class), new \App\Core\Utils\UniquePathBuilder(), new \App\Core\Utils\DirectoryMaker(), \Tests\Support\Files\FixedDirectoryWriteAccess::allWritable()),
@@ -209,6 +209,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
             self::createStub(\App\Tasks\Staging\StagedOutputHolder::class),
             \Tests\Support\SidecarFilesFactory::findingNothing(),
             new \App\Tasks\Plans\TaskPlanRegistry(),
+            \Tests\Support\SeriesEpisodeLengths::unknown(),
         );
 
         $item = new TaskRunFile($source);
@@ -250,7 +251,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
     /**
      * Black detection reports each black screen inside the window `-ss` and `-t` name, in
      * times from the window's start. The segment muxer writes one file per part, and a segment
-     * list that starts each later part on the first keyframe at or after its cut.
+     * list that starts each later part on the first keyframe at or after the time it is sent.
      *
      * @param list<array{float, float}> $blackScreens
      * @param list<float> $keyframes

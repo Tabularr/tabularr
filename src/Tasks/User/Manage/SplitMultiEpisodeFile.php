@@ -27,6 +27,7 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Splitting\MediaSplitter;
+use App\MediaProcessing\Splitting\SeriesEpisodeLength;
 use App\MediaProcessing\Splitting\SplitCompanionFiles;
 use App\MediaProcessing\Splitting\SplitCutFinder;
 use App\MediaProcessing\Splitting\SplitCutPlan;
@@ -280,11 +281,11 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
 
     /**
      * Where the cut finder looks for each cut, as this run's options set it, with the runtime the
-     * library stores for each episode.
+     * library stores for each episode and how long the series' single-episode files run.
      *
      * @param list<float|null> $runtimes
      */
-    private function cutSearch(array $runtimes): SplitCutSearch
+    private function cutSearch(array $runtimes, ?float $seriesEpisodeSeconds = null): SplitCutSearch
     {
         return new SplitCutSearch(
             windowRatio: $this->floatOption('cut_search_window_ratio', self::DEFAULT_CUT_SEARCH_WINDOW_RATIO),
@@ -297,7 +298,23 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
                 self::DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR,
             ),
             episodeRuntimes: $runtimes,
+            seriesEpisodeSeconds: $seriesEpisodeSeconds,
         );
+    }
+
+    /**
+     * How long the single-episode files of the file's series run, or null when the database does
+     * not answer or knows too few, which leaves the row without the sentence it would give.
+     */
+    private function seriesEpisodeSeconds(TaskRunFile $taskRunFile, ?int $season): ?float
+    {
+        $fileId = $taskRunFile->getMediaFileId();
+        if ($fileId === null) {
+            return null;
+        }
+        $read = $this->seriesEpisodeLength->secondsFor($fileId, $season)->log($this->resultHandler, __METHOD__);
+
+        return $read->isFailure() ? null : $read->getValue();
     }
 
     /** One fractional option, read live for this run. */
@@ -324,6 +341,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         private readonly StagedOutputHolder  $stagedOutputHolder,
         private readonly SidecarFiles        $sidecarFiles,
         private readonly TaskPlanRegistry    $taskPlanRegistry,
+        private readonly SeriesEpisodeLength $seriesEpisodeLength,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->trashPaths = $trashPaths;
@@ -460,9 +478,13 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $cutTimes = $plan->cuts;
         } else {
             $this->logger->verbose('Calculating multi-episode split...');
-            $plan = $this->cutFinder->find($filePath, $durationSeconds, $episodeCount, $this->cutSearch($found->runtimes), $options);
-            // The task asks ffmpeg for whole seconds, rounded down, for a cut it found itself.
-            $cutTimes = array_map(static fn(float $cut): float => floor($cut), $plan->cuts);
+            $plan = $this->cutFinder->find($filePath, $durationSeconds, $episodeCount, $this->cutSearch($found->runtimes, $this->seriesEpisodeSeconds($taskRunFile, $season)), $options);
+            // A cut the task found is sent at the keyframe nearest it, which the finder reads only
+            // for a file that is split, because a file left alone needs no keyframe.
+            if ($plan->crowdedCuts() === null && ($plan->unconfirmed === [] || $this->allowsUnconfirmedCuts())) {
+                $plan = $this->cutFinder->keyframeCuts($filePath, $plan);
+            }
+            $cutTimes = $plan->sent ?? array_map(static fn(float $cut): float => floor($cut), $plan->cuts);
         }
         // The timeline carries the cuts the split is sent, so the dialog's keyframe line names the
         // keyframe each part really starts on.

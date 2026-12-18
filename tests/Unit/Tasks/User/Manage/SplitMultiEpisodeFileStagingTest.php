@@ -909,6 +909,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
             $holder ?? self::createStub(StagedOutputHolder::class),
             FileTransferFactory::sidecarFiles(),
             $this->plans ?? new \App\Tasks\Plans\TaskPlanRegistry(),
+            \Tests\Support\SeriesEpisodeLengths::unknown(),
         );
 
         // The batch processor sets this from the task's declaration and the run's options.

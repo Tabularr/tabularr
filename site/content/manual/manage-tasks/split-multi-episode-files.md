@@ -39,7 +39,7 @@ The task cuts the file where one episode ends and the next begins, which is usua
 4. It works out where each cut should be. With two episodes that is half the runtime, with three a third and two thirds, and so on, each moved later by *Expected Intro Length*, because the next episode often opens with credits.
 5. It looks for black screens with FFmpeg in a window around each expected cut, reaching *Cut Search Window* times the runtime on either side. To go faster it shrinks the picture by *Black Detection Downscale* first, and the three *Black Detection* options decide what counts as black.
 6. For each cut it takes the black screen whose middle is nearest the expected cut. When there is no black screen in the window, it reads the file's chapters with FFprobe and takes the chapter mark nearest the expected cut, within the same window. When there is no chapter mark there either, it reads the window once more with FFmpeg for weaker signs: a nearly black screen, such as a dark gray card or a black screen with a logo on it, and failing that a scene change during a moment of silence, which is how one cartoon often hands over to the next. It takes the one nearest the expected cut, and the cut is unsure. It skips this when the runtimes Tabularr stores for the file's episodes add up to much more than the file runs, because such a file most often holds fewer episodes than its name gives, and a weak sign there is a scene inside one episode. When the window holds none of these, nothing confirms the cut. With *Allow Unconfirmed Cuts* off, this task's default, the file is then not split, and with it on, the cut falls at the exact share of the runtime, without the intro padding.
-7. It cuts the file with FFmpeg's segment muxer. The cut is a stream copy, so every video, audio, and subtitle track is kept as it is and nothing is re-encoded. FFmpeg is asked to cut at whole seconds, rounded down, for a cut the task found, and at the thousandth of a second for a cut you set with [Adjust Cuts](#adjust-the-cuts), and a stream copy can only start a part on a keyframe, so each part starts at the first keyframe at or after its cut. The parts are written to the `.tmp` folder beside the original, and FFmpeg reports where each one starts and ends. A part of a file with chapters, or of an MP4 with a cover, is then copied once more, because the segment muxer writes no chapters and gives an MP4's cover only to the first part.
+7. It cuts the file with FFmpeg's segment muxer. The cut is a stream copy, so every video, audio, and subtitle track is kept as it is and nothing is re-encoded. A stream copy can only start a part on a keyframe, the first one at or after the time FFmpeg is sent, so for a cut the task found it reads the keyframes within 15 seconds of the cut with FFprobe and sends the time just before the keyframe nearest the cut, before or after it, and the part starts on that keyframe. A cut you set with [Adjust Cuts](#adjust-the-cuts) is sent at the thousandth of a second you set, so its part starts on the first keyframe at or after it. The parts are written to the `.tmp` folder beside the original, and FFmpeg reports where each one starts and ends. A part of a file with chapters, or of an MP4 with a cover, is then copied once more, because the segment muxer writes no chapters and gives an MP4's cover only to the first part.
 8. It names each part after the source, with the part's episode number and title in place of the episode range and the titles. Each title is the episode's title Tabularr stores, which comes from Sonarr, an NFO file, Plex, Jellyfin, Emby, TMDB, or TVDB, cleaned the way Sonarr cleans a title for a file name. A part whose episode has no stored title takes its title from the file name, split at each " + ", or at each " and " when the name has no " + ". An absolute range right after the episode range, such as `013-014`, gives each part its own absolute number. A trailing part of the last title that names a version, such as ` - Extended`, belongs to the whole file, so every part gets it, as [A trailing part of the name goes on every part](#a-trailing-part-of-the-name-goes-on-every-part) describes.
 9. It cuts each subtitle file of the original at the same points, beside it or in its `Subs` folder, as [Subtitle files of the original](#subtitle-files-of-the-original) describes, and names each piece after its part, with the subtitle's own language and labels, such as `.en.forced.srt`.
 10. With *Finished Output* at *Always Wait*, this task's default, the parts wait in [Staged Files](../tasks/staged-files.md). *Accept* moves them and their subtitle files into the folder, and the original, the files named after it, and its Jellyfin `.trickplay` folder to the trash. At *Install*, that happens straight away, and at *Wait When Unsure* it happens straight away unless a cut is unsure, as [When a split is unsure](#when-a-split-is-unsure) describes. When a run that puts the parts in place straight away stops while it moves the parts into the folder, the split waits in *Staged Files*, where *Accept* puts the rest in place, as [A split that stopped partway](#a-split-that-stopped-partway) describes.
@@ -50,7 +50,11 @@ When neither a black screen nor a chapter mark confirms a cut, the task does wha
 
 The file's row says why a cut is where it is when the cut came from a chapter mark, a nearly black screen, or a scene change during a silence, or from a black screen farther from the expected cut than half the search window. A chapter mark is worth that sentence because some files mark a chapter every few minutes rather than at each episode. The task monitor gives the sentence, such as "No black screen near 12:17, so the cut is at the chapter mark at 12:20." or "No black screen or chapter mark near 11:40, so the cut is at the nearly black screen at 12:15.", and so does the *Staged Files* row when the parts wait there, so you can play from that cut before you accept them. Only a subtitle file whose times cannot be moved holds the parts in *Staged Files* for a look whatever *Finished Output* says, as [Subtitle files of the original](#subtitle-files-of-the-original) describes.
 
-The row also says when the search for weaker signs did not help: "The file runs 23:20, but the runtimes of its episodes add up to 46:00, so it may hold fewer episodes than its name gives." when the stored runtimes kept it from running, and "The search for nearly black screens and scene changes during a silence failed, so the cuts were looked for without it." when FFmpeg could not run it, as a build of FFmpeg without its scene change filter, `scdet`, cannot. The cuts are then looked for as before, at black screens and chapter marks only.
+The row also says when the search for weaker signs failed: "The search for nearly black screens and scene changes during a silence failed, so the cuts were looked for without it." when FFmpeg could not run it, as a build of FFmpeg without its scene change filter, `scdet`, cannot. The cuts are then looked for as before, at black screens and chapter marks only.
+
+The row says when a file may hold fewer episodes than its name gives, which is when it runs much shorter than the runtimes Tabularr stores for its episodes and also about as long as fewer of the series' other episodes do, such as "The file may hold 1 episode, not the 2 its name gives, because it runs 23:20, about as long as 1 other episode of the series, and the 2 episodes run 46:00 together." The series' other episodes are the files of the same series that hold one episode each, of the same season when it has at least three of them. The sentence changes no cut, so check the file before you accept its parts.
+
+The row also says when the keyframes near a cut could not be read: "The keyframes near a cut could not be read, so its part starts on the first keyframe after the whole second before the cut." The split goes ahead, and that part can then start up to a keyframe interval into the next episode.
 
 ### When a split is unsure
 
@@ -195,9 +199,9 @@ Some settings outside the options affect a split too:
 
 ## Pitfalls and quirks
 
-### A part starts on the keyframe after its cut
+### A part starts on the keyframe nearest its cut
 
-A stream copy can only start a part on a keyframe, so each part starts at the first keyframe at or after its cut, and the *Parts* row shows where that is. How far it lands from the cut depends on how often the source has a keyframe. In the two examples below it is 0.07 seconds at a DVD encode's chapter mark, which sits on a keyframe, and 9.6 and 7.1 seconds in a WEB-DL with a keyframe about every 10 seconds. The previous part runs up to the same keyframe, so nothing is lost: the seconds before it play at the end of the previous part.
+A stream copy can only start a part on a keyframe, so a part starts on the keyframe nearest the cut the task found, before or after it, and the *Parts* row shows where that is. How far it lands from the cut depends on how often the source has a keyframe. In the two examples below it is 0.07 seconds at a DVD encode's chapter mark, which sits on a keyframe, and 0.42 seconds before the cut in a WEB-DL with a keyframe every few seconds, where the next keyframe after the cut is 10 seconds into the next episode. The previous part runs up to the same keyframe, so nothing is lost: when the keyframe is before the cut, the last fraction of the episode plays at the start of the next part, and when it is after the cut, the first seconds of the next episode play at the end of the previous part. A cut you set yourself with *Adjust Cuts* starts its part on the first keyframe at or after it, and the dialog shows that keyframe.
 
 ### Cuts less than a minute apart leave the file whole
 
@@ -250,7 +254,7 @@ FFmpeg keeps a Matroska track's language as three letters, so `pt-BR` becomes `p
 
 ## Examples
 
-Neither file has a black screen between its episodes. The first is a run with the task's defaults, and it has chapter marks, so its row says the cut came from a chapter mark. The second has no chapters, so with the defaults it would not be split, and it is a run with *Allow Unconfirmed Cuts* on. The Keyframes line is where FFmpeg reports each later part starts.
+Both are runs with the task's defaults. The first file has no black screen between its episodes but has chapter marks, so its row says the cut came from a chapter mark. The second has a black screen between its episodes. The Keyframes line lists the keyframes near each cut, and each later part starts on the one nearest its cut.
 
 A two-episode anime file from a DVD. The cut is expected 30 seconds after the halfway point, at 12:47, and there is no black screen in the window. There are two chapter marks, at 12:10 and 12:20, and the cut takes 12:20, the nearer one. That is where episode 14's title card opens, and FFmpeg's part starts 0.07 seconds after it. The scan stored both titles, and each part gets its own absolute number.
 
@@ -269,21 +273,18 @@ Ho Ri Kazane Nyo! (2003) - S01E14 - 014 - [CMv2][SDTV][8bit][x265][AAC 2.0][JA] 
 Note: No black screen near 12:17, so the cut is at the chapter mark at 12:20.
 ```
 
-A three-episode, 7-minute WEB-DL with no chapters. Neither cut has a black screen or a chapter mark near it, so with *Allow Unconfirmed Cuts* on they fall at 2:20 and 4:40, and the keyframes land 9.6 and 7.1 seconds later. The parts wait in *Staged Files* because *Finished Output* is *Always Wait*, and they ask for no look. The file name dropped the apostrophe from the second title, and the part takes the stored title, apostrophe included.
+A two-episode, 21-minute WEB-DL with no chapters. The cut is expected at 11:12, and the window around it holds four black screens. The one at 11:46.75 to 11:47.58, where the first episode fades to black, has the middle nearest the expected cut, so the cut is at 11:47.16. The keyframe nearest it is at 11:46.748, 0.42 seconds before it inside the black screen, and the second part starts there. The next keyframe after the cut is at 11:57.175, ten seconds into the second episode. The parts wait in *Staged Files* because *Finished Output* is *Always Wait*, and they ask for no look.
 
 ```text title="Before"
-File:          Otter Creek (2015) - S02E13-E15 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - The Pond Skater and Idas Big Boat Trip and Spot The Kestrels -G.R.P.mkv
-Runtime:       7:01.02
-Black screens: none
+File:          Camp Snoopy (2024) - S02E07-E08 - [ATVP][WEBDL-1080p][EAC3 Atmos 5.1][x265] - The King of the Sandcastle and A New Camp Record -playWEB.mkv
+Runtime:       21:25.47
+Black screens: 9:32.03 to 9:32.86, 11:46.75 to 11:47.58, 12:35.00 to 12:36.09, 12:39.09 to 12:39.17
 Chapters:      none
-Keyframes:     2:29.56, 4:47.12
-Stored titles: The Pond Skater; Ida's Big Boat Trip; Spot The Kestrels
-Options:       Allow Unconfirmed Cuts
+Keyframes:     11:40.825, 11:46.748, 11:57.175
+Stored titles: The King of the Sandcastle; A New Camp Record
 ```
 
 ```text title="After"
-Otter Creek (2015) - S02E13 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - The Pond Skater -G.R.P.mkv        Starts at 00:00:00, 00:02:29 long
-Otter Creek (2015) - S02E14 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - Ida's Big Boat Trip -G.R.P.mkv    Starts at 00:02:29, 00:02:17 long
-Otter Creek (2015) - S02E15 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - Spot The Kestrels -G.R.P.mkv      Starts at 00:04:47, 00:02:13 long
-Note: No black screen or chapter mark near 2:20 and 4:40, so the cuts are at even shares of the runtime.
+Camp Snoopy (2024) - S02E07 - [ATVP][WEBDL-1080p][EAC3 Atmos 5.1][x265] - The King of the Sandcastle -playWEB.mkv    Starts at 00:00:00, 00:11:46 long
+Camp Snoopy (2024) - S02E08 - [ATVP][WEBDL-1080p][EAC3 Atmos 5.1][x265] - A New Camp Record -playWEB.mkv             Starts at 00:11:46, 00:09:38 long
 ```
