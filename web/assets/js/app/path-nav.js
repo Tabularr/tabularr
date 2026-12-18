@@ -433,7 +433,7 @@ function pathNavEnterTitle(titleId, name, path) {
 function pathNavRestoreStackTitle() {
     const title = _pathNavStackTitles[_pathNavStackPos] ?? null;
     if (title !== null) {
-        setTitlePlace(title.id, title.name, title.path);
+        setTitlePlace(title.id, title.name, title.path, title.label);
     } else {
         clearTitlePlace();
     }
@@ -968,7 +968,8 @@ function pathNavRenderCrumbs(path) {
      * @returns {string}
      */
     const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-    // While a title is the place, its folder's crumb names the title and carries its icon.
+    // While a title is the place, its folder's crumb names the title and carries its icon. A
+    // title whose name another title has is named by its folder, which the server says.
     const title = getTitlePlace();
     const titleCrumb = title !== null && title.name !== "" && chips.length > 0
         && normalizeServerPath(chips[chips.length - 1].path) === normalizeServerPath(title.path)
@@ -983,7 +984,7 @@ function pathNavRenderCrumbs(path) {
             // subfolder lookup queries them.
             const chipLabel = displayPath(chip.label);
             const isTitle = index === titleCrumb;
-            const labelHtml = isTitle ? `${iconHtml("title")}${nameHtml(title?.name || "")}` : pathHtml(chipLabel);
+            const labelHtml = isTitle ? `${iconHtml("title")}${nameHtml(title?.label || title?.name || "")}` : pathHtml(chipLabel);
             const tooltip = isTitle ? `Title: ${isolate(title?.name || "")} in ${isolatePath(displayPath(chip.path))}` : `Go to ${isolatePath(displayPath(chip.path))}`;
             html += `<div class="path-nav-chip${isTitle ? " path-nav-chip--title" : ""}" data-chip-path="${esc(chip.path)}"${isTitle ? " data-title-crumb" : ""}>`;
             // A real <button> rather than a <span data-action>, because the breadcrumb is the

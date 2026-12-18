@@ -28,7 +28,7 @@ final class ExternalToolHealthCheckBoundaryTest extends TestCase
         $issues = (new ExternalToolHealthCheck($availability))->issues();
 
         self::assertSame(
-            ['tool.ffprobe', 'tool.mediainfo', 'tool.mkvmerge', 'tool.mkvextract', 'tool.mkvpropedit', 'tool.dovi_tool'],
+            ['tool.ffprobe', 'tool.mediainfo', 'tool.mkvmerge', 'tool.mkvextract', 'tool.mkvpropedit', 'tool.dovi_tool', 'tool.sherpa-onnx-vad', 'tool.sherpa-onnx-offline-language-identification'],
             array_map(static fn($issue): string => $issue->key, $issues),
         );
         self::assertSame('FFprobe cannot run', $issues[0]->title);

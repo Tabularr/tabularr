@@ -900,6 +900,89 @@ class MediaInfoRepository
     }
 
     /**
+     * Live files whose stored MediaInfo needs the name of the program that wrote their statistics
+     * tags, as {@see VideoBitrate::needsStatisticsWriter()} says, the newest first and each under
+     * `$below`: a Matroska file whose muxing application is not mkvmerge, one of whose video or audio
+     * tracks holds a stream size, and whose video tracks hold no name yet.
+     *
+     * One read of the whole library takes about 0.1 s on a library of 138,000 files, of which about
+     * 10,000 have the shape, so the background runner's StatisticsWriterBackfillDuty asks for a batch
+     * at a time, each under the last file of the batch before.
+     *
+     * @return Result<list<array{id: int, path: string}>>
+     */
+    public function filesNeedingStatisticsWriter(int $limit, int $below = PHP_INT_MAX): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT f.id, f.file_path FROM mediainfo_general_tracks g JOIN media_files f ON f.id = g.media_file_id
+              WHERE f.id < :below AND f.deleted_at IS NULL
+                AND lower(trim(COALESCE(g.format, ''), ' ' || char(9) || char(10) || char(11) || char(13) || char(0))) = 'matroska'
+                AND substr(lower(trim(COALESCE(g.encoded_application, ''), ' ' || char(9) || char(10) || char(11) || char(13) || char(0))), 1, 8) <> 'mkvmerge'
+                AND EXISTS (SELECT 1 FROM mediainfo_video_tracks w WHERE w.media_file_id = g.media_file_id AND w.statistics_writer IS NULL)
+                AND (EXISTS (SELECT 1 FROM mediainfo_video_tracks sv WHERE sv.media_file_id = g.media_file_id AND sv.stream_size > 0)
+                  OR EXISTS (SELECT 1 FROM mediainfo_audio_tracks sa WHERE sa.media_file_id = g.media_file_id AND sa.stream_size > 0))
+              ORDER BY f.id DESC LIMIT :limit",
+            [':below' => [$below, SQLITE3_INTEGER], ':limit' => [$limit, SQLITE3_INTEGER]],
+            'filesNeedingStatisticsWriter',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): array => ['id' => RowCast::int($row['id'] ?? null), 'path' => RowCast::string($row['file_path'] ?? null)], $rows->getValue()));
+    }
+
+    /**
+     * Stores `$writer` as the program that wrote the statistics tags of the file `$record` describes,
+     * with the bitrate {@see VideoBitrate} then gives each of its video tracks and the record's new
+     * hash, but only while the stored MediaInfo is still the one `$record` was read from, checked in
+     * the transaction of the write, because a scan or a task may have written it again meanwhile.
+     *
+     * @return Result<bool> True when it was stored, false when the stored MediaInfo had changed.
+     */
+    public function storeStatisticsWriter(MediaInfoRecord $record, string $writer): Result
+    {
+        $general = $record->general;
+        if ($general === null) {
+            return Result::runtimeFailure('Cannot store the writer of statistics tags without a general track.');
+        }
+        $completed = $record->withStatisticsWriter($writer);
+
+        return $this->transactions->runSavepoint(function () use ($general, $completed, $writer): Result {
+            $still = $this->stillHolds($general);
+            if ($still->isFailure() || $still->getValue() !== true) {
+                return $still;
+            }
+            foreach ($completed->videoTracks as $video) {
+                $figure = VideoBitrate::of($video, $completed);
+                $updated = $this->runner->execute(
+                    'UPDATE mediainfo_video_tracks SET statistics_writer = :writer, bit_rate_figure = :figure, bit_rate_figure_source = :source WHERE id = :id',
+                    [
+                        ':writer' => [$writer, SQLITE3_TEXT],
+                        ':figure' => [$figure->stored(), $figure->stored() === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                        ':source' => [$figure->source?->value, $figure->source === null ? SQLITE3_NULL : SQLITE3_TEXT],
+                        ':id'     => [$video->id ?? 0, SQLITE3_INTEGER],
+                    ],
+                    'storeStatisticsWriter',
+                    LogCategory::forClass(self::class),
+                );
+                if ($updated->isFailure()) {
+                    return $updated;
+                }
+            }
+            $hashed = $this->runner->execute(
+                'UPDATE mediainfo_general_tracks SET mediainfo_hash = :hash WHERE media_file_id = :media_file_id',
+                [':hash' => [$completed->computeHash(), SQLITE3_BLOB], ':media_file_id' => [$general->mediaFileId, SQLITE3_INTEGER]],
+                'storeStatisticsWriterHash',
+                LogCategory::forClass(self::class),
+            );
+
+            return $hashed->isFailure() ? $hashed : Result::successWithBool(true);
+        }, 'storeStatisticsWriter')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Writes the record's rows in one transaction, after checking the stored row against
      * `$readFrom` when one is given. See {@see replaceRecordOver()}.
      *
@@ -1562,7 +1645,7 @@ class MediaInfoRepository
                 transfer_characteristics_source, matrix_coefficients, matrix_coefficients_source,
                 extra_json, misc_json, bit_rate_mode, bit_rate_maximum, bit_rate_nominal, buffer_size,
                 frame_rate_mode_original, frame_rate_original, stored_width, stored_height, format_settings_gop,
-                bit_rate_figure, bit_rate_figure_source
+                bit_rate_figure, bit_rate_figure_source, statistics_writer
             ) VALUES (
                 :media_file_id, :stream_order, :stream_kind_order, :track_id, :unique_id, :format, :format_profile,
                 :format_level, :format_tier, :hdr_format, :hdr_format_compatibility, :hdr_format_profile, :hdr_format_version, :hdr_format_level, :hdr_format_settings, :format_settings_cabac, :format_settings_ref_frames,
@@ -1579,7 +1662,7 @@ class MediaInfoRepository
                 :transfer_characteristics_source, :matrix_coefficients, :matrix_coefficients_source,
                 :extra, :misc, :bit_rate_mode, :bit_rate_maximum, :bit_rate_nominal, :buffer_size,
                 :frame_rate_mode_original, :frame_rate_original, :stored_width, :stored_height, :format_settings_gop,
-                :bit_rate_figure, :bit_rate_figure_source
+                :bit_rate_figure, :bit_rate_figure_source, :statistics_writer
             )',
         );
         if ($stmt === false) {
@@ -1661,6 +1744,7 @@ class MediaInfoRepository
         $this->bindValue($stmt, ':format_settings_gop', $video->formatSettingsGop, SQLITE3_TEXT);
         $this->bindValue($stmt, ':bit_rate_figure', $figure->stored(), SQLITE3_INTEGER);
         $this->bindValue($stmt, ':bit_rate_figure_source', $figure->source?->value, SQLITE3_TEXT);
+        $this->bindValue($stmt, ':statistics_writer', $video->statisticsWriter, SQLITE3_TEXT);
         $maps = self::storedMaps($video->extra, $video->misc);
         if ($maps === null) {
             return Result::invalidJsonFailure('Could not encode video metadata maps for storage.');

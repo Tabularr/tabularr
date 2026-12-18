@@ -29,6 +29,8 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleNormalizer;
 use App\Library\Extensions\FileTypeService;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
 use App\Library\ValueObjects\TitleMetadata;
 
 /**
@@ -470,13 +472,15 @@ class MediaIdentityRepository
 
     /**
      * Points a title at another folder. Every row on the title keys on its id, so its items,
-     * entries, tags and satellite rows go with it.
+     * entries, tags and satellite rows go with it. A set `$cause` names who moved the folder on its
+     * Title History row, which otherwise says Tabularr, and the caller then holds the write
+     * transaction.
      *
      * @return Result<int> rows changed
      */
-    public function moveTitleToPath(int $mediaTitleId, string $titlePath, string $now): Result
+    public function moveTitleToPath(int $mediaTitleId, string $titlePath, string $now, ?TitleChangeCause $cause = null): Result
     {
-        return $this->sqliteStatementRunner->execute(
+        $move = fn(): Result => $this->sqliteStatementRunner->execute(
             'UPDATE media_titles SET title_path = :title_path, updated_at = :now WHERE id = :id',
             [
                 ':title_path' => [$titlePath, SQLITE3_TEXT],
@@ -486,6 +490,8 @@ class MediaIdentityRepository
             'moveTitleToPath',
             LogCategory::forClass(self::class),
         );
+
+        return $cause === null ? $move() : TitleHistory::recordOn($this->sqliteStatementRunner, $cause, $move);
     }
 
     /**

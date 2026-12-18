@@ -58,24 +58,24 @@ final class FixedLibraryRegistry extends LibraryRegistry
         return LibraryPathMatcher::match($this->getLibraries(), $path);
     }
 
+    #[Override]
+    public function findLibraryOrWorkFolderPathForPath(string $path): ?LibraryPath
+    {
+        return LibraryPathMatcher::match($this->libraries, $path);
+    }
+
     /** @return array{Library, LibraryPath}|null */
     #[Override]
     public function findLibraryForPath(string $path): ?array
     {
         $match = LibraryPathMatcher::match($this->libraries, $path);
-        foreach ($this->libraries as $library) {
-            if ($match !== null && in_array($match, $library->paths, true)) {
+        foreach ($match === null ? [] : $this->libraries as $library) {
+            if (in_array($match, $library->paths, true)) {
                 return [$library, $match];
             }
         }
 
         return null;
-    }
-
-    #[Override]
-    public function findLibraryOrWorkFolderPathForPath(string $path): ?LibraryPath
-    {
-        return LibraryPathMatcher::match($this->libraries, $path);
     }
 
     /** @return list<Library> */

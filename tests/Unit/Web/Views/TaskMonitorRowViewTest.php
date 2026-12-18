@@ -93,6 +93,36 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertStringContainsString('data-tooltip="Check Media Server Playback found the file in use.', $html);
     }
 
+    /**
+     * 742 2 LONG-UNIT-ROWS-KEEP-LIBRARY-AND-SEASON: a unit's name is drawn as its title, which the row
+     * shortens, and the library and season after it, which the row keeps whole, so two seasons of one
+     * title in two libraries never read the same; the whole name stays in the row's tooltip.
+     */
+    public function testAUnitRowKeepsItsPlaceAndSeasonWholeAndShortensTheTitle(): void
+    {
+        $title = '/media/Series/Anime Dual/The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021)';
+        $render = static fn(string $key, string $label): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-unit.php', [
+            'unit' => ['id' => 7, 'state' => 3, 'group_key' => $key, 'group_label' => $label, 'counts_json' => '{"unchanged":12}', 'file_total' => 12],
+            'jobId' => 1,
+            'definition' => ['category' => 'find', 'result_profile' => 'finder'],
+            'dryRun' => false,
+        ]);
+
+        $season = $render($title . '|Season 01', 'The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021) in Anime Shows Dual: Season 01');
+        self::assertStringContainsString('tmr-name tmr-name--unit', $season);
+        self::assertStringContainsString('<span class="tmr-name-head"><bdi>The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021)</bdi></span><span class="tmr-name-tail"><bdi> in Anime Shows Dual: Season 01</bdi></span>', $season);
+        self::assertStringContainsString('title="The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021) in Anime Shows Dual: Season 01" data-title-value', $season);
+
+        $unique = $render($title . '|Season 01', 'The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021): Season 01');
+        self::assertStringContainsString('<span class="tmr-name-tail"><bdi>: Season 01</bdi></span>', $unique, 'a unique name keeps its season whole too');
+
+        $titleUnit = $render($title, 'The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021) in Anime Shows Dual');
+        self::assertStringContainsString('<span class="tmr-name-tail"><bdi> in Anime Shows Dual</bdi></span>', $titleUnit);
+
+        $alone = $render($title, 'The Long Road of the Wandering Swordsman Who Never Learned to Read a Map (2021)');
+        self::assertStringNotContainsString('tmr-name-tail', $alone, 'a name with nothing after its title is one part');
+    }
+
     public function testALiveFileWithNothingElseGetsAPlainPreviewButton(): void
     {
         $html = $this->render([

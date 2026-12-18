@@ -772,7 +772,7 @@ function addressTitlePlace(qs) {
     const entry = /** @type {{title?: {id?: unknown, name?: unknown, path?: unknown}} | null} */ (history.state);
     const recorded = entry && typeof entry === "object" ? entry.title : null;
     if (recorded && Number(recorded.id) === id) {
-        return {id, name: String(recorded.name || ""), path: String(recorded.path || "")};
+        return {id, name: String(recorded.name || ""), path: String(recorded.path || ""), label: String(recorded.label || "")};
     }
     return {id, name: "", path: ""};
 }
@@ -802,7 +802,7 @@ function restoreStateFromUrl(resolvedPath = null) {
     }
 
     if (titlePlace !== null) {
-        setTitlePlace(titlePlace.id, titlePlace.name, titlePlace.path);
+        setTitlePlace(titlePlace.id, titlePlace.name, titlePlace.path, titlePlace.label);
     } else {
         clearTitlePlace();
     }
