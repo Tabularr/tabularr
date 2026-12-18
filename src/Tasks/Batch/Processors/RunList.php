@@ -96,6 +96,7 @@ class RunList implements RunTitles
             'CREATE TEMP TABLE run_list (seq INTEGER PRIMARY KEY, path TEXT NOT NULL, title TEXT NOT NULL, grp TEXT NOT NULL)',
             'CREATE TEMP TABLE run_unit_of (seq INTEGER PRIMARY KEY, unit_id INTEGER NOT NULL)',
             'CREATE TEMP TABLE run_ids (seq INTEGER PRIMARY KEY, media_file_id INTEGER NOT NULL)',
+            'CREATE TEMP TABLE run_relabels (unit_id INTEGER PRIMARY KEY, label TEXT NOT NULL)',
             'CREATE TEMP TABLE run_units (unit_id INTEGER PRIMARY KEY, unit_key TEXT NOT NULL, label TEXT NOT NULL, title_path TEXT NOT NULL, season TEXT, named TEXT NOT NULL, seq INTEGER NOT NULL)',
         ], 'open');
     }
@@ -674,17 +675,38 @@ class RunList implements RunTitles
     }
 
     /**
-     * The run's season or title rows whose name another of them shares, each as its name, the
-     * folder or file it names, and its season, by its row id.
+     * The run's season or title rows whose name another of them shares, the rows of as many such
+     * names as a page has files at a time in the order of the names after `$after`, each as its
+     * name, the folder or
+     * file it names, and its season, by its row id, with the last name the page holds, or null once
+     * no name is left. Every row of a name is in the same page, because the rows of one name are
+     * named apart together.
      *
-     * @return Result<array<int, array{string, string, ?string}>>
+     * @return Result<array{units: array<int, array{string, string, ?string}>, last: ?string}>
      */
-    public function sharedUnits(): Result
+    public function sharedUnits(?string $after = null): Result
     {
+        $indexed = $this->runner->execute('CREATE INDEX IF NOT EXISTS temp.run_units_label ON run_units (label)', [], 'RunList label index', LogCategory::forClass(self::class));
+        if ($indexed->isFailure()) {
+            return $indexed;
+        }
+        $names = $this->runner->fetchAll(
+            'SELECT label FROM temp.run_units WHERE :first = 1 OR label > :after GROUP BY label HAVING count(*) > 1 ORDER BY label LIMIT :names',
+            [':first' => [$after === null ? 1 : 0, SQLITE3_INTEGER], ':after' => [$after ?? '', SQLITE3_TEXT], ':names' => [$this->pageRows, SQLITE3_INTEGER]],
+            'RunList shared names',
+            LogCategory::forClass(self::class),
+        );
+        if ($names->isFailure()) {
+            return $names;
+        }
+        $labels = array_map(static fn(array $row): string => RowCast::string($row['label'] ?? ''), $names->getValue());
+        if ($labels === []) {
+            return Result::successWithArray(['units' => [], 'last' => null], 'No shared names left.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $in = self::list($labels);
         $read = $this->runner->fetchAll(
-            '/* bulk-read-allow: only the rows of a run whose name another row of the same run shares */
-             SELECT unit_id, label, named, season FROM temp.run_units WHERE label IN (SELECT label FROM temp.run_units GROUP BY label HAVING count(*) > 1)',
-            [],
+            'SELECT unit_id, label, named, season FROM temp.run_units WHERE label IN (' . $in->sql . ')',
+            $in->bindings,
             'RunList shared units',
             LogCategory::forClass(self::class),
         );
@@ -696,7 +718,7 @@ class RunList implements RunTitles
             $shared[RowCast::int($row['unit_id'] ?? 0)] = [RowCast::string($row['label'] ?? ''), RowCast::string($row['named'] ?? ''), Cast::toStringOrNull($row['season'] ?? null)];
         }
 
-        return Result::successWithArray($shared, 'Shared names read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(['units' => $shared, 'last' => $labels[count($labels) - 1]], 'Shared names read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -730,26 +752,28 @@ class RunList implements RunTitles
     }
 
     /**
-     * Names some of the run's season or title rows again.
+     * Keeps a new name for some of the run's season or title rows, which {@see applyLabels()} gives
+     * them once every row that shares a name was named apart.
      *
      * @param array<int, string> $labels Each row's new name by its row id.
      * @return Result<null>
      */
     public function relabel(array $labels): Result
     {
-        foreach ($labels as $unitId => $label) {
-            $done = $this->runner->execute(
-                'UPDATE temp.run_units SET label = :label WHERE unit_id = :unit_id',
-                [':label' => [$label, SQLITE3_TEXT], ':unit_id' => [$unitId, SQLITE3_INTEGER]],
-                'RunList relabel',
-                LogCategory::forClass(self::class),
-            );
-            if ($done->isFailure()) {
-                return $done;
-            }
-        }
+        return $this->insertPairs('run_relabels', $labels);
+    }
 
-        return Result::success();
+    /**
+     * Gives the season or title rows the new names {@see relabel()} kept.
+     *
+     * @return Result<null>
+     */
+    public function applyLabels(): Result
+    {
+        return $this->each([
+            'UPDATE temp.run_units SET label = (SELECT r.label FROM temp.run_relabels r WHERE r.unit_id = run_units.unit_id) WHERE unit_id IN (SELECT unit_id FROM temp.run_relabels)',
+            'DELETE FROM temp.run_relabels',
+        ], 'labels');
     }
 
     /**
@@ -803,7 +827,7 @@ class RunList implements RunTitles
     {
         return array_map(
             static fn(string $table): string => 'DROP TABLE IF EXISTS temp.' . $table,
-            ['run_found', 'run_list', 'run_unit_of', 'run_ids', 'run_units', 'run_titles', 'run_batches'],
+            ['run_found', 'run_list', 'run_unit_of', 'run_ids', 'run_relabels', 'run_units', 'run_titles', 'run_batches'],
         );
     }
 
@@ -845,7 +869,7 @@ class RunList implements RunTitles
     }
 
     /**
-     * @param array<int, int> $pairs
+     * @param array<int, int|string> $pairs
      * @return Result<null>
      */
     private function insertPairs(string $table, array $pairs): Result
@@ -857,7 +881,7 @@ class RunList implements RunTitles
         foreach (array_chunk($rows, self::ROWS_PER_INSERT) as $chunk) {
             $values = self::tuples($chunk);
             $written = $this->runner->execute(
-                /* sql-identifier: $table is one of the two literal table names this class passes */
+                /* sql-identifier: $table is one of the literal table names this class passes */
                 'INSERT OR REPLACE INTO temp.' . $table . ' VALUES ' . $values->sql,
                 $values->bindings,
                 'RunList pairs',
