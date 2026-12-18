@@ -121,6 +121,12 @@ Recommends:     mediainfo
 Recommends:     mkvtoolnix
 Recommends:     inotify-tools
 
+# Tesseract, which reads picture subtitles as text, the counterpart of the .deb's
+# tesseract-ocr. Fedora and Rocky name the package tesseract and openSUSE
+# tesseract-ocr, so the rich dependency names both, and a system whose
+# repositories carry neither skips it, as a weak dependency is.
+Recommends:     (tesseract or tesseract-ocr)
+
 # The desktop window's engine, the counterpart of the .deb's libwebkit2gtk-4.1-0. It is weak
 # so a headless server leaves it out, and tabularr-ui then opens a browser. It is named by
 # the soname the window links, which webkit2gtk4.1 provides on Fedora and libwebkit2gtk-4_1-0
@@ -149,10 +155,10 @@ It runs in the background. Open it from the Tabularr menu entry, or in a
 web browser at http://localhost:7676. Open it right after the install,
 because the first person who opens it sets up its sign-in in Setup.
 
-mediainfo, mkvtoolnix, and inotify-tools come with it, as do the packages
-that give it a window, a tray icon, and a way to start and stop it from
-them. Tabularr runs without any of them, and the menu entry then opens your
-browser. ffmpeg, which converts files, comes from RPM Fusion on Fedora,
+mediainfo, mkvtoolnix, inotify-tools, and tesseract come with it, as do
+the packages that give it a window, a tray icon, and a way to start and
+stop it from them. Tabularr runs without any of them, and the menu entry
+then opens your browser. ffmpeg, which converts files, comes from RPM Fusion on Fedora,
 Rocky, and RHEL and from Packman on openSUSE, and the install ends with the
 commands that add it.
 

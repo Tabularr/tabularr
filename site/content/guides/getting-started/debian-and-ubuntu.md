@@ -126,13 +126,13 @@ Your software app may call the download potentially unsafe or from a third party
 
 ### Install on a server
 
-On a minimal Debian 13 with no desktop, the install above adds about 420 packages and downloads about 370 MB. The packages Tabularr recommends include WebKitGTK, which draws the Tabularr window, and WebKitGTK brings most of a desktop's libraries with it. A server that nobody sits at needs none of them, so install Tabularr and its media tools without the recommended packages, which comes to about 200 packages and about 210 MB:
+On a minimal Debian 13 with no desktop, the install above adds about 420 packages and downloads about 390 MB. The packages Tabularr recommends include WebKitGTK, which draws the Tabularr window, and WebKitGTK brings most of a desktop's libraries with it. A server that nobody sits at needs none of them, so install Tabularr and its media tools without the recommended packages, which comes to about 210 packages and about 225 MB:
 
 <!-- repository -->
 
 ```console title="Terminal"
 $ sudo apt update
-$ sudo apt install --no-install-recommends tabularr ffmpeg mediainfo mkvtoolnix inotify-tools
+$ sudo apt install --no-install-recommends tabularr ffmpeg mediainfo mkvtoolnix inotify-tools tesseract-ocr
 ```
 
 To install a downloaded file this way, write `./` and the whole file name in place of `tabularr`.
@@ -141,7 +141,7 @@ To install a downloaded file this way, write `./` and the whole file name in pla
 
 ```console title="Terminal"
 $ sudo apt update
-$ sudo apt install --no-install-recommends ./{file:deb} ffmpeg mediainfo mkvtoolnix inotify-tools
+$ sudo apt install --no-install-recommends ./{file:deb} ffmpeg mediainfo mkvtoolnix inotify-tools tesseract-ocr
 ```
 
 <!-- /repository -->
@@ -161,18 +161,19 @@ When a firewall turns other computers away from Tabularr's port, the report says
 
 ## Check the media tools
 
-FFmpeg, MediaInfo, and MKVToolNix do the work on your files, and `inotify-tools` lets Tabularr watch folders. `apt` installs all four with the package. Check that each answers:
+FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, and Tesseract reads picture subtitles as text. `apt` installs all five with the package. Check that each answers:
 
 ```console title="Terminal"
 $ ffmpeg -version
 $ mediainfo --version
 $ mkvmerge --version
+$ tesseract --version
 ```
 
-A system set to skip recommended packages installs none of them. The install report then gives the command that adds every missing one, above the lines that say where to open Tabularr, and it is this one when all four are missing:
+A system set to skip recommended packages installs none of them. The install report then gives the command that adds every missing one, above the lines that say where to open Tabularr, and it is this one when all five are missing:
 
 ```console title="Terminal"
-$ sudo apt install ffmpeg mediainfo mkvtoolnix inotify-tools
+$ sudo apt install ffmpeg mediainfo mkvtoolnix inotify-tools tesseract-ocr
 ```
 
 Tabularr starts, scans, and shows your library without them, and a feature that needs a missing tool says which one. Later, {page:Settings.Status} warns about each missing tool, and {page:Settings.Tools} shows the commands for this system.

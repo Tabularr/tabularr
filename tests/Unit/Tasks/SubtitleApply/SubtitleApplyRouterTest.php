@@ -888,6 +888,7 @@ Hello.
             new ResultHandler($logger),
             $logger,
             new VobSubLanguages(new LanguageUtils()),
+            new \Tests\Support\Subtitles\WaitingFiles(),
         );
     }
 }

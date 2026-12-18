@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Ocr;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\CommandRunner;
+use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolPathResolver;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\TempPathProvider;
+
+/**
+ * Reads the text of picture cues with Tesseract, using one of the language models Tabularr
+ * downloaded.
+ *
+ * Each cue is drawn on black with a 20-pixel margin and read with `--psm 6`, which reads the
+ * picture as one block of lines, as the measurement of 2026-12-17 chose. The cues go to Tesseract
+ * a batch at a time through a list file, so one process reads a hundred cues and the pictures
+ * of only one batch are on disk at a time. Tesseract ends each cue's text with a form feed, which
+ * is how the text is given back to each cue.
+ */
+final class TesseractReader
+{
+    /** How many cues one Tesseract process reads. */
+    public const int BATCH = 100;
+
+    public function __construct(
+        private readonly ToolPathResolver $toolPaths,
+        private readonly CommandRunner $commandRunner,
+        private readonly TempPathProvider $tempPaths,
+        private readonly ResultHandler $resultHandler,
+    ) {}
+
+    /**
+     * The text of each cue, in the order given, its lines joined by a line feed.
+     *
+     * @param list<PictureCue> $cues
+     * @param string $language    Tesseract's code of the model to read with, such as `eng`.
+     * @param string $modelFolder The folder that holds the model.
+     * @param null|callable(int): void $onRead Called with the number of cues read so far.
+     * @return Result<list<string>>
+     */
+    public function read(array $cues, string $language, string $modelFolder, ?callable $onRead = null): Result
+    {
+        $folder = $this->tempPaths->getProcessTempDir() . DIRECTORY_SEPARATOR . 'ocr-' . bin2hex(random_bytes(6));
+        if (!@mkdir(WindowsLongPath::forPhp($folder), 0o700, true) && !is_dir(WindowsLongPath::forPhp($folder))) {
+            return Result::fileSystemFailure('Could not create a folder for the pictures of the cues.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $texts = [];
+        try {
+            foreach (array_chunk($cues, self::BATCH) as $batch) {
+                $read = $this->readBatch($batch, $language, $modelFolder, $folder)->log($this->resultHandler, __METHOD__);
+                if ($read->isFailure()) {
+                    return $read;
+                }
+                array_push($texts, ...$read->getValue());
+                if ($onRead !== null) {
+                    $onRead(count($texts));
+                }
+            }
+        } finally {
+            foreach (glob(WindowsLongPath::forPhp($folder) . DIRECTORY_SEPARATOR . '*') ?: [] as $file) {
+                @unlink(WindowsLongPath::forPhp($file));
+            }
+            @rmdir(WindowsLongPath::forPhp($folder));
+        }
+
+        return Result::successWithArray($texts, 'Read ' . count($texts) . ' cues with Tesseract.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * @param list<PictureCue> $batch
+     * @return Result<list<string>>
+     */
+    private function readBatch(array $batch, string $language, string $modelFolder, string $folder): Result
+    {
+        $pictures = [];
+        foreach ($batch as $index => $cue) {
+            $path = $folder . DIRECTORY_SEPARATOR . sprintf('%03d.pgm', $index);
+            if (@file_put_contents(WindowsLongPath::forPhp($path), $cue->pgm()) === false) {
+                return Result::fileSystemFailure('Could not write the picture of a cue for Tesseract.')->withCategory(LogCategory::forClass(self::class));
+            }
+            $pictures[] = $path;
+        }
+        $list = $folder . DIRECTORY_SEPARATOR . 'cues.txt';
+        if (@file_put_contents(WindowsLongPath::forPhp($list), implode("\n", $pictures) . "\n") === false) {
+            return Result::fileSystemFailure('Could not write the list of pictures for Tesseract.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $command = $this->toolPaths->commandLine(ExternalTool::Tesseract)
+            ->with($list, 'stdout', '--tessdata-dir', $modelFolder, '-l', $language, '--psm', '6');
+        $ran = $this->commandRunner->run($command, logDebug: false);
+        $output = $this->commandRunner->stdout();
+        $this->commandRunner->clearOutput();
+        foreach ($pictures as $path) {
+            @unlink(WindowsLongPath::forPhp($path));
+        }
+        if ($ran->isFailure()) {
+            return Result::commandFailure('Tesseract could not read the cues')->withCause($ran)->withCategory(LogCategory::forClass(self::class));
+        }
+        $pages = explode("\f", $output);
+        if (count($pages) < count($batch)) {
+            return Result::unexpectedValueFailure(sprintf('Tesseract gave back %d texts for %d cues.', count($pages), count($batch)))
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $texts = [];
+        foreach (array_slice($pages, 0, count($batch)) as $page) {
+            $lines = array_filter(array_map('rtrim', preg_split('/\r\n|\r|\n/', $page) ?: []), static fn(string $line): bool => trim($line) !== '');
+            $texts[] = implode("\n", array_map('trim', $lines));
+        }
+
+        return Result::successWithArray($texts, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+}
