@@ -1275,6 +1275,10 @@
                 {
                     "reason": "Track {track} is {codec}, and Audio Encoders to Skip lists its encoder {encoder}",
                     "when": "An audio track of the file, delayed or not, uses an encoder in Audio Encoders to Skip."
+                },
+                {
+                    "reason": "FFmpeg cannot decode OptimFROG audio",
+                    "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -1468,6 +1472,12 @@
                 "filtered",
                 "outside-library",
                 "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "FFmpeg cannot decode OptimFROG audio",
+                    "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
+                }
             ]
         },
         "0dd0c39e": {
@@ -4534,6 +4544,10 @@
                     "when": "FFmpeg found no sound louder than -70 LUFS in the file, or the file is shorter than the 0.4 seconds one measurement takes."
                 },
                 {
+                    "reason": "FFmpeg cannot decode OptimFROG audio",
+                    "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
+                },
+                {
                     "reason": "The file is not in a music format Tabularr can write tags in",
                     "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, WMA, or DSF, as its first bytes say."
                 }
@@ -6139,7 +6153,7 @@
         },
         "38fe7369": {
             "label": "Convert Embedded Picture Subtitles to SRT Files",
-            "description": "The PGS and VobSub subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.",
+            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.",
             "notice": "",
             "category": "subtitles",
             "labels": [
@@ -6198,13 +6212,41 @@
                                 "setting": "tools.ffmpeg_path"
                             }
                         ]
+                    },
+                    {
+                        "files": "A VobSub track of a file other than an MKV",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "mkvextract",
+                                "setting": "tools.mkvextract_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A DVB track",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
                     }
                 ],
                 "file_types": [
                     "mkv",
                     "m2ts",
                     "mts",
-                    "ts"
+                    "ts",
+                    "mp4",
+                    "m4v",
+                    "mov",
+                    "vob",
+                    "mpg",
+                    "mpeg"
                 ]
             },
             "options": [
@@ -6245,7 +6287,13 @@
                     "mkv",
                     "m2ts",
                     "mts",
-                    "ts"
+                    "ts",
+                    "mp4",
+                    "m4v",
+                    "mov",
+                    "vob",
+                    "mpg",
+                    "mpeg"
                 ]
             },
             "presets": [],
@@ -6270,7 +6318,7 @@
                 },
                 {
                     "reason": "No picture subtitle track of the video can be converted",
-                    "when": "No picture subtitle track of the video can be read: its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, it is a DVB subtitle, or an SRT file of its name is already beside the video. A line for each track says which."
+                    "when": "No picture subtitle track of the video can be read: it is a VobSub track of a VOB or an MPG file, its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, or an SRT file of its name is already beside the video. A line for each track says which."
                 },
                 {
                     "reason": "The stored media information is older than the file",
@@ -7389,6 +7437,10 @@
                 {
                     "reason": "No 6-channel AAC track uses an incompatible layout",
                     "when": "No audio track is AAC with 6 channels in one of Channel Layouts to Fix, as MediaInfo reads it."
+                },
+                {
+                    "reason": "FFmpeg cannot decode OptimFROG audio",
+                    "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -14859,6 +14911,10 @@
                 {
                     "reason": "None of the new tracks you kept can be made from this file now",
                     "when": "A person ran the task again from Choose New Tracks on its staged output, and none of the tracks they checked is one the task can make its track from now."
+                },
+                {
+                    "reason": "FFmpeg cannot decode OptimFROG audio",
+                    "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -16132,6 +16188,10 @@
                 {
                     "reason": "The file has no video stream",
                     "when": "The file itself has no video stream with a picture size, so its picture cannot be compared with another."
+                },
+                {
+                    "reason": "The file is a release's sample",
+                    "when": "The video is named or filed as a sample, runs no longer than five minutes, and no media manager or media server lists it, so it is a release's sample, which Remove Release Leftover Files moves to the trash, and not a copy of the film or the episode."
                 }
             ]
         },
@@ -16903,6 +16963,10 @@
                 {
                     "reason": "The file has no video stream",
                     "when": "The file itself has no video stream with a picture size, so its picture cannot be compared with another."
+                },
+                {
+                    "reason": "The file is a release's sample",
+                    "when": "The video is named or filed as a sample, runs no longer than five minutes, and no media manager or media server lists it, so it is a release's sample, which Remove Release Leftover Files moves to the trash, and not a copy of the film or the episode."
                 }
             ]
         },
@@ -19342,6 +19406,10 @@
                 {
                     "reason": "Track languages are set in MKV, MP4, and M4V files only. Convert this video to MKV first",
                     "when": "The file is not an MKV, an MP4, or an M4V, which are the containers whose track languages Tabularr can write."
+                },
+                {
+                    "reason": "FFmpeg cannot decode OptimFROG audio",
+                    "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 }
             ]
         },
@@ -21718,7 +21786,7 @@
                 },
                 {
                     "reason": "Every undetermined subtitle track is a picture subtitle Tabularr cannot read",
-                    "when": "Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a DVB track, a VobSub track of a file other than MKV, or a PGS or VobSub track while Tesseract or its models are not installed on Settings → Media Tools. Edit Tracks sets its language by hand."
+                    "when": "Each undetermined subtitle track is a picture subtitle Tabularr cannot read yet, because Tesseract or its models are not installed on Settings → Media Tools. Edit Tracks sets its language by hand."
                 },
                 {
                     "reason": "Tabularr is not sure of the language of any undetermined subtitle track",
@@ -23927,6 +23995,10 @@
                 {
                     "reason": "None of the new tracks you kept can be made from this file now",
                     "when": "A person ran the task again from Choose New Tracks on its staged output, and none of the tracks they checked is one the task can make its track from now."
+                },
+                {
+                    "reason": "FFmpeg cannot decode OptimFROG audio",
+                    "when": "The file is OptimFROG audio, which FFmpeg cannot decode, so the task cannot read its sound. The tasks that write tags and cover art still change it."
                 }
             ]
         },

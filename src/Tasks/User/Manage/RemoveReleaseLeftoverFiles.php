@@ -18,9 +18,9 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFileMover;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Extensions\ExtensionGroups;
-use App\Library\Files\SampleVideoFacts;
+use App\Library\Files\ReleaseSampleRule;
+use App\Library\Files\ReleaseSampleVerdict;
 use App\Library\Files\TrashRecordHint;
-use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\SidecarFiles;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
@@ -45,9 +45,10 @@ use App\Tasks\Execution\TaskRunOptions;
  * manager reads, such as a release's `.txt`, `.url`, and `.exe` files and its sample video.
  *
  * The kinds of file it takes are the run's Required Extensions. A video among them goes only when
- * it is a sample: its name starts or ends with the word "sample", or it sits in a `Sample` folder
- * inside its title folder, MediaInfo read it no longer than Longest Sample, and no media manager or
- * media server lists it. A file that Plex, Jellyfin, Emby, Kodi, Sonarr, Radarr, Lidarr, or Bazarr
+ * it is a sample by {@see ReleaseSampleRule}: its name starts or ends with the word "sample", or it
+ * sits in a `Sample` folder inside its title folder, MediaInfo read it no longer than Longest Sample,
+ * and no media manager or media server lists it. Find Duplicate Movie Files and Find Duplicate
+ * Episode Files read the same rule, so neither lists as a copy a sample this task moves away. A file that Plex, Jellyfin, Emby, Kodi, Sonarr, Radarr, Lidarr, or Bazarr
  * reads stays whatever the list says: an NFO file, a subtitle, a picture, an audio file, a disc
  * image, a playlist, a cue sheet, a `.plexmatch`, and a file named after a video or an audio file
  * beside it, as Plex and Jellyfin read a track's lyrics from a `.txt` of its name.
@@ -101,7 +102,7 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
     public const string OPTION_LONGEST_SAMPLE = 'longest_sample_minutes';
 
     /** A release's sample runs a minute or two, and Sonarr takes a video under five minutes of a half-hour episode for one. */
-    public const int DEFAULT_LONGEST_SAMPLE_MINUTES = 5;
+    public const int DEFAULT_LONGEST_SAMPLE_MINUTES = ReleaseSampleRule::DEFAULT_LONGEST_SAMPLE_MINUTES;
 
     /**
      * The kinds of file a release brings that no player or media manager reads: notes and links,
@@ -126,9 +127,6 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
      * Emby read.
      */
     private const array READ_EXTENSIONS = ['nfo', 'xml', 'plexmatch', 'plexignore', 'ignore', 'lrc', 'cue', 'm3u', 'm3u8', 'pls', 'bif'];
-
-    /** The folder names a release keeps its sample in, in lower case. */
-    private const array SAMPLE_FOLDERS = ['sample', 'samples'];
 
     #[SkipReason(when: 'A player, a media server, or a media manager reads this kind of file, such as an NFO file, a subtitle, a picture, or an audio file, so it stays whatever Required Extensions says.')]
     private const string READ_BY_AN_APP = 'Players and media managers read this kind of file';
@@ -156,8 +154,7 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
         LoggerInterface $logger,
         ResultHandler $resultHandler,
         private readonly TrashFileMover $trashFileMover,
-        private readonly TitlePathResolver $titlePathResolver,
-        private readonly SampleVideoFacts $sampleVideoFacts,
+        private readonly ReleaseSampleRule $releaseSampleRule,
         private readonly ExtensionGroups $extensionGroups,
         private readonly TaskRunOptions $taskRunOptions,
     ) {
@@ -177,7 +174,7 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
 
         return array_values(array_filter(
             $files,
-            fn(string $path): bool => !SidecarFiles::isVideo(basename($path)) || $this->isNamedOrFiledAsSample($path),
+            fn(string $path): bool => !SidecarFiles::isVideo(basename($path)) || $this->releaseSampleRule->isNamedOrFiledAsSample($path),
         ));
     }
 
@@ -248,56 +245,24 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
      */
     private function sampleRefusal(TaskRunFile $taskRunFile, string $realPath): Result|FileReportDetail
     {
-        if (!$this->isNamedOrFiledAsSample($realPath)) {
-            return ItemResult::skippedReason(TaskSkip::of(self::NOT_A_SAMPLE))->withCategory(LogCategory::forClass(self::class));
+        $longest = Cast::toInt($this->taskRunOptions->get(self::OPTION_LONGEST_SAMPLE, self::DEFAULT_LONGEST_SAMPLE_MINUTES));
+        $verdict = $this->releaseSampleRule->verdict($realPath, $taskRunFile->getMediaFileId() ?? 0, $longest)->log($this->resultHandler, __METHOD__);
+        if ($verdict->isFailure()) {
+            return Result::databaseFailure('Could not tell whether the video is a sample')->withCause($verdict);
         }
-        $facts = $this->sampleVideoFacts->of($taskRunFile->getMediaFileId() ?? 0)->log($this->resultHandler, __METHOD__);
-        if ($facts->isFailure()) {
-            return Result::databaseFailure('Could not read what the library knows of the video')->withCause($facts);
-        }
-        ['seconds' => $seconds, 'listed' => $listed] = $facts->getValue();
-        if ($listed) {
-            return ItemResult::skippedReason(TaskSkip::of(self::LISTED_BY_AN_APP))->withCategory(LogCategory::forClass(self::class));
-        }
-        if ($seconds === null || $seconds <= 0.0) {
-            return ItemResult::skippedReason(TaskSkip::of(self::LENGTH_UNKNOWN))->withCategory(LogCategory::forClass(self::class));
-        }
-        $longest = max(1, Cast::toInt($this->taskRunOptions->get(self::OPTION_LONGEST_SAMPLE, self::DEFAULT_LONGEST_SAMPLE_MINUTES)));
-        if ($seconds > $longest * 60) {
-            return ItemResult::skippedReason(TaskSkip::of(self::TOO_LONG))->withCategory(LogCategory::forClass(self::class));
+        $sample = $verdict->getValue();
+        $skip = match ($sample->why) {
+            ReleaseSampleVerdict::NOT_NAMED      => TaskSkip::of(self::NOT_A_SAMPLE),
+            ReleaseSampleVerdict::LISTED         => TaskSkip::of(self::LISTED_BY_AN_APP),
+            ReleaseSampleVerdict::LENGTH_UNKNOWN => TaskSkip::of(self::LENGTH_UNKNOWN),
+            ReleaseSampleVerdict::TOO_LONG       => TaskSkip::of(self::TOO_LONG),
+            ReleaseSampleVerdict::SAMPLE         => null,
+        };
+        if ($skip !== null) {
+            return ItemResult::skippedReason($skip)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return FileReportDetail::text('A sample video, ' . DurationFormatter::words((int) round($seconds)) . ' long');
-    }
-
-    /**
-     * Whether the video's name starts or ends with the word sample, as `sample-movie.mkv` and
-     * `Movie.2020.1080p-GROUP.sample.mkv` do, or the video sits in a `Sample` folder inside its
-     * title folder. A title whose own name starts with the word, as the film `Sample (2016)` does,
-     * names its videos so, and its title folder is the title's own name, so neither counts.
-     */
-    private function isNamedOrFiledAsSample(string $path): bool
-    {
-        $path = PathNormalizer::normalize($path);
-        $titlePath = PathNormalizer::normalize($this->titlePathResolver->getTitlePath($path));
-        $words = self::words(SidecarFiles::stem(basename($path)));
-        $titleWords = $titlePath === '' ? [] : self::words(basename($titlePath));
-        if ($words !== [] && $words[array_key_last($words)] === 'sample') {
-            return true;
-        }
-        if ($words !== [] && $words[0] === 'sample' && ($titleWords[0] ?? '') !== 'sample') {
-            return true;
-        }
-        if ($titlePath === '' || !PathNormalizer::isAncestorOrEqualOnDisk($titlePath, dirname($path)) || PathNormalizer::equalsOnDisk($titlePath, dirname($path))) {
-            return false;
-        }
-        foreach (explode('/', substr(dirname($path), strlen($titlePath) + 1)) as $folder) {
-            if (in_array(strtolower($folder), self::SAMPLE_FOLDERS, true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return FileReportDetail::text('A sample video, ' . DurationFormatter::words((int) round($sample->seconds ?? 0.0)) . ' long');
     }
 
     /**
@@ -306,18 +271,12 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
      */
     private function removeEmptiedSampleFolder(string $folder): void
     {
-        if (!in_array(strtolower(basename($folder)), self::SAMPLE_FOLDERS, true)) {
+        if (!in_array(strtolower(basename($folder)), ReleaseSampleRule::SAMPLE_FOLDERS, true)) {
             return;
         }
         if (@rmdir(WindowsLongPath::forPhp($folder))) {
             $this->logger->info('Removed the emptied sample folder ' . LogText::path($folder) . '.', LogCategory::forClass(self::class));
         }
-    }
-
-    /** @return list<string> The words of a name in lower case, split at every character that is not a letter or a digit. */
-    private static function words(string $name): array
-    {
-        return preg_split('/[^a-z0-9]+/', strtolower($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
     }
 
     /**

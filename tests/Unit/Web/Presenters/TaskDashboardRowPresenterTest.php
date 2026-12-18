@@ -59,10 +59,15 @@ final class TaskDashboardRowPresenterTest extends TestCase
             ['class' => 'td-breakdown-fail', 'percent' => $fail],
             ['class' => 'td-breakdown-skip', 'percent' => $skip],
         ];
-        yield 'mutation effects' => [[10, 6, 2, 0, 1, 1, 2], 'completed', TaskResultProfile::Mutation, $segments(30.0, 20.0, 10.0, 20.0)];
-        yield 'metadata effects' => [[10, 6, 2, 0, 1, 1, 2], 'completed', TaskResultProfile::Metadata, $segments(30.0, 20.0, 10.0, 20.0)];
-        yield 'finder matches' => [[10, 6, 8, 3, 8, 1, 2], 'running', TaskResultProfile::Finder, $segments(30.0, 20.0, 10.0, 20.0)];
-        yield 'inspection neutral' => [[10, 6, 8, 8, 8, 1, 2], 'completed', TaskResultProfile::Inspection, $segments(0.0, 50.0, 10.0, 20.0)];
+        yield 'mutation effects' => [[10, 6, 2, 0, 1, 1, 2], 'completed', TaskResultProfile::Mutation, $segments(30.0, 30.0, 10.0, 20.0)];
+        yield 'metadata effects' => [[10, 6, 2, 0, 1, 1, 2], 'completed', TaskResultProfile::Metadata, $segments(30.0, 30.0, 10.0, 20.0)];
+        yield 'finder matches' => [[10, 6, 8, 3, 8, 1, 2], 'running', TaskResultProfile::Finder, $segments(30.0, 30.0, 10.0, 20.0)];
+        yield 'inspection neutral' => [[10, 6, 8, 8, 8, 1, 2], 'completed', TaskResultProfile::Inspection, $segments(0.0, 60.0, 10.0, 20.0)];
+        // The evaluated count leaves the failed files out, so the files checked and left as they
+        // were are the evaluated files less the changed ones, and the parts add up to the files
+        // settled: run #6 on guest 1477 checked 120 files, evaluated 118, changed 78, and failed 2.
+        yield 'failed files beside unchanged ones' => [[120, 118, 78, 0, 0, 2, 0], 'completed', TaskResultProfile::Mutation, $segments((78 / 120) * 100, (40 / 120) * 100, (2 / 120) * 100, 0.0)];
+        yield 'failed files beside unchanged ones, running' => [[120, 60, 30, 0, 0, 2, 0], 'running', TaskResultProfile::Mutation, $segments(25.0, 25.0, (2 / 120) * 100, 0.0)];
         yield 'unchanged evaluated' => [[10, 10, 0, 0, 0, 0, 0], 'completed', TaskResultProfile::Mutation, $segments(0.0, 100.0, 0.0, 0.0)];
         yield 'unfinished empty' => [[0, 0, 0, 0, 0, 0, 0], 'running', TaskResultProfile::Mutation, []];
         yield 'terminal empty' => [[0, 0, 0, 0, 0, 0, 0], 'completed', TaskResultProfile::Mutation, [['class' => 'td-breakdown-none', 'percent' => 100.0]]];
@@ -77,7 +82,7 @@ final class TaskDashboardRowPresenterTest extends TestCase
             yield 'system ' . $status => [[0, 0, 0, 0, 0, 0, 0], $status, TaskResultProfile::System, [['class' => 'td-breakdown-none', 'percent' => 100.0]]];
             yield 'system discovered ' . $status => [[600000, 0, 0, 0, 0, 0, 0], $status, TaskResultProfile::System, $segments(0.0, 0.0, 0.0, 0.0)];
         }
-        yield 'system running' => [[10, 6, 8, 8, 8, 1, 2], 'running', TaskResultProfile::System, $segments(0.0, 50.0, 10.0, 20.0)];
+        yield 'system running' => [[10, 6, 8, 8, 8, 1, 2], 'running', TaskResultProfile::System, $segments(0.0, 60.0, 10.0, 20.0)];
         yield 'clamped positive' => [[10, 20, 12, 0, 4, 9, 9], 'completed', TaskResultProfile::Mutation, $segments(100.0, 0.0, 0.0, 0.0)];
         yield 'clamped failures' => [[10, 20, 2, 0, 0, 9, 9], 'failed', TaskResultProfile::Mutation, $segments(20.0, 0.0, 80.0, 0.0)];
         yield 'clamped skips' => [[10, 20, 2, 0, 0, 1, 9], 'completed', TaskResultProfile::Mutation, $segments(20.0, 0.0, 10.0, 70.0)];

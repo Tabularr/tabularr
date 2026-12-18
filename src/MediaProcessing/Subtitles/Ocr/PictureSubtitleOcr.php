@@ -13,8 +13,9 @@ use App\Tools\Provisioning\OcrModel;
 use App\Tools\Provisioning\OcrModels;
 
 /**
- * Turns a picture subtitle into text: {@see PgsReader} draws each cue of a Blu-ray's PGS file and
- * {@see VobSubReader} each cue of a DVD's `.idx` and `.sub` files, {@see TesseractReader}
+ * Turns a picture subtitle into text: {@see PgsReader} draws each cue of a Blu-ray's PGS file,
+ * {@see VobSubReader} each cue of a DVD's `.idx` and `.sub` files, and {@see DvbSubReader} each cue
+ * of a television recording's DVB track copied into a transport stream, {@see TesseractReader}
  * reads it with a language model Tabularr downloaded, and {@see OcrRepairs} repairs what Tesseract
  * misreads. The task that converts a track writes the cues as SRT, and the task that sets the
  * language of an undetermined track reads a sample of its cues with every installed model at once.
@@ -27,13 +28,15 @@ class PictureSubtitleOcr
     public function __construct(
         private readonly PgsReader $pgsReader,
         private readonly VobSubReader $vobSubReader,
+        private readonly DvbSubReader $dvbSubReader,
         private readonly TesseractReader $tesseract,
         private readonly ResultHandler $resultHandler,
     ) {}
 
     /**
-     * The cues of a PGS file, or of a VobSub `.idx` file and the `.sub` file beside it, each with the text Tesseract read and the repairs made, and the
-     * number of cues it read no text in, which are left out.
+     * The cues of a PGS file, of a VobSub `.idx` file and the `.sub` file beside it, or of a DVB
+     * track's `.ts` file, each with the text Tesseract read and the repairs made, and the number of
+     * cues it read no text in, which are left out.
      *
      * @param null|callable(int, int): void $onRead Cues read so far, and the cues of the file.
      * @return Result<array{cues: list<array{0: int, 1: int, 2: string}>, unread: int}>
@@ -55,7 +58,7 @@ class PictureSubtitleOcr
         $out = [];
         $unread = 0;
         foreach ($cues as $index => $cue) {
-            $text = OcrRepairs::repair($texts[$index] ?? '', $model->code === 'eng');
+            $text = OcrRepairs::repair($texts[$index] ?? '', $model->code, self::isDvb($path));
             if (trim($text) === '') {
                 $unread++;
                 continue;
@@ -73,7 +76,8 @@ class PictureSubtitleOcr
      * so the text comes out in the language of the picture whichever of the models it is.
      *
      * @param non-empty-list<OcrModel> $models
-     * @return Result<array{text: string, cues: int}>
+     * @return Result<array{text: string, cues: int, texts: list<string>}> The text of every cue
+     *     read, one cue a line, how many cues were read, and each cue's text.
      */
     public function sample(string $path, array $models, int $count): Result
     {
@@ -88,7 +92,9 @@ class PictureSubtitleOcr
             return $read;
         }
 
-        return Result::successWithArray(['text' => implode("\n", $read->getValue()), 'cues' => count($chosen)], '', LogLevel::Debug)
+        $texts = array_values(array_map(static fn(mixed $text): string => is_string($text) ? $text : '', $read->getValue()));
+
+        return Result::successWithArray(['text' => implode("\n", $texts), 'cues' => count($chosen), 'texts' => $texts], '', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -107,9 +113,15 @@ class PictureSubtitleOcr
         return implode("\n", $blocks);
     }
 
+    /** Whether the file is a DVB track's transport stream, as {@see \App\MediaProcessing\Subtitles\Extraction\PictureSubtitleExtractor} writes it. */
+    private static function isDvb(string $path): bool
+    {
+        return strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'ts';
+    }
+
     /**
-     * The cues of a PGS file, or of a VobSub `.idx` file with the `.sub` file mkvextract writes
-     * beside it.
+     * The cues of a PGS file, of a VobSub `.idx` file with the `.sub` file mkvextract writes
+     * beside it, or of a DVB track's transport stream.
      *
      * @return list<PictureCue>|Result<never>
      */
@@ -125,6 +137,8 @@ class PictureSubtitleOcr
                 return Result::fileSystemFailure('Could not read the extracted picture subtitle.')->withCategory(LogCategory::forClass(self::class));
             }
             $cues = $this->vobSubReader->read($bytes, $sub);
+        } elseif (self::isDvb($path)) {
+            $cues = $this->dvbSubReader->read($bytes);
         } else {
             $cues = $this->pgsReader->read($bytes);
         }

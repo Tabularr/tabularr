@@ -102,6 +102,7 @@ final class ScriptTaskApiInventoryTest extends TestCase
         \App\Tasks\Facts\MediaInfoConditions::class,
         \App\Tasks\Facts\MediaManagerFiles::class,
         \App\Tasks\Facts\ReleaseNames::class,
+        \App\Tasks\Facts\ReleaseSamples::class,
         \App\Tasks\Facts\ScopedLiveFiles::class,
         \App\Tasks\Facts\SubtitleFiles::class,
         \App\Tasks\Facts\VideoCopies::class,

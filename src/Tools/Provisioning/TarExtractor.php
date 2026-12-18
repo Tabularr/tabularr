@@ -54,19 +54,34 @@ final class TarExtractor implements ArchiveExtractor
         $exitCode = proc_close($process);
 
         if ($exitCode !== 0) {
-            $detail = trim($output);
-            // GNU tar names the program it could not start, and a system without bzip2 is fixed by
-            // installing it, which the person reads here rather than in tar's own words alone.
-            $bzip2 = str_contains($detail, 'bzip2') && str_ends_with(strtolower($archivePath), '.bz2')
-                ? ' This system has no bzip2 program, which unpacks this download, so install bzip2 with the system\'s package manager and install the tool again.'
-                : '';
-
-            return Result::commandFailure(
-                'Extracting ' . LogText::path($archivePath) . ' failed (tar exit ' . $exitCode . ')'
-                . ($detail === '' ? '.' : ": {$detail}") . $bzip2,
-            );
+            return self::failure($archivePath, $exitCode, $output);
         }
 
         return Result::success('Extracted ' . LogText::path($archivePath));
+    }
+
+    /**
+     * The failure of a tar run that ended with `$exitCode` and said `$output`. GNU tar names the
+     * program it could not start, so a `.bz2` download on a system without bzip2 is answered with
+     * what to install, which is all the person can act on, and tar's own words go to the log as
+     * the failure's cause. Any other failure keeps tar's exit code and words, because only they
+     * say what went wrong.
+     *
+     * @return Result<never>
+     */
+    public static function failure(string $archivePath, int $exitCode, string $output): Result
+    {
+        $detail = trim($output);
+        $tarSaid = Result::commandFailure(
+            'Extracting ' . LogText::path($archivePath) . ' failed (tar exit ' . $exitCode . ')'
+            . ($detail === '' ? '.' : ": {$detail}"),
+        );
+        if (!str_contains($detail, 'bzip2') || !str_ends_with(strtolower($archivePath), '.bz2')) {
+            return $tarSaid;
+        }
+
+        return Result::commandFailure(
+            'This system has no bzip2 program, which unpacks this download, so install bzip2 with the system\'s package manager and install the tool again.',
+        )->withCause($tarSaid);
     }
 }

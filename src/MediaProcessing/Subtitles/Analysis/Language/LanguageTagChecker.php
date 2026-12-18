@@ -35,6 +35,39 @@ final readonly class LanguageTagChecker
         return implode("\n", array_map(static fn(Cue $cue): string => $cue->text, $cues->cues));
     }
 
+    /**
+     * How many cues read as a language other than `$language`, the language the whole text reads
+     * as, and how many cues name a language at all, so a task can tell a track of one language
+     * with a few lines of another from a track that holds two. A cue names a language when the
+     * detector finds any word of a language it knows in it, however short the cue, and it reads as
+     * another language when that language leads it and `$language`, if it scores at all, scores
+     * under half as much, so a word two languages share, such as no, counts for neither.
+     *
+     * @param list<string> $cues Each cue's text.
+     * @return array{0: int, 1: int} The cues in another language, and the cues that name one.
+     */
+    public function cuesInAnotherLanguage(array $cues, string $language): array
+    {
+        $other = 0;
+        $named = 0;
+        foreach ($cues as $cue) {
+            $detection = $this->detector->detect($cue);
+            if ($detection->language === null) {
+                continue;
+            }
+            $named++;
+            if ($detection->agreesWith($language)) {
+                continue;
+            }
+            $trailsByHalf = $detection->runnerUp === null || !in_array($detection->runnerUp, LanguageDetection::agreeingLanguages($language), true) || $detection->runnerUpRatio < 0.5;
+            if ($trailsByHalf) {
+                $other++;
+            }
+        }
+
+        return [$other, $named];
+    }
+
     /** Whether a tag names no language: blank or `und`. */
     public static function isUntagged(string $tag): bool
     {

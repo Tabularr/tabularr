@@ -49,6 +49,7 @@ final class SetFileTitlesFromMediaTitlesTest extends TestCase
         $outcome = $this->runOn('Show - S01E01.mkv', 'Show.S01E01.720p.BluRay.x264-GRP', self::episode());
 
         self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame(['Pilot'], $this->mkvTitles);
         self::assertSame('Set the file title to Pilot', $outcome->report?->summary);
     }
@@ -125,8 +126,9 @@ final class SetFileTitlesFromMediaTitlesTest extends TestCase
 
     public function testAnMp4IsCopiedWithTheNewTitle(): void
     {
-        $this->runOn('Show.mp4', 'Show.S01E01.720p', self::episode());
+        $outcome = $this->runOn('Show.mp4', 'Show.S01E01.720p', self::episode());
 
+        self::assertTrue($outcome->needsUpdate, 'A changed file asks the media servers for a library scan of its title.');
         self::assertSame([], $this->mkvTitles);
         self::assertSame([['streamType' => 'g', 'newTitle' => 'Pilot']], $this->ffmpegUpdates);
     }

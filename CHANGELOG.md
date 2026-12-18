@@ -76,24 +76,31 @@ All notable changes to this project are documented here. The format follows
   also about as long as fewer of the series' files that hold one episode each, the file's row says
   how many episodes it may hold. The sentence changes no cut.
 - **Tasks — Convert Embedded Picture Subtitles to SRT Files.** The task reads the PGS subtitle
-  tracks of a Blu-ray copy, and the VobSub subtitle tracks of a DVD copy in an MKV file, with
-  Tesseract and writes each as an SRT file beside the video, in English, Spanish, French, German,
-  Dutch, Swedish, Polish, Russian, Greek, and Korean. It repairs a music note that Tesseract read as
-  another sign in every language, and English text takes the repairs of a capital I that Fix
-  Subtitles makes and six more measured on real subtitles. Every file waits in Staged Files,
+  tracks of a Blu-ray copy, the VobSub subtitle tracks of a DVD copy, and the DVB subtitle tracks
+  of a TV recording with Tesseract and writes each as an SRT file beside the video, in English,
+  Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean.
+  A DVB track is read in any container, such as a transport stream or an MKV file, and a VobSub
+  track of an MP4 file is first copied alone into an MKV file in the temp folder. It repairs a
+  music note that Tesseract read as another sign in every language, Io read as lo in Italian, and
+  a hyphen read as a dash in a DVB track, and English text takes the repairs of a capital I that
+  Fix Subtitles makes and six more measured on real subtitles. Every file waits in Staged Files,
   because Tesseract misreads some cues, and Open in Edit Subtitles on its row corrects it in the
-  Edit step before you accept it. The text has no italics, and a DVB track of a TV recording is
-  left with its reason.
+  Edit step before you accept it. The text has no italics, and a VobSub track of a VOB or an MPG
+  file is left with its reason, because such a file holds neither its language nor its colors.
 - **Settings — Tesseract and its language models are on Settings → Media Tools.** Install beside
   Tesseract downloads its English model, and Install beside Other Subtitle Languages downloads the
-  models of the other nine languages, each at a pinned version whose checksum Tabularr checks. The
+  models of the other eleven languages, each at a pinned version whose checksum Tabularr checks.
+  After a download that stopped partway, the line says how many of them are installed, such as 5 of
+  11 installed, and Install downloads the rest. The
   Debian and RPM packages recommend Tesseract, the Arch package lists it as optional, and the
   container image includes it. On Windows and macOS the page says how to install it, and the
   install guide of each system gives its command with the other media tools.
 - **Tasks — Set Languages of Undetermined Subtitle Tracks reads the language of a picture
-  subtitle.** Once Tesseract and its models are installed, a PGS track, and a VobSub track of an MKV
-  file, that is tagged undetermined is read on a sample of its cues and tagged by the rule a text
-  track is.
+  subtitle.** Once Tesseract and its models are installed, a PGS, VobSub, or DVB track that is
+  tagged undetermined is read on a sample of its cues and tagged by the rule a text track is. A
+  track whose cues hold another language in more than a third of them keeps its tag, such as a dual
+  subtitle or one whose cues take turns in two languages, while a track with a few cues of another
+  language, such as a song, is set.
 - **Tasks — Set Languages of Undetermined Audio Tracks hears which language a track speaks, with
   the speech language model you install on Settings → Media Tools.** The model is sherpa-onnx with
   Silero VAD and OpenAI's Whisper, about 200 MB, and Tabularr installs it on Windows, Linux, and
@@ -459,6 +466,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A task writes a small file on a nearly full disk, and the message about free space
+  gives sizes you can read.** Tabularr keeps 256 MB free beside each output a task writes, but an
+  output whose estimate is under a hundredth of that, about 2.6 MB, such as the SRT file of
+  Convert Embedded Picture Subtitles to SRT Files or the cover of Cover Burned-in Subtitles, now
+  needs only its own size free. A larger output that does not fit is refused with a message such
+  as "The disk of /srv/media/Movie (2020)/.tmp has 299 KB free, and Tabularr keeps 256 MB free
+  beside each output it writes, so the output of /srv/media/Movie (2020)/Movie (2020).mkv, about
+  1.2 GB, was not written."
 - **UI — A value Tabularr is working out again shows faded, and a filter leaves its file
   out.** After an update that changes how Tabularr works out a file's length, frame count, overall
   bitrate, video bitrate, a track's start, length, or Language Normalized, or an audio track's
@@ -528,7 +543,8 @@ All notable changes to this project are documented here. The format follows
   Files ending in `.mpc`, `.spx`, `.tak`, `.ofr`, `.m4b`, `.aifc`, and `.dsf` are in the built-in
   `audio` group, so a scan of a music library puts each into its album, and Write ReplayGain Tags
   and Embed Cover Art in Music Files reach it. An `audio` group you changed yourself stays as you
-  set it.
+  set it. FFmpeg cannot decode OptimFROG, so every task that decodes audio skips an `.ofr` file with
+  that reason, while the tasks that write tags and cover art still change it.
 - **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files write DSF files.** The tag of a
   DSF file goes at its end, where its header points, and the samples are copied byte for byte.
 - **Tasks — A system task's count shows under its results bar, as a user task's does.** On the Tasks
@@ -869,6 +885,31 @@ All notable changes to this project are documented here. The format follows
   when mkvpropedit wrote those tags the file looked as if its sizes were its own. Such an MKV, one
   that a program other than mkvmerge wrote, now counts as having wrong track sizes when the video
   bitrate its tags give lies more than a tenth away from the file's overall bitrate less its audio.
+- **Tasks — Find Duplicate Movie Files and Find Duplicate Episode Files leave out a release's
+  sample.** A short sample video in a title folder, which Remove Release Leftover Files counts as a
+  sample by the same rule, is no longer listed as a second copy of the film or episode, and its row
+  says that the file is a release's sample.
+- **Tasks — Name Tracks from MediaInfo keeps Forced on a track whose old title alone marked it
+  forced.** The new title keeps the word, so a player still shows the track as forced.
+- **Tasks — The task monitor names a track's format as the media table does.** A report shows
+  TrueHD and MP3 where it showed MediaInfo's own names, such as MLP FBA.
+- **Tasks — A run from the Tasks page or a schedule replaces the waiting output of a file another
+  program changed.** Staged Files then holds one row for the file, the new output, as a rerun from
+  Staged Files already did, and the older output goes to the trash.
+- **Tasks — The results bar of a run adds up to the whole run.** The part for files left as they
+  were no longer leaves a gap beside the failed files.
+- **Tasks — Name Tracks from MediaInfo, Set File Titles from Media Titles, and Set Languages of
+  Undetermined Subtitle Tracks ask the media servers to read a file they changed.** Each sends Plex,
+  Jellyfin, and Emby a library scan of the changed title's folder, as the other tasks that change a
+  file in place do, so the servers show the new titles and languages without waiting for their own
+  scan.
+- **Tasks — The task monitor names the rows of a task that works on folders as folders.** Its empty
+  tabs and its page size read "No folders in this tab" and "Folders Per Page" for Remove Empty Title
+  Folders, and "Title Folders Per Page" for a task that works on title folders.
+- **Settings — Installing the speech language model on a Linux system without bzip2 says to install
+  bzip2.** The message names the program to install and says to install the tool again, and tar's
+  own words go to the log.
+
 - **Library — A new folder that only Plex, Jellyfin, or Emby names is scanned as soon as that
   server answers again.** When a server gives a run of Get Recent Changes from Managers and Servers,
   or a Library Scan, no answer, Tabularr now runs that task for the server alone as soon as the

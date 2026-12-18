@@ -1769,7 +1769,7 @@
         },
         "38fe7369": {
             "label": "Convert Embedded Picture Subtitles to SRT Files",
-            "description": "The PGS and VobSub subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.",
+            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.",
             "icon": "fa-closed-captioning"
         },
         "397a792f": {
