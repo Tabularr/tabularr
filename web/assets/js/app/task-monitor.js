@@ -26,6 +26,7 @@ import {openMenu} from "app/menu-controller";
 import {morphChildren, morphElement} from "app/dom-morph";
 import {setValueTitle} from "app/value-title";
 import {openDryRunOptions} from "app/task-picker";
+import {fitUnitNames} from "app/task-monitor-unit-names";
 
 const log = createLogger("task-monitor", "Task monitor lifecycle, refreshes and live events");
 
@@ -582,6 +583,9 @@ function installHtmxHooks() {
                 activeJobId: String(activeJobId || ""),
             });
             bindGlobalTaskProgressBridge();
+            if (modalEl) {
+                fitUnitNames(modalEl);
+            }
         }
         if (!(e.detail?.target?.id === "task-monitor-inner")) {
             return;
@@ -626,6 +630,9 @@ function installHtmxHooks() {
         }
 
         applySettledProgress();
+        if (inner) {
+            fitUnitNames(inner);
+        }
 
         const progressRoot = dom.taskMonitorProgress();
         if (progressRoot) {

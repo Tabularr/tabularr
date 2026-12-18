@@ -236,6 +236,7 @@ import {initMetadataChoices} from "app/metadata-choices";
 import {initMetadataMatches} from "app/metadata-matches";
 import {initTitleEditModal} from "app/title-edit-modal";
 import {initTitleTagFit} from "app/title-tag-fit";
+import {initUnitNameFit} from "app/task-monitor-unit-names";
 import {toggleDetailShell} from "app/bootstrap";
 import {closePresetDropdown, onModalPresetChange, selectColumnPreset, selectFilterPreset, selectLibraryPreset, togglePresetDropdown} from "app/presets";
 import {clearSelection, getSelectedRowIds, getUnifiedSelection} from "app/row-selection";
@@ -687,6 +688,7 @@ initTitleEditModal({refreshDetail: reloadDetailPanel});
 // The Automatic title tag lane, refit whenever its room changes. Registered for every page
 // for the same reason as the dialog wiring above.
 initTitleTagFit();
+initUnitNameFit();
 // Help tooltips and the pinned help popover. Delegated handlers alone, so they cover every
 // page and every element an HTMX swap brings in after this ran.
 initTooltips();

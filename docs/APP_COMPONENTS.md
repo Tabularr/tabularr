@@ -168,8 +168,11 @@ recovered MP3. Music tags are reshaped into the ID3 dialect and passed to
 
 ffprobe has one other use, which is no fallback: `StatisticsWriterReader` reads which program
 wrote the statistics tags of a Matroska file that mkvmerge did not mux and whose tracks hold a
-stream size, which `MediaInfoService` asks for before it stores such a record and which the
-background runner's `StatisticsWriterBackfillDuty` asks for of the files a library already held.
+stream size. `MediaInfoService` asks for it before it stores such a record, or for all of a run's
+such files together once a run that reads several files at once has written its records, and the
+background runner's `StatisticsWriterBackfillDuty` asks for it of the files a library already held.
+Rebuild Track Size Metadata takes a file whose stored writer is another program as one whose track
+sizes are wrong.
 `VideoBitrate` trusts the tags only when that program is mkvpropedit or the program that wrote the
 file, so a figure FFmpeg or HandBrake copied from another file is not read as the file's own.
 [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#the-program-that-wrote-a-matroska-files-statistics-tags)

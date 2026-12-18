@@ -110,12 +110,13 @@ class StatisticsWriterReader
             return $unavailable;
         }
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)->withAll(self::ARGUMENTS)->with($filePath);
-        $this->commandRunner->runWithTimeout($command, $timeoutSeconds, maxOutputBytes: SettingsRegistry::MEDIAINFO_OUTPUT_MAX_BYTES);
+        $run = $this->commandRunner->runWithTimeout($command, $timeoutSeconds, maxOutputBytes: SettingsRegistry::MEDIAINFO_OUTPUT_MAX_BYTES);
         if ($this->commandRunner->timedOut()) {
-            return $this->timedOut($filePath, $timeoutSeconds);
+            return $this->timedOut($filePath, $timeoutSeconds)->withCause($run);
         }
+        $answer = $this->answer($filePath, $this->commandRunner->programRan() && !$this->commandRunner->crashed(), $this->commandRunner->returnCode(), $this->commandRunner->stdout());
 
-        return $this->answer($filePath, $this->commandRunner->programRan() && !$this->commandRunner->crashed(), $this->commandRunner->returnCode(), $this->commandRunner->stdout());
+        return $answer->isFailure() && $run->isFailure() ? $answer->withCause($run) : $answer;
     }
 
     /**
@@ -265,7 +266,7 @@ class StatisticsWriterReader
         $unavailable = $this->toolAvailability->unavailableMessage(ExternalTool::Ffprobe);
         if (!$this->reportedUnavailable) {
             $this->reportedUnavailable = true;
-            $this->logger->warning($unavailable . ' The bitrate of a Matroska file whose statistics tags another program wrote counts its audio as video until it is installed.', $category);
+            $this->logger->warning($unavailable . ' Until it is installed, Tabularr cannot tell which program wrote the statistics tags of an MKV file, so the Bitrate column and Find Low Bitrate for Resolution read such a file by its overall bitrate.', $category);
         }
 
         return Result::commandFailure($unavailable, LogLevel::Debug)->withCategory($category);

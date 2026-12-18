@@ -190,7 +190,7 @@ final class StatisticsWriterBackfillDuty implements BackgroundDuty, DutyWithBack
         $this->below = PHP_INT_MAX;
         if ($this->stored > 0) {
             $this->logger->info(sprintf(
-                'Read the program that wrote the statistics tags of %s, so their bitrate in the Bitrate column and in Find Low Bitrate for Resolution counts no copied tags.',
+                'Read which program wrote the statistics tags of %s, so the Bitrate column and Find Low Bitrate for Resolution use the bitrates of each file\'s own tracks wherever its tags are its own.',
                 CountFormatter::withNoun($this->stored, 'file', 'files'),
             ), LogCategory::forClass(self::class));
             $this->stored = 0;

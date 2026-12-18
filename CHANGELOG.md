@@ -805,16 +805,30 @@ All notable changes to this project are documented here. The format follows
   Container off refreshes an MKV's statistics tags with mkvpropedit, which keeps the name of the
   program that wrote the file, so an MKV that FFmpeg, HandBrake, Tdarr, or Unmanic wrote was still
   taken as one that kept another file's tags, and its audio counted as video: a 5.57 Mbps stream
-  with a TrueHD track read 9.44 Mbps and was left off the list. Tabularr now reads with ffprobe which
-  program wrote the tags, when it reads a file's MediaInfo, and trusts the tags mkvpropedit or the
-  file's own program wrote. A file already in a library gets the same read in the background after
-  the update, a few files at a time and never while a library scan runs.
+  with a TrueHD track read 9.44 Mbps and was not listed by Find Low Bitrate for Resolution.
+  Tabularr now reads with ffprobe which program wrote the tags when it reads a file's MediaInfo,
+  and trusts the tags that mkvpropedit or the file's own program wrote. A file already in a library
+  gets the same read in the background after the update, never while a library scan runs.
+- **Tasks — Rebuild Track Size Metadata refreshes an MKV whose statistics tags another program
+  wrote.** An MKV that FFmpeg, HandBrake, Tdarr, or Unmanic made from another MKV keeps that file's
+  statistics tags, and the task left such a file alone whenever the copied track sizes happened to
+  add up to the file's size. The task now takes every MKV whose tags another program wrote as one
+  with wrong track sizes, so Find Low Bitrate for Resolution and the Bitrate column read its own
+  bitrate afterwards.
 - **UI — A season's or title's row in the task monitor keeps its library and its season whole.** A
   long series name was cut at the end of the row, so two seasons of one series in two libraries
   both read "… in Anime Shows Dual:…". The row now shortens the series name and always shows the
   library and the season, with the whole name in its tooltip as before. A task that finds mixed
   seasons, such as Find Mixed Release Groups, also dropped the library from those two rows, so they
   read alike, and now names it.
+- **UI — A season's or title's row in the task monitor shows its shortened series name right
+  before the library and the season.** A row too narrow for its name left a gap after the
+  ellipsis, as "Learned t… : Season 01", and now reads "Learned t…: Season 01".
+- **Library — A scan of new MKV files reads which program wrote their statistics tags as many
+  files at once as it reads MediaInfo.** A scan read one file after another, which made a warm scan
+  of a library with 101 such files among 3,181 about a fifth slower. A file that ffprobe could not
+  read at that moment, such as one on a share that dropped out, is read again later rather than
+  taken as one whose tags name no program.
 - **Tasks — A task leaves an original alone while another task's new file made from it waits in
   Staged Files.** A second task could change the original, which left the waiting file with nothing
   to replace, and a rerun of the first task from Choose New Tracks or another adjustment then put a

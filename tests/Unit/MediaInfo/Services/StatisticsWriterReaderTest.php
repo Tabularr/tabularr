@@ -15,8 +15,8 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\StatisticsWriterReader;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\ToolAvailabilityFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\ToolAvailabilityFactory;
 use Tests\Support\ToolPaths;
 
 /**

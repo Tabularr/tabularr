@@ -197,16 +197,7 @@ final class StatisticsWriterBackfillDutyTest extends TestCase
         $scans = self::createStub(ActiveLibraryScans::class);
         $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
         $reader = self::createStub(StatisticsWriterReader::class);
-        $reader->method('readMany')->willReturnCallback(function (array $paths, int $atOnce): array {
-            $this->groups[] = [count($paths), $atOnce];
-            $answers = [];
-            foreach ($paths as $key => $path) {
-                $this->reads[] = $path;
-                $answers[$key] = $this->answer ?? Result::successWithString(self::MKVPROPEDIT);
-            }
-
-            return $answers;
-        });
+        $reader->method('readMany')->willReturnCallback($this->readMany(...));
         $config = self::createStub(Config::class);
         $config->method('getMediaInfoWorkers')->willReturn($this->workers);
 
@@ -220,6 +211,25 @@ final class StatisticsWriterBackfillDutyTest extends TestCase
             new ResultHandler($logger),
             $logger,
         );
+    }
+
+    /**
+     * The reader's readMany(), which notes each group and its files and answers each with
+     * {@see $answer}, or mkvpropedit.
+     *
+     * @param array<int, string> $paths
+     * @return array<int, Result<string>>
+     */
+    private function readMany(array $paths, int $atOnce): array
+    {
+        $this->groups[] = [count($paths), $atOnce];
+        $answers = [];
+        foreach ($paths as $key => $path) {
+            $this->reads[] = $path;
+            $answers[$key] = $this->answer ?? Result::successWithString(self::MKVPROPEDIT);
+        }
+
+        return $answers;
     }
 
     /** `pe-of-ff` as MediaInfo read it, muxed by `$muxer`, with the figure the read stored before the writer was known. */
