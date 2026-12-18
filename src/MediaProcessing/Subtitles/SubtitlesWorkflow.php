@@ -190,7 +190,7 @@ class SubtitlesWorkflow
                         return $originalTrashResult;
                     }
                     $originalTrashFile = $originalTrashResult->getValue();
-                    $room = $this->fileTransfer->roomToCopy($track->getSubtitleFile()->getRealPath(), $originalTrashFile, OutputRoom::trashCopyOf($track->getSubtitleFile()->getRealPath()))
+                    $room = $this->fileTransfer->roomToCopy($track->getSubtitleFile()->getRealPath(), $originalTrashFile, OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()))
                         ->log($this->resultHandler, __METHOD__);
                     if ($room->isFailure()) {
                         return Result::fileSystemFailure('Could not keep the copy of the extracted subtitle in the trash')->withCause($room);
@@ -232,7 +232,7 @@ class SubtitlesWorkflow
                     }
                     $convertedTrashFile = $convertedTrashResult->getValue();
                     // The converted copy is a courtesy, so a trash disk without its room leaves it out.
-                    $kept = $this->fileTransfer->roomToCopy($track->getSubtitleFile()->getRealPath(), $convertedTrashFile, OutputRoom::trashCopyOf($track->getSubtitleFile()->getRealPath()))
+                    $kept = $this->fileTransfer->roomToCopy($track->getSubtitleFile()->getRealPath(), $convertedTrashFile, OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()))
                         ->log($this->resultHandler, __METHOD__);
                     $kept = $kept->isFailure() ? $kept : $this->fileTransfer
                         ->copy($track->getSubtitleFile()->getRealPath(), $convertedTrashFile, TransferOptions::labeled('trash-converted-subtitle'))
@@ -946,7 +946,7 @@ class SubtitlesWorkflow
         if ($trashFile->isFailure()) {
             return;
         }
-        $kept = $this->fileTransfer->roomToCopy($subtitleFile->getRealPath(), $trashFile->getValue(), OutputRoom::trashCopyOf($subtitleFile->getRealPath()))
+        $kept = $this->fileTransfer->roomToCopy($subtitleFile->getRealPath(), $trashFile->getValue(), $track === null ? OutputRoom::trashCopyOf($subtitleFile->getRealPath()) : OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()))
             ->log($this->resultHandler, __METHOD__);
         $kept = $kept->isFailure() ? $kept : $this->fileTransfer
             ->copy($subtitleFile->getRealPath(), $trashFile->getValue(), TransferOptions::labeled('trash-cleaned-subtitle'))

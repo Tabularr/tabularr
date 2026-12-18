@@ -99,7 +99,7 @@ class AudioProcessor
             } else {
                 $fixedTrashFile = $fixedTrashResult->getValue();
                 // A trash disk without the room an output needs keeps no copy, and the fix goes on.
-                $kept = $this->fileTransfer->roomToCopy($audioFile->getRealPath(), $fixedTrashFile, OutputRoom::trashCopyOf($audioFile->getRealPath()))
+                $kept = $this->fileTransfer->roomToCopy($audioFile->getRealPath(), $fixedTrashFile, OutputRoom::trashCopyOfTrack('audio', $taskRunFile->getRealPath()))
                     ->log($this->resultHandler, __METHOD__);
                 $kept = $kept->isFailure() ? $kept : $this->fileTransfer
                     ->copy($audioFile->getRealPath(), $fixedTrashFile, TransferOptions::labeled('trash-fixed-audio'))

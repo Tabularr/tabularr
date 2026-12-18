@@ -89,6 +89,16 @@ class OutputRoom
     }
 
     /**
+     * The copy of a track of `$video` that Tabularr keeps in the trash, as the refusal names it,
+     * `$kind` being the kind of track, such as subtitle or audio. A track is copied from the file a
+     * run extracted it into, whose temporary name tells a person nothing, so the video is named.
+     */
+    public static function trashCopyOfTrack(string $kind, string $video): string
+    {
+        return 'the copy of ' . (preg_match('/^[aeiou]/i', $kind) === 1 ? 'an ' : 'a ') . $kind . ' track of ' . LogText::path($video) . ' that Tabularr keeps in the trash';
+    }
+
+    /**
      * The sentence that refuses `$needed` bytes on a disk with `$free` free, or null when they fit.
      * A file under a hundredth of the margin needs its own size, and any other the margin besides.
      */

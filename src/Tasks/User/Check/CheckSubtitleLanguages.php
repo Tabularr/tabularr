@@ -662,7 +662,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
 
         $trashFile = $trashResult->getValue();
         // A trash disk without the room an output needs keeps no copy, and the detection stands.
-        $room = $this->fileTransfer->roomToCopy($sourcePath, $trashFile, OutputRoom::trashCopyOf($sourcePath))->log($this->resultHandler, __METHOD__);
+        $room = $this->fileTransfer->roomToCopy($sourcePath, $trashFile, OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()))->log($this->resultHandler, __METHOD__);
         if ($room->isFailure()) {
             return;
         }

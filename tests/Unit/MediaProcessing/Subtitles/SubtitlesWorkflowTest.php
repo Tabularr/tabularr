@@ -1784,7 +1784,7 @@ hello
         );
 
         self::assertTrue($run->isFailure());
-        self::assertStringContainsString('that Tabularr keeps in the trash', $run->getMessage() . ' ' . ($run->getCause()?->getMessage() ?? ''));
+        self::assertStringContainsString('the copy of a subtitle track of /media/show.mkv that Tabularr keeps in the trash', $run->getMessage() . ' ' . ($run->getCause()?->getMessage() ?? ''));
         self::assertSame([], array_values(array_diff(scandir($trashDir) ?: [], ['.', '..'])));
         self::assertNull($item->getItemDataValue('__trash_files'));
     }
