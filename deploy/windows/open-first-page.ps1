@@ -8,8 +8,9 @@
     4 seconds on a later start of the same files. Setup runs this while its own progress still shows,
     so that wait happens here and not in front of the person. It changes no protection.
 
-    It waits until Tabularr answers, asks for the page at the app's address, following the redirect to
-    the sign-in page, and then for the stylesheets and scripts that page names. It stops at -Seconds,
+    It waits until Tabularr serves its pages, which after an update is once it has updated its
+    database, asks for the page at the app's address, following the redirect to the sign-in page, and
+    then for the stylesheets and scripts that page names. It stops at -Seconds,
     however far it got, so Setup never waits longer on an app that does not answer. It always exits 0,
     because a page not opened here only means the person's first page is slower, and it prints one line
     for Setup's log that says what it did and how long it took.
@@ -39,10 +40,25 @@ function Get-SecondsLeft {
     return [int][Math]::Floor($Seconds - $clock.Elapsed.TotalSeconds)
 }
 
-# The first request after new files waits while Defender reads them, so it gets the time left.
-while (-not (Test-TabularrAnswering -Port $port -TimeoutMilliseconds ((Get-SecondsLeft) * 1000))) {
+# Whether the app serves its pages. While it updates its database after an update it answers 503,
+# and the page it shows then is not the person's first page. The first request after new files
+# waits while Defender reads them, so it gets the time left.
+function Test-ServingPages {
+    $left = Get-SecondsLeft
+    if ($left -lt 1) {
+        return $false
+    }
+    try {
+        return ((Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/health" -UseBasicParsing -Proxy $null `
+            -TimeoutSec $left -ErrorAction Stop).StatusCode -eq 200)
+    } catch {
+        return $false
+    }
+}
+
+while (-not (Test-ServingPages)) {
     if ((Get-SecondsLeft) -lt 2) {
-        "Tabularr did not answer on port $port within $Seconds seconds, so its first page was not opened."
+        "Tabularr did not serve its pages on port $port within $Seconds seconds, so its first page was not opened."
         exit 0
     }
     Start-Sleep -Seconds 1

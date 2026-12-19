@@ -27,7 +27,7 @@ final class OpenFirstPageScriptTest extends TestCase
         $script = self::read('deploy/windows/open-first-page.ps1');
 
         self::assertMatchesRegularExpression('/\[int\] \$Seconds = 90/', $script);
-        self::assertStringContainsString('Test-TabularrAnswering -Port $port', $script);
+        self::assertStringContainsString('Test-ServingPages', $script);
         self::assertStringContainsString('Invoke-WebRequest -Uri "http://127.0.0.1:$port/"', $script);
         self::assertStringContainsString('-TimeoutSec $left', $script);
         self::assertStringNotContainsString('Add-MpPreference', $script, 'No protection changes.');
@@ -59,7 +59,24 @@ final class OpenFirstPageScriptTest extends TestCase
         self::assertStringNotContainsString('-TimeoutSec 5', $wait);
 
         $script = self::read('deploy/windows/open-first-page.ps1');
-        self::assertStringContainsString('Test-TabularrAnswering -Port $port -TimeoutMilliseconds ((Get-SecondsLeft) * 1000)', $script);
+        $serving = substr($script, (int) strpos($script, 'function Test-ServingPages'), 600);
+        self::assertStringContainsString('-TimeoutSec $left', $serving);
+    }
+
+    /**
+     * After an update the app answers 503 while it updates its database, and the page it shows then
+     * is not the person's first page, which on a Windows 11 lab guest with two cores still took 6.6
+     * seconds after an update from 0.2.0. So the step waits, within its limit, until the health
+     * check answers 200.
+     */
+    public function testItWaitsUntilTheAppServesItsPagesNotWhileItUpdatesItsDatabase(): void
+    {
+        $script = self::read('deploy/windows/open-first-page.ps1');
+        $serving = substr($script, (int) strpos($script, 'function Test-ServingPages'), 600);
+
+        self::assertStringContainsString('/api/health', $serving);
+        self::assertStringContainsString('.StatusCode -eq 200', $serving);
+        self::assertStringContainsString('while (-not (Test-ServingPages)) {', $script);
     }
 
     /** The Desktop shape's update from the app starts the Server again and asks for the page before Setup ends. */
