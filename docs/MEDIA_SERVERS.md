@@ -514,6 +514,20 @@ request and no walk.
   HTTP 400 to every listing under a parent ID they no longer hold, and the second request got the
   same 400 each time.
 - A walk with a failed page skips the stale sweep, so a partial read never deletes rows.
+- A server's title row stays while the server lists the title, also after a library scan found
+  every file of the title gone, as when a movie's video or a series folder went away. A movie, a
+  show, or an album the server lists whose files match no file Tabularr tracks takes the title its
+  stored row already links it to, through `MediaServerSatelliteWriter::storedTitleOf()`, so the pass
+  writes the row again and the sweep of the rows the pass did not see keeps it. A walk whose files
+  matched nothing in a library still reads that library's shows and albums when the connection holds
+  a title row there, which `MediaServerSatelliteWriter::holdsTitlesIn()` answers. The row goes once
+  the server no longer lists the title: the sweep of a walk that did not list it, or a read by ID
+  that the server answers without it. The request a library scan sends afterwards reads the row to
+  know the server holds the title, so the server gets a library scan of the title's folder and not of
+  its whole library, where its rules allow one. An item that no row links to gets no row, so the sync
+  still decorates the library rather than mirroring the server. The season, episode, and file rows of
+  the files that went go as before: a scan removes the server's file rows of a missing file, and the
+  sweep removes the season and episode rows the pass could not place on a tracked file.
 - A walk places each page it failed in the library it was reading, through
   `MediaServerSyncStats::placeFailedPages()`, so a plain scan that reads a server's libraries for
   their first fill keeps open only the library whose read failed and closes the others, and the
@@ -1330,6 +1344,21 @@ rename, and Restore Watch History After Renames makes each file's marks those of
   the marks of a file it does not list are counted as not found. Seen on Emby on 2026-11-25.
 - A mark goes to its own file, by the paths alone, and the restore is exact within the series of the
   save. A play since the save is left alone.
+- Two libraries over one folder that number a series in two episode orders show a renamed file as a
+  different episode in each, and Plex keeps one state for an episode in every library, by its GUID, so
+  marks put back by file would give an episode the marks of two files. `LibrariesInTwoOrders` finds
+  such series in each answer: among the files both libraries list, one key stands at other files. The
+  task then sends the series one library scan, and when the answers after it hold still and the
+  libraries still disagree, it stops waiting, because no library scan and no metadata refresh changes
+  a library's episode order. Those series are put back by episode, `WatchRestoreRequest::$byEpisode`:
+  each saved mark goes to the item that holds the key its state was saved under, `SavedWatchMark::$stateKey`,
+  in every library that shows that episode, and a library that no longer shows it gets nothing of it.
+  The other series of the run are put back by file, as above. The closing line names the libraries
+  and how many marks each got back. Measured on Plex 1.43.6 on 2026-12-19, where before this each of
+  three tries waited 30 minutes and put nothing back. Jellyfin 10.11.11 and Emby 4.9.5 cannot show a
+  series in two orders in two libraries over one folder, because both libraries hold the same series
+  item and the same episode items, one for each path, and the display order is a setting of that one
+  series item: an order set through one library reads the same in the other. Measured on 2026-12-19.
 - A run that takes history along saves it whole: where an account that can be read was not, as when
   plex.tv is away, nothing is saved or changed. An account no run can read is named. A series an account
   cannot see has nothing of it. Plex and Jellyfin answer 404 for one, and Emby 500 with an empty listing

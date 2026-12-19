@@ -1163,13 +1163,17 @@ class TaskPartialsController
             $stages = $stagesResult->isSuccess() ? $stagesResult->getValue() : null;
         }
         $findingFiles = $stages !== null && BatchRunStages::stillFindingFiles($stages);
+        // An ended run that was still finding its files keeps only the rows a first look worked
+        // on, when it was a run that waited and looked again, so its list is read as any ended
+        // run's, and the rows its listing wrote are already gone.
+        $holdsListBack = $findingFiles && $unfinished;
         $followMediaFileId = !$byUnit && $request->getIntQuery('follow_live', 0) === 1 && JobLifecycle::isUnfinishedStatus($job->status)
             ? ($job->currentMediaFileId ?? 0)
             : 0;
         // A run that reports by season or title lists its units, each with the files of the units
         // the reader opened, which the pull names, so a live pull keeps them open.
         $units = [];
-        if ($findingFiles) {
+        if ($holdsListBack) {
             $filesResult = Result::successWithArray(['rows' => [], 'page' => 1, 'page_size' => $pageSize, 'total' => 0, 'total_pages' => 1], 'The run is still finding its files.', LogLevel::Debug);
         } elseif ($reportUnits !== null && $byUnit) {
             $filesResult = $reportUnits->unitPage($id, $page, $pageSize, $query, $tab)->log($this->resultHandler, __METHOD__);
@@ -1190,7 +1194,7 @@ class TaskPartialsController
             'q'           => $query,
         ];
 
-        if ($findingFiles) {
+        if ($holdsListBack) {
             $tabCounts = [];
             $noopsClearedDays = 0;
         } elseif ($byUnit) {

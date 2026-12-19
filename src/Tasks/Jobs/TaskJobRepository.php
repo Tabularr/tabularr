@@ -1968,6 +1968,27 @@ class TaskJobRepository
     }
 
     /**
+     * The library IDs of the first `$limit` files of a run's list, in the list's order, for the
+     * discovery accelerator a run sends once its list is whole.
+     *
+     * @return Result<list<int>>
+     */
+    public function firstListedFileIds(int $jobId, int $limit): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchColumnList(
+            'SELECT media_file_id FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND media_file_id > 0 ORDER BY seq LIMIT :limit',
+            [':job_id' => [$jobId, SQLITE3_INTEGER], ':limit' => [$limit, SQLITE3_INTEGER]],
+            'firstListedFileIds',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(array_map(RowCast::int(...), $rows->getValue()), 'First listed files read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Returns media_files rows for the given paths, keyed by file_path. It resolves the
      * id, filename and extension for a queue-file page slice.
      *

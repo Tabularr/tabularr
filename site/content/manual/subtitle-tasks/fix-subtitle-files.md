@@ -64,7 +64,7 @@ The fix runs its steps in this order. The Fix step of *Edit Subtitles* names the
 
 | Step | Option | What it does |
 |---|---|---|
-| Text repairs | *Repair Text Errors* | Repairs what no correct subtitle holds: characters and music notes a wrong encoding broke, such as `â€™` for an apostrophe and `â€¦` for an ellipsis, escape codes such as `&amp;` and `\N`, an italic tag left open or left empty, blank rows inside a cue, and empty brackets. In an English subtitle or one with no language, it also repairs the OCR slip `l'm` for `I'm`, a small `l` or a vertical bar read for the word `I`, and a lone `i`, and it turns back into music notes the question marks that a wrong encoding left in their place, as the section on lost music notes below explains |
+| Text repairs | *Repair Text Errors* | Repairs what no correct subtitle holds: characters and music notes a wrong encoding broke, such as `â€™` for an apostrophe and `â€¦` for an ellipsis, escape codes such as `&amp;` and `\N`, an italic tag left open or left empty, blank rows inside a cue, and empty brackets. In an English subtitle or one with no language, it also repairs the letters that OCR misreads, which the section on English OCR repairs below lists, and it turns back into music notes the question marks that a wrong encoding left in their place, as the section on lost music notes below explains |
 | Restyling | *Restyle Punctuation and Capitals* | Rewrites correct text into one style: straightens curly quotes and apostrophes, removes font, bold, and underline tags, adds a space after punctuation and removes one before it, writes a speaker dash with a space and removes it from a cue of one speaker, capitalizes the first word of a sentence, and puts a cue of three rows or more on one row |
 | Removing empty cues | *Merge and Split Cues*, and always for a cue with no text at all | Drops a cue with no words, such as a lone `♪`, so no step times another cue around it. A cue with no text at all is dropped whatever the switches say, because it would be written as a block that players read as broken |
 | Timing repairs | *Repair Timing Mistakes* | Puts cues out of order back in order, gives a cue whose end is not after its start an end at the next cue or after its reading time, and ends a cue where the next one starts when it runs into a cue shown at the same place for less than half of its own time. Two cues meant to show at once, such as a sign at the top during dialogue, keep their times |
@@ -195,7 +195,25 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 
 ### The English OCR repairs follow the language of the subtitle
 
-*Repair Text Errors* turns `l'm` into `I'm` and capitalizes a lone `i` only in English text. A subtitle whose name says English, such as `.en.srt`, gets these repairs, and so does one named `.enm.srt`, the code for Middle English, which some releases give English subtitles. One whose name says another language, such as `.it.srt`, does not. When the name says no language, Tabularr reads the subtitle's text, and repairs it only when the text reads as English or is too short to tell, so an Italian subtitle named `Show - S01E01.srt` keeps `i ragazzi` as it is.
+*Repair Text Errors* repairs the letters and signs that OCR misreads in English text, the same repairs [Convert Embedded Picture Subtitles to SRT Files](/manual/subtitle-tasks/convert-embedded-picture-subtitles-to-srt-files) makes when it reads a picture subtitle, so a subtitle that a person or another program read with OCR gets them too. Each repair changes only text that no correct subtitle holds:
+
+| Read as | Written as |
+|---|---|
+| `l'm`, `\|'m`, `/'m`, `l have`, `\| think`, `-l can't`, `I-l was`, `l...`, a lone `i` | `I'm`, `I have`, `I think`, `-I can't`, `I-I was`, `I...`, `I` |
+| `lcan't`, `lsn't` | `I can't`, `Isn't` |
+| `1t`, `I-1 see`, `l1 think` | `It`, `I-I see`, `I think` |
+| `[ON TVI:`, `[ Screaming \|` | `[ON TV]:`, `[ Screaming ]` |
+| `I'l`, `I'lll`, `willl` | `I'll`, `will` |
+| `Hey!1l`, `youl!`, `How dare youl` | `Hey!!!`, `you!!`, `How dare you!` |
+| `yOu`, `yOur` | `you`, `your` |
+| `S0`, `SO0`, `everyb0dy` | `So`, `everybody` |
+| `I'am`, `Iam here`, `itis`, `ofthe` | `I'm`, `I am here`, `it is`, `of the` |
+| `Dont`, `Didnt`, `didn . t` | `Don't`, `Didn't`, `didn't` |
+| `lan` | `Ian` |
+
+Words that look like a misreading stay as they are, such as `li'l`, `Hell!`, the name `McOwen`, a season such as `S0 E1`, the name `Iam` before a capital, and `cant`, `wont`, `Ill`, and `Id`, which are words without their apostrophe.
+
+These repairs run only in English text. A subtitle whose name says English, such as `.en.srt`, gets them, and so does one named `.enm.srt`, the code for Middle English, which some releases give English subtitles. One whose name says another language, such as `.it.srt`, does not. When the name says no language, Tabularr reads the subtitle's text, and repairs it only when the text reads as English or is too short to tell, so an Italian subtitle named `Show - S01E01.srt` keeps `i ragazzi` as it is.
 
 ### Lost music notes come back as notes
 

@@ -189,6 +189,37 @@ final class MediaServerSatelliteWriter
     }
 
     /**
+     * The title a stored row of this connection already links the server's item `$remoteId` to,
+     * or null when no row does. A pass asks it for a movie, show, or album that the server lists
+     * but that no tracked file names, which is the case after a library scan found the title's
+     * files gone while the server still lists the title. The pass then writes the row again, so
+     * the sweep of the rows a pass did not see keeps it, and the row goes only once the server no
+     * longer lists the item. The request a library scan sends afterwards reads that row to know the
+     * server holds the title. An item no row links to still gets no row, so the sync decorates the
+     * library rather than mirroring the server.
+     */
+    public function storedTitleOf(MediaServerSyncRun $run, ?string $remoteId): ?int
+    {
+        $remoteId = trim((string) $remoteId);
+        if ($remoteId === '' || $remoteId === '0') {
+            return null;
+        }
+        $titleId = $this->titleRepository->resolveTitleIdsByRemoteIds($run->connectionId, $run->service, [$remoteId])[$remoteId] ?? null;
+
+        return $titleId !== null && $titleId > 0 ? $titleId : null;
+    }
+
+    /**
+     * Whether the connection holds a title row in the server library `$libraryId`, which a walk
+     * whose files matched nothing asks before it passes over the library's titles. See
+     * {@see storedTitleOf()}.
+     */
+    public function holdsTitlesIn(MediaServerSyncRun $run, string $libraryId): bool
+    {
+        return $libraryId !== '' && $this->titleRepository->holdsTitlesIn($run->connectionId, $libraryId);
+    }
+
+    /**
      * Whether this pass may update the stored rows of a title, which a plain pass may only
      * for a title under its scope paths. A title whose folder cannot be read is held.
      */

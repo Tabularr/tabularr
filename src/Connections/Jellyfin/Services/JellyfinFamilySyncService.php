@@ -2127,9 +2127,11 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
     private function processMovieItem(MediaServerSyncRun $run, JellyfinFamilyLibraryContext $ctx, array $item): void
     {
         $targets = $this->writer->writeFiles($run, JellyfinFamilyItemMapper::files($item, $ctx->libraryId));
-        $mediaTitleId = $targets[0]['media_title_id'] ?? null;
-        // Matched-only: a movie whose file the app does not track gets no title row. The
-        // sync decorates the library rather than mirroring the server.
+        // A movie whose video a scan found gone while the server still lists it keeps the row that
+        // links it to its title, so the row goes only once the server no longer lists the movie.
+        $mediaTitleId = $targets[0]['media_title_id'] ?? $this->writer->storedTitleOf($run, JellyfinFamilyItemMapper::remoteId($item['Id'] ?? null));
+        // Matched-only: a movie whose file the app does not track and that no row links to a
+        // title gets no title row. The sync decorates the library rather than mirroring the server.
         if ($mediaTitleId === null) {
             return;
         }
@@ -2177,9 +2179,11 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      * own episodes first and by external provider id otherwise, for the reason
      * {@see \App\Connections\Plex\Services\PlexSyncService} gives for its shows.
      *
-     * `$knownTitleId` is the targeted path's last resort and exists only there. That path
-     * fetched this series because a satellite row links it to that canonical title, so the
-     * mapping is established fact rather than a guess. The walk passes null.
+     * `$knownTitleId` is the targeted path's resort after those two, and exists only there. That
+     * path fetched this series because a satellite row links it to that canonical title, so the
+     * mapping is established fact rather than a guess. The walk passes null, and the last resort
+     * of both is the row that links the series to a title, which keeps the row of a series whose
+     * episodes a scan found gone while the server still lists the series.
      *
      * @param array<array-key, mixed> $item
      * @param array<string, int> $titleIdBySeriesId
@@ -2195,7 +2199,8 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $ids = JellyfinFamilyItemMapper::externalIds($item);
         $mediaTitleId = ($seriesId !== null ? ($titleIdBySeriesId[$seriesId] ?? null) : null)
             ?? $this->targetRepository->resolveTitleIdByGuids($ids['tmdb_id'], $ids['tvdb_id'], $ids['imdb_id'], $run->servedPaths)
-            ?? $knownTitleId;
+            ?? $knownTitleId
+            ?? $this->writer->storedTitleOf($run, $seriesId);
         if ($mediaTitleId === null || $mediaTitleId < 1) {
             return;
         }
@@ -2396,9 +2401,11 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
 
         $filtered = $ctx->minDateLastSaved !== null;
 
-        if ($titleIdBySeriesId === [] && $volumeIdBySeasonId === []) {
+        if ($titleIdBySeriesId === [] && $volumeIdBySeasonId === [] && ($filtered || !$this->writer->holdsTitlesIn($run, $ctx->libraryId))) {
             // A filtered run still looks for series edited with no episode change. An
-            // unfiltered one has nothing under it that the app tracks.
+            // unfiltered one has nothing under it that the app tracks, unless a row links a
+            // series of it to a title whose episodes a scan found gone, and the series pass
+            // below writes that row again.
             if (!$filtered) {
                 return;
             }
@@ -2590,8 +2597,11 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
 
         $upsertAlbum = function (array $item, ?int $knownTitleId, ?int $trackCount = null) use ($run, $ctx, $titleIdByAlbumId): void {
             $albumId = JellyfinFamilyItemMapper::remoteId($item['Id'] ?? null);
-            $mediaTitleId = ($albumId !== null ? ($titleIdByAlbumId[$albumId] ?? null) : null) ?? $knownTitleId;
-            // Matched-only: an album with no tracked track gets no title row.
+            $mediaTitleId = ($albumId !== null ? ($titleIdByAlbumId[$albumId] ?? null) : null) ?? $knownTitleId
+                ?? $this->writer->storedTitleOf($run, $albumId);
+            // Matched-only: an album with no tracked track and no row that links it to a title
+            // gets no title row. One whose tracks a scan found gone keeps its row while the server
+            // lists it.
             if ($mediaTitleId === null || $mediaTitleId < 1) {
                 return;
             }
@@ -2599,8 +2609,9 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         };
 
         if (!$ctx->isFiltered()) {
-            // Nothing under this library belongs to the app, so the album pass is skipped.
-            if ($titleIdByAlbumId === []) {
+            // Nothing under this library belongs to the app, so the album pass is skipped, unless
+            // a row links an album of it to a title whose tracks a scan found gone.
+            if ($titleIdByAlbumId === [] && !$this->writer->holdsTitlesIn($run, $ctx->libraryId)) {
                 return;
             }
             // An unfiltered track pass that lost no page and whose listing held still saw every

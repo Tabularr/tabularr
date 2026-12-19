@@ -1387,6 +1387,13 @@ and only a purge above that deletes the file's own row takes it.
 [FILE_RESTORATION.md](FILE_RESTORATION.md#satellite-data-of-a-revived-row) says what a file that
 returns gets back.
 
+A media server's title row is not a Tier-1 satellite, because it describes the title and not a file.
+A scan that finds files missing leaves it, and a read of the server removes it only once the server
+no longer lists the title, so a title whose every file is missing keeps the row of each server that
+still lists it, and the library scan Tabularr sends that server afterwards names the title's folder
+wherever the server reads that folder alone.
+[MEDIA_SERVERS.md](MEDIA_SERVERS.md#how-the-app-reads-a-server) says how a read keeps it.
+
 A version with a successor keeps its curated MediaInfo in `media_file_snapshots` for
 `history.mediainfo_retention_days`, written by `MediaInfoHistory::keepReplaced()` before the
 Tier-1 purge runs. A task's replacement, a scan's changed file, a restore's retired
