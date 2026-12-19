@@ -152,6 +152,7 @@ class TaskLifecycleService
             'options'         => $this->sameFileSource($job, $origin, $this->wholeRunRetryOptions($job)),
             'plan'            => $plan->getValue(),
             'retry_of_job_id' => $jobId,
+            TaskJob::RUN_AGAIN_OPTION => true,
         ] + ($job->foundByDryRun() > 0 ? [
             TaskJob::FOUND_BY_DRY_RUN_OPTION => $job->foundByDryRun(),
             'target_summary' => $job->targetSummary,

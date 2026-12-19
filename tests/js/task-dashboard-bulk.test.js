@@ -832,16 +832,16 @@ describe('the Failed row Retry', () => {
         return {detail: {successful, xhr: {responseText: JSON.stringify(body)}}};
     }
 
-    it('words a started, a queued and a joined retry', () => {
-        expect(dashboardRetriedMessage({job_id: 41, status: 'starting'})).toBe('Retrying as task #41.');
-        expect(dashboardRetriedMessage({job_id: 42, status: 'queued'})).toBe('The retry is queued as task #42.');
-        expect(dashboardRetriedMessage({job_id: 43, status: 'queued', deduplicated: true})).toBe('The retry joined task #43, which was already queued.');
+    it('words a started, a queued and a joined Run Again as running the task again', () => {
+        expect(dashboardRetriedMessage({job_id: 41, status: 'starting'})).toBe('Running again as task #41.');
+        expect(dashboardRetriedMessage({job_id: 42, status: 'queued'})).toBe('Running again as task #42, which waits in the queue.');
+        expect(dashboardRetriedMessage({job_id: 43, status: 'queued', deduplicated: true})).toBe('Running again in task #43, which was already queued.');
     });
 
     it('toasts the new run and refreshes the history so the row shows it', () => {
         dashboardHandleRetried(answer(true, {ok: true, data: {job_id: 41, status: 'starting'}}));
 
-        expect(toast.success).toHaveBeenCalledWith('Retrying as task #41.');
+        expect(toast.success).toHaveBeenCalledWith('Running again as task #41.');
         expect(window.htmx.trigger).toHaveBeenCalledWith(document.getElementById('td-history-results'), 'refresh');
     });
 

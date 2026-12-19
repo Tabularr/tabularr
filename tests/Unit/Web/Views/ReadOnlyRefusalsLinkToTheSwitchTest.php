@@ -42,7 +42,7 @@ final class ReadOnlyRefusalsLinkToTheSwitchTest extends TestCase
     public function testTheNoticeShowsOnlyWhileTheInstallIsReadOnly(string $view, array $data, string $consequence): void
     {
         $readOnly = $this->render($view, $data, true);
-        self::assertStringContainsString(NameMark::fromStars('*Library Access* is read only, so ') . $consequence, strip_tags($readOnly));
+        self::assertStringContainsString('Library Access is read only, so ' . $consequence, strip_tags($readOnly));
         self::assertStringContainsString(self::LINK, $readOnly);
 
         $writable = $this->render($view, $data, false);
@@ -60,7 +60,7 @@ final class ReadOnlyRefusalsLinkToTheSwitchTest extends TestCase
             'maxFiles' => 10,
         ], true);
 
-        self::assertStringContainsString(NameMark::fromStars('*Library Access* is read only, so uploading files is off.'), strip_tags($html));
+        self::assertStringContainsString('Library Access is read only, so uploading files is off.', strip_tags($html));
         self::assertStringContainsString(self::LINK, $html);
         self::assertStringNotContainsString('allow file changes', $html);
 

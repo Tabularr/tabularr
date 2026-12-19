@@ -73,6 +73,20 @@ final class TaskHandlerRunAllTest extends TestCase
         self::assertFalse($this->createdJob['writer_handover'] ?? null);
     }
 
+    /** A Run Again's launch lands on the job as Run Again, which a file retry and a launch of its own never do. */
+    public function testARunAgainLandsOnTheJobOfARetryOnly(): void
+    {
+        foreach ([[['retry_of_job_id' => 7, 'run_again' => true], true], [['retry_of_job_id' => 7], false], [['run_again' => true], false]] as [$input, $ranAgain]) {
+            $this->createdJob = null;
+            $result = $this->handler()->launch(['task_key' => TaskKeys::of(CleanTrackTitles::class), 'run_all' => true, 'trigger_source' => 'manual'] + $input);
+
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertIsArray($this->createdJob);
+            $options = (array) ($this->createdJob['options'] ?? []);
+            self::assertSame($ranAgain, ($options[TaskJob::RUN_AGAIN_OPTION] ?? false) === true, json_encode($input, JSON_THROW_ON_ERROR));
+        }
+    }
+
     /** @return array<string, array{string}> */
     public static function tasksThatTakeFilesOut(): array
     {

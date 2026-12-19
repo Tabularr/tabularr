@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Net\AddressRedactor;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 
 /**
  * The dependency-free panic logger for bootstrap and container-resolution failures.
@@ -156,7 +157,7 @@ final class BootError
             $processLog = null;
         }
 
-        $line = self::formatLine($e, $scriptName);
+        $line = NameMark::plain(self::formatLine($e, $scriptName));
 
         // Best-effort writes, each wrapped so one failure does not stop the next.
         $written = $mainLog !== null && self::writeQuietly($mainLog, $line);
@@ -319,6 +320,9 @@ final class BootError
      */
     private static function writeBlock(array $messages, string $scriptName, string $level, ?array $stderrMessages): void
     {
+        // A log is plain text a person reads and sends, so a name a message marks is written as its words.
+        $messages = array_map(NameMark::plain(...), $messages);
+        $stderrMessages = $stderrMessages === null ? null : array_map(NameMark::plain(...), $stderrMessages);
         try {
             $mainLog = null;
             $processLog = null;

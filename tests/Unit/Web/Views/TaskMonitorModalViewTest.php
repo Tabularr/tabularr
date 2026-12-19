@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Core\Progress\StageSnapshot;
-use App\Core\Utils\NameMark;
 use App\MediaServer\MetadataLocks\LockedCounts;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Jobs\TaskJob;
@@ -442,6 +441,19 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertSame(['Retry of' => '37', 'Real run of' => '38'], $buttons);
     }
 
+    /** A run that Run Again started names the run it runs again from on the Run card, where a file retry names the run it retries. */
+    public function testTheRunCardSaysARunAgainRunsAgainFromItsRun(): void
+    {
+        $xpath = $this->xpath($this->renderFiles('completed', retryOfJobId: 37, runAgain: true));
+        $found = $xpath->query('//section[@id="tm-side-run"]//dt[normalize-space(.)="Run again from"]/following-sibling::dd[1]/button[@data-job-id="37"]');
+
+        self::assertNotFalse($found);
+        self::assertSame(1, $found->length);
+        $retryOf = $xpath->query('//section[@id="tm-side-run"]//dt[normalize-space(.)="Retry of"]');
+        self::assertNotFalse($retryOf);
+        self::assertSame(0, $retryOf->length);
+    }
+
     /** The Run card opens the task's help page once a page claims the task, and says nothing before. */
     public function testTheRunCardLinksTheTasksHelpPageOnceOneClaimsIt(): void
     {
@@ -471,13 +483,13 @@ final class TaskMonitorModalViewTest extends TestCase
     }
 
     /** @param list<int> $retryIds */
-    private function renderFiles(string $status, ?int $retryOfJobId = null, array $retryIds = [], ?HelpTopics $helpTopics = null, ?int $realRunOfJobId = null, ?LockedCounts $undoLocks = null): string
+    private function renderFiles(string $status, ?int $retryOfJobId = null, array $retryIds = [], ?HelpTopics $helpTopics = null, ?int $realRunOfJobId = null, ?LockedCounts $undoLocks = null, bool $runAgain = false): string
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/task-monitor-files.php', [
             'jobId' => 42,
-            'job' => $this->job($status, $retryOfJobId, $realRunOfJobId),
+            'job' => $this->job($status, $retryOfJobId, $realRunOfJobId, runAgain: $runAgain),
             'helpTopics' => $helpTopics,
             'retryIds' => $retryIds,
             'files' => [],
@@ -509,7 +521,7 @@ final class TaskMonitorModalViewTest extends TestCase
         $link = 'href="/settings/general?setting=library_read_only#safety"';
 
         $html = $this->render('completed', definition: $writing, libraryReadOnly: true);
-        self::assertStringContainsString(NameMark::fromStars('*Library Access* is read only, so Retry is off for this task.'), strip_tags($html));
+        self::assertStringContainsString('Library Access is read only, so Retry is off for this task.', strip_tags($html));
         self::assertStringContainsString($link, $html);
 
         self::assertStringNotContainsString($link, $this->render('completed', definition: $writing));
@@ -583,7 +595,7 @@ final class TaskMonitorModalViewTest extends TestCase
     }
 
     /** @param list<string> $paths */
-    private function job(string $status, ?int $retryOfJobId = null, ?int $realRunOfJobId = null, array $paths = ['/media'], string $reportUnit = 'file'): TaskJob
+    private function job(string $status, ?int $retryOfJobId = null, ?int $realRunOfJobId = null, array $paths = ['/media'], string $reportUnit = 'file', bool $runAgain = false): TaskJob
     {
         return self::assertSucceeded(TaskJob::fromRow([
             'id' => 42,
@@ -595,7 +607,7 @@ final class TaskMonitorModalViewTest extends TestCase
             'percent' => $status === 'completed' ? 100 : 25,
             'target_paths_json' => json_encode($paths, JSON_THROW_ON_ERROR),
             'trigger_source' => 'manual',
-            'options_json' => '{"include_extensions":["mkv"]}',
+            'options_json' => $runAgain ? '{"include_extensions":["mkv"],"run_again":true}' : '{"include_extensions":["mkv"]}',
             'queued_at' => '2026-09-22 12:00:00',
             'started_at' => '2026-09-22 12:01:00',
             'finished_at' => $status === 'completed' ? '2026-09-22 12:06:04' : null,

@@ -10,7 +10,9 @@ use App\Core\Utils\CountFormatter;
  * Builds the concise, action-naming sentence stored for a batch-task outcome.
  *
  * The job log keeps the engine's full counter transcript. An event names the task the user
- * chose, uses its declared result verb, and states only the meaningful outcome.
+ * chose, uses its declared result verb, and states only the meaningful outcome. The files the
+ * task monitor lists under Blocked are never counted as checked, and the sentence names them,
+ * because a check that did not run is never told as a clean result.
  */
 final class TaskEventSentence
 {
@@ -47,7 +49,10 @@ final class TaskEventSentence
             return sprintf("'%s' finished: %s", $label, $worded);
         }
 
-        $checked = max(0, $summary->evaluated + $summary->failed);
+        $checked = $summary->checkedFiles() + max(0, $summary->failed);
+        $blocked = $summary->blockedFiles();
+        // The blocked files follow a sentence that names an outcome as a sentence of their own.
+        $andBlocked = $blocked === '' ? '' : ' ' . ucfirst($blocked) . '.';
         if ($summary->failed > 0) {
             $failure = self::files($summary->failed, 'failed');
             if ($summary->changed > 0) {
@@ -56,10 +61,10 @@ final class TaskEventSentence
                     $label,
                     $failure,
                     self::partOfWhole($summary->changed, $checked, $definition->getChangeVerb()),
-                );
+                ) . $andBlocked;
             }
 
-            return sprintf("'%s' finished with %s.", $label, $failure);
+            return sprintf("'%s' finished with %s.", $label, $failure) . $andBlocked;
         }
 
         if ($summary->changed > 0) {
@@ -67,7 +72,7 @@ final class TaskEventSentence
                 "'%s' finished: %s.",
                 $label,
                 self::partOfWhole($summary->changed, $checked, $definition->getChangeVerb()),
-            );
+            ) . $andBlocked;
         }
 
         if ($summary->wouldChange > 0) {
@@ -75,7 +80,7 @@ final class TaskEventSentence
                 "Dry run of '%s' finished: %s.",
                 $label,
                 self::partOfWhole($summary->wouldChange, $checked, 'would be ' . $definition->getChangeVerb()),
-            );
+            ) . $andBlocked;
         }
 
         // A finder counts its matches in its own words, as its run summary does.
@@ -87,7 +92,7 @@ final class TaskEventSentence
                 $definition->getChangeVerb(),
                 CountFormatter::format($checked),
                 $definition->getProcessedVerb(),
-            );
+            ) . $andBlocked;
         }
 
         // A run that processed nothing says why, as its own line does, because "0 files were
@@ -105,6 +110,12 @@ final class TaskEventSentence
             TaskResultProfile::Metadata => 'no changes were needed',
             default => 'nothing was changed',
         };
+
+        if ($blocked !== '') {
+            return $checked === 0
+                ? sprintf("'%s' finished: nothing was checked, and %s.", $label, $blocked)
+                : sprintf("'%s' finished: %s checked, and %s; %s.", $label, CountFormatter::withNoun($checked, 'file was', 'files were'), $blocked, $outcome);
+        }
 
         return sprintf(
             "'%s' finished: %s checked; %s.",

@@ -1252,6 +1252,18 @@ All notable changes to this project are documented here. The format follows
   a VobSub index with no .sub file beside it, and counts the reasons with a line for each when
   they differ. A run from an earlier version that Embed Subtitles blocked can still be retried
   with Retry Blocked.
+- **Tasks — Run Again says it runs the task again.** Run Again on a failed or canceled run said
+  "Retrying as task #33." and the new run's row said "Retry of #32", the words of Retry Failed and
+  Retry Blocked. It now says "Running again as task #33.", and the row and the Task Monitor say
+  "Run again from #32". A run that retried some files keeps "Retry of".
+- **Tasks — A run whose files were blocked never reads as clean on the Events page.** A run whose
+  every file was blocked, as when mkvmerge cannot run, said "0 files were checked; nothing was
+  changed." It now says "nothing was checked, and 3 files were blocked.", and a run that checked
+  some files and blocked others names both, for every task. A file that was read and then blocked
+  no longer counts as checked.
+- **Logging — Every log file and the command line write plain words.** A log line written while
+  Tabularr starts, and the output of a task run from the command line, carried the two invisible
+  characters that mark a name in the app, which a search of the file then missed.
 - **Connections — A Plex library over one season folder of a series no longer stops the library
   scans of the series' other libraries.** A rename in a series whose season folder is the folder of
   a library of its own asked no library for a library scan of the series' folder, so every library

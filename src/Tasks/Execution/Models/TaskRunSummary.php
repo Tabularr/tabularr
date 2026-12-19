@@ -757,6 +757,24 @@ final readonly class TaskRunSummary implements TaskOutcome
         return max(0, $this->skipped - $this->blockedSkipped);
     }
 
+    /**
+     * The files the task monitor lists under Blocked, as "3 files were blocked" with the named
+     * parts of the count, or '' for a run that blocked none, so a sentence about the run names them
+     * rather than tell them as checked.
+     */
+    public function blockedFiles(): string
+    {
+        $blocked = $this->blocked();
+
+        return $blocked === 0 ? '' : CountFormatter::withNoun($blocked, 'file was', 'files were') . ' ' . $this->words->blockedWords() . $this->blockedReasons();
+    }
+
+    /** The files the run checked, without those the task monitor lists under Blocked. */
+    public function checkedFiles(): int
+    {
+        return $this->checked();
+    }
+
     /** The files the task monitor lists under Blocked. */
     private function blocked(): int
     {

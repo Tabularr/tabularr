@@ -767,6 +767,10 @@ class TaskHandler
         if ($replacedStaged !== [] && $definition->stagesOutput()) {
             $jobOptions[TaskJob::REPLACES_STAGED_OPTION] = $replacedStaged;
         }
+        // Run Again's mark on the retry it starts, engine plumbing as well, which only a retry carries.
+        if (Cast::toBool($input[TaskJob::RUN_AGAIN_OPTION] ?? false) && Cast::toInt($input['retry_of_job_id'] ?? 0) > 0) {
+            $jobOptions[TaskJob::RUN_AGAIN_OPTION] = true;
+        }
         // The dry run whose found files a real run takes, engine plumbing as well, which the run
         // reads from that run's rows a page at a time.
         $foundByDryRun = TaskJob::foundByDryRunOf($input);

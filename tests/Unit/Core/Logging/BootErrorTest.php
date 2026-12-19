@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\BootError;
 use App\Core\Logging\LogPaths;
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -389,6 +390,21 @@ final class BootErrorTest extends TestCase
             self::assertStringContainsString('[index]:', $line);
         }
         self::assertStringContainsString('| Version: 1.2.3 |', $lines[1]);
+    }
+
+    /** A name a message marks is written as plain words to both log files and to stderr, because a log is plain text a person reads and sends. */
+    public function testAMarkedNameIsWrittenAsPlainWords(): void
+    {
+        $logDir = $this->tempDir . '/logs';
+        mkdir($logDir, 0777, true);
+        $this->createConfigJson(['log_dir' => $logDir]);
+
+        BootError::log(NameMark::fromStars('Settings → Status says so, and *Optimize Databases* checks it.'), 'index');
+
+        $written = [(string) file_get_contents(LogPaths::mainLogFile($logDir)), (string) file_get_contents($logDir . '/index.log'), implode('', $this->stderrLines)];
+        foreach ($written as $text) {
+            self::assertStringContainsString('Settings → Status says so, and Optimize Databases checks it.', $text);
+        }
     }
 
     /**
