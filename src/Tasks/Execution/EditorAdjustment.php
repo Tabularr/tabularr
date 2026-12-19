@@ -68,7 +68,7 @@ class EditorAdjustment
         }
         $row = $found->getValue();
         if (!$row instanceof StagedOutput) {
-            return Result::fileNotFoundFailure('This file no longer waits in Staged Files, because it was accepted or rejected.', LogLevel::Notice)
+            return Result::fileNotFoundFailure(NameMark::fromStars('This file no longer waits in *Staged Files*, because it was accepted or rejected.'), LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $busy = $this->stagedOutputs->idsBeingAccepted()->log($this->resultHandler, __METHOD__);
