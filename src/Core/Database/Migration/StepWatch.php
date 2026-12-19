@@ -8,6 +8,7 @@ use App\Core\Diagnostics\AppMemoryProbe;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\ByteFormatter;
 
 /**
  * Watches each schema step of an update: it logs the step's peak heap and time beside the
@@ -189,8 +190,9 @@ final class StepWatch
         return $limit === null ? 'no limit' : self::megabytes($limit);
     }
 
+    /** A size of memory as a person reads it, such as "30 MB", written by the one formatter of sizes. */
     private static function megabytes(int $bytes): string
     {
-        return number_format($bytes / 1048576, $bytes < 10 * 1048576 ? 1 : 0) . ' MB';
+        return (new ByteFormatter())->formatCompact($bytes);
     }
 }
