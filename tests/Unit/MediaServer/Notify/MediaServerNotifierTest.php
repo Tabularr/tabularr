@@ -2860,48 +2860,6 @@ final class MediaServerNotifierTest extends TestCase
         self::assertSame([], $sent->getArrayCopy());
     }
 
-    /**
-     * Jellyfin keeps an episode gone from a season folder after a library scan of its series folder,
-     * and drops it after a library scan of the episode's own path, which reads only that season
-     * (Jellyfin 10.11.11 and 12.4, lab guest 1534, 2026-12-19). So a library scan that finds files
-     * gone from a series Jellyfin holds, whose folder stays, sends Jellyfin one library scan of each
-     * gone file's path in place of the series folder, while Emby, which drops the episode after a
-     * library scan of the series folder, is sent that folder. Never a metadata refresh.
-     */
-    public function testAScanThatFindsEpisodesGoneSendsJellyfinEachGoneFilesPathAndEmbyTheSeriesFolder(): void
-    {
-        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('gone-episode'));
-        mkdir($root . '/Show/Season 01', 0777, true);
-        mkdir($root . '/Show/Season 02');
-        mkdir($root . '/Flat');
-        $connection = static fn(string $id): Connection => new Connection(id: $id, name: ucfirst($id), type: $id, enabled: true, address: $id, port: 1, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '', pathMappings: [['remote' => '/srv/media', 'local' => $root]], scanRequests: \App\Connections\Registry\ScanRequests::All);
-        [$notifier, , $jellyfin] = $this->notifier(
-            [$connection('jellyfin'), $connection('emby')],
-            libraryPath: new LibraryPath($root, 'series', 1, null, false, ['jellyfin', 'emby']),
-            jellyfinFolders: ['/srv/media'],
-            held: [$root . '/Show' => 'series', $root . '/Flat' => 'series'],
-        );
-        $told = new \ArrayObject();
-        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use ($told): Result {
-            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
-            $told->append([$baseUrl, array_column($updates, 'path')]);
-
-            return Result::success();
-        });
-
-        $notifier->afterScanLedger([], 'manual', goneFiles: [
-            $root . '/Show/Season 01/Show S01E01.mkv',
-            $root . '/Show/Season 02/Show S02E03.mkv',
-            $root . '/Show/Season 03/Show S03E01.mkv',
-            $root . '/Flat/Flat S01E02.mkv',
-        ]);
-
-        self::assertSame([
-            ['http://jellyfin', ['/srv/media/Show/Season 01/Show S01E01.mkv', '/srv/media/Show/Season 02/Show S02E03.mkv', '/srv/media/Show/Season 03/Show S03E01.mkv', '/srv/media/Flat/Flat S01E02.mkv']],
-            ['http://emby', ['/srv/media/Show', '/srv/media/Flat']],
-        ], $told->getArrayCopy(), 'Jellyfin is sent each gone file, Emby each series folder, and no server the whole library.');
-    }
-
     private function folderTimesSpy(bool $refuse = false): \Tests\Support\Files\RecordingFolderTimes
     {
         return new \Tests\Support\Files\RecordingFolderTimes($refuse);

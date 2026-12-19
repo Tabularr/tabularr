@@ -54,7 +54,7 @@ use UnexpectedValueException;
  *
  * @phpstan-import-type MediaServerUpdate from MediaServerNotifyClient
  * @phpstan-import-type MediaServerItemRefresh from MediaServerNotifyClient
- * @phpstan-type MediaServerEvent = array{sourcePath: string, directory: string, type: MediaServerUpdateType, gone?: bool, arrived?: bool, left?: array{from: string, to: list<string>}, removed?: array<string, list<string>|null>, sidecarOnly?: bool, untimedFrom?: string, inPlace?: true, goneFiles?: list<string>}
+ * @phpstan-type MediaServerEvent = array{sourcePath: string, directory: string, type: MediaServerUpdateType, gone?: bool, arrived?: bool, left?: array{from: string, to: list<string>}, removed?: array<string, list<string>|null>, sidecarOnly?: bool, untimedFrom?: string, inPlace?: true}
  * @phpstan-type ScanLedgerBatch = array{connection: Connection, events: list<MediaServerEvent>, media: array<string, true>, sidecar: array<string, true>, unread: array<string, true>}
  */
 class MediaServerNotifier
@@ -709,9 +709,7 @@ class MediaServerNotifier
         // title's folder per run, and of the library's own folder for a file directly in it, under
         // the same cap. It goes as a deletion, the shape Tabularr's own deletions take, so a server
         // that reads a folder as gone takes its items away, and a title the ledger or a move names
-        // already is asked for once. An event of files gone alone names those files, because a server
-        // that keeps a gone episode after a library scan of its series folder, as Jellyfin does, is
-        // sent a library scan of each gone file's path instead.
+        // already is asked for once.
         $gone = [];
         $goneFilesOf = [];
         foreach ($goneFiles as $file) {
@@ -725,7 +723,6 @@ class MediaServerNotifier
                 continue;
             }
             $gone[$key] ??= ['sourcePath' => $title, 'directory' => $title, 'type' => MediaServerUpdateType::Deleted];
-            $gone[$key]['goneFiles'][] = $file;
             $goneFilesOf[$key][] = $file;
             if (in_array(FileTypeService::getCategory(pathinfo($file, PATHINFO_EXTENSION)), [FileTypeService::CATEGORY_TEXT, FileTypeService::CATEGORY_IMAGE], true)) {
                 $sidecarOnly[$key] ??= true;
@@ -1020,8 +1017,6 @@ class MediaServerNotifier
         $inPlace = [];
         /** @var array<string, array<string, array<string, MediaServerItemRefresh>>> $refresh by connection, update key, and item ID, the items of a title whose folder kept its time */
         $refresh = [];
-        /** @var array<string, array<string, array<string, true>>> $goneFiles by connection, update key, and the server's path of each file a scan found gone there */
-        $goneFiles = [];
         foreach ($events as $event) {
             // A server that asks for title folders is sent one library scan of a title's folder,
             // however many folders inside it changed. A folder that files left keeps its own,
@@ -1068,11 +1063,6 @@ class MediaServerNotifier
                             $removed[$connection->id][$key][$from] = $names;
                         }
                     }
-                    foreach ($event['goneFiles'] ?? [] as $file) {
-                        foreach ($mapper->toRemoteCandidates($file) as $remoteFile) {
-                            $goneFiles[$connection->id][$key][$remoteFile] = true;
-                        }
-                    }
                     if (isset($event['left'])) {
                         $names = $this->namesOnServer($event['left']['to'], $connection, $keys);
                         foreach ($mapper->toRemoteCandidates($event['left']['from']) as $from) {
@@ -1104,9 +1094,6 @@ class MediaServerNotifier
                 }
                 foreach ($left[$connectionId][$key] ?? [] as $from => $to) {
                     $batch['updates'][$key]['left'][] = ['from' => (string) $from, 'to' => array_map(strval(...), array_keys($to))];
-                }
-                if (($goneFiles[$connectionId][$key] ?? []) !== []) {
-                    $batch['updates'][$key]['goneFiles'] = array_map(strval(...), array_keys($goneFiles[$connectionId][$key]));
                 }
             }
             foreach ($refresh[$connectionId] ?? [] as $key => $items) {
