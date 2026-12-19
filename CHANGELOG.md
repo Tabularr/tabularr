@@ -352,7 +352,8 @@ All notable changes to this project are documented here. The format follows
   video to the cue's start. Set In and Set Out, or Alt+I and Alt+O, set the start or the end of the
   selected cue to the video's time, in place of the button beside each time. Up and Down in a time
   change the hours, minutes, seconds, or milliseconds the cursor is on, and Left and Right move the
-  cursor between them.
+  cursor between them. Download downloads the file as it was last saved, a file that waits in
+  Staged Files included.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -538,6 +539,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Staged Files opens each SRT file that Tesseract read from its own row, and copies where
+  a waiting file is.** Under Outputs of a Convert Embedded Picture Subtitles to SRT Files row, Edit
+  Cues sits in the row of each SRT file and opens that file in the Edit step of Edit Subtitles, in
+  place of Open in Edit Subtitles in the header, while Clean, Fix, Retime, and Cover keep theirs.
+  The copy button of a file that waits copies the path where it is now, in the hidden .tmp folder,
+  and its tooltip names the path Accept installs it at.
 - **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
   beside the buttons that run, with a thin line between them, so you choose a dry run once you have
   filled in the options without going back to the top of the dialog. A preset still saves it, and
@@ -1023,6 +1030,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
+  its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
+  of one subtitle stack within the column.
 - **Library — A new folder on a watched Windows share is scanned once.** A title folder made with
   its file, or a season folder that took a new episode, on a share that Watch for Changes watches
   from Windows started a second Library Scan of the same folder about 16 seconds after the first,
