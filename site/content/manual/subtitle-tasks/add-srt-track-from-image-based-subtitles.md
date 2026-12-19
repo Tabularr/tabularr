@@ -49,7 +49,7 @@ Every new video waits in [Staged Files](/manual/tasks/staged-files), and nothing
 
 It needs Tesseract and the model of each language it reads, which {page:Settings.Tools} installs, as {task:38fe7369} does. It also needs mkvmerge and mkvextract for a Matroska file, FFmpeg for the MP4 family, and both FFmpeg and mkvextract for a VobSub track of a file other than Matroska.
 
-The copy that waits takes the video's disk space a second time until you accept or reject it. MEASURED_COPY_SIZE
+The copy that waits takes the video's disk space a second time until you accept or reject it, because it is the whole video with one more track. A 1080p episode of 217 MB waits as a copy of 217 MB, so a season of such episodes needs as much free space again on the disk that holds it.
 
 ## Options
 
