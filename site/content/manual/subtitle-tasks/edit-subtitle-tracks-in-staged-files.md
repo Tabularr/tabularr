@@ -17,7 +17,7 @@ A task that writes subtitle tracks into a video, such as {task:5ae46524} or {tas
 
 ## What it does
 
-It corrects a track before you accept it, such as a line Tesseract read wrong from a picture track, so the copy you accept already holds your correction. Only the copy changes: the video in your library keeps every byte until you accept the copy.
+It corrects a track before you accept it, such as a line Tesseract read wrong from an image-based track, so the copy you accept already holds your correction. Only the copy changes: the video in your library keeps every byte until you accept the copy.
 
 ## How it works
 
@@ -65,9 +65,9 @@ The options every other task shares are hidden, because the *Edit* step names th
 
 *Clean*, *Fix*, *Sync*, and the other steps change the video in your library, so on a track of a copy that waits they say that they work once you accept the output. Accept the copy first, then use them on the track in your library.
 
-### A track Tesseract read from pictures is edited, not the picture track
+### The SRT track Tesseract read is edited, not the image-based track
 
-A picture track, such as PGS or VobSub, has no text to edit, so its *Edit* is not offered. The SRT track a run read from it is the one you correct.
+An image-based track, such as PGS or VobSub, has no text to edit, so its *Edit* is not offered. The SRT track a run read from it is the one you correct.
 
 ## Examples
 

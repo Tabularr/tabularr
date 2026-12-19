@@ -49,7 +49,7 @@ class MatroskaCovers
                 $this->remove([...$covers, new MatroskaCover($path, $cover['name'], $cover['mimetype'])]);
 
                 return Result::commandFailure("Could not take the attached picture out of the MKV, so nothing was changed\n"
-                    . $cover['name'] . ': ' . LogText::path($sourcePath))
+                    . LogText::name($cover['name']) . ': ' . LogText::path($sourcePath))
                     ->withCategory(LogCategory::forClass(self::class))->withCause($run);
             }
             $covers[] = new MatroskaCover($path, $cover['name'], $cover['mimetype']);

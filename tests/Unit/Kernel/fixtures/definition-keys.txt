@@ -329,6 +329,7 @@ App\MediaProcessing\Subtitles\Fixing\SubFixerPipelineFactory
 App\MediaProcessing\Subtitles\Fixing\SubFixerRunner
 App\MediaProcessing\Subtitles\Formatting\SubtitleFormatter
 App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles
+App\MediaProcessing\Subtitles\Inventory\WaitingVideoTracks
 App\MediaProcessing\Subtitles\Parsing\SubtitleParser
 App\MediaProcessing\Subtitles\Received\ReceivedSubtitleAnalysis
 App\MediaProcessing\Subtitles\Received\ReceivedSubtitleStaging

@@ -74,7 +74,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- **Subtitles — A subtitle track in a copy that waits in Staged Files is edited before you accept
+- **Processing — A subtitle track in a copy that waits in Staged Files is edited before you accept
   it.** Edit on the track's row in Staged Files, or in the Files menu of its run in the task
   monitor, opens Edit Subtitles at the Edit step with the track's cues as the run left them. Saving
   writes your cues into the waiting copy with the new Edit Subtitle Tracks in Staged Files, so the
