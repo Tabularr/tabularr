@@ -9,9 +9,12 @@ use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Config\Deployment\ClaimCodeFile;
 use App\Config\SettingsRegistry;
+use App\Core\Diagnostics\MemoryMetric;
+use App\Core\Diagnostics\WebServerMemory;
 use App\Core\Diagnostics\WebTierActivityStamp;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
@@ -71,6 +74,18 @@ final class IdleMemoryReleaserTest extends TestCase
 
     /** The logger the releaser writes to, or null for one that answers nothing. */
     private ?LoggerInterface $logger = null;
+
+    /** @var list<int|null> The web server's memory each reading returns, in order; the last repeats. */
+    private array $webMemory = [300_000_000, 250_000_000];
+
+    /** @var int Readings of the web server's memory taken so far. */
+    private int $webReadings = 0;
+
+    /** @var list<int> Every wait the releaser asked for, in microseconds, with the reading count at its start. */
+    private array $sleeps = [];
+
+    /** @var list<int> The reading count at the start of each wait. */
+    private array $readingsAtSleep = [];
 
     protected function setUp(): void
     {
@@ -204,9 +219,28 @@ final class IdleMemoryReleaserTest extends TestCase
             new ClaimCodeFile($this->claimCodePath),
             $this->clock,
             new ByteFormatter(),
+            $this->webServerMemory(),
             $resultHandler,
             $logger,
+            function (int $microseconds): void {
+                $this->sleeps[] = $microseconds;
+                $this->readingsAtSleep[] = $this->webReadings;
+            },
         );
+    }
+
+    /** A web server whose memory reads as {@see $webMemory} says, one value after another. */
+    private function webServerMemory(): WebServerMemory
+    {
+        $memory = self::createStub(WebServerMemory::class);
+        $memory->method('read')->willReturnCallback(function (): ?array {
+            $bytes = $this->webMemory[min($this->webReadings, count($this->webMemory) - 1)];
+            $this->webReadings++;
+
+            return $bytes === null ? null : ['bytes' => $bytes, 'metric' => MemoryMetric::Pss];
+        });
+
+        return $memory;
     }
 
     /**
@@ -321,7 +355,6 @@ final class IdleMemoryReleaserTest extends TestCase
 
         self::assertSame(IdleReleaseOutcome::REASON_FANNED_OUT, $outcome->reason);
         self::assertSame(2, $outcome->workersReleased);
-        self::assertSame(1000, $outcome->freedBytes);
     }
 
     /**
@@ -462,26 +495,77 @@ final class IdleMemoryReleaserTest extends TestCase
     }
 
     /**
-     * The line says what its figure counts. On a Windows guest develop 528e928e9 logged "Idle
-     * release: 4 of 4 worker(s) released 0 B", which reads as nothing released, while the
-     * workers' restart gave back 76 MB. The figure is what the allocator trim freed before the
-     * restart, and the line says so and how many workers restart to give back the rest.
+     * The line gives the web server's memory before the release and after the restarts, read of
+     * the whole process. Every worker is a thread of that one process, so each worker's answer
+     * held the same drop, and adding the answers up wrote "the allocator trim freed 67.72 MB" on
+     * a Debian 13 guest whose web server went from 304.89 MB to 271.04 MB.
      */
-    public function testTheLineSaysTheFigureIsTheTrimAndCountsTheWorkersThatRestart(): void
+    public function testTheLineGivesTheWebServersMemoryBeforeTheReleaseAndAfterTheRestarts(): void
     {
         $this->scriptResponses(
-            ['worker_id' => 'w1', 'released' => true, 'freed_bytes' => 0, 'restarts' => true],
-            ['worker_id' => 'w2', 'released' => true, 'freed_bytes' => 0, 'restarts' => true],
+            ['worker_id' => 'w1', 'released' => true, 'freed_bytes' => 33_850_000, 'restarts' => true],
+            ['worker_id' => 'w2', 'released' => true, 'freed_bytes' => 33_850_000, 'restarts' => true],
         );
+        $this->webMemory = [334_000_000, 282_000_000];
         $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
 
         $result = $releaser->releaseIfIdle();
 
+        $format = new ByteFormatter();
         self::assertSame(
-            'Idle release: 2 of 2 worker(s) released their caches, the allocator trim freed 0 B before the restart, and 2 worker(s) restart to give the rest back to the system, in 2 probe(s).',
+            'Idle release: 2 of 2 worker(s) released their caches, and 2 worker(s) restart to give the rest back to the system, in 2 probe(s). '
+            . 'The web server held ' . $format->format(334_000_000) . ' before the release and ' . $format->format(282_000_000) . ' after the restarts.',
             $result->getMessage(),
         );
+        self::assertSame([334_000_000, 282_000_000], [$result->getValue()->webBytesBefore, $result->getValue()->webBytesAfter]);
         self::assertSame(2, $result->getValue()->workersRestarting);
+        self::assertSame(
+            [SettingsRegistry::IDLE_RELEASE_RESTART_SETTLE_SECONDS * 1_000_000],
+            $this->sleeps,
+            'The second reading waits for the workers that restart.',
+        );
+        self::assertSame([1], $this->readingsAtSleep, 'The first reading is taken before the probes and the second after the wait.');
+    }
+
+    /** A release without a restart reads the web server again at once, and an unreadable server is named. */
+    public function testAReleaseWithoutARestartWaitsForNothingAndAnUnreadableServerIsNamed(): void
+    {
+        $this->scriptResponses(['worker_id' => 'w1', 'released' => true], ['worker_id' => 'w2', 'released' => true]);
+        $this->webMemory = [null];
+
+        $result = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2])->releaseIfIdle();
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(
+            'Idle release: 2 of 2 worker(s) released their caches, in 2 probe(s). The web server\'s memory could not be read, so what the release gave back is not known.',
+            $result->getMessage(),
+        );
+        self::assertSame([], $this->sleeps);
+    }
+
+    /**
+     * A pass that released or restarted a worker is written at info, where a person reading the
+     * log sees that leaving the app alone gave its memory back. A pass whose workers had all
+     * released already is the quiet state of an idle app and stays at debug.
+     */
+    public function testTheLineIsAtInfoWhenAWorkerReleasedAndAtDebugWhenNoneDid(): void
+    {
+        $this->scriptResponses(
+            ['worker_id' => 'w1', 'released' => true, 'freed_bytes' => 0, 'restarts' => true],
+            ['worker_id' => 'w2', 'released' => false, 'reason' => 'already-released'],
+        );
+        $released = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2])->releaseIfIdle();
+        self::assertTrue($released->isSuccess());
+        self::assertSame(LogLevel::Info, $released->getLogLevel());
+
+        $this->scriptResponses(
+            ['worker_id' => 'w1', 'released' => false, 'reason' => 'already-released'],
+            ['worker_id' => 'w2', 'released' => false, 'reason' => 'already-released'],
+        );
+        $quiet = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2])->releaseIfIdle();
+        self::assertTrue($quiet->isSuccess());
+        self::assertSame(0, $quiet->getValue()->workersReleased);
+        self::assertSame(LogLevel::Debug, $quiet->getLogLevel());
     }
 
     public function testAWorkerThatRefusesIsCountedAsAskedButNotAsReleased(): void
@@ -496,7 +580,6 @@ final class IdleMemoryReleaserTest extends TestCase
 
         self::assertSame(2, $outcome->workersAsked);
         self::assertSame(1, $outcome->workersReleased);
-        self::assertSame(400, $outcome->freedBytes);
     }
 
     public function testARuntimeThatReportsItselfNonWorkerEndsTheFanoutAfterOneRound(): void
@@ -743,7 +826,7 @@ final class IdleMemoryReleaserTest extends TestCase
     {
         $this->responses = [['worker_id' => 'w1'], ['worker_id' => 'w2', 'released' => true]];
         $outcome = $this->outcomeOf($this->releaser(false));
-        self::assertSame([2, 1, 0, 0], [$outcome->workersAsked, $outcome->workersReleased, $outcome->freedBytes, $outcome->errors]);
+        self::assertSame([2, 1, 0], [$outcome->workersAsked, $outcome->workersReleased, $outcome->errors]);
     }
 
     /** Verifies one worker probe when the configured count is zero. */

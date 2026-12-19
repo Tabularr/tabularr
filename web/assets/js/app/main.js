@@ -90,6 +90,7 @@ import "app/option-lines";
 import "app/count-formatter";
 import "app/core";
 import {installFetchGuard} from "app/core";
+import {installPageSentRequests, markFetch} from "app/page-sent-requests";
 import {installHtmxCsrfRecovery, recoverStaleCsrfRefusal} from "app/csrf-recovery";
 import {installHtmxJsonBody} from "app/htmx-json-body";
 import {installHtmxFreshGets} from "app/fresh-requests";
@@ -648,7 +649,11 @@ document.addEventListener("htmx:afterSettle", function () {
 // expired session reaches /login from any fetch() call site rather than from the ones that
 // remembered to check. installHtmxCsrfRecovery() and the htmx:responseError hook in
 // global-events.js cover an HTMX request.
-installFetchGuard(recoverStaleCsrfRefusal);
+//
+// A request the page sends by itself carries a mark, so a page left open with nobody at it does
+// not keep the web workers from their idle release. See app/page-sent-requests.
+const personClock = installPageSentRequests(document);
+installFetchGuard(recoverStaleCsrfRefusal, (args) => markFetch(personClock, args, window.location.origin, window.location.href));
 installHtmxCsrfRecovery();
 // Every GET HTMX sends goes past the browser's cache, so tabs that load one page at once are
 // answered together. See app/fresh-requests.

@@ -711,15 +711,19 @@ export function handleUnauthenticatedResponse(response) {
  * @param {(response: Response, input: RequestInfo | URL, init: RequestInit | undefined,
  *   transport: typeof fetch) => Promise<Response>} [recover] the CSRF recovery from
  *   app/csrf-recovery, injected because that module imports this one
+ * @param {(args: Parameters<typeof fetch>) => Parameters<typeof fetch>} [mark] what the request
+ *   carries besides, which app/page-sent-requests gives: the mark of a request the page sends by
+ *   itself, which a retry after the CSRF recovery carries too
  */
-export function installFetchGuard(recover = async (response) => response) {
+export function installFetchGuard(recover = async (response) => response, mark = (args) => args) {
     if (typeof window.fetch !== "function" || window.__fetchGuardInstalled) {
         return;
     }
     window.__fetchGuardInstalled = true;
 
     const originalFetch = window.fetch.bind(window);
-    window.fetch = async (...args) => {
+    window.fetch = async (...sent) => {
+        const args = mark(sent);
         const response = await recover(await originalFetch(...args), args[0], args[1], originalFetch);
         // Only this app's endpoints answer 401 with HX-Redirect, and a cross-origin 401
         // falls through to the caller unchanged.

@@ -354,6 +354,7 @@ final class LibraryScannerRootWaitTest extends TestCase
                 self::createStub(MediaIdentityRepository::class),
                 self::createStub(MediaItemIdentityResolver::class),
                 $logger,
+                new \Tests\Support\Identity\CueSheetsReadNothing(),
             ),
             new \App\Library\Scanner\ScanPlannerStatistics(
                 self::outgrowsNothing(),

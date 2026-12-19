@@ -10,6 +10,7 @@ use App\Config\Deployment\ClaimCodeFile;
 use App\Config\Deployment\ServedPort;
 use App\Config\Deployment\WebServerSize;
 use App\Config\SettingsRegistry;
+use App\Core\Diagnostics\WebServerMemory;
 use App\Core\Diagnostics\WebTierActivityStamp;
 use App\Core\Diagnostics\WorkerActivity;
 use App\Core\Http\HttpClient;
@@ -39,9 +40,15 @@ use App\Realtime\Mercure\Presence\PresenceTopicClass;
  * a hot cache. The stamp is one reading for the whole tier, and FrankenPHP hands a
  * request to whichever worker is free, so an idle tier is not an idle worker.
  *
- * A subscribed browser is not activity. A tab left open on a dashboard holds no cache
- * and fills none. Presence survives here only as evidence that the web tier is answering
- * again, which ends a stand-down early.
+ * Activity is a person using the app, a page opened, a click, typing, or an action, as
+ * {@see WorkerActivity::countsAsActivity()} decides. A subscribed browser is not activity, and
+ * neither is a request an open page sends by itself, such as a live update's refresh, which
+ * carries {@see WorkerActivity::SENT_BY_PAGE_HEADER}, so a tab left open on a dashboard while a
+ * task runs does not hold the release off. Presence survives here only as evidence that the
+ * web tier is answering again, which ends a stand-down early.
+ *
+ * Its line is at info when a worker released or restarts, which is what a person looks for in
+ * the log, and at debug when every worker had released already.
  *
  * A pass where nobody answered at all stands the fanout down for
  * {@see SettingsRegistry::IDLE_RELEASE_UNREACHABLE_BACKOFF_SECONDS}. The pass runs on the
@@ -79,6 +86,10 @@ class IdleMemoryReleaser
      */
     private ?float $unreachableAt = null;
 
+    /** @var \Closure(int): void sleeps for the given number of microseconds */
+    private readonly \Closure $sleep;
+
+    /** @param (callable(int): void)|null $sleep Sleeps for the given number of microseconds. */
     public function __construct(
         private readonly Config                 $config,
         private readonly CachedMercurePresence  $presence,
@@ -88,9 +99,15 @@ class IdleMemoryReleaser
         private readonly ClaimCodeFile          $claimCode,
         private readonly MonotonicClock         $clock,
         private readonly ByteFormatter          $byteFormatter,
+        private readonly WebServerMemory        $webServerMemory,
         private readonly ResultHandler          $resultHandler,
         private readonly LoggerInterface        $logger,
-    ) {}
+        ?callable                               $sleep = null,
+    ) {
+        $this->sleep = $sleep === null ? static function (int $microseconds): void {
+            usleep($microseconds);
+        } : \Closure::fromCallable($sleep);
+    }
 
     /**
      * Releases the web tier's cached memory only when the app looks unused.
@@ -222,11 +239,16 @@ class IdleMemoryReleaser
         /** @var array<string, bool> $seen */
         $seen = [];
         $released = 0;
-        $freedBytes = 0;
         $restarting = 0;
         $errors = 0;
         $probes = 0;
         $settled = false;
+
+        // The web server's memory is read as a whole, before the first probe and once the
+        // workers that restart are back, because every worker is a thread of the one process and
+        // they release at the same moment, so no worker's own answer can say what the release gave
+        // back. Adding up the workers' answers counted the same drop once for each worker.
+        $webBefore = $this->webServerMemory->read();
 
         for ($round = 1; $round <= SettingsRegistry::IDLE_RELEASE_PROBE_ROUNDS; $round++) {
             $known = count($seen);
@@ -254,7 +276,6 @@ class IdleMemoryReleaser
 
                 if ($didRelease) {
                     $released++;
-                    $freedBytes += Cast::toInt($payload['freed_bytes'] ?? 0);
                     $restarting += ($payload['restarts'] ?? false) === true ? 1 : 0;
                 }
 
@@ -298,14 +319,23 @@ class IdleMemoryReleaser
             $this->unreachableAt = $this->clock->now();
         }
 
+        $webAfter = null;
+        if ($released > 0) {
+            if ($restarting > 0) {
+                ($this->sleep)(SettingsRegistry::IDLE_RELEASE_RESTART_SETTLE_SECONDS * 1_000_000);
+            }
+            $webAfter = $this->webServerMemory->read();
+        }
+
         $outcome = new IdleReleaseOutcome(
             IdleReleaseOutcome::REASON_FANNED_OUT,
             count($seen),
             $released,
-            $freedBytes,
             $errors,
             $probes,
             $restarting,
+            $webBefore['bytes'] ?? null,
+            $webAfter['bytes'] ?? null,
         );
 
         return $this->report($outcome);
@@ -411,26 +441,44 @@ class IdleMemoryReleaser
 
         // The probe count rides along because the pair is the diagnostic. "0 of 1 worker
         // released" says nothing is happening, while "0 of 1 worker, 8 probes" says the
-        // fanout spends eight loopback requests asking one worker the same question. The
-        // figure is what the allocator trim freed, which is nothing on Windows, so the line
-        // says so and counts the workers whose restart gives back the rest, rather than read
-        // as a release that gave back nothing.
+        // fanout spends eight loopback requests asking one worker the same question. A release
+        // gives the web server's memory before it and after the restarts, which is what the
+        // release gave back.
         $message = sprintf(
-            'Idle release: %d of %d worker(s) released their caches, the allocator trim freed %s%s, in %d probe(s).',
+            'Idle release: %d of %d worker(s) released their caches%s, in %d probe(s).%s',
             $outcome->workersReleased,
             $outcome->workersAsked,
-            $this->byteFormatter->format($outcome->freedBytes),
             $outcome->workersRestarting > 0
-                ? sprintf(' before the restart, and %d worker(s) restart to give the rest back to the system', $outcome->workersRestarting)
+                ? sprintf(', and %d worker(s) restart to give the rest back to the system', $outcome->workersRestarting)
                 : '',
             $outcome->probes,
+            $outcome->didRelease() ? ' ' . $this->webServerSentence($outcome) : '',
         );
 
+        // A pass that released or restarted a worker is something a person looks for in the log,
+        // to see that leaving the app alone gave its memory back, so it is written at info. A
+        // pass that found every worker already released is the quiet state of an idle app, which
+        // repeats on every tick, so it stays at debug.
         return Result::successWithObject(
             $outcome,
             $message,
-            LogLevel::Debug,
+            $outcome->didRelease() || $outcome->workersRestarting > 0 ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** What the web server held before the release and after it, as one sentence. */
+    private function webServerSentence(IdleReleaseOutcome $outcome): string
+    {
+        if ($outcome->webBytesBefore === null || $outcome->webBytesAfter === null) {
+            return 'The web server\'s memory could not be read, so what the release gave back is not known.';
+        }
+
+        return sprintf(
+            'The web server held %s before the release and %s after %s.',
+            $this->byteFormatter->format($outcome->webBytesBefore),
+            $this->byteFormatter->format($outcome->webBytesAfter),
+            $outcome->workersRestarting > 0 ? 'the restarts' : 'it',
+        );
     }
 
     /** The configured window in seconds, the one number both sides of the release use. */
