@@ -118,6 +118,41 @@ final class FileChecksumRepositoryTest extends LibraryMutationDatabaseTest
         self::assertNull($this->checksumOf(10));
     }
 
+    /**
+     * A task that moves a file into another title or renames it to other episodes gives the new row
+     * a line of that title or those episodes, and its run's event names the row before, so the file
+     * still finds the checksum of its version before, and of the versions before that on its old line.
+     */
+    public function testAFileATaskMovedToAnotherLineFindsTheChecksumOfItsVersionBefore(): void
+    {
+        $this->file(10, 1, 'a.mkv', 'changed');
+        $this->file(11, 1, 'a.mkv', 'moved');
+        $this->file(12, 2, 'b.mkv');
+        $this->event(11, 12);
+        $this->record(10, 'first');
+
+        self::assertSame([10, 'first'], [$this->checksumOf(12)?->mediaFileId, $this->checksumOf(12)?->checksum]);
+        $this->record(11, 'second');
+        self::assertSame('second', $this->checksumOf(12)?->checksum);
+    }
+
+    /** A file a task added names the file it was made from in its event's details, never as a version, and a live row is no earlier version. */
+    public function testAFileATaskAddedAndALiveRowLendNothing(): void
+    {
+        $this->file(10, 1, 'a.mkv');
+        $this->file(12, 2, 'a.mp4');
+        $this->event(12, 12, 'added');
+        $this->event(10, 12);
+        $this->record(10, 'source');
+
+        self::assertNull($this->checksumOf(12));
+    }
+
+    private function event(int $old, int $new, string $kind = 'success'): void
+    {
+        $this->exec("INSERT INTO media_file_events (media_file_id, new_media_file_id, kind, created_at) VALUES ({$old}, {$new}, '{$kind}', '2026-02-01 00:00:00')");
+    }
+
     public function testRecordingAgainReplacesTheChecksumAndForgetsTheCheck(): void
     {
         $this->file(10, 1, 'a.mkv');
