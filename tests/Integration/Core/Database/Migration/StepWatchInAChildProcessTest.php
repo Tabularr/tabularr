@@ -42,6 +42,23 @@ final class StepWatchInAChildProcessTest extends TestCase
         self::assertMatchesRegularExpression('/^Schema step to v355 \(Giving each file its own line of versions\) took [\d.]+ s, and its peak heap was \d+ MB, of the 32 MB memory_limit\.$/', (string) ($infos[0]['message'] ?? ''));
     }
 
+    /**
+     * The warning names only the step that passed half of the limit, so a step after it that held
+     * next to nothing logs its figure without a warning. The child runs under 64 MB here, because
+     * the process itself holds more than half of 32 MB before any step runs.
+     */
+    public function testOnlyTheStepThatHeldMoreThanHalfIsWarnedAbout(): void
+    {
+        [$exit, $lines] = $this->child('half-then-small', $this->createTemporaryDirectory('step-watch') . '/state.json', '64M');
+
+        self::assertSame(0, $exit);
+        $warnings = array_values(array_filter($lines, static fn(array $line): bool => $line['level'] === 'Warning'));
+        self::assertCount(1, $warnings, json_encode($lines) ?: '');
+        self::assertStringContainsString('(schema v355)', (string) $warnings[0]['message']);
+        $infos = array_values(array_filter($lines, static fn(array $line): bool => $line['level'] === 'Info'));
+        self::assertStringStartsWith('Schema step to v356 (A step that holds next to nothing) took ', (string) ($infos[1]['message'] ?? ''));
+    }
+
     public function testAStepThatRunsOutOfMemoryIsNamedInTheLogAndTheRecord(): void
     {
         $statePath = $this->createTemporaryDirectory('step-watch') . '/state.json';
