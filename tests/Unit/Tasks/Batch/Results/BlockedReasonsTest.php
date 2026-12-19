@@ -25,6 +25,8 @@ use App\Tasks\User\Metadata\WritePlexmatchFiles;
 use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Tasks\User\Rename\SyncTitleFolderName;
+use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleTracks;
 use App\Tasks\User\Subtitles\SyncEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\SyncSubtitleFiles;
 use PHPUnit\Framework\TestCase;
@@ -226,6 +228,30 @@ final class BlockedReasonsTest extends TestCase
         foreach ([SyncTitleFolderName::class, RenameTitleFoldersFromTemplate::class] as $task) {
             self::assertTrue(BlockedReasons::contain($task, $reason), $task);
             self::assertTrue(self::selected($task, $reason), $task . ' in SQL');
+        }
+        foreach ([
+            ConvertEmbeddedPictureSubtitlesToSrtFiles::class => 'No picture subtitle track of the video can be converted',
+            SetLanguagesOfUndeterminedSubtitleTracks::class  => 'Every undetermined subtitle track is a picture subtitle Tabularr cannot read',
+        ] as $task => $general) {
+            self::assertTrue(BlockedReasons::contain($task, $general), $task);
+            self::assertTrue(self::selected($task, $general), $task . ' in SQL');
+        }
+    }
+
+    /**
+     * A file a tool it needs cannot run for waits for the tool, for every task, and the condition
+     * the Blocked tab counts with agrees, as it does for a run that stored the earlier sentence.
+     */
+    public function testAFileAToolCannotRunForIsBlockedForEveryTask(): void
+    {
+        foreach ([RenameFiles::class, ConvertToMp4::class, ''] as $task) {
+            foreach (["mkvmerge is not installed, or not on this machine's PATH", 'mkvextract cannot run', 'A tool it needs cannot run'] as $reason) {
+                self::assertTrue(BlockedReasons::contain($task, $reason), $task . ': ' . $reason);
+                self::assertTrue(self::selected($task, $reason), $task . ' in SQL: ' . $reason);
+            }
+            foreach (['cannot run', " is not installed, or not on this machine's PATH"] as $reason) {
+                self::assertSame(BlockedReasons::contain($task, $reason), self::selected($task, $reason), $task . ': ' . $reason);
+            }
         }
     }
 

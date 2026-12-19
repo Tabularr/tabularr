@@ -1238,6 +1238,24 @@ describe('a Retry', () => {
         expect(lastAjaxUrl()).toContain('/partials/task-monitor/42/files');
     });
 
+    /** A canceled run's Run Again runs the whole task again, so its answer counts no files, as the Tasks page's Run Again says it. */
+    it('says a whole run retried as the Tasks page says it, without a count of files', () => {
+        buildModalFixture('42', {status: 'canceled'});
+        document.querySelector('.task-monitor-content').insertAdjacentHTML('beforeend',
+            '<div id="task-monitor-footer"><button id="run-again" hx-post="/ui/tasks/42/retry">Run Again</button></div>');
+        const shown = vi.spyOn(toast, 'success').mockImplementation(() => undefined);
+
+        handleRetryResponse({detail: {
+            successful: true,
+            elt: document.getElementById('run-again'),
+            xhr: {responseText: JSON.stringify({ok: true, data: {job_id: 23, status: 'queued'}})},
+        }});
+
+        expect(shown).toHaveBeenCalledWith('Retrying as task #23.');
+        expect(document.querySelector('#task-monitor-footer button')?.textContent).toBe('Open Task #23');
+        shown.mockRestore();
+    });
+
     it('offers nothing when the retry did not start', () => {
         buildModalFixture('42');
         document.querySelector('.task-monitor-content').insertAdjacentHTML('beforeend', '<div id="tm-failures"><span data-retried></span></div>');

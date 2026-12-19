@@ -47,6 +47,8 @@ For an MP4 or an M4V, the original moves to the trash and the new file takes its
 
 A run that reads the library database finds a video by the media information a library scan reads.
 
+While Tesseract's English model is not installed, the task's row in *Run Task* says so, with where to install it, and the task still sets the language of text tracks. A run in which every video's undetermined tracks are pictures that wait for the model stops before its first video and names the model.
+
 ## Options
 
 <!-- task:options de89cee9 -->
@@ -97,6 +99,6 @@ Turn on *Ask Connections to Rescan* for the run, so Plex, Jellyfin, and Emby rea
 |---|---|---|
 | Subtitle 1, SRT | English dialogue | Tagged English |
 | Subtitle 2, SRT | 8 lines of French signs | Keeps `und`, with "Subtitle 2: Tabularr is not sure which language the text is in, because there is too little text to tell. It reads most like French." |
-| Subtitle 3, PGS | English pictures | Tagged English, when Tesseract and its English model are installed. Without them it keeps `und`, with "Subtitle 3 is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on Settings → Media Tools, so it stays undetermined." |
+| Subtitle 3, PGS | English pictures | Tagged English, when Tesseract and its English model are installed. Without them it keeps `und`. When the file's only undetermined tracks are pictures, its reason names what is missing, such as "Tesseract's English model is not installed", with "Subtitle 3 is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed, so it stays undetermined." and the step that installs it below. |
 
 The task monitor's line says "Set the language of 2 subtitle tracks", or "Set the language of 1 subtitle track" without Tesseract.

@@ -100,6 +100,7 @@ Audio 2  English  AC-3       2 channels  "Director's Commentary"  Commentary
 A file whose only audio track is titled "Commentary" is left, and the report says why.
 
 ```text title="Result"
-Each track whose title names a commentary was left, for the reason the report gives
-Left English, Audio 1, AAC, Commentary as it is, because it is the only audio track. Edit Tracks marks it if it is a commentary.
+The only audio track's title names a commentary
+Left English, Audio 1, AAC, Commentary as it is, because it is the only audio track.
+Edit Tracks marks a track as a commentary.
 ```

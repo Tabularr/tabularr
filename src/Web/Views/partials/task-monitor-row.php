@@ -23,6 +23,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\FileNameDiff;
 use App\Web\Presenters\FoundFilesChoice;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\PreviewableMedia;
 use App\Web\Presenters\RestoreDetail;
 use App\Web\Presenters\RowMenu;
@@ -623,11 +624,11 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                 </div>
             <?php endif; ?>
         </div>
-        <div class="tmr-result tmr-result--<?= ViewEscape::escape($rowStatus->value) ?>"<?= $fileUseCheck !== '' ? ' data-tooltip="' . ViewEscape::escape($fileUseCheck) . '"' : '' ?>><?= ViewEscape::escape($resultLine) ?></div>
+        <div class="tmr-result tmr-result--<?= ViewEscape::escape($rowStatus->value) ?>"<?= $fileUseCheck !== '' ? ' data-tooltip="' . ViewEscape::escape($fileUseCheck) . '"' : '' ?>><?= OptionName::marked($resultLine) ?></div>
         <?php if ($rowStatus === TaskMonitorRowStatus::Restored): ?>
             <div class="tmr-mark tmr-mark--restored" data-restored-mark><i class="<?= Icon::Undo->classes() ?>" aria-hidden="true"></i> Original restored</div>
         <?php endif; ?>
-        <?php if ($retriedInJobId > 0 && in_array($rowStatus, [TaskMonitorRowStatus::Deferred, TaskMonitorRowStatus::Failed], true)): ?>
+        <?php if ($retriedInJobId > 0 && in_array($rowStatus, [TaskMonitorRowStatus::Deferred, TaskMonitorRowStatus::Blocked, TaskMonitorRowStatus::Failed], true)): ?>
             <div class="tmr-mark tmr-mark--retried">
                 <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retried in task #<?= $retriedInJobId ?>
                 <button class="btn btn--xs btn--ghost" type="button" data-action="task-monitor.open-task" data-job-id="<?= $retriedInJobId ?>">Open Task #<?= $retriedInJobId ?></button>
@@ -651,7 +652,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                     <?php elseif ($detail->kind === FileReportDetail::OUTPUT): ?>
                         <pre class="tmr-detail-output"><?= ViewEscape::escape($detail->text) ?></pre>
                     <?php else: ?>
-                        <p class="tmr-detail-text"><?= ViewEscape::escape($detail->text) ?></p>
+                        <p class="tmr-detail-text"><?= OptionName::marked($detail->text) ?></p>
                     <?php endif; ?>
                 <?php endforeach; ?>
             </div>
@@ -750,12 +751,12 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                 </div>
             </div>
         <?php endif; ?>
-        <?php // A file of a season or title is retried with its whole unit, from the unit's row.?>
-        <?php if ($rowStatus === TaskMonitorRowStatus::Failed && $origFileId > 0 && $retriedInJobId === 0 && !(bool) ($inUnit ?? false)): ?>
+        <?php // A file of a season or title is retried with its whole unit, from the unit's row. A blocked file is retried as a blocked one.?>
+        <?php if (in_array($rowStatus, [TaskMonitorRowStatus::Failed, TaskMonitorRowStatus::Blocked], true) && $origFileId > 0 && $retriedInJobId === 0 && !(bool) ($inUnit ?? false)): ?>
             <button class="btn btn--sm btn--quiet tmr-retry-btn" type="button"
                     data-tooltip="Run the task again on this file"
                     hx-post="/ui/tasks/<?= $jobId ?>/retry"
-                    hx-vals="<?= ViewEscape::jsonAttribute(['media_file_ids' => (string) $origFileId]) ?>"
+                    hx-vals="<?= ViewEscape::jsonAttribute(($rowStatus === TaskMonitorRowStatus::Blocked ? ['blocked' => '1'] : []) + ['media_file_ids' => (string) $origFileId]) ?>"
                     hx-swap="none"
                     data-hx-after-request="task-monitor.retried">
                 <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retry

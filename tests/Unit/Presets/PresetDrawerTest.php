@@ -380,7 +380,8 @@ final class PresetDrawerTest extends TestCase
         // again as the table does: WaitingMediaInfo, the MediaInfoDerivation it reads the versions from,
         // and the LIMIT clause of the tag rules' test of whether any file waits. 266 adds SameIdentitySql,
         // through which the copy and duplicate fields read the other files of a file's episode or film.
-        self::assertLessThan(267, count($record['files']), 'A drawing loads much more of the app than it did.');
+        // 267 adds NameMark, which ViewEscape::escape() reads to take a name's marks out of a text.
+        self::assertLessThan(268, count($record['files']), 'A drawing loads much more of the app than it did.');
         self::assertIsArray($record['refused']);
         self::assertSame(
             ['Rule 1: “file.file_size” has no value.', 'Rule 1: “file.file_mtime” cannot read its value, because “1080p” is not a date.'],

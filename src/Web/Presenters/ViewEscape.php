@@ -8,14 +8,25 @@ use App\Core\Logging\BootError;
 use App\Core\Logging\LogText;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 
 /** Escapes text and JSON values for HTML text and quoted attributes. */
 final class ViewEscape
 {
-    /** Text for the page, with each byte that is not UTF-8 as U+FFFD. A path the page sends back takes {@see path()}. */
+    /**
+     * Text for the page, with each byte that is not UTF-8 as U+FFFD. A path the page sends back takes
+     * {@see path()}. A name the text carries in a {@see NameMark} reads as plain words, because the
+     * text may stand in an attribute, and `OptionName::marked()` draws the marks where the text is a
+     * sentence of the page.
+     */
     public static function escape(string|int|float|bool|null $value): string
     {
-        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $text = (string) $value;
+        if (str_contains($text, NameMark::OPEN)) {
+            $text = NameMark::plain($text);
+        }
+
+        return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     /**

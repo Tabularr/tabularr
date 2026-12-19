@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
@@ -621,6 +622,69 @@ final class TaskDashboardContentViewTest extends TestCase
 
         $clean = $this->renderHistory(self::assertSucceeded(TaskJob::fromRow(['id' => 23090, 'task_key' => 'remux', 'status' => 'completed', 'result_total' => 5, 'result_evaluated' => 5, 'updated_at' => '2026-10-16 10:00:00'])));
         self::assertStringNotContainsString('Retry deferred files', $clean);
+    }
+
+    /**
+     * A canceled run offers Run Again, the whole task on the same files and options, as a failed
+     * run does, until a later task retries it, when the row links that task instead.
+     */
+    public function testACanceledRowOffersRunAgainUntilItIsRetried(): void
+    {
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 9915, 'task_key' => 'remux', 'status' => 'canceled', 'updated_at' => '2026-12-18 10:00:00']));
+
+        $html = $this->renderHistory($job);
+        if (preg_match('~<button\b[^>]*data-row-action="run-again"[^>]*>~', $html, $match) !== 1) {
+            self::fail('A canceled row offers no Run Again.');
+        }
+        self::assertStringContainsString('hx-post="/ui/tasks/9915/retry"', $match[0]);
+        self::assertStringNotContainsString('hx-vals', $match[0]);
+        self::assertStringContainsString('data-tooltip="Run Again"', $match[0]);
+        self::assertStringContainsString('data-hx-after-request="dashboard.retried"', $match[0]);
+
+        $retried = $this->renderHistory($job, runLinks: new TaskRunLinks([9915 => [9920]]));
+        self::assertStringNotContainsString('data-row-action="run-again"', $retried);
+        self::assertMatchesRegularExpression('/Retried as <button[^>]*data-job-id="9920">#9920<\/button>/', $retried);
+    }
+
+    /**
+     * A run's sentence carries the names it writes in their mark, as a run that stopped at its
+     * start stores them, so the row sets them as names and shows no mark of its own.
+     */
+    public function testARowsSentenceSetsTheNamesItWritesAsNames(): void
+    {
+        $sentence = "Tesseract's English model is not installed, and every file of this run needs it, so the run stopped before its first file. " . NameMark::fromStars('Press *Install* beside *Tesseract* on *Settings → Media Tools*.');
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 9918, 'task_key' => 'remux', 'status' => 'failed', 'error_message' => $sentence, 'updated_at' => '2026-12-18 10:00:00']));
+
+        $html = $this->renderHistory($job);
+
+        self::assertStringContainsString('<span class="option-name">Install</span>', $html);
+        self::assertStringContainsString('<span class="option-name">Tesseract</span>', $html);
+        self::assertStringNotContainsString(NameMark::OPEN, $html);
+        self::assertStringNotContainsString(NameMark::CLOSE, $html);
+    }
+
+    /**
+     * A canceled or finished run with blocked files offers to run the task again on them alone,
+     * with their count, and a run that a later task retries, or that has none, does not.
+     */
+    public function testARowWithBlockedFilesOffersRetryBlocked(): void
+    {
+        foreach (['canceled', 'completed', 'completed_with_errors'] as $status) {
+            $job = self::assertSucceeded(TaskJob::fromRow(['id' => 9916, 'task_key' => 'remux', 'status' => $status, 'updated_at' => '2026-12-18 10:00:00']));
+            $html = $this->renderHistory($job, jobActions: new TaskJobActions([], [], blockedFiles: [9916 => 1328]));
+            if (preg_match('~<button\b[^>]*data-row-action="retry-blocked"[^>]*>~', $html, $match) !== 1) {
+                self::fail('A ' . $status . ' row with blocked files offers no Retry Blocked.');
+            }
+            self::assertStringContainsString('data-tooltip="Retry 1,328 blocked files"', $match[0]);
+            self::assertStringContainsString('aria-label="Retry 1,328 blocked files"', $match[0]);
+            self::assertStringContainsString('hx-post="/ui/tasks/9916/retry"', $match[0]);
+            self::assertMatchesRegularExpression('/hx-vals=\'\{"blocked":"1"\}\'/', $match[0]);
+            self::assertStringContainsString('data-hx-after-request="task-monitor.retried"', $match[0]);
+        }
+
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 9917, 'task_key' => 'remux', 'status' => 'completed', 'updated_at' => '2026-12-18 10:00:00']));
+        self::assertStringNotContainsString('retry-blocked', $this->renderHistory($job));
+        self::assertStringNotContainsString('retry-blocked', $this->renderHistory($job, runLinks: new TaskRunLinks([9917 => [9921]]), jobActions: new TaskJobActions([], [], blockedFiles: [9917 => 4])));
     }
 
     /**

@@ -491,6 +491,7 @@ class TaskRegistry implements TaskLabels
             neverGoesAhead: $attr->neverGoesAhead,
             targetNotices: $attr->targetNotices,
             toolsFor: $attr->toolsFor,
+            models: $attr->models,
             mediaServerType: $change === null ? null : ConnectionTypeCatalog::onlyTypeOffering($change),
             mediaServerChange: $change,
             // A script that gives no answer runs on a schedule, because Tabularr cannot judge a

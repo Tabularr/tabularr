@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\ViewEscape;
 use PHPUnit\Framework\TestCase;
 
 final class OptionNameTest extends TestCase
@@ -44,5 +46,21 @@ final class OptionNameTest extends TestCase
             '<span class="option-name">' . SettingsPath::MediaTable->value . '</span>',
             OptionName::html(SettingsPath::MediaTable->value),
         );
+    }
+
+    /**
+     * A text that carries its names in marks, such as a task's reason for a file, draws each name
+     * in its mark in a sentence of the page, and an attribute, which escapes it, reads plain words.
+     */
+    public function testATextThatCarriesItsNamesDrawsThemInASentenceAndReadsPlainInAnAttribute(): void
+    {
+        $text = NameMark::fromStars('Press *Install* beside *Scan & Update*, <b>not</b> a tag.');
+
+        self::assertSame(
+            'Press <span class="option-name">Install</span> beside <span class="option-name">Scan &amp; Update</span>, &lt;b&gt;not&lt;/b&gt; a tag.',
+            OptionName::marked($text),
+        );
+        self::assertSame('Press Install beside Scan &amp; Update, &lt;b&gt;not&lt;/b&gt; a tag.', ViewEscape::escape($text));
+        self::assertSame('Plain &amp; simple.', OptionName::marked('Plain & simple.'));
     }
 }

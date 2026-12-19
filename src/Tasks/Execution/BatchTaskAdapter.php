@@ -69,6 +69,7 @@ final class BatchTaskAdapter implements ExecutableTask
         private readonly ResultHandler                      $resultHandler,
         private readonly ?TitleTagTaskScope                 $titleTagTaskScope = null,
         private readonly ?LibraryChangeBroadcaster          $libraryChangeBroadcaster = null,
+        private readonly ?TaskNeeds                         $taskNeeds = null,
         private readonly ?TaskFileHistoryRepository         $taskFileHistory = null,
     ) {}
 
@@ -496,8 +497,10 @@ final class BatchTaskAdapter implements ExecutableTask
             try {
                 // A named file that is gone is a row of the run, "File not found", because a run
                 // on named files the monitor starts, such as Retry Failed, says nothing else of it.
+                // A run whose every file needs a tool or a model that cannot run here stops before
+                // its first file, with the sentence that names it.
                 $this->batchProcessorFactory
-                    ->create($processorInterface, $progressListener, listsGoneFiles: true)
+                    ->create($processorInterface, $progressListener, listsGoneFiles: true, startNeeds: $this->taskNeeds?->forRun($definition, $processorInterface))
                     ->run($taskJobId);
             } finally {
                 $this->libraryChangeBroadcaster?->setUpdateObserver(null);
@@ -528,7 +531,7 @@ final class BatchTaskAdapter implements ExecutableTask
             // The closing line counts the rows and names the blocked ones in the task's own words.
             $summary = $finalizeResult->getValue()->inWords($definition->getResultWording());
             $sentence = $settles?->closingSentence();
-            if ($sentence !== null && $summary->failed === 0 && $summary->deferred === 0 && $summary->runTimeLimitReachedSeconds === 0 && $summary->listNotWritten === '') {
+            if ($sentence !== null && $summary->failed === 0 && $summary->deferred === 0 && $summary->runTimeLimitReachedSeconds === 0 && $summary->listNotWritten === '' && $summary->stoppedAtStart === '') {
                 $summary = $summary->withClosingSentence($sentence);
             }
 

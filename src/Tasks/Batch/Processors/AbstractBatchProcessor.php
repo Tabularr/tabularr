@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolAvailability;
 use App\Core\Process\WindowsLongPath;
 use App\Core\ScriptTaskApi;
 use App\Core\Utils\PathNormalizer;
@@ -255,7 +256,10 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 // line, the text the task monitor shows, and the processor's own success
                 // message drops to verbose.
                 $reportLine = $this->reportLine($processResult);
-                if ($reportLine !== null) {
+                // CommandRunner made the Events row of a tool that cannot run, which names the tool
+                // first, so the task's wrapper of it stays in the file's log.
+                $toolRefusal = $processResult->isFailure() ? self::toolRefusal($processResult) : null;
+                if ($reportLine !== null || $toolRefusal !== null) {
                     $processResult = $processResult->withLogLevel(LogLevel::Verbose);
                 }
                 $processResult->log($this->resultHandler, __METHOD__);
@@ -290,7 +294,6 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 }
 
                 $refusal = $processResult->isFailure() ? self::longNameRefusal($processResult) : null;
-                $toolRefusal = $processResult->isFailure() ? self::toolRefusal($processResult) : null;
                 if ($this->itemProtection !== null && $this->itemClaim === null) {
                     // The claim refused the change, whatever the task made of that answer.
                     $batch->setOutcome($taskRunFile, ProcessOutcome::skippedProtected($this->itemProtection->policyName));
@@ -300,9 +303,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                     ));
                 } elseif ($toolRefusal !== null) {
                     // A tool this file needs cannot run, so the file waits for it rather than fails.
-                    $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(
-                        FileReport::summary(FileReport::REASON_TOOL_UNAVAILABLE)->withDetail(FileReportDetail::text($toolRefusal->getMessage())),
-                    ));
+                    $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(self::toolRefusalReport($toolRefusal)));
                 } elseif ($processResult->isFailure()) {
                     // The failure's message is the reason the monitor shows under the file,
                     // so a reader does not have to open the per-file log to learn it.
@@ -572,6 +573,31 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         }
 
         return null;
+    }
+
+    /**
+     * The report of a file a tool it needs cannot run for, which names the tool. A tool that is not
+     * installed is the cause itself, so that diagnosis is the summary. Any other fault, such as a
+     * desktop build where the command-line one belongs, is summed up as the tool that cannot run,
+     * with its diagnosis below, because the summary is a reason {@see BlockedReasons} reads as
+     * blocked and a diagnosis that quotes a path has no fixed words. Where to set the tool's
+     * location follows.
+     *
+     * @param Result<mixed> $refusal
+     */
+    private static function toolRefusalReport(Result $refusal): FileReport
+    {
+        $tool = $refusal->getFailureReason();
+        $label = $tool instanceof ExternalTool ? $tool->label() : '';
+        $message = trim($refusal->getMessage());
+        $fix = str_ends_with($message, ToolAvailability::FIX_HINT) ? ToolAvailability::FIX_HINT : '';
+        $diagnosis = trim(substr($message, 0, \strlen($message) - \strlen($fix)));
+        $notInstalled = sprintf(ToolAvailability::NOT_INSTALLED, $label);
+        $report = $diagnosis === $notInstalled
+            ? FileReport::summary(rtrim($notInstalled, '.'))
+            : FileReport::summary(sprintf(FileReport::REASON_TOOL_CANNOT_RUN, $label))->withDetail(FileReportDetail::text($diagnosis));
+
+        return $fix === '' ? $report : $report->withDetail(FileReportDetail::text($fix));
     }
 
     /**
