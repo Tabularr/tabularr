@@ -307,7 +307,7 @@ class BatchProcessor
                 $itemProcessor->flushDeferredResolutions();
                 $unitTracker->finish();
                 if ($unitTracker->tracksUnits()) {
-                    $this->processState->setUnits($unit, $unitTracker->tally());
+                    $this->processState->setUnits($unit, $unitTracker->tally(), $unitTracker->unitsChanged());
                 }
                 PerfTrace::add('final_flush', $perfMark);
             }
@@ -612,7 +612,7 @@ class BatchProcessor
                 $itemProcessor->flushDeferredResolutions();
                 $unitTracker->finish();
                 if ($unitTracker->tracksUnits()) {
-                    $this->processState->setUnits($unit, $unitTracker->tally());
+                    $this->processState->setUnits($unit, $unitTracker->tally(), $unitTracker->unitsChanged());
                 }
                 PerfTrace::add('final_flush', $perfMark);
             }

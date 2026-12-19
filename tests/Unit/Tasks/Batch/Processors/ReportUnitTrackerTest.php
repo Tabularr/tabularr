@@ -83,6 +83,28 @@ final class ReportUnitTrackerTest extends TestCase
         self::assertNull($this->lastReport());
     }
 
+    /** A title that changed one file and deferred another ends deferred, and still counts as a title that changed. */
+    public function testATitleThatChangedAFileCountsAsChangedWhateverTabItEndsIn(): void
+    {
+        $tracker = $this->tracker();
+        self::assertSame(0, $tracker->unitsChanged());
+        $tracker->settle(self::VIDEO, TaskMonitorTab::Changed);
+        $tracker->settle(self::SUBTITLE, TaskMonitorTab::Deferred, FileReport::summary('Deferred: recently modified'));
+
+        self::assertSame(ReportUnitState::Deferred, $this->last()['state']);
+        self::assertSame(1, $tracker->tally()->of(TaskMonitorTab::Deferred));
+        self::assertSame(1, $tracker->unitsChanged());
+    }
+
+    public function testATitleThatChangedNothingIsNotCounted(): void
+    {
+        $tracker = $this->tracker();
+        $tracker->settle(self::VIDEO, TaskMonitorTab::Unchanged);
+        $tracker->settle(self::SUBTITLE, TaskMonitorTab::Deferred, FileReport::summary('Deferred: recently modified'));
+
+        self::assertSame(0, $tracker->unitsChanged());
+    }
+
     private function tracker(): ReportUnitTracker
     {
         $repository = $this->createStub(JobReportUnitRepository::class);

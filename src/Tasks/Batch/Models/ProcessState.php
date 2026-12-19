@@ -126,6 +126,9 @@ class ProcessState
     /** How many of a season or title run's units ended in each tab, or null for a file run. */
     private ?OutcomeTally $unitTally = null;
 
+    /** How many of a season or title run's units changed a file, whatever tab each ended in. */
+    private int $unitsChanged = 0;
+
     /** Whether the task queued its deferred files again by itself, so it tries them again once they are free. */
     private bool $deferredRetried = false;
     private int $currentItemNumber = 0;
@@ -173,6 +176,7 @@ class ProcessState
         $this->closingLead = '';
         $this->reportUnit = ReportUnit::File;
         $this->unitTally = null;
+        $this->unitsChanged = 0;
         $this->deferredRetried = false;
         $this->currentItemNumber = 0;
         $this->currentTitleNeedsUpdate = false;
@@ -492,11 +496,20 @@ class ProcessState
         $this->closingLead = trim($lead);
     }
 
-    /** Records the run's units once it is over, which its closing sentence counts in. */
-    public function setUnits(ReportUnit $unit, OutcomeTally $tally): void
+    /**
+     * Records the run's units once it is over, which its closing sentence counts in, and how many
+     * of them changed a file, whatever tab each ended in.
+     */
+    public function setUnits(ReportUnit $unit, OutcomeTally $tally, int $changed = 0): void
     {
         $this->reportUnit = $unit;
         $this->unitTally = $tally;
+        $this->unitsChanged = $changed;
+    }
+
+    public function getUnitsChanged(): int
+    {
+        return $this->unitsChanged;
     }
 
     public function getReportUnit(): ReportUnit

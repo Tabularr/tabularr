@@ -846,4 +846,36 @@ final class TaskRunSummaryTest extends TestCase
             'never-negative',
         );
     }
+
+    /**
+     * A title run whose title changed one file and deferred another ends that title deferred,
+     * because a unit's tab is the worst of its files', so its line counts the titles that changed
+     * beside the files deferred rather than say that nothing was processed.
+     */
+    public function testATitleRunThatChangedATitleAndDeferredAFileCountsBoth(): void
+    {
+        $one = new TaskRunSummary(2, 1, 0, 1, 1, deferred: 1, deferredCauses: ['recent_modification' => 1], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred), reportUnit: ReportUnit::Title, unitsChanged: 1);
+        self::assertSame('1 title changed; 1 file deferred because it is recently modified. Retry it from the task list once it is free.', $one->terminalMessage());
+
+        $many = new TaskRunSummary(9, 5, 0, 4, 5, deferred: 4, deferredCauses: ['recent_modification' => 4], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred, 3), reportUnit: ReportUnit::Title, unitsChanged: 3, repeatsAutomatically: true);
+        self::assertSame('3 titles changed; 4 files deferred because they are recently modified. The next scheduled run retries them.', $many->terminalMessage());
+
+        $waiting = new TaskRunSummary(2, 1, 0, 1, 1, deferred: 1, deferredCauses: [FileUseCause::DetailedMediaInfo->value => 1], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred), reportUnit: ReportUnit::Season, unitsChanged: 1);
+        self::assertSame('1 season changed; 1 file waits for its Detailed MediaInfo. The row of the file in this run says what to do.', $waiting->terminalMessage());
+    }
+
+    public function testATitleRunThatChangedNothingStillSaysNothingWasProcessed(): void
+    {
+        $summary = new TaskRunSummary(1, 0, 0, 1, 0, deferred: 1, deferredCauses: ['recent_modification' => 1], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred), reportUnit: ReportUnit::Title);
+
+        self::assertSame('Nothing was processed: 1 file was deferred because it is recently modified. Retry it from the task list once it is free.', $summary->terminalMessage());
+    }
+
+    public function testTheTitlesThatChangedComeFromTheRunsState(): void
+    {
+        $state = new ProcessState();
+        $state->setUnits(ReportUnit::Title, (new OutcomeTally())->plus(TaskMonitorTab::Deferred, 2), 2);
+
+        self::assertSame(2, TaskRunSummary::fromProcessState($state)->unitsChanged);
+    }
 }
