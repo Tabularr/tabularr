@@ -1064,6 +1064,24 @@ All notable changes to this project are documented here. The format follows
   and when both libraries still disagree it puts each mark back on the episode it belongs to in
   every library that shows that episode, and its closing line names the libraries and says how many
   marks each one got back. No metadata refresh is sent.
+- **Connections — Restore Watch History After Renames waits for every library to read the
+  rename.** Where a second library over the same folder was still busy with its library scan, the
+  task put the marks back through the library that had read the rename first, before anything could
+  tell whether the other library shows the series in another episode order, and so could give an
+  episode the marks of the file that held its number before. It now waits until no library lists a
+  file under the name it left, and sends one more library scan of the series' folder where a library
+  still does.
+- **Connections — Restore Watch History After Renames puts back by episode a series that two
+  libraries showed in two episode orders when its history was saved.** When a rename brought both
+  libraries to one order, the task put the marks back file by file, and gave an episode the plays
+  of another, such as Bushwhacked the two plays of The Train Job on Plex. It now goes by each
+  episode's own key there. A history saved by an earlier version goes by the item each mark was
+  read from, and a mark whose item shows another episode now is counted as not found rather than
+  put on that episode.
+- **Connections — Restore Watch History After Renames runs again after Tabularr stopped while it
+  ran.** A run cut off by an update or a restart was taken for a cancel, so the task did not run
+  again and the marks the rename had moved stayed where it left them. Only a cancel a person asked
+  for ends it now.
 - **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
   its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
   of one subtitle stack within the column.
