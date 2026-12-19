@@ -147,6 +147,45 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertTrue($this->server->states['1']['5105']->watched);
     }
 
+    /**
+     * The line that says the server is asked again is written only when the request went out, so a
+     * library scan the connection's Scan Requests choice or the library folder guard left out is not
+     * told as one that was sent.
+     *
+     * @return iterable<string, array{list<string>, bool}>
+     */
+    public static function askedAgain(): iterable
+    {
+        yield 'sent' => [[self::SHOW], true];
+        yield 'left out' => [[], false];
+    }
+
+    /** @param list<string> $asked */
+    #[\PHPUnit\Framework\Attributes\DataProvider('askedAgain')]
+    public function testTheLineThatAsksAgainIsWrittenOnlyWhenTheRequestWentOut(array $asked, bool $written): void
+    {
+        $spy = new \Tests\Support\Logging\SpyLogger();
+        $this->logger = $spy;
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $notifier = $this->createMock(MediaServerNotifier::class);
+        $this->notifier = $notifier;
+        $notifier->expects(self::once())->method('rescanTitlesFor')->willReturn($asked);
+        $looks = 0;
+
+        $this->putBack(pause: function () use (&$looks): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            if (++$looks === 40) {
+                $this->server->add('5201', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed', key: '5105');
+            }
+        }, moved: true);
+
+        $lines = array_map(static fn(array $entry): string => is_array($entry['message']) ? implode(' ', $entry['message']) : $entry['message'], $spy->entries);
+        self::assertSame($written, in_array('Asking Plex for a library scan of the renamed series again.', $lines, true), implode("\n", $lines));
+    }
+
     /** Emby goes by an NFO that says an old number, and shows two files as one episode. */
     public function testAFileTheServerListsNoMoreHoldsTheOthersUpForAWhileAlone(): void
     {

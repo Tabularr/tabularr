@@ -732,13 +732,17 @@ class WatchPutBackService
             if (!$scanned && $split->seriesIds !== []) {
                 $scanned = true;
                 $alike = 0;
-                $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the series in each library, because it shows some of their files as other episodes in one library than in another.', LogCategory::forClass(self::class));
-                $this->notifier->rescanTitlesFor($connection->id, $titlePaths);
+                // Each line is written only when the request went out, because the connection's
+                // Scan Requests choice or the library folder guard can leave the library scan out.
+                if ($this->notifier->rescanTitlesFor($connection->id, $titlePaths) !== []) {
+                    $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the series in each library, because it shows some of their files as other episodes in one library than in another.', LogCategory::forClass(self::class));
+                }
             }
             if (!$asked && ($missing !== [] || $stale) && $elapsed >= SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS) {
                 $asked = true;
-                $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the renamed series again.', LogCategory::forClass(self::class));
-                $this->notifier->rescanTitlesFor($connection->id, $titlePaths);
+                if ($this->notifier->rescanTitlesFor($connection->id, $titlePaths) !== []) {
+                    $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the renamed series again.', LogCategory::forClass(self::class));
+                }
             }
             $say(sprintf('Waiting for %s to list the files.', $connection->name));
             $pause();
