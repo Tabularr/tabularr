@@ -43,7 +43,7 @@ A track the fix does not change stays as it was, and when no track changes, the 
 4. It fixes each track as the Fix step of *Edit Subtitles* previews it, with this task's options, so the track it writes is the *After* text the preview shows. A change you left out there with *Undo* is not made, and a cue you edited with its pencil keeps your text. The track's language tag decides whether *Subtitle Cleaning* cleans it, and its text, or its tag where the text is too short to tell, decides which language's OCR repairs run, as a file's text and name do for {task:dca621c0}.
 5. A track whose cues all stay as they were is kept as it is and listed under *No fix needed*, with its reason on hover. So is a track the fix would leave with no cue at all. A track of one cue, such as a forced track of one sign, is fixed like any other.
 6. In an MP4, it checks that no two cues of a fixed track overlap. [MP4 shows one cue at a time](#mp4-shows-one-cue-at-a-time) says why.
-7. It writes every fixed track back in one pass: mkvmerge for Matroska, which copies every other track as it is and keeps each track's ID, or FFmpeg for MP4. It then checks that the new video holds the same tracks in the same positions with the same properties, its chapters and attachments included, before it goes further.
+7. It writes every fixed track back in one pass: mkvmerge for Matroska, which copies every other track as it is and keeps each track's ID, or FFmpeg for MP4. It then checks that the new video holds the same tracks in the same positions with the same properties, its chapters and attachments included, before it goes further. A Matroska file with a track mkvmerge cannot read, such as a DVB subtitle track without its headers, is read with FFprobe and written with FFmpeg, which copies that track too and gives the tracks new IDs, and the check also compares its tags. When FFmpeg would lose any of them, the run changes nothing and says what would be lost.
 8. It keeps the original video and installs the new one in its place, or holds it in *Staged Files*.
 
 The task monitor's line says "Fixed 2 subtitles", with a tag for each fixed track such as "Track 3, eng, SRT", a *No fix needed* tag for each track left as it was, and an *Empty* tag for each empty track.
@@ -62,7 +62,7 @@ With {setting:tasks.version_tag.enabled} on {page:Settings.FileNaming}, the new 
 
 <!-- task:needs 2b024fe0 -->
 
-It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with a reason that names the tool, such as "mkvmerge is not installed, or not on this machine's PATH", and the run goes on. A run in which every video needs a tool that cannot run stops before its first video and names the tool. {page:Settings.Tools} shows where Tabularr finds each tool.
+It needs mkvmerge and mkvextract for a Matroska file, FFmpeg and FFprobe for a Matroska file with a track mkvmerge cannot read, and FFmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with a reason that names the tool, such as "mkvmerge is not installed, or not on this machine's PATH", and the run goes on. A run in which every video needs a tool that cannot run stops before its first video and names the tool. {page:Settings.Tools} shows where Tabularr finds each tool.
 
 It needs the media information of each video, which a library scan reads, both to find the video and, for an MP4, to read its tracks.
 
