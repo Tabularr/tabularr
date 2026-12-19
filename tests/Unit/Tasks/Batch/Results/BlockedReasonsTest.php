@@ -61,7 +61,9 @@ final class BlockedReasonsTest extends TestCase
     public function testAFormatFixSubtitleFilesDoesNotFixIsASkipAndAToolThatCannotRunStaysBlocked(): void
     {
         $plain = 'Fix Subtitle Files works on SRT and WebVTT files, so the ASS file was left as it is. Convert Subtitle Files makes an SRT file of it';
-        $marked = TaskSkip::of(new \ReflectionClassConstant(FixSubtitleFiles::class, 'NOT_SRT_OR_WEBVTT')->getValue(), format: 'ASS')->reason;
+        $declared = new \ReflectionClassConstant(FixSubtitleFiles::class, 'NOT_SRT_OR_WEBVTT')->getValue();
+        self::assertIsString($declared);
+        $marked = TaskSkip::of($declared, format: 'ASS')->reason;
 
         self::assertFalse(BlockedReasons::contain(FixSubtitleFiles::class, $plain));
         self::assertFalse(BlockedReasons::contain(FixSubtitleFiles::class, $marked));

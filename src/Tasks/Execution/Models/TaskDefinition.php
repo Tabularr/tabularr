@@ -902,10 +902,11 @@ class TaskDefinition
     public function getDeclaredMasterOptionsSchema(): array
     {
         $fields = [];
-        foreach (MasterOptions::SCHEMA as $field) {
-            $earlier = $this->sharedOptionEarlierDefaults[$field['key']] ?? [];
+        foreach (MasterOptions::SCHEMA as $schemaField) {
+            $field = Cast::toStringKeyedArray($schemaField);
+            $earlier = $this->sharedOptionEarlierDefaults[$schemaField['key']] ?? [];
             if ($earlier !== []) {
-                $field['earlier_defaults'] = [...($field['earlier_defaults'] ?? []), ...$earlier];
+                $field['earlier_defaults'] = [...(is_array($field['earlier_defaults'] ?? null) ? $field['earlier_defaults'] : []), ...$earlier];
             }
             $fields[] = $field;
         }
