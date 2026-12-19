@@ -462,6 +462,30 @@ final class UpdateServiceTest extends TestCase
         );
     }
 
+    /**
+     * The card shows what each version between this one and the release asks before an update,
+     * oldest first, and nothing of a version this installation already runs.
+     */
+    public function testTheStatusNamesWhatTheSkippedVersionsAskBeforeYouUpdate(): void
+    {
+        $list = json_decode($this->manifest('9.9.9-beta'), true);
+        self::assertIsArray($list);
+        $list['channels']['beta']['before_you_update'] = [
+            ['version' => '9.9.9-beta', 'items' => ['Change your scripts first.']],
+            ['version' => '0.1.0-beta', 'items' => ['Already installed.']],
+            ['version' => '9.0.0-beta', 'items' => ['Sign in again after the update.']],
+            ['version' => '10.0.0-beta', 'items' => ['Not in this release.']],
+        ];
+        $this->respondWith((string) json_encode($list));
+
+        self::assertTrue($this->service()->check()->isSuccess());
+
+        self::assertSame(
+            ['Sign in again after the update.', 'Change your scripts first.'],
+            $this->service()->status()->beforeYouUpdate,
+        );
+    }
+
     /** The running version that is the newest release is called that. */
     public function testTheNewestReleaseIsCalledTheNewestRelease(): void
     {

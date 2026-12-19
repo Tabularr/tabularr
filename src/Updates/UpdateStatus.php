@@ -39,6 +39,13 @@ final readonly class UpdateStatus
         public string $fileUrl = '',
         /** The SHA-256 that the signed feed named for that file, '' when no check recorded one. */
         public string $fileSha256 = '',
+        /**
+         * What the versions between this one and the release ask a person to do before they
+         * update, oldest first, as the titles of their Before You Update entries.
+         *
+         * @var list<string>
+         */
+        public array $beforeYouUpdate = [],
     ) {}
 
     public function isAvailable(): bool

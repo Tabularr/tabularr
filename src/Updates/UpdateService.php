@@ -135,7 +135,28 @@ final class UpdateService
             refusal: $this->installer->lastRefusal(),
             fileUrl: $recorded->fileUrl,
             fileSha256: $recorded->fileSha256,
+            beforeYouUpdate: $state === UpdateAvailability::Available ? self::askedBefore($recorded->beforeYouUpdate, $current, $recorded->latestVersion) : [],
         );
+    }
+
+    /**
+     * What the versions after the running one, up to the release, ask before an update, oldest
+     * version first, because a person who skips versions meets each of their changes.
+     *
+     * @param array<string, list<string>> $versions
+     * @return list<string>
+     */
+    private static function askedBefore(array $versions, string $current, string $latest): array
+    {
+        uksort($versions, AppVersion::compare(...));
+        $asked = [];
+        foreach ($versions as $version => $items) {
+            if (AppVersion::isNewerThan($version, $current) && !AppVersion::isNewerThan($version, $latest)) {
+                array_push($asked, ...$items);
+            }
+        }
+
+        return $asked;
     }
 
     /**
@@ -237,6 +258,7 @@ final class UpdateService
             $release === null ? '' : $release->version,
             $release === null ? '' : $release->notesUrl,
             $release?->file($this->packageManager->releaseFile()),
+            $release === null ? [] : $release->beforeYouUpdate,
         )->log($this->resultHandler, __METHOD__);
 
         if ($release !== null) {

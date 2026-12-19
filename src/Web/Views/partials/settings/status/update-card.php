@@ -30,6 +30,7 @@ declare(strict_types=1);
  * @param bool   $canApply         Whether the one-click button can work here.
  * @param bool   $byHandOff        Whether pressing it downloads and verifies only.
  * @param bool   $runsNewer        Whether this installation runs a build newer than the newest release.
+ * @param list<string> $beforeYouUpdate What the versions up to the release ask before an update, oldest first.
  * @param InstallInstruction|null $manualUpdate How this host installs a release by hand.
  * @param bool   $configured       Whether there is a feed to ask at all.
  * @param bool   $turnedOff        Whether config.json says `off`, rather than this being a source tree.
@@ -67,6 +68,7 @@ $refusal = Cast::toString($refusal ?? '');
 $canApply = !empty($canApply ?? false);
 $byHandOff = !empty($byHandOff ?? false);
 $runsNewer = !empty($runsNewer ?? false);
+$beforeYouUpdate = array_values(array_filter(is_array($beforeYouUpdate ?? null) ? $beforeYouUpdate : [], is_string(...)));
 $manualUpdate = ($manualUpdate ?? null) instanceof InstallInstruction ? $manualUpdate : null;
 $configured = !empty($configured ?? false);
 $turnedOff = !empty($turnedOff ?? false);
@@ -215,6 +217,23 @@ $releaseNotes = $notesUrl !== ''
     </dl>
 
     <div class="settings-facts-actions">
+        <?php if ($state === 'available' && $beforeYouUpdate !== []): ?>
+            <?php
+            // Above the buttons, so what a newer version asks a person to do first is read before
+            // anything installs it, as the release notes' Before You Update section says it.
+            ?>
+            <div class="status-update-before">
+                <p class="status-update-before__title">Before You Update</p>
+                <ul class="status-update-before__list">
+                    <?php foreach ($beforeYouUpdate as $asked): ?>
+                        <li><?= ViewEscape::escape($asked) ?></li>
+                    <?php endforeach; ?>
+                </ul>
+                <?php if ($releaseNotes !== ''): ?>
+                    <p class="settings-fact-caption">The release notes say what to do for each. <?= $releaseNotes ?></p>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
         <div class="settings-facts-buttons">
             <?php if ($canApply): ?>
                 <?php
@@ -235,7 +254,7 @@ $releaseNotes = $notesUrl !== ''
                             data-confirm-title="Download Update"
                             data-confirm-ok="Download"
                         <?php else: ?>
-                            hx-confirm="Download and install <?= ViewEscape::escape($latestVersion) ?>? Tabularr stops, updates, and restarts."
+                            hx-confirm="<?= ViewEscape::escape(($beforeYouUpdate !== [] ? 'Read Before You Update on this card first. ' : '') . 'Download and install ' . $latestVersion . '? Tabularr stops, updates, and restarts.') ?>"
                             data-confirm-title="Update"
                             data-confirm-variant="warning"
                             data-confirm-ok="Update"

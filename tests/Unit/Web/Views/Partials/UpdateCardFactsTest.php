@@ -135,6 +135,35 @@ final class UpdateCardFactsTest extends TestCase
         );
     }
 
+    /**
+     * What a newer version asks a person to do before they update stands above the install
+     * button, so it is read before the button acts, and the confirmation points back to it.
+     */
+    public function testBeforeYouUpdateStandsAboveTheInstallButton(): void
+    {
+        $html = $this->render([
+            'state'            => 'available',
+            'latestVersion'    => '0.2.0-beta',
+            'canApply'         => true,
+            'beforeYouUpdate'  => ['Change your scripts first.', 'Sign in again after the update.'],
+        ]);
+        $xpath = $this->xpath($html);
+
+        $items = [];
+        foreach ($xpath->query('//div[contains(@class, "update-before")]//li') ?: [] as $item) {
+            $items[] = trim($item->textContent);
+        }
+        self::assertSame(['Change your scripts first.', 'Sign in again after the update.'], $items);
+        self::assertLessThan(strpos($html, 'data-update-action="apply"'), strpos($html, 'update-before'));
+        self::assertStringContainsString('Read Before You Update', (string) $xpath->evaluate('string(//button[@data-update-action="apply"]/@hx-confirm)'));
+    }
+
+    /** A release that asks nothing shows no such list. */
+    public function testAReleaseThatAsksNothingShowsNoList(): void
+    {
+        self::assertStringNotContainsString('update-before', $this->render(['state' => 'available', 'latestVersion' => '0.2.0-beta', 'canApply' => true]));
+    }
+
     /** The newest release that this installation runs gets no such sentence. */
     public function testTheNewestReleaseGetsNoNewerSentence(): void
     {
