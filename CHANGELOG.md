@@ -552,7 +552,7 @@ All notable changes to this project are documented here. The format follows
   list of repairs as Convert Embedded Picture Subtitles to SRT Files, from one place, so a subtitle
   that a person or another program read with OCR gets them too: `[ON TVI:` becomes `[ON TV]:`,
   `I'l` and `I'lll` become `I'll`, `Hey!1l` and `youl!` get their exclamation marks back, `yOu`
-  becomes `you`, `S0` becomes `So`, `I1` and `1t` become `I` and `It`, `I'am` becomes `I'm`,
+  becomes `you`, `S0` becomes `So`, `l1` and `1t` become `I` and `It`, `I'am` becomes `I'm`,
   `itis` and `ofthe` are two words again, `Dont` and `didn . t` get their apostrophe, and `lcan't`
   becomes `I can't`. Each changes only text that no correct subtitle holds, so `li'l`, `Hell!`,
   `McOwen`, `S0 E1`, `cant`, and `Ill` stay as they are.

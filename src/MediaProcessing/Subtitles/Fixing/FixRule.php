@@ -225,7 +225,7 @@ enum FixRule: string
             self::ExclamationMarkReadAsLetter => 'wrote an exclamation mark that OCR read as a one, a small L, or a pipe beside another, as in Hey!1 or youl!, as an exclamation mark',
             self::CapitalOInsideAWord => 'wrote a capital O that OCR read inside a word of small letters, as in yOu, as a small o',
             self::ZeroForO => 'wrote an o that OCR read as a zero, as in S0 for So or everyb0dy, as an o',
-            self::OneAfterI => 'removed a one that OCR read after the word I, as in I1 think',
+            self::OneAfterI => 'removed a one that OCR read after the word I, as in l1 think',
             self::OneForI => 'wrote a capital I that OCR read as a one, as in 1t or I-1 see, as an I',
             self::ContractionMisread => 'wrote I\'m that OCR read as I\'am as I\'m',
             self::WordsReadAsOne => 'parted two words that OCR read as one, as in itis or ofthe',

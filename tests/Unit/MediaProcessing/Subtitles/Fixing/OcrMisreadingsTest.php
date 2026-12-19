@@ -134,6 +134,17 @@ final class OcrMisreadingsTest extends TestCase
         self::assertSame([$text], $this->fixed($text));
     }
 
+    /**
+     * An override code that turns a style off ends in a zero, such as \u0 or \s0, and a tag left
+     * open puts a word right after it, so the zero is the code's and never an o.
+     */
+    public function testAZeroThatEndsAnOverrideCodeStays(): void
+    {
+        foreach (['Wait,{\u0go now', 'Wait,{\s0 go now', 'Wait {\b0}{\s0}go now', '{\fs0go}', '{\BE0x}'] as $text) {
+            self::assertSame($text, OcrMisreadings::repair($text, 'eng'), $text);
+        }
+    }
+
     public function testOnlyEnglishTextIsRepaired(): void
     {
         self::assertSame([], OcrMisreadings::of('fra'));

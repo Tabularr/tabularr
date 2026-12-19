@@ -201,7 +201,7 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 |---|---|
 | `l'm`, `\|'m`, `/'m`, `l have`, `\| think`, `-l can't`, `I-l was`, `l...`, a lone `i` | `I'm`, `I have`, `I think`, `-I can't`, `I-I was`, `I...`, `I` |
 | `lcan't`, `lsn't` | `I can't`, `Isn't` |
-| `1t`, `I-1 see`, `I1 think` | `It`, `I-I see`, `I think` |
+| `1t`, `I-1 see`, `l1 think` | `It`, `I-I see`, `I think` |
 | `[ON TVI:`, `[ Screaming \|` | `[ON TV]:`, `[ Screaming ]` |
 | `I'l`, `I'lll`, `willl` | `I'll`, `will` |
 | `Hey!1l`, `youl!`, `How dare youl` | `Hey!!!`, `you!!`, `How dare you!` |

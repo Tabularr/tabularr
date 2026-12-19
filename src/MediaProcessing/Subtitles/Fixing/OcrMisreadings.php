@@ -71,13 +71,13 @@ final class OcrMisreadings
         ],
         // A capital O inside a short word of small letters, as in yOu, yOur, or yOu're. A word that starts with a capital, such as McOwen, and a longer word, which two words joined by a lost space may be, as in modelOldsmobile, stay.
         FixRule::CapitalOInsideAWord->value => ['/(?<![\p{L}\p{N}\'’])(\p{Ll}{1,2})O(?=\p{Ll}{0,4}(?![\p{L}\p{N}]))/u' => '$1o'],
-        // An o read as a zero: in So, No, Go, Do, or To, as in S0 or SO0, before a word, a punctuation mark, or the end of the line, so a season such as S0 E1 stays, and between two letters, as in everyb0dy, where it is a capital O between two capitals.
+        // An o read as a zero: in So, No, Go, Do, or To, as in S0 or SO0, before a word, a punctuation mark, or the end of the line, so a season such as S0 E1 stays, and between two letters, as in everyb0dy, where it is a capital O between two capitals. A zero that ends an override code, such as \u0 or \s0 in a tag left open before a word, stays.
         FixRule::ZeroForO->value => [
-            '/(?<![\p{L}\p{N}])([SsNnGgDdTt])O?0(?=\h+(?:I\b|\p{Ll})|[,.!?]|$)/mu' => '$1o',
-            '/(?<=\p{Lu})0(?=\p{Lu})/u' => 'O',
-            '/(?<=\p{L})0(?=\p{L})/u' => 'o',
+            '/(?<![\p{L}\p{N}\\\\])([SsNnGgDdTt])O?0(?=\h+(?:I\b|\p{Ll})|[,.!?]|$)/mu' => '$1o',
+            '/(?<=\p{Lu})(?<!\\\\\p{L})(?<!\\\\\p{L}\p{L})0(?=\p{Lu})/u' => 'O',
+            '/(?<=\p{L})(?<!\\\\\p{L})(?<!\\\\\p{L}\p{L})0(?=\p{L})/u' => 'o',
         ],
-        // A one read after the word I, as in I1 think or l1 think.
+        // A one read after the word I, as in l1 think or |1 think.
         FixRule::OneAfterI->value => ['/(?<![\p{L}\p{N}\'’])[Il|]1(?=\h+\p{L}|[\'’](?:m|ll|d|ve)\b)/u' => 'I'],
         // I read as a one: in It, as in 1t, which is It where a sentence or a line starts and it elsewhere, and after the dash of a stammer, as in I-1 see.
         FixRule::OneForI->value => [
