@@ -640,9 +640,6 @@ return [
     'src/Core/Net/UrlRedactor.php' => [
         '~(?:(?<![a-z0-9_-])|(?<=\\\\[nrt]))((?:Authorization["\']?[ \\t]*:[ \\t]*["\']?(?:Bearer|Basic|Token)[ \\t]+|(?:X-Api-Key|X-(?:Plex|Emby|MediaBrowser)-Token)["\']?[ \\t]*:[ \\t]*["\']?))(?!\\[redacted\\])[^\\s,;"\'\\\\]+~i',
     ],
-    'src/Core/Process/ExternalTool.php' => [
-        'The language an undetermined audio track speaks is heard, so Set Languages of Undetermined Audio Tracks can confirm it.',
-    ],
     'src/Core/Process/ToolAvailability.php' => [
         'Customu{00A0}Executableu{00A0}Paths.',
     ],

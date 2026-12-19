@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Process;
 
 use App\Core\ScriptTaskApi;
+use App\Core\Utils\NameMark;
 
 /**
  * The external binaries this app shells out to.
@@ -101,7 +102,7 @@ enum ExternalTool: string
      */
     public function purpose(): string
     {
-        return match ($this) {
+        return NameMark::fromStars(match ($this) {
             self::Ffmpeg      => 'Files are converted, remuxed, or encoded for web playback with HLS, and subtitles are burned in.',
             self::Ffprobe     => 'Streams and keyframes are inspected. Without it, web playback seeks to fixed steps instead of keyframes.',
             self::MediaInfo   => 'Every codec, track, and duration column comes from this primary metadata source.',
@@ -111,8 +112,8 @@ enum ExternalTool: string
             self::DoviTool    => 'Dolby Vision profile 7 videos are converted to profile 8.1.',
             self::Tesseract   => 'Picture subtitles, such as those of a Blu-ray, are read as text.',
             self::SherpaVad   => 'The speech of an audio track is told apart from its music and effects, so the language of the track is heard from the speech alone.',
-            self::SherpaLanguageId => 'The language an undetermined audio track speaks is heard, so Set Languages of Undetermined Audio Tracks can confirm it.',
-        };
+            self::SherpaLanguageId => 'The language an undetermined audio track speaks is heard, so *Set Languages of Undetermined Audio Tracks* can confirm it.',
+        });
     }
 
     /** The official project download page for this executable. */
