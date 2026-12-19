@@ -37,7 +37,7 @@ The tables give the web server's memory after it started and while six tabs load
 
 On Debian 13:
 
-| Web workers | 2 cores: memory | 2 cores: Media Table | 8 cores: memory | 8 cores: Media Table |
+| Web workers | 2 cores: memory | 2 cores: *Media Table* | 8 cores: memory | 8 cores: *Media Table* |
 |---|---|---|---|---|
 | 2 | 227 MB, 308 MB with six tabs | 136 ms | 235 MB, 311 MB with six tabs | 135 ms |
 | 4 | 264 MB, 401 MB with six tabs | 146 ms | 288 MB, 423 MB with six tabs | 141 ms |
@@ -45,7 +45,7 @@ On Debian 13:
 
 On Windows 11:
 
-| Web workers | 2 cores: memory | 2 cores: Media Table | 8 cores: memory | 8 cores: Media Table |
+| Web workers | 2 cores: memory | 2 cores: *Media Table* | 8 cores: memory | 8 cores: *Media Table* |
 |---|---|---|---|---|
 | 2 | 140 MB, 221 MB with six tabs | 537 ms | 142 MB, 226 MB with six tabs | 362 ms |
 | 4 | 180 MB, 324 MB with six tabs | 493 ms | 188 MB, 339 MB with six tabs | 307 ms |
