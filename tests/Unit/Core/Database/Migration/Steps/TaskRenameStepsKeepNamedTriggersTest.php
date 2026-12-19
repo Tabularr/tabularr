@@ -11,6 +11,7 @@ use App\Core\Database\Migration\Steps\V310EpisodeOrderGroupRules;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\OwedTablesBeforeTheLedger;
 
 /**
  * Every step that renames a task gives the new label to a trigger the trigger wizard named,
@@ -56,6 +57,10 @@ final class TaskRenameStepsKeepNamedTriggersTest extends LibraryMutationDatabase
             }
         }
 
+        if ($step instanceof V310EpisodeOrderGroupRules) {
+            // V310 owes its merges in the table V363 later moved into the owed work ledger.
+            OwedTablesBeforeTheLedger::create($this->db);
+        }
         foreach ([1, 2] as $_) {
             self::assertSucceeded($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger));
         }

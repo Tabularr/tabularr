@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\BeforeTitleHistory;
 use Tests\Support\MigrationFailureConnection;
+use Tests\Support\OwedTablesBeforeTheLedger;
 
 /** Pins the added dates fill, the triggers that keep them and atomic failure, on the real schema. */
 final class V150AddedDatesTest extends TestCase
@@ -32,6 +33,8 @@ final class V150AddedDatesTest extends TestCase
         $this->logger = self::createStub(LoggerInterface::class);
         $this->ddl = new SchemaDdlOperations($main, $this->logger);
         (new CurrentSchema($main, $this->ddl))->create();
+        // The step was written against the owed tables V363 later moved into the owed work ledger.
+        OwedTablesBeforeTheLedger::create($this->db);
         self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex', 'Plex', 'plex'), (2, 'sonarr', 'Sonarr', 'sonarr')"));
         self::assertTrue($this->db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES
             (1, '/m/A', 'now', 'now'), (2, '/m/B', 'now', 'now'), (3, '/m/C', 'now', 'now')"));

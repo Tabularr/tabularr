@@ -14,6 +14,7 @@ use App\Core\Utils\RowCast;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationFailureConnection;
+use Tests\Support\OwedTablesBeforeTheLedger;
 
 /**
  * Pins a file's File Added date to the media servers in use: the triggers that leave out a
@@ -37,6 +38,8 @@ final class V330FileAddedDatesFromServersInUseTest extends TestCase
         $this->logger = self::createStub(LoggerInterface::class);
         $this->ddl = new SchemaDdlOperations($main, $this->logger);
         (new CurrentSchema($main, $this->ddl))->create();
+        // The step was written against the owed tables V363 later moved into the owed work ledger.
+        OwedTablesBeforeTheLedger::create($this->db);
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES
             (1, 'plex', 'Plex', 'plex'), (2, 'jellyfin', 'Jellyfin', 'jellyfin'), (3, 'sonarr', 'Sonarr', 'sonarr')");
         $this->exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES
@@ -115,9 +118,9 @@ final class V330FileAddedDatesFromServersInUseTest extends TestCase
             self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = '{$trigger}'"), $trigger);
         }
         self::assertSame(
-            preg_replace('/\s+/', ' ', CurrentSchema::CONNECTION_OWED_TITLE_MERGES_DDL),
-            preg_replace('/\s+/', ' ', 'CREATE TABLE IF NOT EXISTS ' . substr(RowCast::string($this->db->querySingle("SELECT sql FROM sqlite_master WHERE name = 'connection_owed_title_merges'")), strlen('CREATE TABLE '))),
-            'The table where a save records a connection whose titles owe a merge is the one a fresh database has.',
+            'id,connection_id',
+            $this->db->querySingle("SELECT group_concat(name) FROM (SELECT name FROM pragma_table_info('connection_owed_title_merges') ORDER BY cid)"),
+            'The step makes the table where a save records a connection whose titles owe a merge, which V363 later moves into the owed work ledger.',
         );
     }
 

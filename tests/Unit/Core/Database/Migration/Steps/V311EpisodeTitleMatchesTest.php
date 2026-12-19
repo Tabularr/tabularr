@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\OwedTablesBeforeTheLedger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -42,6 +43,8 @@ final class V311EpisodeTitleMatchesTest extends TestCase
         $this->main = new MainDatabase(new SystemMonotonicClock(), $config, $logger);
         $this->db = $this->main->getDb();
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
+        // The step was written against the owed tables V363 later moved into the owed work ledger.
+        OwedTablesBeforeTheLedger::create($this->db);
     }
 
     protected function tearDown(): void

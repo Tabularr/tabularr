@@ -57,7 +57,7 @@ final class ConnectionRepositoryTest extends TestCase
         foreach ([
             'mediamanager_files', 'mediamanager_entries', 'mediamanager_volumes',
             'mediamanager_titles', 'media_title_names', 'mediamanager_tags',
-            'mediamanager_auto_tag_rules', 'mediamanager_custom_formats', 'mediamanager_owed_paths',
+            'mediamanager_auto_tag_rules', 'mediamanager_custom_formats',
         ] as $table) {
             $db->exec('CREATE TABLE IF NOT EXISTS ' . $table . ' (id INTEGER PRIMARY KEY, connection_id INTEGER)');
         }

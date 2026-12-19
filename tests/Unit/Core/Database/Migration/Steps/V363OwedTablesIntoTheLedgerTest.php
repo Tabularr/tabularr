@@ -15,6 +15,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Owed\OwedWorkLedger;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\OwedTablesBeforeTheLedger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -46,20 +47,7 @@ final class V363OwedTablesIntoTheLedgerTest extends TestCase
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
         // The shape of v362: the five tables with their indexes and triggers, and the ledger without
         // the indexes and triggers the step gives it.
-        foreach (['idx_scan_owed_work_items_path', 'idx_scan_owed_work_items_remote'] as $index) {
-            $this->exec('DROP INDEX ' . $index);
-        }
-        foreach (['connections_file_added_in_use', 'scan_owed_work_items_settle_trash_entry', 'scan_owed_work_items_settle_trash_entry_path', 'scan_owed_work_items_settle_trash_copy'] as $trigger) {
-            $this->exec('DROP TRIGGER ' . $trigger);
-        }
-        $this->exec('CREATE TABLE media_title_owed_merges (media_title_id INTEGER PRIMARY KEY, owed_at TEXT NOT NULL, generation INTEGER NOT NULL DEFAULT 1,
-            data_went INTEGER NOT NULL DEFAULT 1, FOREIGN KEY (media_title_id) REFERENCES media_titles(id))');
-        $this->exec('CREATE TABLE connection_owed_title_merges (id INTEGER PRIMARY KEY AUTOINCREMENT, connection_id INTEGER NOT NULL UNIQUE)');
-        $this->exec('CREATE TABLE connection_owed_file_dates (connection_id INTEGER PRIMARY KEY, after_file_id INTEGER NOT NULL DEFAULT 0)');
-        $this->exec("CREATE TRIGGER connections_file_added_in_use AFTER UPDATE OF enabled, deleted_at ON connections
-            BEGIN INSERT INTO connection_owed_file_dates (connection_id, after_file_id) VALUES (NEW.id, 0) ON CONFLICT(connection_id) DO UPDATE SET after_file_id = 0; END");
-        $this->exec(CurrentSchema::mediaManagerOwedPathsDdl());
-        $this->exec(CurrentSchema::mediaOwedTrashRecordsDdl());
+        OwedTablesBeforeTheLedger::create($this->db);
 
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'plex', 'Plex', 'plex'), (4, 'sonarr', 'Sonarr', 'sonarr')");
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES

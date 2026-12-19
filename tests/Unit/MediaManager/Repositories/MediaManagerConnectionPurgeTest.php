@@ -51,8 +51,8 @@ final class MediaManagerConnectionPurgeTest extends TestCase
             $this->mainDatabase,
             new SchemaDdlOperations($this->mainDatabase, self::createStub(LoggerInterface::class)),
         ))->create();
-        $this->seed();
         OwedWorkViews::create($this->db);
+        $this->seed();
     }
 
     protected function tearDown(): void
