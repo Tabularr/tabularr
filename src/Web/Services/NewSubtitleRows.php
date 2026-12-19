@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Files\WritePolicy;
 use App\Core\Models\LogLevel;
@@ -490,7 +491,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
     public const string TRACK_READ_FAILED_AGAIN = 'Tabularr could not read this track from the video. ' . self::READS_AGAIN;
 
     /** When New Subtitles reads a track again after a first failed read. */
-    private const string READS_AGAIN = 'New Subtitles reads it again once ' . (SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS / 60) . ' minutes have passed since the read failed.';
+    private const string READS_AGAIN = NameMark::OPEN . 'New Subtitles' . NameMark::CLOSE . ' reads it again once ' . (SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS / 60) . ' minutes have passed since the read failed.';
 
     /** Why the cleaner and the checks of the text cannot run on a text track whose text no tool can extract. */
     public const string TRACK_UNREADABLE = 'Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check cannot run on it.';

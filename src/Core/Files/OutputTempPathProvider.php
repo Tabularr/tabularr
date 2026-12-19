@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -294,8 +295,8 @@ class OutputTempPathProvider
             // install would put the people who never opened this setting back on the
             // cross-device path without telling them.
             return Result::invalidArgumentFailure(
-                'Working File Location is Custom Folder, and Temp Folder is empty. Choose a Temp Folder in '
-                . SettingsPath::Tasks->value . ', or set Working File Location back to Beside the File.',
+                NameMark::fromStars('*Working File Location* is *Custom Folder*, and *Temp Folder* is empty. Choose a *Temp Folder* in ')
+                . SettingsPath::Tasks->value . NameMark::fromStars(', or set *Working File Location* back to *Beside the File*.'),
                 LogLevel::Error,
             )->withCategory(LogCategory::forClass(self::class));
         }

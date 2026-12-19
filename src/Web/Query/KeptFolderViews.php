@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Query;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeProbe;
@@ -197,7 +198,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
                 continue;
             }
             $this->logger->debug(sprintf(
-                'Kept Folder view made ready as the run starts in %.2fms (files=%s).',
+                NameMark::fromStars('Kept *Folder* view made ready as the run starts in %.2fms (files=%s).'),
                 ($this->clock->now() - $startedAt) * 1000,
                 $totals === null ? 'none' : CountFormatter::format($totals['total_files']),
             ), $category);
@@ -318,7 +319,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
         $fixed = $this->fixedTables($full);
         if ($fixed === null) {
             $this->refused[$hash] = true;
-            $this->logger->debug('This Folder view reads what the journal of changed files does not cover, so its count is not kept across writes.', LogCategory::forClass(self::class));
+            $this->logger->debug(NameMark::fromStars('This *Folder* view reads what the journal of changed files does not cover, so its count is not kept across writes.'), LogCategory::forClass(self::class));
 
             return null;
         }
@@ -475,7 +476,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
         }
         $outcome = self::totalsOf($outcome);
         $this->logger->debug(sprintf(
-            'Kept Folder view brought up to date in %.2fms (moved=%s files=%s dirs=%s).',
+            NameMark::fromStars('Kept *Folder* view brought up to date in %.2fms (moved=%s files=%s dirs=%s).'),
             ($this->clock->now() - $startedAt) * 1000,
             CountFormatter::format($moved),
             CountFormatter::format($outcome['total_files']),
@@ -730,7 +731,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
             return null;
         }
         $this->logger->debug(sprintf(
-            'Kept Folder view built in %.2fms (read=%.2fms files=%s dirs=%s).',
+            NameMark::fromStars('Kept *Folder* view built in %.2fms (read=%.2fms files=%s dirs=%s).'),
             ($this->clock->now() - $startedAt) * 1000,
             $filledMs,
             CountFormatter::format($totals['total_files']),
@@ -773,7 +774,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
             'kept folder view stale',
             LogCategory::forClass(self::class),
         )) !== null, 'mark kept folder view stale');
-        $this->logger->debug('A table the journal of changed files does not cover changed, so the kept Folder view is counted the usual way until a run end builds it again.', LogCategory::forClass(self::class));
+        $this->logger->debug(NameMark::fromStars('A table the journal of changed files does not cover changed, so the kept *Folder* view is counted the usual way until a run end builds it again.'), LogCategory::forClass(self::class));
     }
 
     /**

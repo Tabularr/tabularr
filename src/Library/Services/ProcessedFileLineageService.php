@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Services;
 
+use App\Core\Utils\NameMark;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -65,7 +66,7 @@ class ProcessedFileLineageService
     ): Result {
         if ($newPath === '' || !is_file(WindowsLongPath::forPhp($newPath))) {
             return Result::fileSystemFailure(
-                sprintf('New file does not exist: %s', LogText::path($newPath)),
+                sprintf(NameMark::fromStars('*New file* does not exist: %s'), LogText::path($newPath)),
             );
         }
 

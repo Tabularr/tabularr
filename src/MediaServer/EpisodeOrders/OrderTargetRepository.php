@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
@@ -279,7 +280,7 @@ class OrderTargetRepository
         // of this sentence while one is owed, so only turning a provider on can bring the list.
         $off = array_values(array_filter($schemes, fn(ExternalIdScheme $scheme): bool => $this->serviceOf($scheme) === '' || $this->availability->usableConnections($this->serviceOf($scheme)) === []));
         $action = count($off) === count($schemes)
-            ? ' Turn on ' . implode(' or ', array_map(static fn(ExternalIdScheme $scheme): string => $scheme === ExternalIdScheme::Tmdb ? 'TMDB' : 'TVDB', $off)) . ' on the Connections page of Settings, so Tabularr can fetch the list.'
+            ? ' Turn on ' . implode(' or ', array_map(static fn(ExternalIdScheme $scheme): string => $scheme === ExternalIdScheme::Tmdb ? 'TMDB' : 'TVDB', $off)) . NameMark::fromStars(' on the *Connections* page of *Settings*, so Tabularr can fetch the list.')
             : ' Choose another order.';
 
         return Result::dependencyFailure(

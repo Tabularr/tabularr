@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Model\SonarrSeriesType;
 use App\Connections\Registry\ConnectionRunWatch;
@@ -205,9 +206,9 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
             foreach (NamingFormats::fileFormats() as $format) {
                 $this->namingFormatTemplates[$format->value] = ['template' => $this->namingFormats->format($format), 'label' => $format->label()];
             }
-            $this->logger->debug('prepareDiscovery: using the Naming Formats.', LogCategory::forClass(self::class));
+            $this->logger->debug(NameMark::fromStars('prepareDiscovery: using the *Naming Formats*.'), LogCategory::forClass(self::class));
 
-            return Result::success('The Naming Formats name the files.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::success(NameMark::fromStars('The *Naming Formats* name the files.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         if ($hasTemplate) {
@@ -232,7 +233,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         $mode = Cast::toString($preset->config['mode'] ?? '');
         if ($mode !== 'template') {
             return Result::invalidArgumentFailure(
-                'That preset is a Rules preset, not a Template preset.',
+                NameMark::fromStars('That preset is a *Rules* preset, not a Template preset.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -240,7 +241,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         $presetTemplate = trim(Cast::toString($preset->config['template'] ?? ''));
         if ($presetTemplate === '') {
             return Result::invalidArgumentFailure(
-                'That Template Preset has no template string.',
+                NameMark::fromStars('That *Template Preset* has no template string.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -418,7 +419,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         if ($plan->state !== TitleFolderTemplateState::Changes) {
             return match ($plan->state) {
                 TitleFolderTemplateState::AlreadyNamed, TitleFolderTemplateState::NoTitleFolder, TitleFolderTemplateState::NoFormat => null,
-                TitleFolderTemplateState::Managed => 'The title folder keeps its name, because ' . $plan->manager . ' manages this title, so Rename Title Folders to Match Media Manager renames its folder.',
+                TitleFolderTemplateState::Managed => 'The title folder keeps its name, because ' . $plan->manager . NameMark::fromStars(' manages this title, so *Rename Title Folders to Match Media Manager* renames its folder.'),
                 TitleFolderTemplateState::Kept, TitleFolderTemplateState::Shortened, TitleFolderTemplateState::GivenByOption => 'The title folder keeps its name, which is kept on purpose.',
                 TitleFolderTemplateState::NotInLibrary => 'The title folder keeps its name, because the title is not in the library.',
                 TitleFolderTemplateState::MatchNotConfirmed => 'The title folder keeps its name, because the title\'s ' . $plan->detail . ' match must be confirmed first.',

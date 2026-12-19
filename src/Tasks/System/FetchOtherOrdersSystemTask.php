@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionReach;
 use App\Core\Logging\LogCategory;
@@ -204,7 +205,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
 
         return $owing . ($byItself
             ? ', so Tabularr asks for ' . $their . ' episode orders again by itself after a wait.'
-            : ', so a later run of Fetch Other Orders asks for ' . $their . ' episode orders again.');
+            : NameMark::fromStars(', so a later run of *Fetch Other Orders* asks for ') . $their . ' episode orders again.');
     }
 
     /**

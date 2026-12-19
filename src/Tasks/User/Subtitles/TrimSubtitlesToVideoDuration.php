@@ -108,7 +108,7 @@ class TrimSubtitlesToVideoDuration extends AbstractBatchProcessor
     private const string NO_SUBTITLE_TRACK = 'No subtitle track';
 
     #[SkipReason(when: 'No track of the video passes the *Tracks* options. The details list why each track was left out.')]
-    private const string NO_TRACK_MATCHES = 'No subtitle track matches the Tracks options';
+    private const string NO_TRACK_MATCHES = 'No subtitle track matches the *Tracks* options';
 
     #[SkipReason(when: 'No selected track is in a language of *Track Languages to Trim* and a format of *Subtitle Formats to Trim*. The reason names them, such as English SRT or ASS.')]
     private const string NO_TRACK_IN_SCOPE = 'No {tracks} subtitle';

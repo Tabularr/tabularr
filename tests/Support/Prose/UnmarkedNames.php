@@ -35,9 +35,10 @@ final class UnmarkedNames
     ) {}
 
     /**
-     * Each name the text writes without its mark, with the line it is on.
+     * Each name the text writes without its mark, with the line it is on and where it stands in
+     * the text.
      *
-     * @return list<array{name: string, line: int, text: string}>
+     * @return list<array{name: string, line: int, text: string, offset: int, length: int}>
      */
     public function in(MarkupText $text): array
     {
@@ -58,9 +59,13 @@ final class UnmarkedNames
         }
         $findings = [];
         foreach ($found as $match) {
+            if ($text->kind === 'plain text') {
+                $match = self::withWholePath($scan, $match);
+            }
             $single = !str_contains($match['name'], ' ');
             if (($single && self::opensSentence($scan, $match['offset']))
                 || self::isASwitch($scan, $match['offset'])
+                || self::isCode($scan, $match)
                 || self::isQuoted($scan, $match['offset'])
                 || $this->isPartOfALongerName($scan, $match)) {
                 continue;
@@ -68,7 +73,7 @@ final class UnmarkedNames
             if ($this->allows($match['name'], $plain, $text->file)) {
                 continue;
             }
-            $findings[] = ['name' => $match['name'], 'line' => $text->lineAt($match['offset']), 'text' => $plain];
+            $findings[] = ['name' => $match['name'], 'line' => $text->lineAt($match['offset']), 'text' => $plain, 'offset' => $match['offset'], 'length' => $match['length']];
         }
 
         return $findings;
@@ -131,6 +136,22 @@ final class UnmarkedNames
     }
 
     /**
+     * Whether the match is a word of code rather than a name: a key that `=` gives a value, as in a
+     * log line's "Skipped=3", a class or a function that `::` or `(` follows, a part of a class's
+     * name that a backslash joins, or a word inside the `#[...]` of an attribute.
+     *
+     * @param array{name: string, offset: int, length: int} $match
+     */
+    private static function isCode(string $text, array $match): bool
+    {
+        $after = substr($text, $match['offset'] + $match['length'], 2);
+        $before = substr($text, 0, $match['offset']);
+
+        return str_starts_with($after, '=') || str_starts_with($after, '::') || str_starts_with($after, '(') || str_starts_with($after, '\\')
+            || str_ends_with($before, '\\') || preg_match('/#\[[^\]]*$/', $before) === 1;
+    }
+
+    /**
      * Whether the word at `$offset` is inside a quotation, which copies another text, such as a
      * message that shows no mark or another app's setting that the quotation marks set apart.
      */
@@ -143,13 +164,49 @@ final class UnmarkedNames
 
     /**
      * Whether the word at `$offset` is the first of its sentence, of a quotation, or of an inline
-     * element, where a value such as "No title" opens beside its label.
+     * element, where a value such as "No title" opens beside its label, or the first after the
+     * dash that opens an item of a list, after the tag in brackets that opens a log line, or at
+     * the start of a line of a message whose lines say one thing each.
      */
     private static function opensSentence(string $text, int $offset): bool
     {
-        $before = rtrim(str_replace([MarkupText::OBJECT, "\u{00A0}"], ' ', substr($text, 0, $offset)));
+        $raw = substr($text, 0, $offset);
+        if (preg_match('/\n[ \x{00A0}]*$/u', $raw) === 1) {
+            return true;
+        }
+        $before = rtrim(str_replace([MarkupText::OBJECT, "\u{00A0}"], ' ', $raw));
 
-        return $before === '' || preg_match('/(?:[.?!:…"“‘(·•|]|' . MarkupText::EDGE . ')$/u', $before) === 1;
+        return $before === '' || preg_match('/(?:[.?!:…"“‘(·•|]|' . MarkupText::EDGE . ')$/u', $before) === 1
+            || preg_match('/^\s*(?:-|\[\p{L}[^\]]*\])$/u', $before) === 1;
+    }
+
+    /**
+     * The match with the rest of its navigation path, when it is a path that an arrow and further
+     * capitalized words go on from, such as Settings → Media Tools → Custom Executable Paths, which
+     * is one name a person follows to its section, so the whole path takes the mark. It is asked of
+     * a plain text alone, because a guide writes the paths of other apps, such as macOS's System
+     * Settings → General → Login Items, which go on from words a Settings path of Tabularr shares.
+     *
+     * @param array{name: string, offset: int, length: int} $match
+     * @return array{name: string, offset: int, length: int}
+     */
+    private static function withWholePath(string $text, array $match): array
+    {
+        if (!str_contains($match['name'], '→')) {
+            return $match;
+        }
+        $word = '[\p{Lu}\p{N}][\p{L}\p{N}\'’\-]*';
+        $segment = '[ \x{00A0}]+→[ \x{00A0}]+' . $word . '(?:[ \x{00A0}]+(?:&[ \x{00A0}]+)?' . $word . ')*';
+        if (preg_match('/^(?:' . $segment . ')+/u', substr($text, $match['offset'] + $match['length']), $rest) !== 1) {
+            return $match;
+        }
+        $length = $match['length'] + strlen($rest[0]);
+
+        return [
+            'name' => $match['name'] . preg_replace('/[ \x{00A0}]+/u', ' ', $rest[0]),
+            'offset' => $match['offset'],
+            'length' => $length,
+        ];
     }
 
     /**

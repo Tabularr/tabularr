@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNameMode;
@@ -151,7 +152,7 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
 
         $this->logger->info('Old Name: ' . LogText::path($taskRunFile->getRealPath()));
         $this->logger->info('New Name: ' . LogText::path($new_file));
-        $this->logger->verbose('Special Characters: ' . $replaced);
+        $this->logger->verbose(NameMark::fromStars('Special *Characters*: ') . $replaced);
 
         if ($this->runOptions->isDryRun()) {
             $sidecars = $this->sidecarFiles->wouldRenameWith($taskRunFile->getRealPath(), $new_file, $override, ownEnding: $ownEnding)->log($this->resultHandler, __METHOD__);

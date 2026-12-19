@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Query;
 
+use App\Core\Utils\NameMark;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainConnection;
@@ -451,7 +452,7 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
             return $rows;
         }
 
-        return Result::successWithArray(self::rowIds($rows->getValue()), 'Work folder titles loaded.', LogLevel::Debug);
+        return Result::successWithArray(self::rowIds($rows->getValue()), NameMark::fromStars('*Work folder* titles loaded.'), LogLevel::Debug);
     }
 
     /**

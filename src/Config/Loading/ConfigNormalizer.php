@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Config\Loading;
 
+use App\Core\Utils\NameMark;
 use App\Config\LibraryPathOverlap;
 use App\Config\Model\ClientFilesystem;
 use App\Config\Model\Library;
@@ -458,7 +459,7 @@ final class ConfigNormalizer
                 if ($expectedKind !== null && MediaKind::fromPathType($mediaType) !== $expectedKind) {
                     // The words are the dialog's, because the Add Library Path save shows them
                     // beside the fields they name.
-                    $mismatch = PathMessage::of('{connection} holds {kinds}, so Media Type of {path} must be {kind}.', ['{path}' => $path], [
+                    $mismatch = PathMessage::of(NameMark::fromStars('{connection} holds {kinds}, so *Media Type* of {path} must be {kind}.'), ['{path}' => $path], [
                         '{connection}' => LogText::name($connections[$connectionId]->name),
                         '{kinds}'      => $expectedKind->pluralNoun(),
                         '{kind}'       => LogText::name($expectedKind->label()),

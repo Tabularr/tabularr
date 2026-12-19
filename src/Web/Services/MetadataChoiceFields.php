@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
@@ -421,7 +422,7 @@ final readonly class MetadataChoiceFields
         if ($part === MetadataChoicePart::FirstSource) {
             $first = $this->sources($kind)[0] ?? '';
 
-            return $first === '' ? 'the order of Metadata Priority' : OptionName::html(MetadataSourceName::of($first, $kind)) . ', from Metadata Priority';
+            return $first === '' ? NameMark::fromStars('the order of *Metadata Priority*') : OptionName::html(MetadataSourceName::of($first, $kind)) . NameMark::fromStars(', from *Metadata Priority*');
         }
         if ($part === MetadataChoicePart::OriginalTitle) {
             return OptionName::html($this->valueName($part, $this->config->settingBool('metadata.use_original_title') ? self::YES : self::NO, $kind));

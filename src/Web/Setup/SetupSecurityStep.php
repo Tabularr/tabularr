@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
+use App\Core\Utils\NameMark;
 use App\Auth\UserRepository;
 use App\Config\Config;
 use App\Config\Deployment\ListenScope;
@@ -138,7 +139,7 @@ final readonly class SetupSecurityStep
         $choices[] = [
             'value' => 'local_network',
             'label' => NetworkAccess::LocalOnly->label(),
-            'desc'  => 'Devices on your local network reach Tabularr, and so does any network in Allowed Networks. Every other request is refused.' . $needsPassword,
+            'desc'  => NameMark::fromStars('Devices on your local network reach Tabularr, and so does any network in *Allowed Networks*. Every other request is refused.') . $needsPassword,
             'iconHtml' => Icon::ReachLocalNetwork->html(),
             'sets'  => [...$network, 'network_access' => NetworkAccess::LocalOnly->value],
         ];
@@ -182,7 +183,7 @@ final readonly class SetupSecurityStep
             && AuthRequirement::fromSetting($this->config->getSecurityAuthenticationRequired()) === AuthRequirement::DisabledForLocalAddresses;
 
         return ($localSkips
-            ? 'Sign-in is on, and a device on your local network skips it, because Authentication Required is Disabled for Local Addresses.'
+            ? NameMark::fromStars('Sign-in is on, and a device on your local network skips it, because *Authentication Required* is *Disabled for Local Addresses*.')
             : 'Sign-in is on.') . ' Leave both password fields blank to keep the current password.';
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackEdit;
 
+use App\Core\Utils\NameMark;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -48,14 +49,14 @@ final class TrackEditLeftStateRepository
         $found = $this->runner->execute(
             'UPDATE "runtime"."task_track_edit_left_states" SET left_at = MAX(left_at, :now) WHERE preset_key = :preset_key AND state_key = :state_key',
             [':preset_key' => [$presetKey, SQLITE3_TEXT], ':state_key' => [$stateKey, SQLITE3_TEXT], ':now' => [$now, SQLITE3_INTEGER]],
-            'whether Edit Tracks left these tracks before',
+            NameMark::fromStars('whether *Edit Tracks* left these tracks before'),
             LogCategory::forClass(self::class),
         );
         if ($found->isFailure()) {
             return $found;
         }
 
-        return Result::successWithBool($found->getValue() > 0, 'Edit Tracks looked up the tracks it left.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithBool($found->getValue() > 0, NameMark::fromStars('*Edit Tracks* looked up the tracks it left.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -73,7 +74,7 @@ final class TrackEditLeftStateRepository
         return $this->runner->execute(
             'DELETE /* plan-audit-allow */ FROM "runtime"."task_track_edit_left_states" WHERE left_at < :cutoff',
             [':cutoff' => [$cutoff, SQLITE3_INTEGER]],
-            'delete the tracks Edit Tracks left long ago',
+            NameMark::fromStars('delete the tracks *Edit Tracks* left long ago'),
             LogCategory::forClass(self::class),
         );
     }
@@ -89,13 +90,13 @@ final class TrackEditLeftStateRepository
             'INSERT INTO "runtime"."task_track_edit_left_states" (preset_key, state_key, left_at) VALUES (:preset_key, :state_key, :now)
              ON CONFLICT(preset_key, state_key) DO UPDATE SET left_at = excluded.left_at',
             [':preset_key' => [$presetKey, SQLITE3_TEXT], ':state_key' => [$stateKey, SQLITE3_TEXT], ':now' => [$now, SQLITE3_INTEGER]],
-            'remember the tracks Edit Tracks left',
+            NameMark::fromStars('remember the tracks *Edit Tracks* left'),
             LogCategory::forClass(self::class),
         );
         if ($written->isFailure()) {
             return $written;
         }
 
-        return Result::success('The tracks Edit Tracks left are remembered.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success(NameMark::fromStars('The tracks *Edit Tracks* left are remembered.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\Cast;
 use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReport;
@@ -121,13 +122,13 @@ final readonly class TaskFileCard
             TaskMonitorRowStatus::Found           => 'The task found what it looks for in this file.',
             TaskMonitorRowStatus::Passed          => 'The task checked this file and found nothing wrong.',
             TaskMonitorRowStatus::Flagged         => 'The task found a problem in this file.',
-            TaskMonitorRowStatus::Staged          => 'The task made a new version of this file, which waits in Staged Files to be accepted or rejected.',
-            TaskMonitorRowStatus::WaitingInStaged => 'The task left this file as it was, because the output of an earlier run still waits in Staged Files.',
+            TaskMonitorRowStatus::Staged          => NameMark::fromStars('The task made a new version of this file, which waits in *Staged Files* to be accepted or rejected.'),
+            TaskMonitorRowStatus::WaitingInStaged => NameMark::fromStars('The task left this file as it was, because the output of an earlier run still waits in *Staged Files*.'),
             TaskMonitorRowStatus::Unchanged       => 'The task left this file unchanged.',
             TaskMonitorRowStatus::Skipped         => 'The task skipped this file.',
             TaskMonitorRowStatus::Deferred        => 'The task put this file off, because another program was using it. A later run can take it.',
             TaskMonitorRowStatus::Blocked         => 'The task could not change this file.',
-            TaskMonitorRowStatus::Rejected        => 'The new version the task made was rejected in Staged Files, so the file stays as it was.',
+            TaskMonitorRowStatus::Rejected        => NameMark::fromStars('The new version the task made was rejected in *Staged Files*, so the file stays as it was.'),
             TaskMonitorRowStatus::Restored        => 'The task ' . $changedWord . ' this file, and the original was put back later.',
             TaskMonitorRowStatus::Failed          => 'The task failed on this file.',
         };

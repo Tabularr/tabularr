@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Check;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputRoom;
@@ -203,10 +204,10 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
     private const string NOTHING_FOUND = 'No subtitle found';
 
     #[SkipReason(when: 'The run finds one subtitle, and its language is not in *Tagged Languages to Check* or its format is not in *Subtitle Formats to Check*.')]
-    private const string ONE_LEFT_OUT = 'The check leaves out the subtitle, because its language or format is not in Tagged Languages to Check or Subtitle Formats to Check';
+    private const string ONE_LEFT_OUT = 'The check leaves out the subtitle, because its language or format is not in *Tagged Languages to Check* or *Subtitle Formats to Check*';
 
     #[SkipReason(when: 'The run finds more than one subtitle, and the language or the format of each is outside *Tagged Languages to Check* or *Subtitle Formats to Check*.')]
-    private const string EVERY_LEFT_OUT = "The check leaves out every subtitle, because each one's language or format is not in Tagged Languages to Check or Subtitle Formats to Check";
+    private const string EVERY_LEFT_OUT = "The check leaves out every subtitle, because each one's language or format is not in *Tagged Languages to Check* or *Subtitle Formats to Check*";
 
     /** Containers mkvextract reads. Every other container goes through ffmpeg. */
     private const array MATROSKA_EXTENSIONS = ['mkv', 'mka', 'mks', 'webm'];
@@ -460,7 +461,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
     {
         if ($this->subtitlesLeftOut > 0) {
             $skip = $skip->withDetail(FileReportDetail::text('The check left out ' . CountFormatter::withNoun($this->subtitlesLeftOut, 'subtitle', 'subtitles')
-                . ', because ' . ($this->subtitlesLeftOut === 1 ? 'its' : 'their') . ' language or format is not in Tagged Languages to Check or Subtitle Formats to Check'));
+                . ', because ' . ($this->subtitlesLeftOut === 1 ? 'its' : 'their') . NameMark::fromStars(' language or format is not in *Tagged Languages to Check* or *Subtitle Formats to Check*')));
         }
         $unread = count($this->readFailures);
         if ($this->folderUnlisted) {

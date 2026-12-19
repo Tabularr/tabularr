@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -158,7 +159,7 @@ final readonly class SubtitleFixStep
         $fixed = $this->fixPreview->fromText($read['text'], $read['name'], $values, $mp4 && $removeOverlaps, $holds)
             ->log($this->resultHandler, __METHOD__);
         if ($fixed->isFailure()) {
-            $this->logger->notice('Edit Subtitles could not preview Fix on ' . $source->key() . ': ' . $fixed->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* could not preview Fix on ') . $source->key() . ': ' . $fixed->getMessage(), LogChannel::SUBTITLE_MANAGER);
             $panel['state'] = 'failed';
             $panel['reason'] = ReaderMessage::of($fixed);
 

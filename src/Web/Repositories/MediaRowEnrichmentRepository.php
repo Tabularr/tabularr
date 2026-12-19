@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
+use App\Core\Utils\NameMark;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\MainConnection;
 use App\Core\Database\SqlFragment;
@@ -213,6 +214,6 @@ class MediaRowEnrichmentRepository
             }
         }
 
-        return Result::successWithArray($matches + $tracks, 'Only When matches fetched.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($matches + $tracks, NameMark::fromStars('*Only When* matches fetched.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

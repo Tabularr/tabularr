@@ -424,10 +424,10 @@ final class PathReachability
     {
         $silence = sprintf('No answer from this folder after %d s, so it could not be checked.', (int) $patienceSeconds);
         if (self::mayWaitOnPrivacyPrompt($path, $platform)) {
-            return $silence . ' ' . self::promptSentence() . ' Choose Allow there, then Check Again. ' . self::SHARE_DOWN_TOO;
+            return $silence . ' ' . self::promptSentence() . NameMark::fromStars(' Choose Allow there, then *Check Again*. ') . self::SHARE_DOWN_TOO;
         }
 
-        return $silence . ' Its share may be asleep or not answering. Check Again once it is up.';
+        return $silence . NameMark::fromStars(' Its share may be asleep or not answering. *Check Again* once it is up.');
     }
 
     /**

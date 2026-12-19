@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleChecks;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -84,7 +85,7 @@ class BazarrSubtitleArrivals
         $subtitlePath = PathNormalizer::collapseTraversal($subtitlePath);
         $extension = strtolower(pathinfo($subtitlePath, PATHINFO_EXTENSION));
         if (!in_array($extension, SubtitleChecks::subtitleExtensions(), true) || !$this->libraryGuard->isInsideLibrary($subtitlePath)) {
-            $this->logger->notice('A Bazarr hook named a subtitle that is no subtitle file inside a library, so New Subtitles does not list it.', LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('A Bazarr hook named a subtitle that is no subtitle file inside a library, so *New Subtitles* does not list it.'), LogCategory::forClass(self::class));
 
             return null;
         }

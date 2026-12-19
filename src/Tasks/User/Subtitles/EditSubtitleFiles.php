@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputRoom;
@@ -101,7 +102,7 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
     use SkipsFilesOffThePlan;
     use RefusesPlannedLineChoices;
 
-    #[SkipReason(when: 'The Edit Subtitles plan holds the file but no cue list for it, or its cues are the cues the file holds.')]
+    #[SkipReason(when: 'The *Edit Subtitles* plan holds the file but no cue list for it, or its cues are the cues the file holds.')]
     private const string NO_EDIT = 'No cue of the subtitle was edited';
 
     public function __construct(
@@ -257,7 +258,7 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
     private function writeWaiting(string $realPath, string $bytes, int $cues): Result
     {
         $verb = $this->runOptions->isDryRun() ? 'Would write ' : 'Wrote ';
-        $report = FileReport::summary($verb . CountFormatter::withNoun($cues, 'cue', 'cues') . ' as they were edited into the file that waits in Staged Files');
+        $report = FileReport::summary($verb . CountFormatter::withNoun($cues, 'cue', 'cues') . NameMark::fromStars(' as they were edited into the file that waits in *Staged Files*'));
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
         }

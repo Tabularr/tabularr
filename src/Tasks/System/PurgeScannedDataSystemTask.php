@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
@@ -116,7 +117,7 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
             return $refusal;
         }
         if ($this->runOptions->isDryRun()) {
-            return Result::dryRunNoOp('Purge Scanned Data deletes nothing during a dry run.');
+            return Result::dryRunNoOp(NameMark::fromStars('*Purge Scanned Data* deletes nothing during a dry run.'));
         }
         if ($this->chosenTitles() !== '') {
             return $this->purgeChosenTitles($reporter);
@@ -299,10 +300,10 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
         $chosen = $this->chosenTitles();
         $scopes = ($this->libraryId() > 0 ? 1 : 0) + ($this->path() !== '' ? 1 : 0) + ($this->orphanedFiles() ? 1 : 0) + ($chosen !== '' ? 1 : 0);
         if ($scopes !== 1) {
-            return Result::invalidArgumentFailure('Purge Scanned Data needs one library, one path, the orphaned files, the empty titles, or the albums without audio or video.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Purge Scanned Data* needs one library, one path, the orphaned files, the empty titles, or the albums without audio or video.'), LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
         if ($chosen !== '' && !in_array($chosen, [self::PURGE_EMPTY_TITLES, self::PURGE_ALBUMS_WITHOUT_MEDIA], true)) {
-            return Result::invalidArgumentFailure('Purge Scanned Data purges only the empty titles or the albums without audio or video.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Purge Scanned Data* purges only the empty titles or the albums without audio or video.'), LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
         if ($chosen === self::PURGE_ALBUMS_WITHOUT_MEDIA && $this->titleIds() === []) {
             return Result::invalidArgumentFailure('Choose an album to remove.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
@@ -315,7 +316,7 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
             default                  => false,
         };
         if (!$fits || ($then !== '' && $this->option('remove_key', SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_REMOVE_KEY) === '')) {
-            return Result::invalidArgumentFailure('Purge Scanned Data cannot remove that after its purge.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Purge Scanned Data* cannot remove that after its purge.'), LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
 
         return null;

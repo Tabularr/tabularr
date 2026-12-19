@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Confirm;
 
+use App\Core\Utils\NameMark;
+
 /** What Empty Trash takes, as its dialog lists it. */
 enum EmptiedTrash implements Consequence
 {
@@ -14,7 +16,7 @@ enum EmptiedTrash implements Consequence
     {
         return match ($this) {
             self::Files => 'The trashed files, which cannot be restored afterwards',
-            self::BackupCopies => 'The copies tasks kept of what they replaced, and rejected outputs that could return to Staged Files',
+            self::BackupCopies => NameMark::fromStars('The copies tasks kept of what they replaced, and rejected outputs that could return to *Staged Files*'),
         };
     }
 

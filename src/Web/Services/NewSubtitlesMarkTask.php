@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -45,7 +46,7 @@ readonly class NewSubtitlesMarkTask
         }
         $jobId = Cast::toInt(Cast::toStringKeyedArray($launched->getValue())['job_id'] ?? 0);
         if ($jobId < 1) {
-            return Result::runtimeFailure('Mark New Subtitles as Checked could not be started.')->withCategory(LogCategory::forClass(self::class));
+            return Result::runtimeFailure(NameMark::fromStars('*Mark New Subtitles as Checked* could not be started.'))->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($jobId);

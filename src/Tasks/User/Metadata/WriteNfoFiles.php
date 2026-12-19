@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Metadata;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
@@ -640,7 +641,7 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
             $report = $report->withDetail(FileReportDetail::text('A kept tag is one no source gives now, and its own does not answer'));
         }
         if ($plan->keptPins() !== []) {
-            $report = $report->withDetail(FileReportDetail::text('An ID changed since the file was first written, and the file keeps the one Plex knows. Write Changed IDs replaces it'));
+            $report = $report->withDetail(FileReportDetail::text(NameMark::fromStars('An ID changed since the file was first written, and the file keeps the one Plex knows. *Write Changed IDs* replaces it')));
         }
         if (in_array($plan->kind, [NfoPlanKind::Replace, NfoPlanKind::Fill], true) && !$dryRun) {
             $report = $report->withDetail(FileReportDetail::text('The file it took the place of is in the trash'));
@@ -684,7 +685,7 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
         $skip = match ($plan->kind) {
             NfoPlanKind::Same         => TaskSkip::of(self::SAME),
             NfoPlanKind::SomeoneElses => ($plan->byAnotherInstallation ? TaskSkip::of(self::ANOTHER_INSTALLATION) : TaskSkip::of(self::SOMEONE_ELSES))
-                ->withDetail(FileReportDetail::text('Fill Missing Tags, under Files Written by Others, adds the tags it lacks, and Replace writes another. Either sends it to the trash first')),
+                ->withDetail(FileReportDetail::text(NameMark::fromStars('*Fill Missing Tags*, under *Files Written by Others*, adds the tags it lacks, and *Replace* writes another. Either sends it to the trash first'))),
             NfoPlanKind::Locked       => TaskSkip::of(self::LOCKED),
             NfoPlanKind::NotAFile     => TaskSkip::of(self::NOT_A_FILE),
             NfoPlanKind::NotOwn       => $plan->byAnotherInstallation ? TaskSkip::of(self::ANOTHER_INSTALLATION) : TaskSkip::of(self::NOT_OWN),

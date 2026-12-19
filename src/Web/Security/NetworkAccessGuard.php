@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -200,7 +201,7 @@ final readonly class NetworkAccessGuard
             ]
             : [
                 $decision->reason,
-                'To allow other networks, set a password and set Network Access to Anywhere in ' . SettingsPath::Security->value . '.',
+                NameMark::fromStars('To allow other networks, set a password and set *Network Access* to *Anywhere* in ') . SettingsPath::Security->value . '.',
                 'From outside the local network, connect through an SSH tunnel to the server, '
                 . 'or set <code>security_network_access</code> to <code>anywhere</code> in config.json when a password is set.',
             ];

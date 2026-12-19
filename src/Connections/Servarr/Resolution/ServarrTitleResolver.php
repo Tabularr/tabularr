@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Resolution;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Servarr\Clients\ServarrItemClient;
 use App\Connections\Servarr\Clients\ServarrLookupClient;
 use App\Connections\Servarr\Models\ServarrContext;
@@ -147,7 +148,7 @@ class ServarrTitleResolver
     private function refusal(ServarrContext $context, string $titlePath, bool $invalidArgument = false): Result
     {
         $message = $context->getConnectionName() . ' has not matched "' . $titlePath . '" yet. '
-            . 'Scan & Update matches it by path, and a path mapping decides whether it can.';
+            . NameMark::fromStars('*Scan & Update* matches it by path, and a path mapping decides whether it can.');
         return $invalidArgument
             ? Result::invalidArgumentFailure($message, LogLevel::Info)
             : Result::noOp($message, LogLevel::Info)->withFailureReason(MediaManagerNoItemReason::NotMatched);

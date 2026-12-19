@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -118,7 +119,7 @@ readonly class NewSubtitleRequests
             return Result::invalidArgumentFailure($refusal, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         if ($files === []) {
-            return Result::invalidArgumentFailure("None of these subtitles is a file in Bazarr's history that waits on the New Subtitles page without a request on its way.", LogLevel::Notice)
+            return Result::invalidArgumentFailure(NameMark::fromStars("None of these subtitles is a file in Bazarr's history that waits on the *New Subtitles* page without a request on its way."), LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $now = time();
@@ -135,11 +136,11 @@ readonly class NewSubtitleRequests
         ])->log($this->resultHandler, __METHOD__);
         if ($launched->isFailure() || Cast::toInt(Cast::toStringKeyedArray($launched->getValue())['job_id'] ?? 0) < 1) {
             foreach ($ids as $id) {
-                $this->requests->end($id, SubtitleManagerRequestState::Failed, 'Ask the Subtitle Manager could not be started. ' . ReaderMessage::of($launched), $now)->log($this->resultHandler, __METHOD__);
+                $this->requests->end($id, SubtitleManagerRequestState::Failed, NameMark::fromStars('*Ask the Subtitle Manager* could not be started. ') . ReaderMessage::of($launched), $now)->log($this->resultHandler, __METHOD__);
             }
             $this->notifier->changed();
 
-            return Result::runtimeFailure('Ask the Subtitle Manager could not be started. ' . ReaderMessage::of($launched))->withCategory(LogCategory::forClass(self::class));
+            return Result::runtimeFailure(NameMark::fromStars('*Ask the Subtitle Manager* could not be started. ') . ReaderMessage::of($launched))->withCategory(LogCategory::forClass(self::class));
         }
         $this->notifier->changed();
         $count = count($ids);
@@ -193,7 +194,7 @@ readonly class NewSubtitleRequests
         $listings = $this->checks->listingsByIds([$request->newSubtitleId])->log($this->resultHandler, __METHOD__);
         $listing = $listings->isSuccess() ? ($listings->getValue()[0] ?? null) : null;
         if ($listing === null) {
-            $compare['error'] = 'The subtitle is no longer on the New Subtitles page, so there is nothing to compare.';
+            $compare['error'] = NameMark::fromStars('The subtitle is no longer on the *New Subtitles* page, so there is nothing to compare.');
 
             return $compare;
         }

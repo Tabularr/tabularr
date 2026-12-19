@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -283,14 +284,14 @@ final class TagSyncSettingsService
         if (array_key_exists('mode', $input)) {
             $mode = TagSyncMode::tryFrom(self::text($input['mode']));
             if ($mode === null) {
-                return self::refuse('Choose Off, Review, or Automatic for the mode.');
+                return self::refuse(NameMark::fromStars('Choose *Off*, *Review*, or *Automatic* for the mode.'));
             }
         }
         $direction = $current->direction;
         if (array_key_exists('direction', $input)) {
             $direction = TagSyncDirection::tryFrom(self::text($input['direction']));
             if ($direction === null) {
-                return self::refuse('Choose Pull or Both Ways for the direction.');
+                return self::refuse(NameMark::fromStars('Choose Pull or *Both Ways* for the direction.'));
             }
         }
         $schedule = $current->schedule;
@@ -311,7 +312,7 @@ final class TagSyncSettingsService
         if (array_key_exists('scope', $input)) {
             $scope = TagSyncScope::tryFrom(self::text($input['scope']));
             if ($scope === null) {
-                return self::refuse('Choose All, All Except, or Only Matching for the tags.');
+                return self::refuse(NameMark::fromStars('Choose *All*, All Except, or Only Matching for the tags.'));
             }
         }
         $filters = $current->filters;
@@ -329,7 +330,7 @@ final class TagSyncSettingsService
         if (array_key_exists('remote_delete', $input)) {
             $remoteDelete = TagRemoteDeleteAction::tryFrom(self::text($input['remote_delete']));
             if ($remoteDelete === null) {
-                return self::refuse('Choose Archive, Keep, or Delete for a tag deleted in the linked connection.');
+                return self::refuse(NameMark::fromStars('Choose *Archive*, *Keep*, or *Delete* for a tag deleted in the linked connection.'));
             }
         }
 
@@ -378,7 +379,7 @@ final class TagSyncSettingsService
         }
         if (($switches['random_colors'] && $switches['group_colors'])
             || ($switches['random_icons'] && $switches['group_icons'])) {
-            return self::refuse('Choose either Random or Follow Group for each appearance setting.');
+            return self::refuse(NameMark::fromStars('Choose either *Random* or *Follow Group* for each appearance setting.'));
         }
         if (($appearance['color'] !== null && ($switches['random_colors'] || $switches['group_colors']))
             || ($appearance['icon'] !== null && ($switches['random_icons'] || $switches['group_icons']))) {

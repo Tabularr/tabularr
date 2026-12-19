@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\FileUse\Probes;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
@@ -173,7 +174,7 @@ final class MtimeRecencyProbe implements FileUseProbe
         if ($age < SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS) {
             if ($this->writerHandoverRegistry->isPlannedFile($path)) {
                 $this->logger->debug(sprintf(
-                    'Edit Subtitles read %s, modified %d s ago, so its task compares it with that read in place of the wait.',
+                    NameMark::fromStars('*Edit Subtitles* read %s, modified %d s ago, so its task compares it with that read in place of the wait.'),
                     LogText::path($path),
                     $age,
                 ), LogCategory::forClass(self::class));

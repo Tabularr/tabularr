@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Config;
 
+use App\Core\Utils\NameMark;
 use App\Config\Automatic\AutomaticSettings;
 use App\Config\Cli\RunEnvironment;
 use App\Config\Cli\RunOptions;
@@ -491,7 +492,7 @@ class Config
         $bounds = SettingsRegistry::intBounds($key);
         $count = max($bounds['min'] ?? 1, min($bounds['max'] ?? PHP_INT_MAX, Cast::toInt($stored)));
 
-        return [$count, 'set on the Scanning settings page'];
+        return [$count, NameMark::fromStars('set on the *Scanning* settings page')];
     }
 
     /**

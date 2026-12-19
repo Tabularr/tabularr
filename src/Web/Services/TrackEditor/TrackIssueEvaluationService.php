@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\TrackEditor;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -93,7 +94,7 @@ class TrackIssueEvaluationService
                 $analysis !== null && !$analysis->dialogueAvailable => 'Its timing and text are checked. Its dialogue could not be told apart, so the checks that compare it are off.',
                 $state === 'Unavailable' => 'This track has no text these checks can read.',
                 $failure !== null && $state === 'Failed' => $failure['reason'],
-                $state === 'Failed' => 'The track could not be read. Check Subtitle Content tries again.',
+                $state === 'Failed' => NameMark::fromStars('The track could not be read. *Check Subtitle Content* tries again.'),
                 $state === 'Pending' => 'Waiting or being read. The checks update when it finishes.',
                 default => '',
             };

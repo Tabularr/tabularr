@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Support;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\PathMapper;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
@@ -64,7 +65,7 @@ final class MediaServerOverlapDiagnostic
             // Not a path-mapping problem. This connection is excluded from every library
             // path, so there was nothing to compare against, and saying so stops the user
             // hunting for a mapping mistake that does not exist.
-            ? 'no library path has this connection checked under Media Servers in ' . SettingsPath::Libraries->value
+            ? NameMark::fromStars('no library path has this connection checked under *Media Servers* in ') . SettingsPath::Libraries->value
             : 'Tabularr tracks ' . ListWords::firstAndMore(array_values($appPaths));
 
         return sprintf(

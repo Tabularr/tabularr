@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Plexmatch;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
@@ -141,7 +142,7 @@ final class PlexmatchWatchHistory
         }
         $restored = $this->restorer->restore($save->limitedTo([$seriesId]), $connection, new WatchRestoreRequest(titleIds: [$titleId], exact: true))->log($this->resultHandler, __METHOD__);
         if ($restored->isFailure()) {
-            return 'Watch history was saved and could not be put back. ' . ReaderMessage::of($restored) . ' Restore Watch History puts it back.';
+            return 'Watch history was saved and could not be put back. ' . ReaderMessage::of($restored) . NameMark::fromStars(' *Restore Watch History* puts it back.');
         }
 
         return self::sentence($restored->getValue());

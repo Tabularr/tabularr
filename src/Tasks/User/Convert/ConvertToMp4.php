@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Convert;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -115,11 +116,11 @@ class ConvertToMp4 extends AbstractBatchProcessor implements ScheduleOptionGuard
 {
     private const string TARGET_EXTENSION = 'mp4';
 
-    #[SkipReason(when: 'Incompatible Subtitle Handling is Skip File, and the file has an image subtitle or another kind MP4 cannot hold, as the MediaInfo the library holds reads it.')]
-    private const string INCOMPATIBLE_SUBTITLES = 'MP4 cannot hold {subtitles}. Set Incompatible Subtitle Handling to Drop Tracks to convert it without them';
+    #[SkipReason(when: '*Incompatible Subtitle Handling* is *Skip File*, and the file has an image subtitle or another kind MP4 cannot hold, as the MediaInfo the library holds reads it.')]
+    private const string INCOMPATIBLE_SUBTITLES = 'MP4 cannot hold {subtitles}. Set *Incompatible Subtitle Handling* to *Drop Tracks* to convert it without them';
 
-    #[SkipReason(when: 'The file is already an MP4, and Required Extensions does not list mp4 by name.')]
-    private const string ALREADY_TARGET = 'Already an MP4, and Required Extensions does not list mp4';
+    #[SkipReason(when: 'The file is already an MP4, and *Required Extensions* does not list mp4 by name.')]
+    private const string ALREADY_TARGET = 'Already an MP4, and *Required Extensions* does not list mp4';
 
     /** 1% of the original runtime. */
     public const float DEFAULT_DURATION_TOLERANCE_RATIO = 0.01;
@@ -407,7 +408,7 @@ class ConvertToMp4 extends AbstractBatchProcessor implements ScheduleOptionGuard
     public static function scheduleOptionRefusal(array $options): ?string
     {
         return self::listsTargetByName($options['include_extensions'] ?? [])
-            ? 'Convert to MP4 cannot run on a schedule with mp4 in Required Extensions, because each run converts every MP4 file to MP4 again.'
+            ? NameMark::fromStars('*Convert to MP4* cannot run on a schedule with mp4 in *Required Extensions*, because each run converts every MP4 file to MP4 again.')
             : null;
     }
 

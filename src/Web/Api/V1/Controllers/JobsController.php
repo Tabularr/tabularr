@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Api\V1\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -209,7 +210,7 @@ final class JobsController
         $definition = $this->taskRegistry->get($job->taskKey);
         if ($definition !== null && !$definition->startsFromAnotherApp()) {
             return V1Responder::problem($request, new Problem(ErrorCode::Conflict, sprintf(
-                'The API does not stop %s, because it is not a task that Run Task or a trigger starts. Stop it on the Tasks page of Tabularr.',
+                NameMark::fromStars('The API does not stop %s, because it is not a task that *Run Task* or a trigger starts. Stop it on the *Tasks* page of Tabularr.'),
                 $definition->getLabel(),
             )));
         }
@@ -360,7 +361,7 @@ final class JobsController
             default => '',
         };
 
-        return sprintf('The API does not start %s, which is not a task Run Task or a trigger starts. GET /tasks lists the tasks it starts.%s', $definition->getLabel(), $endpoint);
+        return sprintf(NameMark::fromStars('The API does not start %s, which is not a task *Run Task* or a trigger starts. GET /tasks lists the tasks it starts.%s'), $definition->getLabel(), $endpoint);
     }
 
     /**

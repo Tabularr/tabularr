@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
@@ -2669,7 +2670,7 @@ class ScanEnrichmentRunner
     {
         $left = count($state->getPendingMediaInfoIds());
         $this->logger->info(sprintf(
-            'Read MediaInfo in Library Scans is off, so this scan read no MediaInfo, and %s found or changed %s for Read Missing MediaInfo or a later scan.',
+            NameMark::fromStars('*Read MediaInfo in Library Scans* is off, so this scan read no MediaInfo, and %s found or changed %s for *Read Missing MediaInfo* or a later scan.'),
             CountFormatter::withNoun($left, 'file it', 'files it'),
             $left === 1 ? 'waits' : 'wait',
         ), LogChannel::LIBRARY_SCAN);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -45,7 +46,7 @@ final class FileRestoreSystemTask implements ExecutableTask
         }
 
         if ($this->versionId() < 1 || $context->getPrimaryPath() === null) {
-            return Result::invalidArgumentFailure('Restore File Version requires a file version and its path.', LogLevel::Error);
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Restore File Version* requires a file version and its path.'), LogLevel::Error);
         }
 
         return Result::success();

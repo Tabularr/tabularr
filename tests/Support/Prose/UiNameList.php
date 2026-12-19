@@ -50,6 +50,7 @@ final class UiNameList
         'menu item' => 'every menu item UiControls::fromRepository() reads, and every element with the menu-item class and every menu-heading in the views and scripts',
         'heading or tab' => 'every heading and tab UiControls::headingTexts() reads',
         'task' => 'the name of every task in TaskRegistry',
+        'task option' => 'the label of every option of every task in TaskRegistry, the shared options of a run included, with the label of each of its choices and the heading it stands under, such as Audio Languages to Keep and Record in Trash, when it has two words or more and no digit, because a choice of one word, such as Standard, is a plain word in most sentences, and one with a digit, such as Track 1, names a value',
         'page or section' => 'the label of every SettingsDestination and AppDestination, every Settings path SettingsPath builds, and the title of every page and section SettingsSearchIndex reads',
         'dialog' => 'the title of every HelpDialog, every dialog title a view writes with ModalChrome::title(), and the aria-label of every element with role="dialog", such as the menu Table Options',
         'other app' => 'every path in another app that a text writes with SettingsPath::of(), such as Plex\'s Settings → Metadata Agents',
@@ -303,6 +304,23 @@ final class UiNameList
 
         foreach ((new TaskRegistry())->all() as $definition) {
             $kinds['task'][] = $definition->getLabel();
+            foreach ([...$definition->getOptionsSchema(), ...$definition->getMasterOptionsSchema()] as $option) {
+                if (!is_array($option)) {
+                    continue;
+                }
+                $labels = [];
+                foreach (['label', 'heading', 'zero_label'] as $field) {
+                    $labels[] = $option[$field] ?? null;
+                }
+                foreach (is_array($option['options'] ?? null) ? $option['options'] : [] as $choice) {
+                    $labels[] = is_array($choice) ? $choice['label'] ?? null : null;
+                }
+                foreach ($labels as $label) {
+                    if (is_string($label) && str_contains(trim($label), ' ') && preg_match('/\d/', $label) !== 1) {
+                        $kinds['task option'][] = $label;
+                    }
+                }
+            }
         }
 
         foreach (SettingsDestination::cases() as $destination) {

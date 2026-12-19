@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackSelection;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
@@ -117,19 +118,19 @@ final class TrackSelector
         if ($rule->requiredRoles !== []) {
             $held = array_values(array_filter($rule->requiredRoles, fn(string $role): bool => $this->hasRole($track, $role)));
             if ($held === []) {
-                return new TrackSelectionMatch(false, 'Outside Required Track Roles: ' . self::labels($rule->requiredRoles), 'it is not ' . self::roleTracks($rule->requiredRoles, 'or') . ', which Required Track Roles asks for');
+                return new TrackSelectionMatch(false, NameMark::fromStars('Outside *Required Track Roles*: ') . self::labels($rule->requiredRoles), 'it is not ' . self::roleTracks($rule->requiredRoles, 'or') . NameMark::fromStars(', which *Required Track Roles* asks for'));
             }
             $matched[] = 'Required Track Roles: ' . self::labels($rule->requiredRoles);
-            $because[] = 'it is ' . self::roleTracks($held, 'and') . ', which Required Track Roles asks for';
+            $because[] = 'it is ' . self::roleTracks($held, 'and') . NameMark::fromStars(', which *Required Track Roles* asks for');
         }
         foreach ($rule->excludedRoles as $role) {
             if ($this->hasRole($track, $role)) {
-                return new TrackSelectionMatch(false, 'In Excluded Track Roles: ' . self::ROLES[$role], 'it is ' . self::roleTracks([$role], 'and') . ', which Excluded Track Roles leaves out');
+                return new TrackSelectionMatch(false, NameMark::fromStars('In *Excluded Track Roles*: ') . self::ROLES[$role], 'it is ' . self::roleTracks([$role], 'and') . NameMark::fromStars(', which *Excluded Track Roles* leaves out'));
             }
         }
         if ($rule->excludedRoles !== []) {
-            $matched[] = 'Outside Excluded Track Roles: ' . self::labels($rule->excludedRoles);
-            $because[] = 'it is not ' . self::roleTracks($rule->excludedRoles, 'or') . ', which Excluded Track Roles leaves out';
+            $matched[] = NameMark::fromStars('Outside *Excluded Track Roles*: ') . self::labels($rule->excludedRoles);
+            $because[] = 'it is not ' . self::roleTracks($rule->excludedRoles, 'or') . NameMark::fromStars(', which *Excluded Track Roles* leaves out');
         }
         if ($rule->positions !== []) {
             $atPosition = array_values(array_filter($rule->positions, static function (string $raw) use ($track, $kindCount): bool {

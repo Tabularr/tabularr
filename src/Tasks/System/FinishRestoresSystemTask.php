@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRunWatch;
@@ -55,7 +56,7 @@ final class FinishRestoresSystemTask implements ExecutableTask
         }
 
         if ($this->restoredFileId() < 1 || $context->getPrimaryPath() === null) {
-            return Result::invalidArgumentFailure('Finish Restores requires a file ID and its restored path.', LogLevel::Error);
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Finish Restores* requires a file ID and its restored path.'), LogLevel::Error);
         }
 
         return Result::success();

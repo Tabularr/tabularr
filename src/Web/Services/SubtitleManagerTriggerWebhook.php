@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Auth\ApiTokenRepository;
 use App\Auth\ApiTokenService;
 use App\Config\SettingsRegistry;
@@ -140,7 +141,7 @@ final readonly class SubtitleManagerTriggerWebhook
         return Result::successWithArray([
             'written' => true,
             'current' => '',
-            'message' => sprintf('%s now calls this trigger. Use Test Connection in %s to check that it reaches Tabularr.', $connection->name, $connection->name),
+            'message' => sprintf(NameMark::fromStars('%s now calls this trigger. Use *Test Connection* in %s to check that it reaches Tabularr.'), $connection->name, $connection->name),
         ], 'Webhook written.', LogLevel::Info);
     }
 

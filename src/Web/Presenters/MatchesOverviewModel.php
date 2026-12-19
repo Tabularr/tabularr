@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Core\Utils\CountFormatter;
 use App\Web\Config\AppDestination;
@@ -148,7 +149,7 @@ final readonly class MatchesOverviewModel
                 new MatchesCount($needs, 'series has some episodes at another episode number in every order of TMDB and TVDB.', 'series have some episodes at another episode number in every order of TMDB and TVDB.', MatchesTone::Wait),
                 new MatchesCount($unnumbered, 'series has a file with no episode number in its name, which no episode is matched to.', 'series have a file with no episode number in its name, which no episode is matched to.', MatchesTone::Wait),
                 new MatchesCount($figures->group(EpisodeOrderGroup::Fits), 'series has every episode at the same episode number in the order Tabularr numbers it by.', 'series have every episode at the same episode number in the order Tabularr numbers them by.'),
-                new MatchesCount($figures->group(EpisodeOrderGroup::NotMatched), 'series waits for its match under Title Matching.', 'series wait for their match under Title Matching.'),
+                new MatchesCount($figures->group(EpisodeOrderGroup::NotMatched), NameMark::fromStars('series waits for its match under *Title Matching*.'), NameMark::fromStars('series wait for their match under *Title Matching*.')),
                 new MatchesCount($figures->group(EpisodeOrderGroup::NotFetched), 'series waits for its episodes from TMDB or TVDB.', 'series wait for their episodes from TMDB or TVDB.'),
                 new MatchesCount($figures->group(EpisodeOrderGroup::NotOnTmdb), 'series has no episodes yet on the provider it is matched on.', 'series have no episodes yet on the provider they are matched on.'),
             ],

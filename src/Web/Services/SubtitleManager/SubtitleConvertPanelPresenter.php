@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
@@ -121,7 +122,7 @@ final readonly class SubtitleConvertPanelPresenter
         return match (true) {
             $cleaned === null => '',
             $cleaned['skipped'] !== '' => SubtitleCleaningTaskOption::skippedNote(),
-            default => 'The task cleans the converted track too, as Clean Subtitle Files does.',
+            default => NameMark::fromStars('The task cleans the converted track too, as *Clean Subtitle Files* does.'),
         };
     }
 

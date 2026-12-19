@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -59,7 +60,7 @@ class RebuildFileAddedDatesSystemTask implements ExecutableTask
         if (!$owed->getValue()) {
             $message = 'No file was waiting for its File Added date, so none changed.';
 
-            $outcome = new SystemTaskOutcome($message, false, count: SystemTaskCount::all(0, 'File Added date', 'File Added dates', 'changed'));
+            $outcome = new SystemTaskOutcome($message, false, count: SystemTaskCount::all(0, NameMark::fromStars('*File Added* date'), NameMark::fromStars('*File Added* dates'), 'changed'));
 
             return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -91,13 +92,13 @@ class RebuildFileAddedDatesSystemTask implements ExecutableTask
             }
         }
         if ($stopped === 'canceled') {
-            $reporter->emit('canceled', 100, sprintf('Rebuild File Added Dates was stopped after the File Added date of %s changed, and the next run goes on from there.', $files), null, 'info');
+            $reporter->emit('canceled', 100, sprintf(NameMark::fromStars('*Rebuild File Added Dates* was stopped after the File Added date of %s changed, and the next run goes on from there.'), $files), null, 'info');
 
             return Result::noOp('Canceled by user.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         // The dates changed are the run's count, which the results bar shows.
         $message = $dated->getValue() > 0 ? '' : 'Every file of the media servers turned on or off kept its File Added date.';
-        $outcome = new SystemTaskOutcome($message, $dated->getValue() > 0, count: SystemTaskCount::all($dated->getValue(), 'File Added date', 'File Added dates', 'changed'));
+        $outcome = new SystemTaskOutcome($message, $dated->getValue() > 0, count: SystemTaskCount::all($dated->getValue(), NameMark::fromStars('*File Added* date'), NameMark::fromStars('*File Added* dates'), 'changed'));
 
         return Result::successWithObject($outcome, $outcome->terminalMessage(), $dated->getValue() > 0 ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));

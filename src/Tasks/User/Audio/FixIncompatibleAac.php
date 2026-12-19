@@ -136,7 +136,7 @@ class FixIncompatibleAac extends AbstractBatchProcessor
     /** The ffmpeg encoder of each codec choice, keyed to the MediaInfo format it produces. */
     private const array CODEC_FORMATS = ['aac' => 'AAC', 'ac3' => 'AC-3', 'eac3' => 'E-AC-3'];
 
-    #[SkipReason(when: 'No audio track is AAC with 6 channels in one of Channel Layouts to Fix, as MediaInfo reads it.')]
+    #[SkipReason(when: 'No audio track is AAC with 6 channels in one of *Channel Layouts to Fix*, as MediaInfo reads it.')]
     private const string NOTHING_TO_FIX = 'No 6-channel AAC track uses an incompatible layout';
 
     public function __construct(

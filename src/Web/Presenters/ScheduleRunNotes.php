@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DbClock;
@@ -62,7 +63,7 @@ final class ScheduleRunNotes
                         intdiv(SettingsRegistry::SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS, 60),
                     )
                     : sprintf(
-                        'Missed on %s, while Tabularr was not running. It waits for its next regular run, because Run Missed Schedules After Startup is off.',
+                        NameMark::fromStars('Missed on %s, while Tabularr was not running. It waits for its next regular run, because *Run Missed Schedules After Startup* is off.'),
                         $when($schedule->nextDueAt),
                     );
                 continue;
@@ -76,7 +77,7 @@ final class ScheduleRunNotes
                 $deepTs = DbClock::parse($deep->nextDueAt);
                 if ($deepTs !== null && $deepTs >= $dueTs && $deepTs <= $dueTs + SettingsRegistry::SCHEDULE_DEEP_SUPERSEDES_WINDOW_HOURS * 3600) {
                     $notes[$schedule->id] = sprintf(
-                        'Skipped on %s, because Deep Scan & Update runs on %s and reads everything it would.',
+                        NameMark::fromStars('Skipped on %s, because *Deep Scan & Update* runs on %s and reads everything it would.'),
                         $when($schedule->nextDueAt),
                         $when($deep->nextDueAt),
                     );

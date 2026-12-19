@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Cleanup;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -263,7 +264,7 @@ class LibraryDataPurger
         $titleIds = array_values(array_diff($candidates, $kept));
         if ($kept !== []) {
             $this->logger->info(sprintf(
-                'Remove Empty Titles keeps %s that hold tags or choices a person made.',
+                NameMark::fromStars('*Remove Empty Titles* keeps %s that hold tags or choices a person made.'),
                 CountFormatter::withNoun(count($kept), 'title', 'titles'),
             ), LogCategory::forClass(self::class));
         }

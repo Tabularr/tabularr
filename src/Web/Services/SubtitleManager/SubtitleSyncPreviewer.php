@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -50,7 +51,7 @@ final readonly class SubtitleSyncPreviewer
         $text = $this->normalizer->normalize($read->text);
         $cues = $this->cueLoader->fromText($text, $read->extension, basename($read->path))->log($this->resultHandler, __METHOD__);
         if ($cues->isFailure()) {
-            $this->logger->notice('Edit Subtitles could not read the cues of ' . $source->key() . ' for Basic Sync: ' . $cues->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* could not read the cues of ') . $source->key() . NameMark::fromStars(' for *Basic Sync*: ') . $cues->getMessage(), LogChannel::SUBTITLE_MANAGER);
 
             return SubtitleSyncPreview::failed('The subtitle\'s cues could not be read.', $read->fingerprint);
         }

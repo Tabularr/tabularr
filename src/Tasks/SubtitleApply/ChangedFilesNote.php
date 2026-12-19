@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ListWords;
 
 /**
@@ -19,7 +20,7 @@ final class ChangedFilesNote
      * run left by. {@see SkipsFilesOffThePlan} declares the same text as a literal, because a skip
      * reason is one, and `ChangedFilesNoteTest` keeps the two equal.
      */
-    public const string REASON = '{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again';
+    public const string REASON = '{file} changed after ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . ' read it, so it was left as it is. Open it in ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . ' again';
 
     /** The reason of one file's row, as the task fills {@see REASON} for it. */
     public static function reasonFor(string $fileName): string
@@ -32,8 +33,8 @@ final class ChangedFilesNote
     {
         return match (count($names)) {
             0       => '',
-            1       => 'The file ' . $names[0] . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again.',
-            default => 'The files ' . ListWords::bounded($names) . ' changed after Edit Subtitles read them, so they were left as they are. Open them in Edit Subtitles again.',
+            1       => 'The file ' . $names[0] . NameMark::fromStars(' changed after *Edit Subtitles* read it, so it was left as it is. Open it in *Edit Subtitles* again.'),
+            default => 'The files ' . ListWords::bounded($names) . NameMark::fromStars(' changed after *Edit Subtitles* read them, so they were left as they are. Open them in *Edit Subtitles* again.'),
         };
     }
 }

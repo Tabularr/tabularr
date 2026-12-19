@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
@@ -153,7 +154,7 @@ class StagedReplacement
         $rejected = $this->decisions->reject([$row->id], false, replaced: true)->log($this->resultHandler, __METHOD__);
         if ($rejected->isFailure()) {
             return Result::fileSystemFailure(sprintf(
-                'The output of %s that waited in Staged Files could not be replaced: %s',
+                NameMark::fromStars('The output of %s that waited in *Staged Files* could not be replaced: %s'),
                 LogText::name(basename($row->sourcePath)),
                 ReaderMessage::of($rejected),
             ))->withCategory(LogCategory::forClass(self::class));

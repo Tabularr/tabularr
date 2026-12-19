@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Writing\ConfigJsonStore;
 use App\Connections\Registry\Connection;
@@ -348,17 +349,17 @@ final class PlexProviderSettingsController
 
     private static function permissionNeeded(Connection $connection): string
     {
-        return ConnectionChange::LibraryAgents->isOffIn($connection) . ' Or add the provider in Plex yourself with the steps of Add It Manually.';
+        return ConnectionChange::LibraryAgents->isOffIn($connection) . NameMark::fromStars(' Or add the provider in Plex yourself with the steps of *Add It Manually*.');
     }
 
     private function off(): Response
     {
-        return $this->refused('The Tabularr Metadata Provider is off.', 409, 'off');
+        return $this->refused(NameMark::fromStars('The *Tabularr Metadata Provider* is off.'), 409, 'off');
     }
 
     private function refused(string $message, int $status, string $code): Response
     {
-        $this->logger->notice('The Tabularr Metadata Provider: ' . $message, LogCategory::forClass(self::class));
+        $this->logger->notice(NameMark::fromStars('The *Tabularr Metadata Provider*: ') . $message, LogCategory::forClass(self::class));
 
         return ApiResponder::error($message, $status, $code);
     }

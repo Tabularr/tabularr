@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 
 /**
@@ -33,10 +34,10 @@ final class AppAddress
         $parts = parse_url($value);
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
         if ($parts === false || !in_array($scheme, ['http', 'https'], true) || (string) ($parts['host'] ?? '') === '') {
-            return 'Tabularr Address must start with http:// or https:// and name a host.';
+            return NameMark::fromStars('*Tabularr Address* must start with http:// or https:// and name a host.');
         }
         if (isset($parts['user']) || isset($parts['query']) || isset($parts['fragment'])) {
-            return 'Tabularr Address takes no user name, query, or fragment.';
+            return NameMark::fromStars('*Tabularr Address* takes no user name, query, or fragment.');
         }
 
         return null;

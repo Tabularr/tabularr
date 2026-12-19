@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
+use App\Core\Utils\NameMark;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\NaturalCollation;
 use App\Core\Database\SqliteConnection;
@@ -572,7 +573,7 @@ class StagedOutputRepository implements HeldOutputTemps
             )
             && $this->db->createCollation(NaturalCollation::NAME, NaturalCollation::compare(...));
         if (!$registered) {
-            return Result::databaseFailure('The functions that read the Staged Files page could not be registered.')
+            return Result::databaseFailure(NameMark::fromStars('The functions that read the *Staged Files* page could not be registered.'))
                 ->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         $this->functionsRegistered = true;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\GeneralSearchIndexSchema;
@@ -167,7 +168,7 @@ class FileNameIndexPause
         }
 
         return Result::successWithBool(true, sprintf(
-            'The index of the file names was built in %s s, and the search of the Media Table reads it again.',
+            NameMark::fromStars('The index of the file names was built in %s s, and the search of the *Media Table* reads it again.'),
             number_format($this->clock->now() - $began, 1),
         ), LogLevel::Info)->withCategory($category);
     }

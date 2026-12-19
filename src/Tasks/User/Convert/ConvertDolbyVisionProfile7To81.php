@@ -109,8 +109,8 @@ class ConvertDolbyVisionProfile7To81 extends AbstractBatchProcessor
     #[SkipReason(when: 'The file is not an MKV, MP4, M4V, or MOV, the containers whose Dolby Vision configuration MediaInfo, FFmpeg, and mkvmerge all read.', blocked: true)]
     private const string OTHER_CONTAINER = 'Tabularr converts Dolby Vision only in MKV, MP4, M4V, and MOV files';
 
-    #[SkipReason(when: 'Files with a Full Enhancement Layer is Skip Them, and dovi_tool reads a full enhancement layer in the first frames.')]
-    private const string FULL_LAYER_SKIPPED = 'It has a full enhancement layer, and Files with a Full Enhancement Layer is Skip Them';
+    #[SkipReason(when: '*Files with a Full Enhancement Layer* is *Skip Them*, and dovi_tool reads a full enhancement layer in the first frames.')]
+    private const string FULL_LAYER_SKIPPED = 'It has a full enhancement layer, and *Files with a Full Enhancement Layer* is *Skip Them*';
 
     /** What Wait When Unsure says of a file whose full enhancement layer the conversion dropped. */
     private const string FULL_LAYER_DROPPED = 'the file had a full enhancement layer, whose picture detail profile 8.1 cannot hold';

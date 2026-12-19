@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -86,12 +87,12 @@ final class WorkFolderController
         }
         $launched = $this->purgeLauncher->workFolder($path->getValue(), $id);
         if ($launched->isFailureOrNoOp()) {
-            $this->logger->warning('remove: Purge Scanned Data was not queued: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning(NameMark::fromStars('remove: *Purge Scanned Data* was not queued: ') . $launched->getMessage(), LogCategory::forClass(self::class));
 
             return Response::json(['ok' => false, 'error' => 'The work folder was not removed. ' . ReaderMessage::of($launched)], 500);
         }
 
-        return Response::json(['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => $launched->getValue()]]);
+        return Response::json(['ok' => true, 'message' => NameMark::fromStars('*Purge Scanned Data* queued.'), 'data' => ['job_id' => $launched->getValue()]]);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackEdit\Recipe\V2;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -44,7 +45,7 @@ final class TrackRecipeV2Parser
             return $object;
         }
         if (($raw['version'] ?? null) !== TrackRecipeV2::VERSION) {
-            return $this->fail('track_recipe.version must be ' . TrackRecipeV2::VERSION . '.', 'was made for another version of Tabularr. Import it again, or make it again in the Tracks Preset Builder.');
+            return $this->fail('track_recipe.version must be ' . TrackRecipeV2::VERSION . '.', NameMark::fromStars('was made for another version of Tabularr. Import it again, or make it again in the *Tracks Preset Builder*.'));
         }
         $audio = $this->parseType($raw['audio'] ?? [], StreamKind::Audio);
         if ($audio->isFailure()) {
@@ -582,7 +583,7 @@ final class TrackRecipeV2Parser
         }
         foreach (array_keys($raw) as $key) {
             if (!is_string($key) || !in_array($key, $allowed, true)) {
-                return $this->fail("$path.$key is not a known key.", 'holds a setting this version does not know. Set it again in the Tracks Preset Builder.');
+                return $this->fail("$path.$key is not a known key.", NameMark::fromStars('holds a setting this version does not know. Set it again in the *Tracks Preset Builder*.'));
             }
         }
         /** @var array<string, mixed> $raw */

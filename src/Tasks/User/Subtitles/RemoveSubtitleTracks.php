@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
+use App\Core\Utils\NameMark;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\ValueCatalog;
@@ -104,7 +105,7 @@ class RemoveSubtitleTracks extends AbstractTrackRemovalTask implements ScheduleO
     public static function scheduleOptionRefusal(array $options): ?string
     {
         return self::removesByPositionAlone($options, self::RULES_BESIDE_POSITIONS)
-            ? 'Remove Subtitle Tracks cannot run on a schedule with ' . SubtitleTrackRemovalSelector::POSITIONS_LABEL . ' as its only rule, because the next subtitle track moves into that position and each run removes another one.'
+            ? NameMark::fromStars('*Remove Subtitle Tracks* cannot run on a schedule with ') . SubtitleTrackRemovalSelector::POSITIONS_LABEL . ' as its only rule, because the next subtitle track moves into that position and each run removes another one.'
             : null;
     }
 
@@ -112,7 +113,7 @@ class RemoveSubtitleTracks extends AbstractTrackRemovalTask implements ScheduleO
     public static function triggerOptionRefusal(array $options): ?string
     {
         return self::removesByPositionAlone($options, self::RULES_BESIDE_POSITIONS)
-            ? 'Remove Subtitle Tracks cannot be started by a trigger with ' . SubtitleTrackRemovalSelector::POSITIONS_LABEL . ' as its only rule, because another app calls a trigger again for the same video, and each call removes the subtitle track that moved into that position.'
+            ? NameMark::fromStars('*Remove Subtitle Tracks* cannot be started by a trigger with ') . SubtitleTrackRemovalSelector::POSITIONS_LABEL . ' as its only rule, because another app calls a trigger again for the same video, and each call removes the subtitle track that moved into that position.'
             : null;
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Cleaning;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
@@ -60,7 +61,7 @@ final class ThresholdRemovalWords
                 : self::place($cue['at'], $cue['track']);
         }
 
-        return 'the cleaner removed ' . count($removed) . ' cues whose scores are exactly the Removal Score Threshold of '
+        return 'the cleaner removed ' . count($removed) . NameMark::fromStars(' cues whose scores are exactly the *Removal Score Threshold* of ')
             . $points . ', at ' . ListWords::bounded($places);
     }
 

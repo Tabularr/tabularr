@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionRegistry;
@@ -111,7 +112,7 @@ class TaskTargetNotices
         )));
         if ($refusing !== []) {
             $notices[] = sprintf(
-                'Watch history of %s is saved and not put back, because %s is off under %s Permissions in ' . SettingsPath::Connections->value . '.',
+                NameMark::fromStars('Watch history of %s is saved and not put back, because %s is off under %s *Permissions* in ') . SettingsPath::Connections->value . '.',
                 ListWords::joined($refusing),
                 ConnectionChange::WatchHistory->label(),
                 count($refusing) === 1 ? 'its' : 'their',

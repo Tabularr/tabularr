@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Library\FileUse\FileUseCause;
@@ -535,8 +536,8 @@ final readonly class TaskRunSummary implements TaskOutcome
         // the file's own row says.
         if (array_keys($this->deferredCauses) === [FileUseCause::DetailedMediaInfo->value]) {
             return $one
-                ? $files . ' waits for its Detailed MediaInfo. The row of the file in this run says what to do.'
-                : $files . ' wait for their Detailed MediaInfo. The row of each file in this run says what to do.';
+                ? $files . NameMark::fromStars(' waits for its *Detailed MediaInfo*. The row of the file in this run says what to do.')
+                : $files . NameMark::fromStars(' wait for their *Detailed MediaInfo*. The row of each file in this run says what to do.');
         }
         if (array_keys($this->deferredCauses) === [FileUseCause::StatisticsWriter->value]) {
             return $one

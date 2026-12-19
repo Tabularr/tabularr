@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
@@ -50,7 +51,7 @@ final class TagConfirm
         if ($connections !== []) {
             $pushing = array_filter($editor->links, TagEditorTag::pushes(...)) !== [];
             $list[] = 'It is unlinked from ' . ListWords::joined($connections) . ', whose titles keep the connection tag' . ($pushing ? ' unless you remove it below' : '')
-                . '. The next sync leaves those connection tags out until you restore them under Skipped.';
+                . NameMark::fromStars('. The next sync leaves those connection tags out until you restore them under *Skipped*.');
         }
         if ($impact->rulesDeleted !== []) {
             $list[] = count($impact->rulesDeleted) === 1
@@ -127,7 +128,7 @@ final class TagConfirm
         return [
             'title' => 'Unlink from ' . $connection->name,
             'message' => ($row->tagLabel ?? '') . ' stays on its titles here, with its other links.',
-            'detail' => 'The next sync leaves “' . $row->remoteName . '” out until you restore it under ' . $connection->name . ' → Skipped.',
+            'detail' => 'The next sync leaves “' . $row->remoteName . '” out until you restore it under ' . $connection->name . NameMark::fromStars(' → *Skipped*.'),
             'variant' => 'warning',
             'okLabel' => 'Unlink',
             'helpDialog' => HelpDialog::UnlinkTag->value,
@@ -153,7 +154,7 @@ final class TagConfirm
             'title' => 'Unlink ' . CountFormatter::format(count($rows)) . ' ' . ucfirst(ConnectionTypeCatalog::tagNoun($connection->type, count($rows))) . ' from ' . $connection->name,
             'message' => (count($labels) <= 3 ? ListWords::joined($labels) : 'The ' . CountFormatter::format(count($labels)) . ' tags here')
                 . (count($labels) === 1 ? ' stays on its titles here, with its other links.' : ' stay on their titles here, with their other links.'),
-            'detail' => 'The next sync leaves these ' . $app . ' ' . ConnectionTypeCatalog::tagNoun($connection->type, count($rows)) . ' out until you restore them under ' . $connection->name . ' → Skipped.',
+            'detail' => 'The next sync leaves these ' . $app . ' ' . ConnectionTypeCatalog::tagNoun($connection->type, count($rows)) . ' out until you restore them under ' . $connection->name . NameMark::fromStars(' → *Skipped*.'),
             'list' => array_map(static fn(TagViewRemoteRow $row): string => $row->remoteName, $rows),
             'variant' => 'warning',
             'okLabel' => 'Unlink',
@@ -185,7 +186,7 @@ final class TagConfirm
         return [
             'title' => 'Unlink from ' . $link->connectionName,
             'message' => $editor->tag->label . ' stays on its titles here, with its other links.',
-            'detail' => 'The next sync skips “' . $remote . '” until you restore it from ' . $link->connectionName . ' → Skipped.',
+            'detail' => 'The next sync skips “' . $remote . '” until you restore it from ' . $link->connectionName . NameMark::fromStars(' → *Skipped*.'),
             'variant' => 'warning',
             'okLabel' => 'Unlink',
             'helpDialog' => HelpDialog::UnlinkTag->value,
@@ -225,6 +226,6 @@ final class TagConfirm
         };
 
         return 'This turns on ' . CountFormatter::withNoun($rules, 'rule', 'rules') . $match . '.' . $sends
-            . ($rules === 1 ? ' The next Sync Title Tags run applies it, and Run Now applies it at once.' : ' The next Sync Title Tags run applies them, and Run Now applies one at once.');
+            . ($rules === 1 ? NameMark::fromStars(' The next *Sync Title Tags* run applies it, and *Run Now* applies it at once.') : NameMark::fromStars(' The next *Sync Title Tags* run applies them, and *Run Now* applies one at once.'));
     }
 }

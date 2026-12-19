@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionTypes;
 use App\Library\TitleTags\Models\EffectiveTitleTag;
 use App\Library\TitleTags\State\TitleTagSourceKind;
@@ -47,7 +48,7 @@ final readonly class TitleTagGroups
 
         $ruled = array_values(array_filter($effective, static fn(EffectiveTitleTag $tag): bool => $tag->sourceKind === TitleTagSourceKind::Rule));
         if ($ruled !== []) {
-            $groups[] = self::group('rule', 'From Tag Rules', '', $ruled, [], 'Added by an Auto Tagging rule.', false);
+            $groups[] = self::group('rule', 'From Tag Rules', '', $ruled, [], NameMark::fromStars('Added by an *Auto Tagging* rule.'), false);
         }
 
         $placed = [];

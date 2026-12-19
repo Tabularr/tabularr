@@ -19,7 +19,7 @@ use App\Tasks\Batch\Results\TaskSkip;
  */
 trait RefusesPlannedLineChoices
 {
-    #[SkipReason(when: 'The run comes from Edit Subtitles with Keep or Remove choices for the file\'s cues, which only Clean Subtitle Files applies.', blocked: true)]
+    #[SkipReason(when: 'The run comes from *Edit Subtitles* with *Keep* or *Remove* choices for the file\'s cues, which only *Clean Subtitle Files* applies.', blocked: true)]
     private const string PLAN_LINE_CHOICES = 'Cue choices are not accepted by this task';
 
     /**

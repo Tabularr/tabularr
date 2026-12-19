@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Fix;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -82,7 +83,7 @@ class RebuildFrameCountMetadata extends AbstractBatchProcessor implements UsesDe
     #[\Override]
     public static function detailedMediaInfoLabelTitle(): string
     {
-        return "Waits for a file's Detailed MediaInfo before it rebuilds the file, because a fast read can leave the frame count empty for a file that has one.";
+        return NameMark::fromStars("Waits for a file's *Detailed MediaInfo* before it rebuilds the file, because a fast read can leave the frame count empty for a file that has one.");
     }
 
     /**

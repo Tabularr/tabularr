@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\HeldFileProbe;
@@ -2191,7 +2192,7 @@ class MediaInfoService
     ): Result {
         if ($this->keepsTimedOutVerdict($mediaFileId, $sourceMtime, $sourceSize)) {
             $this->logger->notice(sprintf(
-                'MediaInfo timed out again on %s, so the file stays marked as unreadable. The next Scan & Update reads it once more, and a plain scan skips it until the file changes.',
+                NameMark::fromStars('MediaInfo timed out again on %s, so the file stays marked as unreadable. The next *Scan & Update* reads it once more, and a plain scan skips it until the file changes.'),
                 LogText::path($filePath),
             ), LogCategory::forClass(self::LOG_CATEGORY));
 
@@ -2521,8 +2522,8 @@ class MediaInfoService
 
         return self::unreadableFailure(
             $message . ($timedOut
-                ? ' It is read again when the file changes, once by each Scan & Update, or by Re-read MediaInfo.'
-                : ' It is read again when the file changes, or by Re-read MediaInfo.'),
+                ? NameMark::fromStars(' It is read again when the file changes, once by each *Scan & Update*, or by *Re-read MediaInfo*.')
+                : NameMark::fromStars(' It is read again when the file changes, or by *Re-read MediaInfo*.')),
             $cause,
         );
     }
@@ -2784,7 +2785,7 @@ class MediaInfoService
                 }
             }
 
-            return Result::success('Detailed MediaInfo reads finished.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::success(NameMark::fromStars('*Detailed MediaInfo* reads finished.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         } finally {
             $this->shares = $previous;
             $this->answeredAt = [];
@@ -2801,7 +2802,7 @@ class MediaInfoService
      */
     private static function poolNotStarted(Result $ran): Result
     {
-        return Result::commandFailure('MediaInfo could not be started, so no Detailed MediaInfo was read: ' . $ran->getMessage())
+        return Result::commandFailure(NameMark::fromStars('MediaInfo could not be started, so no *Detailed MediaInfo* was read: ') . $ran->getMessage())
             ->withCategory(LogCategory::forClass(self::class))->withCause($ran);
     }
 
@@ -2948,7 +2949,7 @@ class MediaInfoService
             if ($this->awaitFolderOf($filePath)) {
                 $onRead($mediaFileId, $filePath, $shares->holds($filePath)
                     ? self::givenUpShareFailure($filePath)
-                    : Result::commandFailure('MediaInfo could not read the Detailed MediaInfo of ' . LogText::path($filePath) . ', so the file keeps what the fast read found. Its folder did not answer, so it is read again later.', LogLevel::Notice)
+                    : Result::commandFailure(NameMark::fromStars('MediaInfo could not read the *Detailed MediaInfo* of ') . LogText::path($filePath) . ', so the file keeps what the fast read found. Its folder did not answer, so it is read again later.', LogLevel::Notice)
                         ->withCategory(LogCategory::forClass(self::LOG_CATEGORY)));
 
                 return;
@@ -2984,7 +2985,7 @@ class MediaInfoService
     private static function givenUpShareFailure(string $filePath): Result
     {
         return Result::fileSystemFailure(
-            'MediaInfo did not read the Detailed MediaInfo of ' . LogText::path($filePath) . ', because its share stopped answering earlier in this run.',
+            NameMark::fromStars('MediaInfo did not read the *Detailed MediaInfo* of ') . LogText::path($filePath) . ', because its share stopped answering earlier in this run.',
             LogLevel::Verbose,
         )->withCategory(LogCategory::forClass(self::LOG_CATEGORY));
     }
@@ -3092,7 +3093,7 @@ class MediaInfoService
      */
     private function detailedReadFailure(MediaInfoGeneral $readFrom, string $filePath, Result $read, float $readSeconds, bool $toolFailed): Result
     {
-        $message = 'MediaInfo could not read the Detailed MediaInfo of ' . $filePath . ', so the file keeps what the fast read found.';
+        $message = NameMark::fromStars('MediaInfo could not read the *Detailed MediaInfo* of ') . $filePath . ', so the file keeps what the fast read found.';
         if ($toolFailed) {
             // The tool could not run, which says nothing about this file.
             return Result::commandFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::LOG_CATEGORY))->withCause($read);
@@ -3108,7 +3109,7 @@ class MediaInfoService
                 ->withCategory(LogCategory::forClass(self::LOG_CATEGORY));
         }
         $this->mediainfoRepository->markDetailedUnreadable($readFrom)->log($this->resultHandler, __METHOD__);
-        $message .= ' It is read again when the file changes, or when Read Detailed MediaInfo is run on it.';
+        $message .= NameMark::fromStars(' It is read again when the file changes, or when *Read Detailed MediaInfo* is run on it.');
 
         return self::unreadableFailure($message, $read->isFailure() ? $read : null);
     }

@@ -7,8 +7,10 @@ namespace Tests\Unit\Web\Views;
 use App\Connections\Registry\ConnectionChange;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Services\SettingsSearchIndex;
+use App\Core\Utils\SettingsPath;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Prose\EchoedCallTexts;
+use Tests\Support\Prose\JoinedTexts;
 use Tests\Support\Prose\MarkupText;
 use Tests\Support\Prose\MarkupTexts;
 use Tests\Support\Prose\UiNameList;
@@ -38,6 +40,12 @@ final class UiNamesAreMarkedTest extends TestCase
      */
     private const string NOT_YET_MARKED = __DIR__ . '/data/ui-names-not-yet-marked.php';
 
+    /**
+     * The plain texts outside the views that name a control as a plain word, such as a title, a
+     * label, or a word of a log line that is no control, each with the sentence and why.
+     */
+    private const string PLAIN_EXCEPTIONS = __DIR__ . '/data/ui-name-plain-exceptions.php';
+
     public function testEveryNameInATextThatCanShowMarkupIsMarked(): void
     {
         $unmarked = new UnmarkedNames(UiNameList::fromRepository(self::REPOSITORY), self::exceptions());
@@ -66,7 +74,7 @@ final class UiNamesAreMarkedTest extends TestCase
      */
     public function testEveryNameInATextWrittenOutsideTheViewsIsMarked(): void
     {
-        $unmarked = new UnmarkedNames(UiNameList::fromRepository(self::REPOSITORY));
+        $unmarked = new UnmarkedNames(UiNameList::fromRepository(self::REPOSITORY), self::plainExceptions());
         /** @var array<string, list<string>> $waiting */
         $waiting = require self::NOT_YET_MARKED;
         $findings = [];
@@ -95,6 +103,59 @@ final class UiNamesAreMarkedTest extends TestCase
             }
         }
         self::assertSame([], $stale, 'These texts mark their names now, or are gone, so remove them from tests/Unit/Web/Views/data/ui-names-not-yet-marked.php.');
+
+        $unused = array_map(
+            static fn(array $exception): string => implode(', ', (array) $exception['name']) . ': ' . ($exception['sentence'] ?? ''),
+            $unmarked->unusedExceptions(),
+        );
+        self::assertSame([], $unused, 'These exceptions allow a name in no plain text any more, so remove them from tests/Unit/Web/Views/data/ui-name-plain-exceptions.php.');
+    }
+
+    /**
+     * A text that a file joins from pieces with `.`, such as a literal and a constant, is read
+     * whole, so a name a constant brings into the sentence, or one a piece holds that is no sentence
+     * of its own, is marked where the sentence is written. `ToolAvailability::FIX_HINT` joined
+     * "Set its location under " to the path of Settings → Media Tools, and a run's row on the
+     * Tasks page showed the path in plain weight.
+     */
+    public function testEveryNameInATextJoinedFromPiecesIsMarked(): void
+    {
+        $list = UiNameList::fromRepository(self::REPOSITORY);
+        $unmarked = new UnmarkedNames($list, self::plainExceptions());
+        $findings = [];
+        foreach (JoinedTexts::fromRepository(self::REPOSITORY, $list) as $joined) {
+            foreach (JoinedTexts::findings($joined, $unmarked) as $finding) {
+                $findings[] = $joined['text']->file . ':' . $finding['line'] . ' names ' . $finding['name'] . ' without its mark: ' . $finding['text'];
+            }
+        }
+
+        self::assertSame([], $findings, 'Write a name a constant brings as NameMark::of(Constant) at run time, or between NameMark::OPEN and NameMark::CLOSE in a constant, and a name in a literal between asterisks.');
+    }
+
+    /** A joined text is read whole, and a finding is one no reader of a single literal makes. */
+    public function testAJoinedTextIsReadWholeAndFindsWhatNoLiteralShows(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            namespace Fixture;
+            use App\Core\Utils\SettingsPath;
+            final class Hint
+            {
+                private const string LABEL = 'Quick Select Mode';
+                private const string LONG = 'Choose Fit Content here.';
+                public const string FIX = 'Set its location under ' . SettingsPath::Tools->value . SettingsPath::LATER_ARROW . "Table\u{00A0}Options.";
+                public function a(string $file): string { return $file . ' turns on ' . self::LABEL . ' now, and ' . self::LONG; }
+                public function b(): string { return 'Open ' . \App\Core\Utils\NameMark::of(SettingsPath::Tools->value) . ' to set it.'; }
+            }
+            PHP;
+        $list = UiNameList::fromRepository(self::REPOSITORY);
+        $unmarked = new UnmarkedNames($list);
+        $names = [];
+        foreach (JoinedTexts::ofSource('fixture.php', $source, $list) as $joined) {
+            array_push($names, ...array_column(JoinedTexts::findings($joined, $unmarked), 'name'));
+        }
+
+        self::assertSame(['Settings → Media Tools → Table Options', 'Quick Select Mode'], $names, 'The path a constant brings, with the section after it, and a constant that is a name are found; a name inside another constant and a marked one are not.');
     }
 
     /** A plain text marks a name it writes between asterisks, and a name a sentence writes plain is found. */
@@ -263,7 +324,7 @@ final class UiNamesAreMarkedTest extends TestCase
     {
         $list = UiNameList::fromRepository(self::REPOSITORY);
         $this->addToAssertionCount(1);
-        foreach (self::exceptions() as $exception) {
+        foreach ([...self::exceptions(), ...self::plainExceptions()] as $exception) {
             foreach ((array) $exception['name'] as $name) {
                 self::assertTrue($list->has($name), $name . ' is no name of the list, so it needs no exception.');
                 if (isset($exception['sentence'])) {
@@ -494,6 +555,15 @@ final class UiNamesAreMarkedTest extends TestCase
         }
 
         return $findings;
+    }
+
+    /** @return list<array{name: string|list<string>, sentence?: string, page?: string, why: string}> */
+    private static function plainExceptions(): array
+    {
+        /** @var list<array{name: string|list<string>, sentence?: string, page?: string, why: string}> $exceptions */
+        $exceptions = require self::PLAIN_EXCEPTIONS;
+
+        return $exceptions;
     }
 
     /** @return list<array{name: string|list<string>, sentence?: string, page?: string, why: string}> */

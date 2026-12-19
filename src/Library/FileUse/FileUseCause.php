@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\FileUse;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\ScriptTaskApi;
@@ -47,7 +48,7 @@ enum FileUseCause: string
             self::IncompleteTail => 'with an incomplete media tail',
             self::RecentModification => 'recently modified',
             self::HardLink => 'hard-linked',
-            self::DetailedMediaInfo => 'waiting for Detailed MediaInfo',
+            self::DetailedMediaInfo => NameMark::fromStars('waiting for *Detailed MediaInfo*'),
             self::StatisticsWriter => 'waiting for Tabularr to read which program wrote their statistics tags',
             self::Other => 'reported in use',
         };

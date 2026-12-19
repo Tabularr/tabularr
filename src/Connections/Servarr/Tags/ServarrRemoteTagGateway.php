@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Tags;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionTypeDescriptor;
 use App\Connections\Servarr\Clients\ServarrItemClient;
 use App\Connections\Servarr\Clients\ServarrTagClient;
@@ -371,7 +372,7 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
         }
         if (count($others) === 1) {
             $says[] = sprintf(
-                '%s holds another %s under ID %d than the one %s read there, so the tag was not sent to it. Run Scan & Update to read %s again.',
+                NameMark::fromStars('%s holds another %s under ID %d than the one %s read there, so the tag was not sent to it. Run *Scan & Update* to read %s again.'),
                 $target->name,
                 $label,
                 array_key_first($others),
@@ -380,7 +381,7 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
             );
         } elseif ($others !== []) {
             $says[] = sprintf(
-                '%s holds other %s under %s of the IDs %s read there, so the tag was not sent to them. Run Scan & Update to read %s again.',
+                NameMark::fromStars('%s holds other %s under %s of the IDs %s read there, so the tag was not sent to them. Run *Scan & Update* to read %s again.'),
                 $target->name,
                 $labels,
                 CountFormatter::format(count($others)),

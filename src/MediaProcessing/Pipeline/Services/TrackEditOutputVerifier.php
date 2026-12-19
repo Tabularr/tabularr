@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Pipeline\Services;
 
+use App\Core\Utils\NameMark;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
@@ -73,7 +74,7 @@ class TrackEditOutputVerifier
             $default = is_array($disposition) ? ($disposition['default'] ?? null) : null;
             if ($default !== ($stream['default'] ? 1 : 0)) {
                 return Result::invalidMetadataFailure(sprintf(
-                    'Track edit output stream %d did not retain the requested Default flag; the original is preserved.',
+                    NameMark::fromStars('Track edit output stream %d did not retain the requested *Default* flag; the original is preserved.'),
                     $index,
                 ));
             }

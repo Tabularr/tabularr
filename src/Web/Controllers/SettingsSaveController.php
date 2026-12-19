@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Backup\LibraryList\LibraryListFolder;
 use App\Config\AppSettingsRepository;
 use App\Config\Cli\FinishedOutput;
@@ -196,7 +197,7 @@ final class SettingsSaveController
         }
         $moved = $this->scheduleZoneRealigner->realignFrom($zone)->log($this->resultHandler, __METHOD__);
 
-        return $moved->isSuccess() ? $saved : Result::databaseFailure('The Timezone was saved, and not every schedule moved to it. ' . ReaderMessage::of($moved))->withFailureReason(MessageAudience::Reader)->withCause($moved);
+        return $moved->isSuccess() ? $saved : Result::databaseFailure(NameMark::fromStars('The *Timezone* was saved, and not every schedule moved to it. ') . ReaderMessage::of($moved))->withFailureReason(MessageAudience::Reader)->withCause($moved);
     }
 
     /**
@@ -310,7 +311,7 @@ final class SettingsSaveController
         if ($ordersStored->isFailure()) {
             $this->logger->warning('saveMetadataPage could not store an order: ' . $ordersStored->getMessage(), LogCategory::forClass(self::class));
 
-            return Response::html($this->saveStatusHtml('Metadata Priority could not be saved. ' . ReaderMessage::of($ordersStored), true));
+            return Response::html($this->saveStatusHtml(NameMark::fromStars('*Metadata Priority* could not be saved. ') . ReaderMessage::of($ordersStored), true));
         }
 
         $message = 'Settings saved.';
@@ -430,8 +431,8 @@ final class SettingsSaveController
     private static function mergeNotice(Result $launched): string
     {
         return $launched->isSuccess()
-            ? 'Rebuild Title Metadata is queued and applies it to every title.'
-            : 'Rebuild Title Metadata could not be queued, so titles keep their values for now. ' . ReaderMessage::of($launched);
+            ? NameMark::fromStars('*Rebuild Title Metadata* is queued and applies it to every title.')
+            : NameMark::fromStars('*Rebuild Title Metadata* could not be queued, so titles keep their values for now. ') . ReaderMessage::of($launched);
     }
 
     /**
@@ -696,32 +697,32 @@ final class SettingsSaveController
         if ($page === SettingsPage::Tasks && isset($fields['tasks.file_use.encoder_sibling_prefix'])) {
             $prefix = Cast::toString($request->getInputParam('tasks.file_use.encoder_sibling_prefix', ''));
             if (!DotSiblingProbe::validPrefix($prefix)) {
-                return 'Encoder Prepended Character must be one valid filename character.';
+                return NameMark::fromStars('*Encoder Prepended Character* must be one valid filename character.');
             }
         }
         if ($page === SettingsPage::Tasks && isset($fields['tasks.file_use.processing_scope'])
             && EncoderQueueScope::tryFrom($request->getStringInput('tasks.file_use.processing_scope')) === null) {
-            return 'Encoder Queue Check is not a recognized option.';
+            return NameMark::fromStars('*Encoder Queue Check* is not a recognized option.');
         }
         if ($page === SettingsPage::Scanning && isset($fields[DetailedMediaInfoMode::SETTING])
             && DetailedMediaInfoMode::tryFrom($request->getStringInput(DetailedMediaInfoMode::SETTING)) === null) {
-            return 'Detailed MediaInfo is not a recognized option.';
+            return NameMark::fromStars('*Detailed MediaInfo* is not a recognized option.');
         }
         if ($page === SettingsPage::Scanning && isset($fields[SpeechCheckSetting::KEY])
             && SpeechCheckSetting::tryFrom($request->getStringInput(SpeechCheckSetting::KEY)) === null) {
-            return 'Check New Subtitles Against the Audio is not a recognized option.';
+            return NameMark::fromStars('*Check New Subtitles Against the Audio* is not a recognized option.');
         }
         if ($page === SettingsPage::Tasks && isset($fields['tasks.hard_link_policy'])
             && HardLinkPolicy::tryFrom($request->getStringInput('tasks.hard_link_policy')) === null) {
-            return 'Hard-Linked Files is not a recognized option.';
+            return NameMark::fromStars('*Hard-Linked Files* is not a recognized option.');
         }
         if ($page === SettingsPage::Tasks && isset($fields[FinishedOutput::SETTING])
             && FinishedOutput::tryFrom($request->getStringInput(FinishedOutput::SETTING)) === null) {
-            return 'Finished Output is not a recognized option.';
+            return NameMark::fromStars('*Finished Output* is not a recognized option.');
         }
         if ($page === SettingsPage::Tasks && isset($fields['tasks.health_dismiss_review'])
             && HealthDismissReview::tryFrom($request->getStringInput('tasks.health_dismiss_review')) === null) {
-            return 'Dismiss Action is not a recognized option.';
+            return NameMark::fromStars('*Dismiss Action* is not a recognized option.');
         }
         if ($page !== SettingsPage::Scanning) {
             return null;
@@ -797,7 +798,7 @@ final class SettingsSaveController
             return null;
         }
 
-        return 'Custom Folder needs a Temp Folder. Choose a folder, or set Working File Location back to Beside the File.';
+        return NameMark::fromStars('*Custom Folder* needs a *Temp Folder*. Choose a folder, or set *Working File Location* back to *Beside the File*.');
     }
 
     /**
@@ -1014,7 +1015,7 @@ final class SettingsSaveController
             if ($saved->isFailure()) {
                 return Response::json(['ok' => false, 'message' => $name . ' could not be saved. ' . ReaderMessage::of($saved)], 500);
             }
-            $this->eventRecorder->record(EventType::SettingsChanged, 'Settings updated: 1 value changed on the Subtitles page.');
+            $this->eventRecorder->record(EventType::SettingsChanged, NameMark::fromStars('Settings updated: 1 value changed on the *Subtitles* page.'));
         }
 
         return Response::json(['ok' => true, 'message' => 'Added “' . $text . '” to ' . $name . ' on ' . SettingsPath::Subtitles->value . '.']);
@@ -1090,7 +1091,7 @@ final class SettingsSaveController
         ))));
         $clientFilesystem = ClientFilesystem::tryFrom($filesystemValue);
         if ($clientFilesystem === null) {
-            return Response::html($this->saveStatusHtml('Client Filesystem must be Windows or Linux / macOS.', true));
+            return Response::html($this->saveStatusHtml(NameMark::fromStars('*Client Filesystem* must be Windows or Linux / macOS.'), true));
         }
         $prefixes = is_array($rawPrefixes) ? $rawPrefixes : [];
         $serverPaths = is_array($rawServerPaths) ? $rawServerPaths : [];
@@ -1206,7 +1207,7 @@ final class SettingsSaveController
             foreach (ExtensionListParser::parsePatterns($raw) as $pattern) {
                 $problem = GlobPattern::validate($pattern);
                 if ($problem !== null) {
-                    return sprintf('Exclude Path Patterns under %s holds "%s", which cannot be used: %s', $label, $pattern, $problem);
+                    return sprintf(NameMark::fromStars('*Exclude Path Patterns* under %s holds "%s", which cannot be used: %s'), $label, $pattern, $problem);
                 }
             }
         }
@@ -1410,7 +1411,7 @@ final class SettingsSaveController
         if (SettingsRegistry::isAutoValue($key, $value)) {
             return Result::successWithArray(
                 ['value' => SettingsRegistry::AUTO],
-                'Setting key=' . $key . ' set to Automatic.',
+                'Setting key=' . $key . NameMark::fromStars(' set to *Automatic*.'),
                 LogLevel::Debug,
             )->withCategory(LogCategory::forClass(self::class));
         }

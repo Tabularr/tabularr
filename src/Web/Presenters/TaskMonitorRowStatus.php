@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Execution\History\ReportUnitState;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -99,7 +100,8 @@ enum TaskMonitorRowStatus: string
             in_array($status, ['processing', 'running', 'starting'], true) => self::Processing,
             in_array($status, ['failed', 'errored'], true)                 => self::Failed,
             $effect === 'deferred'                                         => self::Deferred,
-            $status === 'skipped' && $report?->summary === FileReport::REASON_STAGED => self::WaitingInStaged,
+            // A run stored the reason plain before it marked its name, so the words alone are compared.
+            $status === 'skipped' && NameMark::plain($report->summary ?? '') === NameMark::plain(FileReport::REASON_STAGED) => self::WaitingInStaged,
             $status === 'skipped' && $report?->code === FileReport::CODE_STAGED_BY_OTHER_TASK => self::WaitingInStaged,
             $status === 'skipped' && $report?->code === FileReport::CODE_REJECTED    => self::Rejected,
             $status === 'skipped'                                          => self::Skipped,

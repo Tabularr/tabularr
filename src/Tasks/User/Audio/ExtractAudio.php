@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Audio;
 
+use App\Core\Utils\NameMark;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\ValueCatalog;
@@ -82,6 +83,6 @@ class ExtractAudio extends AbstractTrackExtractionTask implements UsesDetailedMe
 
     public static function detailedMediaInfoLabelTitle(): string
     {
-        return "Waits for a file's Detailed MediaInfo before it picks the tracks to extract by their codec or their role, such as commentary, because a fast read can get those wrong.";
+        return NameMark::fromStars("Waits for a file's *Detailed MediaInfo* before it picks the tracks to extract by their codec or their role, such as commentary, because a fast read can get those wrong.");
     }
 }

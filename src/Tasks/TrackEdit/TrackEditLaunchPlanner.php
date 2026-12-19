@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackEdit;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -210,7 +211,7 @@ final class TrackEditLaunchPlanner
             return Result::invalidArgumentFailure(LibraryPathGuard::outsideLibraryRefusal($outside[0]), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         if ($sources === []) {
-            return Result::invalidArgumentFailure('Preset-only Edit Tracks launch has no file targets.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('Preset-only *Edit Tracks* launch has no file targets.'), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
         $entries = [];
@@ -400,13 +401,13 @@ final class TrackEditLaunchPlanner
                 // Refuse rather than guess. An uncounted scope is the case this guard
                 // exists for, and expanding it anyway would restore the bug.
                 return Result::databaseFailure(
-                    'Could not size the folder scope for this Edit Tracks launch: ' . ReaderMessage::of($count),
+                    NameMark::fromStars('Could not size the folder scope for this *Edit Tracks* launch: ') . ReaderMessage::of($count),
                 )->withFailureReason(MessageAudience::Reader)->withCause($count)->withCategory(LogCategory::forClass(self::class));
             }
             $total += $count->getValue();
             if ($total > SettingsRegistry::TRACK_EDIT_LAUNCH_MAX_FILES) {
                 return Result::invalidArgumentFailure(sprintf(
-                    'This Edit Tracks launch covers more than %d files '
+                    NameMark::fromStars('This *Edit Tracks* launch covers more than %d files ')
                     . '(%s holds %d on its own). Target a title or season folder instead of a whole library.',
                     SettingsRegistry::TRACK_EDIT_LAUNCH_MAX_FILES,
                     LogText::path($directory),

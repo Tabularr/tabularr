@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
@@ -79,7 +80,7 @@ final readonly class AppReachCheck
             $logo = ConnectionTypes::find($connection->type)->logo ?? '';
             $problem = AppAddress::problem($address);
             if (trim($address) === '' || $problem !== null) {
-                $results[] = ['name' => $connection->name, 'logo' => $logo, 'address' => $address, 'reach' => 'invalid', 'detail' => $problem ?? 'Tabularr Address is empty.'];
+                $results[] = ['name' => $connection->name, 'logo' => $logo, 'address' => $address, 'reach' => 'invalid', 'detail' => $problem ?? NameMark::fromStars('*Tabularr Address* is empty.')];
                 continue;
             }
             // Each app is a step of its own, so apps that answer slowly do not end the check partway.

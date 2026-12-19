@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -53,7 +54,7 @@ final readonly class SubtitleApplyController
     {
         $jobId = $request->getIntQuery('job');
         if ($jobId < 1) {
-            $this->logger->notice('The files that changed after Edit Subtitles read them were asked for without a run.', LogCategory::forClass(self::CATEGORY));
+            $this->logger->notice(NameMark::fromStars('The files that changed after *Edit Subtitles* read them were asked for without a run.'), LogCategory::forClass(self::CATEGORY));
             return ApiResponder::error('A run is needed.', 400, 'validation_error');
         }
         $sentence = $this->changedFiles->sentence($jobId)->log($this->resultHandler, __METHOD__);
@@ -70,13 +71,13 @@ final readonly class SubtitleApplyController
     {
         $jobId = $request->getIntQuery('job');
         if ($jobId < 1) {
-            $this->logger->notice('The files Move to Trash left were asked for without a run.', LogCategory::forClass(self::CATEGORY));
+            $this->logger->notice(NameMark::fromStars('The files *Move to Trash* left were asked for without a run.'), LogCategory::forClass(self::CATEGORY));
             return ApiResponder::error('A run is needed.', 400, 'validation_error');
         }
         $sentence = $this->trashWaits->sentence($jobId, time())->log($this->resultHandler, __METHOD__);
         if ($sentence->isFailure()) {
-            $this->logger->error('Could not read the files Move to Trash left in run ' . $jobId . ': ' . $sentence->getMessage(), LogCategory::forClass(self::CATEGORY));
-            return ApiResponder::error('The files Move to Trash left could not be read.', 500, 'read_failed');
+            $this->logger->error(NameMark::fromStars('Could not read the files *Move to Trash* left in run ') . $jobId . ': ' . $sentence->getMessage(), LogCategory::forClass(self::CATEGORY));
+            return ApiResponder::error(NameMark::fromStars('The files *Move to Trash* left could not be read.'), 500, 'read_failed');
         }
 
         return ApiResponder::ok(['sentence' => $sentence->getValue()]);

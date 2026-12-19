@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Backup\PreUpdateBackupCompression;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
@@ -61,7 +62,7 @@ final class CompressUpdateBackupsLauncher
             return $launched;
         }
 
-        return Result::successWithBool(true, 'Compress Update Backups queued after the update, to start once the startup wait ends.', LogLevel::Info)
+        return Result::successWithBool(true, NameMark::fromStars('*Compress Update Backups* queued after the update, to start once the startup wait ends.'), LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

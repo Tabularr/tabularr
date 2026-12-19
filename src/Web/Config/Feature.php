@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Config;
 
+use App\Core\Utils\NameMark;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionNeed;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
@@ -206,7 +207,7 @@ enum Feature: string
                 new FeatureSetting(
                     SubtitleChecks::LANGUAGES_SETTING,
                     'Languages to List',
-                    'Lists only the subtitles in these languages, so that a subtitle in any other language never reaches the page. Add a language to check its subtitles too, and the page then shows a Language filter.',
+                    NameMark::fromStars('Lists only the subtitles in these languages, so that a subtitle in any other language never reaches the page. Add a language to check its subtitles too, and the page then shows a *Language* filter.'),
                     FeatureControl::Languages,
                     'Lists only the subtitles in these languages.',
                 ),
@@ -219,7 +220,7 @@ enum Feature: string
                 new FeatureSetting(
                     SubtitleChecks::LIST_EMBEDDED_SETTING,
                     'List Embedded Subtitles',
-                    'Lists each subtitle track inside a video as well as the subtitle files, and the page then shows an Origin filter. It is off unless you turn it on, because most embedded subtitles are already synced.',
+                    NameMark::fromStars('Lists each subtitle track inside a video as well as the subtitle files, and the page then shows an *Origin* filter. It is off unless you turn it on, because most embedded subtitles are already synced.'),
                     brief: 'Lists each subtitle track inside a video too. It is off unless you turn it on, because most embedded subtitles are already synced.',
                     // Setup leaves it out, because it is off by default and editing embedded
                     // subtitles has had less testing than subtitle files.

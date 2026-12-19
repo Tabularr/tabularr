@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Convert;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -191,7 +192,7 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
     #[\Override]
     public static function detailedMediaInfoLabelTitle(): string
     {
-        return "Waits for a file's Detailed MediaInfo before it titles the audio tracks with their format, because a fast read can give DTS for a DTS-HD Master Audio track and TrueHD for a TrueHD track with Atmos.";
+        return NameMark::fromStars("Waits for a file's *Detailed MediaInfo* before it titles the audio tracks with their format, because a fast read can give DTS for a DTS-HD Master Audio track and TrueHD for a TrueHD track with Atmos.");
     }
 
     #[\Override]

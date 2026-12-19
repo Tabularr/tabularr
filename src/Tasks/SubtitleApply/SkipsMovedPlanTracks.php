@@ -19,7 +19,7 @@ use App\Tasks\Batch\Results\TaskSkip;
  */
 trait SkipsMovedPlanTracks
 {
-    #[SkipReason(when: 'The run comes from Edit Subtitles, and a track it planned is no longer at the position, or no longer carries the ID, its preview read.', blocked: true)]
+    #[SkipReason(when: 'The run comes from *Edit Subtitles*, and a track it planned is no longer at the position, or no longer carries the ID, its preview read.', blocked: true)]
     private const string PLAN_TRACK_MOVED = 'A planned track is no longer where its preview found it';
 
     /**

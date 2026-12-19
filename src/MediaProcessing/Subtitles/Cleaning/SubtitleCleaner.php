@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Cleaning;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
@@ -309,7 +310,7 @@ class SubtitleCleaner
         return Result::noOp(
             $this->trackLabel($subtitleFile) . ': skipped, this subtitle is '
             . ($language ?? 'undetermined')
-            . ' and its language is outside Subtitle Languages to Clean.',
+            . NameMark::fromStars(' and its language is outside *Subtitle Languages to Clean*.'),
             LogLevel::Verbose,
         );
     }

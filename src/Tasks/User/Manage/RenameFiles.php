@@ -164,7 +164,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     #[SkipReason(when: 'An undo of a rename to an episode order cannot save watch history first, so it renames nothing. The cause follows the reason.', blocked: true)]
     private const string NOT_SAVED = 'Watch history could not be saved';
 
-    #[SkipReason(when: 'An undo of a rename to an episode order finds Set Episode Order in Media Servers, a .plexmatch task, or another rename to an order at work on the series. Which one follows the reason.', blocked: true)]
+    #[SkipReason(when: 'An undo of a rename to an episode order finds *Set Episode Order in Media Servers*, a .plexmatch task, or another rename to an order at work on the series. Which one follows the reason.', blocked: true)]
     private const string BUSY = 'Another task is working on the series';
 
     #[SkipReason(when: 'An undo of a rename to an episode order over several series cannot read the marks of this one again, so it is left as it is. The cause follows the reason.', blocked: true)]
@@ -200,7 +200,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     #[SkipReason(when: 'A template rename meets one part of an episode split over several files, such as `pt1` and `pt2`, because no template token holds the part number and both parts would take one name.')]
     private const string EPISODE_PART = 'Each part of an episode in parts keeps its name';
 
-    #[SkipReason(when: 'A rename by the Naming Formats meets a file that is not an episode or a movie, such as a music file or a file in a library of other videos, which no Naming Format names.')]
+    #[SkipReason(when: 'A rename by the *Naming Formats* meets a file that is not an episode or a movie, such as a music file or a file in a library of other videos, which no Naming Format names.')]
     private const string NO_NAMING_FORMAT = 'No Naming Format names this kind of file';
 
     #[SkipReason(when: 'The template uses a field that holds a path, such as the file\'s folder.', blocked: true)]

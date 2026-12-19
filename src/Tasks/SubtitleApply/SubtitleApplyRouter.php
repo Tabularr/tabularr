@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\FinishedOutput;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -64,10 +65,10 @@ readonly class SubtitleApplyRouter
 
     public const string REASON_UNREADABLE = 'This subtitle could not be read.';
 
-    public const string REASON_LINE_CHOICES = 'Cue choices apply only to Clean, and kept lines only to Sync to Audio.';
+    public const string REASON_LINE_CHOICES = 'Cue choices apply only to Clean, and kept lines only to ' . NameMark::OPEN . 'Sync to Audio' . NameMark::CLOSE . '.';
     public const string REASON_CUE_EDITS = 'Cues edited by hand apply only to Clean and Fix.';
     public const string REASON_UNDONE_CHANGES = 'Changes left out apply only to Fix.';
-    public const string REASON_EDITED_CUES = 'A whole list of cues applies only to Edit.';
+    public const string REASON_EDITED_CUES = 'A whole list of cues applies only to ' . NameMark::OPEN . 'Edit' . NameMark::CLOSE . '.';
 
     public const string REASON_UNKNOWN_LANGUAGE = 'This language is not one Tabularr knows.';
 
@@ -75,7 +76,7 @@ readonly class SubtitleApplyRouter
 
     public const string REASON_MIXED_VIDEO_FORMATS = 'Convert ASS and WebVTT tracks of this video in separate Applies.';
 
-    public const string REASON_SAME_TARGET = 'Another subtitle of this Apply converts to the same name.';
+    public const string REASON_SAME_TARGET = 'Another subtitle of this ' . NameMark::OPEN . 'Apply' . NameMark::CLOSE . ' converts to the same name.';
 
     public function __construct(
         private SubtitleInventoryService $inventory,
@@ -540,7 +541,7 @@ readonly class SubtitleApplyRouter
         foreach ($videos as $videoId => $video) {
             $entry = $this->trackEditPlanner->removal($videoId, $video['path'], $video['orders'])->log($this->resultHandler, __METHOD__);
             if ($entry->isFailure()) {
-                $this->logger->warning('Move to Trash could not plan the tracks of video ' . $videoId . ': ' . $entry->getMessage(), LogChannel::SUBTITLE_APPLY);
+                $this->logger->warning(NameMark::fromStars('*Move to Trash* could not plan the tracks of video ') . $videoId . ': ' . $entry->getMessage(), LogChannel::SUBTITLE_APPLY);
                 foreach ($video['keys'] as $key) {
                     $refused[] = ['key' => $key, 'reason' => self::REASON_TRACKS_UNREADABLE];
                 }

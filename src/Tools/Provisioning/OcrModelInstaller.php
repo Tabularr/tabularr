@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\FailureCause;
@@ -46,7 +47,7 @@ final class OcrModelInstaller
         $staging = ManagedToolPaths::stagingRoot() . DIRECTORY_SEPARATOR . 'tessdata-' . bin2hex(random_bytes(6));
         if (!self::makeDirectory($target) || !self::makeDirectory($staging)) {
             return Result::fileSystemFailure('Tabularr could not create the folder ' . LogText::path($target)
-                . ' for the models, so nothing was downloaded. Check that the account Tabularr runs as can write to its data folder, then press Install again.')
+                . NameMark::fromStars(' for the models, so nothing was downloaded. Check that the account Tabularr runs as can write to its data folder, then press *Install* again.'))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $total = array_sum(array_map(static fn(OcrModel $model): int => $model->bytes, $missing));
@@ -67,7 +68,7 @@ final class OcrModelInstaller
                 }
                 if (!@rename($file, OcrModels::pathOf($model))) {
                     return Result::fileSystemFailure('The ' . $model->language . ' model was downloaded, but Tabularr could not put it in '
-                        . LogText::path($target) . ', so it was not installed. Check that the account Tabularr runs as can write to that folder, then press Install again.')
+                        . LogText::path($target) . NameMark::fromStars(', so it was not installed. Check that the account Tabularr runs as can write to that folder, then press *Install* again.'))
                         ->withCategory(LogCategory::forClass(self::class));
                 }
                 $done += $model->bytes;
@@ -105,7 +106,7 @@ final class OcrModelInstaller
     private static function notDownloaded(OcrModel $model, Result $downloaded): Result
     {
         if ($downloaded->getFailureReason() === FailureCause::Internet) {
-            return Result::commandFailure('The ' . $model->language . ' model was not downloaded, because the download server cannot be reached. Check that this computer reaches the internet, then press Install again.')
+            return Result::commandFailure('The ' . $model->language . NameMark::fromStars(' model was not downloaded, because the download server cannot be reached. Check that this computer reaches the internet, then press *Install* again.'))
                 ->withCause($downloaded)
                 ->withFailureReason(FailureCause::Internet)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -119,7 +120,7 @@ final class OcrModelInstaller
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::commandFailure('The ' . $model->language . ' model was not downloaded, because the download stopped or the server answered with an error. Press Install again.')
+        return Result::commandFailure('The ' . $model->language . NameMark::fromStars(' model was not downloaded, because the download stopped or the server answered with an error. Press *Install* again.'))
             ->withCause($downloaded)
             ->withCategory(LogCategory::forClass(self::class));
     }
@@ -131,7 +132,7 @@ final class OcrModelInstaller
         if ($size !== $model->bytes) {
             // A short file is most often a download that stopped, which a second try mends.
             return Result::fileSizeFailure(sprintf(
-                'The downloaded %s model is %s, and Tabularr expects %d, so it was not kept. The download may have stopped early, so press Install again.',
+                NameMark::fromStars('The downloaded %s model is %s, and Tabularr expects %d, so it was not kept. The download may have stopped early, so press *Install* again.'),
                 $model->language,
                 is_int($size) ? $size . ' bytes' : 'of a size Tabularr cannot read',
                 $model->bytes,
@@ -140,7 +141,7 @@ final class OcrModelInstaller
         $actual = @hash_file('sha256', $file);
         if (!is_string($actual) || !hash_equals($model->sha256, strtolower($actual))) {
             return Result::unexpectedValueFailure(sprintf(
-                'The downloaded %s model is not the file Tabularr expects, so it was not kept. Press Install again, and if the same happens, the model has changed where Tabularr downloads it.',
+                NameMark::fromStars('The downloaded %s model is not the file Tabularr expects, so it was not kept. Press *Install* again, and if the same happens, the model has changed where Tabularr downloads it.'),
                 $model->language,
             ))->withCause(Result::unexpectedValueFailure(sprintf(
                 'The SHA-256 of %s is %s, and the pinned one is %s.',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\UnreachableRootGuard;
@@ -271,7 +272,7 @@ final class PathActionController
         }
 
         if ($destinationPath === '') {
-            return $again('Destination Path is required.', $operationMode);
+            return $again(NameMark::fromStars('*Destination Path* is required.'), $operationMode);
         }
 
         $resolvedMode = $this->planBuilder->resolveOperationMode($fileIds, $folderPaths, $operationMode);
@@ -451,7 +452,7 @@ final class PathActionController
         }
 
         if ($destinationPath === '') {
-            return $again('Destination Path is required.', $operationMode);
+            return $again(NameMark::fromStars('*Destination Path* is required.'), $operationMode);
         }
 
         $resolvedMode = $this->planBuilder->resolveOperationMode($fileIds, $folderPaths, $operationMode);
@@ -586,7 +587,7 @@ final class PathActionController
                 return new Response('', 200, ['Content-Type' => 'text/html; charset=UTF-8']);
             }
             if (PathNormalizer::holdsASeparator($newName) || $newName === '' || $newName === '.' || $newName === '..') {
-                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'New Name must be a bare folder name, with no slashes, and not "." or "..".', $askConnections, $checkFileUse);
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, NameMark::fromStars('*New Name* must be a bare folder name, with no slashes, and not "." or "..".'), $askConnections, $checkFileUse);
             }
 
             // A folder rename is a folder move into a same-parent, renamed directory:
@@ -659,7 +660,7 @@ final class PathActionController
                 'entries'        => [['media_file_id' => $fileId, 'path' => $file->filePath, 'new_name' => $newName]],
             ];
             if (RenamePlan::fromArray($plan)->isFailure()) {
-                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'New Name must be a bare file name, with no slashes, and not "." or "..".', $askConnections, $checkFileUse);
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, NameMark::fromStars('*New Name* must be a bare file name, with no slashes, and not "." or "..".'), $askConnections, $checkFileUse);
             }
             $launch = $this->taskHandler->launch([
                 'task_key'        => $this->taskRegistry->keyFor(RenameFiles::class),

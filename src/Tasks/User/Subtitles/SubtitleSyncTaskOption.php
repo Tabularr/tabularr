@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
+use App\Core\Utils\NameMark;
 use App\Core\Models\Result;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
@@ -86,7 +87,7 @@ final class SubtitleSyncTaskOption
                 ['value' => self::METHOD_SPEECH, 'label' => 'Against the Audio'],
             ]],
         ['key' => self::AUDIO_TRACK, 'type' => 'select', 'label' => 'Audio Track', 'heading' => 'Sync',
-            'description' => 'With Against the Audio, the audio track to listen to. Original Language listens to the track in the film\'s original language, and Track 1 is the first audio track of the video.',
+            'description' => 'With ' . NameMark::OPEN . 'Against the Audio' . NameMark::CLOSE . ', the audio track to listen to. ' . NameMark::OPEN . 'Original Language' . NameMark::CLOSE . ' listens to the track in the film\'s original language, and Track 1 is the first audio track of the video.',
             'options' => self::AUDIO_TRACK_OPTIONS],
         ['key' => self::SPEEDS, 'type' => 'select', 'label' => 'Speeds to Try', 'heading' => 'Sync',
             'description' => 'With Against the Audio, the speed changes the check tries besides no change. Changes to and from 25 fps tries a subtitle timed for a 25 fps video on a 23.976 or 24 fps video, and the other way. Every Frame Rate Change also tries 23.976 to 24 and 24 to 23.976.',
@@ -114,7 +115,7 @@ final class SubtitleSyncTaskOption
             ]],
         ['key' => self::FACTOR, 'type' => 'number', 'label' => 'Custom Speed Factor', 'unit' => '×', 'heading' => 'Sync',
             'min' => SubtitleSyncChange::MIN_FACTOR, 'max' => SubtitleSyncChange::MAX_FACTOR, 'step' => 0.0001,
-            'description' => 'With the Custom speed, every time is multiplied by this factor before the offset. 1.0427 makes the subtitle 4.27% longer.'],
+            'description' => 'With the ' . NameMark::OPEN . 'Custom' . NameMark::CLOSE . ' speed, every time is multiplied by this factor before the offset. 1.0427 makes the subtitle 4.27% longer.'],
     ];
 
     /** The Audio Track menu: the track in the film's original language, then the tracks by their place. */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Housekeeping;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -54,7 +55,7 @@ class MediaInfoHistoryPruner
             ), LogCategory::forClass(self::class));
         }
 
-        return Result::successWithInt($deleted, 'MediaInfo History pruned.', LogLevel::Debug)
+        return Result::successWithInt($deleted, NameMark::fromStars('*MediaInfo History* pruned.'), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

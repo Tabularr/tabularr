@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Speech;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
@@ -56,7 +57,7 @@ final class SpeechCheckWords
             SpeechCheckKind::Cut => 'The subtitle has ' . CountFormatter::withNoun(count($check->removedLines), 'line', 'lines') . ' of a scene the video lacks.',
             SpeechCheckKind::Parts => 'The video was cut differently, so the lines need moving in ' . count($check->parts) . ' parts, each by its own amount.',
             SpeechCheckKind::Unclear => ($check->refusal === SpeechRefusal::PartsCross ? 'Tabularr found no sync it can trust, because ' : 'Tabularr found no place in the audio to move the lines to, because ')
-                . self::reason($check) . '. It moved no line, and you can still move the lines yourself with Basic Sync.',
+                . self::reason($check) . NameMark::fromStars('. It moved no line, and you can still move the lines yourself with *Basic Sync*.'),
             SpeechCheckKind::TooFewLines, SpeechCheckKind::OnlyDub, SpeechCheckKind::NotRead => ucfirst(self::reason($check)) . '.',
         };
     }
@@ -71,7 +72,7 @@ final class SpeechCheckWords
     public static function syncLeavesIt(SpeechCheck $check): string
     {
         return $check->kind() === SpeechCheckKind::InSync
-            ? 'Sync to Audio leaves lines less than a quarter of a second early as they are.'
+            ? NameMark::fromStars('*Sync to Audio* leaves lines less than a quarter of a second early as they are.')
             : '';
     }
 

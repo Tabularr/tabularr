@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -65,7 +66,7 @@ final class MetadataLockController
 
         return $launched->isFailure()
             ? $this->blockResponse($titleId, $source, ReaderMessage::of($launched), true)
-            : $this->blockResponse($titleId, $source, 'Unlock Titles and Summaries in Media Servers is queued for this series or movie.');
+            : $this->blockResponse($titleId, $source, NameMark::fromStars('*Unlock Titles and Summaries in Media Servers* is queued for this series or movie.'));
     }
 
     /** POST /ui/tasks/{id}/undo-lock */
@@ -74,7 +75,7 @@ final class MetadataLockController
         $id = $request->getRouteId() ?? 0;
         $result = $this->undoLauncher->launch($id)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailureOrNoOp()) {
-            $this->logger->notice('Undo Lock failed id=' . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('*Undo Lock* failed id=') . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
 
             return ApiResponder::error(ReaderMessage::of($result), $result->isFileNotFoundFailure() ? 404 : 400, 'task_undo_failed');
         }

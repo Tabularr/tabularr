@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
@@ -50,7 +51,7 @@ class MatcherCalibrationSystemTask implements ExecutableTask
     public function validate(TaskExecutionContext $context): Result
     {
         if (!$this->config->fileSettingBool('development_mode')) {
-            return Result::invalidArgumentFailure('Matcher Calibration runs only with development_mode on.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Matcher Calibration* runs only with development_mode on.'), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         $rescore = self::rescoreRun($context);
         $refusal = $rescore > 0 ? '' : self::options($context)->refusal();

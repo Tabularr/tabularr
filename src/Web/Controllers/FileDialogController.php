@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
@@ -113,7 +114,7 @@ final class FileDialogController
         $expectedHash = $request->getStringQuery('selection_hash', '');
         if ($request->getStringQuery('folder_path', '') !== '' && $expectedHash !== ''
             && !hash_equals($expectedHash, SelectionHash::ofIds($fileIds))) {
-            return Response::html(InlineStatus::error('Open Bulk Rename again because the folder changed while the dialog was loading.'));
+            return Response::html(InlineStatus::error(NameMark::fromStars('Open *Bulk Rename* again because the folder changed while the dialog was loading.')));
         }
         if (empty($fileIds)) {
             return Response::html(InlineStatus::error('No files selected.'));

@@ -74,13 +74,6 @@ return [
     ],
     'src/Config/SettingsRegistry.php' => [
         'derived per machine. Resolve it through App\\Config\\Automatic\\AutomaticSettings',
-        'unregistered operational keys through Config::get*Setting() with an explicit default.',
-    ],
-    'src/Connections/Jellyfin/Clients/JellyfinFamilyApiClient.php' => [
-        '/Episodes?',
-        '/Refresh?',
-        '/Tags?',
-        '/Rating?userId=',
     ],
     'src/Connections/Jellyfin/JellyfinModule.php' => [
         'The "Display order" setting of a show, in the dialog that Edit metadata opens from the show\'s menu in Jellyfin. A library has no setting for it.',
@@ -157,9 +150,6 @@ return [
         'The file match no longer fits its Sonarr or Radarr connection. Run Scan & Update to refresh file matches.',
         'The remote file no longer matches this path. Run Scan & Update to refresh file matches.',
     ],
-    'src/Connections/Servarr/Services/ServarrSyncService.php' => [
-        'Done. Total=%s Updated=%d Unchanged=%d Skipped=%d Failed=%s NotListed=%s Files=%d/%d matched',
-    ],
     'src/Connections/Servarr/Services/ServarrTitleEdits.php' => [
         'Read the Edit Title form of %s %d from %s.',
         'Edit Title stopped a Save to %s that names an option it does not offer.',
@@ -206,381 +196,11 @@ return [
         'A file of the database a kept Folder view was built from, which a restore never reads, because the restored change journal has a new token and the view is built again.',
         'A file of the database a kept Flat view order was built from, which a restore never reads, because the restored change journal has a new token and the order is built again.',
     ],
-    'src/Core/Database/Migration/RuntimeSteps/R100ShortenLongPathsHandle.php' => [
-        'Renaming the source of the events Shorten Long Paths for Windows wrote under its former handle',
-        'Renamed the event source of Shorten Long Paths for Windows.',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R101RenameFilesTaskHandle.php' => [
-        'Renaming the source of the events Rename Files to Episode Order wrote under its former handle',
-        'Renamed the event source of Rename Files to Episode Order.',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R103OrderReadsWithoutMarks.php' => [
-        'Dropping the watch marks the Set Episode Order in Plex dialog no longer keeps',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R104NewSubtitleAlerts.php' => [
-        'Keeping the kinds of alert each row of New Subtitles shows',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R110TemporaryEpisodeTitlesHandle.php' => [
-        'Renaming the source of the events Rename Temporary Episode Titles wrote under its former handle',
-        'Renamed the event source of Rename Temporary Episode Titles.',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R111KeptSpeechChecksMeetTheCrossingRule.php' => [
-        'Could not have a New Subtitles row read again:',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R113NewSubtitlesReadAgainForTheirAudioCheck.php' => [
-        'Reading every row of New Subtitles again for its check against the audio',
-        'No kinds of alert are kept for New Subtitles.',
-        'Could not take away the kinds of alert kept for New Subtitles:',
-        'Every row of New Subtitles is read again for its check against the audio.',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R114KeptSpeechChecksMeetTodaysRules.php' => [
-        'Have the New Subtitles rows of the kept checks against the audio read again',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R119SpeechReadOnTheClockFromZero.php' => [
-        'Have the New Subtitles rows of checks against speech read far from 0 read again',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R120SpeechOfVideosWithoutTrackDelays.php' => [
-        'Have the New Subtitles rows of checks against the speech of videos without track delays read again',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R68OwedTrackListings.php' => [
-        'Keeping the videos whose subtitle tracks New Subtitles still lists',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R69PlexProviderCallers.php' => [
-        'Keeping the requests of each connected Plex apart in Recent Requests',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R76MediaSubtitleRequests.php' => [
-        'Keeping the requests New Subtitles sends a subtitle manager',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R79SubtitleContentFactsLanguage.php' => [
-        'Keeping the language each subtitle\'s text reads as for the New Subtitles page',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R80SubtitleContentFindings.php' => [
-        'Keeping what each check of a subtitle found for the New Subtitles page',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R81TvdbTaskHandle.php' => [
-        'Renaming the source of the events Get Latest from TVDB wrote under its former handle',
-        'Renamed the event source of Get Latest from TVDB.',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R83ScanOwedTitleReads.php' => [
-        'Recording the titles Read Missing MediaInfo changed for the next Library Scan',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R84SubtitleDownloadAsks.php' => [
-        'Recording the subtitles the New Subtitles page asks the background to read',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R85TableChangeCounts.php' => [
-        'Counting the writes to the runtime tables Metadata Matches counts',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R88EpisodeOrderReads.php' => [
-        'Keeping what the Set Episode Order in Plex dialog read from Plex',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R89TrackEditLeftStates.php' => [
-        'Remembering how Edit Tracks left a file that its presets would change at every run',
-        'Could not create the table of the tracks Edit Tracks left:',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R94KeptFolderViews.php' => [
-        'Keeping the counts of Folder views across the writes of a scan',
-        'Could not create the tables of the kept Folder views:',
-        'The tables of the kept Folder views are ready.',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R97KeptFolderViewReads.php' => [
-        'Remembering the Folder views a page read, so a task run builds them as it starts',
-        'Could not create the table of the Folder views a page read:',
-        'The table of the Folder views a page read is ready.',
-    ],
-    'src/Core/Database/Migration/RuntimeSteps/R98KeptFlatOrders.php' => [
-        'Keeping the order of a Flat view, so each block of it reads its files by position',
-        'Could not create the tables of the kept Flat view orders:',
-        'The tables of the kept Flat view orders are ready.',
-    ],
     'src/Core/Database/Migration/SchemaMigrator.php' => [
         'Migration step to v%d (%s) failed: %s Database left at v%d.',
     ],
-    'src/Core/Database/Migration/Steps/V115TrackRecipeVersionTwo.php' => [
-        'Moving Edit Tracks presets to version 2 track recipes',
-        'Could not migrate Edit Tracks presets:',
-        'Edit Tracks presets use version 2 track recipes.',
-        'Edit Tracks preset "',
-    ],
-    'src/Core/Database/Migration/Steps/V116DefaultTrackNumber.php' => [
-        'Moving Default track in Edit Tracks presets to Track number',
-        'Could not migrate Edit Tracks presets:',
-        'Edit Tracks presets pick the default track by number.',
-        'Edit Tracks preset "',
-    ],
-    'src/Core/Database/Migration/Steps/V122RescanStageLabels.php' => [
-        'Renaming the stored stage labels that said Update media managers or Update media servers',
-    ],
-    'src/Core/Database/Migration/Steps/V136FilterPresetConfigObject.php' => [
-        'Storing each filter preset as its rules and its default Filter context',
-        'Rewrote %d filter presets to hold their rules and default Filter context.',
-        'Filter presets store their default Filter context.',
-    ],
-    'src/Core/Database/Migration/Steps/V137LongNamesOption.php' => [
-        'Storing the Long names choice of Rename Files in Media Manager in place of its checkbox',
-        'Rename Files in Media Manager stores the Long names choice.',
-    ],
-    'src/Core/Database/Migration/Steps/V145SameTrackRules.php' => [
-        'Marking the filter and title tag rules that shared one track as Same',
-        'Could not begin the Same track migration:',
-        'Could not commit the Same track migration:',
-        'Rules that shared one track are Same rules.',
-        'Could not prepare the Same track migration:',
-    ],
-    'src/Core/Database/Migration/Steps/V156FilterClearSettings.php' => [
-        'Replacing the Clear Filters settings with the jump rules',
-        'Replaced the Clear Filters settings with the jump rules, %d row changes.',
-        'The Clear Filters settings follow the jump rules.',
-        'Could not prepare the Clear Filters migration:',
-        'Could not migrate the Clear Filters settings:',
-        'Migrated the Clear Filters settings.',
-    ],
-    'src/Core/Database/Migration/Steps/V160MediaTableSettings.php' => [
-        'Moving the Media Table settings to their own name',
-        'Moved the Media Table settings to their own name, %d row changes.',
-        'The Media Table settings carry its name.',
-        'Could not prepare the Media Table settings migration:',
-        'Could not move the Media Table settings:',
-        'Moved the Media Table settings.',
-    ],
-    'src/Core/Database/Migration/Steps/V169RetiredMediaTableSettings.php' => [
-        'Deleting the stored rows of the retired Media Table rendering settings',
-        'Could not prepare the delete of the retired Media Table settings:',
-        'Could not delete the retired Media Table settings:',
-        'Retired Media Table settings deleted.',
-    ],
-    'src/Core/Database/Migration/Steps/V190MetadataProviderHidden.php' => [
-        'Recording titles a person hid from Metadata Matches',
-    ],
-    'src/Core/Database/Migration/Steps/V193ParallelTasksAutomatic.php' => [
-        'Making Max Parallel Workers an Automatic setting',
-        'Max Parallel Workers was set to %s and is now Automatic. Set it again on the Tasks settings page to keep %s.',
-        'Max Parallel Workers moved to config.json as Automatic.',
-    ],
-    'src/Core/Database/Migration/Steps/V196MovedTitlePairs.php' => [
-        '%d title(s) whose files are all gone carry the folder name and ID of a title at another folder. Metadata Matches offers each pair on Moved Titles.',
-    ],
-    'src/Core/Database/Migration/Steps/V200AskConnectionsToRescan.php' => [
-        'Joining the two rescan tasks and the two rescan options into Ask Connections to Rescan',
-    ],
-    'src/Core/Database/Migration/Steps/V204TriggerConnection.php' => [
-        'Recording which connection a trigger Setup made is for',
-        'Triggers Setup made name their connection.',
-    ],
-    'src/Core/Database/Migration/Steps/V215MediaManagerCollection.php' => [
-        'Could not store the order of Collection:',
-    ],
-    'src/Core/Database/Migration/Steps/V235TaskLabels.php' => [
-        'Default - System:',
-    ],
-    'src/Core/Database/Migration/Steps/V243NfoFilledTags.php' => [
-        'Recording the tags Write NFO Files adds to files somebody else wrote',
-    ],
-    'src/Core/Database/Migration/Steps/V245FolderRowStyle.php' => [
-        'Turning Dim Folder Rows into Folder Row Style',
-        'Turned Dim Folder Rows into Folder Row Style, %d row changes.',
-        'Could not prepare the Folder Row Style migration:',
-    ],
-    'src/Core/Database/Migration/Steps/V252PostersView.php' => [
-        'Storing the choices of the Media Table\'s Posters view, which was called Titles, under its new name',
-        'The Posters view keeps the choices of the Titles view.',
-    ],
-    'src/Core/Database/Migration/Steps/V254TaskCatalogNames.php' => [
-        '%s schedule(s) and trigger(s) of Add Locking Tags tagged streaming services too, and each has a twin under Add Streaming Service Tags. A twin trigger starts off, with a new URL.',
-        'had the Add Release Group Tags switch off when this task was Add Locking Tags, and the task Add Release Group Tags always adds release group tags in Sonarr and Radarr.',
-    ],
-    'src/Core/Database/Migration/Steps/V255NewSubtitleStates.php' => [
-        'The columns of the New Subtitles states are ensured.',
-    ],
-    'src/Core/Database/Migration/Steps/V262TagRowsThatAddNoGroups.php' => [
-        '%s schedule(s) and trigger(s) of Add Release Group Tags ran with that switch off before the update, so they are off now, and each row says why.',
-        '%s schedule(s) and trigger(s) of Add Release Group Tags have no run from before the update that says whether that switch was off, so they are left as they are.',
-    ],
-    'src/Core/Database/Migration/Steps/V274TvdbTaskName.php' => [
-        'Naming the presets and triggers Tabularr stored after Get Latest from TVDB, which was Get Latest from TheTVDB',
-        'The names Tabularr stored follow the label of Get Latest from TVDB.',
-    ],
-    'src/Core/Database/Migration/Steps/V275ColumnTemplatesLeaveTitle.php' => [
-        'Taking the Title column out of the unchanged column presets saved from a template',
-        'Could not begin taking the Title column out of the column presets:',
-        'Could not commit taking the Title column out of the column presets:',
-        'out the Title column, because the Filename column already names the title and the templates now leave it out.',
-        'Save a column preset without the Title column',
-    ],
-    'src/Core/Database/Migration/Steps/V278DetailedMediaInfo.php' => [
-        'Indexing the files that wait for their Detailed MediaInfo',
-        'MediaInfo Parse Speed was Standard and is replaced by Detailed MediaInfo, which now reads each file fast during a scan and in detail afterwards.',
-        'To read every file in detail during the scan again, set Detailed MediaInfo to During the Scan on the Scanning settings page.',
-        'The files that wait for their Detailed MediaInfo are indexed.',
-    ],
-    'src/Core/Database/Migration/Steps/V279TableChangeCounts.php' => [
-        'Counting the writes to the tables Metadata Matches counts',
-    ],
-    'src/Core/Database/Migration/Steps/V281OtherNamesInTitleGroup.php' => [
-        'Moving the Other Names column of TMDB and TVDB to their Title groups',
-        'Other Names moved to the Title groups.',
-    ],
-    'src/Core/Database/Migration/Steps/V283DetailedMediaInfoAutomatic.php' => [
-        'Making Automatic the choice of Detailed MediaInfo',
-        'Could not prepare the move of Detailed MediaInfo to Automatic:',
-        'Could not move Detailed MediaInfo to Automatic:',
-        'Detailed MediaInfo moved from After a Fast Scan to Automatic.',
-    ],
-    'src/Core/Database/Migration/Steps/V291MatchesCountIndexes.php' => [
-        'Adding the indexes the counts of Metadata Matches read',
-        'Could not commit the Metadata Matches count indexes:',
-        'Metadata Matches count indexes made.',
-    ],
-    'src/Core/Database/Migration/Steps/V292MediaChangeJournal.php' => [
-        'Writing down the files that change, so a Folder view counts only what changed',
-    ],
-    'src/Core/Database/Migration/Steps/V293MatchesFetchedIndex.php' => [
-        'Adding the index of the fetched provider records that the counts of Metadata Matches read',
-    ],
-    'src/Core/Database/Migration/Steps/V295MediaInfoGeneralJournal.php' => [
-        'Writing down the files whose general MediaInfo changes, so a Folder view that reads it counts only what changed',
-    ],
-    'src/Core/Database/Migration/Steps/V297MediaInfoTrackJournal.php' => [
-        'Writing down the files whose video, audio, or text tracks change, so a Folder view that reads them counts only what changed',
-    ],
-    'src/Core/Database/Migration/Steps/V299FileNameSearchIndex.php' => [
-        'Indexing the file names for the search of the Media Table',
-        'The file names are indexed for the search of the Media Table.',
-    ],
-    'src/Core/Database/Migration/Steps/V302ShortenLongPaths.php' => [
-        'Naming what Tabularr stored after Shorten Long Paths for Windows, and keeping the names it shortens',
-        'The names Tabularr stored follow Shorten Long Paths for Windows.',
-    ],
-    'src/Core/Database/Migration/Steps/V303RenameFilesTaskName.php' => [
-        'Naming the presets and triggers Tabularr stored after Rename Files to Episode Order, which was Rename to Episode Order',
-        'The names Tabularr stored follow the label of Rename Files to Episode Order.',
-    ],
-    'src/Core/Database/Migration/Steps/V304ShortenTitleFloor.php' => [
-        'Giving a saved run of Shorten Long Paths for Windows the new fewest characters of a title',
-        'A saved run of Shorten Long Paths for Windows that held the old default keeps 12 characters of a title.',
-    ],
-    'src/Core/Database/Migration/Steps/V305SubtitleLanguagesKeepDefault.php' => [
-        'Taking und out of a saved run of Remove Subtitles in Other Languages that held the old default',
-        'A saved run of Remove Subtitles in Other Languages that held the old default keeps English and Multiple languages.',
-    ],
-    'src/Core/Database/Migration/Steps/V306AudioLanguagesKeepDefault.php' => [
-        'Taking und out of a saved run of Remove Audio in Other Languages that held the old default',
-        'A saved run of Remove Audio in Other Languages that held the old default keeps English and Multiple languages.',
-    ],
-    'src/Core/Database/Migration/Steps/V307TmdbOwnAbsoluteName.php' => [
-        'Absolute from Aired',
-        'Naming Tabularr\'s own TMDB Absolute order Absolute from Aired',
-        'Rename TMDB\'s own Absolute order',
-        'Tabularr\'s own TMDB Absolute order is named Absolute from Aired.',
-    ],
-    'src/Core/Database/Migration/Steps/V308ProviderIdSearchIndexes.php' => [
-        'Adding the indexes of the provider records by the IDs they name, which a search of Metadata Matches by an ID reads',
-    ],
-    'src/Core/Database/Migration/Steps/V310EpisodeOrderGroupRules.php' => [
-        'Grouping every series again by the episode orders of every provider and what every media server shows, and naming the presets and triggers Tabularr stored after the two lock tasks and Set Episode Order, which now name Media Servers',
-    ],
-    'src/Core/Database/Migration/Steps/V313TemplateCopiesTakeTheirFixes.php' => [
-        'column|Audio Review',
-        'column|Encoding Details',
-        'column|Folder Review',
-        'column|HDR and Color',
-        'column|Library Links',
-        'column|Metadata Compare',
-        'column|Quality Review',
-        'column|Release Details',
-        'column|Storage Review',
-        'column|Subtitle Review',
-        'column|Tabularr Metadata Provider',
-        'filter|DTS-HD Audio',
-        'filter|Lossless Audio',
-        'filter|Sidecar Subtitles',
-        'Episodes with a File',
-    ],
-    'src/Core/Database/Migration/Steps/V314TemplateCopiesTakeTheSecondFixes.php' => [
-        'column|Library Links',
-        'column|Media Tracks',
-        'column|Metadata Compare',
-        'column|Video Tracks',
-    ],
-    'src/Core/Database/Migration/Steps/V315TemplateCopiesTakeTheThirdFixes.php' => [
-        'column|Media Tracks',
-        'column|Audio Tracks',
-        'column|Subtitle Tracks',
-        'column|Track Titles',
-        'column|Video Tracks',
-        'filter|AAC Video',
-    ],
-    'src/Core/Database/Migration/Steps/V316TemporaryEpisodeTitlesTaskName.php' => [
-        'Naming the presets and triggers Tabularr named after Rename Temporary Episode Names after Rename Temporary Episode Titles',
-        'Could not prepare a rename of the presets and triggers of Rename Temporary Episode Titles:',
-    ],
-    'src/Core/Database/Migration/Steps/V318MediaTracksCopiesShowFormats.php' => [
-        'Shows each file\'s audio tracks with their titles, codecs, channels, languages, and Default and Forced flags, for a screen too narrow for Media Tracks.',
-        'Shows each file\'s audio tracks with their titles, formats, channels, languages, and Default and Forced flags, for a screen too narrow for Media Tracks.',
-    ],
-    'src/Core/Database/Migration/Steps/V329SearchMatchDatesLeaveTheTitle.php' => [
-        '%d titles that hold a release date a search match gave are merged again by the next scan or by Prune History and Logs.',
-    ],
-    'src/Core/Database/Migration/Steps/V331TitleMergeAndHistory.php' => [
-        'Could not begin the Title History transaction:',
-        'Could not commit the Title History:',
-        'Could not create the Title History:',
-        'Could not cancel Keep as One Title:',
-    ],
-    'src/Core/Database/Migration/Steps/V333ColumnWidthsLeftToAuto.php' => [
-        'Leaving the column widths of the unchanged column presets saved from their templates to Auto',
-        'Could not begin leaving the widths of the saved column presets to Auto:',
-        'Could not commit the Auto widths of the saved column presets:',
-        'A column preset saved from its template sets its columns to Auto as the template does, because nobody changed it.',
-        'column presets saved from their templates set their columns to Auto as the templates do, because nobody changed them.',
-        'Left the widths of the unchanged column presets to Auto.',
-    ],
-    'src/Core/Database/Migration/Steps/V343FinishedOutputValues.php' => [
-        'Giving the Finished Output setting the value the Auto-accept Output setting had',
-        'Move the Auto-accept Output setting to Finished Output',
-        'The Auto-accept Output setting is the Finished Output setting.',
-    ],
-    'src/Core/Database/Migration/Steps/V348GeneratedNamesAndOptionVersions.php' => [
-        'Write .plexmatch Files',
-        'Remove .plexmatch Files',
-    ],
-    'src/Core/Database/Migration/Steps/V352TrackAndStarterCopiesFollowTheirTemplate.php' => [
-        'Edit Tracks preset',
-        'Edit Tracks presets',
-        'Auto Tagging rule',
-        'Auto Tagging rules',
-        'Read the Edit Tracks presets',
-        'Read the Auto Tagging rules',
-    ],
-    'src/Core/Database/Migration/Steps/V354TitleHistoryStart.php' => [
-        'Recording when the Title History began',
-        'Could not create the start of the Title History:',
-        'The Title History needs no start.',
-        'Could not record the start of the Title History:',
-        'The Title History records when it began.',
-    ],
-    'src/Core/Database/Migration/Steps/V357JobMessageIsFailureCount.php' => [
-        '/^Finished with [\\d,]+ error\\(s\\) \\(.*\\)\\.$/',
-    ],
-    'src/Core/Database/Migration/Steps/V83StagedOutputs.php' => [
-        'Adding staged_outputs so a live run can hold its output for Accept or Reject',
-    ],
-    'src/Core/Database/Schema/SchemaDdlOperations.php' => [
-        '[SchemaMigrator] Created covering index',
-        '[SchemaMigrator] Failed to prepare the sqlite_master probe for',
-        '[SchemaMigrator] Failed to prepare the',
-    ],
-    'src/Core/Diagnostics/HostFirewall.php' => [
-        '/^Status: active\\s*$/m',
-        '/^Default: (allow|deny|reject) \\(incoming\\)/m',
-    ],
     'src/Core/Diagnostics/Kernel32ProcessTable.php' => [
         'typedef void *HANDLE; typedef struct { uint16_t Length; uint16_t MaximumLength; uint16_t *Buffer; } UNICODE_STRING; int32_t NtQueryInformationProcess(HANDLE ProcessHandle, int32_t ProcessInformationClass, void *ProcessInformation, uint32_t ProcessInformationLength, uint32_t *ReturnLength);',
-    ],
-    'src/Core/Diagnostics/PortConflictReport.php' => [
-        '- Open that copy instead of this one.',
-        '- Close the program that uses the port.',
-        '- Close that program.',
-        '- Close those programs.',
     ],
     'src/Core/Files/FileSystemFailureWords.php' => [
         '\\. It is a second name of that file, and Clean Up Tabularr Data removes it\\.$/su',
@@ -620,9 +240,6 @@ return [
     'src/Core/Logging/BootErrorHealthCheck.php' => [
         '. Read them on the Status page, then clear the record.',
     ],
-    'src/Core/Logging/JobChildLog.php' => [
-        '[TaskLogCapture] Later lines from the child processes are left out of this log, because they passed its size limit. The task\'s log file keeps them, unless Write to Log File was off for the run.',
-    ],
     'src/Core/Logging/LogCategory.php' => [
         'A Result names its category.',
     ],
@@ -637,24 +254,12 @@ return [
         'Nullable Result value does not match its declared object class.',
         'Result::getValue() called on a failure Result ("',
     ],
-    'src/Core/Net/UrlRedactor.php' => [
-        '~(?:(?<![a-z0-9_-])|(?<=\\\\[nrt]))((?:Authorization["\']?[ \\t]*:[ \\t]*["\']?(?:Bearer|Basic|Token)[ \\t]+|(?:X-Api-Key|X-(?:Plex|Emby|MediaBrowser)-Token)["\']?[ \\t]*:[ \\t]*["\']?))(?!\\[redacted\\])[^\\s,;"\'\\\\]+~i',
-    ],
-    'src/Core/Process/ToolAvailability.php' => [
-        'Customu{00A0}Executableu{00A0}Paths.',
-    ],
-    'src/Core/Process/UnreadInput.php' => [
-        '/Error during demuxing: .+/',
-    ],
     'src/Core/Utils/PathReachability.php' => [
         'Choose Allow there, then Check Again.',
         'Its share may be asleep or not answering. Check Again once it is up.',
         'or run Setup again and choose',
         'Or run Setup again and choose',
         'to Server, or plug the disk in.',
-    ],
-    'src/Core/Utils/ResultHandler.php' => [
-        'The base constructor takes it, and Result::log() needs it.',
     ],
     'src/Core/Utils/SettingsPath.php' => [
         'The one way Tabularr writes the name of a Settings page, so no line ends at "Settings →".',
@@ -683,9 +288,6 @@ return [
     ],
     'src/Library/FileUse/FileUseCause.php' => [
         'waiting for Detailed MediaInfo',
-    ],
-    'src/Library/FileUse/MediaCompletenessInspector.php' => [
-        '/Duration: (\\d+):(\\d{2}):(\\d{2}(?:\\.\\d+)?), start: (-?\\d+(?:\\.\\d+)?)/',
     ],
     'src/Library/FileUse/Probes/MtimeRecencyProbe.php' => [
         'Edit Subtitles read %s, modified %d s ago, so its task compares it with that read in place of the wait.',
@@ -741,9 +343,7 @@ return [
         'Suppressed %d scanning badge(s) (no Media Table).',
     ],
     'src/Library/Scanner/ScanEnrichmentRunner.php' => [
-        'Force mediainfo: Processed=%d Refreshed=%d Skipped=%d Failed=%d Gone=%d',
         'Read MediaInfo in Library Scans is off, so this scan read no MediaInfo, and %s found or changed %s for Read Missing MediaInfo or a later scan.',
-        'MediaInfo populate: Processed=%d Refreshed=%d Skipped=%d Failed=%d Gone=%d',
     ],
     'src/Library/Scanner/ScanOutcomeSentence.php' => [
         ', so the next Deep Scan & Update checks',
@@ -756,7 +356,6 @@ return [
         'raise Bulk Delete Guard in',
         'New file insert transaction failed:',
         'New file added:',
-        'Scan write phases completed. Total=%s FastPath=%d SlowPath=%d New=%d Renamed=%d Moved=%d Relinked=%d Changed=%d Missing=%d',
     ],
     'src/Library/Services/LibrariesAndConnectionsImport.php' => [
         'The Bulk Delete Guard is off.',
@@ -816,29 +415,12 @@ return [
     'src/Library/TitleTags/TitleTagService.php' => [
         'Choose a color, icon, or Media Panel change.',
     ],
-    'src/MediaInfo/Database/MediaInfoRepository.php' => [
-        'SELECT /* bulk-read-allow: one id per file whose MediaInfo read timed out, read by Scan & Update */ mf.id FROM media_files mf',
-    ],
     'src/MediaInfo/DetailedMediaInfoMode.php' => [
         'new files, it reads the Detailed MediaInfo of each one right away. When it finds more, it reads them fast so they appear sooner, and Tabularr reads the Detailed MediaInfo in the background, newest files first.',
         'A scan reads the Detailed MediaInfo of each file itself, which can make the scan',
     ],
     'src/MediaInfo/History/MediaInfoHistory.php' => [
         'MediaInfo History keeps none (0 days).',
-    ],
-    'src/MediaInfo/Models/MediaInfoVideo.php' => [
-        'colour_range_Source',
-        'colour_description_present_Source',
-        'colour_primaries_Source',
-        'transfer_characteristics_Source',
-        'matrix_coefficients_Source',
-    ],
-    'src/MediaInfo/Parsing/MediaInfoFieldNames.php' => [
-        'colour_range_Source',
-        'colour_description_present_Source',
-        'colour_primaries_Source',
-        'transfer_characteristics_Source',
-        'matrix_coefficients_Source',
     ],
     'src/MediaInfo/Services/MediaInfoService.php' => [
         'MediaInfo timed out again on %s, so the file stays marked as unreadable. The next Scan & Update reads it once more, and a plain scan skips it until the file changes.',
@@ -850,9 +432,6 @@ return [
         'MediaInfo did not read the Detailed MediaInfo of',
         'It is read again when the file changes, or when Read Detailed MediaInfo is run on it.',
         'MediaInfo output missing General track for media_file_id=',
-    ],
-    'src/MediaInfo/Services/MediaInfoSyncRunner.php' => [
-        'Elapsed=%.2fs Throughput=%.2f files/s Workers=%s',
     ],
     'src/MediaInfo/Services/StatisticsWriterReader.php' => [
         'Until it is installed, Tabularr cannot tell which program wrote the statistics tags of an MKV file, so the Bitrate column and Find Low Bitrate for Resolution read such a file by its overall bitrate.',
@@ -893,13 +472,6 @@ return [
     ],
     'src/MediaProcessing/Audio/Processors/AudioProcessor.php' => [
         'Creating padded audio for Track',
-    ],
-    'src/MediaProcessing/Conversion/DurationToleranceValidator.php' => [
-        'Duration mismatch after remux. Original=%.3f s Output=%.3f s Diff=%.3f s Allowed=%.3f s',
-    ],
-    'src/MediaProcessing/Loudness/LoudnessMeter.php' => [
-        'astats=measure_perchannel=none:measure_overall=Number_of_samples,',
-        '/Audio: [^,]+, \\d+ Hz, (mono|stereo|[0-9.]+(?:\\(side\\))?)[,\\s]/',
     ],
     'src/MediaProcessing/Pipeline/Models/TaskRunFile.php' => [
         'rather than from the first output. Run this task with Finished Output set to Install.',
@@ -990,14 +562,8 @@ return [
     'src/MediaProcessing/Subtitles/Inventory/WaitingSubtitleFile.php' => [
         'This SRT file waits in Staged Files, so only the Edit step changes it before you accept it.',
     ],
-    'src/MediaProcessing/Subtitles/Ocr/OcrRepairs.php' => [
-        '/(?<=\\b[Aa]m\\h)1(?=[?!.,]|$)|(?<![\\p{L}\\p{N},.])1(?=\\h(?:am|was|have|had|will|can|think|know|mean|just|don\'t|didn\'t)\\b)/mu',
-    ],
     'src/MediaProcessing/Subtitles/Speech/SpeechCheckSetting.php' => [
         'A subtitle is checked when you click Check Against Audio or Sync to Audio.',
-    ],
-    'src/MediaProcessing/Subtitles/Speech/SpeechCheckStore.php' => [
-        '/* bulk-read-allow: one row for each key asked for, a page of New Subtitles at most */',
     ],
     'src/MediaProcessing/Subtitles/Speech/SpeechCheckWords.php' => [
         '. It moved no line, and you can still move the lines yourself with Basic Sync.',
@@ -1160,9 +726,6 @@ return [
         'This task needs the Detailed MediaInfo of this file, and reading it failed',
         'Tabularr could not tell whether this file still waits for its Detailed MediaInfo',
     ],
-    'src/Tasks/Batch/Models/ReportUnit.php' => [
-        'What #[Task(reportUnit: …)] declares.',
-    ],
     'src/Tasks/Batch/Processors/AbstractBatchProcessor.php' => [
         'was not written down, so Undo does not put it back.',
         'in Staged Files.',
@@ -1324,8 +887,6 @@ return [
         'Direct edits apply only in Edit mode.',
     ],
     'src/Tasks/Scripts/ScriptTaskInspector.php' => [
-        'The #[Task] attribute of',
-        'carries no #[Task] attribute.',
         'declares fileHistoryRestores, and only a built-in task records the track properties that File History writes back',
     ],
     'src/Tasks/Staging/StagedDecisionReport.php' => [
@@ -2196,7 +1757,6 @@ return [
         'The Delete dialog queued %s for the trash in %s mode.',
         'The Delete dialog queued %s with %s%s.',
         'Check Confirm Removal to remove the titles from',
-        '/^Remove from\\s+/',
     ],
     'src/Web/Controllers/SetEpisodeOrderController.php' => [
         'Set Episode Order fetched no orders: the request named no series.',

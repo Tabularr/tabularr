@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\History;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundValues;
@@ -751,7 +752,7 @@ class TaskFileHistoryRepository
 
         return Result::successWithArray(
             array_values(array_filter(array_map(static fn(array $row): string => RowCast::string($row['file_path'] ?? ''), $fetched->getValue()), static fn(string $path): bool => $path !== '')),
-            'Files that wait for their Detailed MediaInfo read.',
+            NameMark::fromStars('Files that wait for their *Detailed MediaInfo* read.'),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -792,7 +793,7 @@ class TaskFileHistoryRepository
             $counts[RowCast::int($row['job_id'] ?? 0)] = RowCast::int($row['files'] ?? 0);
         }
 
-        return Result::successWithArray($counts, 'Files that wait for their Detailed MediaInfo counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($counts, NameMark::fromStars('Files that wait for their *Detailed MediaInfo* counted.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

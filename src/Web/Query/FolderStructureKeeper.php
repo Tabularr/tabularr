@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Query;
 
+use App\Core\Utils\NameMark;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\MainDatabase;
@@ -284,7 +285,7 @@ class FolderStructureKeeper
             )->log($this->resultHandler, __METHOD__)->isSuccess(),
         );
         if (!$added) {
-            return Result::databaseFailure('The folders of the Folder view could not be kept.')->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure(NameMark::fromStars('The folders of the *Folder* view could not be kept.'))->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray($next, '', LogLevel::Debug);

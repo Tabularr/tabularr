@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Library\EpisodeGuard\HeldEpisode;
@@ -12,7 +13,7 @@ use App\Library\EpisodeGuard\HeldEpisode;
 final readonly class EpisodeOrderPlan
 {
     /** Where a person chooses the episode of a file Tabularr is not sure of. */
-    private const string CHOOSE_EPISODES = 'The Choose Episodes button on the series\' card under Episode Matching opens such files.';
+    private const string CHOOSE_EPISODES = 'The ' . NameMark::OPEN . 'Choose Episodes' . NameMark::CLOSE . ' button on the series\' card under Episode Matching opens such files.';
 
     /** How many files of the series on disk no episode of the server holds, {@see $notHeldFiles}. */
     public int $notHeld;

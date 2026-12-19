@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -137,7 +138,7 @@ final class TitleTagService
             || !in_array($iconAction, ['keep', 'set', 'group', 'clear'], true)
             || !in_array($panelAction, ['keep', 'shown', 'hidden'], true)
             || ($colorAction === 'keep' && $iconAction === 'keep' && $panelAction === 'keep')) {
-            return Result::invalidArgumentFailure('Choose a color, icon, or Media Panel change.');
+            return Result::invalidArgumentFailure(NameMark::fromStars('Choose a color, icon, or *Media Panel* change.'));
         }
         if ($colorAction === 'set' && ($color === null || !self::isValidColor($color))) {
             return Result::invalidArgumentFailure('Choose a valid color.');

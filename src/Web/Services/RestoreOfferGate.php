@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Backup\Recovery\BackgroundRestore;
 use App\Backup\Recovery\BackgroundRestoreKind;
 use App\Backup\Recovery\BackgroundRestoreLauncher;
@@ -131,7 +132,7 @@ final readonly class RestoreOfferGate
             }
         }
         if ($request->getStringInput('understood') !== '1') {
-            return $this->page($cspNonce, $onThisComputer, 'Check the box that says you understand what is lost, and choose Restore Backup again.', 422);
+            return $this->page($cspNonce, $onThisComputer, NameMark::fromStars('Check the box that says you understand what is lost, and choose *Restore Backup* again.'), 422);
         }
 
         // The restore runs in a process of its own, so the page shows its progress at once and
@@ -160,7 +161,7 @@ final readonly class RestoreOfferGate
         if ($error === '' && $failed !== null && $failed->failed() && $failed->kind === BackgroundRestoreKind::Offer) {
             // Why a restore failed can name folders, which only a browser on this computer reads.
             $error = $onThisComputer || !$failed->errorNamesFolders
-                ? $failed->error . ' Choose Restore Backup to try again.'
+                ? $failed->error . NameMark::fromStars(' Choose *Restore Backup* to try again.')
                 : 'The restore did not finish. The reason can name folders on the computer Tabularr runs on, so this page shows it only in a browser on that computer. It is also in the log of Tabularr there.';
             $status = 422;
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -284,7 +285,7 @@ final class TitleTagPageController
     {
         $value = $request->getStringInput('show_in_media_panel');
         if (!in_array($value, ['0', '1'], true)) {
-            return $this->selectionResponse($request, Result::invalidArgumentFailure('Choose Shown or Hidden for Media Panel.')
+            return $this->selectionResponse($request, Result::invalidArgumentFailure(NameMark::fromStars('Choose *Shown* or *Hidden* for *Media Panel*.'))
                 ->log($this->resultHandler, __METHOD__));
         }
         $result = $this->titleTagService->setPanelVisibilityMany(self::tagIds($request), $value === '1')
@@ -424,7 +425,7 @@ final class TitleTagPageController
         }
         if ($action !== 'import') {
             $this->logger->notice(sprintf('tag review refused action="%s"', $action), LogCategory::forClass(self::class));
-            return $this->pane->response($request, 'Choose Import or Skip.', true);
+            return $this->pane->response($request, NameMark::fromStars('Choose *Import* or *Skip*.'), true);
         }
 
         $imported = $this->reviewService->import($rows, $linkTo > 0 ? $linkTo : null)->log($this->resultHandler, __METHOD__);

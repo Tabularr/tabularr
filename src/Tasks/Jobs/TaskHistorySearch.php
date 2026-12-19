@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Jobs;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeDescriptor;
 use App\Connections\Registry\ConnectionTypes;
@@ -15,16 +16,16 @@ final class TaskHistorySearch
     public const array TRIGGER_LABELS = [
         'manual' => 'Started manually',
         'search-bar' => 'Started manually from the search bar',
-        'scan-all' => 'Started manually by Scan Libraries',
+        'scan-all' => 'Started manually by ' . NameMark::OPEN . 'Scan Libraries' . NameMark::CLOSE,
         'schedule-manual' => 'Started manually from its schedule',
         'cli' => 'Started manually from the command line',
-        'read-detailed-retry' => 'Started manually by Read Detailed MediaInfo and Run Again',
+        'read-detailed-retry' => 'Started manually by ' . NameMark::OPEN . 'Read Detailed MediaInfo and Run Again' . NameMark::CLOSE,
         'schedule' => 'Started on schedule',
         'schedule-catchup' => 'Started on schedule as a catch-up run',
         'auto' => 'Started automatically',
         'auto-missing' => 'Started automatically',
         'watch' => 'Started automatically after files changed',
-        'recent-changes' => 'Started automatically by Get Recent Changes from Managers and Servers',
+        'recent-changes' => 'Started automatically by ' . NameMark::OPEN . 'Get Recent Changes from Managers and Servers' . NameMark::CLOSE,
         'script' => 'Started automatically by a script trigger',
         'external' => 'Started automatically by the API',
     ];
@@ -74,7 +75,8 @@ final class TaskHistorySearch
             }
         }
 
-        return array_keys(array_filter($labels, static fn(string $label): bool => stripos($label, $word) !== false));
+        // A label marks the names it holds, so the search reads its words alone.
+        return array_keys(array_filter($labels, static fn(string $label): bool => stripos(NameMark::plain($label), $word) !== false));
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\CountFormatter;
@@ -63,7 +64,7 @@ class StyleWhenMatcher
             $styleEvaluator->applyWhenMatches($key, $matches->getValue());
 
             $this->logger->debug(sprintf(
-                'Only When match for style %s in %.2fms (files=%d, matched=%s).',
+                NameMark::fromStars('*Only When* match for style %s in %.2fms (files=%d, matched=%s).'),
                 $key,
                 ($this->monotonicClock->now() - $startedAt) * 1000,
                 count($mediaFileIds),

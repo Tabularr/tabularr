@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\LibraryPathOverlap;
 use App\Config\Loading\ConfigNormalizer;
@@ -539,11 +540,11 @@ class LibraryController
     private function purgeQueued(Result $launched): Response
     {
         if ($launched->isFailureOrNoOp()) {
-            $this->logger->warning('Purge Scanned Data was not queued: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning(NameMark::fromStars('*Purge Scanned Data* was not queued: ') . $launched->getMessage(), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'The purge could not be queued, and nothing was deleted. ' . ReaderMessage::of($launched)], 500);
         }
 
-        return Response::json(['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => $launched->getValue()]]);
+        return Response::json(['ok' => true, 'message' => NameMark::fromStars('*Purge Scanned Data* queued.'), 'data' => ['job_id' => $launched->getValue()]]);
     }
 
     /**
@@ -1070,7 +1071,7 @@ class LibraryController
         // movie folder as Other by mistake. A request that posts no type at all keeps Other.
         if (trim($mediaType) === '') {
             $this->logger->notice('upsertPath media_type is required', LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => "Choose the path's Media Type: Movie, Series, Music, or Other."], 400);
+            return Response::json(['ok' => false, 'error' => NameMark::fromStars("Choose the path's *Media Type*: Movie, *Series*, Music, or Other.")], 400);
         }
 
         $libraries = [];

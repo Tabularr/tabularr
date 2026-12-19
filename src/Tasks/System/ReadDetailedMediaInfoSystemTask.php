@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
@@ -79,7 +80,7 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
         $chosen = $targets !== [];
         $listed = $this->mediainfoRepository->fastReadMediaFileIds($targets, $chosen)->log($this->resultHandler, __METHOD__);
         if ($listed->isFailure()) {
-            return Result::databaseFailure('The files that wait for their Detailed MediaInfo could not be listed.')
+            return Result::databaseFailure(NameMark::fromStars('The files that wait for their *Detailed MediaInfo* could not be listed.'))
                 ->withCategory(LogCategory::forClass(self::class))->withCause($listed);
         }
         /** @var list<int> $ids */
@@ -87,8 +88,8 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
         $total = count($ids);
         if ($total === 0) {
             $message = $chosen
-                ? 'No file in the chosen folders waits for its Detailed MediaInfo.'
-                : 'No file waits for its Detailed MediaInfo.';
+                ? NameMark::fromStars('No file in the chosen folders waits for its *Detailed MediaInfo*.')
+                : NameMark::fromStars('No file waits for its *Detailed MediaInfo*.');
 
             // The run's own line, because an empty summary reads as the engine's line for a search
             // that found nothing in a chosen folder. Nothing waiting is not news for the Events page.
@@ -97,7 +98,7 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
             return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $reporter->emit('running', MediaInfoTaskProgress::FIRST_PERCENT, sprintf('Reading the Detailed MediaInfo of %s.', CountFormatter::withNoun($total, 'file', 'files')), null, 'info');
+        $reporter->emit('running', MediaInfoTaskProgress::FIRST_PERCENT, sprintf(NameMark::fromStars('Reading the *Detailed MediaInfo* of %s.'), CountFormatter::withNoun($total, 'file', 'files')), null, 'info');
         $publisher = $this->publishers->create((string) $context->getJobId());
         $shares = new SilentShareBudget();
         $read = $failed = $left = $done = 0;
@@ -172,7 +173,7 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
             }
             $reporter->systemCount($done, $total);
             $reporter->emit('running', MediaInfoTaskProgress::percent($done, $total), sprintf(
-                'Reading the Detailed MediaInfo, %s.',
+                NameMark::fromStars('Reading the *Detailed MediaInfo*, %s.'),
                 $this->mediainfoService->detailedReadsNote(),
             ), $path, 'info');
         };
@@ -194,7 +195,7 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
             CountFormatter::format($left),
         );
         if ($stopped === 'canceled') {
-            $reporter->emit('canceled', 100, 'Read Detailed MediaInfo was canceled: ' . $counts . '.', null, 'info');
+            $reporter->emit('canceled', 100, NameMark::fromStars('*Read Detailed MediaInfo* was canceled: ') . $counts . '.', null, 'info');
 
             return Result::noOp('Canceled by user.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }

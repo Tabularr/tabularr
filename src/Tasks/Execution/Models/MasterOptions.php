@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Core\Utils\SettingsPath;
@@ -277,7 +278,7 @@ final class MasterOptions
             'type' => 'tag-input',
             'suggest' => ValueCatalog::TitleTag,
             'label' => 'Required Title Tags',
-            'description' => 'Only files the library holds of titles with these tags are processed, as tagged when the run starts. Required Title Tag Matching decides whether a title needs any of them or all.',
+            'description' => 'Only files the library holds of titles with these tags are processed, as tagged when the run starts. ' . NameMark::OPEN . 'Required Title Tag Matching' . NameMark::CLOSE . ' decides whether a title needs any of them or all.',
             'group' => self::GROUP,
             'section' => 'filters',
             'heading' => 'Title Tags',
@@ -307,7 +308,7 @@ final class MasterOptions
             'key' => 'remove_temp_tracks',
             'type' => 'checkbox',
             'label' => 'Remove Temporary Tracks',
-            'description' => 'The subtitle and audio tracks a task extracts to work on are deleted as each file finishes. When this is off, they stay in the temp folder for troubleshooting until Clean Up Tabularr Data removes them.',
+            'description' => 'The subtitle and audio tracks a task extracts to work on are deleted as each file finishes. When this is off, they stay in the temp folder for troubleshooting until ' . NameMark::OPEN . 'Clean Up Tabularr Data' . NameMark::CLOSE . ' removes them.',
             'group' => self::GROUP,
             'section' => 'processing',
             'folded' => true,
@@ -325,7 +326,7 @@ final class MasterOptions
             'key' => 'ask_connections_to_rescan',
             'type' => 'checkbox',
             'label' => 'Ask Connections to Rescan',
-            'description' => 'The connections that cover the titles this run changes are asked to rescan them, when their Scan Requests choice permits Tabularr\'s changes.',
+            'description' => 'The connections that cover the titles this run changes are asked to rescan them, when their ' . NameMark::OPEN . 'Scan Requests' . NameMark::CLOSE . ' choice permits Tabularr\'s changes.',
             'group' => self::GROUP,
             'section' => 'side_effects',
             'folded' => true,
@@ -334,7 +335,7 @@ final class MasterOptions
             'key' => 'rename_in_media_manager',
             'type' => 'checkbox',
             'label' => 'Rename in Media Managers',
-            'description' => 'After the rescan, the files this run changed are renamed to the names Sonarr or Radarr suggests, in a Rename Files in Media Manager run of their own. It runs only when Ask Connections to Rescan is on.',
+            'description' => 'After the rescan, the files this run changed are renamed to the names Sonarr or Radarr suggests, in a ' . NameMark::OPEN . 'Rename Files in Media Manager' . NameMark::CLOSE . ' run of their own. It runs only when ' . NameMark::OPEN . 'Ask Connections to Rescan' . NameMark::CLOSE . ' is on.',
             'group' => self::GROUP,
             'section' => 'side_effects',
             'folded' => true,
@@ -344,7 +345,7 @@ final class MasterOptions
             'key' => 'write_log_file',
             'type' => 'checkbox',
             'label' => 'Write to Log File',
-            'description' => 'The run is written to its log file in the logs folder. When this is off, its warnings and errors stay out of Tabularr\'s log too, and only Task Monitor and ' . SettingsPath::Events->value . ' show them.',
+            'description' => 'The run is written to its log file in the logs folder. When this is off, its warnings and errors stay out of Tabularr\'s log too, and only ' . NameMark::OPEN . 'Task Monitor' . NameMark::CLOSE . ' and ' . SettingsPath::Events->value . ' show them.',
             'group' => self::GROUP,
             'section' => 'logging',
             'folded' => true,

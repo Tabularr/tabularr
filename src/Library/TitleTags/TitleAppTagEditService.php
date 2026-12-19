@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeCatalog;
@@ -620,7 +621,7 @@ final class TitleAppTagEditService
             return $made;
         }
 
-        return Result::successWithInt($made->getValue()->id, sprintf('Made the tag %s for the connection tag Save created.', LogText::name($name)));
+        return Result::successWithInt($made->getValue()->id, sprintf(NameMark::fromStars('Made the tag %s for the connection tag *Save* created.'), LogText::name($name)));
     }
 
     /**

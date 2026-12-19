@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Jobs;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\DateFormatter;
 
 /**
@@ -36,7 +37,7 @@ enum ReviewSource: string
             self::Retry  => $retryJobId !== null && $retryJobId > 0
                 ? 'Reviewed when it was retried as #' . $retryJobId
                 : 'Reviewed when it was retried',
-            self::Health => 'Reviewed when the Health alert was dismissed',
+            self::Health => NameMark::fromStars('Reviewed when the *Health* alert was dismissed'),
         };
     }
 

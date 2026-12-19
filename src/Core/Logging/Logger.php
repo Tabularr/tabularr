@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Logging;
 
+use App\Core\Utils\NameMark;
 use App\Core\Exceptions\AbstractException;
 use App\Core\Models\LogLevel;
 use App\Core\Net\AddressRedactor;
@@ -254,7 +255,8 @@ final class Logger implements LoggerInterface
      */
     public function echo(string|array $message): void
     {
-        foreach (explode("\n", is_string($message) ? $message : implode("\n", $message)) as $line) {
+        // The command line shows no markup, so a name a text marks is written as its words alone.
+        foreach (explode("\n", NameMark::plain(is_string($message) ? $message : implode("\n", $message))) as $line) {
             $this->console->writeRaw($line);
         }
     }

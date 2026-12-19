@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Core\Utils\NameMark;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
@@ -39,10 +40,10 @@ final readonly class UntrustedProxyHealthCheck implements HealthCheck
             new HealthIssue(
                 key        : self::KEY,
                 severity   : HealthSeverity::Warning,
-                title      : 'A proxy is not in Trusted Proxies',
+                title      : NameMark::fromStars('A proxy is not in *Trusted Proxies*'),
                 message    : sprintf(
                     'Requests from %1$s carry a forwarded client address, so they are treated as coming from outside the local network. '
-                    . 'If a reverse proxy runs at %1$s, add it to Trusted Proxies.',
+                    . NameMark::fromStars('If a reverse proxy runs at %1$s, add it to *Trusted Proxies*.'),
                     $peer,
                 ),
                 actionUrl  : '/settings/security#network',

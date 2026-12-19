@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ListWords;
 use App\Library\Exclusions\ExtensionListParser;
 
@@ -63,7 +64,7 @@ final class TitleTagFileScope
             if (str_starts_with($token, '@')) {
                 if (preg_match(self::GROUP, $token) !== 1 || ($groups !== null && !isset($groups[substr($token, 1)]))) {
                     return sprintf(
-                        'Tabularr has no extension group named %s. The Extension Groups section of the Scanning settings page lists the groups, such as @video and @audio.',
+                        NameMark::fromStars('Tabularr has no extension group named %s. The *Extension Groups* section of the *Scanning* settings page lists the groups, such as @video and @audio.'),
                         $token,
                     );
                 }

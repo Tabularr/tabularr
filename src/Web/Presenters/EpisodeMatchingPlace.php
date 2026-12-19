@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
+
 /**
  * Where one series' card stands on Episode Matching, which a button outside the card opens, because
  * a series' episode order is changed only on its card: the view of the group the series is in, with
@@ -45,7 +47,7 @@ final readonly class EpisodeMatchingPlace
 
         return new self(
             (new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: $listed->value, search: $search))->url(),
-            'Opens ' . MatchesViewName::group($listed) . ' on the Metadata Matches page, with this series found by ' . $found . ', where you change its episode order on its card',
+            'Opens ' . MatchesViewName::group($listed) . NameMark::fromStars(' on the *Metadata Matches* page, with this series found by ') . $found . ', where you change its episode order on its card',
             '',
         );
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup\SettingsBundle;
 
+use App\Core\Utils\NameMark;
 use App\Auth\UserRepository;
 use App\Config\Config;
 use App\Config\Deployment\ListenScope;
@@ -339,8 +340,8 @@ class MachineBundleSection
             || self::networkAccessOf($local['security_network_access'] ?? '') === self::ANYWHERE) {
             return $accepted;
         }
-        $skipped[] = 'Network Access stays as configured here, because Tabularr is served over plain HTTP, so passwords from other networks would travel unencrypted. '
-            . 'To open it anyway, choose Anywhere under ' . SettingsPath::Security->value . ', save, and confirm.';
+        $skipped[] = NameMark::fromStars('*Network Access* stays as configured here, because Tabularr is served over plain HTTP, so passwords from other networks would travel unencrypted. ')
+            . NameMark::fromStars('To open it anyway, choose *Anywhere* under ') . SettingsPath::Security->value . ', save, and confirm.';
         unset($accepted['security_network_access']);
 
         return $accepted;
@@ -411,7 +412,7 @@ class MachineBundleSection
     public static function keepPlacementWithItsFolder(array $accepted, array $kept): array
     {
         if (isset($kept['temp_dir']) && isset($accepted['temp_placement'])) {
-            $kept['temp_placement'] = 'Working File Location, which needs that Temp Folder';
+            $kept['temp_placement'] = NameMark::fromStars('*Working File Location*, which needs that *Temp Folder*');
             unset($accepted['temp_placement']);
         }
 

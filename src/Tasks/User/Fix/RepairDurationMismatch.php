@@ -113,13 +113,13 @@ class RepairDurationMismatch extends AbstractBatchProcessor
 
     public const int DEFAULT_AUTO_TRIM_SECONDS = 60;
 
-    #[SkipReason(when: 'The container and every audio and subtitle track end within Duration Difference Tolerance of the longest video track, after any remux.')]
+    #[SkipReason(when: 'The container and every audio and subtitle track end within *Duration Difference Tolerance* of the longest video track, after any remux.')]
     private const string DURATIONS_MATCH = 'The durations already match';
 
-    #[SkipReason(when: 'The container or a track runs past the video by more than Auto-trim Limit, so the task reports the file and leaves it as it was.', blocked: true)]
+    #[SkipReason(when: 'The container or a track runs past the video by more than *Auto-trim Limit*, so the task reports the file and leaves it as it was.', blocked: true)]
     private const string OVER_TRIM_LIMIT = 'The difference of {seconds} s is over the {limit} s that is trimmed automatically';
 
-    #[SkipReason(when: 'The container ends before the longest video track by more than Duration Difference Tolerance, and no track runs past it. A trim only shortens a file, so the task reports the file and leaves it as it was.', blocked: true)]
+    #[SkipReason(when: 'The container ends before the longest video track by more than *Duration Difference Tolerance*, and no track runs past it. A trim only shortens a file, so the task reports the file and leaves it as it was.', blocked: true)]
     private const string CONTAINER_SHORT = 'The container ends {seconds} s before the video, so there is nothing to trim';
 
     public function __construct(

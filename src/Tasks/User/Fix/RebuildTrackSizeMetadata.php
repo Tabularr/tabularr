@@ -104,11 +104,11 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
     /** Off, so this task changes nothing until asked. RepairUnreadableContainers has its own copy. */
     public const bool DEFAULT_FORCE_REMUX = false;
 
-    #[SkipReason(when: 'MediaInfo reports a video size, and its stream sizes differ from the file size by no more than Stream Size Tolerance.')]
+    #[SkipReason(when: 'MediaInfo reports a video size, and its stream sizes differ from the file size by no more than *Stream Size Tolerance*.')]
     private const string SIZES_RIGHT = 'The track sizes are already right';
 
-    #[SkipReason(when: 'The sizes are wrong, the file is not an MKV, and Rebuild File Container is off.', blocked: true)]
-    private const string NOT_MKV = 'Only an MKV is repaired in place. Turn on Rebuild File Container to repair this video';
+    #[SkipReason(when: 'The sizes are wrong, the file is not an MKV, and *Rebuild File Container* is off.', blocked: true)]
+    private const string NOT_MKV = 'Only an MKV is repaired in place. Turn on *Rebuild File Container* to repair this video';
 
     public function __construct(
         Config                 $config,

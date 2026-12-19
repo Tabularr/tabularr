@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Audio;
 
+use App\Core\Utils\NameMark;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\ValueCatalog;
@@ -104,8 +105,8 @@ class RemoveAudioTracks extends AbstractTrackRemovalTask implements TaskOptionVa
     public const bool DEFAULT_REMOVE_AUDIO_DESCRIPTION = false;
     public const bool DEFAULT_REMOVE_UNTAGGED = false;
 
-    #[SkipReason(when: 'Every audio track is outside Audio Languages to Keep, and the task never leaves a file without audio.')]
-    private const string EVERY_TRACK_OUTSIDE_KEEP = 'Every audio track is kept, because each one is outside Audio Languages to Keep and a file always keeps at least one audio track';
+    #[SkipReason(when: 'Every audio track is outside *Audio Languages to Keep*, and the task never leaves a file without audio.')]
+    private const string EVERY_TRACK_OUTSIDE_KEEP = 'Every audio track is kept, because each one is outside *Audio Languages to Keep* and a file always keeps at least one audio track';
 
     #[SkipReason(when: 'The options would remove every audio track, for the reasons the text lists, and the task never leaves a file without audio.')]
     private const string EVERY_TRACK_REMOVED = 'Every audio track is kept, because these rules would remove each one and a file always keeps at least one audio track: {rules}';
@@ -141,7 +142,7 @@ class RemoveAudioTracks extends AbstractTrackRemovalTask implements TaskOptionVa
 
     public static function detailedMediaInfoLabelTitle(): string
     {
-        return "Waits for a file's Detailed MediaInfo before it removes a track by its codec or its role, such as commentary, because a fast read can get those wrong.";
+        return NameMark::fromStars("Waits for a file's *Detailed MediaInfo* before it removes a track by its codec or its role, such as commentary, because a fast read can get those wrong.");
     }
 
     #[\Override]
@@ -175,7 +176,7 @@ class RemoveAudioTracks extends AbstractTrackRemovalTask implements TaskOptionVa
     public static function scheduleOptionRefusal(array $options): ?string
     {
         return self::removesByPositionAlone($options, self::RULES_BESIDE_POSITIONS)
-            ? 'Remove Audio Tracks cannot run on a schedule with ' . AudioTrackRemovalSelector::POSITIONS_LABEL . ' as its only rule, because the next audio track moves into that position and each run removes another one.'
+            ? NameMark::fromStars('*Remove Audio Tracks* cannot run on a schedule with ') . AudioTrackRemovalSelector::POSITIONS_LABEL . ' as its only rule, because the next audio track moves into that position and each run removes another one.'
             : null;
     }
 
@@ -183,7 +184,7 @@ class RemoveAudioTracks extends AbstractTrackRemovalTask implements TaskOptionVa
     public static function triggerOptionRefusal(array $options): ?string
     {
         return self::removesByPositionAlone($options, self::RULES_BESIDE_POSITIONS)
-            ? 'Remove Audio Tracks cannot be started by a trigger with ' . AudioTrackRemovalSelector::POSITIONS_LABEL . ' as its only rule, because another app calls a trigger again for the same video, and each call removes the audio track that moved into that position.'
+            ? NameMark::fromStars('*Remove Audio Tracks* cannot be started by a trigger with ') . AudioTrackRemovalSelector::POSITIONS_LABEL . ' as its only rule, because another app calls a trigger again for the same video, and each call removes the audio track that moved into that position.'
             : null;
     }
 
@@ -193,6 +194,6 @@ class RemoveAudioTracks extends AbstractTrackRemovalTask implements TaskOptionVa
         $minimum = Cast::toInt($options['min_channels'] ?? self::DEFAULT_MIN_CHANNELS);
         $maximum = Cast::toInt($options['max_channels'] ?? self::DEFAULT_MAX_CHANNELS);
         return $minimum > 0 && $maximum > 0 && $maximum < $minimum
-            ? 'Maximum Channels to Keep cannot be less than Minimum Channels to Keep when both options are greater than 0.' : null;
+            ? NameMark::fromStars('*Maximum Channels to Keep* cannot be less than *Minimum Channels to Keep* when both options are greater than 0.') : null;
     }
 }

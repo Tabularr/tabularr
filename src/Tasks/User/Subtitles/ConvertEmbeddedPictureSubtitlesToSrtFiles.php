@@ -163,7 +163,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor i
      * cues, because the share was measured on real subtitles of English alone and is larger in
      * the other languages.
      */
-    public const string WAITS = 'Tesseract read the text from pictures and misreads some cues, so the SRT file waits for you to check it in Edit Subtitles.';
+    public const string WAITS = 'Tesseract read the text from pictures and misreads some cues, so the SRT file waits for you to check it in ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . '.';
 
     #[SkipReason(when: 'The video has no picture subtitle track.')]
     private const string NO_PICTURES = 'The video has no picture subtitle track';

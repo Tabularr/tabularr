@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionDataClearReason;
 use App\Connections\Registry\ConnectionDataClearRepository;
@@ -96,7 +97,7 @@ final readonly class ConnectionDataController
         // A launch that fails is made again by ConnectionDataClearDuty.
         $this->launcher->launchIfOwed('manual')->log($this->resultHandler, __METHOD__);
 
-        return Response::json(['ok' => true, 'message' => sprintf('Clear Connection Data is queued for %s.', $connection->name)]);
+        return Response::json(['ok' => true, 'message' => sprintf(NameMark::fromStars('*Clear Connection Data* is queued for %s.'), $connection->name)]);
     }
 
     /**

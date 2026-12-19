@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Rename;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 
 /**
@@ -585,7 +586,7 @@ final class FilenameTemplateTokenTable
         ['token' => 'Movie TitleThe', 'key' => 'movietitlethe', 'column' => 'title.title', 'format' => 'The X becomes X, The.', 'unfillable' => false],
         ['token' => 'Movie CleanTitleThe', 'key' => 'moviecleantitlethe', 'column' => 'title.title', 'format' => 'CleanTitle plus The.', 'unfillable' => false],
         ['token' => 'Movie TitleFirstCharacter', 'key' => 'movietitlefirstcharacter', 'column' => 'title.title', 'format' => 'First alphanumeric.', 'unfillable' => false],
-        ['token' => 'Movie OriginalTitle', 'key' => 'movieoriginaltitle', 'column' => 'mediamanager_title.original_title', 'format' => 'Original title when stored.', 'unfillable' => false],
+        ['token' => 'Movie OriginalTitle', 'key' => 'movieoriginaltitle', 'column' => 'mediamanager_title.original_title', 'format' => NameMark::OPEN . 'Original title' . NameMark::CLOSE . ' when stored.', 'unfillable' => false],
         ['token' => 'Movie CleanOriginalTitle', 'key' => 'moviecleanoriginaltitle', 'column' => 'mediamanager_title.original_title', 'format' => 'CleanTitle of original title.', 'unfillable' => false],
         ['token' => 'Movie Certification', 'key' => 'moviecertification', 'column' => 'title.certification, mediamanager_title.certification', 'format' => 'Rating string.', 'unfillable' => false],
         ['token' => 'Movie Collection', 'key' => 'moviecollection', 'column' => 'title.collection', 'format' => 'Collection name.', 'unfillable' => false],

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Downloads;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
@@ -56,7 +57,7 @@ class SubtitleDownloadRepository
                LEFT JOIN connections c ON c.id = d.connection_id
               WHERE d.subtitle_hash IN (SELECT value FROM json_each(:hashes))',
             [':hashes' => [$hashList, SQLITE3_TEXT]],
-            'Read the subtitle downloads of New Subtitles rows',
+            NameMark::fromStars('Read the subtitle downloads of *New Subtitles* rows'),
             self::category(),
         );
         if ($rows->isFailure()) {
@@ -90,7 +91,7 @@ class SubtitleDownloadRepository
             'SELECT n.id AS new_subtitle_id, n.subtitle_hash AS row_hash FROM media_new_subtitles n
               WHERE n.id IN (SELECT value FROM json_each(:ids)) AND n.subtitle_hash IS NOT NULL AND n.subtitle_hash <> \'\'',
             [':ids' => [$idList, SQLITE3_TEXT]],
-            'Read the subtitle hashes of New Subtitles rows',
+            NameMark::fromStars('Read the subtitle hashes of *New Subtitles* rows'),
             self::category(),
         );
         if ($rows->isFailure()) {

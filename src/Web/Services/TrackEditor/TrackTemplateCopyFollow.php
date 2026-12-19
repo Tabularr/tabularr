@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\TrackEditor;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -188,7 +189,7 @@ final readonly class TrackTemplateCopyFollow
             return $noted;
         }
         $this->logger->info(sprintf(
-            'The Edit Tracks preset "%s" was an unchanged copy of the template "%s", so it now has the template\'s present order and description%s.',
+            NameMark::fromStars('The *Edit Tracks* preset "%s" was an unchanged copy of the template "%s", so it now has the template\'s present order and description%s.'),
             LogText::name($copy['name']),
             LogText::name($written['name']),
             $name->getValue() === $copy['name'] ? '' : ', and its present name',

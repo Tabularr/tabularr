@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Check;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -125,7 +126,7 @@ final class RecordFileChecksums extends AbstractChecksumTask
             ->withDetail(FileReportDetail::text(sprintf('XXH128 %s, %s', $reading->checksum, (new ByteFormatter())->format($reading->fileSize))));
         if ($recorded instanceof FileChecksum) {
             $report = $report->withDetail(FileReportDetail::text($recorded->describes($reading->fileSize, $reading->fileMtime)
-                ? sprintf('Record Unchanged Files Again is on, and it replaced the checksum recorded on %s, XXH128 %s.', $this->when($recorded->recordedAt), $recorded->checksum)
+                ? sprintf(NameMark::fromStars('*Record Unchanged Files Again* is on, and it replaced the checksum recorded on %s, XXH128 %s.'), $this->when($recorded->recordedAt), $recorded->checksum)
                 : 'The size or modified time changed since the checksum recorded on ' . $this->when($recorded->recordedAt) . '.'));
         }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ListWords;
@@ -250,7 +251,7 @@ final readonly class EpisodeOrderReviewRow
      * Sonarr does not manage whose episode Tabularr is not sure of: the Choose Episodes button on the
      * series' card under Episode Matching, because the tab's table opens no dialog.
      */
-    public const string WHERE_TO_CHOOSE_ON_THE_CARD = 'The Choose Episodes button on the series\' card under Episode Matching opens those files.';
+    public const string WHERE_TO_CHOOSE_ON_THE_CARD = 'The ' . NameMark::OPEN . 'Choose Episodes' . NameMark::CLOSE . ' button on the series\' card under Episode Matching opens those files.';
 
     /**
      * The line of the Order tab that says why Tabularr is not sure of TVDB's episodes of some of the
@@ -440,7 +441,7 @@ final readonly class EpisodeOrderReviewRow
             return [
                 'label'   => 'Open ' . $name,
                 'url'     => (new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: $this->group->value, search: $search))->url(),
-                'tooltip' => 'Opens ' . $name . ' on the Metadata Matches page, with this series found by ' . $found . ', where you choose its episode order',
+                'tooltip' => 'Opens ' . $name . NameMark::fromStars(' on the *Metadata Matches* page, with this series found by ') . $found . ', where you choose its episode order',
             ];
         }
         if ($serverHalf === null) {
@@ -453,7 +454,7 @@ final readonly class EpisodeOrderReviewRow
             'url'     => ($search === ''
                 ? new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, group: $serverHalf->value, titleId: $this->titleId)
                 : new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, group: $serverHalf->value, search: $search))->url(),
-            'tooltip' => 'Opens ' . $name . ' on the Metadata Matches page, with this series' . ($search === '' ? '' : ' found by ' . $found) . ', where you find the order each media server should show it in',
+            'tooltip' => 'Opens ' . $name . NameMark::fromStars(' on the *Metadata Matches* page, with this series') . ($search === '' ? '' : ' found by ' . $found) . ', where you find the order each media server should show it in',
         ];
     }
 

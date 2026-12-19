@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
+
 /**
  * Whether a connection's optional Web URL is a URL a browser can follow.
  *
@@ -52,21 +54,21 @@ final class WebUrlValidator
 
         $parts = parse_url($url);
         if ($parts === false) {
-            return 'The Web URL is not one a browser can open. Use the whole address, e.g. https://sonarr.example.com:8989.';
+            return NameMark::fromStars('The *Web URL* is not one a browser can open. Use the whole address, e.g. https://sonarr.example.com:8989.');
         }
 
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
         if ($scheme === '') {
             // By far the commonest mistake, and the one with the least helpful symptom,
             // so the message hands back the corrected string rather than describing it.
-            return 'The Web URL needs http:// or https://, because without it a browser reads the URL as a folder '
+            return NameMark::fromStars('The *Web URL* needs http:// or https://, because without it a browser reads the URL as a folder ')
                 . 'on Tabularr rather than another server. Did you mean https://' . $url . '?';
         }
         if (!in_array($scheme, self::SCHEMES, true)) {
-            return 'The Web URL has to start with http:// or https://, not ' . $scheme . '://.';
+            return NameMark::fromStars('The *Web URL* has to start with http:// or https://, not ') . $scheme . '://.';
         }
         if (trim((string) ($parts['host'] ?? '')) === '') {
-            return 'The Web URL has no server name in it. Use the whole address, e.g. https://sonarr.example.com:8989.';
+            return NameMark::fromStars('The *Web URL* has no server name in it. Use the whole address, e.g. https://sonarr.example.com:8989.');
         }
 
         return null;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Resolution;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
@@ -953,7 +954,7 @@ class LidarrArtistResolver
                 }
             }
             $this->logger->verbose(sprintf(
-                'Probe cap (%d) reached with candidates left; the next Scan & Update resumes where this one stopped.',
+                NameMark::fromStars('Probe cap (%d) reached with candidates left; the next *Scan & Update* resumes where this one stopped.'),
                 SettingsRegistry::MEDIAMANAGER_ARTIST_FOLDER_PROBE_MAX,
             ), LogCategory::forClass(self::class));
         }

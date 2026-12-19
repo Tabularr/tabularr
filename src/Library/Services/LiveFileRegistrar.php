@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\TempDirectoryNames;
@@ -358,7 +359,7 @@ class LiveFileRegistrar
             return null;
         }
         if (TempDirectoryNames::isInsideOutputTemp($filePath)) {
-            $this->logger->verbose('Not registered, an output that waits in Staged Files: ' . LogText::path($filePath), LogCategory::forClass(self::class));
+            $this->logger->verbose(NameMark::fromStars('Not registered, an output that waits in *Staged Files*: ') . LogText::path($filePath), LogCategory::forClass(self::class));
             return null;
         }
 

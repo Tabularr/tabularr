@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -445,7 +446,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
             foreach (array_chunk($titleIds, SettingsRegistry::TITLE_TAG_RULE_RECONCILE_BATCH_SIZE) as $chunk) {
                 $run = $this->run($rule->id, $chunk, recordStats: false);
                 if ($run->isInvalidArgumentFailure()) {
-                    $failures[] = sprintf('The rule "%s" waits for Sync Title Tags. %s', $rule->name, ReaderMessage::of($run));
+                    $failures[] = sprintf(NameMark::fromStars('The rule "%s" waits for *Sync Title Tags*. %s'), $rule->name, ReaderMessage::of($run));
                     continue 2;
                 }
                 if ($run->isFailure()) {
@@ -462,7 +463,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
 
         $sentence = sprintf(
             'Applied %s to %s a scan changed, with %s.',
-            CountFormatter::withNoun($ruleCount, 'Auto Tagging rule', 'Auto Tagging rules'),
+            CountFormatter::withNoun($ruleCount, NameMark::fromStars('*Auto Tagging* rule'), NameMark::fromStars('*Auto Tagging* rules')),
             CountFormatter::withNoun(count($titleIds), 'title', 'titles'),
             CountFormatter::withNoun($assignments, 'tag change', 'tag changes'),
         );
@@ -560,7 +561,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
     public function setExclusion(int $ruleId, int $mediaTitleId, bool $excluded, string $reason = ''): Result
     {
         if ($ruleId <= 0 || $mediaTitleId <= 0) {
-            return Result::invalidArgumentFailure('Choose a title and an Auto Tagging rule.');
+            return Result::invalidArgumentFailure(NameMark::fromStars('Choose a title and an *Auto Tagging* rule.'));
         }
 
         $outcome = $this->mediaWriteTransaction->run(function () use (
@@ -583,7 +584,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
                 return $rule;
             }
             if ($rule->getValue() === null) {
-                return Result::invalidArgumentFailure('The Auto Tagging rule no longer exists.');
+                return Result::invalidArgumentFailure(NameMark::fromStars('The *Auto Tagging* rule no longer exists.'));
             }
             // The rule's tags it turned on last come off the title, as a person's removal, which
             // also keeps every other rule that gives them off it.
@@ -662,7 +663,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
             return $saved;
         }
 
-        return Result::successWithObject($saved->getValue(), sprintf('%s is on. The next Sync Title Tags run applies it.', LogText::name($rule->name)));
+        return Result::successWithObject($saved->getValue(), sprintf(NameMark::fromStars('%s is on. The next *Sync Title Tags* run applies it.'), LogText::name($rule->name)));
     }
 
     /**

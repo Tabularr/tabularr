@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Pipeline\Services;
 
+use App\Core\Utils\NameMark;
+
 /** Identifies default dispositions that the MP4 muxer cannot preserve. */
 final class Mp4TrackDefaults
 {
@@ -14,7 +16,7 @@ final class Mp4TrackDefaults
     {
         $kind = self::refusedKind($container, $streams);
 
-        return $kind === null ? null : sprintf('An MP4 cannot hold this edit, because it needs a Default %s track. Turn on Convert Unsupported Videos to MKV to edit it.', $kind);
+        return $kind === null ? null : sprintf(NameMark::fromStars('An MP4 cannot hold this edit, because it needs a *Default* %s track. Turn on *Convert Unsupported Videos to MKV* to edit it.'), $kind);
     }
 
     /**

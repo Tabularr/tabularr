@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRegistry;
@@ -114,7 +115,7 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
 
         return Result::successWithObject(
             new MediaManagerTitleForm($context->getConnectionName(), $fields),
-            sprintf('Read the Edit Title form of %s %d from %s.', LogText::name($context->getEntityLabel()), $itemId, LogText::name($context->getConnectionName())),
+            sprintf(NameMark::fromStars('Read the *Edit Title* form of %s %d from %s.'), LogText::name($context->getEntityLabel()), $itemId, LogText::name($context->getConnectionName())),
             LogLevel::Debug,
         );
     }
@@ -174,7 +175,7 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
             $record[$key] = $encoded;
         }
         if ($errors !== []) {
-            return $this->rejected($context, $errors, sprintf('Edit Title stopped a Save to %s that names an option it does not offer.', $context->getConnectionName()));
+            return $this->rejected($context, $errors, sprintf(NameMark::fromStars('*Edit Title* stopped a *Save* to %s that names an option it does not offer.'), $context->getConnectionName()));
         }
 
         // Sonarr's v3 route keeps the stored episode order, so a new order goes through v5.
@@ -199,7 +200,7 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
             $reread = $this->items->fetchItem($context, $itemId)->log($this->resultHandler, __METHOD__);
             if ($reread->isFailure() && $answer === []) {
                 return Result::dependencyFailure(sprintf(
-                    '%s accepted the Save and did not answer the read after it.',
+                    NameMark::fromStars('%s accepted the *Save* and did not answer the read after it.'),
                     LogText::name($context->getConnectionName()),
                 ))->withCause($reread);
             }
@@ -239,7 +240,7 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
         }
 
         return Result::invalidArgumentFailure(
-            ServarrTitleHolder::elsewhere($context, $item, $titlePath) . ' Open Edit Title from the title in that folder.',
+            ServarrTitleHolder::elsewhere($context, $item, $titlePath) . NameMark::fromStars(' Open *Edit Title* from the title in that folder.'),
             LogLevel::Notice,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -262,7 +263,7 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
     {
         $type = strtolower(trim($ref->type));
         if ((ServarrTypeMeta::forType($type)->titleEditFields ?? []) === []) {
-            return Result::invalidArgumentFailure(sprintf('A %s title has no Edit Title.', $ref->type));
+            return Result::invalidArgumentFailure(sprintf(NameMark::fromStars('A %s title has no *Edit Title*.'), $ref->type));
         }
         if ($itemId < 1) {
             return Result::invalidArgumentFailure(sprintf('This title has no %s item ID.', $ref->type));
@@ -310,7 +311,7 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
         foreach ($patch->values as $key => $value) {
             $field = $writable[$key] ?? null;
             if ($field === null) {
-                return Result::invalidArgumentFailure(sprintf('Edit Title does not change %s in %s.', $key, LogText::name($context->getConnectionName())));
+                return Result::invalidArgumentFailure(sprintf(NameMark::fromStars('*Edit Title* does not change %s in %s.'), $key, LogText::name($context->getConnectionName())));
             }
             if (is_bool($value) !== ($field->kind() === MediaManagerTitleFieldKind::Toggle)) {
                 return Result::invalidArgumentFailure(sprintf('%s takes a %s.', LogText::name($field->label()), is_bool($value) ? 'choice' : 'checkbox value'));
@@ -355,7 +356,7 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
             $catalogs['languages'] = $languages->getValue();
         }
 
-        return Result::successWithArray($catalogs, 'Read the Edit Title option lists.', LogLevel::Debug);
+        return Result::successWithArray($catalogs, NameMark::fromStars('Read the *Edit Title* option lists.'), LogLevel::Debug);
     }
 
     /**

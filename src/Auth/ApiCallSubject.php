@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -49,7 +50,7 @@ enum ApiCallSubject: string
             self::Trigger, self::BazarrTest, self::Hook => 'A program at that address, such as Sonarr, Radarr, Bazarr, or a script, calls a trigger '
                 . 'with a token that is invalid, revoked, or expired, so copy the trigger\'s address again from ' . SettingsPath::Triggers->value . ' into that program.',
             self::Api => 'A program at that address calls the API with a token that is invalid, revoked, or expired, '
-                . 'so give it a token from the API Tokens section of ' . SettingsPath::Security->value . '.',
+                . NameMark::fromStars('so give it a token from the *API Tokens* section of ') . SettingsPath::Security->value . '.',
         };
     }
 }

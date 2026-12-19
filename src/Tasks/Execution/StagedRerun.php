@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Utils\NameMark;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
@@ -84,8 +85,8 @@ class StagedRerun
             $notices[] = ['message' => self::stoppedSentence($stopped), 'type' => 'info'];
         }
         $notices[] = ['message' => count($rows) === 1
-            ? 'The output that waits in Staged Files goes to the trash once this run has a new output for its file, and stays when the run fails, is stopped, or skips the file.'
-            : 'Each output that waits in Staged Files goes to the trash once this run has a new output for its file, and stays when the run fails, is stopped, or skips the file.', 'type' => 'info'];
+            ? NameMark::fromStars('The output that waits in *Staged Files* goes to the trash once this run has a new output for its file, and stays when the run fails, is stopped, or skips the file.')
+            : NameMark::fromStars('Each output that waits in *Staged Files* goes to the trash once this run has a new output for its file, and stays when the run fails, is stopped, or skips the file.'), 'type' => 'info'];
 
         $targets = $this->targetsOf($rows)->log($this->resultHandler, __METHOD__);
         if ($targets->isFailure()) {
@@ -196,16 +197,16 @@ class StagedRerun
         $rows = $rowsResult->getValue();
         if ($rows === []) {
             return self::refusal(count($stagedIds) === 1
-                ? 'This file no longer waits in Staged Files, because it was accepted or rejected.'
-                : 'These files no longer wait in Staged Files, because they were accepted or rejected.');
+                ? NameMark::fromStars('This file no longer waits in *Staged Files*, because it was accepted or rejected.')
+                : NameMark::fromStars('These files no longer wait in *Staged Files*, because they were accepted or rejected.'));
         }
         $taskKeys = array_values(array_unique(array_map(static fn(StagedOutput $row): string => $row->taskKey, $rows)));
         if (count($taskKeys) > 1) {
-            return self::refusal('Run Again with Other Options runs one task, and the chosen files wait for ' . CountFormatter::withNoun(count($taskKeys), 'task', 'tasks') . '. Choose the files of one task.');
+            return self::refusal(NameMark::fromStars('*Run Again with Other Options* runs one task, and the chosen files wait for ') . CountFormatter::withNoun(count($taskKeys), 'task', 'tasks') . '. Choose the files of one task.');
         }
         $definition = $this->taskRegistry->get($taskKeys[0]);
         if ($definition === null || !$definition->isTaskPickerEligible()) {
-            return self::refusal('Run Task does not start ' . ($definition?->getLabel() ?? 'this task') . ', so its staged files cannot be run again.');
+            return self::refusal(NameMark::fromStars('*Run Task* does not start ') . ($definition?->getLabel() ?? 'this task') . ', so its staged files cannot be run again.');
         }
         $busy = $this->stagedOutputs->idsBeingAccepted()->log($this->resultHandler, __METHOD__);
         if ($busy->isFailure()) {

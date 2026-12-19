@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -70,7 +71,7 @@ readonly class SubtitleTrashWaits
             $waited[] = ['name' => PathNormalizer::baseName($file->path), 'at' => $modified + SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS];
         }
 
-        return Result::successWithString($this->say($waited, $now), 'Read the files Move to Trash left.', LogLevel::Debug);
+        return Result::successWithString($this->say($waited, $now), NameMark::fromStars('Read the files *Move to Trash* left.'), LogLevel::Debug);
     }
 
     /** Whether a deferral's reason is the recency check's, which ends with its source in brackets. */
@@ -99,10 +100,10 @@ readonly class SubtitleTrashWaits
         $more = $count > self::NAMED ? sprintf(', and %s more', CountFormatter::withNoun($count - self::NAMED, 'file', 'files')) : '';
 
         if ($count === 1) {
-            return sprintf('Move to Trash left %s where it is, %s It can move to the trash %s, so apply Move to Trash to it again then.', $waited[0]['name'], $because, $this->when($waited[0]['at'], $now));
+            return sprintf(NameMark::fromStars('*Move to Trash* left %s where it is, %s It can move to the trash %s, so apply *Move to Trash* to it again then.'), $waited[0]['name'], $because, $this->when($waited[0]['at'], $now));
         }
 
-        return sprintf('Move to Trash left %s where they are, %s They can move to the trash at these times, so apply Move to Trash to them again then: %s%s.', CountFormatter::withNoun($count, 'file', 'files'), $because, implode(', ', $when), $more);
+        return sprintf(NameMark::fromStars('*Move to Trash* left %s where they are, %s They can move to the trash at these times, so apply *Move to Trash* to them again then: %s%s.'), CountFormatter::withNoun($count, 'file', 'files'), $because, implode(', ', $when), $more);
     }
 
     /** When a file can move: "from" its clock time, or "now" once that time has passed. */

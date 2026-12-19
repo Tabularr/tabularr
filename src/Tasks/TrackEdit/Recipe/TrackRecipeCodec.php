@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackEdit\Recipe;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -47,7 +48,7 @@ final class TrackRecipeCodec
         foreach (array_keys($options) as $key) {
             if (!is_string($key) || !in_array($key, self::COMMON_KEYS, true)) {
                 return Result::invalidArgumentFailure(
-                    'Unknown Edit Tracks option: ' . (is_string($key) ? $key : 'non-string'),
+                    NameMark::fromStars('Unknown *Edit Tracks* option: ') . (is_string($key) ? $key : 'non-string'),
                     LogLevel::Notice,
                 )->withCategory(LogCategory::forClass(self::class));
             }
@@ -73,14 +74,14 @@ final class TrackRecipeCodec
         if (array_key_exists('file_time_limit_seconds', $options)) {
             $timeout = Cast::toInt($options['file_time_limit_seconds']);
             if ($timeout < 0) {
-                return Result::invalidArgumentFailure('Time Limit Per File cannot be negative.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+                return Result::invalidArgumentFailure(NameMark::fromStars('*Time Limit Per File* cannot be negative.'), LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
             $normalized['file_time_limit_seconds'] = $timeout;
         }
         $normalized['track_recipe'] = $parsed->getValue()->toArray();
 
         /** @var Result<array<string, mixed>> $result */
-        $result = Result::successWithArray($normalized, 'Edit Tracks options validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        $result = Result::successWithArray($normalized, NameMark::fromStars('*Edit Tracks* options validated.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         return $result;
     }
 

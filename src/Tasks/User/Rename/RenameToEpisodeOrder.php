@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Registry\ConnectionTypeDescriptor;
@@ -230,7 +231,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     #[SkipReason(when: 'A subtitle, a `.trickplay` folder, or another sidecar of no file of this name is at the new name, as one that could not move with its own video. It would become this file\'s.', blocked: true)]
     private const string SIDECAR_WAITS = 'Another file\'s {name} is at the new name';
 
-    #[SkipReason(when: 'Set Episode Order in Media Servers, a .plexmatch task, or another rename to an order works on the series. Which one follows the reason.', blocked: true)]
+    #[SkipReason(when: '*Set Episode Order in Media Servers*, a .plexmatch task, or another rename to an order works on the series. Which one follows the reason.', blocked: true)]
     private const string BUSY = 'Another task is working on the series';
 
     #[SkipReason(when: 'The run is over several series, and the marks of this one could not be read again right before its turn, so it is left as it is. The cause follows the reason.', blocked: true)]
@@ -398,7 +399,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         $count = count($foreign);
         if ($count > ListWords::LISTED) {
             return sprintf(
-                'The .plexmatch files of %s series, such as %s, were not written by Tabularr and stay as they are; Run Info lists each one.',
+                NameMark::fromStars('The .plexmatch files of %s series, such as %s, were not written by Tabularr and stay as they are; *Run Info* lists each one.'),
                 CountFormatter::format($count),
                 ListWords::joined(array_slice($foreign, 0, ListWords::LISTED)),
             );
@@ -531,12 +532,12 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
             if ($isPart) {
                 $named[] = $group[0];
             } else {
-                $this->logger->warning('Join Video Parts was not queued for a group of parts, because they were not named as parts.', LogCategory::forClass(self::class));
+                $this->logger->warning(NameMark::fromStars('*Join Video Parts* was not queued for a group of parts, because they were not named as parts.'), LogCategory::forClass(self::class));
             }
         }
         $queued = $this->joins->queue($named)->log($this->resultHandler, __METHOD__);
         if ($named !== [] && $queued->isSuccess()) {
-            $this->logger->info('Join Video Parts is queued to join the parts.', LogCategory::forClass(self::class));
+            $this->logger->info(NameMark::fromStars('*Join Video Parts* is queued to join the parts.'), LogCategory::forClass(self::class));
         }
     }
 

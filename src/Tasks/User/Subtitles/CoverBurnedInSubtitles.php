@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
@@ -144,7 +145,7 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
         ['key' => Cover::INCLUDE_TOP_LINES, 'type' => 'checkbox', 'label' => 'Extend Top Boxes', 'heading' => 'Timing', 'folded' => true,
             'description' => 'Boxes at the top of the screen also stay longer and close their gaps. When this is off, they only move earlier.'],
         ['key' => Cover::CLOSE_GAPS_UP_TO, 'type' => 'number', 'label' => 'Maximum Gap to Close', 'unit' => 'ms', 'min' => 0, 'max' => Cover::TIMING_MAX_MS, 'heading' => 'Timing', 'folded' => true,
-            'description' => 'A gap this long or shorter closes, measured between the cues before Box Lead Time and Box Hold Time.'],
+            'description' => 'A gap this long or shorter closes, measured between the cues before ' . NameMark::OPEN . 'Box Lead Time' . NameMark::CLOSE . ' and ' . NameMark::OPEN . 'Box Hold Time' . NameMark::CLOSE . '.'],
         ['key' => Cover::GAP_LEFT, 'type' => 'number', 'label' => 'Remaining Box Gap', 'unit' => 'ms', 'min' => 0, 'max' => Cover::TIMING_MAX_MS, 'heading' => 'Timing', 'folded' => true,
             'description' => 'A closed gap, and a box cut short at the next start, leave this much time between two boxes.'],
 
@@ -160,7 +161,7 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
         ['key' => Cover::BOLD, 'type' => 'checkbox', 'label' => 'Use Bold Text', 'heading' => 'Box', 'folded' => true,
             'description' => 'The box text is bold, which widens the box a little.'],
         ['key' => Cover::BOX_PADDING, 'type' => 'number', 'label' => 'Box Padding', 'unit' => 'of 288', 'min' => 0, 'max' => CoverBoxStyle::BOX_PADDING_MAX, 'step' => 0.5, 'heading' => 'Box', 'folded' => true,
-            'description' => 'The box reaches this far past the text on every side, on the same scale as Font Size.'],
+            'description' => 'The box reaches this far past the text on every side, on the same scale as ' . NameMark::OPEN . 'Font Size' . NameMark::CLOSE . '.'],
         ['key' => Cover::BOX_COLOR, 'type' => 'text', 'label' => 'Box Color', 'heading' => 'Box', 'folded' => true,
             'description' => 'The box is drawn in this color, written as #RRGGBB.'],
         ['key' => Cover::BOX_OPACITY, 'type' => 'number', 'label' => 'Box Opacity', 'unit' => '%', 'min' => 0, 'max' => 100, 'heading' => 'Box',
@@ -169,7 +170,7 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
             'description' => 'The text is drawn in this color, written as #RRGGBB.'],
 
         ['key' => Cover::BOTTOM_MARGIN, 'type' => 'number', 'label' => 'Bottom Margin', 'unit' => 'of 288', 'min' => 0, 'max' => CoverBoxStyle::SCRIPT_HEIGHT, 'heading' => 'Position',
-            'description' => 'The box sits this far above the bottom of the picture, on the same scale as Font Size.'],
+            'description' => 'The box sits this far above the bottom of the picture, on the same scale as ' . NameMark::OPEN . 'Font Size' . NameMark::CLOSE . '.'],
 
         ['key' => Cover::KEEP_ORIGINAL, 'type' => 'checkbox', 'label' => 'Keep Original Subtitle', 'heading' => 'Output',
             'description' => 'The source subtitle stays beside the cover. When this is off, the source subtitle moves to the trash once the cover is written.'],
@@ -221,7 +222,7 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
     {
         if (!Cover::style($this->options())->isValid()) {
             return Result::invalidArgumentFailure(
-                'A box option has a value the cover cannot write. Font Name takes letters, digits, spaces, dots, dashes, and underscores, and Box Color and Text Color are each written as #RRGGBB.',
+                NameMark::fromStars('A box option has a value the cover cannot write. *Font Name* takes letters, digits, spaces, dots, dashes, and underscores, and *Box Color* and *Text Color* are each written as #RRGGBB.'),
                 LogLevel::Error,
             )->withCategory(LogCategory::forClass(self::class));
         }

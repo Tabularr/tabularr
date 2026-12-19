@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Core\Models\Result;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleCounts;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleFilter;
@@ -73,7 +74,7 @@ readonly class NewSubtitlesStore
         }
         $value = $counts->getValue();
         if (!$value instanceof NewSubtitleCounts) {
-            return Result::unexpectedValueFailure('The status counts of New Subtitles are not counts.');
+            return Result::unexpectedValueFailure(NameMark::fromStars('The status counts of *New Subtitles* are not counts.'));
         }
 
         return Result::successWithArray(['waiting' => $value->waiting, 'checked' => $value->checked, 'ignored' => $value->ignored]);
@@ -137,7 +138,7 @@ readonly class NewSubtitlesStore
         }
         $value = $counts->getValue();
         if (!$value instanceof NewSubtitleSelectionCounts) {
-            return Result::unexpectedValueFailure('The selection counts of New Subtitles are not counts.');
+            return Result::unexpectedValueFailure(NameMark::fromStars('The selection counts of *New Subtitles* are not counts.'));
         }
 
         return Result::successWithArray(['subtitles' => $value->subtitles(), 'files' => $value->files, 'tracks' => $value->tracks]);

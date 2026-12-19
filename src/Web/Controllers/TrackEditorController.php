@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Http\RequestJson;
@@ -120,7 +121,7 @@ final class TrackEditorController
             }
             $staged = $opening->getValue();
             if ($staged['editor'] !== 'track-editor') {
-                return $this->dialogError('This output opens in Edit Subtitles, not Edit Tracks.');
+                return $this->dialogError(NameMark::fromStars('This output opens in *Edit Subtitles*, not *Edit Tracks*.'));
             }
             $fileIds = $staged['video_ids'];
         } else {
@@ -328,13 +329,13 @@ final class TrackEditorController
             }
             $file = $read->getValue();
             if ($file === null || $file->deletedAt !== null || !PathNormalizer::equalsOnDisk($file->filePath, $entry->path)) {
-                return Result::invalidArgumentFailure('The file changed after Edit Tracks opened. Close it and open it again.')->withCategory(LogCategory::forClass(self::class));
+                return Result::invalidArgumentFailure(NameMark::fromStars('The file changed after *Edit Tracks* opened. Close it and open it again.'))->withCategory(LogCategory::forClass(self::class));
             }
             $recordResult = $this->mediainfoRepository->findRecordByMediaFileId($entry->mediaFileId)
                 ->log($this->resultHandler, __METHOD__);
             $record = $recordResult->isSuccess() ? $recordResult->getValue() : null;
             if (!$record instanceof MediaInfoRecord) {
-                return Result::invalidMetadataFailure('The tracks of this file have not been read. Scan it, then open Edit Tracks again.')->withCategory(LogCategory::forClass(self::class));
+                return Result::invalidMetadataFailure(NameMark::fromStars('The tracks of this file have not been read. Scan it, then open *Edit Tracks* again.'))->withCategory(LogCategory::forClass(self::class));
             }
             $snapshotResult = $this->trackSnapshotService
                 ->fromMediaInfo(
@@ -352,7 +353,7 @@ final class TrackEditorController
             $sourceCounts = $this->emptyKindCounts();
             foreach ($snapshotResult->getValue()->tracks as $track) {
                 if (isset($inventory[$track->streamOrder])) {
-                    return Result::invalidMetadataFailure('Two tracks of this file share one position, so it cannot be edited. Scan it, then open Edit Tracks again.')->withCategory(LogCategory::forClass(self::class));
+                    return Result::invalidMetadataFailure(NameMark::fromStars('Two tracks of this file share one position, so it cannot be edited. Scan it, then open *Edit Tracks* again.'))->withCategory(LogCategory::forClass(self::class));
                 }
                 $inventory[$track->streamOrder] = ['uid' => $track->uid, 'kind' => $track->streamKind];
                 $sourceCounts[$track->streamKind->value]++;
@@ -365,10 +366,10 @@ final class TrackEditorController
             foreach ($entry->tracks as $spec) {
                 $source = $inventory[$spec->sourceStreamOrder] ?? null;
                 if ($source === null || $source['kind'] !== $spec->streamKind) {
-                    return Result::invalidArgumentFailure('The tracks of this file changed after Edit Tracks opened. Close it and open it again.')->withCategory(LogCategory::forClass(self::class));
+                    return Result::invalidArgumentFailure(NameMark::fromStars('The tracks of this file changed after *Edit Tracks* opened. Close it and open it again.'))->withCategory(LogCategory::forClass(self::class));
                 }
                 if ($spec->uid !== null && $spec->uid !== '' && $source['uid'] !== '' && $spec->uid !== $source['uid']) {
-                    return Result::invalidArgumentFailure('The tracks of this file changed after Edit Tracks opened. Close it and open it again.')->withCategory(LogCategory::forClass(self::class));
+                    return Result::invalidArgumentFailure(NameMark::fromStars('The tracks of this file changed after *Edit Tracks* opened. Close it and open it again.'))->withCategory(LogCategory::forClass(self::class));
                 }
                 $keptCounts[$spec->streamKind->value]++;
             }

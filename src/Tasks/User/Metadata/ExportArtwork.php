@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Metadata;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -75,7 +76,7 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
     public static function scheduleOptionRefusal(array $options): ?string
     {
         return Cast::toString($options['existing_files'] ?? self::DEFAULT_EXISTING_FILES) === 'replace'
-            ? 'Write Artwork Files cannot run on a schedule with Existing Artwork Files set to Replace, because each run writes every image again and moves the last copy to the trash. Replace When Different can run on a schedule.'
+            ? NameMark::fromStars('*Write Artwork Files* cannot run on a schedule with *Existing Artwork Files* set to *Replace*, because each run writes every image again and moves the last copy to the trash. *Replace When Different* can run on a schedule.')
             : null;
     }
 
@@ -125,7 +126,7 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
         ['key' => 'export_clearlogo', 'type' => 'checkbox', 'label' => 'Write Clear Logo', 'description' => 'The clear logo is saved for movies and series.', 'heading' => 'Artwork'],
         ['key' => 'export_square_art', 'type' => 'checkbox', 'label' => 'Write Square Art', 'description' => 'Square art is saved for movies and series. Only Plex reads it.', 'heading' => 'Artwork'],
         ['key' => 'export_season_posters', 'type' => 'checkbox', 'label' => 'Write Season Posters', 'description' => 'Series season posters are saved inside their season folders using the Plex convention.', 'heading' => 'Artwork'],
-        ['key' => 'artwork_source', 'type' => 'select', 'label' => 'Artwork Source', 'description' => 'Automatic takes each image from the first source that has it: media managers and media servers in the order of Metadata Priority on the ' . SettingsPath::Metadata->value . ' page, then metadata providers, then, for an album, the cover embedded in its music files. A named source is the only one asked, with no fallback to another.', 'heading' => 'Source and Location', 'options' => [['value' => ArtworkExportOptions::AUTOMATIC, 'label' => 'Automatic']]],
+        ['key' => 'artwork_source', 'type' => 'select', 'label' => 'Artwork Source', 'description' => 'Automatic takes each image from the first source that has it: media managers and media servers in the order of ' . NameMark::OPEN . 'Metadata Priority' . NameMark::CLOSE . ' on the ' . SettingsPath::Metadata->value . ' page, then metadata providers, then, for an album, the cover embedded in its music files. A named source is the only one asked, with no fallback to another.', 'heading' => 'Source and Location', 'options' => [['value' => ArtworkExportOptions::AUTOMATIC, 'label' => 'Automatic']]],
         ['key' => 'save_location', 'type' => 'select', 'label' => 'Artwork Save Location', 'description' => 'Artwork is saved in the title folder or beside each movie video file. Series and albums always use the title folder.', 'heading' => 'Source and Location', 'options' => [['value' => 'title_folder', 'label' => 'Title Folder'], ['value' => 'beside_file', 'label' => 'Beside Video File']]],
         ['key' => 'existing_files', 'type' => 'select', 'label' => 'Existing Artwork Files', 'description' => 'Existing artwork is kept, replaced, or replaced only when its bytes differ. A replaced image goes to the trash. An album\'s existing cover may be named cover or folder.', 'heading' => 'Source and Location', 'options' => [['value' => 'skip', 'label' => 'Skip'], ['value' => 'replace', 'label' => 'Replace'], ['value' => 'different', 'label' => 'Replace When Different']]],
         ['key' => 'poster_name', 'type' => 'text', 'label' => 'Poster Filename', 'description' => 'The poster uses this base name without an extension.', 'heading' => 'File Names', 'folded' => true],

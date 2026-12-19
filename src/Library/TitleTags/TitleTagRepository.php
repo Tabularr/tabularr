@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
@@ -373,7 +374,7 @@ final class TitleTagRepository
             $changed += $saved->getValue();
         }
 
-        return Result::successWithInt($changed, 'Media Panel visibility saved.', $changed === 0 ? LogLevel::Debug : LogLevel::Info);
+        return Result::successWithInt($changed, NameMark::fromStars('*Media Panel* visibility saved.'), $changed === 0 ? LogLevel::Debug : LogLevel::Info);
     }
 
     /** Whether a normalized label belongs to no other tag.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Checks;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 
 /**
@@ -70,8 +71,8 @@ final readonly class ExistingSubtitlesListed
     {
         $library = $this->everyLibrary ? 'all libraries' : $this->libraryName;
         $first = $this->listed() === 0
-            ? sprintf('No new subtitle of %s is listed, because the New Subtitles page lists every one of them already or the settings above leave them out.', $library)
-            : sprintf('%s of %s %s listed on the New Subtitles page.', $this->listedWords(), $library, $this->listed() === 1 ? 'is' : 'are');
+            ? sprintf(NameMark::fromStars('No new subtitle of %s is listed, because the *New Subtitles* page lists every one of them already or the settings above leave them out.'), $library)
+            : sprintf(NameMark::fromStars('%s of %s %s listed on the *New Subtitles* page.'), $this->listedWords(), $library, $this->listed() === 1 ? 'is' : 'are');
         $leftOut = $this->leftOutWords();
         if ($leftOut === []) {
             return $first;

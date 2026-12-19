@@ -97,8 +97,8 @@ class RepairUnreadableContainers extends AbstractBatchProcessor implements HasRe
     #[SkipReason(when: 'MediaInfo sees at least one audio track and one video track in the file.')]
     private const string HAS_AUDIO_AND_VIDEO = 'The file has audio and video tracks';
 
-    #[SkipReason(when: 'MediaInfo sees no audio track or no video track, and Rebuild Unreadable Containers is off, so the task only reports it.', blocked: true)]
-    private const string REBUILD_OFF = 'The file is missing an audio or video track. Rebuild Unreadable Containers is off';
+    #[SkipReason(when: 'MediaInfo sees no audio track or no video track, and *Rebuild Unreadable Containers* is off, so the task only reports it.', blocked: true)]
+    private const string REBUILD_OFF = 'The file is missing an audio or video track. *Rebuild Unreadable Containers* is off';
 
     public function __construct(
         Config            $config,

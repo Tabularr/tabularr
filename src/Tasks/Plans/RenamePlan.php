@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Plans;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Config\Model\NamingFormat;
 use App\Config\Model\SonarrSeriesType;
@@ -121,7 +122,7 @@ final readonly class RenamePlan implements PlanInterface
         }
 
         if ($mode !== self::MODE_EDIT && array_key_exists('edits', $raw)) {
-            return Result::invalidArgumentFailure('Direct edits apply only in Edit mode.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('Direct edits apply only in *Edit* mode.'), LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         if ($mode === self::MODE_EDIT && (array_key_exists('rules', $raw) || array_key_exists('template', $raw))) {
             return Result::invalidArgumentFailure('Edit mode does not accept rules or a template.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));

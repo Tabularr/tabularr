@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Updates;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\PathMapper;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionTypeCatalog;
@@ -88,7 +89,7 @@ class ServarrTrashUnmonitorProcessor implements MediaManagerTrashUnmonitor
         }
         $connectionId = $context->getDbId();
         if ($connectionId === null || $connectionId < 1) {
-            return TrashUnmonitorPlan::refuseAll($titlePath, $mediaFileIds, $connection . ' has not been synced yet, so this file cannot be unmonitored. Run Scan & Update first.');
+            return TrashUnmonitorPlan::refuseAll($titlePath, $mediaFileIds, $connection . NameMark::fromStars(' has not been synced yet, so this file cannot be unmonitored. Run *Scan & Update* first.'));
         }
 
         $title = $this->satellites->findTitleByPath($titlePath, $connectionId)->log($this->resultHandler, __METHOD__);
@@ -104,7 +105,7 @@ class ServarrTrashUnmonitorProcessor implements MediaManagerTrashUnmonitor
             return TrashUnmonitorPlan::refuseAll(
                 $titlePath,
                 $mediaFileIds,
-                $connection . ' had no ' . $context->getEntityLabel() . ' for this folder at the last sync, so this file cannot be unmonitored. Run Scan & Update, or trash it without unmonitoring.',
+                $connection . ' had no ' . $context->getEntityLabel() . NameMark::fromStars(' for this folder at the last sync, so this file cannot be unmonitored. Run *Scan & Update*, or trash it without unmonitoring.'),
             );
         }
 

@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * The plain texts outside the views that write a name of the list as a plain word, each with the
+ * words of the text that hold it and why, so UiNamesAreMarkedTest allows the name there. A title, a
+ * label, and a column's name are names of their own, which the standard writes plain, a control of
+ * another app is that app's and not Tabularr's, and a word of a log line, of the command line, or of
+ * a file Tabularr writes can be a value that shares a name's words.
+ *
+ * @return list<array{name: string|list<string>, sentence: string, why: string}>
+ */
+return [
+    // Titles and labels, which are names of their own.
+    ['name' => 'Tabularr Metadata Provider', 'sentence' => 'What the Tabularr Metadata Provider needs', 'why' => 'It is the title of a help topic, which names a control plain.'],
+    ['name' => 'Rename Files to Episode Order', 'sentence' => 'Why Rename Files to Episode Order keeps watch history', 'why' => 'It is the title of a help topic, which names a control plain.'],
+    ['name' => 'Files', 'sentence' => 'Why Write .plexmatch Files keeps watch history', 'why' => 'It is the title of a help topic, which names a control plain.'],
+    ['name' => ['Remove', 'Files'], 'sentence' => 'Why Remove .plexmatch Files keeps watch history', 'why' => 'It is the title of a help topic, which names a control plain.'],
+    ['name' => 'Before', 'sentence' => 'Only in the Before file', 'why' => 'It is the label of a kind of difference in the comparison of two subtitle files.'],
+    ['name' => 'After', 'sentence' => 'Only in the After file', 'why' => 'It is the label of a kind of difference in the comparison of two subtitle files.'],
+    ['name' => 'Files', 'sentence' => '.plexmatch Files', 'why' => 'It is the label of a way an episode order reaches a server, which names a task plain.'],
+    ['name' => 'Video', 'sentence' => 'Embed into the Video', 'why' => 'It is the label of an action of Edit Subtitles.'],
+    ['name' => 'Files', 'sentence' => 'Episodes with Files', 'why' => 'It is the name of a column.'],
+    ['name' => 'File', 'sentence' => 'Entries with a File', 'why' => 'It is the name of a column.'],
+    ['name' => 'Title', 'sentence' => 'Size Deviation from Title', 'why' => 'It is the name of a column.'],
+    ['name' => 'Media Manager', 'sentence' => 'Remove from Media Manager', 'why' => 'It is the label of a choice of the Delete dialog.'],
+
+    // Controls of other apps and of the operating systems.
+    ['name' => 'Edit', 'sentence' => 'Edit metadata opens', 'why' => 'Edit metadata is a menu item of Plex and Jellyfin, which they spell with a small letter.'],
+    ['name' => 'Advanced', 'sentence' => 'in the Advanced section of', 'why' => 'The Advanced section is part of the settings of a Plex library or show.'],
+    ['name' => 'Connect', 'sentence' => 'Quick Connect', 'why' => 'Quick Connect is a sign-in of Jellyfin.'],
+    ['name' => 'Continue', 'sentence' => 'then select Continue.', 'why' => 'Continue is a button of the sign-in page of Plex or Jellyfin.'],
+    ['name' => 'Settings', 'sentence' => 'select Settings, then Authorized Devices', 'why' => 'Settings is the menu of Plex Web.'],
+    ['name' => 'Import', 'sentence' => 'Manual Import files read', 'why' => 'Manual Import is a page of Sonarr and Radarr.'],
+    ['name' => 'All', 'sentence' => 'when this is All seasons', 'why' => 'All seasons is a choice of Sonarr.'],
+    ['name' => 'Edit', 'sentence' => 'which the Edit button on the series', 'why' => 'The Edit button is on a series page of Sonarr.'],
+    ['name' => 'Language', 'sentence' => 'in the Language section of', 'why' => 'The Language section is part of the settings of Radarr.'],
+    ['name' => 'Options', 'sentence' => 'in the Options section of', 'why' => 'The Options section is part of the settings of Radarr.'],
+    ['name' => 'General', 'sentence' => 'on the General tab', 'why' => 'The General tab is part of the properties of a folder in Windows.'],
+    ['name' => 'Security', 'sentence' => 'in the Security tab of the folder', 'why' => 'The Security tab is part of the properties of a folder in Windows.'],
+    ['name' => 'Server', 'sentence' => 'to Server, or plug the disk in', 'why' => 'Connect to Server is a menu item of the Finder on a Mac.'],
+    ['name' => 'Enable', 'sentence' => 'choose Enable if Docker Desktop asks', 'why' => 'Enable is a button of Docker Desktop.'],
+    ['name' => 'Run', 'sentence' => 'from the Run button on Docker Desktop', 'why' => 'The Run button is part of Docker Desktop.'],
+    ['name' => 'Metadata', 'sentence' => 'Clear Nfo under Metadata savers', 'why' => 'Metadata savers is a section of the settings of a Jellyfin library.'],
+    ['name' => 'Connect', 'sentence' => "the calling app's Connect settings", 'why' => 'Connect is a page of the settings of Sonarr and Radarr.'],
+    ['name' => 'Start', 'sentence' => 'from the Start menu or the tray', 'why' => 'The Start menu is part of Windows.'],
+    ['name' => 'Setup', 'sentence' => 'run Setup again', 'why' => 'Setup is the installer of Tabularr for Windows, a program and no control of the app.'],
+    ['name' => 'Setup', 'sentence' => 'Run Setup again', 'why' => 'Setup is the installer of Tabularr for Windows, a program and no control of the app.'],
+    ['name' => 'Setup', 'sentence' => 'before you run Setup', 'why' => 'Setup is the installer of Tabularr for Windows, a program and no control of the app.'],
+    ['name' => 'Setup', 'sentence' => 'on Windows where Setup installed Tabularr', 'why' => 'Setup is the installer of Tabularr for Windows, a program and no control of the app.'],
+    ['name' => 'Aired', 'sentence' => 'Absolute from Aired', 'why' => 'Absolute from Aired is the name of an episode order of TMDB.'],
+
+    // Words of a log line, the command line, or a file, which are no control.
+    ['name' => 'No', 'sentence' => '[No entries]', 'why' => 'A support export writes it for a log that holds nothing, and No is a plain word there.'],
+    ['name' => 'General', 'sentence' => 'MediaInfo output missing General track', 'why' => 'General is the name of the track MediaInfo writes for the whole file.'],
+    ['name' => 'Found', 'sentence' => 'Found in line', 'why' => 'The log line names a field of an ASS subtitle that the analysis found.'],
+    ['name' => 'Track', 'sentence' => 'Creating padded audio for Track', 'why' => 'The track number follows Track, which the code joins after it.'],
+    ['name' => 'Track', 'sentence' => 'subtitle track Track', 'why' => 'The track number follows Track, which the code joins after it.'],
+    ['name' => 'Episode', 'sentence' => '[-] Episode breaks', 'why' => 'The log line names the lines of a subtitle that open with the word Episode.'],
+    ['name' => 'Next', 'sentence' => 'Next due', 'why' => 'The log line says when a schedule is due next.'],
+    ['name' => 'Database', 'sentence' => 'Database left at v', 'why' => 'The log line says which version the database stays at.'],
+    ['name' => 'Scan', 'sentence' => 'Starting File(s) Scan:', 'why' => 'The log line opens the list of a run.'],
+    ['name' => 'Paths', 'sentence' => 'Include Paths:', 'why' => 'The log line names a field of a run by the key the command line takes.'],
+    ['name' => 'Paths', 'sentence' => 'Exclude Paths:', 'why' => 'The log line names a field of a run by the key the command line takes.'],
+    ['name' => 'Extensions', 'sentence' => 'Include Extensions:', 'why' => 'The log line names a field of a run by the key the command line takes.'],
+    ['name' => 'Errors', 'sentence' => 'Ignore Errors: true', 'why' => 'The log line names a field of a run by the key the command line takes.'],
+    ['name' => 'Hidden', 'sentence' => 'Skip Hidden: false', 'why' => 'The log line names a field of a run by the key the command line takes.'],
+    ['name' => 'Move', 'sentence' => 'declared a Move output', 'why' => 'Move is the kind of output a script task declares.'],
+    ['name' => 'Trash', 'sentence' => 'declared a Trash output', 'why' => 'Trash is the kind of output a script task declares.'],
+    ['name' => 'List', 'sentence' => 'List all available tasks', 'why' => 'It is the help of the command line, which shows no mark.'],
+    ['name' => 'Show', 'sentence' => 'Show this help', 'why' => 'It is the help of the command line, which shows no mark.'],
+    ['name' => 'Show', 'sentence' => 'Show the Tabularr version', 'why' => 'It is the help of the command line, which shows no mark.'],
+    ['name' => 'Show', 'sentence' => 'Show what would change', 'why' => 'It is the help of the command line, which shows no mark.'],
+    ['name' => 'Subtitles', 'sentence' => 'such as Subtitles by followed by a name', 'why' => 'Subtitles by is the credit a subtitle writes.'],
+    ['name' => 'Duration', 'sentence' => 'Duration :', 'why' => 'The log line names the duration of a stream.'],
+    ['name' => 'Duration', 'sentence' => 'Duration   :', 'why' => 'The log line names the duration of a stream.'],
+    ['name' => 'Default', 'sentence' => 'Dialogue: 0,0:00:00.00,0:00:03.00,Default', 'why' => 'Default is the name of a style in the ASS subtitle Tabularr writes.'],
+    ['name' => 'Trash', 'sentence' => 'Trash folder', 'why' => 'The Trash folder is the folder on disk that the trash keeps its copies in.'],
+    ['name' => 'Result', 'sentence' => 'A Result names its category.', 'why' => 'Result is the class of a script task\'s answer, which the reference names.'],
+    ['name' => 'Result', 'sentence' => 'A Result factory takes a level.', 'why' => 'Result is the class of a script task\'s answer, which the reference names.'],
+    ['name' => 'Result', 'sentence' => 'Every answer is a Result.', 'why' => 'Result is the class of a script task\'s answer, which the reference names.'],
+    ['name' => 'Result', 'sentence' => 'Nullable Result value does not match', 'why' => 'Result is the class of an answer of the code, which the message names.'],
+    ['name' => 'Result', 'sentence' => 'returns inside its Result.', 'why' => 'Result is the class of a script task\'s answer, which the reference names.'],
+    ['name' => 'Year', 'sentence' => 'Year)}', 'why' => 'It is a token of a naming format of Sonarr or Radarr.'],
+    ['name' => 'Date', 'sentence' => 'no usable Date header', 'why' => 'Date is a header of an answer over HTTP.'],
+    ['name' => 'No', 'sentence' => 'No backup can be created until', 'why' => 'No opens the sentence after the path the code fills in before it.'],
+    ['name' => 'Result', 'sentence' => 'called on a failure Result', 'why' => 'Result is the class of an answer of the code, which the message names.'],
+    ['name' => 'Format', 'sentence' => 'Custom Format prints one named format', 'why' => 'Custom Format is a token of a naming format of Sonarr or Radarr.'],
+    ['name' => 'All', 'sentence' => 'Get Latest from All', 'why' => 'The code joins the name of the server after All, so the task\'s name is whole only when the sentence is shown.'],
+    ['name' => 'Refresh', 'sentence' => 'Refresh the series in each server', 'why' => 'Refresh opens the sentence after the reason the code fills in before it.'],
+    ['name' => 'Track', 'sentence' => 'Outside Track languages', 'why' => 'The log line names the languages a track was left outside of.'],
+    ['name' => 'Track', 'sentence' => 'Outside Track formats', 'why' => 'The log line names the formats a track was left outside of.'],
+    ['name' => 'Sample', 'sentence' => 'in a Sample folder', 'why' => 'A Sample folder is a folder of a release on disk.'],
+    ['name' => 'Show', 'sentence' => 'such as Show - S01E05', 'why' => 'Show is the series title of an example file name.'],
+    ['name' => 'Characters', 'sentence' => 'Special Characters: ', 'why' => 'The log line names the characters the task found.'],
+    ['name' => 'Playback', 'sentence' => 'Playback that needs converting', 'why' => 'Playback opens the sentence after the reason the code fills in before it.'],
+    ['name' => 'Refused', 'sentence' => 'Refused %d IDs', 'why' => 'The log line says how many IDs a server refused.'],
+    ['name' => 'Metadata', 'sentence' => 'Unlock Metadata was not queued', 'why' => 'The log line names the request by the words of its route.'],
+    ['name' => 'All', 'sentence' => 'Send All to My Tabularr', 'why' => 'It names an action of the Tabularr Metadata Provider in Plex.'],
+    ['name' => 'Display', 'sentence' => 'Display order', 'why' => 'Display order is a setting of a series in Jellyfin and Emby.'],
+    ['name' => 'Custom Formats', 'sentence' => '{[Custom Formats]}', 'why' => 'It is a token of a naming format of Sonarr or Radarr.'],
+    ['name' => 'Scan & Update', 'sentence' => 'scan_gates is not an option of this launch', 'why' => 'The API answers with it, and the API shows no mark.'],
+    ['name' => 'Update Library Statistics', 'sentence' => 'Starts an Update Library Statistics task.', 'why' => 'It describes a route in the reference of the routes that need no token, which shows no mark.'],
+    ['name' => ['Tasks Outside Libraries', 'Allowed'], 'sentence' => 'anywhere while Tasks Outside Libraries is Allowed.', 'why' => 'It describes a route in the reference of the routes that need no token, which shows no mark.'],
+];

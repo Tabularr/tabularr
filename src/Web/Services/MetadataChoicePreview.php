@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
 use App\Config\Registry\ProviderAvailability;
@@ -44,7 +45,7 @@ use App\Web\Repositories\MetadataChoiceTitleRepository;
  */
 final readonly class MetadataChoicePreview
 {
-    private const string LATER = 'Rename Files, Rename Title Folders to Match Media Manager, and templates use ';
+    private const string LATER = NameMark::OPEN . 'Rename Files' . NameMark::CLOSE . ', ' . NameMark::OPEN . 'Rename Title Folders to Match Media Manager' . NameMark::CLOSE . ', and templates use ';
 
     public function __construct(
         private MetadataChoiceTitleRepository $rows,

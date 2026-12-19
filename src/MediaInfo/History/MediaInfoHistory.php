@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\History;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -39,7 +40,7 @@ class MediaInfoHistory
             return Result::successWithBool(false, '', LogLevel::Debug);
         }
         if ($this->retentionDays() === 0) {
-            return Result::successWithBool(false, 'MediaInfo History keeps none (0 days).', LogLevel::Debug)
+            return Result::successWithBool(false, NameMark::fromStars('*MediaInfo History* keeps none (0 days).'), LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

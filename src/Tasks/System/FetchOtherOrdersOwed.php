@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\AppSettingsRepository;
 use App\Core\AppVersion;
 use App\Core\Logging\LogCategory;
@@ -61,7 +62,7 @@ class FetchOtherOrdersOwed
 
         return $marked->isFailure()
             ? $marked
-            : Result::successWithBool(true, 'Fetch Other Orders runs once, because version ' . $lastSeen . ' did not fetch every episode order in its scans.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+            : Result::successWithBool(true, NameMark::fromStars('*Fetch Other Orders* runs once, because version ') . $lastSeen . ' did not fetch every episode order in its scans.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<bool> whether the run is owed */

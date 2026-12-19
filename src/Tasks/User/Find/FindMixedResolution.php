@@ -84,7 +84,7 @@ class FindMixedResolution extends AbstractSeasonValueFinder
     private const string MAJORITY = '{resolution}, the most common resolution in the season';
 
     #[SkipReason(when: '*Ignore Unknown Resolutions* is on and the file name gives no resolution, so the season is compared without the file, which is listed as *Skipped*.')]
-    private const string IGNORED_UNKNOWN = 'No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison';
+    private const string IGNORED_UNKNOWN = 'No resolution in the filename, so *Ignore Unknown Resolutions* leaves the file out of the comparison';
 
     public function __construct(
         Config          $config,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Downloads;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
@@ -98,7 +99,7 @@ class SubtitleManagerRequestRepository
               WHERE r.id IN (SELECT max(id) FROM runtime.media_subtitle_requests
                               WHERE new_subtitle_id IN (SELECT value FROM json_each(:rows)) GROUP BY new_subtitle_id)',
             [':rows' => [$list, SQLITE3_TEXT]],
-            'Read the newest request of New Subtitles rows',
+            NameMark::fromStars('Read the newest request of *New Subtitles* rows'),
             self::category(),
         );
         if ($rows->isFailure()) {

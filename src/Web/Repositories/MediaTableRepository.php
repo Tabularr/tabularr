@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeMarks;
@@ -698,7 +699,7 @@ class MediaTableRepository
         }
         $total = $state->knownTotalRows ?? $block['total_files'];
         $this->logger->debug(sprintf(
-            'Table generated from the kept Flat view order in %.2fms (fetched_rows=%d total_rows=%s page=%d sort=%s dir=%s).',
+            NameMark::fromStars('Table generated from the kept *Flat* view order in %.2fms (fetched_rows=%d total_rows=%s page=%d sort=%s dir=%s).'),
             ($this->monotonicClock->now() - $startedAt) * 1000,
             count($rows->getValue()['rows']),
             CountFormatter::format($total),

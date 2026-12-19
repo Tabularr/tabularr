@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -156,7 +157,7 @@ readonly class MetadataChoiceEditor
     {
         $rows = $this->titles->providerRows(array_keys($after))->log($this->resultHandler, __METHOD__);
         if ($rows->isFailure()) {
-            $problems[] = 'The providers could not be asked again. The next Get Recent Changes from Metadata Providers asks them.';
+            $problems[] = NameMark::fromStars('The providers could not be asked again. The next *Get Recent Changes from Metadata Providers* asks them.');
 
             return '';
         }
@@ -167,7 +168,7 @@ readonly class MetadataChoiceEditor
             if ($launched->isSuccess()) {
                 $queued[] = $label;
             } else {
-                $problems[] = $label . ' could not be asked again. ' . ReaderMessage::of($launched) . ' The next Get Recent Changes from Metadata Providers asks it.';
+                $problems[] = $label . ' could not be asked again. ' . ReaderMessage::of($launched) . NameMark::fromStars(' The next *Get Recent Changes from Metadata Providers* asks it.');
             }
         }
 
@@ -181,7 +182,7 @@ readonly class MetadataChoiceEditor
     private function read(array $titleIds): Result
     {
         if (count($titleIds) > self::MAX_TITLES) {
-            return self::invalid('Metadata Choices takes at most ' . CountFormatter::format(self::MAX_TITLES) . ' titles at once.');
+            return self::invalid(NameMark::fromStars('*Metadata Choices* takes at most ') . CountFormatter::format(self::MAX_TITLES) . ' titles at once.');
         }
         $titles = $this->titles->titles($titleIds);
         if ($titles->isFailure()) {

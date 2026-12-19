@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Core\Database\Migration\MigrationRunnerLauncher;
 use App\Core\Database\Migration\MigrationState;
 use App\Core\Database\Migration\MigrationStatus;
@@ -140,7 +141,7 @@ final class MigrationGate
                     MigrationStatus::Stopped => 'The database schema update stopped after its tries; Tabularr is not serving requests.',
                     MigrationStatus::TooOld => 'The database is older than this release updates; Tabularr is not serving requests.',
                     MigrationStatus::TooNew => 'The database comes from a newer release; Tabularr is not serving requests.',
-                    MigrationStatus::NotBackedUp => 'The database was not updated, because its backup could not be made; Tabularr is not serving requests.',
+                    MigrationStatus::NotBackedUp => NameMark::fromStars('*The database was not updated*, because its backup could not be made; Tabularr is not serving requests.'),
                     default                 => 'The database is being updated.',
                 },
                 'code'  => 'migration_' . $snapshot->status->value,
@@ -214,10 +215,10 @@ final class MigrationGate
         $sameOrigin = $site !== 'cross-site' && $site !== 'same-site'
             && ($origin === '' || parse_url($origin, PHP_URL_HOST) . (parse_url($origin, PHP_URL_PORT) !== null ? ':' . parse_url($origin, PHP_URL_PORT) : '') === (string) $request->getHeader('Host', ''));
         if (!$mayAct || !$sameOrigin) {
-            return Response::html('Try Again is for a browser that may read why the update stopped.', 403)->withHeader('Cache-Control', 'no-store');
+            return Response::html(NameMark::fromStars('*Try Again* is for a browser that may read why the update stopped.'), 403)->withHeader('Cache-Control', 'no-store');
         }
         if ($this->state->tryAgain()) {
-            $this->logger->notice('A person chose Try Again on the page of the stopped update, so the update starts its tries again.', LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('A person chose *Try Again* on the page of the stopped update, so the update starts its tries again.'), LogCategory::forClass(self::class));
             $started = $this->runnerLauncher->ensureRunning();
             if ($started->isFailure()) {
                 $this->logger->error($started->getMessage(), LogCategory::forClass(self::class));

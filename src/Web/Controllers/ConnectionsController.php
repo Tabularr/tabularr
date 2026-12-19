@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
@@ -700,7 +701,7 @@ final class ConnectionsController
                     $this->logger->notice('deleteConnection connection still bound as a media server id=' . $deleteId, LogCategory::forClass(self::class));
                     return Response::json([
                         'ok'    => false,
-                        'error' => 'This connection is still selected under Media Servers on one or more library paths. Uncheck it there first.',
+                        'error' => NameMark::fromStars('This connection is still selected under *Media Servers* on one or more library paths. Uncheck it there first.'),
                     ], 400);
                 }
             }

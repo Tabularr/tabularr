@@ -54,7 +54,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     #[SkipReason(when: 'The file belongs to no series or movie of the library, or lies outside its title folder.')]
     private const string NOT_SERIES = 'The file belongs to no series or movie';
 
-    #[SkipReason(when: 'Set Episode Order in Media Servers, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason.', blocked: true)]
+    #[SkipReason(when: '*Set Episode Order in Media Servers*, *Rename Files to Episode Order*, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason.', blocked: true)]
     private const string BUSY = 'Another task is working on the series';
 
     #[SkipReason(when: 'No enabled Plex, Jellyfin, or Emby connection holds the series or the movie, as of its last sync.', blocked: true)]

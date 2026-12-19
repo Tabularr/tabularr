@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -152,7 +153,7 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
     public static function scheduleOptionRefusal(array $options): ?string
     {
         return Cast::toBool($options['overwrite_existing'] ?? self::DEFAULT_OVERWRITE_EXISTING)
-            ? 'Extract Subtitles cannot run on a schedule with Replace Existing Output Files on, because each run extracts every subtitle again and moves the last copy to the trash.'
+            ? NameMark::fromStars('*Extract Subtitles* cannot run on a schedule with *Replace Existing Output Files* on, because each run extracts every subtitle again and moves the last copy to the trash.')
             : null;
     }
 
@@ -176,7 +177,7 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
     private const string ALREADY_EXTRACTED = 'Already extracted';
 
     /** What a video left as already extracted is told, with the way to extract again on purpose. */
-    private const string ALREADY_EXTRACTED_WHY = 'A file already has the name of each subtitle that the run would extract. Turn on Replace Existing Output Files to extract them again, which moves those files to the trash.';
+    private const string ALREADY_EXTRACTED_WHY = 'A file already has the name of each subtitle that the run would extract. Turn on ' . NameMark::OPEN . 'Replace Existing Output Files' . NameMark::CLOSE . ' to extract them again, which moves those files to the trash.';
 
     public function __construct(
         Config                         $config,

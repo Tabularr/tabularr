@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Facts;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -202,7 +203,7 @@ class SubtitleComparisonService
         } else {
             $cues = $this->cueLoader->fromPath((string) $request->filePath);
             if ($cues->isFailure()) {
-                $this->logger->verbose('New Subtitles could not read ' . LogText::path((string) $request->filePath) . ' to compare timing: ' . $cues->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->verbose(NameMark::fromStars('*New Subtitles* could not read ') . LogText::path((string) $request->filePath) . ' to compare timing: ' . $cues->getMessage(), LogCategory::forClass(self::class));
                 if ($cues->isFileSystemFailure()) {
                     return self::unfinished($references);
                 }
@@ -276,7 +277,7 @@ class SubtitleComparisonService
             return SubtitleComparison::waiting($this->name($unextracted[0], $tracks));
         }
         if ($lookup->manifest === null) {
-            $this->logger->verbose('New Subtitles could not extract the subtitles of ' . LogText::path($videoPath) . ' to compare timing: ' . $lookup->reason, LogCategory::forClass(self::class));
+            $this->logger->verbose(NameMark::fromStars('*New Subtitles* could not extract the subtitles of ') . LogText::path($videoPath) . ' to compare timing: ' . $lookup->reason, LogCategory::forClass(self::class));
 
             return $lookup->lasting ? $unsure ?? SubtitleComparison::noReference($now) : SubtitleComparison::pending();
         }

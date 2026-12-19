@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
@@ -92,7 +93,7 @@ final class ProviderMatchController
     {
         $area = MatchesArea::tryFrom(Cast::toString($request->getRouteParam('area')));
         if ($area === null) {
-            return Response::html(self::errorLine('Metadata Matches has no such area.'), 404);
+            return Response::html(self::errorLine(NameMark::fromStars('*Metadata Matches* has no such area.')), 404);
         }
         $read = $this->overview->page(null);
         $query = $this->query($request, $read === null ? [$area === MatchesArea::Compare ? ReviewMatchesQuery::COMPARE_TITLES : ReviewMatchesQuery::NOT_FOUND, ''] : $read['menu']->firstWaiting($area));

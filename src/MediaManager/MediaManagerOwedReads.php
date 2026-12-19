@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaManager;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -96,7 +97,7 @@ class MediaManagerOwedReads
         }
         if ($settlement->dropped !== []) {
             $this->logger->info(sprintf(
-                'Read %s title(s) %d times without their media manager listing every file, so they are no longer read on each scan. A change their media manager reports, or Scan & Update, reads them again: %s.',
+                NameMark::fromStars('Read %s title(s) %d times without their media manager listing every file, so they are no longer read on each scan. A change their media manager reports, or *Scan & Update*, reads them again: %s.'),
                 CountFormatter::format(count($settlement->dropped)),
                 MediaManagerOwedReadRepository::readLimit(),
                 implode(', ', $settlement->dropped),

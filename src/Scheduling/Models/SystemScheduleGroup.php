@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Scheduling\Models;
 
+use App\Core\Utils\NameMark;
 use App\Scheduling\TitleTagSyncSchedules;
 
 /**
@@ -104,7 +105,7 @@ enum SystemScheduleGroup: string
     {
         return match ($this) {
             self::Scans       => 'Reconcile the filesystem against the library and refresh metadata. Get Recent Changes from Managers and Servers reads what each connection changed between scans. Sync Title Tags brings tag mappings and Auto Tagging rules back in line with what those scans and syncs wrote, and a row of its own for a connection runs that connection\'s tag sync on its own schedule.',
-            self::Maintenance => 'Routine housekeeping. Maintenance prunes database rows and log archives; Clean Up Tabularr Data deletes files; Optimize Databases vacuums every SQLite file once a week.',
+            self::Maintenance => NameMark::fromStars('Routine housekeeping. Maintenance prunes database rows and log archives; *Clean Up Tabularr Data* deletes files; *Optimize Databases* vacuums every SQLite file once a week.'),
             self::Backups     => 'Recurring database backups, and the daily check for a newer version of Tabularr.',
             self::Other       => 'Seeded schedules this page has no group for.',
         };

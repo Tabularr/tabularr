@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System\ViewExport;
 
+use App\Core\Utils\NameMark;
 use App\Config\AppDataRoot;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
@@ -94,7 +95,7 @@ final readonly class ViewCsvFileSweeper
 
         return Result::successWithInt(
             $deleted,
-            sprintf('Deleted %s that Export Table View as CSV saved for runs that are gone.', CountFormatter::withNoun($deleted, 'file', 'files')),
+            sprintf(NameMark::fromStars('Deleted %s that *Export Table View as CSV* saved for runs that are gone.'), CountFormatter::withNoun($deleted, 'file', 'files')),
             $deleted > 0 ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

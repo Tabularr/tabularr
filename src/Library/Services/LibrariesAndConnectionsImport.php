@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryPath;
@@ -264,7 +265,7 @@ final class LibrariesAndConnectionsImport
     private function assess(array $libraries): Result
     {
         if (!$this->bulkDeletionGuard->isEnabled()) {
-            return Result::successWithNullableObject(null, BulkDeletionAssessment::class, 'The Bulk Delete Guard is off.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithNullableObject(null, BulkDeletionAssessment::class, NameMark::fromStars('The *Bulk Delete Guard* is off.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $paths = $this->libraryRepository->capturePathsForRemovedLibraries($libraries)->log($this->resultHandler, __METHOD__);
         if ($paths->isFailure()) {

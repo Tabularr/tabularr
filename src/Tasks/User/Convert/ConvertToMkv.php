@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Convert;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -97,8 +98,8 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
 {
     private const string TARGET_EXTENSION = 'mkv';
 
-    #[SkipReason(when: 'The file is already an MKV, and Required Extensions does not list mkv by name.')]
-    private const string ALREADY_TARGET = 'Already an MKV, and Required Extensions does not list mkv';
+    #[SkipReason(when: 'The file is already an MKV, and *Required Extensions* does not list mkv by name.')]
+    private const string ALREADY_TARGET = 'Already an MKV, and *Required Extensions* does not list mkv';
 
     /** 1% of the original runtime. */
     public const float DEFAULT_DURATION_TOLERANCE_RATIO = 0.01;
@@ -299,7 +300,7 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
     public static function scheduleOptionRefusal(array $options): ?string
     {
         return self::listsTargetByName($options['include_extensions'] ?? [])
-            ? 'Convert to MKV cannot run on a schedule with mkv in Required Extensions, because each run converts every MKV file to MKV again.'
+            ? NameMark::fromStars('*Convert to MKV* cannot run on a schedule with mkv in *Required Extensions*, because each run converts every MKV file to MKV again.')
             : null;
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -186,8 +187,8 @@ class FileCleanupSystemTask implements ExecutableTask
         // row. A sweep that removed nothing is the idle tick and is not notable, which is
         // what keeps it out of that history.
         $message = $did === []
-            ? 'Clean Up Tabularr Data found nothing to clean up.'
-            : 'Clean Up Tabularr Data cleaned up ' . ListWords::joined($did) . '.';
+            ? NameMark::fromStars('*Clean Up Tabularr Data* found nothing to clean up.')
+            : NameMark::fromStars('*Clean Up Tabularr Data* cleaned up ') . ListWords::joined($did) . '.';
 
         return Result::successWithObject(new SystemTaskOutcome($message, $did !== []), $message, $did !== [] ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -61,7 +62,7 @@ final readonly class PresetBrowserController
         if ($origin !== 'included') {
             $this->logger->notice('Preset details were asked for from origin ' . $origin . '.', LogCategory::forClass(self::class));
 
-            return Response::json(['ok' => false, 'error' => 'Choose Included or Online.'], 400);
+            return Response::json(['ok' => false, 'error' => NameMark::fromStars('Choose *Included* or *Online*.')], 400);
         }
         $details = $this->browser->includedDetails($type, $id)->asAnswer()->log($this->resultHandler, __METHOD__);
 

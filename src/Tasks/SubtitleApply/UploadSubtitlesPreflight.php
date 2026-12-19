@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
+use App\Core\Utils\NameMark;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogChannel;
@@ -86,7 +87,7 @@ final readonly class UploadSubtitlesPreflight
 
         $definition = $this->taskRegistry->forClass(UploadSubtitles::class);
         if ($definition === null) {
-            return Result::dependencyFailure('Upload Subtitles is not available.')->withCategory(LogChannel::SUBTITLE_APPLY);
+            return Result::dependencyFailure(NameMark::fromStars('*Upload Subtitles* is not available.'))->withCategory(LogChannel::SUBTITLE_APPLY);
         }
         $route = new SubtitleApplyRoute(
             SubtitleOrigin::External,

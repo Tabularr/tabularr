@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -80,7 +81,7 @@ final readonly class StarterRuleCopyUpgrade implements TitleTagStarterCopies
             return Result::success('The starter rule is no longer shipped.', LogLevel::Debug);
         }
         $this->logger->info(sprintf(
-            'The Auto Tagging rule "%s" in the imported file was an unchanged copy of an earlier form of the starter rule "%s", so it arrives with the starter\'s present conditions, file extensions, and description.',
+            NameMark::fromStars('The *Auto Tagging* rule "%s" in the imported file was an unchanged copy of an earlier form of the starter rule "%s", so it arrives with the starter\'s present conditions, file extensions, and description.'),
             LogText::name($name),
             LogText::name($starter['name']),
         ), LogCategory::forClass(self::class));

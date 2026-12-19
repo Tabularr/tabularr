@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Checks;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -281,7 +282,7 @@ class EmbeddedTrackChecks
             }
         }
         if (!$listing && $decision->carry !== TrackCarry::FromSidecar) {
-            return self::ignored('New subtitles are not listed while List New Subtitles is off.');
+            return self::ignored(NameMark::fromStars('New subtitles are not listed while *List New Subtitles* is off.'));
         }
 
         return match ($decision->carry) {

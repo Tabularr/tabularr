@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionNeed;
@@ -101,7 +102,7 @@ class MatchesOverview implements SharedCountSource
             tmdbOn: $this->titles->tmdbIsUsable(),
             plexConnected: $this->plexConnected(),
             serversNeeded: $this->providerAvailability->unmetSentence(ConnectionNeed::server()),
-        ), 'Metadata Matches counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        ), NameMark::fromStars('*Metadata Matches* counted.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

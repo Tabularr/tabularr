@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
+use App\Core\Utils\NameMark;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -72,7 +73,7 @@ final class TagLinkService
     public function link(int $tagId, int $connectionId, string $remoteName, string $direction, int $replacesMappingId = 0): Result
     {
         if (!in_array($direction, self::DIRECTIONS, true)) {
-            return Result::invalidArgumentFailure('Choose Pull or Both Ways.')->withCategory(LogCategory::forClass(self::CATEGORY));
+            return Result::invalidArgumentFailure(NameMark::fromStars('Choose Pull or *Both Ways*.'))->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         $remoteName = trim($remoteName);
         if ($remoteName === '') {
@@ -111,7 +112,7 @@ final class TagLinkService
         }
         if ($entry === null && $direction !== 'bidirectional') {
             return Result::invalidArgumentFailure(sprintf(
-                '%s has no tag named %s. Choose Both Ways to create it there.',
+                NameMark::fromStars('%s has no tag named %s. Choose *Both Ways* to create it there.'),
                 LogText::name($connection->name),
                 LogText::name($remoteName),
             ))->withCategory(LogCategory::forClass(self::CATEGORY));
@@ -260,7 +261,7 @@ final class TagLinkService
     public function setDirection(int $mappingId, string $direction): Result
     {
         if (!in_array($direction, self::DIRECTIONS, true)) {
-            return Result::invalidArgumentFailure('Choose Pull or Both Ways.')->withCategory(LogCategory::forClass(self::CATEGORY));
+            return Result::invalidArgumentFailure(NameMark::fromStars('Choose Pull or *Both Ways*.'))->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         $outcome = $this->transaction->run(fn(): Result => $this->changeDirection($mappingId, $direction));
 
@@ -319,7 +320,7 @@ final class TagLinkService
     {
         $mappingIds = array_values(array_unique(array_filter($mappingIds, static fn(int $id): bool => $id > 0)));
         if ($connectionId <= 0 || $mappingIds === [] || !in_array($direction, self::DIRECTIONS, true)) {
-            return Result::invalidArgumentFailure('Choose links and Pull or Both Ways.')->withCategory(LogCategory::forClass(self::CATEGORY));
+            return Result::invalidArgumentFailure(NameMark::fromStars('Choose links and Pull or *Both Ways*.'))->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         $outcome = $this->transaction->run(function () use ($connectionId, $mappingIds, $direction): Result {
             $changed = 0;

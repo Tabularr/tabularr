@@ -145,7 +145,7 @@ class CleanSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteIn
     use SkipsFilesOffThePlan;
 
     #[SkipReason(when: 'The language its file name carries is outside *Subtitle Languages to Clean*. A name with no language tag reads as Undetermined.')]
-    private const string OUTSIDE_LANGUAGES = '{language} is outside Subtitle Languages to Clean';
+    private const string OUTSIDE_LANGUAGES = '{language} is outside *Subtitle Languages to Clean*';
 
     #[SkipReason(when: 'Cleaning removes no cue and corrects no text, and the file is UTF-8 with its cues in order. A change only to line endings or the byte order mark does not count.')]
     private const string ALREADY_CLEAN = 'The subtitle is already clean';

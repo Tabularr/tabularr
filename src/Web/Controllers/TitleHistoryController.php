@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -134,12 +135,12 @@ final class TitleHistoryController
             'scan_gates'     => 'scan-and-update',
         ])->log($this->resultHandler, __METHOD__);
         if ($scan->isFailure()) {
-            $this->logger->notice('Scan & Update was not queued after a title change: ' . $scan->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('*Scan & Update* was not queued after a title change: ') . $scan->getMessage(), LogCategory::forClass(self::class));
 
-            return ['Scan & Update could not be queued: ' . rtrim(ReaderMessage::of($scan), '.') . '.', StatusTone::Warning];
+            return [NameMark::fromStars('*Scan & Update* could not be queued: ') . rtrim(ReaderMessage::of($scan), '.') . '.', StatusTone::Warning];
         }
 
-        return ['Scan & Update reads the title again next.', StatusTone::Success];
+        return [NameMark::fromStars('*Scan & Update* reads the title again next.'), StatusTone::Success];
     }
 
     private function body(int $titleId, string $notice, StatusTone $tone): Response

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaManager;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
@@ -123,7 +124,7 @@ class TrashUnmonitorCoordinator
                 : $unmonitor->monitorAgain($connection, $group['connectionId'], $group['target'], $group['ids'], $restoredPath);
             if ($note === null) {
                 $note = ($connection->name ?? 'The connection the trash unmonitored in')
-                    . ' is gone, disabled, or has Scan Requests set to Off, so '
+                    . NameMark::fromStars(' is gone, disabled, or has *Scan Requests* set to *Off*, so ')
                     . $group['target']->value . ' ' . implode(', ', $group['ids']) . ' stays unmonitored.';
                 $this->logger->info($note, LogCategory::forClass(self::class));
             }

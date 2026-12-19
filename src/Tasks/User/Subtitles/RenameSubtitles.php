@@ -93,10 +93,10 @@ class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionPro
 
     private const string CATEGORY = self::class;
 
-    #[SkipReason(when: 'The Edit Subtitles plan holds the file but gives it no new name.')]
+    #[SkipReason(when: 'The *Edit Subtitles* plan holds the file but gives it no new name.')]
     private const string NO_NEW_NAME = 'The plan gives this file no new name';
 
-    #[SkipReason(when: 'Another file holds the new name, and the choice for a taken name in Edit Subtitles is Skip.')]
+    #[SkipReason(when: 'Another file holds the new name, and the choice for a taken name in *Edit Subtitles* is *Skip*.')]
     private const string NAME_TAKEN = 'A file named {name} exists';
 
     /**

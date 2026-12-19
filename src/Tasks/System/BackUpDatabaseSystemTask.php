@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Backup\BackupService;
 use App\Backup\BackupStep;
 use App\Backup\LibraryList\LibraryListExporter;
@@ -76,7 +77,7 @@ class BackUpDatabaseSystemTask implements ExecutableTask
         $value = $result->getValue();
         $sizeBytes = Cast::toInt($value['backup_size_bytes'] ?? 0);
         $compressed = ($value['compressed'] ?? false) === true;
-        $summary = 'Back Up Database made a backup';
+        $summary = NameMark::fromStars('*Back Up Database* made a backup');
         if ($sizeBytes > 0) {
             $summary .= ' of ' . $this->byteFormatter->format($sizeBytes) . ($compressed ? ', compressed' : '');
         }

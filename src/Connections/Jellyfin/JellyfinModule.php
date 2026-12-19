@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Jellyfin;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Cover\JellyfinFamilyArtworkSource;
 use App\Connections\Jellyfin\Cover\JellyfinFamilyCastPhotoSource;
@@ -55,8 +56,8 @@ final class JellyfinModule implements ConnectionModule
     private const array JELLYFIN_TITLE_ANSWERS = [
         TitleQuestion::Source->value => 'The lists of metadata downloaders in a library\'s settings in Jellyfin, such as "Metadata downloaders (Movies)". The downloader at the top of a list is asked first, and those below it only fill in what is missing.',
         TitleQuestion::EpisodeOrder->value => 'The "Display order" setting of a show, in the dialog that Edit metadata opens from the show\'s menu in Jellyfin. A library has no setting for it.',
-        TitleQuestion::Language->value => 'The "Preferred download language" setting in a library\'s settings in Jellyfin. A show or a movie has the same setting in the Metadata Settings section of the dialog that Edit metadata opens.',
-        TitleQuestion::RatingCountry->value => 'The "Country/Region" setting in a library\'s settings in Jellyfin. A show or a movie has the same setting in the Metadata Settings section of the dialog that Edit metadata opens.',
+        TitleQuestion::Language->value => 'The "Preferred download language" setting in a library\'s settings in Jellyfin. A show or a movie has the same setting in the ' . NameMark::OPEN . 'Metadata Settings' . NameMark::CLOSE . ' section of the dialog that Edit metadata opens.',
+        TitleQuestion::RatingCountry->value => 'The "Country/Region" setting in a library\'s settings in Jellyfin. A show or a movie has the same setting in the ' . NameMark::OPEN . 'Metadata Settings' . NameMark::CLOSE . ' section of the dialog that Edit metadata opens.',
         TitleQuestion::OriginalTitle->value => 'Jellyfin has no setting for it. It keeps a title\'s original name beside the translated one, as "Original title" in the dialog that Edit metadata opens.',
     ];
 
@@ -69,9 +70,9 @@ final class JellyfinModule implements ConnectionModule
      */
     private const array EMBY_TITLE_ANSWERS = [
         TitleQuestion::Source->value => 'The lists of metadata downloaders in a library\'s settings in Emby, such as "Movie Metadata Downloaders". The downloader at the top of a list is asked first, and those below it only fill in what is missing.',
-        TitleQuestion::EpisodeOrder->value => 'The "Display order" setting of a show, in the dialog that Edit Metadata opens from the show\'s menu in Emby. A library has no setting for it.',
-        TitleQuestion::Language->value => 'The "Preferred metadata download language" setting in a library\'s settings in Emby. A show or a movie has the same setting in the Metadata Settings section at the end of the dialog that Edit Metadata opens.',
-        TitleQuestion::RatingCountry->value => 'The "Certification country" setting in a library\'s settings in Emby. A show or a movie has a "Country" setting in the Metadata Settings section at the end of the dialog that Edit Metadata opens.',
+        TitleQuestion::EpisodeOrder->value => 'The "Display order" setting of a show, in the dialog that ' . NameMark::OPEN . 'Edit Metadata' . NameMark::CLOSE . ' opens from the show\'s menu in Emby. A library has no setting for it.',
+        TitleQuestion::Language->value => 'The "Preferred metadata download language" setting in a library\'s settings in Emby. A show or a movie has the same setting in the ' . NameMark::OPEN . 'Metadata Settings' . NameMark::CLOSE . ' section at the end of the dialog that ' . NameMark::OPEN . 'Edit Metadata' . NameMark::CLOSE . ' opens.',
+        TitleQuestion::RatingCountry->value => 'The "Certification country" setting in a library\'s settings in Emby. A show or a movie has a "Country" setting in the ' . NameMark::OPEN . 'Metadata Settings' . NameMark::CLOSE . ' section at the end of the dialog that ' . NameMark::OPEN . 'Edit Metadata' . NameMark::CLOSE . ' opens.',
         TitleQuestion::OriginalTitle->value => 'Emby has no setting for it.',
     ];
 

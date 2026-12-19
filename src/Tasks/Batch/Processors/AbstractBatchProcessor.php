@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
@@ -505,7 +506,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         }
         foreach ($moves as [$from, $to]) {
             if (!RenameMoveList::record($recorder, $from, $to)) {
-                $this->logger->warning('The move of ' . LogText::path($from) . ' was not written down, so Undo does not put it back.', LogCategory::forClass(self::class));
+                $this->logger->warning('The move of ' . LogText::path($from) . NameMark::fromStars(' was not written down, so *Undo* does not put it back.'), LogCategory::forClass(self::class));
             }
         }
         foreach ($sidecars as [$from, $to]) {
@@ -1026,7 +1027,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         }
         $taskRunFile->setHoldsOutput(true);
 
-        return 'Finished Output is Wait When Unsure, and ' . $unsure . ', so ' . $waits . ' in Staged Files.';
+        return 'Finished Output is Wait When Unsure, and ' . $unsure . ', so ' . $waits . NameMark::fromStars(' in *Staged Files*.');
     }
 
     /** The run's Finished Output, read as its stored value so a value that names no choice reads as Install. */

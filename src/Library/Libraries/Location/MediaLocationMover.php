@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Libraries\Location;
 
+use App\Core\Utils\NameMark;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Config\Loading\ConfigNormalizer;
@@ -135,7 +136,7 @@ class MediaLocationMover
         }
         if ($otherLibraries !== []) {
             $refusals[] = sprintf(
-                "%s also holds %s of other libraries, such as %s. Change each library's location on its own, or use Change Location for All Libraries.",
+                NameMark::fromStars("%s also holds %s of other libraries, such as %s. Change each library's location on its own, or use *Change Location for All Libraries*."),
                 $move->oldPrefix,
                 CountFormatter::withNoun(count($otherLibraries), 'library path', 'library paths'),
                 implode(', ', array_slice($otherLibraries, 0, self::LISTED_CONFLICTS)),

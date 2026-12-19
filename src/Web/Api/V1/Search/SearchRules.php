@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Api\V1\Search;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
@@ -182,7 +183,7 @@ final class SearchRules
             $warnings[] = MediaServerGroupVisibility::missingSentence($service) . ', so the preset\'s conditions on it match no file.';
         }
         foreach ($read['missing_details'] as $sentence) {
-            $warnings[] = $sentence . ', so the preset\'s conditions on its Details group match no file.';
+            $warnings[] = $sentence . NameMark::fromStars(', so the preset\'s conditions on its *Details* group match no file.');
         }
         foreach ($read['unreadable'] as $clause) {
             $warnings[] = 'The preset\'s ' . $clause;

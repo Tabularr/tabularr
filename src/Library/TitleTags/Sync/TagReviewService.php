@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -341,7 +342,7 @@ final readonly class TagReviewService
                 return $connection;
             }
             if ($connection->getValue()->settings->mode !== TagSyncMode::Review) {
-                return Result::invalidArgumentFailure('The connection is not on Review.');
+                return Result::invalidArgumentFailure(NameMark::fromStars('The connection is not on *Review*.'));
             }
             $plan = $this->engine->preview($connectionId);
             if ($plan->isFailure()) {

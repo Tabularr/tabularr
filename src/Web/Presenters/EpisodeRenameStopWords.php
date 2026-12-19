@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SentenceEnd;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameState;
 use App\MetadataProvider\EpisodeRename\SeriesRenamePlan;
@@ -33,7 +34,7 @@ final class EpisodeRenameStopWords
         $one = count($providers) === 1;
 
         return 'The series\' ' . SearchMatchHolds::namesText($providers) . ($one ? ' match must' : ' matches must') . ' be confirmed before its files are renamed. '
-            . 'Confirm ' . ($one ? 'it' : 'them') . ' in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.';
+            . 'Confirm ' . ($one ? 'it' : 'them') . NameMark::fromStars(' in the *Metadata Matches* dialog, which the *Edit* menu of the series\' right-click menu in the *Media Table* opens.');
     }
 
     /** The sentence for the plan's stop, or '' where the run would rename. */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Core\AppVersion;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
@@ -147,7 +148,7 @@ final readonly class DesktopOpenController
     private function refusalReason(Request $request, ClientAddress $client): string
     {
         if ($client->forwardedByUntrustedPeer) {
-            return 'relayed by a proxy outside Trusted Proxies.';
+            return NameMark::fromStars('relayed by a proxy outside *Trusted Proxies*.');
         }
         $relayed = $this->loopbackRelay->foreignHostOf($request, $client);
 

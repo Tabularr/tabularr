@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup\LibraryList;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
@@ -163,7 +164,7 @@ class LibraryListExporter
 
         $this->clearAbandonedStaging($dir);
 
-        return Result::success('Library List Folder ready.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success(NameMark::fromStars('*Library List Folder* ready.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

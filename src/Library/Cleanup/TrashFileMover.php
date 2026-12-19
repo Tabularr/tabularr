@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Cleanup;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Files\FileTransfer;
@@ -67,7 +68,7 @@ class TrashFileMover
 
         if ($libraryPath === null && $this->libraryRegistry->findLibraryOrWorkFolderPathForPath($realPath) !== null) {
             return sprintf(
-                'Trash only handles files in Movie, Series, and Music libraries, and this file is in a work folder: %s',
+                NameMark::fromStars('Trash only handles files in Movie, *Series*, and Music libraries, and this file is in a work folder: %s'),
                 $realPath,
             );
         }
@@ -81,7 +82,7 @@ class TrashFileMover
         }
 
         return sprintf(
-            'Trash only handles Movie, Series, and Music paths, and the library path "%s" is set to '
+            NameMark::fromStars('Trash only handles Movie, *Series*, and Music paths, and the library path "%s" is set to ')
             . '"%s". Change its Media Type on ' . SettingsPath::Libraries->value . ' to trash files under it: %s',
             $libraryPath->path,
             $this->mediaTypeClassifier->getMediaKind($realPath)?->label() ?? 'Unknown',

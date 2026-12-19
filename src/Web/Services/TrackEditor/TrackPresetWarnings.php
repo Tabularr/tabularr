@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\TrackEditor;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\TrackEdit\Recipe\V2\NamesRole;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackRoleDetector;
@@ -16,7 +17,7 @@ use App\Tasks\TrackEdit\TrackRoleDetector;
  */
 final class TrackPresetWarnings
 {
-    private const string GROWS = 'Original title is the title the last run wrote, so each run of this template adds to it.';
+    private const string GROWS = NameMark::OPEN . 'Original title' . NameMark::CLOSE . ' is the title the last run wrote, so each run of this template adds to it.';
 
     /** The token that writes the title a track has before the preset runs. */
     private const string SOURCE_TITLE = '/\{[^{}]*\bsource_title\b[^{}]*\}/';
@@ -60,7 +61,7 @@ final class TrackPresetWarnings
         $keepsTheWord = (new TrackRoleDetector())->titleNamesForced(StreamKind::Text, $template)
             || preg_match(self::SOURCE_TITLE, $template) === 1;
 
-        return $keepsTheWord ? [] : ['A title such as Signs is the only mark of most forced subtitles, and Track Names takes it away. Set Forced Flag to From Title to keep them forced.'];
+        return $keepsTheWord ? [] : [NameMark::fromStars('A title such as Signs is the only mark of most forced subtitles, and *Track Names* takes it away. Set *Forced Flag* to *From Title* to keep them forced.')];
     }
 
     /**

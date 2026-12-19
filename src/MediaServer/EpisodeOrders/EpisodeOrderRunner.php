@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionRepository;
@@ -247,7 +248,7 @@ final class EpisodeOrderRunner
 
         return $this->saver->save(
             $connection,
-            'Set Episode Order in Media Servers, before the change',
+            NameMark::fromStars('*Set Episode Order in Media Servers*, before the change'),
             [],
             $series,
             // The saver reports each account as it begins, with how many are done, so the account being read is the next one.

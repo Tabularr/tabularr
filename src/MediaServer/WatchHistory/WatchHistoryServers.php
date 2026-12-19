@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\WatchHistory;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
@@ -51,7 +52,7 @@ final class WatchHistoryServers
         foreach ($this->all() as $connection) {
             $id = $this->repository->getIdByConfigKey($connection->id);
             if ($id->isFailure()) {
-                return Result::databaseFailure('Tabularr could not read the connection ' . LogText::name($connection->name) . ' from its database, and the Events page says why.')
+                return Result::databaseFailure('Tabularr could not read the connection ' . LogText::name($connection->name) . NameMark::fromStars(' from its database, and the *Events* page says why.'))
                     ->withFailureReason(MessageAudience::Reader)->withCause($id)->withCategory(LogCategory::forClass(self::class));
             }
             if ($id->getValue() <= 0) {

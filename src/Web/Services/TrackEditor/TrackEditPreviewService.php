@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\TrackEditor;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -80,7 +81,7 @@ final class TrackEditPreviewService
                 ->log($this->resultHandler, __METHOD__);
             $record = $recordResult->isSuccess() ? $recordResult->getValue() : null;
             if (!$record instanceof MediaInfoRecord) {
-                $skipped[] = ['media_file_id' => $fileId, 'reason' => 'The tracks of this file have not been read. Scan it, then open Edit Tracks again.'];
+                $skipped[] = ['media_file_id' => $fileId, 'reason' => NameMark::fromStars('The tracks of this file have not been read. Scan it, then open *Edit Tracks* again.')];
                 continue;
             }
             $container = strtolower((string) pathinfo($file->filePath, PATHINFO_EXTENSION));

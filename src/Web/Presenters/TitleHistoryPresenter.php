@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
 use App\Connections\Registry\ConnectionRole;
@@ -231,7 +232,7 @@ final class TitleHistoryPresenter
             TitleEventAction::MetadataChoice => $this->metadataSentence($value),
             TitleEventAction::FolderNameKept => match (true) {
                 !is_string($value['n'] ?? null) => 'Folder name no longer kept on purpose.',
-                ($value['r'] ?? null) === MediaTitleFolderChoice::REASON_SHORTENED => 'Folder name shortened to “' . $value['n'] . '” by Shorten Long Paths for Windows, which keeps it.',
+                ($value['r'] ?? null) === MediaTitleFolderChoice::REASON_SHORTENED => 'Folder name shortened to “' . $value['n'] . NameMark::fromStars('” by *Shorten Long Paths for Windows*, which keeps it.'),
                 MediaTitleFolderChoice::optionsOf(RowCast::string($value['r'] ?? null)) !== null => 'Folder name “' . $value['n'] . '” given by ' . MediaTitleFolderChoice::optionsOf(RowCast::string($value['r'] ?? null)) . ', which keeps it.',
                 default => 'Folder name “' . $value['n'] . '” kept on purpose.',
             },
@@ -292,7 +293,7 @@ final class TitleHistoryPresenter
             $parts[] = $order === '' ? 'Episode order on ' . $provider . ' cleared.' : 'Episode order set to ' . $order . ' on ' . $provider . '.';
         }
         foreach ([
-            'h'  => ['Hidden from Metadata Matches for ', 'Shown again on Metadata Matches for '],
+            'h'  => [NameMark::fromStars('Hidden from *Metadata Matches* for '), NameMark::fromStars('Shown again on *Metadata Matches* for ')],
             'oh' => ['Episode orders hidden for ', 'Episode orders shown again for '],
             'nh' => ['Next episode hidden for ', 'Next episode shown again for '],
         ] as $key => [$hidden, $shown]) {
@@ -330,9 +331,9 @@ final class TitleHistoryPresenter
         }
         if (($old['ot'] ?? null) !== ($new['ot'] ?? null)) {
             $parts[] = match (RowCast::nullableInt($new['ot'] ?? null)) {
-                1       => 'Original title used.',
+                1       => NameMark::fromStars('*Original title* used.'),
                 0       => 'Title in the chosen language used.',
-                default => 'Original title choice cleared.',
+                default => NameMark::fromStars('*Original title* choice cleared.'),
             };
         }
 

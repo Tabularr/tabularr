@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -146,7 +147,7 @@ final class RecordTrashMovesSystemTask implements ExecutableTask
         }
         if ($recorded > 0) {
             $sentences[] = sprintf(
-                '%s ended before it recorded %s it had moved to the trash. %s recorded now, so Trash lists %s and Restore can put %s back.',
+                NameMark::fromStars('%s ended before it recorded %s it had moved to the trash. %s recorded now, so *Trash* lists %s and *Restore* can put %s back.'),
                 $name,
                 CountFormatter::withNoun($recorded, 'file', 'files'),
                 $recorded === 1 ? 'It is' : 'They are',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
+use App\Core\Utils\NameMark;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
@@ -27,10 +28,10 @@ final readonly class DatabaseDamageHealthCheck implements HealthCheck
     public const string KEY = 'database.damaged';
 
     /** What repairs runtime.db, for this row and for Optimize Databases' own refusal. */
-    public const string RUNTIME_REPAIR = 'runtime.db holds only what Tabularr can build again or do without, such as the Events page, '
+    public const string RUNTIME_REPAIR = 'runtime.db holds only what Tabularr can build again or do without, such as the ' . NameMark::OPEN . 'Events' . NameMark::CLOSE . ' page, '
         . 'the logs of task runs, and caches, and a backup does not hold it, so restoring a backup does not repair it. '
         . 'Restart Tabularr: the start checks runtime.db again, sets a damaged one aside beside it, and starts a new one, '
-        . 'which begins with an empty Events page and no task logs.';
+        . 'which begins with an empty ' . NameMark::OPEN . 'Events' . NameMark::CLOSE . ' page and no task logs.';
 
     public function __construct(private DatabaseDamageMarker $marker) {}
 

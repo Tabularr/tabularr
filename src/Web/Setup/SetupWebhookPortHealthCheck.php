@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
+use App\Core\Utils\NameMark;
 use App\Config\Deployment\PortChangeNotice;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRegistry;
@@ -71,7 +72,7 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
         $everyApp = array_values($everyApp);
         $to = $change['to'];
         $opening = sprintf(
-            "Tabularr's port is now %d, and the %s that Setup's Automation step added to %s may still call port %s, where Tabularr no longer answers.",
+            NameMark::fromStars("Tabularr's port is now %d, and the %s that *Setup*'s Automation step added to %s may still call port %s, where Tabularr no longer answers."),
             $to,
             CountFormatter::noun(count($everyApp), 'webhook', 'webhooks'),
             ListWords::joined($everyApp),
@@ -93,7 +94,7 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
         $asking = $this->asking();
         $running = $asking !== [];
         $one = count($apps) === 1;
-        $moveSentence = sprintf('Update Webhooks asks %s and moves only the webhook Setup added to port %d.', $one ? $named : 'each app', $to);
+        $moveSentence = sprintf(NameMark::fromStars('Update Webhooks asks %s and moves only the webhook *Setup* added to port %d.'), $one ? $named : 'each app', $to);
 
         return [
             new HealthIssue(
@@ -107,9 +108,9 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
                     SetupWebhookPortMove::URL,
                     'Update Webhooks',
                     [],
-                    sprintf('Move the %s Setup added to port %d?', $one ? 'webhook' : 'webhooks', $to),
+                    sprintf(NameMark::fromStars('Move the %s *Setup* added to port %d?'), $one ? 'webhook' : 'webhooks', $to),
                     sprintf(
-                        'Tabularr asks %s for the webhook named %s that Setup added, and moves it to port %d when it calls port %s. '
+                        NameMark::fromStars('Tabularr asks %s for the webhook named %s that *Setup* added, and moves it to port %d when it calls port %s. ')
                         . '%s gets a new token for it, and every other webhook stays as it is.',
                         $named,
                         SetupTriggers::WEBHOOK_NAME,

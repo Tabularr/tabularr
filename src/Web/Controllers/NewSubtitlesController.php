@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
@@ -187,7 +188,7 @@ final class NewSubtitlesController
                 return Response::html(InlineStatus::error(ReaderMessage::of($ignored)), 500);
             }
 
-            return $this->walkOn($request, $selection->ids[0] ?? 0, false, 'This subtitle is ignored, and New Subtitles lists it on Ignored.');
+            return $this->walkOn($request, $selection->ids[0] ?? 0, false, NameMark::fromStars('This subtitle is ignored, and *New Subtitles* lists it on Ignored.'));
         }
         $query = NewSubtitlesQuery::fromRequest($request);
         if ($ignored->isFailure()) {
@@ -195,7 +196,7 @@ final class NewSubtitlesController
         }
 
         return $this->contentResponse($query, InlineStatus::html(
-            CountFormatter::withNoun($ignored->getValue(), 'subtitle is', 'subtitles are') . ' ignored, and New Subtitles lists ' . ($ignored->getValue() === 1 ? 'it' : 'them') . ' on Ignored.',
+            CountFormatter::withNoun($ignored->getValue(), 'subtitle is', 'subtitles are') . NameMark::fromStars(' ignored, and *New Subtitles* lists ') . ($ignored->getValue() === 1 ? 'it' : 'them') . ' on Ignored.',
             StatusTone::Success,
         ))->withHeader('HX-Trigger', self::CHANGED_EVENT);
     }
@@ -205,7 +206,7 @@ final class NewSubtitlesController
     {
         $selection = NewSubtitlesSelection::fromRequest($request);
         if ($selection->isEmpty()) {
-            return Response::html(InlineStatus::error('Choose a subtitle to list on Waiting again.'), 400);
+            return Response::html(InlineStatus::error(NameMark::fromStars('Choose a subtitle to list on *Waiting* again.')), 400);
         }
         $stopped = $this->page->stopIgnoring($selection);
         $query = NewSubtitlesQuery::fromRequest($request);
@@ -214,7 +215,7 @@ final class NewSubtitlesController
         }
 
         return $this->contentResponse($query, InlineStatus::html(
-            CountFormatter::withNoun($stopped->getValue(), 'subtitle waits', 'subtitles wait') . ' on Waiting again.',
+            CountFormatter::withNoun($stopped->getValue(), 'subtitle waits', 'subtitles wait') . NameMark::fromStars(' on *Waiting* again.'),
             StatusTone::Success,
         ))->withHeader('HX-Trigger', self::CHANGED_EVENT);
     }
@@ -415,7 +416,7 @@ final class NewSubtitlesController
             'rows' => [],
             'unread' => 0,
             'notice' => InlineStatus::html(
-                'Mark as Checked runs as a task for ' . CountFormatter::withNoun($size, 'subtitle', 'subtitles') . ', because that is more than it marks at once. The list is drawn again when the task ends, and the Task Monitor shows how far it is.',
+                NameMark::fromStars('*Mark as Checked* runs as a task for ') . CountFormatter::withNoun($size, 'subtitle', 'subtitles') . NameMark::fromStars(', because that is more than it marks at once. The list is drawn again when the task ends, and the *Task Monitor* shows how far it is.'),
                 StatusTone::Neutral,
                 attributes: ['data-new-subtitles-job' => (string) $launched->getValue()],
             ),
@@ -426,7 +427,7 @@ final class NewSubtitlesController
     public static function markedLine(int $marked): string
     {
         return InlineStatus::html(
-            CountFormatter::withNoun($marked, 'subtitle is', 'subtitles are') . ' marked as checked, and New Subtitles lists ' . ($marked === 1 ? 'it' : 'them') . ' on Checked.',
+            CountFormatter::withNoun($marked, 'subtitle is', 'subtitles are') . NameMark::fromStars(' marked as checked, and *New Subtitles* lists ') . ($marked === 1 ? 'it' : 'them') . NameMark::fromStars(' on *Checked*.'),
             StatusTone::Success,
         );
     }

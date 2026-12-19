@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRepository;
@@ -57,8 +58,8 @@ readonly class ProviderDetailsChange
             ])->log($this->resultHandler, __METHOD__);
 
             return [$launched->isSuccess()
-                ? sprintf('Delete Provider Details is queued to delete the details %s kept.', $name)
-                : sprintf('The details %s kept stay until Delete Provider Details runs, because it could not be queued. The log says why.', $name)];
+                ? sprintf(NameMark::fromStars('*Delete Provider Details* is queued to delete the details %s kept.'), $name)
+                : sprintf(NameMark::fromStars('The details %s kept stay until *Delete Provider Details* runs, because it could not be queued. The log says why.'), $name)];
         }
         $id = $this->repository->getIdByConfigKey($configKey)->log($this->resultHandler, __METHOD__);
         if ($id->isFailure() || $id->getValue() === 0) {

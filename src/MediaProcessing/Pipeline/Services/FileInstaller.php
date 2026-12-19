@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Pipeline\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Core\Files\FileRead;
 use App\Core\Files\FileStamp;
@@ -602,7 +603,7 @@ class FileInstaller
         $renamed = $this->fileTransfer->rename($tempFile, $heldPath)->log($this->resultHandler, __METHOD__);
         if ($renamed->isFailure()) {
             $this->outputTempPathProvider->release($heldPath);
-            return Result::fileSystemFailure('The output could not be held for Staged Files: ' . $renamed->getMessage())
+            return Result::fileSystemFailure(NameMark::fromStars('The output could not be held for *Staged Files*: ') . $renamed->getMessage())
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $this->outputTempPathProvider->release($tempFile);
@@ -616,7 +617,7 @@ class FileInstaller
             return $heldResult;
         }
 
-        $this->logger->info('New file waiting in Staged Files: ' . LogText::path($newVersionPath), LogCategory::forClass(self::class));
+        $this->logger->info(NameMark::fromStars('*New file* waiting in *Staged Files*: ') . LogText::path($newVersionPath), LogCategory::forClass(self::class));
 
         return Result::successWithObject(FileReplacement::make($originalPath, $heldPath, null));
     }

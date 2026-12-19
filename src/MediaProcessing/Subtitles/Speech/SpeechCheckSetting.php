@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Speech;
 
+use App\Core\Utils\NameMark;
+
 /**
  * Check New Subtitles Against the Audio: when the subtitles New Subtitles lists are checked
  * against the audio of their videos.
@@ -53,7 +55,7 @@ enum SpeechCheckSetting: string
     {
         return match ($this) {
             self::Off => 'No subtitle is checked against the audio unless a task or Bazarr asks.',
-            self::WhenAsked => 'A subtitle is checked when you click Check Against Audio or Sync to Audio.',
+            self::WhenAsked => NameMark::fromStars('A subtitle is checked when you click *Check Against Audio* or *Sync to Audio*.'),
             self::EveryNewSubtitle => 'Every new subtitle is checked in the background.',
         };
     }

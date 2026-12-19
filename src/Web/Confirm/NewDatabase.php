@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Confirm;
 
+use App\Core\Utils\NameMark;
+
 /** What starts over with a new database, as the database recovery page lists it. The old file stays on disk. */
 enum NewDatabase implements Consequence
 {
@@ -22,12 +24,12 @@ enum NewDatabase implements Consequence
         return match ($this) {
             self::Index => 'The index of your files, their titles, and what your apps and NFO files say about them. A library scan fills it again',
             self::Tags => 'Tags, their groups, and the titles they are on',
-            self::Choices => 'Choices made by hand, such as matches, kept folder names, dismissed notices, the subtitles you checked for sync, and the file names Shorten Long Paths for Windows keeps',
-            self::Settings => 'Settings that are not in config.json, such as task options and the look of the Media Table',
+            self::Choices => NameMark::fromStars('Choices made by hand, such as matches, kept folder names, dismissed notices, the subtitles you checked for sync, and the file names *Shorten Long Paths for Windows* keeps'),
+            self::Settings => NameMark::fromStars('Settings that are not in config.json, such as task options and the look of the *Media Table*'),
             self::Presets => 'Presets for columns, filters, styles, renames, and tasks',
             self::Automation => 'Schedules, triggers, notification targets, and which script tasks are on',
             self::Access => 'The sign-in account and the API tokens',
-            self::History => 'Task history, file history, the checksums of your files, the episode orders set in Plex, and the outputs in Staged Files',
+            self::History => NameMark::fromStars('Task history, file history, the checksums of your files, the episode orders set in Plex, and the outputs in *Staged Files*'),
             self::Trash => 'What the trash knows about its files, such as where each one came from',
         };
     }

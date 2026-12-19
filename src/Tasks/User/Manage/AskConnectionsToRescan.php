@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Manage;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Model\LibraryPath;
 use App\Connections\Registry\Connection;
@@ -137,10 +138,10 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
     #[SkipReason(when: 'Skip Files in Use is on and another file or folder of the title is in use, such as a copy still arriving. The sentence that follows names what holds the title, and the run looks at it again once that settles.')]
     private const string TITLE_WAITS = 'The title waits for a file in use';
 
-    #[SkipReason(when: 'Skip Files in Use is on, a file of the title is in use, and another run already waits for the title, so this run leaves it to that one.')]
+    #[SkipReason(when: '*Skip Files in Use* is on, a file of the title is in use, and another run already waits for the title, so this run leaves it to that one.')]
     private const string WAITS_IN_RUN = 'Task run {run} already waits for the title';
 
-    #[SkipReason(when: 'Skip Files in Use is on, a file of the title is in use, and another run sent the rescan because the title had been held for 12 hours while this run waited.')]
+    #[SkipReason(when: '*Skip Files in Use* is on, a file of the title is in use, and another run sent the rescan because the title had been held for 12 hours while this run waited.')]
     private const string SENT_AT_LIMIT = 'Its rescan was sent while this run waited';
 
     /** The outcome every file of the current title shares. */
@@ -207,7 +208,7 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
     {
         return Cast::toBool($options[self::ASK_MEDIA_MANAGERS] ?? true) || Cast::toBool($options[self::ASK_MEDIA_SERVERS] ?? true)
             ? null
-            : 'Turn on Ask Media Managers or Ask Media Servers.';
+            : NameMark::fromStars('Turn on *Ask Media Managers* or *Ask Media Servers*.');
     }
 
     #[\Override]

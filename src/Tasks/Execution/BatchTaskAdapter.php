@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\NamedFilePages;
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
@@ -139,7 +140,7 @@ final class BatchTaskAdapter implements ExecutableTask
 
         if (!$hasTargetPaths && !$runAll) {
             return Result::invalidArgumentFailure(
-                'This task needs a path. Add one under Target Paths.',
+                NameMark::fromStars('This task needs a path. Add one under *Target Paths*.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

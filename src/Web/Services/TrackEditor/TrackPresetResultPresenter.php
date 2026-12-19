@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\TrackEditor;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationNoteCode;
@@ -47,7 +48,7 @@ final class TrackPresetResultPresenter
         'keep' => 'Tracks to Keep',
         'keep.remove_commentary' => 'Also Remove All Commentary Tracks',
         'keep.remove_sdh' => 'Also Remove All SDH Tracks',
-        'keep.remove_no_language' => 'Also Remove Tracks with No Language',
+        'keep.remove_no_language' => 'Also ' . NameMark::OPEN . 'Remove Tracks' . NameMark::CLOSE . ' with ' . NameMark::OPEN . 'No Language' . NameMark::CLOSE,
         'keep.one_per_language' => 'Also Remove Extra Tracks of One Language',
         'order' => 'Order',
         'default' => 'Default Track',
@@ -60,7 +61,7 @@ final class TrackPresetResultPresenter
     private const array GROUP_LABELS = ['video' => 'Video', 'audio' => 'Audio', 'text' => 'Subtitles'];
 
     /** What a tip calls a hand edit. */
-    private const string HAND_EDIT = 'a hand edit in Edit Tracks';
+    private const string HAND_EDIT = 'a hand edit in ' . NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE;
 
     /** A track a hand order leaves at the place the preset gives it. */
     private const string PLACED_BY_PRESET = 'preset';
@@ -577,7 +578,7 @@ final class TrackPresetResultPresenter
             )];
         foreach ($preview->notes as $note) {
             if ($note->code === TrackCompilationNoteCode::NoneMatchedKeptAll) {
-                $foot[] = 'With Skip the File, this file would be left as it is and listed as skipped.';
+                $foot[] = NameMark::fromStars('With *Skip the File*, this file would be left as it is and listed as skipped.');
                 break;
             }
         }

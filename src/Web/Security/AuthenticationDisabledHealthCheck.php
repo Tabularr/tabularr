@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Deployment\ListenScope;
 use App\Core\Health\HealthCheck;
@@ -82,7 +83,7 @@ final readonly class AuthenticationDisabledHealthCheck implements HealthCheck
                 key        : self::KEY,
                 severity   : HealthSeverity::Reminder,
                 title      : 'No password is set',
-                message    : ucfirst($this->whoCanUseIt()) . ' Set a password on the Security page of Settings, or dismiss this reminder for seven days.',
+                message    : ucfirst($this->whoCanUseIt()) . NameMark::fromStars(' Set a password on the *Security* page of *Settings*, or dismiss this reminder for seven days.'),
                 actionUrl  : '/settings/security',
                 actionLabel: 'Open Security Settings',
                 dismissable: true,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\ConfigSchema;
 use App\Config\Writing\ConfigJsonStore;
@@ -174,7 +175,7 @@ final class LibrariesAndConnectionsStart
         if ($removal instanceof BulkDeletionAssessment) {
             $this->keptAside->record($removal, $this->keptAsidePath());
             $this->logger->warning(sprintf(
-                'The libraries in config.json would have taken %s out of the Media Table, so Tabularr kept the libraries its database held. config.json as it was is in %s.',
+                NameMark::fromStars('The libraries in config.json would have taken %s out of the *Media Table*, so Tabularr kept the libraries its database held. config.json as it was is in %s.'),
                 $removal->describe(),
                 LogText::path($this->keptAsidePath()),
             ), LogCategory::forClass(self::class));

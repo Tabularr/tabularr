@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Utils\ResultHandler;
@@ -114,7 +115,7 @@ final readonly class MetadataProviderGoneMatches
     }
 
     /** What to do about a confirmed match whose record the provider no longer holds. */
-    public const string ADVICE = 'Use Search Match to choose another.';
+    public const string ADVICE = 'Use ' . NameMark::OPEN . 'Search Match' . NameMark::CLOSE . ' to choose another.';
 
     /**
      * The sentence a page shows for a confirmed match whose record the provider no longer holds,

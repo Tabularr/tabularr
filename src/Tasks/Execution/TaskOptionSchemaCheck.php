@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\OptionSpec;
 use App\Config\Cli\OptionSpecRegistry;
 use App\Core\RowReference;
@@ -138,7 +139,7 @@ final class TaskOptionSchemaCheck
             $problems[] = $key . ': declares showInTaskPicker as something other than false';
         }
         if (($field['showInTaskPicker'] ?? true) === false && ($field['required'] ?? false) === true) {
-            $problems[] = $key . ': is required but the Run Task panel skips it';
+            $problems[] = $key . NameMark::fromStars(': is required but the *Run Task* panel skips it');
         }
         foreach (['label', 'description', 'warning'] as $property) {
             foreach ($this->namedOptionKeys(Cast::toString($field[$property] ?? ''), $optionKeys) as $named) {
@@ -182,7 +183,7 @@ final class TaskOptionSchemaCheck
             $problems[] = $key . ': is a date whose default is neither blank nor written YYYY-MM-DD';
         }
         if (($field['showInTaskPicker'] ?? true) === false && !array_key_exists($key, $defaults)) {
-            $problems[] = $key . ': the Run Task panel skips it, so it needs a default';
+            $problems[] = $key . NameMark::fromStars(': the *Run Task* panel skips it, so it needs a default');
         }
 
         return $problems;

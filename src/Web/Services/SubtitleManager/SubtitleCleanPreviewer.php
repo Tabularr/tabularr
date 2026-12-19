@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -57,7 +58,7 @@ final readonly class SubtitleCleanPreviewer
             ->fromText($read->text, $name, SubtitleCleaningOptions::fromValues($values, $source->isExternal()), $lineOverrides, $cueEdits)
             ->log($this->resultHandler, __METHOD__);
         if ($cleaned->isFailure()) {
-            $this->logger->notice('Edit Subtitles could not preview Clean on ' . $source->key() . ': ' . $cleaned->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* could not preview Clean on ') . $source->key() . ': ' . $cleaned->getMessage(), LogChannel::SUBTITLE_MANAGER);
 
             return SubtitleStepPreview::failed(ReaderMessage::of($cleaned), $read->fingerprint);
         }

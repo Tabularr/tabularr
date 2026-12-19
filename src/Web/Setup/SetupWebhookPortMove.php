@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
+use App\Core\Utils\NameMark;
 use App\Config\Deployment\PortChangeNotice;
 use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
@@ -98,7 +99,7 @@ readonly class SetupWebhookPortMove
             $this->notice->clear()->log($this->resultHandler, __METHOD__);
 
             return Result::successWithArray([], sprintf(
-                'No webhook that Setup added still called port %s, so none was changed.',
+                NameMark::fromStars('No webhook that *Setup* added still called port %s, so none was changed.'),
                 ListWords::joined(array_map('strval', $change['from']), 'or'),
             ), LogLevel::Info);
         }
@@ -146,7 +147,7 @@ readonly class SetupWebhookPortMove
         }
         $said = $moved !== []
             ? implode(' ', $moved)
-            : sprintf('No webhook that Setup added still called the port Tabularr served before, so none was moved to port %d.', $run->port);
+            : sprintf(NameMark::fromStars('No webhook that *Setup* added still called the port Tabularr served before, so none was moved to port %d.'), $run->port);
 
         return Result::successWithArray($moved, $said, LogLevel::Info);
     }

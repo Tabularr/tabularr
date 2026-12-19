@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\AppVersion;
 use App\Core\Database\DatabaseFileInspector;
@@ -90,7 +91,7 @@ final readonly class LandingBackup
             return $this->inUse();
         }
         if (!$this->copies->isOn($db, 'backups.auto_backup_before_restore')) {
-            return $this->outcome(OutgoingBackup::notNeeded(), 'Backup Before Restore is off.');
+            return $this->outcome(OutgoingBackup::notNeeded(), NameMark::fromStars('*Backup Before Restore* is off.'));
         }
 
         // A backup that was stopped while it copied left its half copy, which goes before this

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Convert;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -151,7 +152,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
     #[\Override]
     public static function detailedMediaInfoLabelTitle(): string
     {
-        return "Waits for a file's Detailed MediaInfo before it edits the file, because a recipe can pick a track by its codec, channels, bit rate, or HDR format, and a fast read can get those wrong.";
+        return NameMark::fromStars("Waits for a file's *Detailed MediaInfo* before it edits the file, because a recipe can pick a track by its codec, channels, bit rate, or HDR format, and a fast read can get those wrong.");
     }
 
     #[SkipReason(when: 'No library scan has read the file, so the library holds no MediaInfo to check the edit against.', blocked: true)]
@@ -160,23 +161,23 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
     #[SkipReason(when: 'The library has a row for the file but no MediaInfo record under it.', blocked: true)]
     private const string MEDIAINFO_UNAVAILABLE = 'MediaInfo is unavailable for this file';
 
-    #[SkipReason(when: 'The run carries an edit plan from Edit Tracks, and the plan does not name the file.')]
+    #[SkipReason(when: 'The run carries an edit plan from *Edit Tracks*, and the plan does not name the file.')]
     private const string NOT_PLANNED = 'The track edit plan has no entry for this file';
 
     #[SkipReason(when: 'The video is neither MKV nor MP4, as an AVI or a WebM is, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
-    private const string VIDEO_NOT_CONVERTED = 'Edit Tracks cannot write the tracks of a video in the {container} format. Turn on Convert Unsupported Videos to MKV to edit it';
+    private const string VIDEO_NOT_CONVERTED = '*Edit Tracks* cannot write the tracks of a video in the {container} format. Turn on *Convert Unsupported Videos to MKV* to edit it';
 
     #[SkipReason(when: 'The video is in a format that cannot be converted to MKV, as a WMV is.', blocked: true)]
-    private const string VIDEO_NOT_CONVERTIBLE = 'Edit Tracks cannot edit the tracks of a video in the {container} format, because it cannot be converted to MKV';
+    private const string VIDEO_NOT_CONVERTIBLE = '*Edit Tracks* cannot edit the tracks of a video in the {container} format, because it cannot be converted to MKV';
 
     #[SkipReason(when: 'The file is no video, as an MP3 is, even when a run lists its extension.', blocked: true)]
-    private const string OTHER_CONTAINER = 'Track edits skip the "{container}" container. Convert to MKV first';
+    private const string OTHER_CONTAINER = 'Track edits skip the "{container}" container. *Convert to MKV* first';
 
     #[SkipReason(when: 'The file is an MP4, the edit would leave a kind of track with no Default track, which an MP4 cannot hold, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
-    private const string MP4_NEEDS_DEFAULT = 'An MP4 cannot hold this edit, because it needs a Default {kind} track. Turn on Convert Unsupported Videos to MKV to edit it';
+    private const string MP4_NEEDS_DEFAULT = 'An MP4 cannot hold this edit, because it needs a *Default* {kind} track. Turn on *Convert Unsupported Videos to MKV* to edit it';
 
     #[SkipReason(when: 'A preset of the run has Skip the File as the If None Match setting of its Tracks to Keep, and no audio track, or no subtitle track, of the file other than a commentary track matches the languages it keeps.')]
-    private const string PRESET_KEEPS_NO_TRACK = 'No {track} other than a commentary track matches Tracks to Keep, and the preset skips such a file, because its If None Match setting is Skip the File';
+    private const string PRESET_KEEPS_NO_TRACK = 'No {track} other than a commentary track matches *Tracks to Keep*, and the preset skips such a file, because its *If None Match* setting is *Skip the File*';
 
     #[SkipReason(when: 'A schedule or a trigger started the run with one preset, the tracks of the file are as an earlier run of the preset left them, and every further run would change them again, because the edits of the preset undo or repeat one another.', blocked: true)]
     private const string PRESET_NEVER_SETTLES = 'The tracks are as one run of the preset {preset} leaves them, and every further run would change them again, because the edits of the preset undo or repeat one another. Change the preset so that a second run leaves the file as it is';

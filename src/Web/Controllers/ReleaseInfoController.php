@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -84,7 +85,7 @@ final class ReleaseInfoController
     public function dialogPost(Request $request): Response
     {
         $fileIds = Cast::toPositiveIntList((array) $request->getBodyParam('file_ids', []));
-        $this->logger->debug('Release Info dialogPost: ' . count($fileIds) . ' file(s)', LogCategory::forClass(self::class));
+        $this->logger->debug(NameMark::fromStars('*Release Info* dialogPost: ') . count($fileIds) . ' file(s)', LogCategory::forClass(self::class));
         if ($fileIds === []) {
             return $this->dialogError('No files selected.');
         }
@@ -120,7 +121,7 @@ final class ReleaseInfoController
                 . ($outcome->remoteUpdated > 0 ? CountFormatter::withNoun($outcome->remoteUpdated, 'file was', 'files were') . ' updated in Sonarr or Radarr. ' : '')
                 . implode(' ', array_unique($outcome->failed))
                 . ($rename?->isFailure() === true ? ' The rename was not queued. ' . ReaderMessage::of($rename) : '')
-                . ' Retry Update applies only to the files that failed.';
+                . NameMark::fromStars(' *Retry Update* applies only to the files that failed.');
 
             return $this->renderState($retry->getValue(), $message, $request, true)
                 ->withHeader(self::SAVED_HEADER, $saved->getHeaders()[self::SAVED_HEADER] ?? '');
@@ -181,7 +182,7 @@ final class ReleaseInfoController
             return Result::invalidArgumentFailure('No files selected.');
         }
         if (count($fileIds) > self::MAX_FOLDER_FILES) {
-            return Result::invalidArgumentFailure('Release Info supports at most ' . self::MAX_FOLDER_FILES . ' files at once.');
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Release Info* supports at most ') . self::MAX_FOLDER_FILES . ' files at once.');
         }
         $read = PathActionPlanBuilder::silentWhenFailed($this->mediaFileRepository->findLiveFilePathsByIds($fileIds));
         if ($read->isFailure()) {
@@ -270,7 +271,7 @@ final class ReleaseInfoController
         }
         if (!$this->titlePathResolver->isTitleOrBelowPath($folderPath)) {
             return Result::invalidArgumentFailure(
-                'Release Info is only available for a title folder or a season folder within it.',
+                NameMark::fromStars('*Release Info* is only available for a title folder or a season folder within it.'),
             );
         }
 

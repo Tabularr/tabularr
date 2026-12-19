@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Core\Utils\NameMark;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
@@ -326,7 +327,7 @@ final class TitleTagPolicyService
 
         return Result::invalidArgumentFailure(sprintf(
             '%s belongs to a title the safety policy "%s" protects, so it cannot be replaced. '
-            . 'Choose Keep Both Files to upload it under a new name.',
+            . NameMark::fromStars('Choose *Keep Both Files* to upload it under a new name.'),
             LogText::name($named->targetName()),
             LogText::name($named->protection->policyName),
         ));

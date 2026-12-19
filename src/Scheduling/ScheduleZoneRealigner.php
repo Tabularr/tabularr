@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Scheduling;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
 use App\Core\Logging\LogCategory;
@@ -63,7 +64,7 @@ class ScheduleZoneRealigner
         // This request read the settings before the save wrote them.
         $hydrated = $this->hydrator->hydrate($this->config)->log($this->resultHandler, __METHOD__);
         if ($hydrated->isFailure()) {
-            return Result::databaseFailure('The new Timezone could not be read: ' . ReaderMessage::of($hydrated) . ' ' . self::HOW_TO_MOVE)->withFailureReason(MessageAudience::Reader)->withCause($hydrated)->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure(NameMark::fromStars('The new *Timezone* could not be read: ') . ReaderMessage::of($hydrated) . ' ' . self::HOW_TO_MOVE)->withFailureReason(MessageAudience::Reader)->withCause($hydrated)->withCategory(LogCategory::forClass(self::class));
         }
         if ($this->zoneName() === $previousZone) {
             return Result::successWithArray([], 'The time zone did not change.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Scheduling;
 
+use App\Core\Utils\NameMark;
 use App\Config\Automatic\AutomaticValue;
 use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
@@ -34,7 +35,7 @@ class AutomaticScheduleInterval
     public function resolve(Schedule $schedule): Result
     {
         if (!$this->isEligible($schedule)) {
-            return Result::invalidArgumentFailure('Automatic intervals are available for Scan & Update system schedules.');
+            return Result::invalidArgumentFailure(NameMark::fromStars('Automatic intervals are available for *Scan & Update* system schedules.'));
         }
         $count = $this->files->count()->log($this->resultHandler, __METHOD__);
         if ($count->isFailure()) {

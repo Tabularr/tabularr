@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Logging;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Events\EventBuffer;
 use App\Core\Logging\ConsoleSink;
@@ -142,6 +143,24 @@ final class LoggerTest extends TestCase
 
         $this->expectOutputString('Usage:' . PHP_EOL . '  --run <task>' . PHP_EOL);
         $logger->echo(['Usage:', '  --run <task>']);
+    }
+
+    /** The command line shows no markup, so a name a text marks is written as its words alone. */
+    public function testEchoWritesAMarkedNameAsItsWordsAlone(): void
+    {
+        $logger = new Logger(
+            LogThreshold::Silent,
+            LogThreshold::Silent,
+            new LogClock($this->makeConfig()),
+            'test',
+            0,
+            new ConsoleSink(RunOptionsFactory::with(['formatting' => false]), true),
+            [],
+            new TaskLogCapture(),
+        );
+
+        $this->expectOutputString('Run Optimize Databases first.' . PHP_EOL);
+        $logger->echo(NameMark::fromStars('Run *Optimize Databases* first.'));
     }
 
     public function testMultilineRecordEmitsOneRecordPerLine(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\Logger;
@@ -99,7 +100,7 @@ class BatchRunReporter
 
         $this->logger->info($this->sourceLine($source));
         if (!$this->runOptions->isRemoveTempTracks()) {
-            $this->logger->info('Remove Temporary Tracks: false');
+            $this->logger->info(NameMark::fromStars('*Remove Temporary Tracks*: false'));
         }
         if ($this->runOptions->isIgnoreErrors()) {
             $this->logger->info('Ignore Errors: true');
@@ -108,7 +109,7 @@ class BatchRunReporter
             $this->logger->info('Skip Hidden: false');
         }
         if (!$this->runOptions->isWriteLogFile()) {
-            $this->logger->info('Write to Log File: false');
+            $this->logger->info(NameMark::fromStars('*Write to Log File*: false'));
         }
         $this->logger->info('-------------------------------');
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -26,7 +27,7 @@ final class FindUnrecordedTrashLauncher
     public function launch(string $choice): Result
     {
         if (!in_array($choice, [FindUnrecordedTrashSystemTask::LIST, FindUnrecordedTrashSystemTask::RECORD, FindUnrecordedTrashSystemTask::DELETE], true)) {
-            return Result::invalidArgumentFailure('Found Files is List Only, Record in Trash, or Delete.', LogLevel::Warning)
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Found Files* is *List Only*, *Record in Trash*, or *Delete*.'), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

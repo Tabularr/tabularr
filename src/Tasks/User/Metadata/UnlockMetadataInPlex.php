@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Metadata;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionRole;
@@ -115,7 +116,7 @@ final class UnlockMetadataInPlex extends AbstractMetadataLockTask implements Tas
     {
         return Cast::toBool($options[self::OPTION_TITLES] ?? false) || Cast::toBool($options[self::OPTION_SUMMARIES] ?? false)
             ? null
-            : 'Unlock Titles and Unlock Summaries are both off, so there is nothing to do.';
+            : NameMark::fromStars('*Unlock Titles* and *Unlock Summaries* are both off, so there is nothing to do.');
     }
 
     #[\Override]

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
@@ -39,8 +40,8 @@ final readonly class RemoteAccessNeedsPasswordHealthCheck implements HealthCheck
                 key        : self::KEY,
                 severity   : HealthSeverity::Warning,
                 title      : 'Remote access needs a password',
-                message    : 'Devices outside the local network are refused until a password is set, although Network Access is Anywhere. '
-                    . 'Set a password, or set Network Access to Local Network Only.',
+                message    : NameMark::fromStars('Devices outside the local network are refused until a password is set, although *Network Access* is *Anywhere*. ')
+                    . NameMark::fromStars('Set a password, or set *Network Access* to *Local Network Only*.'),
                 actionUrl  : '/settings/security',
                 actionLabel: 'Open Security Settings',
             ),

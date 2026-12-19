@@ -114,7 +114,7 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
     private const string NO_SUBTITLE_TRACK = 'No subtitle track';
 
     #[SkipReason(when: 'No track of the video passes the *Tracks* options, or a run from Edit Subtitles planned none. The details list why each track was left out.')]
-    private const string NO_TRACK_MATCHES = 'No subtitle track matches the Tracks options';
+    private const string NO_TRACK_MATCHES = 'No subtitle track matches the *Tracks* options';
 
     #[SkipReason(when: 'A run outside Query mode finds no selected track in a language of *Subtitle Languages to Clean* and of a type in *Subtitle Formats to Clean*. The reason names them, such as English SRT or ASS.')]
     private const string NO_TRACK_IN_SCOPE = 'No {tracks} subtitle';
@@ -141,10 +141,10 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
     private const string TRACKS_SAME_AS_VIDEO = '{count} subtitles are the same as in the video';
 
     #[SkipReason(when: 'No selected track changes, and the language tag of one is outside *Subtitle Languages to Clean*. The details name each track and why it stays.')]
-    private const string TRACK_OUTSIDE_LANGUAGES = '1 subtitle is outside Subtitle Languages to Clean';
+    private const string TRACK_OUTSIDE_LANGUAGES = '1 subtitle is outside *Subtitle Languages to Clean*';
 
     #[SkipReason(when: 'No selected track changes, and the language tags of this many are outside *Subtitle Languages to Clean*. The details name each track and why it stays.')]
-    private const string TRACKS_OUTSIDE_LANGUAGES = '{count} subtitles are outside Subtitle Languages to Clean';
+    private const string TRACKS_OUTSIDE_LANGUAGES = '{count} subtitles are outside *Subtitle Languages to Clean*';
 
     #[SkipReason(when: 'Cleaning the one selected track removes no cue and corrects no text. A change only to line endings or the byte order mark does not count.')]
     private const string TRACK_ALREADY_CLEAN = '1 subtitle is already clean';

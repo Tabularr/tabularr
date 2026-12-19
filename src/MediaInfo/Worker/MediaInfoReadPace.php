@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Worker;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\ByteFormatter;
 
@@ -532,7 +533,7 @@ final class MediaInfoReadPace
 
             return;
         }
-        $this->settle('which is the most that Automatic allows on this computer', $files);
+        $this->settle(NameMark::fromStars('which is the most that *Automatic* allows on this computer'), $files);
     }
 
     /**
@@ -562,7 +563,7 @@ final class MediaInfoReadPace
         }
         $this->settle(
             $more
-                ? 'which is the most that Automatic allows on this computer'
+                ? NameMark::fromStars('which is the most that *Automatic* allows on this computer')
                 : 'because 1 at a time was clearly faster than 2 at once',
             $files,
         );

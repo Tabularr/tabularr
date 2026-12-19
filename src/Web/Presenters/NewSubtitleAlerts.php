@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ListWords;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
@@ -260,8 +261,8 @@ final readonly class NewSubtitleAlerts
         }
 
         return match ($setting) {
-            SpeechCheckSetting::Off => 'Tabularr does not check new subtitles against the audio, because Check New Subtitles Against the Audio is Off.',
-            SpeechCheckSetting::WhenAsked => 'Tabularr checks a subtitle against the audio when you ask, because Check New Subtitles Against the Audio is When Asked.',
+            SpeechCheckSetting::Off => NameMark::fromStars('Tabularr does not check new subtitles against the audio, because *Check New Subtitles Against the Audio* is *Off*.'),
+            SpeechCheckSetting::WhenAsked => NameMark::fromStars('Tabularr checks a subtitle against the audio when you ask, because *Check New Subtitles Against the Audio* is When Asked.'),
             SpeechCheckSetting::EveryNewSubtitle => 'Tabularr has not checked this subtitle against the audio yet, and checks it in the background.',
         };
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -112,7 +113,7 @@ final class TitleTagEditorController
         if (array_key_exists('show_in_media_panel', $request->getBodyParams())) {
             $value = $request->getStringInput('show_in_media_panel');
             if (!in_array($value, ['0', '1'], true)) {
-                return $this->renderEditor($id, $posted, 'Choose Shown or Hidden for Media Panel.');
+                return $this->renderEditor($id, $posted, NameMark::fromStars('Choose *Shown* or *Hidden* for *Media Panel*.'));
             }
             $posted['show_in_media_panel'] = $value === '1';
         }

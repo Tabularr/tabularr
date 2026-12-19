@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -53,7 +54,7 @@ class RereadMediaInfoSystemTask implements ExecutableTask
 
         if ($targetPaths === []) {
             return Result::invalidArgumentFailure(
-                'This task needs a path. Add one under Target Paths.',
+                NameMark::fromStars('This task needs a path. Add one under *Target Paths*.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Logging;
 
+use App\Core\Utils\NameMark;
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Json;
@@ -198,6 +199,6 @@ final class JobChildLog
 
     private function cutText(): string
     {
-        return '[TaskLogCapture] Later lines from the child processes are left out of this log, because they passed its size limit. The task\'s log file keeps them, unless Write to Log File was off for the run.';
+        return NameMark::fromStars('[TaskLogCapture] Later lines from the child processes are left out of this log, because they passed its size limit. The task\'s log file keeps them, unless *Write to Log File* was off for the run.');
     }
 }

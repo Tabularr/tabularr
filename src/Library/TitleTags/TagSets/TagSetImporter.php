@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\TagSets;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -180,7 +181,7 @@ final readonly class TagSetImporter
             if ($taken === null && ($choice === null || $choice['choice'] === self::USE_YOURS)) {
                 $label = $tag->label;
             } elseif ($taken !== null && $choice === null) {
-                return new TagSetProblem(PresetNote::quote($tag->label) . ' is a tag here. Choose Use Yours or Rename for it.');
+                return new TagSetProblem(PresetNote::quote($tag->label) . NameMark::fromStars(' is a tag here. Choose *Use Yours* or *Rename* for it.'));
             } elseif ($choice['choice'] === self::USE_YOURS) {
                 $labels[$tag->key] = null;
                 continue;

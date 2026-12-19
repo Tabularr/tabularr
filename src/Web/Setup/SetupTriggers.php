@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
+use App\Core\Utils\NameMark;
 use App\Auth\ApiTokenRepository;
 use App\Auth\ApiTokenService;
 use App\Config\Config;
@@ -231,7 +232,7 @@ final readonly class SetupTriggers
             return Result::invalidArgumentFailure($problem, LogLevel::Notice);
         }
         if ($checked !== [] && trim($appAddress) === '') {
-            return Result::invalidArgumentFailure('Set Tabularr Address before Setup adds a trigger, because each app calls Tabularr there.', LogLevel::Notice);
+            return Result::invalidArgumentFailure(NameMark::fromStars('Set *Tabularr Address* before *Setup* adds a trigger, because each app calls Tabularr there.'), LogLevel::Notice);
         }
         foreach ($checked as $id) {
             $problem = AppAddress::problem($addresses[$id] ?? '');
@@ -273,7 +274,7 @@ final readonly class SetupTriggers
             if ($written->isFailure()) {
                 return $written;
             }
-            $lines[] = $appAddress === '' ? 'Tabularr Address cleared.' : 'Tabularr Address set to ' . $appAddress . '.';
+            $lines[] = $appAddress === '' ? NameMark::fromStars('*Tabularr Address* cleared.') : 'Tabularr Address set to ' . $appAddress . '.';
         }
 
         // A card is disabled, and so posts no checkbox value, while its address is blank.
@@ -323,7 +324,7 @@ final readonly class SetupTriggers
     {
         $connection = $this->connectionRegistry->getConnection($connectionId);
         if ($connection === null || !$connection->enabled) {
-            return Result::invalidArgumentFailure('The connection ' . $connectionId . ' is removed or turned off, so Setup wrote no webhook for it.', LogLevel::Notice);
+            return Result::invalidArgumentFailure('The connection ' . $connectionId . NameMark::fromStars(' is removed or turned off, so *Setup* wrote no webhook for it.'), LogLevel::Notice);
         }
 
         return $this->timeLimit->step(self::APP_STEP_SECONDS, fn(): Result => $this->setUpTrigger($connection, $address, $replace));
@@ -364,7 +365,7 @@ final readonly class SetupTriggers
         if ($url !== '' && !$retired && !self::calls($url, $existing) && !$this->callsNoTriggerHere($url, $address)) {
             if ($setup !== null) {
                 return Result::invalidArgumentFailure(sprintf(
-                    '%1$s holds a webhook named "%2$s" that calls %3$s, and Setup did not add it. Rename or remove it in %1$s, then save this step again.',
+                    NameMark::fromStars('%1$s holds a webhook named "%2$s" that calls %3$s, and *Setup* did not add it. Rename or remove it in %1$s, then save this step again.'),
                     LogText::name($connection->name),
                     self::WEBHOOK_NAME,
                     UrlRedactor::redact($url),
@@ -372,7 +373,7 @@ final readonly class SetupTriggers
             }
             if (!$replace) {
                 return Result::invalidArgumentFailure(sprintf(
-                    'The webhook of %1$s calls %2$s, which is not a trigger of Tabularr. Check %1$s again and answer Replace to have it call Tabularr instead.',
+                    NameMark::fromStars('The webhook of %1$s calls %2$s, which is not a trigger of Tabularr. Check %1$s again and answer *Replace* to have it call Tabularr instead.'),
                     LogText::name($connection->name),
                     UrlRedactor::redact($url),
                 ), LogLevel::Notice);
@@ -402,7 +403,7 @@ final readonly class SetupTriggers
         if (!$check->reached()) {
             return Result::dependencyFailure(sprintf(
                 $setup !== null
-                    ? '%1$s tried %2$s and %3$s, so Setup sent %1$s no token and wrote no webhook. Set Tabularr Address to an address that %1$s can reach.'
+                    ? NameMark::fromStars('%1$s tried %2$s and %3$s, so *Setup* sent %1$s no token and wrote no webhook. Set *Tabularr Address* to an address that %1$s can reach.')
                     : 'Tabularr sent its own check message to %2$s and %3$s, so Setup sent %1$s no token and did not set its webhook. %1$s sends no test message, so Tabularr checks the address itself. Set Tabularr Address to an address of this Tabularr that %1$s can reach.',
                 LogText::name($connection->name),
                 $address,
@@ -546,9 +547,9 @@ final readonly class SetupTriggers
             },
         )->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {
-            return Result::fileSystemFailure('Tabularr Address could not be saved.');
+            return Result::fileSystemFailure(NameMark::fromStars('*Tabularr Address* could not be saved.'));
         }
-        $this->eventRecorder->record(EventType::SettingsChanged, 'Settings updated: Tabularr Address changed in Setup.');
+        $this->eventRecorder->record(EventType::SettingsChanged, NameMark::fromStars('Settings updated: *Tabularr Address* changed in *Setup*.'));
 
         return $written;
     }

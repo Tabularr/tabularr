@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Timing;
 
+use App\Core\Utils\NameMark;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\MediaProcessing\Subtitles\CueTime;
@@ -90,7 +91,7 @@ final class SubtitleRetimer
     {
         $format = strtolower(ltrim($extension, '.'));
         if (!self::canRetime($format)) {
-            return Result::invalidFileExtensionFailure('Basic Sync reads SRT, WebVTT, ASS, and SSA subtitles only.');
+            return Result::invalidFileExtensionFailure(NameMark::fromStars('*Basic Sync* reads SRT, WebVTT, ASS, and SSA subtitles only.'));
         }
         [$body, $mark, $encoding] = self::decode($text);
         $lines = self::lines($body);

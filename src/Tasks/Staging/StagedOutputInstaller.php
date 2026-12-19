@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
+use App\Core\Utils\NameMark;
 use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
@@ -281,7 +282,7 @@ class StagedOutputInstaller
         $partOneStamp = $partOne?->sourceStamp();
         if ($joined === null || $partOne === null || $partOneStamp === null) {
             $this->removeCopies($copies);
-            return Result::logicFailure('The output was not installed, and the original stays where it is. The Staged Files row does not say where the first part goes. Reject the output and run the task again.')
+            return Result::logicFailure(NameMark::fromStars('The output was not installed, and the original stays where it is. The *Staged Files* row does not say where the first part goes. Reject the output and run the task again.'))
                 ->withFailureReason(StagedInstallRefusal::RowIncomplete)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -353,7 +354,7 @@ class StagedOutputInstaller
         }
 
         return Result::fileSystemFailure(sprintf(
-            'The output was not installed, and part of it could not be put back: %s %s Accept puts the rest in place, and Reject tries again to put it back.',
+            NameMark::fromStars('The output was not installed, and part of it could not be put back: %s %s *Accept* puts the rest in place, and *Reject* tries again to put it back.'),
             implode(' ', $left),
             $why,
         ))->withFailureReason(StagedInstallRefusal::PartlyPutBack)->withCategory(LogCategory::forClass(self::class));

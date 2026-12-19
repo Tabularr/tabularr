@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
@@ -305,7 +306,7 @@ final class TitleTagSyncController
                 sprintf('tag sync mode refused connection=%d mode="%s"', $connectionId, $request->getStringInput('mode')),
                 LogCategory::forClass(self::class),
             );
-            return Response::html($this->appsIsland->html([$connectionId => 'Choose Off, Review, or Automatic.']));
+            return Response::html($this->appsIsland->html([$connectionId => NameMark::fromStars('Choose *Off*, *Review*, or *Automatic*.')]));
         }
         $connection = $this->settingsService->connection($connectionId)->log($this->resultHandler, __METHOD__);
         if ($connection->isFailure()) {

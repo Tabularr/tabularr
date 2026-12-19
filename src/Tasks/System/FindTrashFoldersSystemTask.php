@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -62,7 +63,7 @@ final class FindTrashFoldersSystemTask implements ExecutableTask
         }
 
         return sprintf(
-            '%s more %s for a trash folder that did not answer, and Clean Up Tabularr Data records %s once it does.',
+            NameMark::fromStars('%s more %s for a trash folder that did not answer, and *Clean Up Tabularr Data* records %s once it does.'),
             CountFormatter::format($waiting),
             $waiting === 1 ? 'waits' : 'wait',
             $waiting === 1 ? 'it' : 'them',

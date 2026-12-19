@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Facts;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -69,7 +70,7 @@ class EmbeddedTrackCueFacts
         }
         $manifest = $lookup->manifest;
         if ($manifest === null) {
-            $this->logger->verbose('New Subtitles could not read the tracks of ' . LogText::path($videoPath) . ': ' . $lookup->reason, LogCategory::forClass(self::class));
+            $this->logger->verbose(NameMark::fromStars('*New Subtitles* could not read the tracks of ') . LogText::path($videoPath) . ': ' . $lookup->reason, LogCategory::forClass(self::class));
 
             return array_map(static fn(): EmbeddedTrackCueRead => EmbeddedTrackCueRead::failed(), $tracks);
         }
@@ -83,7 +84,7 @@ class EmbeddedTrackCueFacts
             }
             $cues = $this->cueReader->read($track, $this->cache->trackPath($manifest, $track));
             if ($cues->isFailure()) {
-                $this->logger->verbose('New Subtitles could not read track ' . $streamOrder . ' of ' . LogText::path($videoPath) . ': ' . $cues->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->verbose(NameMark::fromStars('*New Subtitles* could not read track ') . $streamOrder . ' of ' . LogText::path($videoPath) . ': ' . $cues->getMessage(), LogCategory::forClass(self::class));
                 $reads[$streamOrder] = EmbeddedTrackCueRead::failed();
                 continue;
             }

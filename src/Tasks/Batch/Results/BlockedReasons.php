@@ -73,10 +73,27 @@ final class BlockedReasons
     /** @var array<string, array{pattern: string, globs: list<string>, neutral: list<string>}> each task's blocked reasons and its other texts */
     private static array $declared = [];
 
+    /**
+     * The engine's reasons and the ones no task gives any more, each as a run stores it now, with
+     * its names in their `NameMark`, and as a run stored it before the reason marked its names.
+     *
+     * @return list<string>
+     */
+    private static function engineReasons(): array
+    {
+        $reasons = [];
+        foreach ([...self::ENGINE, ...self::NO_LONGER_GIVEN] as $reason) {
+            $reasons[] = $reason;
+            $reasons[] = NameMark::plain($reason);
+        }
+
+        return array_values(array_unique($reasons));
+    }
+
     /** @param string $taskClass the run's task class, or empty for a task the registry no longer holds */
     public static function contain(string $taskClass, string $reason): bool
     {
-        if (\in_array($reason, [...self::ENGINE, ...self::NO_LONGER_GIVEN], true) || array_any(self::withEarlier(self::ENGINE_STARTS), static fn(string $start): bool => str_starts_with($reason, $start))) {
+        if (\in_array($reason, self::engineReasons(), true) || array_any(self::withEarlier(self::ENGINE_STARTS), static fn(string $start): bool => str_starts_with($reason, $start))) {
             return true;
         }
         foreach (self::ENGINE_TOOL_SHAPES as $shape) {
@@ -101,7 +118,7 @@ final class BlockedReasons
         $declared = self::$declared[$taskClass] ??= self::declared($taskClass);
         $engine = SqlFragment::merge(
             ' OR ',
-            SqlFragment::inList($column, [...self::ENGINE, ...self::NO_LONGER_GIVEN], $allocator),
+            SqlFragment::inList($column, self::engineReasons(), $allocator),
             self::anyGlob($column, [
                 ...array_map(static fn(string $start): string => self::globText($start) . '*', self::withEarlier(self::ENGINE_STARTS)),
                 ...array_map(static fn(string $shape): string => implode('?*', array_map(self::globText(...), explode('%s', rtrim($shape, '.'), 2))), self::ENGINE_TOOL_SHAPES),

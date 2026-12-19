@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
@@ -304,7 +305,7 @@ class MediaTableService
         $this->logger->debug('fetchRows breakdown ' . $timer->formatBreakdown(), LogCategory::forClass(self::class));
 
         /** @var array<string, mixed> $payload */
-        return Result::successWithArray($payload, 'Media Table payload prepared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($payload, NameMark::fromStars('*Media Table* payload prepared.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -621,7 +622,7 @@ class MediaTableService
             . (count($missing) === 1 ? 'it' : 'them') . ' match no file.'];
         $notices = [...$notices, ...self::unusableManagersNotice($resolved['unusable_managers'], self::FILTER_MISSES_MANAGERS)];
         foreach ($resolved['missing_details'] as $sentence) {
-            $notices[] = $sentence . ', so the filter\'s conditions on its Details group match no file.';
+            $notices[] = $sentence . NameMark::fromStars(', so the filter\'s conditions on its *Details* group match no file.');
         }
         foreach ($resolved['unreadable'] as $clause) {
             $notices[] = 'The filter\'s ' . $clause;
@@ -649,7 +650,7 @@ class MediaTableService
             . (count($missing) === 1 ? 'its' : 'their') . ' columns mark nothing.'];
         $notices = [...$notices, ...self::unusableManagersNotice($evaluator->unusableManagersOn($columnKeys), self::STYLES_MISS_MANAGERS)];
         foreach ($details as $sentence) {
-            $notices[] = $sentence . ', so the styles on its Details group mark nothing.';
+            $notices[] = $sentence . NameMark::fromStars(', so the styles on its *Details* group mark nothing.');
         }
 
         return implode(' ', $notices);
@@ -909,7 +910,7 @@ class MediaTableService
             'column_notice'             => Cast::toString($context['column_preset_notice'] ?? ''),
             // The deferred page draws the line under the path bar from the shell, as the render does.
             'waiting_notice'            => $withFilter ? $this->waitingNotice($state) : '',
-        ], 'Media Table shell payload prepared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        ], NameMark::fromStars('*Media Table* shell payload prepared.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

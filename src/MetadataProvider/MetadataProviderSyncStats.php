@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 
@@ -348,7 +349,7 @@ final class MetadataProviderSyncStats
 
         if ($this->episodeTitles + $this->episodeFailed > 0) {
             $line .= sprintf(
-                ' Episodes: %d series, %d in Aired for want of their order, %d failed.',
+                NameMark::fromStars(' Episodes: %d series, %d in *Aired* for want of their order, %d failed.'),
                 $this->episodeTitles,
                 $this->episodeFellBack,
                 $this->episodeFailed,

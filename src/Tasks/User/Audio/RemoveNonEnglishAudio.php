@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Audio;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -108,10 +109,10 @@ class RemoveNonEnglishAudio extends AbstractBatchProcessor
 
     public const bool DEFAULT_REMOVE_UNTAGGED = false;
 
-    #[SkipReason(when: 'Every audio track is in Audio Languages to Keep.')]
+    #[SkipReason(when: 'Every audio track is in *Audio Languages to Keep*.')]
     private const string NOTHING_OUTSIDE = 'Every audio track is in {languages}';
 
-    #[SkipReason(when: 'Every audio track is in Audio Languages to Keep or has no language tag, and Remove Undetermined Audio is off, so the untagged tracks stay.')]
+    #[SkipReason(when: 'Every audio track is in *Audio Languages to Keep* or has no language tag, and *Remove Undetermined Audio* is off, so the untagged tracks stay.')]
     private const string NOTHING_OUTSIDE_OR_UNTAGGED = 'Every audio track is in {languages} or has no language tag';
 
     #[SkipReason(when: 'Every audio track outside the languages to keep is one a person chose to keep in Keep Tracks on the staged output of an earlier run.')]
@@ -124,10 +125,10 @@ class RemoveNonEnglishAudio extends AbstractBatchProcessor
     private const string OTHER_CONTAINER = 'Audio tracks are removed from MKV, MP4, M4V, and MOV files only. Convert this video to MKV first';
 
     #[SkipReason(when: 'Every audio track would go, at least one of them tagged, and the task never leaves a file without audio.')]
-    private const string NO_AUDIO_LEFT = "No audio tracks would remain. Add one of this file's languages to Audio Languages to Keep";
+    private const string NO_AUDIO_LEFT = "No audio tracks would remain. Add one of this file's languages to *Audio Languages to Keep*";
 
-    #[SkipReason(when: 'Every audio track is undetermined and Remove Undetermined Audio is on, so every one would go.')]
-    private const string ONLY_UNDETERMINED = 'No audio tracks would remain. Every track is undetermined and Remove Undetermined Audio is on';
+    #[SkipReason(when: 'Every audio track is undetermined and *Remove Undetermined Audio* is on, so every one would go.')]
+    private const string ONLY_UNDETERMINED = 'No audio tracks would remain. Every track is undetermined and *Remove Undetermined Audio* is on';
 
     public function __construct(
         Config $config,
@@ -234,7 +235,7 @@ class RemoveNonEnglishAudio extends AbstractBatchProcessor
                     continue;
                 }
                 $removedTracks[] = $track;
-                $becauses[] = $untagged ? 'it has no language tag and Remove Undetermined Audio is on' : 'its language is not in Audio Languages to Keep';
+                $becauses[] = $untagged ? NameMark::fromStars('it has no language tag and *Remove Undetermined Audio* is on') : NameMark::fromStars('its language is not in *Audio Languages to Keep*');
                 $removedTagged = $removedTagged || !$untagged;
             }
             $untaggedKept = $untaggedKept || ($untagged && !$removeUntagged);

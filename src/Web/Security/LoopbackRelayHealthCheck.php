@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Core\Utils\NameMark;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
@@ -40,7 +41,7 @@ final readonly class LoopbackRelayHealthCheck implements HealthCheck
                 message    : sprintf(
                     'A visit from this computer itself asked for %s, which is not the address and port a browser here uses to reach Tabularr. '
                     . 'A relay such as socat, ssh -R, or a port forward does this. Remove it, or put a reverse proxy that sends '
-                    . 'X-Forwarded-For in its place and list it in Trusted Proxies.',
+                    . NameMark::fromStars('X-Forwarded-For in its place and list it in *Trusted Proxies*.'),
                     $host,
                 ),
                 actionUrl  : '/settings/security#security-access-policy',

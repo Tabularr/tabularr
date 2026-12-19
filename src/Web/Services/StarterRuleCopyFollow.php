@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -199,7 +200,7 @@ final readonly class StarterRuleCopyFollow
             return $noted;
         }
         $this->logger->info(sprintf(
-            'The Auto Tagging rule "%s" was an unchanged copy of the starter rule "%s", so it now has the starter\'s present conditions, file extensions, and description%s.',
+            NameMark::fromStars('The *Auto Tagging* rule "%s" was an unchanged copy of the starter rule "%s", so it now has the starter\'s present conditions, file extensions, and description%s.'),
             LogText::name($copy['name']),
             LogText::name($starter['name']),
             $name->getValue() === $copy['name'] ? '' : ', and its present name',

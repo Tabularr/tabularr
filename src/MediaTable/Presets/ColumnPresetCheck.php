@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaTable\Presets;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -101,7 +102,7 @@ final class ColumnPresetCheck
         foreach (['format', 'width'] as $part) {
             $value = trim(Cast::toString($given[$part] ?? ''));
             if (!in_array($value, ['', 'auto'], true) && ($stored[$part] ?? '') === 'auto') {
-                $notes[] = new PresetNote($label . ': ' . PresetNote::quote($value) . ' is not a ' . $part . ' this column takes.', 'Its ' . $part . ' is Auto.');
+                $notes[] = new PresetNote($label . ': ' . PresetNote::quote($value) . ' is not a ' . $part . ' this column takes.', 'Its ' . $part . NameMark::fromStars(' is *Auto*.'));
             }
         }
         $unknown = UnknownPresetParts::note($column, UnknownPresetParts::COLUMN, 'a column', $label);

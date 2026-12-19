@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -215,10 +216,10 @@ class LibraryMaintenanceController
                 $this->logger->notice('refreshMediaInfo task launch failed error=' . $launchResult->getMessage(), LogCategory::forClass(self::class));
                 return Response::json(['ok' => false, 'error' => ReaderMessage::of($launchResult)], 500);
             }
-            $this->logger->info('Re-read MediaInfo is already running.', LogCategory::forClass(self::class));
+            $this->logger->info(NameMark::fromStars('*Re-read MediaInfo* is already running.'), LogCategory::forClass(self::class));
             return Response::json([
                 'ok'    => false,
-                'error' => 'Re-read MediaInfo is already running.',
+                'error' => NameMark::fromStars('*Re-read MediaInfo* is already running.'),
             ], 409);
         }
 
@@ -226,7 +227,7 @@ class LibraryMaintenanceController
         /** @var array{job_id: int} $jobData */
         return Response::json([
             'ok'      => true,
-            'message' => 'Re-read MediaInfo is queued.',
+            'message' => NameMark::fromStars('*Re-read MediaInfo* is queued.'),
             'data'    => [
                 'job_id' => Cast::toInt($jobData['job_id'] ?? 0),
             ],
@@ -265,10 +266,10 @@ class LibraryMaintenanceController
                 $this->logger->notice('forceServarr task launch failed error=' . $launchResult->getMessage(), LogCategory::forClass(self::class));
                 return Response::json(['ok' => false, 'error' => ReaderMessage::of($launchResult)], 500);
             }
-            $this->logger->info('Get Latest from Media Managers is already running.', LogCategory::forClass(self::class));
+            $this->logger->info(NameMark::fromStars('*Get Latest from Media Managers* is already running.'), LogCategory::forClass(self::class));
             return Response::json([
                 'ok'    => false,
-                'error' => 'Get Latest from Media Managers is already running.',
+                'error' => NameMark::fromStars('*Get Latest from Media Managers* is already running.'),
             ], 409);
         }
 
@@ -279,9 +280,9 @@ class LibraryMaintenanceController
         return Response::json([
             'ok'      => true,
             'message' => match (true) {
-                $deduplicated                              => 'Get Latest from Media Managers is already queued, so nothing was added.',
-                Cast::toBool($jobData['joined'] ?? false) => 'Added these folders to Get Latest from Media Managers, which was already queued.',
-                default                                    => 'Get Latest from Media Managers is queued.',
+                $deduplicated                              => NameMark::fromStars('*Get Latest from Media Managers* is already queued, so nothing was added.'),
+                Cast::toBool($jobData['joined'] ?? false) => NameMark::fromStars('Added these folders to *Get Latest from Media Managers*, which was already queued.'),
+                default                                    => NameMark::fromStars('*Get Latest from Media Managers* is queued.'),
             },
             'data'    => [
                 'job_id'       => Cast::toInt($jobData['job_id'] ?? 0),
@@ -391,7 +392,7 @@ class LibraryMaintenanceController
         return Response::json([
             'ok'      => true,
             'message' => $deduplicated
-                ? 'Ask Connections to Rescan is already queued, so nothing was added.'
+                ? NameMark::fromStars('*Ask Connections to Rescan* is already queued, so nothing was added.')
                 : 'Asking connections to rescan.',
             'data'    => ['deduplicated' => $deduplicated, 'connections' => $names],
         ]);
@@ -489,12 +490,12 @@ class LibraryMaintenanceController
     private function purgeQueued(Result $launched): Response
     {
         if ($launched->isFailureOrNoOp()) {
-            $this->logger->warning('Purge Scanned Data was not queued: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning(NameMark::fromStars('*Purge Scanned Data* was not queued: ') . $launched->getMessage(), LogCategory::forClass(self::class));
 
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($launched)], 500);
         }
 
-        return Response::json(['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => $launched->getValue()]]);
+        return Response::json(['ok' => true, 'message' => NameMark::fromStars('*Purge Scanned Data* queued.'), 'data' => ['job_id' => $launched->getValue()]]);
     }
 
     /**
@@ -668,7 +669,7 @@ class LibraryMaintenanceController
                 ReaderMessage::of($rereadResult),
                 ReaderMessage::of($extrasResult),
                 ReaderMessage::of($partsResult),
-                $failed === 0 ? '' : 'Could not finish ' . CountFormatter::withNoun($failed, 'film', 'films') . ', so Re-read Names is still owed.',
+                $failed === 0 ? '' : 'Could not finish ' . CountFormatter::withNoun($failed, 'film', 'films') . NameMark::fromStars(', so *Re-read Names* is still owed.'),
             ])),
             'data'    => $rereadResult->getValue() + ['extras' => $extrasResult->getValue(), 'parts' => $partsResult->getValue()],
         ]);

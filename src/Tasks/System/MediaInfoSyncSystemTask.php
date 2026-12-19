@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\ConsoleOutput;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -127,7 +128,7 @@ class MediaInfoSyncSystemTask implements ExecutableTask
 
         // This emit is non-terminal, so it does not race the worker's single closing event.
         // It exists only to push the subprocess's captured output one last time.
-        $message = $lastLines[0] !== '' ? $lastLines[0] : ($lastLines[1] !== '' ? $lastLines[1] : 'Read Missing MediaInfo finished.');
+        $message = $lastLines[0] !== '' ? $lastLines[0] : ($lastLines[1] !== '' ? $lastLines[1] : NameMark::fromStars('*Read Missing MediaInfo* finished.'));
         $reporter->emit('running', 99, $message, null, 'info', ['raw_output' => $rawOutput]);
         $outcome = self::outcome($message);
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Utils\NameMark;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -65,7 +66,7 @@ class EditorAdjustment
         }
         $row = $found->getValue();
         if (!$row instanceof StagedOutput) {
-            return Result::fileNotFoundFailure('This file no longer waits in Staged Files, because it was accepted or rejected.', LogLevel::Notice)
+            return Result::fileNotFoundFailure(NameMark::fromStars('This file no longer waits in *Staged Files*, because it was accepted or rejected.'), LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $busy = $this->stagedOutputs->idsBeingAccepted()->log($this->resultHandler, __METHOD__);
@@ -182,7 +183,7 @@ class EditorAdjustment
             'preset_ids' => $presets->getValue()['ids'],
             'plan_entry' => $entry,
             'notice' => $presets->getValue()['unmatched'] > 0 ? 'A preset the staging run used was changed or deleted since, so it is not chosen.' : '',
-        ] + $opening, 'Read what Edit Tracks opens on.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        ] + $opening, NameMark::fromStars('Read what *Edit Tracks* opens on.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<never> */

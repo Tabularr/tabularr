@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Scheduling;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Files\SilentShares;
@@ -47,14 +48,14 @@ final class DetailedMediaInfoScheduleSkips
         }
         $mode = DetailedMediaInfoMode::fromStored($this->config->settingString(DetailedMediaInfoMode::SETTING));
         if (!$mode->readsInBackground()) {
-            return Result::successWithString('Skipped because Detailed MediaInfo is set to ' . $mode->label() . '.');
+            return Result::successWithString(NameMark::fromStars('Skipped because *Detailed MediaInfo* is set to ') . $mode->label() . '.');
         }
         $waiting = $this->mediainfoRepository->hasFastReadFiles();
         if ($waiting->isFailure()) {
             return $waiting;
         }
         if ($waiting->getValue() !== true) {
-            return Result::successWithString('Skipped because no file waits for its Detailed MediaInfo.');
+            return Result::successWithString(NameMark::fromStars('Skipped because no file waits for its *Detailed MediaInfo*.'));
         }
         $scan = $this->scans->any();
         if ($scan->isFailure()) {
@@ -92,7 +93,7 @@ final class DetailedMediaInfoScheduleSkips
         }
 
         return $elsewhere->getValue() === true ? self::runs() : Result::successWithString(sprintf(
-            'Skipped because every file that waits for its Detailed MediaInfo is on %s, which %s not answer.',
+            NameMark::fromStars('Skipped because every file that waits for its *Detailed MediaInfo* is on %s, which %s not answer.'),
             ListWords::joined($silent),
             count($silent) === 1 ? 'does' : 'do',
         ));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Logging;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\JobChildLog;
 use App\Core\Logging\LiveLogSink;
@@ -24,7 +25,7 @@ use App\Core\Logging\LoggerInterface;
 final class StoppedRunLog
 {
     /** The first line of a kept log that lost its beginning to the size limit. */
-    public const string CUT_LINE = '[TaskLogCapture] Earlier lines of this run are left out of this log, because they passed its size limit. The task\'s log file keeps them, unless Write to Log File was off for the run.';
+    public const string CUT_LINE = '[TaskLogCapture] Earlier lines of this run are left out of this log, because they passed its size limit. The task\'s log file keeps them, unless ' . NameMark::OPEN . 'Write to Log File' . NameMark::CLOSE . ' was off for the run.';
 
     /** @param int $maxBytes The most of the live log kept, which a test lowers. */
     public function __construct(

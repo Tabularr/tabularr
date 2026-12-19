@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Auth\ApiTokenRepository;
 use App\Auth\ApiTokenService;
 use App\Config\SettingsRegistry;
@@ -178,7 +179,7 @@ final readonly class MediaManagerTriggerWebhook
             return Result::invalidArgumentFailure('The token of this trigger no longer works. Choose another token in step 2, then try again.', LogLevel::Notice);
         }
         $address = $this->appAddress->forApps($browserAddress);
-        $problem = $address === '' ? 'Tabularr does not know the address it is reached at. Set Tabularr Address on ' . SettingsPath::General->value . '.' : AppAddress::problem($address);
+        $problem = $address === '' ? NameMark::fromStars('Tabularr does not know the address it is reached at. Set *Tabularr Address* on ') . SettingsPath::General->value . '.' : AppAddress::problem($address);
         if ($problem !== null) {
             return Result::invalidArgumentFailure($problem, LogLevel::Notice);
         }
@@ -277,7 +278,7 @@ final readonly class MediaManagerTriggerWebhook
             $removed = $setup->remove($connection, $webhook['id'], $webhook['name'])->log($this->resultHandler, __METHOD__);
             if ($removed->isFailure()) {
                 $lines[] = [
-                    'line'  => sprintf('The webhook "%1$s" is still in %2$s, because %3$s Remove it in %2$s under %4$s.', $webhook['name'], $connection->name, ReaderMessage::of($removed), SettingsPath::of('Settings', 'Connect')),
+                    'line'  => sprintf(NameMark::fromStars('The webhook "%1$s" is still in %2$s, because %3$s *Remove* it in %2$s under %4$s.'), $webhook['name'], $connection->name, ReaderMessage::of($removed), SettingsPath::of('Settings', 'Connect')),
                     'error' => true,
                 ];
                 continue;
@@ -405,7 +406,7 @@ final readonly class MediaManagerTriggerWebhook
             return '';
         }
 
-        return sprintf('Set Tabularr Address on %s to an address that %s can reach.', SettingsPath::General->value, ListWords::joined($names));
+        return sprintf(NameMark::fromStars('Set *Tabularr Address* on %s to an address that %s can reach.'), SettingsPath::General->value, ListWords::joined($names));
     }
 
     /**

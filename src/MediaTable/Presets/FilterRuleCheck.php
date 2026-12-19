@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaTable\Presets;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -69,7 +70,7 @@ final class FilterRuleCheck
         $alsoShow = Cast::toString($config[UiPreset::ADDITIONAL_FILES_KEY] ?? '');
         $mode = AdditionalFiles::fromRequestValue($alsoShow);
         $notes = AdditionalFiles::isKnown($alsoShow) ? [] : [
-            new PresetNote(PresetNote::quote($alsoShow) . ' is not an Also Show choice this version knows.', 'Also Show was set to ' . $mode->label() . '.'),
+            new PresetNote(PresetNote::quote($alsoShow) . NameMark::fromStars(' is not an *Also Show* choice this version knows.'), 'Also Show was set to ' . $mode->label() . '.'),
         ];
 
         return Result::successWithArray(
@@ -108,7 +109,7 @@ final class FilterRuleCheck
     public static function onlyWhen(array $rules, ?FilterValueChoices $choices = null): Result
     {
         if (count($rules) > PresetLimits::WHEN_RULES) {
-            return self::failure('Only When takes at most ' . PresetLimits::WHEN_RULES . ' rules. This one has ' . CountFormatter::format(count($rules)) . '.');
+            return self::failure(NameMark::fromStars('*Only When* takes at most ') . PresetLimits::WHEN_RULES . ' rules. This one has ' . CountFormatter::format(count($rules)) . '.');
         }
 
         return self::check($rules, true, $choices);

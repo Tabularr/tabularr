@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
@@ -310,7 +311,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
         }
 
         return $installed . ' of its ' . $models . ' models ' . ($installed === 1 ? 'was' : 'were')
-            . ' installed, and Install downloads ' . ($left === 1 ? 'the other' : 'the other ' . $left);
+            . NameMark::fromStars(' installed, and *Install* downloads ') . ($left === 1 ? 'the other' : 'the other ' . $left);
     }
 
     /**

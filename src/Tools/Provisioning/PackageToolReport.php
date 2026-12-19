@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -28,7 +29,7 @@ final readonly class PackageToolReport
     /** Where copies kept elsewhere are set, with plain spaces, because a terminal prints the report. */
     private static function settingsHint(): string
     {
-        return 'To use copies kept elsewhere, set their paths in ' . SettingsPath::Tools->plain() . ', under Custom Executable Paths.';
+        return 'To use copies kept elsewhere, set their paths in ' . SettingsPath::Tools->plain() . NameMark::fromStars(', under *Custom Executable Paths*.');
     }
 
     /**

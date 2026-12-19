@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionDataClear;
 use App\Connections\Registry\ConnectionDataClearOutcome;
 use App\Connections\Registry\ConnectionDataClearRepository;
@@ -109,7 +110,7 @@ class ConnectionDataClearSystemTask implements ExecutableTask
         }
 
         return $this->ended(sprintf(
-            'Cleared %s. The space returns to the disk after Optimize, in ' . SettingsPath::Database->value . '.',
+            NameMark::fromStars('Cleared %s. The space returns to the disk after *Optimize*, in ') . SettingsPath::Database->value . '.',
             ListWords::joined($names),
         ), true, LogLevel::Info, $count);
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Health;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Diagnostics\DirectorySizeReport;
 use App\Core\Logging\LogCategory;
@@ -110,7 +111,7 @@ final class TrashSizeHealthCheck implements HealthCheck
             severity: HealthSeverity::NotChecked,
             title: self::NOT_CHECKED_TITLE,
             message: 'Tabularr has not measured the Trash folder yet, so it does not know whether the Trash folder is larger than your warning size.'
-                . ' The Clean Up Tabularr Data task measures it on its schedule, and Measure Now in the Storage section measures it at once.',
+                . NameMark::fromStars(' The *Clean Up Tabularr Data* task measures it on its schedule, and *Measure Now* in the *Storage* section measures it at once.'),
             actionUrl: '/settings/status#storage',
             actionLabel: 'Open Storage',
         );

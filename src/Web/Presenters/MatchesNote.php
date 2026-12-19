@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Web\Config\SettingsDestination;
 
 /**
@@ -38,11 +39,11 @@ enum MatchesNote: string
     public function linkText(): string
     {
         return match ($this) {
-            self::MatchingOff => 'Turn it on in the Title Matching section of the Metadata page of Settings',
-            self::TmdbOff => 'Turn on TMDB on the Connections page of Settings',
-            self::EpisodesNeedTmdb => 'Turn on TMDB or TVDB on the Connections page of Settings',
+            self::MatchingOff => NameMark::fromStars('Turn it on in the *Title Matching* section of the *Metadata* page of *Settings*'),
+            self::TmdbOff => NameMark::fromStars('Turn on TMDB on the *Connections* page of *Settings*'),
+            self::EpisodesNeedTmdb => NameMark::fromStars('Turn on TMDB or TVDB on the *Connections* page of *Settings*'),
             self::EpisodesWithoutServer, self::ServerNotRead => '',
-            self::CompareNeedsBoth => 'Turn on TMDB and TVDB on the Connections page of Settings',
+            self::CompareNeedsBoth => NameMark::fromStars('Turn on TMDB and TVDB on the *Connections* page of *Settings*'),
         };
     }
 

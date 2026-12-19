@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -71,7 +72,7 @@ class ConnectionDataClearLauncher
     /** @return Result<bool> */
     private static function answer(bool $launched): Result
     {
-        return Result::successWithBool($launched, $launched ? 'Clear Connection Data launched.' : 'No run of Clear Connection Data is needed.', LogLevel::Debug)
+        return Result::successWithBool($launched, $launched ? NameMark::fromStars('*Clear Connection Data* launched.') : NameMark::fromStars('No run of *Clear Connection Data* is needed.'), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

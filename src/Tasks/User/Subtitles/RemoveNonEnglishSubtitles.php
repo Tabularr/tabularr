@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -244,7 +245,7 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
                 }
                 $non_english_subtitles[] = $untagged ? 'Undetermined' : strtoupper($trackLang);
                 $removedTracks[] = $track;
-                $becauses[] = $untagged ? 'it has no language tag and Remove Undetermined Subtitles is on' : 'its language is not in Subtitle Languages to Keep';
+                $becauses[] = $untagged ? NameMark::fromStars('it has no language tag and *Remove Undetermined Subtitles* is on') : NameMark::fromStars('its language is not in *Subtitle Languages to Keep*');
             }
         }
 

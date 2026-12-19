@@ -151,7 +151,7 @@ class TitleFolderReport extends AbstractBatchProcessor
     private const string KEPT = 'The folder name is kept on purpose';
 
     #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, its ID is unchanged, and *Include Kept Folder Names* is off.')]
-    private const string SHORTENED = 'Shorten Long Paths for Windows shortened the folder name, which is kept on purpose';
+    private const string SHORTENED = '*Shorten Long Paths for Windows* shortened the folder name, which is kept on purpose';
 
     #[SkipReason(when: 'The folder still has the folder name that *Replace Special Characters* or *Shorten Long Titles* of a task that renames title folders gave it, its ID is unchanged, and *Include Kept Folder Names* is off.')]
     private const string GIVEN_BY_OPTION = '{option} gave the folder name, which is kept on purpose';

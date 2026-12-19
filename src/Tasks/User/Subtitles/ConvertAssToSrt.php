@@ -130,10 +130,10 @@ class ConvertAssToSrt extends AbstractBatchProcessor
     public const string STYLED_OPTION_LABEL = 'Convert Styled ASS Tracks';
 
     #[SkipReason(when: 'No track changes, and the one ASS track uses positioning, animation, or a style of its own, which SRT cannot keep, with *Convert Styled ASS Tracks* off.')]
-    private const string TRACK_STYLED = '1 ASS subtitle is styled; Convert Styled ASS Tracks is off';
+    private const string TRACK_STYLED = '1 ASS subtitle is styled; *Convert Styled ASS Tracks* is off';
 
     #[SkipReason(when: 'No track changes, and this many ASS tracks use positioning, animation, or a style of their own, which SRT cannot keep, with *Convert Styled ASS Tracks* off.')]
-    private const string TRACKS_STYLED = '{count} ASS subtitles are styled; Convert Styled ASS Tracks is off';
+    private const string TRACKS_STYLED = '{count} ASS subtitles are styled; *Convert Styled ASS Tracks* is off';
 
     /** The causes a failed file reports, with the underlying failure as its output. */
     public const string FAILED_TRACKS = 'Could not read the subtitle tracks';

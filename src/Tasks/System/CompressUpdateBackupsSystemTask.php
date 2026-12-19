@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Backup\PreUpdateBackupCompression;
 use App\Backup\PreUpdateCompressionOutcome;
 use App\Config\Config;
@@ -52,7 +53,7 @@ final class CompressUpdateBackupsSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         if (!$this->config->settingBool('backups.compress')) {
-            $message = 'Compress Update Backups compressed nothing, because Compress Backups is off on the ' . SettingsPath::Backups->value . ' page.';
+            $message = NameMark::fromStars('*Compress Update Backups* compressed nothing, because *Compress Backups* is off on the ') . SettingsPath::Backups->value . ' page.';
 
             return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
         }

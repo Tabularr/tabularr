@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\SettingsPath;
 use App\Core\Utils\TitleCase;
@@ -63,7 +64,7 @@ final readonly class FoundFilesOffer
         }
 
         return $this->noneChecked
-            ? 'No ' . $wording->itemNoun(1) . ' is checked. Check one under Would Change to run it for real.'
+            ? 'No ' . $wording->itemNoun(1) . NameMark::fromStars(' is checked. Check one under *Would Change* to run it for real.')
             : '';
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Core\Database\DatabaseDamageHealthCheck;
 use App\Core\Database\DatabaseDamageMarker;
 use App\Core\Database\MainDatabase;
@@ -122,7 +123,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         }
 
         $steps->done();
-        $reporter->emit('running', 5, 'Starting Optimize Databases (prune + vacuum).', null, 'info');
+        $reporter->emit('running', 5, NameMark::fromStars('Starting *Optimize Databases* (prune + vacuum).'), null, 'info');
 
         // Five steps beyond the cache and history prunes: the sweep of the provider lookup
         // rows, the search-index compaction, the two vacuums, covering the main library
@@ -240,7 +241,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         $reporter->emit('running', min(98, (int) (($completed / $total) * 90)), 'Refreshed query planner statistics.', null, 'info');
 
         if ($failures !== []) {
-            $message = 'Optimize Databases completed with failures: ' . implode(', ', $failures) . '.';
+            $message = NameMark::fromStars('*Optimize Databases* completed with failures: ') . implode(', ', $failures) . '.';
             $reporter->emit('failed', 100, $message, null, 'error');
             return Result::runtimeFailure($message)->withCategory(LogCategory::forClass(self::class));
         }
@@ -251,7 +252,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         $databases = count($vacuums);
         // The databases compacted are the run's count, which the results bar shows.
         $outcome = new SystemTaskOutcome(
-            'Optimize Databases also deleted old cached rows, made the search indexes smaller, and refreshed the statistics that keep lists fast.',
+            NameMark::fromStars('*Optimize Databases* also deleted old cached rows, made the search indexes smaller, and refreshed the statistics that keep lists fast.'),
             count: SystemTaskCount::all($databases, 'database', 'databases', 'compacted'),
         );
 
@@ -312,7 +313,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         }
 
         return Result::databaseFailure(
-            'Optimize Databases stopped before changing anything, because ' . implode(' ', $sentences)
+            NameMark::fromStars('*Optimize Databases* stopped before changing anything, because ') . implode(' ', $sentences)
             . (isset($damaged[$mainPath]) ? ' Restore a recent backup from the ' . SettingsPath::Backups->value . ' page.' : '')
             . (isset($damaged[$runtimePath]) ? ' ' . DatabaseDamageHealthCheck::RUNTIME_REPAIR : ''),
         )->withFailureReason(MessageAudience::Reader)->withCategory(LogCategory::forClass(self::class));

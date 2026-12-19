@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackRemoval;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -84,11 +85,11 @@ final class AudioTrackRemovalSelector
             AudioCodecMatcher::matches($track, $options->codecsToRemove) => ['In Audio Codecs to Remove', $codec . 'in Audio Codecs to Remove'],
             $tagged && $options->languagesToKeep !== [] && !$this->languages->matches($track->rawLanguage, $options->languagesToKeep, $original) => ['Not in Audio Languages to Keep', $language . 'not in Audio Languages to Keep'],
             $options->codecsToKeep !== [] && !AudioCodecMatcher::matches($track, $options->codecsToKeep) => ['Not in Audio Codecs to Keep', $codec . 'not in Audio Codecs to Keep'],
-            $track->channels !== null && $options->minChannels > 0 && $track->channels < $options->minChannels => ['Fewer than ' . $options->minChannels . ' channels', $channels . 'fewer than Minimum Channels to Keep, which is ' . $options->minChannels],
-            $track->channels !== null && $options->maxChannels > 0 && $track->channels > $options->maxChannels => ['More than ' . $options->maxChannels . ' channels', $channels . 'more than Maximum Channels to Keep, which is ' . $options->maxChannels],
-            $options->removeCommentary && $this->roles->isCommentary($track) => ['Commentary', 'it is a commentary track, which Remove Commentary Tracks removes'],
-            $options->removeAudioDescription && $this->roles->isDescriptiveAudio($track) => ['Audio description', 'it is an audio description track, which Remove Audio Description Tracks removes'],
-            $options->removeUntagged && !$tagged => ['Undetermined', 'it has no language, and Remove Undetermined Audio is on'],
+            $track->channels !== null && $options->minChannels > 0 && $track->channels < $options->minChannels => ['Fewer than ' . $options->minChannels . ' channels', $channels . NameMark::fromStars('fewer than *Minimum Channels to Keep*, which is ') . $options->minChannels],
+            $track->channels !== null && $options->maxChannels > 0 && $track->channels > $options->maxChannels => ['More than ' . $options->maxChannels . ' channels', $channels . NameMark::fromStars('more than *Maximum Channels to Keep*, which is ') . $options->maxChannels],
+            $options->removeCommentary && $this->roles->isCommentary($track) => ['Commentary', NameMark::fromStars('it is a commentary track, which *Remove Commentary Tracks* removes')],
+            $options->removeAudioDescription && $this->roles->isDescriptiveAudio($track) => ['Audio description', NameMark::fromStars('it is an audio description track, which *Remove Audio Description Tracks* removes')],
+            $options->removeUntagged && !$tagged => ['Undetermined', NameMark::fromStars('it has no language, and *Remove Undetermined Audio* is on')],
             default => null,
         };
     }
@@ -101,7 +102,7 @@ final class AudioTrackRemovalSelector
     {
         $because = [];
         if (TrackRemovalLanguages::isUntagged($track->rawLanguage)) {
-            $because[] = 'it has no language, and Remove Undetermined Audio is off';
+            $because[] = NameMark::fromStars('it has no language, and *Remove Undetermined Audio* is off');
         } elseif ($options->languagesToKeep !== []) {
             $because[] = $this->languages->keptBy($track->rawLanguage, self::named($this->selector->languageName($track->rawLanguage), $track->rawLanguage), $options->languagesToKeep, $original, 'Audio Languages to Keep');
         }

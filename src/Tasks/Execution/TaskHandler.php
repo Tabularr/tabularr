@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\AppFileBoundary;
@@ -319,7 +320,7 @@ class TaskHandler
         }
         if ($isEditTracks && $presetIds === [] && $rawPlan === []) {
             return Result::invalidArgumentFailure(
-                'Edit Tracks requires at least one preset when no explicit plan is supplied.',
+                NameMark::fromStars('*Edit Tracks* requires at least one preset when no explicit plan is supplied.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -422,7 +423,7 @@ class TaskHandler
         $compileSummary = '';
         if ($isEditTracks && $presets !== [] && $rawPlan === []) {
             if ($this->trackEditLaunchPlanner === null) {
-                return Result::logicFailure('Edit Tracks launch planner is unavailable.')->withCategory(LogCategory::forClass(self::class));
+                return Result::logicFailure(NameMark::fromStars('*Edit Tracks* launch planner is unavailable.'))->withCategory(LogCategory::forClass(self::class));
             }
             $launchFileIds = [];
             if (isset($input['media_file_ids']) && is_array($input['media_file_ids'])) {

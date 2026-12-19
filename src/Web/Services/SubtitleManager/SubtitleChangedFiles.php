@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -55,6 +56,6 @@ readonly class SubtitleChangedFiles
             }
         }
 
-        return Result::successWithString(ChangedFilesNote::of($names), 'Read the files that changed after Edit Subtitles read them.', LogLevel::Debug);
+        return Result::successWithString(ChangedFilesNote::of($names), NameMark::fromStars('Read the files that changed after *Edit Subtitles* read them.'), LogLevel::Debug);
     }
 }

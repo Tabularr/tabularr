@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackEdit;
 
+use App\Core\Utils\NameMark;
 use App\Core\Files\FreshFileStat;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -80,7 +81,7 @@ class TrackPropertyRecorder
         $after = $this->read($path, $before);
         $stat = $this->fileStat($path);
         if ($after->isFailure() || $stat === null) {
-            $this->logger->warning('The tracks were edited, but File History cannot write them back: ' . LogText::path($path), LogCategory::forClass(self::class));
+            $this->logger->warning(NameMark::fromStars('The tracks were edited, but *File History* cannot write them back: ') . LogText::path($path), LogCategory::forClass(self::class));
             return;
         }
 

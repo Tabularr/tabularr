@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Core\Utils\NameMark;
+
 /**
  * An option of a media server's Sync task beyond its time limit, which a descriptor declares
  * when its adapter reads the matching `MediaServerSyncRequest` field.
@@ -31,7 +33,7 @@ enum MediaServerSyncOption: string
                 'key' => $this->value,
                 'type' => 'checkbox',
                 'label' => 'Check Files on Disk',
-                'description' => $serverLabel . ' checks the file of each item on disk, which fills the File Exists and File Accessible columns of its File group. This takes longer.',
+                'description' => $serverLabel . NameMark::fromStars(' checks the file of each item on disk, which fills the File Exists and File Accessible columns of its *File* group. This takes longer.'),
             ],
             self::EnrichLeaves => [
                 'key' => $this->value,

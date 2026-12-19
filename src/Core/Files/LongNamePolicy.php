@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
+use App\Core\Utils\NameMark;
 use App\Config\Automatic\AutomaticSettings;
 use App\Config\Config;
 use App\Config\Model\NamingFormat;
@@ -34,7 +35,7 @@ final class LongNamePolicy
     public const string SETTINGS_REFERENCE = SettingsPath::FileNaming->value . SettingsPath::LATER_ARROW . "Long\u{00A0}Name\u{00A0}Handling";
 
     /** What a refusal names when a task's Long Name Handling option chose the mode rather than the setting. */
-    public const string TASK_OPTION_REFERENCE = 'the Long Name Handling option of this task';
+    public const string TASK_OPTION_REFERENCE = 'the ' . NameMark::OPEN . 'Long Name Handling' . NameMark::CLOSE . ' option of this task';
 
     public function __construct(
         private readonly Config            $config,

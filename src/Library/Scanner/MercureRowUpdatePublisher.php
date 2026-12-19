@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -242,14 +243,14 @@ class MercureRowUpdatePublisher implements RowUpdatePublisher
     {
         if ($this->suppressedRowMutations > 0) {
             $this->logger->debug(sprintf(
-                'Suppressed %d row mutation(s) (no Media Table).',
+                NameMark::fromStars('Suppressed %d row mutation(s) (no *Media Table*).'),
                 $this->suppressedRowMutations,
             ), LogCategory::forClass(self::class));
             $this->suppressedRowMutations = 0;
         }
         if ($this->suppressedScanningBadges > 0) {
             $this->logger->debug(sprintf(
-                'Suppressed %d scanning badge(s) (no Media Table).',
+                NameMark::fromStars('Suppressed %d scanning badge(s) (no *Media Table*).'),
                 $this->suppressedScanningBadges,
             ), LogCategory::forClass(self::class));
             $this->suppressedScanningBadges = 0;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -266,7 +267,7 @@ class StatisticsWriterReader
         $unavailable = $this->toolAvailability->unavailableMessage(ExternalTool::Ffprobe);
         if (!$this->reportedUnavailable) {
             $this->reportedUnavailable = true;
-            $this->logger->warning($unavailable . ' Until it is installed, Tabularr cannot tell which program wrote the statistics tags of an MKV file, so the Bitrate column and Find Low Bitrate for Resolution read such a file by its overall bitrate.', $category);
+            $this->logger->warning($unavailable . NameMark::fromStars(' Until it is installed, Tabularr cannot tell which program wrote the statistics tags of an MKV file, so the *Bitrate* column and *Find Low Bitrate for Resolution* read such a file by its overall bitrate.'), $category);
         }
 
         return Result::commandFailure($unavailable, LogLevel::Debug)->withCategory($category);

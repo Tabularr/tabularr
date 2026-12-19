@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Background;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Database\Migration\OtherRootsCopy;
 use App\Core\Logging\LogCategory;
@@ -363,7 +364,7 @@ class BackgroundSupervisor
         }
         $this->lateHolderNoted = $launch->pid;
         $this->logger->info(sprintf(
-            'The background runner, pid %d, has been starting for %s and still runs, so no second runner starts. A start waits while Optimize Databases holds the database.',
+            NameMark::fromStars('The background runner, pid %d, has been starting for %s and still runs, so no second runner starts. A start waits while *Optimize Databases* holds the database.'),
             $launch->pid,
             DurationFormatter::words(self::wholeMinutes($age)),
         ), LogCategory::forClass(self::class));
@@ -401,7 +402,7 @@ class BackgroundSupervisor
         if ($this->lateHolderNoted !== $lease->holderPid) {
             $this->lateHolderNoted = $lease->holderPid;
             $this->logger->info(sprintf(
-                'The background runner, pid %d, has not checked in for %s, but it still runs, so no second runner starts. A runner cannot check in while Optimize Databases holds the database.',
+                NameMark::fromStars('The background runner, pid %d, has not checked in for %s, but it still runs, so no second runner starts. A runner cannot check in while *Optimize Databases* holds the database.'),
                 $lease->holderPid,
                 DurationFormatter::words($late),
             ), LogCategory::forClass(self::class));

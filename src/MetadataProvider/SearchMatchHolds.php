@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\MainDatabase;
@@ -38,7 +39,7 @@ class SearchMatchHolds
     public const string REASON = 'The title\'s {provider} match must be confirmed first';
 
     /** Where the match is confirmed, the instruction that follows {@see REASON}. */
-    public const string CONFIRM_WHERE = 'Confirm it in Metadata Matches, in the Edit menu of the title\'s right-click menu, and run the task again';
+    public const string CONFIRM_WHERE = 'Confirm it in ' . NameMark::OPEN . 'Metadata Matches' . NameMark::CLOSE . ', in the ' . NameMark::OPEN . 'Edit' . NameMark::CLOSE . ' menu of the title\'s right-click menu, and run the task again';
 
     private readonly SqliteStatementRunner $runner;
 
@@ -174,7 +175,7 @@ class SearchMatchHolds
      */
     public static function reasonText(array $names): string
     {
-        return str_replace('{provider}', self::namesText($names), self::REASON) . '. Confirm it in Metadata Matches, in the Edit menu of the title\'s right-click menu.';
+        return str_replace('{provider}', self::namesText($names), self::REASON) . NameMark::fromStars('. Confirm it in *Metadata Matches*, in the *Edit* menu of the title\'s right-click menu.');
     }
 
     /**

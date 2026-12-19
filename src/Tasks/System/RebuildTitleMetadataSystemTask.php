@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MetadataSource;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
@@ -132,7 +133,7 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
         // The order is a list of every source, which the progress line above names, so the
         // closing line, which names at most three of a list, leaves it to Metadata Priority.
         // The titles changed are the run's count, which the results bar shows.
-        $outcome = new SystemTaskOutcome('The details were taken again in the order of Metadata Priority.', $mergeResult->getValue() > 0, count: SystemTaskCount::all($mergeResult->getValue(), 'title', 'titles', 'changed'));
+        $outcome = new SystemTaskOutcome(NameMark::fromStars('The details were taken again in the order of *Metadata Priority*.'), $mergeResult->getValue() > 0, count: SystemTaskCount::all($mergeResult->getValue(), 'title', 'titles', 'changed'));
         $message = $outcome->terminalMessage();
 
         $this->logger->debug($message, LogCategory::forClass(self::class));

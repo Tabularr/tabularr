@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\FileTransfer;
@@ -195,7 +196,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     public static function scheduleOptionRefusal(array $options): ?string
     {
         return self::embedsKeptFilesAgain($options)
-            ? 'Embed Subtitles cannot run on a schedule with Keep Embedded Subtitle Files on, unless Keep Existing Subtitle Tracks and Convert Video to MKV are on too, because each run embeds the kept files again.'
+            ? NameMark::fromStars('*Embed Subtitles* cannot run on a schedule with *Keep Embedded Subtitle Files* on, unless *Keep Existing Subtitle Tracks* and *Convert Video to MKV* are on too, because each run embeds the kept files again.')
             : null;
     }
 
@@ -233,13 +234,13 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     private const string NOT_A_VIDEO = 'This task processes video files only';
 
     #[SkipReason(when: 'The video is neither an MKV nor an MP4, and *Convert Video to MKV* is off.')]
-    private const string KEEPS_NO_CONTAINER = 'Only MKV and MP4 can keep their container. Turn on Convert Video to MKV for this video';
+    private const string KEEPS_NO_CONTAINER = 'Only MKV and MP4 can keep their container. Turn on *Convert Video to MKV* for this video';
 
     #[SkipReason(when: 'No subtitle file of a format in *Subtitle Formats to Embed* is beside the video under its name, or a run from Edit Subtitles planned none.')]
     private const string NO_SUBTITLE_FILE = 'No subtitle file beside the video shares its name';
 
     #[SkipReason(when: 'The video is an MP4, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub.')]
-    private const string MP4_TEXT_ONLY = 'An MP4 takes text subtitles only. Turn on Convert Video to MKV to embed image subtitles';
+    private const string MP4_TEXT_ONLY = 'An MP4 takes text subtitles only. Turn on *Convert Video to MKV* to embed image subtitles';
 
     #[SkipReason(when: '*Subtitle Languages to Embed* is blank, every subtitle file beside the video is left out, and the files give different reasons, such as a VobSub index whose .sub is missing and one that names no picture. A line for each file says which. Where every file gives the same reason, that reason is the result instead.', blocked: true)]
     private const string NONE_EMBEDDABLE = '{count} subtitle files beside the video cannot be embedded, for {reasons} different reasons';
@@ -309,7 +310,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     public const array DEFAULT_SUBTITLE_EXTENSIONS = ['srt', 'ass', 'sup'];
 
     /** What a person does with a video whose conversion loses a track, because this task holds no output for review. */
-    private const string CONVERT_FIRST = 'Run Convert to MKV on this video instead. Its MKV waits in Staged Files for you to check, '
+    private const string CONVERT_FIRST = 'Run ' . NameMark::OPEN . 'Convert to MKV' . NameMark::CLOSE . ' on this video instead. Its MKV waits in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ' for you to check, '
         . 'and once you accept it, the subtitles can be embedded into it.';
 
     public const bool DEFAULT_TRACK_TITLES = true;
@@ -328,7 +329,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         }
 
         return count(self::listValues($options['unnamed_subtitle_language'] ?? self::DEFAULT_UNNAMED_SUBTITLE_LANGUAGE)) === 1
-            ? null : 'Set Language requires exactly one Language to Set.';
+            ? null : NameMark::fromStars('*Set Language* requires exactly one *Language to Set*.');
     }
 
     /**

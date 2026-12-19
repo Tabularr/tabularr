@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Results;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Library\FileUse\FileUseCause;
 use App\Library\FileUse\Probes\MtimeRecencyProbe;
@@ -64,7 +65,7 @@ final class FileUseCheckReport
         }
 
         return sprintf(
-            '%s found the file in use. It is one of the checks of Skip Files in Use, set at %s.',
+            NameMark::fromStars('%s found the file in use. It is one of the checks of *Skip Files in Use*, set at %s.'),
             $check,
             SettingsPath::Tasks->then(self::SECTION),
         );

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
@@ -263,7 +264,7 @@ final class ScanOutcomeSentence
      */
     private static function endedEarly(EnrichmentOutcome $outcome, string $what): string
     {
-        return ', because ' . $outcome->endedBy?->reason($outcome->phase->shortLabel()) . ', so the next Deep Scan & Update checks ' . $what;
+        return ', because ' . $outcome->endedBy?->reason($outcome->phase->shortLabel()) . NameMark::fromStars(', so the next *Deep Scan & Update* checks ') . $what;
     }
 
     /**
@@ -447,7 +448,7 @@ final class ScanOutcomeSentence
             . ' because that is more of the library than one unattended pass may remove.'
             . ' Nothing was marked and nothing was deleted. Check that every library path is'
             . ' mounted and spelled as this machine sees it. If the files really are gone,'
-            . ' raise Bulk Delete Guard in ' . SettingsPath::Scanning->value . ' and scan again.',
+            . NameMark::fromStars(' raise *Bulk Delete Guard* in ') . SettingsPath::Scanning->value . ' and scan again.',
             CountFormatter::format($refused),
             CountFormatter::format($liveTotal),
             $refused * 100 / $liveTotal,

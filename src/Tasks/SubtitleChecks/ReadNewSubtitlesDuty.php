@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleChecks;
 
+use App\Core\Utils\NameMark;
 use App\Core\Background\BackgroundDuty;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
@@ -51,7 +52,7 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
     private const int LONGEST_WAIT_SECONDS = 3600;
 
     /** What a run reads, on its card's Target line, which also says when a run held by the startup wait starts. */
-    public const string TARGET_SUMMARY = 'Every subtitle on the New Subtitles page whose alerts Tabularr has not read yet.';
+    public const string TARGET_SUMMARY = 'Every subtitle on the ' . NameMark::OPEN . 'New Subtitles' . NameMark::CLOSE . ' page whose alerts Tabularr has not read yet.';
 
     private ?float $lastTick = null;
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\AppVersion;
 use App\Core\Logging\LogCategory;
@@ -237,7 +238,7 @@ final readonly class OnlinePresetBrowser
             return $this->review($preset, $kind ?? $preset->entry->kind, true);
         }
         if ($kind !== null) {
-            return Result::invalidArgumentFailure('This link is to a tag set. Import it on the Title Tags page, under Tag Sets.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('This link is to a tag set. Import it on the *Title Tags* page, under *Tag Sets*.'), LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
 
         // The Title Tags page reads and reviews a tag set itself, as Import from File does.
@@ -287,7 +288,7 @@ final readonly class OnlinePresetBrowser
     public function newer(string $kind, int $now): Result
     {
         if (!$this->online->isOn()) {
-            return Result::successWithArray(['versions' => []], 'Online Presets is off, so no version is known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithArray(['versions' => []], NameMark::fromStars('*Online Presets* is off, so no version is known.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $listed = $this->online->list($kind, $now);
         if ($listed->isFailure()) {

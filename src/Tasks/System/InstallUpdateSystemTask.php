@@ -390,7 +390,7 @@ class InstallUpdateSystemTask implements ExecutableTask
 
         return sprintf(
             '%s still running. Setup stops Tabularr before it installs anything, which ends every running task, '
-            . 'so wait until the Task Dashboard page shows no running task before you run Setup. ',
+            . NameMark::fromStars('so wait until the *Task Dashboard* page shows no running task before you run Setup. '),
             $this->runningTasks->describe($labels),
         );
     }

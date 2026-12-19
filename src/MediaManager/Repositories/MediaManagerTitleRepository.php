@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaManager\Repositories;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\MainDatabase;
@@ -599,7 +600,7 @@ class MediaManagerTitleRepository
         return Result::successWithNullableObject(
             $found === null ? null : MediaManagerTitleEditTarget::fromRow($found),
             MediaManagerTitleEditTarget::class,
-            $found === null ? 'No connection holds the title for Edit Title.' : 'Found the Edit Title row.',
+            $found === null ? NameMark::fromStars('No connection holds the title for *Edit Title*.') : NameMark::fromStars('Found the *Edit Title* row.'),
             LogLevel::Debug,
         );
     }
@@ -629,7 +630,7 @@ class MediaManagerTitleRepository
 
         return Result::successWithArray(
             array_map(MediaManagerTitleEditConnection::fromRow(...), $rows->getValue()),
-            'Read the connections holding the title for Edit Title.',
+            NameMark::fromStars('Read the connections holding the title for *Edit Title*.'),
             LogLevel::Debug,
         );
     }

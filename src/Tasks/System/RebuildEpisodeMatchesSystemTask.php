@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -128,7 +129,7 @@ class RebuildEpisodeMatchesSystemTask implements ExecutableTask
         }
         $counts = self::counts($done, $changedMatches, $changedSeries);
         if ($stopped === 'canceled') {
-            $reporter->emit('canceled', 100, sprintf('Rebuild Episode Matches was stopped after %s of %s: %s', CountFormatter::format($done), CountFormatter::withNoun($total, 'series', 'series'), $counts), null, 'info');
+            $reporter->emit('canceled', 100, sprintf(NameMark::fromStars('*Rebuild Episode Matches* was stopped after %s of %s: %s'), CountFormatter::format($done), CountFormatter::withNoun($total, 'series', 'series'), $counts), null, 'info');
 
             return Result::noOp('Canceled by user.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }

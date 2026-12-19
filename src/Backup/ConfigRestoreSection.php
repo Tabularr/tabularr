@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
+use App\Core\Utils\NameMark;
 use App\Backup\SettingsBundle\ConfigBundleSection;
 use App\Config\Config;
 use App\Config\ConfigSchema;
@@ -321,8 +322,8 @@ class ConfigRestoreSection
                 . ' restored switched off, because Tabularr needs an API key before it can use '
                 . (count($keyless) === 1 ? 'it' : 'them') . ': ' . ListWords::joined($keyless) . '.'
                 . (count($keyless) === 1
-                    ? ' Enter the key on the ' . SettingsPath::Connections->value . ' page, then turn on the connection\'s Enabled switch.'
-                    : ' Enter each key on the ' . SettingsPath::Connections->value . ' page, then turn on each connection\'s Enabled switch.');
+                    ? ' Enter the key on the ' . SettingsPath::Connections->value . NameMark::fromStars(' page, then turn on the connection\'s *Enabled* switch.')
+                    : ' Enter each key on the ' . SettingsPath::Connections->value . NameMark::fromStars(' page, then turn on each connection\'s *Enabled* switch.'));
         }
         $this->notePermissions($unchecked, $notes);
         foreach (array_keys($refused) as $sentence) {

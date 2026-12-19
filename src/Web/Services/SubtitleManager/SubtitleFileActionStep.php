@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -182,7 +183,7 @@ final readonly class SubtitleFileActionStep
         if ($embedded > 0) {
             $notes[] = self::flag($options, 'keep_existing_subtitles', EmbedSubtitles::DEFAULT_KEEP_EXISTING_SUBTITLES)
                 ? ['text' => 'Keeps its ' . CountFormatter::withNoun($embedded, 'embedded subtitle track', 'embedded subtitle tracks') . '.', 'warn' => false]
-                : ['text' => 'Removes its ' . CountFormatter::withNoun($embedded, 'embedded subtitle track', 'embedded subtitle tracks') . '. Turn on Keep Existing Subtitle Tracks to keep them.', 'warn' => true];
+                : ['text' => 'Removes its ' . CountFormatter::withNoun($embedded, 'embedded subtitle track', 'embedded subtitle tracks') . NameMark::fromStars('. Turn on *Keep Existing Subtitle Tracks* to keep them.'), 'warn' => true];
         }
         $container = strtolower(pathinfo($video->path, PATHINFO_EXTENSION));
         $needsMkv = !VideoContainers::has(VideoContainers::EMBED_INTO, $container)

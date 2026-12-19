@@ -184,7 +184,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
     private const string NONE_SURE = 'Tabularr is not sure of the language of any undetermined subtitle track';
 
     #[SkipReason(when: 'Each undetermined text track reads as a language that *Languages to Set* leaves out.')]
-    private const string NONE_CHOSEN = 'No undetermined subtitle track reads as a language in Languages to Set';
+    private const string NONE_CHOSEN = 'No undetermined subtitle track reads as a language in *Languages to Set*';
 
     public function __construct(
         Config                                          $config,
@@ -479,7 +479,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
                 continue;
             }
             if ($chosen !== [] && !$this->languageMatcher->matches($code, $chosen)) {
-                $leftOut[] = self::trackName($track) . ' reads as ' . $this->languageName($code) . ', which is not in Languages to Set.';
+                $leftOut[] = self::trackName($track) . ' reads as ' . $this->languageName($code) . NameMark::fromStars(', which is not in *Languages to Set*.');
                 continue;
             }
             $this->logger->verbose(self::trackName($track) . ' reads as ' . $this->languageName($code) . ', confidence ' . (int) round($detection->confidence * 100) . '%.', LogCategory::forClass(self::CATEGORY));

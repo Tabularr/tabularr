@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Facts;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -138,13 +139,13 @@ class SubtitleContentFactsService
             $read++;
             $bytes = SubtitleBytes::load($path);
             if ($bytes->isFailure()) {
-                $this->logger->verbose('New Subtitles could not read ' . LogText::path($path) . ': ' . $bytes->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->verbose(NameMark::fromStars('*New Subtitles* could not read ') . LogText::path($path) . ': ' . $bytes->getMessage(), LogCategory::forClass(self::class));
                 continue;
             }
             $contentHash = SubtitleContentHash::ofBytes($bytes->getValue());
             $aliased = str_starts_with($hash, SubtitleChecks::EDGE_KEY_PREFIX) || str_contains($hash, self::VERSION_SEPARATOR);
             if (!$aliased && !hash_equals($hash, $contentHash)) {
-                $this->logger->verbose('New Subtitles found ' . LogText::path($path) . ' changed since it was listed, so its facts wait for the source to list it again.', LogCategory::forClass(self::class));
+                $this->logger->verbose(NameMark::fromStars('*New Subtitles* found ') . LogText::path($path) . ' changed since it was listed, so its facts wait for the source to list it again.', LogCategory::forClass(self::class));
                 continue;
             }
             $facts = $this->remember($contentHash, $bytes->getValue(), pathinfo($path, PATHINFO_EXTENSION));

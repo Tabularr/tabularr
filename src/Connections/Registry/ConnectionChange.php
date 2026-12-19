@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Core\Utils\NameMark;
 use App\Core\AppVersion;
 use App\Core\Utils\Cast;
 use App\Core\Utils\SettingsPath;
@@ -60,7 +61,7 @@ enum ConnectionChange: string
      */
     public function turnOnIn(Connection $connection): string
     {
-        return sprintf('Open %s on the %s page of Settings, and turn on %s under %s.', $connection->name, SettingsPath::Connections->page(), $this->label(), self::heading($connection->type));
+        return sprintf(NameMark::fromStars('Open %s on the %s page of *Settings*, and turn on %s under %s.'), $connection->name, SettingsPath::Connections->page(), $this->label(), self::heading($connection->type));
     }
 
     /** The name of the dialog's switch. */

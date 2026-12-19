@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Check;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -261,7 +262,7 @@ class CheckVideoIntegrity extends AbstractBatchProcessor
             : FileReport::summary('No integrity errors found');
         if ($report->ignoredCount > 0) {
             $fileReport = $fileReport->withDetail(FileReportDetail::text(
-                CountFormatter::withNoun($report->ignoredCount, 'line', 'lines') . ' matched Ignored FFmpeg Errors.',
+                CountFormatter::withNoun($report->ignoredCount, 'line', 'lines') . NameMark::fromStars(' matched *Ignored FFmpeg Errors*.'),
             ));
         }
 

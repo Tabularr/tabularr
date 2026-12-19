@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
+use App\Core\Utils\NameMark;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TempDirectoryNames;
@@ -231,7 +232,7 @@ class StagedOutputDecisions
 
         if ($failures !== []) {
             return Result::fileSystemFailure(sprintf(
-                'Rejected %s of %s. The rest stay in Staged Files: %s',
+                NameMark::fromStars('Rejected %s of %s. The rest stay in *Staged Files*: %s'),
                 CountFormatter::format($rejected),
                 CountFormatter::format($rejected + count($failures)),
                 implode(' ', $failures),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Jellyfin\SignIn;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionHttp;
 use App\Connections\Registry\SignIn\SignInAddress;
 use App\Connections\Registry\SignIn\SignInChallenge;
@@ -110,7 +111,7 @@ final readonly class JellyfinQuickConnect implements SignInKeyAtSave
         }
         $response = $sent->getValue();
         if ($response['status'] === 404) {
-            return self::refusal('The Quick Connect code expired. Use Quick Connect again.');
+            return self::refusal(NameMark::fromStars('The Quick Connect code expired. *Use Quick Connect* again.'));
         }
         if (!Cast::toBool(ConnectionHttp::decode($response['body'])['Authenticated'] ?? false)) {
             return Result::successWithObject(

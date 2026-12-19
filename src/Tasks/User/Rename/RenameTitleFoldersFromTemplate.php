@@ -108,13 +108,13 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
     public const string OPTION_RENAME_KEPT = 'rename_kept';
 
     #[SkipReason(when: 'A Sonarr or Radarr root folder holds the title, and Tabularr never moves the folder of a title a media manager manages, because the media manager would lose the title.')]
-    private const string MANAGED = '{manager} manages this title, so Rename Title Folders to Match Media Manager renames its folder';
+    private const string MANAGED = '{manager} manages this title, so *Rename Title Folders to Match Media Manager* renames its folder';
 
     #[SkipReason(when: 'The folder still has the name you kept on purpose in Find Renamed Title Folders, and *Rename Kept Folder Names* is off.')]
     private const string KEPT = 'The folder name is kept on purpose';
 
     #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off.')]
-    private const string SHORTENED = 'Shorten Long Paths for Windows shortened the folder name, which is kept on purpose';
+    private const string SHORTENED = '*Shorten Long Paths for Windows* shortened the folder name, which is kept on purpose';
 
     #[SkipReason(when: 'The folder still has the folder name that *Replace Special Characters* or *Shorten Long Titles* gave it in an earlier run, and this run has that option and *Rename Kept Folder Names* off.')]
     private const string GIVEN_BY_OPTION = '{option} gave the folder name, which is kept on purpose';

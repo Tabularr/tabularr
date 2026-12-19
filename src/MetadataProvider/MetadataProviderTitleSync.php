@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
 use App\Config\SettingsRegistry;
@@ -848,7 +849,7 @@ class MetadataProviderTitleSync
         $context->stats->noteFailure($sources->titlePath, $reason);
         $name = $context->connection->name;
         $next = match (true) {
-            $settled                                     => 'A plain scan does not ask for it again, but Scan & Update does.',
+            $settled                                     => NameMark::fromStars('A plain scan does not ask for it again, but *Scan & Update* does.'),
             $reason === MetadataProviderFailure::BadAnswer => sprintf('It stays owed, so a later scan asks for it again after a wait, until %s has failed it %d times.', $name, SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT),
             default                                      => 'It stays owed, so the next scan that covers its folder asks for it again.',
         };
@@ -1211,7 +1212,7 @@ class MetadataProviderTitleSync
         $settled = $this->owed->fail($context->connectionId, $titleIds)->log($this->resultHandler, __METHOD__);
         if ($settled->isSuccess() && $settled->getValue() > 0) {
             $this->logger->info(sprintf(
-                '%s answered %d title(s) with a failure %d times, so they are no longer owed. Scan & Update asks for them again.',
+                NameMark::fromStars('%s answered %d title(s) with a failure %d times, so they are no longer owed. *Scan & Update* asks for them again.'),
                 LogText::name($context->connection->name),
                 $settled->getValue(),
                 SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT,
@@ -1504,7 +1505,7 @@ class MetadataProviderTitleSync
         }
         if ($stats->endedBy !== null) {
             // No other scan asks again about a title that holds an answer, so only the next recheck reaches what this one did not.
-            $resumes = $context->recheck ? 'The next Deep Scan & Update checks the titles it did not reach.' : 'The next run resumes.';
+            $resumes = $context->recheck ? NameMark::fromStars('The next *Deep Scan & Update* checks the titles it did not reach.') : 'The next run resumes.';
             $stats->endMessage = match ($stats->endedBy) {
                 MetadataProviderFailure::KeyRefused  => $context->connection->name . ' refused its key. Enter a key of your own on the connection.',
                 MetadataProviderFailure::Unreachable => $context->connection->name . ' stopped answering. ' . $resumes,

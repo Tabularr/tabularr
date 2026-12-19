@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionDataCount;
@@ -155,10 +156,10 @@ final readonly class ConnectionDataText
         $kept = 'Your files and titles stay, with everything another source supplied.';
 
         return match ($this->role) {
-            ConnectionRole::MediaManager => $kept . ' Tags, tag sync settings, and what a restore from Trash monitors again stay too.',
+            ConnectionRole::MediaManager => $kept . NameMark::fromStars(' Tags, tag sync settings, and what a restore from *Trash* monitors again stay too.'),
             ConnectionRole::MediaServer => (ConnectionTypes::find($this->connection->type)->writesCast ?? false) ? $kept . ' Tags and tag sync settings stay too.' : $kept,
             ConnectionRole::MetadataProvider => $kept . ' The matches you confirmed stay too.',
-            ConnectionRole::SubtitleManager => 'Your files stay, the subtitles it downloaded included, and the New Subtitles page keeps its rows without the provider and the score of each subtitle.',
+            ConnectionRole::SubtitleManager => NameMark::fromStars('Your files stay, the subtitles it downloaded included, and the *New Subtitles* page keeps its rows without the provider and the score of each subtitle.'),
             default => 'Your files stay, the ones it encoded included.',
         };
     }
@@ -167,7 +168,7 @@ final readonly class ConnectionDataText
     {
         return $this->cleared() === []
             ? ''
-            : ' A task deletes it in the background. The freed space returns to the disk after Optimize, in ' . SettingsPath::Database->value . '.';
+            : NameMark::fromStars(' A task deletes it in the background. The freed space returns to the disk after *Optimize*, in ') . SettingsPath::Database->value . '.';
     }
 
     /** @param list<array{ConnectionDataKind, string, string}> $nouns */

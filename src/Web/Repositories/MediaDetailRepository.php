@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
@@ -487,7 +488,7 @@ class MediaDetailRepository
     {
         $fields = MetadataProviderDetailFields::panelFields($type);
         if ($providerTitleId < 1 || $fields === []) {
-            return Result::successWithArray([], 'No provider row to read the Details of.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithArray([], NameMark::fromStars('No provider row to read the *Details* of.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $selects = [];
         foreach (array_values($fields) as $index => $field) {
@@ -512,7 +513,7 @@ class MediaDetailRepository
             }
         }
 
-        return Result::successWithArray($items, 'Provider Details loaded for row ' . $providerTitleId . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($items, NameMark::fromStars('Provider *Details* loaded for row ') . $providerTitleId . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

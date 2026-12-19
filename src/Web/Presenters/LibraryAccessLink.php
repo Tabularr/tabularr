@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
 
@@ -44,7 +45,7 @@ final class LibraryAccessLink
      */
     public static function noticeHtml(string $consequence): string
     {
-        return 'Library Access is read only, so ' . ViewEscape::escape($consequence) . '. Change it in ' . self::html() . '.';
+        return NameMark::fromStars('*Library Access* is read only, so ') . ViewEscape::escape($consequence) . '. Change it in ' . self::html() . '.';
     }
 
     /**

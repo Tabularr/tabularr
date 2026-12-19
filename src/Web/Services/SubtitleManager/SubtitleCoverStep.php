@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -131,7 +132,7 @@ final readonly class SubtitleCoverStep
         }
         $built = $this->coverPreview->fromText($read['text'], $source->path, $values)->log($this->resultHandler, __METHOD__);
         if ($built->isFailure()) {
-            $this->logger->notice('Edit Subtitles could not preview Cover on ' . $source->key() . ': ' . $built->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* could not preview Cover on ') . $source->key() . ': ' . $built->getMessage(), LogChannel::SUBTITLE_MANAGER);
             $panel['state'] = 'failed';
             $panel['reason'] = ReaderMessage::of($built);
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
+use App\Core\Utils\NameMark;
 use App\Core\Database\Changes\RunEndCount;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -52,7 +53,7 @@ final class DefaultFolderViewCount implements RunEndCount
         if ($counted->isSuccess()) {
             $totals = $counted->getValue();
             $this->logger->debug(sprintf(
-                'The default Folder view holds %s files in %s folders, read in %.2f ms as the run ends.',
+                NameMark::fromStars('The default *Folder* view holds %s files in %s folders, read in %.2f ms as the run ends.'),
                 CountFormatter::format($totals['files']),
                 CountFormatter::format($totals['folders']),
                 $totals['ms'],

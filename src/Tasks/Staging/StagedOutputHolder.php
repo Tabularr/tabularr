@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
+use App\Core\Utils\NameMark;
 use App\Core\Files\FileStamp;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LogCategory;
@@ -131,7 +132,7 @@ class StagedOutputHolder
         }
 
         $this->logger->info(sprintf(
-            'Staged %s output file(s) for %s. Accept or reject them in Staged Files.',
+            NameMark::fromStars('Staged %s output file(s) for %s. Accept or reject them in *Staged Files*.'),
             CountFormatter::format($outputs),
             LogText::name(basename($sourcePath)),
         ), LogCategory::forClass(self::class));
@@ -265,7 +266,7 @@ class StagedOutputHolder
     public function keepUnfinished(int $stagedId): void
     {
         $this->logger->warning(sprintf(
-            'The install of staged output %d did not finish, so it waits in Staged Files, where Accept puts the rest in place.',
+            NameMark::fromStars('The install of staged output %d did not finish, so it waits in *Staged Files*, where *Accept* puts the rest in place.'),
             $stagedId,
         ), LogCategory::forClass(self::class));
         $this->notifier->changed();

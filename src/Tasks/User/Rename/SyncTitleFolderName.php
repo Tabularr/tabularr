@@ -106,7 +106,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
     private const string KEPT = 'The folder name is kept on purpose';
 
     #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off.')]
-    private const string SHORTENED = 'Shorten Long Paths for Windows shortened the folder name, which is kept on purpose';
+    private const string SHORTENED = '*Shorten Long Paths for Windows* shortened the folder name, which is kept on purpose';
 
     #[SkipReason(when: 'The folder still has the folder name that *Replace Special Characters* or *Shorten Long Titles* gave it in an earlier run, and this run has that option and *Rename Kept Folder Names* off.')]
     private const string GIVEN_BY_OPTION = '{option} gave the folder name, which is kept on purpose';

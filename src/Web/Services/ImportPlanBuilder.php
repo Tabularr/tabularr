@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\AppFileBoundary;
@@ -356,7 +357,7 @@ class ImportPlanBuilder
     {
         return sprintf(
             'The Tabularr server can copy %s but cannot remove it, because its account has no '
-            . 'write permission on %s. Choose Copy Here, or give that account write permission.',
+            . NameMark::fromStars('write permission on %s. Choose *Copy Here*, or give that account write permission.'),
             PathNormalizer::forDisplay($file),
             PathNormalizer::forDisplay(dirname($file)),
         );
@@ -409,8 +410,8 @@ class ImportPlanBuilder
     private function alreadyInside(string $item, string $container): string
     {
         return sprintf(
-            '%s is already inside your library folder %s. Use Move or Copy to put it somewhere '
-            . 'else, or run Scan & Update if the library does not list it yet.',
+            NameMark::fromStars('%s is already inside your library folder %s. Use *Move* or *Copy* to put it somewhere ')
+            . NameMark::fromStars('else, or run *Scan & Update* if the library does not list it yet.'),
             PathNormalizer::forDisplay($item),
             PathNormalizer::forDisplay($this->libraryPathGuard->rootContaining($container) ?? $container),
         );

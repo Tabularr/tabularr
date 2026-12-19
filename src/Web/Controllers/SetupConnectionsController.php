@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ScanRequests;
@@ -199,7 +200,7 @@ final class SetupConnectionsController
         $posted = trim($request->getStringInput('scan_requests'));
         $scan = $posted === '' ? null : ScanRequests::tryFrom($posted);
         if ($posted !== '' && $scan === null) {
-            $refused = Result::invalidArgumentFailure('Choose Scan Requests from its choices.', LogLevel::Notice)
+            $refused = Result::invalidArgumentFailure(NameMark::fromStars('Choose *Scan Requests* from its choices.'), LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class))
                 ->log($this->resultHandler, __METHOD__);
             $this->logger->notice('setup every-connection save refused scan_requests=' . $posted, LogCategory::forClass(self::class));

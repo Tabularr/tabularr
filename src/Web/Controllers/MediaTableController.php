@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Config\AppSettingsRepository;
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
@@ -1183,8 +1184,8 @@ class MediaTableController
         $this->applyDefaultQueryParams($request, $queryParams);
         $state = MediaQueryState::fromRequest($request);
         if ($state->view !== 'folder') {
-            $this->logger->notice('A folder outline was asked for outside Folder View.', LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => 'Only Folder View lists its folders.'], 422);
+            $this->logger->notice(NameMark::fromStars('A folder outline was asked for outside *Folder View*.'), LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => NameMark::fromStars('Only *Folder View* lists its folders.')], 422);
         }
         $outline = $this->mediaTableService->folderOutline($state)->log($this->resultHandler, __METHOD__);
         if ($outline->isFailure()) {

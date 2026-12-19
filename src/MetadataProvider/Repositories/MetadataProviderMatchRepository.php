@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\Repositories;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\RuntimeDatabase;
@@ -386,7 +387,7 @@ class MetadataProviderMatchRepository
             ];
         }
 
-        return Result::successWithArray($out, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($out, NameMark::fromStars('*Metadata Matches* read.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

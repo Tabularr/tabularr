@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Health;
 
+use App\Core\Utils\NameMark;
 use App\Config\Model\TitleFolderException;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
@@ -117,9 +118,9 @@ final readonly class TitleFoldersHoldTitlesHealthCheck implements HealthCheck
         }
 
         $fix = count($findings) === 1
-            ? ' To change it, edit the library path on the ' . SettingsPath::Libraries->value . ' page and add the folder under Title Folder Exceptions.'
-            : ' To change them, edit each library path on the ' . SettingsPath::Libraries->value . ' page and add each folder under Title Folder Exceptions.'
-                . ' When every folder of a path reads this way, change the path\'s Title Folders setting instead.';
+            ? ' To change it, edit the library path on the ' . SettingsPath::Libraries->value . NameMark::fromStars(' page and add the folder under *Title Folder Exceptions*.')
+            : ' To change them, edit each library path on the ' . SettingsPath::Libraries->value . NameMark::fromStars(' page and add each folder under *Title Folder Exceptions*.')
+                . NameMark::fromStars(' When every folder of a path reads this way, change the path\'s *Title Folders* setting instead.');
 
         $lead = $oneTitleEach
             ? 'Tabularr reads each folder below as one title, so the titles inside it merge into one. '

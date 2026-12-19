@@ -113,7 +113,7 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
     private const string NO_SUBTITLE_TRACK = 'No subtitle track';
 
     #[SkipReason(when: 'No SRT track of the video passes the *Tracks* options, or a run from Edit Subtitles planned none. The details list why each track was left out.')]
-    private const string NO_TRACK_MATCHES = 'No subtitle track matches the Tracks options';
+    private const string NO_TRACK_MATCHES = 'No subtitle track matches the *Tracks* options';
 
     #[SkipReason(when: 'None of the selected tracks is an SRT track the task can extract, such as a video whose only subtitles are ASS or PGS.')]
     private const string NO_SRT_TRACK = 'No SRT subtitle track';

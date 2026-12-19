@@ -22,7 +22,7 @@ trait SkipsVideosTheConversionLeft
     private const string NO_SUBTITLE_TRACK = 'No subtitle track';
 
     #[SkipReason(when: 'No track of the video passes the *Tracks* options, or a run from Edit Subtitles planned none. The details list why each track was left out.')]
-    private const string NO_TRACK_MATCHES = 'No subtitle track matches the Tracks options';
+    private const string NO_TRACK_MATCHES = 'No subtitle track matches the *Tracks* options';
 
     #[SkipReason(when: 'No track is in the format the task converts and in a language of *Track Languages to Convert*, or a run from Edit Subtitles planned none. The reason names them, such as English ASS.')]
     private const string NO_TRACK_TO_CONVERT = 'No {tracks} subtitle';
@@ -52,10 +52,10 @@ trait SkipsVideosTheConversionLeft
     private const string TRACKS_SAME_AS_VIDEO = '{count} subtitles are the same as in the video';
 
     #[SkipReason(when: 'No track changes, and the language tag of one SRT or ASS track is outside *Subtitle Languages to Clean*.')]
-    private const string TRACK_OUTSIDE_LANGUAGES = '1 subtitle is outside Subtitle Languages to Clean';
+    private const string TRACK_OUTSIDE_LANGUAGES = '1 subtitle is outside *Subtitle Languages to Clean*';
 
     #[SkipReason(when: 'No track changes, and the language tags of this many SRT or ASS tracks are outside *Subtitle Languages to Clean*.')]
-    private const string TRACKS_OUTSIDE_LANGUAGES = '{count} subtitles are outside Subtitle Languages to Clean';
+    private const string TRACKS_OUTSIDE_LANGUAGES = '{count} subtitles are outside *Subtitle Languages to Clean*';
 
     #[SkipReason(when: 'The video holds no track to convert, and *Clean Subtitles After Conversion* removes no cue and corrects no text in its one SRT or ASS track.')]
     private const string TRACK_ALREADY_CLEAN = '1 subtitle is already clean';

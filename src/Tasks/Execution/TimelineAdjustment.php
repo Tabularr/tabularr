@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\FinishedOutput;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
@@ -84,7 +85,7 @@ class TimelineAdjustment
         ['row' => $row, 'definition' => $definition, 'adjustment' => $declared] = $staged->getValue();
         $timeline = self::timelineOf($row->report);
         if ($timeline === null) {
-            return self::refusal('This output was staged before ' . $definition->getLabel() . ' kept its timeline, so its ' . $declared->text('marks') . ' cannot be adjusted here. Run Again with Other Options runs it again.');
+            return self::refusal('This output was staged before ' . $definition->getLabel() . ' kept its timeline, so its ' . $declared->text('marks') . NameMark::fromStars(' cannot be adjusted here. *Run Again with Other Options* runs it again.'));
         }
         // A timeline of stretches to cut out is the output's, so it plays the output that waits.
         $output = $declared->flag('removes') ? self::replacementIndex($row) : null;
@@ -129,7 +130,7 @@ class TimelineAdjustment
             }
             $jobId = $latest->getValue();
             if ($jobId < 1) {
-                return self::refusal('No run of Split Multi-Episode Files has left cuts to choose from for this file yet. Run the task on it, and a file it skips because nothing confirms a cut opens here.');
+                return self::refusal(NameMark::fromStars('No run of *Split Multi-Episode Files* has left cuts to choose from for this file yet. Run the task on it, and a file it skips because nothing confirms a cut opens here.'));
             }
         }
         $skipped = $this->skippedFile($jobId, $mediaFileId);
@@ -296,7 +297,7 @@ class TimelineAdjustment
         }
         $row = $found->getValue();
         if (!$row instanceof StagedOutput) {
-            return Result::fileNotFoundFailure('This file no longer waits in Staged Files, because it was accepted or rejected.', LogLevel::Notice)
+            return Result::fileNotFoundFailure(NameMark::fromStars('This file no longer waits in *Staged Files*, because it was accepted or rejected.'), LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $busy = $this->stagedOutputs->idsBeingAccepted()->log($this->resultHandler, __METHOD__);

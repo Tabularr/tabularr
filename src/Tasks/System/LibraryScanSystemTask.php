@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Cache\CacheNamespace;
@@ -117,7 +118,7 @@ class LibraryScanSystemTask implements ExecutableTask
         $libraryIds = $this->normalizeLibraryIds($config['library_ids'] ?? []);
 
         if (!$runAll && !$hasTargetPaths && $libraryIds === []) {
-            return Result::invalidArgumentFailure('This scan covers nothing. Add a path under Target Paths, or turn on Include All Libraries.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('This scan covers nothing. Add a path under *Target Paths*, or turn on *Include All Libraries*.'), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
