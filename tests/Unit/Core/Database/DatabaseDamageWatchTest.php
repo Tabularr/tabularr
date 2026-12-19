@@ -58,6 +58,7 @@ final class DatabaseDamageWatchTest extends TestCase
         self::assertFalse($damage['checked']);
         self::assertStringContainsString('malformed', $damage['detail']);
         self::assertCount(1, $this->stderr);
+        // A log line holds the words alone.
         self::assertStringContainsString('Run Optimize Databases on the ' . SettingsPath::Database->value . ' page, which checks each file and names the damaged one.', $this->stderr[0]);
     }
 

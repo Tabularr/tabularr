@@ -17,6 +17,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerFilenameLayoutSources;
 use App\MediaManager\SeriesTypes\SeriesTypes;
@@ -179,7 +180,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             ['label' => 'Task metadata (main database)', 'did' => 'old task records', 'run' => fn(): Result => $this->jobsPruner->run()],
             ['label' => 'Log files', 'did' => 'old log files', 'run' => fn(): Result => $this->logFilePruner->run()],
             ['label' => 'Login attempts', 'did' => 'old sign-in attempts', 'run' => fn(): Result => $this->loginAttemptPruner->prune()],
-            ['label' => 'MediaInfo History (main database)', 'did' => 'old MediaInfo History', 'run' => fn(): Result => $this->mediaInfoHistoryPruner->run()],
+            ['label' => NameMark::fromStars('*MediaInfo History* (main database)'), 'did' => 'old MediaInfo History', 'run' => fn(): Result => $this->mediaInfoHistoryPruner->run()],
             ['label' => 'Metadata provider data (main database)', 'did' => 'expired metadata provider data', 'run' => fn(): Result => $this->metadataProviderExpiry->run()],
             ['label' => 'Metadata provider images and credits', 'did' => 'expired metadata provider images and credits', 'run' => fn(): Result => $this->metadataProviderImageExpiry->run()],
             ['label' => 'People with no credit (main database)', 'did' => 'people no credit named', 'run' => fn(): Result => $this->unlinkedPeopleSweeper->run()],
@@ -194,7 +195,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         ];
 
         $stages = StepStages::declare(array_column($steps, 'label'), $reporter);
-        $reporter->emit('running', 5, 'Starting Prune History and Logs.', null, 'info');
+        $reporter->emit('running', 5, NameMark::fromStars('Starting *Prune History and Logs*.'), null, 'info');
 
         $total = count($steps);
         $completed = 0;
@@ -249,8 +250,8 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         // out of that history. The connections that did not answer lead it, so the part of
         // the line the Tasks row shows before it is cut names them.
         $cleaned = $did === []
-            ? 'Prune History and Logs found nothing to clean up.'
-            : 'Prune History and Logs cleaned up ' . ListWords::joined($did) . '.';
+            ? NameMark::fromStars('*Prune History and Logs* found nothing to clean up.')
+            : NameMark::fromStars('*Prune History and Logs* cleaned up ') . ListWords::joined($did) . '.';
         $connections = trim($notRead->sentences(self::LAYOUT_ONE, self::LAYOUT_MANY) . ' ' . $typesNotRead->sentences(self::TYPES_ONE, self::TYPES_MANY));
         $allRead = $notRead->isEmpty() && $typesNotRead->isEmpty();
 
@@ -309,7 +310,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
 
         return Result::successWithInt(
             $pulled,
-            'Refreshed the Automatic formats from ' . CountFormatter::withNoun($pulled, 'media manager', 'media managers') . '.',
+            NameMark::fromStars('Refreshed the *Automatic* formats from ') . CountFormatter::withNoun($pulled, 'media manager', 'media managers') . '.',
             $pulled > 0 ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

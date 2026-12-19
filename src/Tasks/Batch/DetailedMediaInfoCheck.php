@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\MediaInfo\Database\MediaInfoRepository;
@@ -45,12 +46,12 @@ use App\Tasks\Batch\Results\ProcessOutcome;
  */
 class DetailedMediaInfoCheck
 {
-    public const string STILL_BEING_READ = 'This task cannot act on this file yet, because its Detailed MediaInfo is still being read. Try again later.';
-    public const string SCHEDULE_TAKES_IT_NEXT = 'This task cannot act on this file yet, because its Detailed MediaInfo is still being read. The schedule takes the file on its next run.';
-    public const string NEEDS_DETAILED = 'This task needs the Detailed MediaInfo of this file. Run the task Read Detailed MediaInfo on the file, or set Detailed MediaInfo to Automatic on the Scanning page in Settings.';
-    public const string LAST_READ_FAILED = 'This task needs the Detailed MediaInfo of this file, and the last read of it failed. Run the task Read Detailed MediaInfo on the file.';
-    public const string READ_FAILED_NOW = 'This task needs the Detailed MediaInfo of this file, and reading it failed';
-    public const string NOT_ANSWERED = 'Tabularr could not tell whether this file still waits for its Detailed MediaInfo';
+    public const string STILL_BEING_READ = 'This task cannot act on this file yet, because its ' . NameMark::OPEN . 'Detailed MediaInfo' . NameMark::CLOSE . ' is still being read. Try again later.';
+    public const string SCHEDULE_TAKES_IT_NEXT = 'This task cannot act on this file yet, because its ' . NameMark::OPEN . 'Detailed MediaInfo' . NameMark::CLOSE . ' is still being read. The schedule takes the file on its next run.';
+    public const string NEEDS_DETAILED = 'This task needs the ' . NameMark::OPEN . 'Detailed MediaInfo' . NameMark::CLOSE . ' of this file. Run the task ' . NameMark::OPEN . 'Read Detailed MediaInfo' . NameMark::CLOSE . ' on the file, or set ' . NameMark::OPEN . 'Detailed MediaInfo' . NameMark::CLOSE . ' to ' . NameMark::OPEN . 'Automatic' . NameMark::CLOSE . ' on the ' . NameMark::OPEN . 'Scanning' . NameMark::CLOSE . ' page in ' . NameMark::OPEN . 'Settings' . NameMark::CLOSE . '.';
+    public const string LAST_READ_FAILED = 'This task needs the ' . NameMark::OPEN . 'Detailed MediaInfo' . NameMark::CLOSE . ' of this file, and the last read of it failed. Run the task ' . NameMark::OPEN . 'Read Detailed MediaInfo' . NameMark::CLOSE . ' on the file.';
+    public const string READ_FAILED_NOW = 'This task needs the ' . NameMark::OPEN . 'Detailed MediaInfo' . NameMark::CLOSE . ' of this file, and reading it failed';
+    public const string NOT_ANSWERED = 'Tabularr could not tell whether this file still waits for its ' . NameMark::OPEN . 'Detailed MediaInfo' . NameMark::CLOSE;
 
     /**
      * Why Edit Tracks leaves a file out whose plan the launch made from a fast read that its

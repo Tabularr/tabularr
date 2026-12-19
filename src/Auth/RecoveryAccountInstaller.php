@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -36,7 +37,7 @@ final readonly class RecoveryAccountInstaller
             $this->account->clear();
 
             return Result::invalidArgumentFailure(
-                'The sign-in account saved on the database recovery page could not be read, so it was removed. Set a password on ' . SettingsPath::Security->value . '.',
+                'The sign-in account saved on the database recovery page could not be read, so it was removed. Set a password on ' . NameMark::of(SettingsPath::Security->value) . '.',
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

@@ -15,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ResultSubtype;
 use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Tasks\Execution\LaunchOptionSanitizer;
@@ -426,7 +427,7 @@ final class TaskPresetTransferTest extends TestCase
         $imported = $this->transfer->import($json);
 
         self::assertTrue($imported->isInvalidArgumentFailure());
-        self::assertStringStartsWith('The track recipe does not fit Edit Tracks: ', $imported->getMessage());
+        self::assertStringStartsWith(NameMark::fromStars('The track recipe does not fit *Edit Tracks*: '), $imported->getMessage());
         self::assertSame(0, $this->presetCount());
     }
 

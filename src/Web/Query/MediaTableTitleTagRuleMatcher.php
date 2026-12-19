@@ -19,6 +19,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Library\Files\DeleteReason;
 use App\Library\TitleTags\Models\TitleTagRule;
@@ -451,7 +452,7 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
             return $rows;
         }
 
-        return Result::successWithArray(self::rowIds($rows->getValue()), 'Work folder titles loaded.', LogLevel::Debug);
+        return Result::successWithArray(self::rowIds($rows->getValue()), NameMark::fromStars('*Work folder* titles loaded.'), LogLevel::Debug);
     }
 
     /**

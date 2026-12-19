@@ -114,7 +114,7 @@ class RemoveEmptyTitleFolders extends AbstractBatchProcessor implements Provides
     #[SkipReason(when: 'The folder is gone, as when it was removed or renamed after the run listed it.')]
     private const string GONE = 'The folder is gone';
 
-    #[SkipReason(when: 'Skip Files in Use is on and the folder changed in the last two minutes, so a program may be about to put a file in it.')]
+    #[SkipReason(when: '*Skip Files in Use* is on and the folder changed in the last two minutes, so a program may be about to put a file in it.')]
     private const string RECENT = 'The folder changed in the last two minutes';
 
     #[SkipReason(when: 'The folder is a link to a folder elsewhere, which this task leaves, because the folder it leads to may hold files of another place.')]

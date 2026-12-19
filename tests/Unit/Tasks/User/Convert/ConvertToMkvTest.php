@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
@@ -609,7 +610,7 @@ final class ConvertToMkvTest extends TestCase
     {
         foreach ([
             'changed' => 'Converted AVI to MKV', 'dry' => 'Would convert AVI to MKV',
-            'skip' => "Already an MKV, and Required Extensions does not list mkv",
+            'skip' => NameMark::fromStars('Already an MKV, and *Required Extensions* does not list mkv'),
             'source-probe' => 'Could not read the original duration', 'source-duration' => 'Could not read the original duration',
             'output-probe' => 'Could not read the output duration', 'output-duration' => 'Could not read the output duration',
             'remux' => 'Could not remux the file', 'install' => 'Could not install the converted file',

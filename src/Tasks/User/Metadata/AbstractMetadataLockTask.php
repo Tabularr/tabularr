@@ -11,6 +11,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -54,7 +55,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     #[SkipReason(when: 'The file belongs to no series or movie of the library, or lies outside its title folder.')]
     private const string NOT_SERIES = 'The file belongs to no series or movie';
 
-    #[SkipReason(when: 'Set Episode Order in Media Servers, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason.', blocked: true)]
+    #[SkipReason(when: '*Set Episode Order in Media Servers*, *Rename Files to Episode Order*, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason.', blocked: true)]
     private const string BUSY = 'Another task is working on the series';
 
     #[SkipReason(when: 'No enabled Plex, Jellyfin, or Emby connection holds the series or the movie, as of its last sync.', blocked: true)]
@@ -75,7 +76,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     #[SkipReason(when: 'No chosen field is locked, or only locks that the task leaves.')]
     private const string NOTHING_TO_UNLOCK = 'The series or movie has nothing to unlock';
 
-    #[SkipReason(when: 'The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets them.', blocked: true)]
+    #[SkipReason(when: 'The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in ' . NameMark::OPEN . SettingsPath::Connections->value . NameMark::CLOSE . ' forgets them.', blocked: true)]
     private const string ANOTHER_SERVER = 'Its locks are on another media server';
 
     #[SkipReason(when: 'The media server did not answer earlier in the run, or the connection monitor holds it unavailable, so the run asks it nothing more. The run\'s message names the server once, and why follows the reason.', blocked: true)]

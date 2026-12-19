@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
@@ -113,7 +114,7 @@ final readonly class EpisodeServerShows
      */
     public static function readAgainAt(int $at, \DateTimeZone $zone, int $now): string
     {
-        return $at + 60 < $now ? 'when Finish Media Server Reads runs' : 'at ' . new \DateTimeImmutable('@' . $at)->setTimezone($zone)->format('g:i A');
+        return $at + 60 < $now ? NameMark::fromStars('when *Finish Media Server Reads* runs') : 'at ' . new \DateTimeImmutable('@' . $at)->setTimezone($zone)->format('g:i A');
     }
 
     /**

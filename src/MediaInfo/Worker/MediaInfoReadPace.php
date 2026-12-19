@@ -6,6 +6,7 @@ namespace App\MediaInfo\Worker;
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * Finds the number of MediaInfo reads at once that reads fastest on the storage a run meets,
@@ -532,7 +533,7 @@ final class MediaInfoReadPace
 
             return;
         }
-        $this->settle('which is the most that Automatic allows on this computer', $files);
+        $this->settle(NameMark::fromStars('which is the most that *Automatic* allows on this computer'), $files);
     }
 
     /**
@@ -562,7 +563,7 @@ final class MediaInfoReadPace
         }
         $this->settle(
             $more
-                ? 'which is the most that Automatic allows on this computer'
+                ? NameMark::fromStars('which is the most that *Automatic* allows on this computer')
                 : 'because 1 at a time was clearly faster than 2 at once',
             $files,
         );

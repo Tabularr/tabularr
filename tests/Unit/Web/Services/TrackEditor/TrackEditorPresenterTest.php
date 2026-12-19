@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Models\MediaFile;
@@ -72,11 +73,11 @@ final class TrackEditorPresenterTest extends TestCase
     }
 
     /** An audio file, a subtitle, a disc image, and a file of a disc folder are never converted, so none is offered. */
-    #[\PHPUnit\Framework\Attributes\TestWith(['iso', 'Edit Tracks changes MKV, MP4, and M4V files only.'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['m2ts', 'Edit Tracks changes MKV, MP4, and M4V files only.', 'BDMV/STREAM/'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['wmv', 'Edit Tracks cannot edit the tracks of a video in the WMV format, because it cannot be converted to MKV.'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['flac', 'Edit Tracks changes MKV, MP4, and M4V files only.'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['srt', 'Edit Tracks changes MKV, MP4, and M4V files only.'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['iso', NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' changes MKV, MP4, and M4V files only.'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['m2ts', NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' changes MKV, MP4, and M4V files only.', 'BDMV/STREAM/'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['wmv', NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' cannot edit the tracks of a video in the WMV format, because it cannot be converted to MKV.'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['flac', NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' changes MKV, MP4, and M4V files only.'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['srt', NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' changes MKV, MP4, and M4V files only.'])]
     public function testAFileOfAnotherKindSaysWhatCanBeEdited(string $extension, string $reason, string $folder = ''): void
     {
         $handler = new ResultHandler(self::createStub(LoggerInterface::class));

@@ -13,6 +13,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StringUtils;
 use App\Library\Rename\RenamedNameFitter;
@@ -151,7 +152,7 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
 
         $this->logger->info('Old Name: ' . LogText::path($taskRunFile->getRealPath()));
         $this->logger->info('New Name: ' . LogText::path($new_file));
-        $this->logger->verbose('Special Characters: ' . $replaced);
+        $this->logger->verbose(NameMark::fromStars('Special *Characters*: ') . $replaced);
 
         if ($this->runOptions->isDryRun()) {
             $sidecars = $this->sidecarFiles->wouldRenameWith($taskRunFile->getRealPath(), $new_file, $override, ownEnding: $ownEnding)->log($this->resultHandler, __METHOD__);

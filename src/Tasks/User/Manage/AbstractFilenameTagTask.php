@@ -117,7 +117,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     #[SkipReason(when: 'Sonarr or Radarr answers the first tag change without applying it, as when it finds no title at the file\'s folder. Its answer follows the reason.', blocked: true)]
     private const string TAG_NOT_TAKEN = 'The media manager did not take the tag change';
 
-    #[SkipReason(when: 'Sonarr or Radarr records no release group for the file, as for a file it does not track or a release whose group it could not tell, so Add Release Group Tags has no group to tag.')]
+    #[SkipReason(when: 'Sonarr or Radarr records no release group for the file, as for a file it does not track or a release whose group it could not tell, so *Add Release Group Tags* has no group to tag.')]
     private const string NO_RELEASE_GROUP = '{manager} records no release group for this file';
 
     /**

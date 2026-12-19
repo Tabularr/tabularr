@@ -17,6 +17,7 @@ use App\Core\Progress\Stage;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Progress\StageState;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Files\MediaFileScopeRepository;
@@ -1443,7 +1444,7 @@ final class LibraryScanSystemTaskTest extends TestCase
         self::assertTrue($result->isFailure());
         // The line says what failed in Tabularr's words, and the run's error keeps the system's
         // message for Run Info.
-        self::assertSame(['failed', 0, "The library scan failed, so it stopped before it finished. The run's Run Info says why."], end($events));
+        self::assertSame(['failed', 0, "The library scan failed, so it stopped before it finished. The run's " . NameMark::of('Run Info') . " says why."], end($events));
         self::assertNotSame('', $result->getMessage());
     }
 
@@ -1701,7 +1702,7 @@ final class LibraryScanSystemTaskTest extends TestCase
         // an invalid argument, and the rail must not be satisfied by an unrelated
         // failure class.
         $this->assertTrue($result->isInvalidArgumentFailure());
-        $this->assertSame('This scan covers nothing. Add a path under Target Paths, or turn on Include All Libraries.', $result->getMessage());
+        $this->assertSame(NameMark::fromStars('This scan covers nothing. Add a path under *Target Paths*, or turn on *Include All Libraries*.'), $result->getMessage());
     }
 
     public function testValidateFailsWhenEveryTargetIsBlankOrUnusable(): void

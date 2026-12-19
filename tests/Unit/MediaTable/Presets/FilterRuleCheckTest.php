@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaTable\Presets;
 
+use App\Core\Utils\NameMark;
 use App\MediaTable\Fields\TaskResultFields;
 use App\MediaTable\Presets\FilterRuleCheck;
 use App\MediaTable\Presets\FilterValueChoices;
@@ -155,7 +156,7 @@ final class FilterRuleCheckTest extends TestCase
     {
         self::assertCount(PresetLimits::FILTER_RULES, self::assertSucceeded(FilterRuleCheck::filter(array_fill(0, PresetLimits::FILTER_RULES, self::RULE))));
         self::assertSame('A filter takes at most 60 rules. This one has 1,500.', FilterRuleCheck::filter(array_fill(0, 1500, self::RULE))->getMessage());
-        self::assertSame('Only When takes at most 300 rules. This one has 301.', FilterRuleCheck::onlyWhen(array_fill(0, 301, self::RULE))->getMessage());
+        self::assertSame(NameMark::fromStars('*Only When* takes at most 300 rules. This one has 301.'), FilterRuleCheck::onlyWhen(array_fill(0, 301, self::RULE))->getMessage());
         $full = ['values' => array_fill(0, PresetLimits::RULE_VALUES, 'x')] + self::RULE;
         self::assertSame('The rules take at most 12,000 values together.', FilterRuleCheck::onlyWhen(array_fill(0, 61, $full))->getMessage());
     }

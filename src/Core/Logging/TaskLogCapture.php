@@ -7,6 +7,7 @@ namespace App\Core\Logging;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 
 /**
  * Captures log lines into the task-log buffers for runtime.db, which is attached as schema
@@ -133,7 +134,7 @@ final class TaskLogCapture implements LogSink
             $this->scopeOpen = false;
             $this->fileBuffer = [];
             $this->fileTruncated = false;
-            $this->appendJobLogLine('[TaskLogCapture] Previous file scope was force-closed (unbalanced beginFileScope).');
+            $this->appendJobLogLine(NameMark::fromStars('[TaskLogCapture] *Previous file* scope was force-closed (unbalanced beginFileScope).'));
         }
 
         $this->fileBuffer = [];
@@ -312,7 +313,7 @@ final class TaskLogCapture implements LogSink
             );
 
         return sprintf(
-            "[%s left out of this saved log%s: %s. The task's log file has every line, unless Write to Log File was off for the run.]",
+            NameMark::fromStars("[%s left out of this saved log%s: %s. The task's log file has every line, unless *Write to Log File* was off for the run.]"),
             CountFormatter::withNoun($this->leftOutTotal, 'line is', 'lines are'),
             $kept,
             implode(', ', $parts),

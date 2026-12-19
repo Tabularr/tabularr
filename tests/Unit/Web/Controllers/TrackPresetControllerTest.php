@@ -11,6 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ImportLimit;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
@@ -283,7 +284,7 @@ final class TrackPresetControllerTest extends TestCase
         $response = $this->controller()->builder(new Request('GET', '/presets/track/builder', ['preset_id' => '5']));
 
         self::assertSame(400, $response->getStatusCode());
-        self::assertStringContainsString('not an Edit Tracks preset', $response->getBody());
+        self::assertStringContainsString('not an <span class="option-name">Edit Tracks</span> preset', $response->getBody());
     }
 
     public function testBuilderRendersEverySectionOfAStoredPreset(): void
@@ -911,7 +912,7 @@ final class TrackPresetControllerTest extends TestCase
         $response = $this->controller()->import($this->post(['name' => 'Old', 'recipe' => ['version' => 1]]));
 
         $this->assertError($response, 400);
-        self::assertSame('This preset was made for another version of Tabularr. Import it again, or make it again in the Tracks Preset Builder.', $this->body($response)['error']);
+        self::assertSame(NameMark::fromStars('This preset was made for another version of Tabularr. Import it again, or make it again in the *Tracks Preset Builder*.'), $this->body($response)['error']);
     }
 
     public function testImportRefusesABodyWithNoRecipe(): void

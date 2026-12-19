@@ -428,7 +428,7 @@ final class SettingsSaveControllerTest extends TestCase
             'temp_dir' => '  ',
         ]));
 
-        self::assertStringContainsString('Custom Folder needs a Temp Folder', $response->getBody());
+        self::assertStringContainsString('Custom Folder needs a Temp Folder', strip_tags($response->getBody()));
         self::assertSame([], $this->written);
     }
 
@@ -834,7 +834,7 @@ final class SettingsSaveControllerTest extends TestCase
             'speech_sync.new_subtitles' => 'sometimes',
         ]));
 
-        self::assertStringContainsString('Check New Subtitles Against the Audio is not a recognized option.', $response->getBody());
+        self::assertStringContainsString('Check New Subtitles Against the Audio is not a recognized option.', strip_tags($response->getBody()));
         self::assertSame([], $this->written);
     }
 
@@ -856,7 +856,7 @@ final class SettingsSaveControllerTest extends TestCase
             'tasks.health_dismiss_review' => 'always',
         ]));
 
-        self::assertStringContainsString('Dismiss Action is not a recognized option.', $response->getBody());
+        self::assertStringContainsString('Dismiss Action is not a recognized option.', strip_tags($response->getBody()));
         self::assertSame([], $this->written);
     }
 
@@ -964,7 +964,7 @@ final class SettingsSaveControllerTest extends TestCase
         ]))->getBody();
 
         self::assertStringContainsString('inline-status--success', $html);
-        self::assertStringContainsString('Settings saved. Rebuild Title Metadata is queued and applies it to every title.', $html);
+        self::assertStringContainsString('Settings saved. Rebuild Title Metadata is queued and applies it to every title.', strip_tags($html));
         self::assertSame([['key' => 'metadata.provider_language', 'value' => 'de-DE']], $this->written);
         self::assertSame([['main', ['plex', 'servarr']]], $saved);
         self::assertSame(1, $launched);
@@ -1074,7 +1074,7 @@ final class SettingsSaveControllerTest extends TestCase
 
         $html = $this->controller->saveMetadataPage(new Request('POST', '/x', body: ['_csrf' => self::CSRF, 'precedence' => 'plex,servarr']))->getBody();
 
-        self::assertStringContainsString('Settings saved. Rebuild Title Metadata could not be queued, so titles keep their values for now. The queue is closed.', $html);
+        self::assertStringContainsString('Settings saved. Rebuild Title Metadata could not be queued, so titles keep their values for now. The queue is closed.', strip_tags($html));
     }
 
     /** A field that would use no source is refused before anything is written, the settings included. */
@@ -1112,7 +1112,7 @@ final class SettingsSaveControllerTest extends TestCase
         $html = $this->controller->saveMetadataPage(new Request('POST', '/x', body: ['_csrf' => self::CSRF, 'precedence' => 'servarr']))->getBody();
 
         self::assertStringContainsString('inline-status--error', $html);
-        self::assertStringContainsString('Metadata Priority could not be saved.', $html);
+        self::assertStringContainsString('Metadata Priority could not be saved.', strip_tags($html));
     }
 
     /**

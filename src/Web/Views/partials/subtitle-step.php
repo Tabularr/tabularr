@@ -7,6 +7,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\HiddenLine;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\SubtitleManager\SubtitleAction;
@@ -123,7 +124,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
                         <div class="sm-si is-cant">
                             <span class="sm-origin"><?= $refused['external'] ? FileIcon::forFile($refused['label']) : Icon::SubtitleEmbedded->html() ?></span>
                             <span class="sm-si-name"><?= ViewEscape::escape($refused['label']) ?></span>
-                            <span class="sm-si-result sm-muted"><?= ViewEscape::escape($refused['reason']) ?></span>
+                            <span class="sm-si-result sm-muted"><?= OptionName::marked($refused['reason']) ?></span>
                         </div>
                     <?php endforeach; ?>
                 <?php endif; ?>

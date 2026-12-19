@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Execution\TaskRegistry;
@@ -105,7 +106,7 @@ final class StagingSkipsTest extends TestCase
         $repository->method('rejectionsForTask')->willReturn(Result::successWithArray([]));
         $set = $this->skips($repository)->forTask($ac3);
 
-        self::assertSame('The output of Add Stereo AAC Track is waiting in Staged Files, so accept or reject it first', $set->reportFor(1)?->summary);
+        self::assertSame(NameMark::fromStars('The output of Add Stereo AAC Track is waiting in *Staged Files*, so accept or reject it first'), $set->reportFor(1)?->summary);
         self::assertSame(FileReport::CODE_STAGED_BY_OTHER_TASK, $set->reportFor(1)->code);
         self::assertSame(FileReport::REASON_STAGED, $set->reportFor(2)?->summary, 'its own output keeps its own reason');
         self::assertSame(FileReport::REASON_STAGED, $set->reportFor(3)?->summary);

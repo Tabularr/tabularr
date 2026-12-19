@@ -11,6 +11,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\TransferOptions;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Rename\SidecarFiles;
@@ -126,7 +127,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         $card = RenameToEpisodeOrder::planAlone($this->planner(), 1)->getValue();
         self::assertSame([], $card->moves);
         self::assertSame(
-            'The series\' TMDB match must be confirmed before its files are renamed. Confirm it in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.',
+            NameMark::fromStars('The series\' TMDB match must be confirmed before its files are renamed. Confirm it in the *Metadata Matches* dialog, which the *Edit* menu of the series\' right-click menu in the *Media Table* opens.'),
             \App\Web\Presenters\EpisodeRenameStopWords::of($card),
         );
         $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);

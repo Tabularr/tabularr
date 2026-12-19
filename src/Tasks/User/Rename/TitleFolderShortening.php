@@ -11,6 +11,7 @@ use App\Core\Files\WholeWordFit;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitleFolderPlace;
@@ -182,7 +183,7 @@ class TitleFolderShortening
         $newName = TitleFolderCut::cut(basename($titlePath), $loss, $folderFloor, $years->isSuccess() ? $years->getValue() : []);
         if ($newName === null) {
             return TitleFolderPlan::kept($titlePath, sprintf(
-                'its files need it to lose %s, and its title would then keep fewer characters than the %d of Fewest Characters Kept in the Folder\'s Title',
+                NameMark::fromStars('its files need it to lose %s, and its title would then keep fewer characters than the %d of *Fewest Characters Kept in the Folder\'s Title*'),
                 CountFormatter::withNoun($loss, 'character', 'characters'),
                 $folderFloor,
             ), $manager);

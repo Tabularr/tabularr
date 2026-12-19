@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Staging;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Staging\StagedOutputRepository;
@@ -24,7 +25,7 @@ final class WaitingOutputCheckTest extends TestCase
             ->willReturn(Result::successWithArray([TaskKeys::of(AddStereoAacTrack::class)]));
 
         self::assertSame(
-            'The output of Add Stereo AAC Track is waiting in Staged Files for this file, so accept or reject it first. Nothing was restored.',
+            NameMark::fromStars('The output of Add Stereo AAC Track is waiting in *Staged Files* for this file, so accept or reject it first. Nothing was restored.'),
             $this->check($repository)->refusalFor('/movies/Film (2001)/Film (2001).mkv'),
         );
     }

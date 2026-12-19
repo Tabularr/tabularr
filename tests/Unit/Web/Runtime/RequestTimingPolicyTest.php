@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Runtime;
 
 use App\Config\SettingsRegistry;
 use App\Core\Diagnostics\WorkerActivity;
+use App\Core\Utils\NameMark;
 use App\Web\Runtime\RequestTimingPolicy;
 use PHPUnit\Framework\TestCase;
 
@@ -26,7 +27,7 @@ final class RequestTimingPolicyTest extends TestCase
 
     public function testSettingsAndOtherRoutesHaveDistinctHealthMessages(): void
     {
-        self::assertSame('A Settings page took longer than expected to respond.', RequestTimingPolicy::eventMessage('/settings/security'));
+        self::assertSame(NameMark::fromStars('A *Settings* page took longer than expected to respond.'), RequestTimingPolicy::eventMessage('/settings/security'));
         self::assertSame('A page took longer than expected to respond.', RequestTimingPolicy::eventMessage('/api/fake'));
     }
 
@@ -54,7 +55,7 @@ final class RequestTimingPolicyTest extends TestCase
     public function testTheHealthSentenceIsStableAcrossTimingAndQueryVariations(): void
     {
         self::assertSame(
-            'The Media Table took longer than expected to respond.',
+            NameMark::fromStars('The *Media Table* took longer than expected to respond.'),
             RequestTimingPolicy::eventMessage('/media'),
         );
         self::assertStringNotContainsString('ms', RequestTimingPolicy::eventMessage('/media'));

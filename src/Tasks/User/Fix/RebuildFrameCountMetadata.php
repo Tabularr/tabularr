@@ -14,6 +14,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\DetailedMediaInfoField;
 use App\MediaInfo\DetailedMediaInfoNeed;
@@ -82,7 +83,7 @@ class RebuildFrameCountMetadata extends AbstractBatchProcessor implements UsesDe
     #[\Override]
     public static function detailedMediaInfoLabelTitle(): string
     {
-        return "Waits for a file's Detailed MediaInfo before it rebuilds the file, because a fast read can leave the frame count empty for a file that has one.";
+        return NameMark::fromStars("Waits for a file's *Detailed MediaInfo* before it rebuilds the file, because a fast read can leave the frame count empty for a file that has one.");
     }
 
     /**

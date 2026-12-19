@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Backup\SettingsBundle;
 
 use App\Core\RowReference;
+use App\Core\Utils\NameMark;
 use App\Library\References\PortableReference;
 use App\Library\References\ReferenceIndex;
 use App\Library\References\ReferenceMatch;
@@ -64,7 +65,7 @@ final class DefaultLibrarySetting
 
             return in_array($value, self::WORDS, true)
                 ? ['value' => $value, 'note' => '']
-                : ['value' => null, 'note' => self::LABEL . " keeps this installation's value, because the file does not name the libraries."];
+                : ['value' => null, 'note' => NameMark::of(self::LABEL) . " keeps this installation's value, because the file does not name the libraries."];
         }
         $ids = [];
         $problems = [];
@@ -77,13 +78,13 @@ final class DefaultLibrarySetting
             }
         }
         if ($ids === []) {
-            return ['value' => null, 'note' => self::LABEL . " keeps this installation's value."
+            return ['value' => null, 'note' => NameMark::of(self::LABEL) . " keeps this installation's value."
                 . ($problems === [] ? '' : ' The file names ' . ReferenceMatch::joined($problems) . '.')];
         }
 
         return [
             'value' => implode(',', $ids),
-            'note' => $problems === [] ? '' : self::LABEL . ' came without ' . ReferenceMatch::joined($problems) . '.',
+            'note' => $problems === [] ? '' : NameMark::of(self::LABEL) . ' came without ' . ReferenceMatch::joined($problems) . '.',
         ];
     }
 }

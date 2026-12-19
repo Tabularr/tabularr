@@ -36,6 +36,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\ResultHandler;
@@ -539,11 +540,11 @@ class LibraryController
     private function purgeQueued(Result $launched): Response
     {
         if ($launched->isFailureOrNoOp()) {
-            $this->logger->warning('Purge Scanned Data was not queued: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning(NameMark::fromStars('*Purge Scanned Data* was not queued: ') . $launched->getMessage(), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'The purge could not be queued, and nothing was deleted. ' . ReaderMessage::of($launched)], 500);
         }
 
-        return Response::json(['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => $launched->getValue()]]);
+        return Response::json(['ok' => true, 'message' => NameMark::fromStars('*Purge Scanned Data* queued.'), 'data' => ['job_id' => $launched->getValue()]]);
     }
 
     /**
@@ -1070,7 +1071,7 @@ class LibraryController
         // movie folder as Other by mistake. A request that posts no type at all keeps Other.
         if (trim($mediaType) === '') {
             $this->logger->notice('upsertPath media_type is required', LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => "Choose the path's Media Type: Movie, Series, Music, or Other."], 400);
+            return Response::json(['ok' => false, 'error' => NameMark::fromStars("Choose the path's *Media Type*: *Movie*, *Series*, *Music*, or *Other*.")], 400);
         }
 
         $libraries = [];
@@ -1299,7 +1300,7 @@ class LibraryController
                 $this->logger->notice('updatePaths selected path not found path=' . LogText::path($target['path']), LogCategory::forClass(self::class));
                 return Response::json([
                     'ok'    => false,
-                    'error' => 'A selected path is no longer in ' . SettingsPath::Libraries->value . ': ' . $this->pathDisplay->display($target['path']) . '. Close the dialog and select the paths again.',
+                    'error' => 'A selected path is no longer in ' . NameMark::of(SettingsPath::Libraries->value) . ': ' . $this->pathDisplay->display($target['path']) . '. Close the dialog and select the paths again.',
                 ], 400);
             }
             $found[$target['library'] . "\0" . PathNormalizer::onDiskKey($target['path'])] = [$libraryIndex, $pathIndex, $stored];

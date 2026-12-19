@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters\Diff;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 
@@ -35,7 +36,7 @@ final readonly class CueDiffTeach
     public function tooltip(): string
     {
         return $this->keeps()
-            ? 'Adds “' . $this->text . '” to Strings to Keep on ' . SettingsPath::Subtitles->value . ', so every task that cleans subtitles keeps a cue that holds it.'
-            : 'Adds “' . $this->text . '” to Strings to Remove on ' . SettingsPath::Subtitles->value . ', so every task that cleans subtitles removes a cue that holds it.';
+            ? 'Adds “' . $this->text . NameMark::fromStars('” to *Strings to Keep* on ') . NameMark::of(SettingsPath::Subtitles->value) . ', so every task that cleans subtitles keeps a cue that holds it.'
+            : 'Adds “' . $this->text . NameMark::fromStars('” to *Strings to Remove* on ') . NameMark::of(SettingsPath::Subtitles->value) . ', so every task that cleans subtitles removes a cue that holds it.';
     }
 }

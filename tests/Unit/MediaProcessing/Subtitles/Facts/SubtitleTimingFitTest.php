@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTimingFit;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTimingKind;
@@ -57,7 +58,7 @@ final class SubtitleTimingFitTest extends TestCase
         self::assertSame(SubtitleTimingKind::EndsAfterVideo, $reading->kind);
         self::assertSame(SubtitleSpeed::FilmToPal, $reading->speed);
         self::assertSame(
-            'The last cue ends 1 minute 27 seconds after the video ends, as a subtitle timed for 23.976 frames per second does on a video of 25 frames per second. The speed 23.976 to 25 in Basic Sync changes that.',
+            NameMark::fromStars('The last cue ends 1 minute 27 seconds after the video ends, as a subtitle timed for 23.976 frames per second does on a video of 25 frames per second. The speed 23.976 to 25 in *Basic Sync* changes that.'),
             $reading->sentence,
         );
         self::assertSame('Speed 23.976 to 25', $reading->label);

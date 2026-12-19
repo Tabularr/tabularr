@@ -13,6 +13,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
@@ -81,7 +82,7 @@ readonly class NewSubtitleRequests
     public function ask(array $newSubtitleIds, SubtitleManagerRequestAction $action): Result
     {
         if (!$this->available()) {
-            return Result::invalidArgumentFailure('No subtitle manager connection is turned on, so there is nothing to ask. Add Bazarr on the ' . SettingsPath::Connections->value . ' page.', LogLevel::Notice)
+            return Result::invalidArgumentFailure('No subtitle manager connection is turned on, so there is nothing to ask. Add Bazarr on the ' . NameMark::of(SettingsPath::Connections->value) . ' page.', LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $listings = $this->checks->listingsByIds($newSubtitleIds)->log($this->resultHandler, __METHOD__);
@@ -118,7 +119,7 @@ readonly class NewSubtitleRequests
             return Result::invalidArgumentFailure($refusal, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         if ($files === []) {
-            return Result::invalidArgumentFailure("None of these subtitles is a file in Bazarr's history that waits on the New Subtitles page without a request on its way.", LogLevel::Notice)
+            return Result::invalidArgumentFailure(NameMark::fromStars("None of these subtitles is a file in Bazarr's history that waits on the *New Subtitles* page without a request on its way."), LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $now = time();
@@ -135,11 +136,11 @@ readonly class NewSubtitleRequests
         ])->log($this->resultHandler, __METHOD__);
         if ($launched->isFailure() || Cast::toInt(Cast::toStringKeyedArray($launched->getValue())['job_id'] ?? 0) < 1) {
             foreach ($ids as $id) {
-                $this->requests->end($id, SubtitleManagerRequestState::Failed, 'Ask the Subtitle Manager could not be started. ' . ReaderMessage::of($launched), $now)->log($this->resultHandler, __METHOD__);
+                $this->requests->end($id, SubtitleManagerRequestState::Failed, NameMark::fromStars('*Ask the Subtitle Manager* could not be started. ') . ReaderMessage::of($launched), $now)->log($this->resultHandler, __METHOD__);
             }
             $this->notifier->changed();
 
-            return Result::runtimeFailure('Ask the Subtitle Manager could not be started. ' . ReaderMessage::of($launched))->withCategory(LogCategory::forClass(self::class));
+            return Result::runtimeFailure(NameMark::fromStars('*Ask the Subtitle Manager* could not be started. ') . ReaderMessage::of($launched))->withCategory(LogCategory::forClass(self::class));
         }
         $this->notifier->changed();
         $count = count($ids);
@@ -193,7 +194,7 @@ readonly class NewSubtitleRequests
         $listings = $this->checks->listingsByIds([$request->newSubtitleId])->log($this->resultHandler, __METHOD__);
         $listing = $listings->isSuccess() ? ($listings->getValue()[0] ?? null) : null;
         if ($listing === null) {
-            $compare['error'] = 'The subtitle is no longer on the New Subtitles page, so there is nothing to compare.';
+            $compare['error'] = NameMark::fromStars('The subtitle is no longer on the *New Subtitles* page, so there is nothing to compare.');
 
             return $compare;
         }

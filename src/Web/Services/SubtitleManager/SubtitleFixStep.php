@@ -10,6 +10,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cues\CueHolds;
 use App\MediaProcessing\Subtitles\Cues\CueList;
@@ -158,7 +159,7 @@ final readonly class SubtitleFixStep
         $fixed = $this->fixPreview->fromText($read['text'], $read['name'], $values, $mp4 && $removeOverlaps, $holds)
             ->log($this->resultHandler, __METHOD__);
         if ($fixed->isFailure()) {
-            $this->logger->notice('Edit Subtitles could not preview Fix on ' . $source->key() . ': ' . $fixed->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* could not preview Fix on ') . $source->key() . ': ' . $fixed->getMessage(), LogChannel::SUBTITLE_MANAGER);
             $panel['state'] = 'failed';
             $panel['reason'] = ReaderMessage::of($fixed);
 

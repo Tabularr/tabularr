@@ -21,6 +21,7 @@ use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\SettingsPath;
@@ -69,7 +70,7 @@ use App\Library\ValueObjects\UnreachableDirectory;
 final class ScanScopeResolver
 {
     /** Why a folder no library path holds is not scanned while a library path names no folder. */
-    private const string REFUSED_PATH_REASON = 'No library path holds it, and a library path names no folder. Correct that path on the ' . SettingsPath::Libraries->value . ' page.';
+    private const string REFUSED_PATH_REASON = 'No library path holds it, and a library path names no folder. Correct that path on the ' . NameMark::OPEN . SettingsPath::Libraries->value . NameMark::CLOSE . ' page.';
 
     public function __construct(
         private readonly RunOptions          $runOptions,
@@ -330,11 +331,11 @@ final class ScanScopeResolver
                             ? 'The folder is on a network share that is mounted, but the share lists nothing, and this library'
                                 . ' has files indexed under it. That is what a share looks like when its server stops answering,'
                                 . ' so nothing indexed there was treated as deleted. Scan again once the share answers. If you'
-                                . ' really did empty it, remove the path in ' . SettingsPath::Libraries->value . ' or purge its scanned data there.'
+                                . ' really did empty it, remove the path in ' . NameMark::of(SettingsPath::Libraries->value) . ' or purge its scanned data there.'
                             : 'The folder is there but empty, and this library has files indexed under it.'
                                 . ' That is what a drive or network share looks like when it is not mounted,'
                                 . ' so nothing indexed there was treated as deleted. If you really did empty'
-                                . ' it, remove the path in ' . SettingsPath::Libraries->value . ' or purge its scanned data there.');
+                                . ' it, remove the path in ' . NameMark::of(SettingsPath::Libraries->value) . ' or purge its scanned data there.');
                         continue;
                     }
                 }
@@ -733,12 +734,12 @@ final class ScanScopeResolver
             return 'Its library folder ' . $root . ' is on a network share that is mounted, but the share lists nothing,'
                 . ' which is what a share looks like when its server stops answering, so nothing indexed there was treated'
                 . ' as deleted. Scan again once the share answers. If you really did empty it, remove the path in'
-                . ' ' . SettingsPath::Libraries->value . ' or purge its scanned data there.';
+                . ' ' . NameMark::of(SettingsPath::Libraries->value) . ' or purge its scanned data there.';
         }
 
         return 'Its library folder ' . $root . ' is there but empty, which is what a drive or network'
             . ' share looks like when it is not mounted, so nothing indexed there was treated as deleted.'
-            . ' Scan again once it is mounted. If you really did empty it, remove the path in ' . SettingsPath::Libraries->value
+            . ' Scan again once it is mounted. If you really did empty it, remove the path in ' . NameMark::of(SettingsPath::Libraries->value)
             . ' or purge its scanned data there.';
     }
 

@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Database;
 use App\Core\Database\DatabaseDamageHealthCheck;
 use App\Core\Database\DatabaseDamageMarker;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -35,8 +36,8 @@ final class DatabaseDamageHealthCheckTest extends TestCase
         self::assertSame(HealthSeverity::Error, $issues[0]->severity);
         self::assertSame(
             'tabularr.db failed a read or an integrity check. SQLite said: database disk image is malformed.'
-            . ' Run Optimize Databases on the ' . SettingsPath::Database->value . ' page to check it again.'
-            . ' If that check fails, restore a recent backup on the ' . SettingsPath::Backups->value . ' page.',
+            . NameMark::fromStars(' Run *Optimize Databases* on the ') . NameMark::of(SettingsPath::Database->value) . ' page to check it again.'
+            . ' If that check fails, restore a recent backup on the ' . NameMark::of(SettingsPath::Backups->value) . ' page.',
             $issues[0]->message,
         );
         self::assertSame('/settings/backups', $issues[0]->actionUrl);
@@ -51,7 +52,7 @@ final class DatabaseDamageHealthCheckTest extends TestCase
         self::assertSame(
             'tabularr.db or runtime.db failed a read. SQLite said: database disk image is malformed.'
             . ' The two files share one connection, so SQLite does not say which of them is damaged.'
-            . ' Run Optimize Databases on the ' . SettingsPath::Database->value . ' page, which checks each file by itself, names the damaged one,'
+            . NameMark::fromStars(' Run *Optimize Databases* on the ') . NameMark::of(SettingsPath::Database->value) . ' page, which checks each file by itself, names the damaged one,'
             . ' and says what repairs it.',
             $issues[0]->message ?? null,
         );

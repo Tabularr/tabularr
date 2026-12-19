@@ -75,7 +75,7 @@ $size = static fn(int $bytes): string => $byteFormatter !== null ? $byteFormatte
                 <td class="data-table__fit"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($save->savedAt) : '' ?></td>
                 <td class="data-table__fill">
                     <span class="data-table__line"><?= ViewEscape::name($save->connectionName) ?>, <?= ViewEscape::escape($save->isOfTitles() ? ListWords::firstAndMore($save->titles) : 'everything') ?></span>
-                    <span class="data-table__line data-table__muted"><?= ViewEscape::escape($save->reason) ?></span>
+                    <span class="data-table__line data-table__muted"><?= OptionName::marked($save->reason) ?></span>
                 </td>
                 <td class="data-table__fit">
                     <?= ViewEscape::escape(CountFormatter::withNoun(count($save->accounts), 'account', 'accounts')) ?>

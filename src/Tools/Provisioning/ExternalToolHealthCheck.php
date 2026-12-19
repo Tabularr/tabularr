@@ -10,6 +10,7 @@ use App\Core\Health\HealthSeverity;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolAvailability;
+use App\Core\Utils\NameMark;
 
 /**
  * Reports the external binaries this installation cannot run.
@@ -105,13 +106,14 @@ final class ExternalToolHealthCheck implements HealthCheck
 
     /**
      * What stops working without the tools. Whatever needs one refuses by its name, in
-     * CommandRunner's pre-flight.
+     * CommandRunner's pre-flight. The health check shows the purposes plain, so the names they
+     * mark are given as plain words.
      *
      * @param non-empty-list<ExternalTool> $tools
      */
     private static function neededFor(array $tools): string
     {
         return ' It is needed for this: '
-            . implode(' ', array_map(static fn(ExternalTool $tool): string => $tool->purpose(), $tools));
+            . implode(' ', array_map(static fn(ExternalTool $tool): string => NameMark::plain($tool->purpose()), $tools));
     }
 }

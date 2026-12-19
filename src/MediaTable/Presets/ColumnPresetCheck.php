@@ -9,6 +9,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\VisibleText;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 
@@ -101,7 +102,7 @@ final class ColumnPresetCheck
         foreach (['format', 'width'] as $part) {
             $value = trim(Cast::toString($given[$part] ?? ''));
             if (!in_array($value, ['', 'auto'], true) && ($stored[$part] ?? '') === 'auto') {
-                $notes[] = new PresetNote($label . ': ' . PresetNote::quote($value) . ' is not a ' . $part . ' this column takes.', 'Its ' . $part . ' is Auto.');
+                $notes[] = new PresetNote($label . ': ' . PresetNote::quote($value) . ' is not a ' . $part . ' this column takes.', 'Its ' . $part . NameMark::fromStars(' is *Auto*.'));
             }
         }
         $unknown = UnknownPresetParts::note($column, UnknownPresetParts::COLUMN, 'a column', $label);

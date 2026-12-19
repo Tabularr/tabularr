@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
@@ -265,9 +266,9 @@ final readonly class SubtitleUploadStepPresenter
     {
         $parts = [];
         if ($undecided !== []) {
-            $parts[] = 'Choose Replace, Keep Both, or Skip for ' . self::names($undecided) . '.';
+            $parts[] = NameMark::fromStars('Choose *Replace*, *Keep Both*, or *Skip* for ') . self::names($undecided) . '.';
         } elseif ($count > 0) {
-            $parts[] = 'Runs Upload Subtitles on ' . CountFormatter::withNoun($count, 'file', 'files') . '.';
+            $parts[] = NameMark::fromStars('Runs *Upload Subtitles* on ') . CountFormatter::withNoun($count, 'file', 'files') . '.';
         }
         if ($noLanguage !== []) {
             $parts[] = 'Choose a language for ' . self::names($noLanguage) . '.';

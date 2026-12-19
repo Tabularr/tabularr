@@ -18,6 +18,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 
@@ -137,7 +138,7 @@ class KeptFlatOrders
         }
         $kept = $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order, true));
         $this->logger->debug(sprintf(
-            'Kept Flat view order made ready after the first block in %.2fms (files=%s).',
+            NameMark::fromStars('Kept *Flat* view order made ready after the first block in %.2fms (files=%s).'),
             ($this->clock->now() - $startedAt) * 1000,
             is_array($kept) ? CountFormatter::format($kept['total_files']) : 'none',
         ), LogCategory::forClass(self::class));
@@ -169,7 +170,7 @@ class KeptFlatOrders
         $fixed = $this->folderViews->fixedTables($full);
         if ($fixed === null) {
             $this->refused[$hash] = true;
-            $this->logger->debug('This Flat view reads what the journal of changed files does not cover, so its order is not kept.', LogCategory::forClass(self::class));
+            $this->logger->debug(NameMark::fromStars('This *Flat* view reads what the journal of changed files does not cover, so its order is not kept.'), LogCategory::forClass(self::class));
 
             return null;
         }
@@ -251,7 +252,7 @@ class KeptFlatOrders
             return $this->touch($kept['id'], $marks);
         }, 'apply kept flat view order');
         if ($outcome === true) {
-            $this->logger->debug(sprintf('Kept Flat view order read past the changed files in %.2fms.', ($this->clock->now() - $startedAt) * 1000), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf(NameMark::fromStars('Kept *Flat* view order read past the changed files in %.2fms.'), ($this->clock->now() - $startedAt) * 1000), LogCategory::forClass(self::class));
         }
 
         // False is a failed read or write, or runtime.db held by another connection.
@@ -376,7 +377,7 @@ class KeptFlatOrders
         }
         $kept = ['id' => RowCast::int($stored['id'] ?? null), 'total_files' => RowCast::int($stored['total_files'] ?? null)];
         $this->logger->debug(sprintf(
-            'Kept Flat view order built in %.2fms (read=%.2fms files=%s).',
+            NameMark::fromStars('Kept *Flat* view order built in %.2fms (read=%.2fms files=%s).'),
             ($this->clock->now() - $startedAt) * 1000,
             $readMs,
             CountFormatter::format($kept['total_files']),

@@ -7,6 +7,7 @@ namespace Tests\Integration\Web\Confirm;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Exclusions\ExcludedFileCountRepository;
 use App\Library\Exclusions\ScanExclusionPolicy;
@@ -76,7 +77,7 @@ final class RetiredFilesConfirmTest extends ControllerDatabaseTest
         self::assertSame([1, 1, 5], [$grown['excluded'], $grown['added'], $grown['total']]);
         self::assertIsArray($grown['confirm']);
         self::assertSame('Save Extension Group', $grown['confirm']['title']);
-        self::assertSame('With this list, the rules under Indexing Scope take 1 of 5 indexed files out of the library at the next scan. The files on disk stay.', $grown['confirm']['message']);
+        self::assertSame(NameMark::fromStars('With this list, the rules under *Indexing Scope* take 1 of 5 indexed files out of the library at the next scan. The files on disk stay.'), $grown['confirm']['message']);
 
         self::assertNull($this->preview(['name' => 'subtitle', 'extensions' => 'srt, ass'], 'previewGroup')['confirm']);
         self::assertNull($this->preview(['name' => 'audio', 'extensions' => 'nfo'], 'previewGroup')['confirm'], 'No rule names this group.');
@@ -96,7 +97,7 @@ final class RetiredFilesConfirmTest extends ControllerDatabaseTest
         // A custom group an only-list names: without it, the notes leave.
         $this->config->setDatabaseSettings(['library.index.only_extensions' => 'mkv, @mine']);
         self::assertSame(2, $this->preview(['name' => 'mine'], 'previewGroupRemoval')['excluded']);
-        self::assertSame('Without the group, the rules under Indexing Scope take 2 of 5 indexed files out of the library at the next scan. The files on disk stay.', $message('mine'));
+        self::assertSame(NameMark::fromStars('Without the group, the rules under *Indexing Scope* take 2 of 5 indexed files out of the library at the next scan. The files on disk stay.'), $message('mine'));
         $proposed = $this->service(ScanExclusionPolicyFactory::class)->withoutExtensionGroup('mine');
         self::assertTrue($groups->deleteGroup('mine')->isSuccess());
         self::assertSame(2, count(array_filter($this->livePaths(), $proposed->isIgnored(...))), 'The scan retires what the count says.');
@@ -104,7 +105,7 @@ final class RetiredFilesConfirmTest extends ControllerDatabaseTest
 
         // A built-in group an exclusion names: its own list holds the videos again.
         $this->config->setDatabaseSettings(['library.index.only_extensions' => '', 'library.exclude.ignore_extensions' => '@video']);
-        self::assertSame('With the built-in list, the rules under Indexing Scope take 3 of 5 indexed files out of the library at the next scan. The files on disk stay.', $message('video'));
+        self::assertSame(NameMark::fromStars('With the built-in list, the rules under *Indexing Scope* take 3 of 5 indexed files out of the library at the next scan. The files on disk stay.'), $message('video'));
 
         // Nothing leaves, so nothing is added to the question.
         self::assertNull($this->preview(['name' => 'subtitle'], 'previewGroupRemoval')['confirm'], 'No rule names this group.');
@@ -129,9 +130,9 @@ final class RetiredFilesConfirmTest extends ControllerDatabaseTest
         self::assertSame(0, $narrowed['added']);
         self::assertIsArray($narrowed['confirm']);
         self::assertSame('Save Extension Group', $narrowed['confirm']['title']);
-        self::assertSame('With this list, the Auto Tagging rule “4K”, which names @disc, no longer looks at files with the extension img.', $narrowed['confirm']['message']);
+        self::assertSame(NameMark::fromStars('With this list, the *Auto Tagging* rule “4K”, which names @disc, no longer looks at files with the extension img.'), $narrowed['confirm']['message']);
         self::assertSame(['4K'], $narrowed['confirm']['list']);
-        self::assertSame('The Auto Tagging rule that names @disc:', $narrowed['confirm']['listLabel']);
+        self::assertSame(NameMark::fromStars('The *Auto Tagging* rule that names @disc:'), $narrowed['confirm']['listLabel']);
         self::assertSame('Save', $narrowed['confirm']['okLabel']);
 
         self::assertNull($this->preview(['name' => 'disc', 'extensions' => 'iso, img, bin'], 'previewGroup')['confirm'], 'The list only grows.');
@@ -142,7 +143,7 @@ final class RetiredFilesConfirmTest extends ControllerDatabaseTest
         $both = $this->preview(['name' => 'video', 'extensions' => 'mp4'], 'previewGroup');
         self::assertIsArray($both['confirm']);
         self::assertIsString($both['confirm']['message']);
-        self::assertStringStartsWith('With this list, the rules under Indexing Scope take 4 of 5 indexed files out of the library at the next scan. The files on disk stay. The Auto Tagging rule “4K”, which names @video, no longer looks at files with the extensions ', $both['confirm']['message']);
+        self::assertStringStartsWith(NameMark::fromStars('With this list, the rules under *Indexing Scope* take 4 of 5 indexed files out of the library at the next scan. The files on disk stay. The *Auto Tagging* rule “4K”, which names @video, no longer looks at files with the extensions '), $both['confirm']['message']);
         self::assertMatchesRegularExpression('/, and \d+ more\.$/', $both['confirm']['message']);
         self::assertSame(ConfirmLines::of(RetiredFiles::cases()), $both['confirm']['list'], 'The list stays what the scan takes.');
     }
@@ -159,10 +160,10 @@ final class RetiredFilesConfirmTest extends ControllerDatabaseTest
 
         $deleted = $this->preview(['name' => 'mine'], 'previewGroupRemoval');
         self::assertIsArray($deleted['confirm']);
-        self::assertSame('Without the group, the Auto Tagging rules “Notes A” and “Notes B”, which name @mine, leave every title they look at undecided until you change the extensions in their sentences on the Title Tags page in Settings.', $deleted['confirm']['message']);
+        self::assertSame(NameMark::fromStars('Without the group, the *Auto Tagging* rules “Notes A” and “Notes B”, which name @mine, leave every title they look at undecided until you change the extensions in their sentences on the *Title Tags* page in *Settings*.'), $deleted['confirm']['message']);
         self::assertSame(['Notes A', 'Notes B'], $deleted['confirm']['list']);
         self::assertSame('The tags these rules gave stay on their titles while the titles are undecided.', $deleted['confirm']['detail']);
-        self::assertSame('The Auto Tagging rules that name @mine:', $deleted['confirm']['listLabel']);
+        self::assertSame(NameMark::fromStars('The *Auto Tagging* rules that name @mine:'), $deleted['confirm']['listLabel']);
 
         // One rule reads in the singular.
         self::assertTrue($groups->createGroup('boxsets', 'iso')->isSuccess());
@@ -170,11 +171,11 @@ final class RetiredFilesConfirmTest extends ControllerDatabaseTest
         $one = $this->preview(['name' => 'boxsets'], 'previewGroupRemoval');
         self::assertIsArray($one['confirm']);
         self::assertSame('The tags this rule gave stay on their titles while the titles are undecided.', $one['confirm']['detail']);
-        self::assertSame('The Auto Tagging rule that names @boxsets:', $one['confirm']['listLabel']);
+        self::assertSame(NameMark::fromStars('The *Auto Tagging* rule that names @boxsets:'), $one['confirm']['listLabel']);
 
         $reset = $this->preview(['name' => 'disc'], 'previewGroupRemoval');
         self::assertIsArray($reset['confirm']);
-        self::assertSame('With the built-in list, the Auto Tagging rule “4K”, which names @disc, no longer looks at files with the extension bin.', $reset['confirm']['message']);
+        self::assertSame(NameMark::fromStars('With the built-in list, the *Auto Tagging* rule “4K”, which names @disc, no longer looks at files with the extension bin.'), $reset['confirm']['message']);
 
         self::assertTrue($groups->updateGroup('disc', 'iso')->isSuccess());
         self::assertNull($this->preview(['name' => 'disc'], 'previewGroupRemoval')['confirm'], 'The built-in list is wider.');

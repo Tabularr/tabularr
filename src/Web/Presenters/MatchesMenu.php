@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Web\Config\AppDestination;
 
 /**
@@ -121,7 +122,7 @@ final readonly class MatchesMenu
                     $name = $area['area']->shortName() . ': ' . $view['label'];
 
                     return $html . '<a class="btn btn--sm pm-suggestion__go" href="' . ViewEscape::escape($view['url']) . '"'
-                        . ' data-tooltip="' . ViewEscape::escape('Opens the ' . $name . ' view of the Metadata Matches page') . '">'
+                        . ' data-tooltip="' . ViewEscape::escape('Opens the ' . $name . NameMark::fromStars(' view of the *Metadata Matches* page')) . '">'
                         . 'Open ' . ViewEscape::escape($name) . '</a>';
                 }
             }

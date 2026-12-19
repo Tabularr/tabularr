@@ -10,6 +10,7 @@ use App\Config\Config;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaInfo\Models\MediaInfoGeneral;
@@ -126,7 +127,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         );
         self::assertSame(OutputKind::Trash, $archive->kind);
 
-        self::assertSame('Split into 2 parts, waiting in Staged Files', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('Split into 2 parts, waiting in *Staged Files*'), $outcome->report?->summary);
     }
 
     public function testWithAutoAcceptOnThePartsAreInstalledAndTheOriginalArchived(): void
@@ -417,7 +418,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertTrue($outcome->isSkipped());
         self::assertFalse($outcome->isStaged());
         self::assertSame('No black screen or chapter mark near 22:30, so the file is not split', $outcome->report?->summary);
-        self::assertSame('Turn on Allow Unconfirmed Cuts to cut it at the exact half, or set the cuts yourself with Choose Where to Cut.', $outcome->report->details[0]->text);
+        self::assertSame(NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at the exact half, or set the cuts yourself with *Choose Where to Cut*.'), $outcome->report->details[0]->text);
         self::assertSame('original', file_get_contents($this->source));
     }
 
@@ -520,7 +521,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         $outcome = $this->split(autoAccept: true, installer: $installer, allowUnconfirmedCuts: false, black: 'black_start:50 black_end:52 black_duration:2');
 
         self::assertTrue($outcome->isStaged());
-        self::assertSame('Finished Output is Wait When Unsure, and the cut at 19:21 lies 3:39 from where it was expected, so the parts wait in Staged Files.', $outcome->reviewReason);
+        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the cut at 19:21 lies 3:39 from where it was expected, so the parts wait in *Staged Files*.'), $outcome->reviewReason);
     }
 
     /** Wait When Unsure keeps the parts of a split whose cut nothing confirms. */
@@ -531,7 +532,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         $outcome = $this->split(autoAccept: true, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: true);
 
         self::assertTrue($outcome->isStaged());
-        self::assertSame('Finished Output is Wait When Unsure, and nothing confirms the cut at 22:30, so the parts wait in Staged Files.', $outcome->reviewReason);
+        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and nothing confirms the cut at 22:30, so the parts wait in *Staged Files*.'), $outcome->reviewReason);
     }
 
     /** Wait When Unsure installs the parts of a split whose cut a near chapter mark confirms. */
@@ -581,7 +582,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertTrue($outcome->isSkipped());
         self::assertSame('timeline', $outcome->report?->adjustment['kind'] ?? null);
         self::assertSame([1350.0], $outcome->report->adjustment['cuts'] ?? null);
-        self::assertStringContainsString('or set the cuts yourself with Choose Where to Cut', $outcome->report->details[0]->text ?? '');
+        self::assertStringContainsString(NameMark::fromStars('or set the cuts yourself with *Choose Where to Cut*'), $outcome->report->details[0]->text ?? '');
     }
 
     /**
@@ -801,7 +802,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
             autoAccept: true,
             installer: $installer,
             expectFailure: true,
-            failureCause: 'Could not install every split part, so the split waits in Staged Files, where Accept puts the rest in place',
+            failureCause: NameMark::fromStars('Could not install every split part, so the split waits in *Staged Files*, where *Accept* puts the rest in place'),
             holder: $holder,
         );
 
@@ -830,7 +831,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertSame(!$staged, $outcome->changed);
         self::assertFalse($outcome->wouldChange);
         self::assertFalse($outcome->matched);
-        self::assertSame($staged ? 'Split into 2 parts, waiting in Staged Files' : 'Split into 2 parts', $outcome->report?->summary);
+        self::assertSame($staged ? NameMark::fromStars('Split into 2 parts, waiting in *Staged Files*') : 'Split into 2 parts', $outcome->report?->summary);
         self::assertSame('Parts', $outcome->report->details[0]->label);
         self::assertSame(\App\Tasks\Batch\Results\FileReportTagTone::Added, $outcome->report->details[0]->tone);
         self::assertCount(2, $outcome->report->details[0]->items);

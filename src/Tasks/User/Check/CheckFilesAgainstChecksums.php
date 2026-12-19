@@ -94,10 +94,10 @@ final class CheckFilesAgainstChecksums extends AbstractChecksumTask
     private const string RECORDED_SIZE = 'recorded_size';
     private const string RECORDED_ON = 'recorded_on';
 
-    #[SkipReason(when: 'Record File Checksums has not read the file, or any earlier version of it under another name, yet.')]
+    #[SkipReason(when: '*Record File Checksums* has not read the file, or any earlier version of it under another name, yet.')]
     private const string NO_CHECKSUM = 'No checksum is recorded for the file';
 
-    #[SkipReason(when: 'A check found the file intact more recently than Check Again After allows.')]
+    #[SkipReason(when: 'A check found the file intact more recently than *Check Again After* allows.')]
     private const string CHECKED_RECENTLY = 'A check found it intact on {date}';
 
     #[\Override]

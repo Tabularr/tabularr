@@ -97,6 +97,40 @@ describe('an option or a choice named in an option description', () => {
     });
 });
 
+describe('a settings page the server marked in an option description', () => {
+    it('is the link to the page alone, outside any name, and a marked setting is its link too', () => {
+        const host = render({options_schema: [{
+            key: 'include_extensions', type: 'tag-input', label: 'Include Extensions', group: 'master',
+            description: 'The extension groups are defined on the \u2061Settings \u2192 Scanning\u2062 page, and \u2061Skip Hidden Paths\u2062 hides more.',
+        }]});
+        const desc = host.querySelector('.option-row-desc');
+        const links = [...desc.querySelectorAll('.reference-link')];
+
+        expect(links.map((a) => a.textContent)).toEqual(['Scanning', 'Skip Hidden Paths']);
+        expect(links.every((a) => a.closest('.option-name') === null)).toBe(true);
+        expect(desc.querySelectorAll('.option-name')).toHaveLength(0);
+        expect(desc.textContent).toBe('The extension groups are defined on the Settings \u2192 Scanning page, and Skip Hidden Paths hides more.');
+    });
+});
+
+describe('a name the server marked in an option description', () => {
+    it('is set in semibold as a name once, and the option names around it are still marked', () => {
+        const host = render({options_schema: [{
+            key: 'scope', type: 'select', label: 'Track Scope',
+            options: [{value: 'audio', label: 'Audio Only'}, {value: 'both', label: 'Both Kinds'}],
+            description: 'Audio Only compares the audio, and \u2061Subtitles\u2062 opens on <the> \u2061Settings \u2192 Tasks\u2062 page.',
+            warning: 'Both Kinds reads \u2061Edit Subtitles\u2062 too.',
+            names: ['Both Kinds', 'Audio Only'],
+        }]});
+        const desc = host.querySelector('.option-row-desc');
+
+        expect([...desc.querySelectorAll('.option-name')].map((span) => span.textContent))
+            .toEqual(['Audio Only', 'Subtitles', 'Settings \u2192 Tasks', 'Both Kinds', 'Edit Subtitles']);
+        expect(desc.textContent).toBe('Audio Only compares the audio, and Subtitles opens on <the> Settings \u2192 Tasks page. Both Kinds reads Edit Subtitles too.');
+        expect(desc.textContent).not.toMatch(/[\u2061\u2062]/);
+    });
+});
+
 const SECTIONS = {
     mode: 'Run Mode', filters: 'File Filters', selection: 'Selection', logging: 'Logging',
     processing: 'Processing', pacing: 'Pacing', side_effects: 'After the Run',

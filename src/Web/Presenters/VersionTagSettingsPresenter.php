@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Metadata\VersionTagPreview;
@@ -136,7 +137,7 @@ class VersionTagSettingsPresenter
         $last = $prefix . 'v' . $count;
 
         return 'Sonarr and Radarr remove ' . $first . ' at their next rename unless matching '
-            . 'custom formats exist. Create ' . $first . ' to ' . $last . ' under Custom Formats.';
+            . 'custom formats exist. Create ' . $first . ' to ' . $last . NameMark::fromStars(' under *Custom Formats*.');
     }
 
     /**

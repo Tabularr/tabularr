@@ -17,6 +17,7 @@ use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Web\Http\CheckboxValue;
 use App\Web\Http\JsonResponseHeader;
@@ -199,7 +200,7 @@ final class SetupConnectionsController
         $posted = trim($request->getStringInput('scan_requests'));
         $scan = $posted === '' ? null : ScanRequests::tryFrom($posted);
         if ($posted !== '' && $scan === null) {
-            $refused = Result::invalidArgumentFailure('Choose Scan Requests from its choices.', LogLevel::Notice)
+            $refused = Result::invalidArgumentFailure(NameMark::fromStars('Choose *Scan Requests* from its choices.'), LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class))
                 ->log($this->resultHandler, __METHOD__);
             $this->logger->notice('setup every-connection save refused scan_requests=' . $posted, LogCategory::forClass(self::class));

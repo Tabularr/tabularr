@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Services;
 use App\Connections\Registry\Connection;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\Web\Presenters\OrderPreview;
@@ -150,10 +151,10 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         $this->logger = $spy;
         $this->read('order:tvdbDvd');
 
-        $lines = array_values(array_filter(array_map(static fn(array $entry): string => is_string($entry['message']) ? $entry['message'] : '', $spy->entries), static fn(string $line): bool => str_starts_with($line, 'Set Episode Order in Media Servers read ')));
+        $lines = array_values(array_filter(array_map(static fn(array $entry): string => is_string($entry['message']) ? NameMark::plain($entry['message']) : '', $spy->entries), static fn(string $line): bool => str_starts_with($line, 'Set Episode Order in Media Servers read ')));
         self::assertCount(1, $lines);
         self::assertMatchesRegularExpression('/^Set Episode Order in Media Servers read Some Show in \d+ ms: the series \d+ ms, its episodes \d+ ms, the order \d+ ms for 2 seasons, the rest of the plan -?\d+ ms\.$/', $lines[0]);
-        self::assertSame(LogLevel::Debug, array_values(array_filter($spy->entries, static fn(array $entry): bool => $entry['message'] === $lines[0]))[0]['level']);
+        self::assertSame(LogLevel::Debug, array_values(array_filter($spy->entries, static fn(array $entry): bool => is_string($entry['message']) && NameMark::plain($entry['message']) === $lines[0]))[0]['level']);
     }
 
     public function testASeriesThatWasNeverReadAsksPlexNothingAtTheCheck(): void

@@ -8,6 +8,7 @@ use App\Core\Models\Result;
 use App\Core\ScriptTaskApi;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\VisibleText;
 use App\Library\Files\WrittenStamp;
 
@@ -36,13 +37,13 @@ final readonly class FileReport
     public const string REASON_IN_USE = 'In use by another program';
     public const string REASON_PROCESSED = 'Already processed by this task';
     public const string REASON_FILTERED = 'Excluded by the filter';
-    public const string REASON_STAGED = 'Output is waiting in Staged Files';
+    public const string REASON_STAGED = 'Output is waiting in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE;
     /**
      * Why a task that changes files passes over a file whose output from another task waits, with
      * that task's name, because the change would leave the waiting output with no original to
      * replace.
      */
-    public const string REASON_STAGED_BY_OTHER_TASK = 'The output of %s is waiting in Staged Files, so accept or reject it first';
+    public const string REASON_STAGED_BY_OTHER_TASK = 'The output of %s is waiting in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ', so accept or reject it first';
     public const string REASON_RUN_TIME_LIMIT = 'Not reached before the time limit per run';
     public const string REASON_OUTSIDE_LIBRARY = 'Outside every library';
     public const string REASON_GONE_BEFORE_CHANGE = 'Moved or deleted before the change started';

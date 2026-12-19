@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Facts;
 
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
@@ -257,7 +258,7 @@ final readonly class SubtitleComparison
 
             return 'This subtitle runs at another speed than ' . $reference . '. With the speed changed from ' . $from . ' to ' . $to . ' frames per second'
                 . ($moved === '' ? '' : ' and the lines moved ' . $moved) . ', ' . $agreeing . '.'
-                . ($opensBasicSync ? ' Basic Sync opens with that speed' . ($moved === '' ? '' : ' and offset') . ' filled in, ' . $watch : '');
+                . ($opensBasicSync ? NameMark::fromStars(' *Basic Sync* opens with that speed') . ($moved === '' ? '' : ' and offset') . ' filled in, ' . $watch : '');
         }
         if ($moved === '') {
             $within = (int) round(abs($match->offsetMs) / 100) === 0 ? 'at the same moments as ' : 'within about ' . DurationFormatter::offsetWords($match->offsetMs) . ' of ';
@@ -266,6 +267,6 @@ final readonly class SubtitleComparison
         }
 
         return 'This subtitle is about ' . DurationFormatter::offsetWords($match->offsetMs) . ($match->offsetMs < 0 ? ' late' : ' early') . ' against ' . $reference
-            . '. Moved ' . $moved . ', ' . $agreeing . '.' . ($opensBasicSync ? ' Basic Sync opens with that offset filled in, ' . $watch : '');
+            . '. Moved ' . $moved . ', ' . $agreeing . '.' . ($opensBasicSync ? NameMark::fromStars(' *Basic Sync* opens with that offset filled in, ') . $watch : '');
     }
 }

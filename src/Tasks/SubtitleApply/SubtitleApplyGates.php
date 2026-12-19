@@ -37,19 +37,19 @@ final readonly class SubtitleApplyGates
 {
     public const string IMAGE_BASED = 'Image-based subtitles have no text.';
 
-    public const string TRACK_EDIT_CONTAINER = 'Edit Tracks changes MKV, MP4, and M4V files only.';
+    public const string TRACK_EDIT_CONTAINER = NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' changes MKV, MP4, and M4V files only.';
 
     public const string EXTRACT_EXTERNAL = 'Only embedded tracks can be extracted.';
 
-    public const string EXTRACT_CONTAINER = 'Extract Subtitles reads tracks from MKV videos only.';
+    public const string EXTRACT_CONTAINER = NameMark::OPEN . 'Extract Subtitles' . NameMark::CLOSE . ' reads tracks from MKV videos only.';
 
     public const string EXTRACT_FORMAT = 'This track\'s format cannot be written to a file.';
 
     public const string EMBED_EMBEDDED = 'This track is already in its video.';
 
-    public const string EMBED_MP4_IMAGE = 'MP4 takes text subtitles only. Turn on Convert Video to MKV to embed this file.';
+    public const string EMBED_MP4_IMAGE = 'MP4 takes text subtitles only. Turn on ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' to embed this file.';
 
-    public const string EMBED_CONTAINER = 'Only MKV and MP4 keep their container. Turn on Convert Video to MKV to embed into this video.';
+    public const string EMBED_CONTAINER = 'Only MKV and MP4 keep their container. Turn on ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' to embed into this video.';
 
     /** Convert Embedded ASS to SRT's option that converts a styled track too. */
     private const string CONVERT_STYLED = 'convert_styled';
@@ -184,7 +184,7 @@ final readonly class SubtitleApplyGates
 
         return $styling === null || !$styling->isStyled()
             ? null
-            : $styling->description() . ' ' . ConvertAssToSrt::STYLED_OPTION_LABEL . ' is off.';
+            : $styling->description() . ' ' . NameMark::of(ConvertAssToSrt::STYLED_OPTION_LABEL) . ' is off.';
     }
 
     /**

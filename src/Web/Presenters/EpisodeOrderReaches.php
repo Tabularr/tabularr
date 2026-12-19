@@ -7,6 +7,7 @@ namespace App\Web\Presenters;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\MediaServer\Plexmatch\PlexmatchFacts;
 use App\MediaServer\Plexmatch\PlexmatchRefusal;
 use App\MediaServer\Plexmatch\PlexmatchRule;
@@ -384,7 +385,7 @@ final class EpisodeOrderReaches
             // Emby keeps a watched mark on the episode number, and its Absolute order gives the files
             // of a later season the numbers of season one's (lab, 2026-12-07).
             if ($type === 'Emby' && str_starts_with($line->value, 'absolute:') && count(array_filter(array_keys($row->onDisk), static fn(int $season): bool => $season >= 1)) > 1) {
-                return $reach->withWarn('In Absolute, Emby moves the watched marks of later seasons to other files and hides some files as duplicates.');
+                return $reach->withWarn(NameMark::fromStars('In *Absolute*, Emby moves the watched marks of later seasons to other files and hides some files as duplicates.'));
             }
 
             $fewer = self::fewerInOrder($shows, $line, $server->name);
@@ -394,7 +395,7 @@ final class EpisodeOrderReaches
 
         return $panel(EpisodeOrderReach::NOT_POSSIBLE, match (true) {
             !$server->listsRead => 'Tabularr has not read the orders ' . $type . ' offers for this series yet.',
-            $group && $type === 'Jellyfin' => 'Tabularr sets a TMDB episode group in Jellyfin only when it is the series\' one DVD or one Absolute group.',
+            $group && $type === 'Jellyfin' => NameMark::fromStars('Tabularr sets a TMDB episode group in Jellyfin only when it is the series\' one DVD or one *Absolute* group.'),
             $group              => $type . ' cannot be set to one of TMDB\'s episode groups.',
             default             => $type . ' does not list this order under Display order for this series.',
         });
@@ -695,7 +696,7 @@ final class EpisodeOrderReaches
         }
         if ($tvdb) {
             return $row->tvdbUrl === ''
-                ? new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_POSSIBLE, 'This series has no TVDB ID.')
+                ? new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_POSSIBLE, NameMark::fromStars('This series has no *TVDB ID*.'))
                 : new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::ACTION, 'Correct the episodes of this order on TVDB, so it has every episode at its own number.', EpisodeOrderPanelAction::CorrectOnSite, url: $row->tvdbUrl, linkLabel: 'Opens this series on TVDB');
         }
         if ($row->tmdbId === '') {

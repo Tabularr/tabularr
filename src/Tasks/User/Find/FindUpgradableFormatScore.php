@@ -123,7 +123,7 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor implements RunCom
     private const string AT_TARGET = 'Score {score}, at or over the target of {target}';
 
     #[SkipReason(when: 'The file scores under the target by less than *Minimum Score Gap*.')]
-    private const string NEAR_MISS = 'Score {score}, {gap} under the target of {target}, which is less than the Minimum Score Gap of {minimum}';
+    private const string NEAR_MISS = 'Score {score}, {gap} under the target of {target}, which is less than the *Minimum Score Gap* of {minimum}';
 
     public function __construct(
         Config           $config,

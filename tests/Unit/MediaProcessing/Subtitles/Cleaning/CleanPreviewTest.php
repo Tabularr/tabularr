@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StringUtils;
 use App\Core\Utils\SubtitleLanguageFromName;
@@ -307,9 +308,9 @@ final class CleanPreviewTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $changes = $result->getValue()['changes'];
         self::assertSame([
-            ['protected', 1, 'The cue holds a string from Strings to Keep.'],
-            ['removed', 2, 'The cue holds a string from Strings to Remove.'],
-            ['protected', 4, 'The cue holds a string from Strings to Keep.'],
+            ['protected', 1, 'The cue holds a string from ' . NameMark::of('Strings to Keep') . '.'],
+            ['removed', 2, 'The cue holds a string from ' . NameMark::of('Strings to Remove') . '.'],
+            ['protected', 4, 'The cue holds a string from ' . NameMark::of('Strings to Keep') . '.'],
         ], array_map(static fn(array $change): array => [$change['kind'], $change['originalIndex'], $change['reason']], $changes));
         $after = $result->getValue()['afterText'];
         self::assertStringContainsString('www.opensubtitles.org', $after);
@@ -336,10 +337,10 @@ final class CleanPreviewTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([
-            ['protected', 1, 'The cue holds a string from Strings to Keep.'],
-            ['removed', 2, 'The cue holds a string from Strings to Remove.'],
-            ['protected', 4, 'The cue holds a string from Strings to Keep.'],
-            ['removed', 5, 'The cue holds a string from Strings to Remove.'],
+            ['protected', 1, 'The cue holds a string from ' . NameMark::of('Strings to Keep') . '.'],
+            ['removed', 2, 'The cue holds a string from ' . NameMark::of('Strings to Remove') . '.'],
+            ['protected', 4, 'The cue holds a string from ' . NameMark::of('Strings to Keep') . '.'],
+            ['removed', 5, 'The cue holds a string from ' . NameMark::of('Strings to Remove') . '.'],
         ], array_map(static fn(array $change): array => [$change['kind'], $change['originalIndex'], $change['reason']], $result->getValue()['changes']));
         $path = $this->createTemporaryDirectory('clean-saved-strings') . '/Show.en.srt';
         file_put_contents($path, $source);
@@ -512,7 +513,7 @@ final class CleanPreviewTest extends TestCase
         self::assertFalse($result->getValue()['wouldWrite']);
         self::assertSame(self::SRT, $result->getValue()['afterText']);
         self::assertSame([], $result->getValue()['changes']);
-        self::assertStringContainsString('outside Subtitle Languages to Clean', $result->getValue()['skipped']);
+        self::assertStringContainsString('outside ' . NameMark::of('Subtitle Languages to Clean'), $result->getValue()['skipped']);
     }
 
     /**

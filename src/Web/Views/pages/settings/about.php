@@ -6,6 +6,7 @@ use App\Web\About\ProjectCredit;
 use App\Web\About\ProjectCredits;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Logo;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -31,7 +32,7 @@ require __DIR__ . '/../../partials/settings/_shell.php';
 $creditRow = static fn(ProjectCredit $credit): string => '<div class="settings-row">'
     . '<div class="settings-row-key">'
     . '<strong><a class="reference-link" href="' . ViewEscape::escape($credit->url) . '" target="_blank" rel="noopener noreferrer">' . ViewEscape::escape($credit->name) . '</a></strong>'
-    . '<span class="settings-row-desc">' . ViewEscape::escape($credit->role) . '</span>'
+    . '<span class="settings-row-desc">' . OptionName::marked($credit->role) . '</span>'
     . '</div>'
     . '<div class="settings-row-value"><span class="settings-fact-caption">' . ViewEscape::escape($credit->license) . '</span></div>'
     . '</div>';

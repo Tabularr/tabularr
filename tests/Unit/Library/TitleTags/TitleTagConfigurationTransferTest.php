@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ResultSubtype;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Remote\HeldTagLink;
 use App\Library\TitleTags\State\TitleTagSends;
@@ -594,7 +595,7 @@ final class TitleTagConfigurationTransferTest extends TestCase
 
         self::assertTrue($import->isFailure());
         self::assertSame(
-            'The sync settings of the connection sonarr_main cannot be imported. Choose Off, Review, or Automatic for the mode.',
+            NameMark::fromStars('The sync settings of the connection sonarr_main cannot be imported. Choose *Off*, *Review*, or *Automatic* for the mode.'),
             $import->getMessage(),
         );
         self::assertSame(0, $this->scalar($target, 'SELECT COUNT(*) FROM tags'));

@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaTable\Presets;
 
 use App\Core\Database\Migration\PresetShapes;
 use App\Core\Utils\ImportLimit;
+use App\Core\Utils\NameMark;
 use App\MediaTable\Presets\PresetFile;
 use App\MediaTable\Presets\PresetFileReader;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -80,11 +81,11 @@ final class PresetFileReaderTest extends TestCase
     {
         return [
             'an unknown column' => ['column', [['key' => 'file.filename'], ['key' => 'new.thing']], ['Column 2: “new.thing” is not a column this version knows. The column was left out.']],
-            'an unknown format' => ['column', [['key' => 'file.filename', 'format' => 'glow']], ['Column 1: “glow” is not a format this column takes. Its format is Auto.']],
-            'an unknown width' => ['column', [['key' => 'file.filename', 'width' => '3fr']], ['Column 1: “3fr” is not a width this column takes. Its width is Auto.']],
+            'an unknown format' => ['column', [['key' => 'file.filename', 'format' => 'glow']], [NameMark::fromStars('Column 1: “glow” is not a format this column takes. Its format is *Auto*.')]],
+            'an unknown width' => ['column', [['key' => 'file.filename', 'width' => '3fr']], [NameMark::fromStars('Column 1: “3fr” is not a width this column takes. Its width is *Auto*.')]],
             'an unknown part of a column' => ['column', [['key' => 'file.filename', 'glow' => 2]], ['Column 1: “glow” is not a part of a column this version knows. It was left out.']],
             'a part that holds nothing' => ['column', [['key' => 'file.filename', 'glow' => false, 'a' => '', 'b' => null, 'c' => []]], []],
-            'an unknown Also Show' => ['filter', ['rules' => [self::RULE], 'additional_files' => 'season'], ['“season” is not an Also Show choice this version knows. Also Show was set to Only Matching Files.']],
+            'an unknown Also Show' => ['filter', ['rules' => [self::RULE], 'additional_files' => 'season'], [NameMark::fromStars('“season” is not an *Also Show* choice this version knows. *Also Show* was set to Only Matching Files.')]],
             'an unknown column of a style' => ['style', ['styles' => [['columns' => [['source' => 'file', 'field' => 'filename'], ['source' => 'new', 'field' => 'thing']]] + self::STYLE]], ['Style 1: “new.thing” is not a column this version knows. The column was left out.']],
             'an unknown part of a style' => ['style', ['styles' => [['glow' => 1, 'beam' => 1] + self::STYLE]], ['Style 1: “glow” and “beam” are not parts of a style this version knows. They were left out.']],
             'many unknown parts' => ['style', ['styles' => [['a' => 1, 'b' => 1, 'c' => 1, 'd' => 1, 'e' => 1] + self::STYLE]], ['Style 1: “a”, “b”, “c”, and 2 more are not parts of a style this version knows. They were left out.']],

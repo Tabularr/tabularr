@@ -12,6 +12,7 @@ use App\Core\AppAddress;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\MediaManager\MediaManagerWebhookSetup;
 use App\MediaManager\MediaManagerWebhookSetups;
@@ -116,7 +117,7 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
 
         $unreached = $this->check($id);
         self::assertSame('Sonarr tried http://192.168.1.10:7676 and got no answer, so it cannot reach Tabularr there.', $unreached['apps'][0]['line']);
-        self::assertSame('Set Tabularr Address on ' . SettingsPath::General->value . ' to an address that Sonarr can reach.', $unreached['line']);
+        self::assertSame(NameMark::fromStars('Set *Tabularr Address* on ') . SettingsPath::General->value . ' to an address that Sonarr can reach.', $unreached['line']);
         $this->refusing = [self::BROWSER];
         self::assertSame(
             'Sonarr tried http://192.168.1.10:7676 and reached a server that did not answer as Tabularr, so it cannot reach Tabularr there.',
@@ -201,12 +202,12 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
             'Sonarr tried http://192.168.1.10:7676 and got no answer, so it cannot reach Tabularr there.',
             'Sonarr 4K tried http://192.168.1.10:7676 and got no answer, so it cannot reach Tabularr there.',
         ], array_column($checked['apps'], 'line'));
-        self::assertSame('Set Tabularr Address on ' . SettingsPath::General->value . ' to an address that Sonarr and Sonarr 4K can reach.', $checked['line']);
+        self::assertSame(NameMark::fromStars('Set *Tabularr Address* on ') . SettingsPath::General->value . ' to an address that Sonarr and Sonarr 4K can reach.', $checked['line']);
         self::assertSame([
             'Sonarr tried http://192.168.1.10:7676 and got no answer, so Tabularr sent it no token and added no webhook.',
             'Sonarr 4K tried http://192.168.1.10:7676 and got no answer, so Tabularr sent it no token and added no webhook.',
         ], array_column($added['apps'], 'line'));
-        self::assertSame('Set Tabularr Address on ' . SettingsPath::General->value . ' to an address that Sonarr and Sonarr 4K can reach.', $added['line']);
+        self::assertSame(NameMark::fromStars('Set *Tabularr Address* on ') . SettingsPath::General->value . ' to an address that Sonarr and Sonarr 4K can reach.', $added['line']);
     }
 
     /**
@@ -247,7 +248,7 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
         self::assertFalse($added['apps'][0]['added']);
         self::assertSame('Sonarr tried http://192.168.1.10:7676 and got no answer, so Tabularr sent it no token and added no webhook.', $added['apps'][0]['line']);
         self::assertSame([], $this->sentTokens, 'no token left Tabularr');
-        self::assertSame('Set Tabularr Address on ' . SettingsPath::General->value . ' to an address that Sonarr can reach.', $added['line']);
+        self::assertSame(NameMark::fromStars('Set *Tabularr Address* on ') . SettingsPath::General->value . ' to an address that Sonarr can reach.', $added['line']);
         self::assertSame([], $this->held['sonarr'] ?? []);
     }
 
@@ -270,7 +271,7 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
             'Sonarr tried http://192.168.1.10:7676 and reached a server that did not answer as Tabularr, so Tabularr sent it no token and added no webhook.',
             $added['apps'][0]['line'],
         );
-        self::assertSame('Set Tabularr Address on ' . SettingsPath::General->value . ' to an address that Sonarr can reach.', $added['line']);
+        self::assertSame(NameMark::fromStars('Set *Tabularr Address* on ') . SettingsPath::General->value . ' to an address that Sonarr can reach.', $added['line']);
         self::assertSame([], $this->held['sonarr'] ?? []);
 
         $this->refusing = [];

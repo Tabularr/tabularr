@@ -13,6 +13,7 @@ use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Triggers\TriggerRepository;
@@ -71,7 +72,7 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
         $everyApp = array_values($everyApp);
         $to = $change['to'];
         $opening = sprintf(
-            "Tabularr's port is now %d, and the %s that Setup's Automation step added to %s may still call port %s, where Tabularr no longer answers.",
+            NameMark::fromStars("Tabularr's port is now %d, and the %s that *Setup*'s Automation step added to %s may still call port %s, where Tabularr no longer answers."),
             $to,
             CountFormatter::noun(count($everyApp), 'webhook', 'webhooks'),
             ListWords::joined($everyApp),
@@ -93,7 +94,7 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
         $asking = $this->asking();
         $running = $asking !== [];
         $one = count($apps) === 1;
-        $moveSentence = sprintf('Update Webhooks asks %s and moves only the webhook Setup added to port %d.', $one ? $named : 'each app', $to);
+        $moveSentence = sprintf(NameMark::fromStars('*Update Webhooks* asks %s and moves only the webhook *Setup* added to port %d.'), $one ? $named : 'each app', $to);
 
         return [
             new HealthIssue(
@@ -107,9 +108,9 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
                     SetupWebhookPortMove::URL,
                     'Update Webhooks',
                     [],
-                    sprintf('Move the %s Setup added to port %d?', $one ? 'webhook' : 'webhooks', $to),
+                    sprintf(NameMark::fromStars('Move the %s *Setup* added to port %d?'), $one ? 'webhook' : 'webhooks', $to),
                     sprintf(
-                        'Tabularr asks %s for the webhook named %s that Setup added, and moves it to port %d when it calls port %s. '
+                        NameMark::fromStars('Tabularr asks %s for the webhook named %s that *Setup* added, and moves it to port %d when it calls port %s. ')
                         . '%s gets a new token for it, and every other webhook stays as it is.',
                         $named,
                         SetupTriggers::WEBHOOK_NAME,
@@ -176,11 +177,11 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
         if ($off === []) {
             return [];
         }
-        $page = SettingsPath::Connections->value;
+        $page = NameMark::of(SettingsPath::Connections->value);
 
         return [count($off) === 1
-            ? sprintf('The connection to %1$s is turned off on %2$s, so Update Webhooks does not ask %1$s until the connection is turned on again.', $off[0], $page)
-            : sprintf('The connections to %1$s are turned off on %2$s, so Update Webhooks does not ask those apps until their connections are turned on again.', ListWords::joined($off), $page)];
+            ? sprintf(NameMark::fromStars('The connection to %1$s is turned off on %2$s, so *Update Webhooks* does not ask %1$s until the connection is turned on again.'), $off[0], $page)
+            : sprintf(NameMark::fromStars('The connections to %1$s are turned off on %2$s, so *Update Webhooks* does not ask those apps until their connections are turned on again.'), ListWords::joined($off), $page)];
     }
 
     /**
@@ -190,11 +191,11 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
      */
     private static function onlyOffSentences(array $off, int $port): string
     {
-        $page = SettingsPath::Connections->value;
+        $page = NameMark::of(SettingsPath::Connections->value);
         if (count($off) === 1) {
             return sprintf(
                 'The connection to %1$s is turned off on %2$s, so Tabularr does not ask %1$s. '
-                . 'Once the connection is turned on again, this item offers Update Webhooks, which moves the webhook to port %3$d. '
+                . NameMark::fromStars('Once the connection is turned on again, this item offers *Update Webhooks*, which moves the webhook to port %3$d. ')
                 . 'If Tabularr no longer uses %1$s, removing its connection there ends this item.',
                 $off[0],
                 $page,
@@ -204,7 +205,7 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
 
         return sprintf(
             'The connections to %1$s are turned off on %2$s, so Tabularr does not ask those apps. '
-            . 'Once a connection is turned on again, this item offers Update Webhooks, which moves its webhook to port %3$d. '
+            . NameMark::fromStars('Once a connection is turned on again, this item offers *Update Webhooks*, which moves its webhook to port %3$d. ')
             . 'Removing the connection of an app Tabularr no longer uses ends this item for that app.',
             ListWords::joined($off),
             $page,

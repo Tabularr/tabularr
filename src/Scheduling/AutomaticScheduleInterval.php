@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\LibraryFileCount;
 use App\Scheduling\Models\Schedule;
@@ -34,7 +35,7 @@ class AutomaticScheduleInterval
     public function resolve(Schedule $schedule): Result
     {
         if (!$this->isEligible($schedule)) {
-            return Result::invalidArgumentFailure('Automatic intervals are available for Scan & Update system schedules.');
+            return Result::invalidArgumentFailure(NameMark::fromStars('Automatic intervals are available for *Scan & Update* system schedules.'));
         }
         $count = $this->files->count()->log($this->resultHandler, __METHOD__);
         if ($count->isFailure()) {

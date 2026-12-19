@@ -17,6 +17,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 
@@ -71,7 +72,7 @@ class TrashLocations
             if (!is_dir($configured)) {
                 return Result::fileSystemFailure('The trash folder does not exist: ' . $configured
                     . '. Nothing can be moved to the trash until it is back. Reconnect the drive, '
-                    . 'or set a different trash folder under ' . SettingsPath::Trash->value . '.')->withCategory(LogCategory::forClass(self::class));
+                    . 'or set a different trash folder under ' . NameMark::of(SettingsPath::Trash->value) . '.')->withCategory(LogCategory::forClass(self::class));
             }
             $detail = $this->writeAccess->notWritableDetail($configured);
             if ($detail !== null) {
@@ -109,8 +110,8 @@ class TrashLocations
     private static function advice(string $detail): string
     {
         return FileSystemErrorKind::of($detail) === FileSystemErrorKind::ReadOnly
-            ? 'Make the drive writable, or choose another trash folder on ' . SettingsPath::Trash->value . '.'
-            : FolderWriteAdvice::forDetail($detail) . ', or set a different trash folder under ' . SettingsPath::Trash->value . '.';
+            ? 'Make the drive writable, or choose another trash folder on ' . NameMark::of(SettingsPath::Trash->value) . '.'
+            : FolderWriteAdvice::forDetail($detail) . ', or set a different trash folder under ' . NameMark::of(SettingsPath::Trash->value) . '.';
     }
 
     /**

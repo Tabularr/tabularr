@@ -11,6 +11,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ImportLimit;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\VisibleText;
 use App\MediaTable\Presets\PresetLimits;
@@ -87,7 +88,7 @@ final class TrackPresetController
             $preset = $result->getValue();
             if ($preset->taskKey !== $this->taskRegistry->keyFor(EditTracks::class)) {
                 $this->logger->notice("Preset $presetId is not an Edit Tracks preset.", LogCategory::forClass(self::class));
-                return Response::html(InlineStatus::error('This is not an Edit Tracks preset.'), 400);
+                return Response::html(InlineStatus::error(NameMark::fromStars('This is not an *Edit Tracks* preset.')), 400);
             }
         }
 
@@ -139,7 +140,7 @@ final class TrackPresetController
         $presetId = $request->getIntInput('preset_id', 0);
         $stored = $presetId > 0 ? $this->taskPresetRepository->getById($presetId)->log($this->resultHandler, __METHOD__) : null;
         if ($stored !== null && ($stored->isFailure() || $stored->getValue()->taskKey !== $this->taskRegistry->keyFor(EditTracks::class))) {
-            return $this->error('Edit Tracks preset not found.', 404);
+            return $this->error(NameMark::fromStars('*Edit Tracks* preset not found.'), 404);
         }
         $preset = $stored?->getValue();
         $canonical = $parsed->getValue()->toArray();
@@ -526,7 +527,7 @@ final class TrackPresetController
         }
         $preset = $this->taskPresetRepository->getById($presetId)->log($this->resultHandler, __METHOD__);
         if ($preset->isFailure() || $preset->getValue()->taskKey !== $this->taskRegistry->keyFor(EditTracks::class)) {
-            return $this->error('Edit Tracks preset not found.', 404);
+            return $this->error(NameMark::fromStars('*Edit Tracks* preset not found.'), 404);
         }
         return $preset->getValue();
     }

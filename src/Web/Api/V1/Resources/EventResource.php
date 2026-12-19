@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Api\V1\Resources;
 
 use App\Core\Events\EventEntry;
+use App\Core\Utils\NameMark;
 use App\Web\Api\V1\Http\Timestamp;
 
 /**
@@ -23,7 +24,7 @@ final class EventResource
             'type'        => $event->type,
             'domain'      => $event->eventType()?->domain()->value,
             'level'       => $event->level,
-            'message'     => $event->message,
+            'message'     => NameMark::plain($event->message),
             'jobId'       => $event->jobId,
             'repeatCount' => $event->repeatCount,
             'createdAt'   => Timestamp::fromDb($event->createdAt),

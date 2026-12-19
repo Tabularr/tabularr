@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Core\Utils\NameMark;
+
 /** Whether the media server monitors the folders bound to its connection. */
 enum FolderWatchStatus: string
 {
@@ -54,8 +56,8 @@ enum FolderWatchStatus: string
         $folders = $this === self::Some ? 'some of the folders of its library paths' : 'the folders of its library paths';
 
         return $requests === ScanRequests::App
-            ? 'Files added or moved outside Tabularr, ' . $example . ', stay unknown to ' . $object . ' until its next scan. ' . $subject . ' does not watch ' . $folders . ', and Scan Requests covers only Tabularr\'s changes.'
-            : 'New and moved files stay unknown to ' . $object . ' until its next scan. ' . $subject . ' does not watch ' . $folders . ', and Scan Requests is Off.';
+            ? 'Files added or moved outside Tabularr, ' . $example . ', stay unknown to ' . $object . ' until its next scan. ' . $subject . ' does not watch ' . $folders . NameMark::fromStars(', and *Scan Requests* covers only Tabularr\'s changes.')
+            : 'New and moved files stay unknown to ' . $object . ' until its next scan. ' . $subject . ' does not watch ' . $folders . NameMark::fromStars(', and *Scan Requests* is *Off*.');
     }
 
     /**

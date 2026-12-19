@@ -19,6 +19,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Cleanup\TrashPathProvider;
@@ -107,7 +108,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
             'key'         => 'intro_padding_seconds',
             'type'        => 'number',
             'label'       => 'Expected Intro Length',
-            'description' => 'The cut is sought this far after the exact fraction of the runtime, assuming the next episode opens with credits, and never farther than half the Cut Search Window.',
+            'description' => 'The cut is sought this far after the exact fraction of the runtime, assuming the next episode opens with credits, and never farther than half the ' . NameMark::OPEN . 'Cut Search Window' . NameMark::CLOSE . '.',
             'min'         => 0,
             'unit'        => 'seconds',
         ],
@@ -276,7 +277,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     private const string UNCUT_SUBTITLES = '%s cannot be cut at the parts, because %s, so %s to the trash with the original and no part gets %s.';
 
     /** What a split says when Wait When Unsure keeps its parts, with why each unsure cut is unsure. */
-    private const string UNSURE_WAITS = 'Finished Output is Wait When Unsure, and %s, so the parts wait in Staged Files.';
+    private const string UNSURE_WAITS = NameMark::OPEN . 'Finished Output' . NameMark::CLOSE . ' is ' . NameMark::OPEN . 'Wait When Unsure' . NameMark::CLOSE . ', and %s, so the parts wait in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . '.';
 
     /** What the row of a split a person set the cuts of says, with the cuts. */
     private const string CUT_WHERE_SET = 'The file is cut where you set the cuts, at %s.';
@@ -535,7 +536,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
                 // The notes about the search, such as one that a search failed, follow the way to
                 // cut the file, because they say why nothing was found.
                 $skip = TaskSkip::of(self::UNCONFIRMED_CUT, times: $times)
-                    ->withDetail(FileReportDetail::text(sprintf('Turn on Allow Unconfirmed Cuts to cut it at %s, or set the cuts yourself with %s.', $share, self::CHOOSE_CUTS)));
+                    ->withDetail(FileReportDetail::text(sprintf(NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at %s, or set the cuts yourself with %s.'), $share, NameMark::of(self::CHOOSE_CUTS))));
                 foreach ($plan->notes as $note) {
                     $skip = $skip->withDetail(FileReportDetail::text($note));
                 }
@@ -680,7 +681,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         // A subtitle whose times cannot be moved waits for a look whatever Finished Output says,
         // because it goes to the trash whole with the original once the parts are installed.
         if ($reviewReason !== null) {
-            $this->logger->info('Split completed. The parts wait in Staged Files for a look. ' . $reviewReason);
+            $this->logger->info(NameMark::fromStars('Split completed. The parts wait in *Staged Files* for a look. ') . $reviewReason);
             return Result::successWithObject(
                 ProcessOutcome::staged(...$files)
                     ->withReport($this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $cutNote, $reviewReason)->withAdjustment($timeline))
@@ -689,7 +690,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         }
 
         if ($taskRunFile->holdsOutput()) {
-            $this->logger->info('Split completed. Finished Output is Always Wait, so the parts wait in Staged Files.');
+            $this->logger->info(NameMark::fromStars('Split completed. *Finished Output* is *Always Wait*, so the parts wait in *Staged Files*.'));
             return Result::successWithObject(
                 ProcessOutcome::staged(...$files)->withReport($this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $cutNote)->withAdjustment($timeline)),
             );
@@ -707,7 +708,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         if ($installed->isFailure()) {
             if ($recorded !== null && StagedOutputInstaller::placedAny($files)) {
                 $this->stagedOutputHolder->keepUnfinished($recorded);
-                return Result::fileSystemFailure('Could not install every split part, so the split waits in Staged Files, where Accept puts the rest in place')->withCause($installed);
+                return Result::fileSystemFailure(NameMark::fromStars('Could not install every split part, so the split waits in *Staged Files*, where *Accept* puts the rest in place'))->withCause($installed);
             }
             if ($recorded !== null) {
                 $this->stagedOutputHolder->forget($recorded);
@@ -796,7 +797,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $segments,
         );
 
-        $report = FileReport::summary('Split into ' . CountFormatter::withNoun(count($segments), 'part', 'parts') . ', waiting in Staged Files')
+        $report = FileReport::summary('Split into ' . CountFormatter::withNoun(count($segments), 'part', 'parts') . NameMark::fromStars(', waiting in *Staged Files*'))
             ->withDetail(FileReportDetail::tags('Parts', $items, FileReportTagTone::Added));
         if ($subtitleParts !== []) {
             $report = $report->withDetail(FileReportDetail::tags('Subtitles', self::nameTags(array_map(static fn(SplitSubtitlePart $part): string => $part->finalPath, $subtitleParts)), FileReportTagTone::Added));

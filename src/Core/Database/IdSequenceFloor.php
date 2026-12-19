@@ -7,6 +7,7 @@ namespace App\Core\Database;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 
 /**
  * Keeps a database that comes back from a backup, or is built new, from issuing an id again.
@@ -156,9 +157,9 @@ final class IdSequenceFloor
         'cache_folder_view_dirs.view_id'                   => 'A row of runtime cache_folder_views.',
         'cache_folder_view_members.view_id'                => 'A row of runtime cache_folder_views.',
         'cache_folder_view_members.dir_id'                 => 'A row of runtime cache_folder_view_dirs.',
-        'cache_folder_view_members.file_id'                => 'A file of the database a kept Folder view was built from, which a restore never reads, because the restored change journal has a new token and the view is built again.',
+        'cache_folder_view_members.file_id'                => 'A file of the database a kept ' . NameMark::OPEN . 'Folder' . NameMark::CLOSE . ' view was built from, which a restore never reads, because the restored change journal has a new token and the view is built again.',
         'cache_flat_order_files.order_id'                  => 'A row of runtime cache_flat_orders.',
-        'cache_flat_order_files.file_id'                   => 'A file of the database a kept Flat view order was built from, which a restore never reads, because the restored change journal has a new token and the order is built again.',
+        'cache_flat_order_files.file_id'                   => 'A file of the database a kept ' . NameMark::OPEN . 'Flat' . NameMark::CLOSE . ' view order was built from, which a restore never reads, because the restored change journal has a new token and the order is built again.',
         'cache_title_set_positions.set_id'               => 'A row of runtime cache_title_sets.',
         'cache_query_set_keys.set_id'                      => 'A row of runtime cache_query_sets.',
         'cache_query_set_groups.set_id'                    => 'A row of runtime cache_query_sets.',

@@ -7,6 +7,7 @@ namespace App\Web\Services;
 use App\Config\SettingsRegistry;
 use App\Core\AppVersion;
 use App\Core\Process\ExternalTool;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Web\Config\AppDestination;
 use App\Web\Config\KeyboardShortcut;
@@ -388,7 +389,8 @@ final class SettingsSearchIndex
                 'keys' => [$tool->settingKey()],
                 'section' => self::TOOLS_SECTION,
                 'label' => $tool->label(),
-                'description' => $tool->purpose(),
+                // The search shows a description plain, so a name the purpose marks is plain words here.
+                'description' => NameMark::plain($tool->purpose()),
                 'unit' => '',
             ],
             ExternalTool::cases(),

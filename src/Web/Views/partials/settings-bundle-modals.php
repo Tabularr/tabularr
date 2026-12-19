@@ -197,7 +197,7 @@ $groupCardHtml = static function (string $name, string $group, string $descripti
                                         <span class="icon-tile icon-tile--xs" aria-hidden="true"><?= $leftOutIconHtml ?></span>
                                         <span class="bundle-left-out__text">
                                             <span class="bundle-left-out__name"><?= ViewEscape::escape($item['label']) ?></span>
-                                            <span class="bundle-left-out__detail"><?= ViewEscape::escape($item['detail']) ?></span>
+                                            <span class="bundle-left-out__detail"><?= OptionName::marked($item['detail']) ?></span>
                                         </span>
                                     </li>
                                 <?php endforeach; ?>

@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DirectoryTools;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Library\Cleanup\TrashLocations;
 
@@ -88,12 +89,12 @@ class DirectorySizeMeter
             if ($missing !== []) {
                 $this->logger->warning(sprintf(
                     '%s could not be measured, because the folder is not there. Reconnect its drive or share, '
-                    . 'or change the folder under ' . SettingsPath::Trash->value . '.',
+                    . 'or change the folder under ' . NameMark::of(SettingsPath::Trash->value) . '.',
                     ListWords::firstAndMore($missing),
                 ), LogCategory::forClass(self::class));
             } elseif (!$stats['complete']) {
                 $this->logger->warning(sprintf(
-                    'The size of %s is at least what ' . SettingsPath::Status->value . ' shows, because it holds too many files to measure in full.',
+                    'The size of %s is at least what ' . NameMark::of(SettingsPath::Status->value) . ' shows, because it holds too many files to measure in full.',
                     ListWords::firstAndMore($paths),
                 ), LogCategory::forClass(self::class));
             }

@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Services;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameNfoFiles;
 use App\Nfo\OtherWriters\NfoOtherWriterText;
@@ -56,7 +57,7 @@ final class TaskTargetNoticesTest extends EpisodeRenameDatabaseTest
         $this->series(1, plex: true);
         $this->allowed = [];
 
-        self::assertSame('Watch history of Plex is saved and not put back, because Allow Writing Watch History is off under its Permissions in ' . SettingsPath::Connections->value . '.', $this->notices([], [$this->root])[1]);
+        self::assertSame(NameMark::fromStars('Watch history of Plex is saved and not put back, because Allow Writing Watch History is off under its *Permissions* in ') . NameMark::of(SettingsPath::Connections->value) . '.', $this->notices([], [$this->root])[1]);
     }
 
     /** With two Plex servers, the notice names the one that holds the series, not every Plex connection whose permission is off. */
@@ -69,11 +70,11 @@ final class TaskTargetNoticesTest extends EpisodeRenameDatabaseTest
         self::assertCount(1, $this->notices([], [$this->root]), 'Attic holds no chosen series, so its watch history is neither saved nor put back.');
 
         $this->exec("UPDATE mediaserver_titles SET connection_id = 5 WHERE media_title_id = 1");
-        self::assertSame('Watch history of Attic is saved and not put back, because Allow Writing Watch History is off under its Permissions in ' . SettingsPath::Connections->value . '.', $this->notices([], [$this->root])[1]);
+        self::assertSame(NameMark::fromStars('Watch history of Attic is saved and not put back, because Allow Writing Watch History is off under its *Permissions* in ') . NameMark::of(SettingsPath::Connections->value) . '.', $this->notices([], [$this->root])[1]);
 
         $this->series(2, plex: true);
         $this->allowed = [];
-        self::assertSame('Watch history of Plex and Attic is saved and not put back, because Allow Writing Watch History is off under their Permissions in ' . SettingsPath::Connections->value . '.', $this->notices([], [$this->root])[1]);
+        self::assertSame(NameMark::fromStars('Watch history of Plex and Attic is saved and not put back, because Allow Writing Watch History is off under their *Permissions* in ') . NameMark::of(SettingsPath::Connections->value) . '.', $this->notices([], [$this->root])[1]);
     }
 
     public function testASelectionOfFilesIsReadByItsFiles(): void

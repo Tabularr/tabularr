@@ -8,6 +8,7 @@ use App\Config\Automatic\AutomaticSettings;
 use App\Config\SettingsRegistry;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
@@ -34,7 +35,7 @@ final class FileNamingLongNamesViewTest extends TestCase
 
     public function testTheMessagesNameThePageAndTheRowTheUserFinds(): void
     {
-        self::assertSame(AppLink::text(SettingsDestination::FileNaming) . SettingsPath::LATER_ARROW . SettingsPath::held('Long Name Handling'), LongNamePolicy::SETTINGS_REFERENCE);
+        self::assertSame(NameMark::of(AppLink::text(SettingsDestination::FileNaming) . SettingsPath::LATER_ARROW . SettingsPath::held('Long Name Handling')), LongNamePolicy::SETTINGS_REFERENCE);
 
         $xpath = $this->render([], HostPlatform::Linux);
         self::assertSame(1, $this->queryCount($xpath, '//section[@id="long-names"]//strong[normalize-space()="Long Name Handling"]'));

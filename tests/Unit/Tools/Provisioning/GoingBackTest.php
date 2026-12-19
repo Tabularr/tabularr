@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tools\Provisioning;
 
+use App\Core\Utils\NameMark;
 use App\Tools\Provisioning\AppInstall;
 use App\Tools\Provisioning\GoingBack;
 use App\Tools\Provisioning\HostDistribution;
@@ -37,7 +38,8 @@ final class GoingBackTest extends TestCase
 
         $expected = [];
         foreach (GoingBack::cases() as $kind) {
-            $expected[$kind->value] = $kind->manualHow();
+            // The manual writes a name between asterisks where the app marks it.
+            $expected[$kind->value] = NameMark::stars($kind->manualHow());
         }
         self::assertSame($expected, $rows);
     }

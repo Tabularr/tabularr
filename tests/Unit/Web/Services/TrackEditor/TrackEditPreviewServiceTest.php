@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Services\TrackEditor;
 use App\Config\Config;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Models\MediaFile;
@@ -145,7 +146,7 @@ final class TrackEditPreviewServiceTest extends TestCase
     {
         $result = $this->service->compile([], TrackPresetChain::fromRequest([['recipe' => ['version' => 99]]]));
         self::assertTrue($result->isFailure());
-        self::assertSame('This preset was made for another version of Tabularr. Import it again, or make it again in the Tracks Preset Builder.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('This preset was made for another version of Tabularr. Import it again, or make it again in the *Tracks Preset Builder*.'), $result->getMessage());
     }
 
     public function testAVersionOneDraftIsRefused(): void
@@ -162,7 +163,7 @@ final class TrackEditPreviewServiceTest extends TestCase
         $this->mediainfoRepository->method('findRecordByMediaFileId')->willReturn(Result::successWithObject(
             new MediaInfoRecord(audioTracks: [new MediaInfoAudio(streamOrder: 0, streamKindOrder: 0, uniqueId: 'a', format: 'AAC', language: 'en')]),
         ));
-        $reason = 'No audio track matches Tracks to Keep, so the file is skipped.';
+        $reason = NameMark::fromStars('No audio track matches *Tracks to Keep*, so the file is skipped.');
 
         $result = $this->service->compile([5], TrackPresetChain::fromRequest([['recipe' => [
             'version' => 2,
@@ -223,7 +224,7 @@ final class TrackEditPreviewServiceTest extends TestCase
         $result = $this->service->compile([5], TrackPresetChain::fromRequest([['recipe' => TrackRecipeCodec::emptyRecipe()]]));
 
         self::assertTrue($result->isSuccess());
-        self::assertSame([['media_file_id' => 5, 'reason' => 'The tracks of this file have not been read. Scan it, then open Edit Tracks again.']], $result->getValue()['skipped']);
+        self::assertSame([['media_file_id' => 5, 'reason' => NameMark::fromStars('The tracks of this file have not been read. Scan it, then open *Edit Tracks* again.')]], $result->getValue()['skipped']);
     }
 
     /** An empty MediaInfo record reports the snapshot failure as the skip reason. */
@@ -249,7 +250,7 @@ final class TrackEditPreviewServiceTest extends TestCase
         $result = $this->service->compile([], TrackPresetChain::fromRequest([['id' => 3]]));
 
         self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertSame('This preset was made for another version of Tabularr. Import it again, or make it again in the Tracks Preset Builder.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('This preset was made for another version of Tabularr. Import it again, or make it again in the *Tracks Preset Builder*.'), $result->getMessage());
     }
 
     private function availableFile(): MediaFile

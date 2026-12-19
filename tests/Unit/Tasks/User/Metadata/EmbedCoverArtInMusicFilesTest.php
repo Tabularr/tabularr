@@ -10,6 +10,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Library\Files\TitleAudioFiles;
 use App\Library\Models\ArtworkFlags;
 use App\MediaProcessing\MusicTags\CoverImagePreparer;
@@ -223,7 +224,7 @@ final class EmbedCoverArtInMusicFilesTest extends ArtworkTest
 
         $outcome = $this->embed('01.flac', ['existing_covers' => 'replace'], ['finished_output' => 'wait-when-unsure']);
 
-        self::assertSame('Finished Output is Wait When Unsure, and the cover it replaces, 1400 × 1400, is larger than the new one, 1 × 1, so the file with the new cover waits in Staged Files.', $outcome->reviewReason);
+        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the cover it replaces, 1400 × 1400, is larger than the new one, 1 × 1, so the file with the new cover waits in *Staged Files*.'), $outcome->reviewReason);
     }
 
     public function testACoverMadeSmallerByLargestCoverSizeDoesNotWait(): void

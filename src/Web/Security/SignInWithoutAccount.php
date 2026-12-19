@@ -6,6 +6,7 @@ namespace App\Web\Security;
 
 use App\Auth\UserRepository;
 use App\Core\AppVersion;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 
@@ -75,7 +76,7 @@ final class SignInWithoutAccount
         return [
             'On the computer ' . AppVersion::NAME . ' runs on, open ' . AppVersion::NAME . "'s config.json and set " . self::SETTING . ' to ' . self::VALUE . '.',
             'Restart ' . AppVersion::NAME . ', because the change does nothing until the restart.',
-            'Open ' . self::SECURITY_PAGE . ', choose how visitors sign in under Authentication, set a username and a password, and save.',
+            'Open ' . self::SECURITY_PAGE . NameMark::fromStars(', choose how visitors sign in under *Authentication*, set a username and a password, and save.'),
         ];
     }
 

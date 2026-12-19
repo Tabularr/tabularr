@@ -16,6 +16,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SubtitleLanguageFromName;
@@ -360,7 +361,7 @@ final class EmbeddedTrackChecksTest extends TestCase
         $listed = $this->listLibrary();
 
         self::assertEquals(new ExistingSubtitlesListed('Series', 0, 1, 1, 1, 0), $listed);
-        self::assertSame('1 embedded subtitle of Series is listed on the New Subtitles page. 1 subtitle in another language and 1 subtitle that names no language were left out.', $listed->sentence());
+        self::assertSame(NameMark::fromStars('1 embedded subtitle of Series is listed on the *New Subtitles* page. 1 subtitle in another language and 1 subtitle that names no language were left out.'), $listed->sentence());
         self::assertSame([[$video, 2, 'EN']], $this->languagesOfRows());
     }
 

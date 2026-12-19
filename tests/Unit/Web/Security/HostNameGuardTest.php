@@ -150,6 +150,20 @@ final class HostNameGuardTest extends TestCase
         self::assertSame([], $this->events);
     }
 
+    /** A refused call to the API gets its reason as the words alone, because the program that reads it draws no name. */
+    public function testARefusedApiCallGetsItsReasonAsTheWordsAlone(): void
+    {
+        $refusal = $this->guard()->refusalFor(new Request('GET', '/api/v1/tasks', [], ['Host' => 'app.sa.test']), static fn(): bool => false, null);
+
+        self::assertNotNull($refusal);
+        $body = json_decode($refusal->getBody(), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+        $error = $body['error'] ?? null;
+        self::assertIsString($error);
+        self::assertStringContainsString('Allowed Host Names', $error);
+        self::assertDoesNotMatchRegularExpression('/[\x{2061}\x{2062}]/u', $error);
+    }
+
     /** A token that is not valid earns nothing: the name is refused and recorded as without one. */
     public function testAnInvalidApiTokenIsRefusedLikeNone(): void
     {

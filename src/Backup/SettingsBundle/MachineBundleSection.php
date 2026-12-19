@@ -21,6 +21,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolLocator;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Exclusions\AppFolder;
@@ -288,7 +289,7 @@ class MachineBundleSection
             return $accepted;
         }
         $skipped[] = "Sign-in and network rules stay as configured here, because other devices reach Tabularr and the file's rules would let them use it without signing in. "
-            . 'Set Reachable From to This Computer Only under ' . SettingsPath::Security->value . ' first.';
+            . 'Set Reachable From to This Computer Only under ' . NameMark::of(SettingsPath::Security->value) . ' first.';
 
         return array_diff_key($accepted, array_flip($signInKeys));
     }
@@ -339,8 +340,8 @@ class MachineBundleSection
             || self::networkAccessOf($local['security_network_access'] ?? '') === self::ANYWHERE) {
             return $accepted;
         }
-        $skipped[] = 'Network Access stays as configured here, because Tabularr is served over plain HTTP, so passwords from other networks would travel unencrypted. '
-            . 'To open it anyway, choose Anywhere under ' . SettingsPath::Security->value . ', save, and confirm.';
+        $skipped[] = NameMark::fromStars('*Network Access* stays as configured here, because Tabularr is served over plain HTTP, so passwords from other networks would travel unencrypted. ')
+            . NameMark::fromStars('To open it anyway, choose *Anywhere* under ') . NameMark::of(SettingsPath::Security->value) . ', save, and confirm.';
         unset($accepted['security_network_access']);
 
         return $accepted;
@@ -384,7 +385,7 @@ class MachineBundleSection
             return $accepted;
         }
         $skipped[] = "Sign-in and network rules stay as configured here, because the file's rules would refuse the device importing it. "
-            . $refusal . ' Change them under ' . SettingsPath::Security->value . '.';
+            . $refusal . ' Change them under ' . NameMark::of(SettingsPath::Security->value) . '.';
 
         return array_diff_key($accepted, array_flip(self::ACCESS_KEYS));
     }
@@ -411,7 +412,7 @@ class MachineBundleSection
     public static function keepPlacementWithItsFolder(array $accepted, array $kept): array
     {
         if (isset($kept['temp_dir']) && isset($accepted['temp_placement'])) {
-            $kept['temp_placement'] = 'Working File Location, which needs that Temp Folder';
+            $kept['temp_placement'] = NameMark::fromStars('*Working File Location*, which needs that *Temp Folder*');
             unset($accepted['temp_placement']);
         }
 
@@ -476,7 +477,7 @@ class MachineBundleSection
         }
         if ($accounts->getValue() === 0) {
             unset($accepted['security_authentication_method'], $accepted['security_network_access']);
-            $skipped[] = 'Sign-in stays as configured here, because this installation has no account. Import Secrets with it, or set a password under ' . SettingsPath::Security->value . '.';
+            $skipped[] = 'Sign-in stays as configured here, because this installation has no account. Import Secrets with it, or set a password under ' . NameMark::of(SettingsPath::Security->value) . '.';
         }
 
         /** @var Result<array<string, bool|int|string>> $result */

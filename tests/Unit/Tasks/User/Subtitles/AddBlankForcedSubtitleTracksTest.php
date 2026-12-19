@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
@@ -412,8 +413,8 @@ final class AddBlankForcedSubtitleTracksTest extends TestCase
     /** @return iterable<string, array{array<string, string>, string}> */
     public static function refusedOptions(): iterable
     {
-        yield 'format' => [['subtitle_format' => 'pgs'], 'New Track Format must be Automatic, SRT, ASS, SSA, or VTT.'];
-        yield 'language' => [['language' => 'invalid'], 'New Track Language must be a recognized language code or name, such as en for English.'];
+        yield 'format' => [['subtitle_format' => 'pgs'], NameMark::fromStars('*New Track Format* must be *Automatic*, SRT, ASS, SSA, or VTT.')];
+        yield 'language' => [['language' => 'invalid'], NameMark::fromStars('*New Track Language* must be a recognized language code or name, such as en for English.')];
     }
 
     public function testUsableOptionsPassDiscovery(): void
@@ -504,8 +505,8 @@ final class AddBlankForcedSubtitleTracksTest extends TestCase
         yield 'no default' => ['no-default', 'The video has no default subtitle in English', false, false, false, true];
         yield 'data' => ['data', 'The video has a data stream that cannot be preserved by this remux', false, false, false, true];
         yield 'unsupported' => ['unsupported', 'Supported video containers are MKV, MP4, and M4V. MOV remuxing cannot preserve the forced flag', false, false, false, true];
-        yield 'format' => ['format', 'New Track Format must be Automatic, SRT, ASS, SSA, or VTT.', false, false, true, false];
-        yield 'language' => ['language', 'New Track Language must be a recognized language code or name, such as en for English.', false, false, true, false];
+        yield 'format' => ['format', NameMark::fromStars('*New Track Format* must be *Automatic*, SRT, ASS, SSA, or VTT.'), false, false, true, false];
+        yield 'language' => ['language', NameMark::fromStars('*New Track Language* must be a recognized language code or name, such as en for English.'), false, false, true, false];
         yield 'read' => ['read', 'Could not read the tracks', false, false, true, false];
         yield 'mux' => ['mux', 'Could not add the track', false, false, true, false];
         yield 'install' => ['install', 'Could not install the edited file', false, false, true, false];

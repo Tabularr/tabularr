@@ -84,7 +84,7 @@ class RemoveImageTracks extends AbstractBatchProcessor
     #[SkipReason(when: 'The file is in a container the task cannot rewrite, such as AVI, WebM, or an audio file.', blocked: true)]
     private const string OTHER_CONTAINER = 'Image tracks are removed from MKV, MP4, M4V, and MOV files only';
 
-    #[SkipReason(when: 'The file has no still image stored as a video track and, with Remove Image Attachments on, no image attachment.')]
+    #[SkipReason(when: 'The file has no still image stored as a video track and, with *Remove Image Attachments* on, no image attachment.')]
     private const string NO_IMAGES = 'The file has no image tracks or selected image attachments';
 
     #[SkipReason(when: 'The file has no video track other than its still images, so removing them would leave no video.', blocked: true)]

@@ -14,6 +14,7 @@ use App\Connections\Registry\DetailsKept;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -157,7 +158,7 @@ final class ConfigNormalizerTest extends TestCase
         ], $connections);
 
         $this->assertTrue($result->isFailure());
-        $this->assertStringContainsString('holds movies, so Media Type of', $result->getMessage());
+        $this->assertStringContainsString(NameMark::fromStars('holds movies, so *Media Type* of'), $result->getMessage());
         $this->assertStringEndsWith('must be Movie.', $result->getMessage());
     }
 

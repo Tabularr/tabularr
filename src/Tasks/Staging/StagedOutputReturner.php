@@ -16,6 +16,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\DirectoryTools;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashLocations;
@@ -147,7 +148,7 @@ class StagedOutputReturner
             }
         }
         $this->notifier->changed();
-        $this->logger->info('Returned the rejected output of ' . LogText::path($output->sourcePath) . ' to Staged Files.', LogCategory::forClass(self::class));
+        $this->logger->info('Returned the rejected output of ' . LogText::path($output->sourcePath) . NameMark::fromStars(' to *Staged Files*.'), LogCategory::forClass(self::class));
 
         return Result::successWithString($output->sourcePath, 'Rejected output returned.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
@@ -166,7 +167,7 @@ class StagedOutputReturner
         }
         $output = $found->getValue();
         if (!$output instanceof StagedOutput) {
-            return Result::logicFailure('This rejected output kept no review record, so it cannot return to Staged Files.', LogLevel::Debug);
+            return Result::logicFailure(NameMark::fromStars('This rejected output kept no review record, so it cannot return to *Staged Files*.'), LogLevel::Debug);
         }
 
         $waiting = $this->stagedOutputs->isWaiting($output->taskKey, $output->mediaFileId, $output->sourcePath)->log($this->resultHandler, __METHOD__);
@@ -174,7 +175,7 @@ class StagedOutputReturner
             return $waiting;
         }
         if ($waiting->getValue() === 1) {
-            return Result::logicFailure('Another output of this file waits in Staged Files. Accept or reject it first.', LogLevel::Debug);
+            return Result::logicFailure(NameMark::fromStars('Another output of this file waits in *Staged Files*. Accept or reject it first.'), LogLevel::Debug);
         }
 
         if (!$output->sourceStamp()->matches(FileStamp::of($output->sourcePath))) {

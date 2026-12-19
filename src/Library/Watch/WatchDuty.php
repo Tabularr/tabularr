@@ -26,6 +26,7 @@ use App\Core\Models\ResultStatus;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\ResultHandler;
@@ -432,7 +433,7 @@ class WatchDuty implements BackgroundDuty
                 $this->loggedNoPaths = true;
                 $this->logger->info(
                     'Filesystem monitoring is idle: no library path has monitoring enabled. '
-                    . 'Enable it per path under ' . SettingsPath::Libraries->value . '.',
+                    . 'Enable it per path under ' . NameMark::of(SettingsPath::Libraries->value) . '.',
                     LogCategory::forClass(self::class),
                 );
             }
@@ -1898,7 +1899,7 @@ class WatchDuty implements BackgroundDuty
             if ($measure->state === WatchPathState::LimitReached && !isset($this->unfitPaths[$measure->path])) {
                 $this->logger->warning(sprintf(
                     'Not watching %s, because %s The watcher keeps watching the paths that fit. Raise'
-                    . ' fs.inotify.max_user_watches as ' . SettingsPath::Status->value . ' shows, or turn monitoring off for a path.',
+                    . ' fs.inotify.max_user_watches as ' . NameMark::of(SettingsPath::Status->value) . ' shows, or turn monitoring off for a path.',
                     LogText::path($measure->path),
                     isset($this->evictedPaths[$measure->path])
                         ? 'the kernel refused a watch while the watcher started it, so another program of this account holds watches too.'
@@ -1918,7 +1919,7 @@ class WatchDuty implements BackgroundDuty
         if ($unfit === [] && $fill['used'] >= (int) ($limit * 0.8)) {
             $this->logger->warning(sprintf(
                 'Watching %s folders, which is most of fs.inotify.max_user_watches, %s. A path that grows past it'
-                . ' stops being watched. Raise the limit as ' . SettingsPath::Status->value . ' shows.',
+                . ' stops being watched. Raise the limit as ' . NameMark::of(SettingsPath::Status->value) . ' shows.',
                 CountFormatter::format($fill['used']),
                 CountFormatter::format($limit),
             ), LogCategory::forClass(self::class));

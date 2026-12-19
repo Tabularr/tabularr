@@ -16,6 +16,7 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Cleanup\TrashFileMover;
@@ -73,7 +74,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     writesFiles          : true,
     schedulable          : Schedulable::NeedsAPlan,
     renamesOnly          : true,
-    description          : 'Subtitle files are renamed to the names and languages chosen in Edit Subtitles.',
+    description          : 'Subtitle files are renamed to the names and languages chosen in ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . '.',
     changeVerb           : 'renamed',
     icon                 : 'fa-file-pen',
     category             : 'subtitles',
@@ -93,10 +94,10 @@ class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionPro
 
     private const string CATEGORY = self::class;
 
-    #[SkipReason(when: 'The Edit Subtitles plan holds the file but gives it no new name.')]
+    #[SkipReason(when: 'The *Edit Subtitles* plan holds the file but gives it no new name.')]
     private const string NO_NEW_NAME = 'The plan gives this file no new name';
 
-    #[SkipReason(when: 'Another file holds the new name, and the choice for a taken name in Edit Subtitles is Skip.')]
+    #[SkipReason(when: 'Another file holds the new name, and the choice for a taken name in *Edit Subtitles* is *Skip*.')]
     private const string NAME_TAKEN = 'A file named {name} exists';
 
     /**

@@ -16,6 +16,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SubtitleLanguageFromName;
@@ -1160,7 +1161,7 @@ final class SubtitleChecksTest extends TestCase
 
         self::assertEquals(new ExistingSubtitlesListed('Series', 1, 0, 2, 1, 0), $listed);
         self::assertSame(
-            '1 external subtitle of Series is listed on the New Subtitles page. 2 subtitles in other languages and 1 subtitle that names no language were left out.',
+            NameMark::fromStars('1 external subtitle of Series is listed on the *New Subtitles* page. 2 subtitles in other languages and 1 subtitle that names no language were left out.'),
             $listed->sentence(),
         );
         self::assertSame([[$english, null, 'library', 'new', null]], $this->rows());
@@ -1177,7 +1178,7 @@ final class SubtitleChecksTest extends TestCase
         $listed = self::assertSucceeded($this->checks()->listEveryLibrary());
 
         self::assertEquals(new ExistingSubtitlesListed('', 1, 0, 1, 0, 0, everyLibrary: true), $listed);
-        self::assertSame('1 external subtitle of all libraries is listed on the New Subtitles page. 1 subtitle in another language was left out.', $listed->sentence());
+        self::assertSame(NameMark::fromStars('1 external subtitle of all libraries is listed on the *New Subtitles* page. 1 subtitle in another language was left out.'), $listed->sentence());
         self::assertSame([[$english, null, 'library', 'new', null]], $this->rows());
     }
 

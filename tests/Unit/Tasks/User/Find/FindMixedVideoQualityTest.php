@@ -13,6 +13,7 @@ use App\Core\Logging\LogThreshold;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Release\ReleaseFactsParser;
@@ -169,12 +170,12 @@ final class FindMixedVideoQualityTest extends TestCase
         yield 'uniform' => [['Show S01E01 WEBDL-1080p.mkv', 'Show S01E02 WEBDL-1080p.mkv'], [], false, false, "The season's episodes are all WEBDL-1080p", ['Quality', 'Season qualities'], [['WEBDL-1080p'], ['WEBDL-1080p']]];
         yield 'single' => [['Show S01E01 WEBDL-1080p.mkv'], [], false, false, "The season's episodes are all WEBDL-1080p", ['Quality', 'Season qualities'], [['WEBDL-1080p'], ['WEBDL-1080p']]];
         yield 'unknown' => [['Show.S01E01.mkv', 'Show S01E02 WEBDL-1080p.mkv'], [], true, false, 'Unknown, one of 2 qualities in the season', ['Quality', 'Season qualities'], [['Unknown'], ['Unknown', 'WEBDL-1080p']]];
-        yield 'ignored unknown' => [['Show.S01E01.mkv', 'Show S01E02 WEBDL-1080p.mkv'], ['ignore_unknown' => true], false, true, 'No quality in the filename, so Ignore Unknown Quality leaves the file out of the comparison', [], []];
+        yield 'ignored unknown' => [['Show.S01E01.mkv', 'Show S01E02 WEBDL-1080p.mkv'], ['ignore_unknown' => true], false, true, NameMark::fromStars('No quality in the filename, so *Ignore Unknown Quality* leaves the file out of the comparison'), [], []];
         yield 'all unknown' => [['Show.S01E01.mkv'], [], false, false, "The season's episodes have no quality in their filenames", ['Quality', 'Season qualities'], [['Unknown'], ['Unknown']]];
         yield 'all unknown with unknown ignored' => [['Show.S01E01.mkv', 'Show.S01E02.mkv'], ['ignore_unknown' => true], false, false, "The season's episodes have no quality in their filenames", ['Quality', 'Season qualities'], [['Unknown'], ['Unknown']]];
         yield 'uniform with unknown ignored and none unknown' => [['Show S01E01 WEBDL-1080p.mkv', 'Show S01E02 WEBDL-1080p.mkv'], ['ignore_unknown' => true], false, false, "The season's episodes are all WEBDL-1080p", ['Quality', 'Season qualities'], [['WEBDL-1080p'], ['WEBDL-1080p']]];
         yield 'known with unknown ignored' => [['Show S01E01 WEBDL-1080p.mkv', 'Show.S01E02.mkv'], ['ignore_unknown' => true], false, false, "The season's known qualities are all WEBDL-1080p", ['Quality', 'Season qualities'], [['WEBDL-1080p'], ['WEBDL-1080p']]];
-        yield 'mixed with unknown ignored' => [['Show.S01E01.mkv', 'Show S01E02 WEBDL-1080p.mkv', 'Show S01E03 WEBDL-720p.mkv'], ['ignore_unknown' => true], false, true, 'No quality in the filename, so Ignore Unknown Quality leaves the file out of the comparison', [], []];
+        yield 'mixed with unknown ignored' => [['Show.S01E01.mkv', 'Show S01E02 WEBDL-1080p.mkv', 'Show S01E03 WEBDL-720p.mkv'], ['ignore_unknown' => true], false, true, NameMark::fromStars('No quality in the filename, so *Ignore Unknown Quality* leaves the file out of the comparison'), [], []];
 
     }
 

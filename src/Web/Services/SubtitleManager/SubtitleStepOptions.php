@@ -7,6 +7,7 @@ namespace App\Web\Services\SubtitleManager;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
 use App\Tasks\Execution\Models\TaskPreset;
@@ -142,7 +143,7 @@ final readonly class SubtitleStepOptions
     {
         $listed = $this->presets->listAll()->log($this->resultHandler, __METHOD__);
         if ($listed->isFailure()) {
-            $this->logger->warning('Edit Subtitles lists no presets: ' . $listed->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->warning(NameMark::fromStars('*Edit Subtitles* lists no presets: ') . $listed->getMessage(), LogChannel::SUBTITLE_MANAGER);
 
             return [];
         }

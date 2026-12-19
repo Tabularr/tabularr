@@ -14,6 +14,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -190,7 +191,7 @@ final class StatisticsWriterBackfillDuty implements BackgroundDuty, DutyWithBack
         $this->below = PHP_INT_MAX;
         if ($this->stored > 0) {
             $this->logger->info(sprintf(
-                'Read which program wrote the statistics tags of %s, so the Bitrate column and Find Low Bitrate for Resolution use the bitrates of each file\'s own tracks wherever its tags are its own.',
+                NameMark::fromStars('Read which program wrote the statistics tags of %s, so the *Bitrate* column and *Find Low Bitrate for Resolution* use the bitrates of each file\'s own tracks wherever its tags are its own.'),
                 CountFormatter::withNoun($this->stored, 'file', 'files'),
             ), LogCategory::forClass(self::class));
             $this->stored = 0;

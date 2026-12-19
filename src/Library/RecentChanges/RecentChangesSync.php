@@ -22,6 +22,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
@@ -290,7 +291,7 @@ class RecentChangesSync
         }
         if ($read->savedAgain !== null) {
             $this->logger->verbose(sprintf(
-                '%s saved %s of the %s items it holds again, so the scan reads none of its changes and leaves them to Get Recent Changes from Managers and Servers.',
+                NameMark::fromStars('%s saved %s of the %s items it holds again, so the scan reads none of its changes and leaves them to *Get Recent Changes from Managers and Servers*.'),
                 LogText::name($connection->name),
                 CountFormatter::format($read->savedAgain->saved),
                 CountFormatter::format($read->savedAgain->held),
@@ -305,7 +306,7 @@ class RecentChangesSync
         $leftOut = count($read->readTitles) - count($readTitles);
         if ($leftOut > 0) {
             $this->logger->verbose(sprintf(
-                'The recent changes of %s name %s outside the scanned folders, so this scan reads none of %s and keeps the saved position of the changes, and Get Recent Changes from Managers and Servers reads them.',
+                NameMark::fromStars('The recent changes of %s name %s outside the scanned folders, so this scan reads none of %s and keeps the saved position of the changes, and *Get Recent Changes from Managers and Servers* reads them.'),
                 LogText::name($connection->name),
                 CountFormatter::withNoun($leftOut, 'title', 'titles'),
                 $leftOut === 1 ? 'it' : 'them',

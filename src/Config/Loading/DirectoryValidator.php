@@ -26,6 +26,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\SettingsPath;
 
@@ -187,7 +188,7 @@ final class DirectoryValidator
             && trim($config->fileSettingString('temp_dir')) === '') {
             BootError::log(
                 'temp_placement is set to "custom" but temp_dir is empty. Set a folder in '
-                . SettingsPath::Tasks->value . ', or set temp_placement back to "beside".',
+                . NameMark::of(SettingsPath::Tasks->value) . ', or set temp_placement back to "beside".',
                 $scriptName,
             );
             $hasFatal = true;

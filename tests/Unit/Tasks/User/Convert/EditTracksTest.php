@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
@@ -353,9 +354,9 @@ final class EditTracksTest extends TestCase
      * A file a preset of the launch skipped is in the plan with the reason, so the run lists it as
      * skipped with that reason, as the task monitor shows it, and the applier never sees it.
      */
-    #[\PHPUnit\Framework\Attributes\TestWith(['file_skipped', StreamKind::Audio, 'No audio track other than a commentary track matches Tracks to Keep, and the preset skips such a file, because its If None Match setting is Skip the File'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['file_skipped', StreamKind::Text, 'No subtitle track other than a commentary track matches Tracks to Keep, and the preset skips such a file, because its If None Match setting is Skip the File'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['mp4_without_default', StreamKind::Text, 'An MP4 cannot hold this edit, because it needs a Default subtitle track. Turn on Convert Unsupported Videos to MKV to edit it'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['file_skipped', StreamKind::Audio, 'No audio track other than a commentary track matches ' . NameMark::OPEN . 'Tracks to Keep' . NameMark::CLOSE . ', and the preset skips such a file, because its ' . NameMark::OPEN . 'If None Match' . NameMark::CLOSE . ' setting is ' . NameMark::OPEN . 'Skip the File' . NameMark::CLOSE])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['file_skipped', StreamKind::Text, 'No subtitle track other than a commentary track matches ' . NameMark::OPEN . 'Tracks to Keep' . NameMark::CLOSE . ', and the preset skips such a file, because its ' . NameMark::OPEN . 'If None Match' . NameMark::CLOSE . ' setting is ' . NameMark::OPEN . 'Skip the File' . NameMark::CLOSE])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['mp4_without_default', StreamKind::Text, 'An MP4 cannot hold this edit, because it needs a ' . NameMark::OPEN . 'Default' . NameMark::CLOSE . ' subtitle track. Turn on ' . NameMark::OPEN . 'Convert Unsupported Videos to MKV' . NameMark::CLOSE . ' to edit it'])]
     public function testAFileAPresetSkipsIsSkippedWithTheReason(string $code, StreamKind $kind, string $reason): void
     {
         $this->mediainfoService->method('getMediaInfo')->willReturn(Result::successWithObject($this->conformingRecord()));
@@ -721,7 +722,7 @@ final class EditTracksTest extends TestCase
     {
         foreach ([
             'unchanged' => 'The tracks already match the edit', 'changed' => 'Edited the tracks', 'dry' => 'Would edit the tracks',
-            'skip' => 'Edit Tracks cannot write the tracks of a video in the AVI format. Turn on Convert Unsupported Videos to MKV to edit it' , 'no-plan' => 'The track edit plan has no entry for this file',
+            'skip' => NameMark::fromStars('*Edit Tracks* cannot write the tracks of a video in the AVI format. Turn on *Convert Unsupported Videos to MKV* to edit it') , 'no-plan' => 'The track edit plan has no entry for this file',
             'probe' => 'No MediaInfo. Run a scan first', 'apply' => 'Could not apply the track edits',
         ] as $mode => $summary) {
             yield $mode => [$mode, $summary];
@@ -809,13 +810,13 @@ final class EditTracksTest extends TestCase
 
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('Edit Tracks cannot write the tracks of a video in the AVI format. Turn on ' . TrackEditConversion::LABEL . ' to edit it', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('*Edit Tracks* cannot write the tracks of a video in the AVI format. Turn on ') . NameMark::of(TrackEditConversion::LABEL) . ' to edit it', $outcome->report?->summary);
     }
 
     /** A video with no edit, an audio file, and a dry run are never converted. */
     #[\PHPUnit\Framework\Attributes\TestWith([null, 'D:/m/x.avi', false, 'The tracks already match the edit'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['en', 'D:/m/x.mp3', false, 'Track edits skip the "mp3" container. Convert to MKV first'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['en', 'D:/m/x.wmv', false, 'Edit Tracks cannot edit the tracks of a video in the WMV format, because it cannot be converted to MKV'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['en', 'D:/m/x.mp3', false, 'Track edits skip the "mp3" container. ' . NameMark::OPEN . 'Convert to MKV' . NameMark::CLOSE . ' first'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['en', 'D:/m/x.wmv', false, NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' cannot edit the tracks of a video in the WMV format, because it cannot be converted to MKV'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['en', 'D:/m/x.avi', true, 'Would convert AVI to MKV and edit the tracks'])]
     public function testNothingElseIsConverted(?string $language, string $path, bool $dryRun, string $says): void
     {

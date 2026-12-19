@@ -13,6 +13,7 @@ use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionReach;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -120,7 +121,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         $this->awaiting = ['tvdb' => 1];
         $later = $this->runTask($pages, ['tmdb' => 2])->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $later);
-        self::assertStringEndsWith('TVDB still owes 1 more, so a later run of Fetch Other Orders asks for its episode orders again. 1 series fetched.', $later->terminalMessage());
+        self::assertStringEndsWith(NameMark::fromStars('TVDB still owes 1 more, so a later run of *Fetch Other Orders* asks for its episode orders again. 1 series fetched.'), $later->terminalMessage());
         self::assertSame(['0'], $this->owedWrites, 'A run nobody owes owes nothing after it either.');
     }
 

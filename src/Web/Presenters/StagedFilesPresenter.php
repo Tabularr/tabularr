@@ -9,6 +9,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Rename\SidecarFiles;
@@ -354,8 +355,8 @@ final class StagedFilesPresenter
                     : 'Move, add, or remove the ' . $declared->text('marks') . ' on the timeline of the original, and run ' . $definition->getLabel() . ' again',
                 StagedAdjustmentKind::ChooseItems => 'Choose the ' . $declared->text('items') . ' to keep' . ($declared->flag('orders') ? ' and their order' : '') . ', and run ' . $definition->getLabel() . ' again',
                 default => $declared->text('editor') === 'track-editor'
-                    ? 'Open the original in Edit Tracks with the presets and edits of this run, and run Edit Tracks again from there'
-                    : 'Open the original in Edit Subtitles with the options of this run, and run ' . $definition->getLabel() . ' again from there',
+                    ? NameMark::fromStars('Open the original in *Edit Tracks* with the presets and edits of this run, and run *Edit Tracks* again from there')
+                    : NameMark::fromStars('Open the original in *Edit Subtitles* with the options of this run, and run ') . $definition->getLabel() . ' again from there',
             },
             'kind' => $declared->kind->value,
             'editor' => $declared->text('editor'),

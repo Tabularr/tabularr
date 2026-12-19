@@ -9,6 +9,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Cleanup\TrashFileMover;
@@ -134,7 +135,7 @@ final class RenameSubtitlesTest extends TestCase
         // The batch processor skips a file whose failure holds a refused name in its cause.
         self::assertTrue($result->isFailure());
         self::assertSame(\App\Core\Files\LongNameFailure::Refused, $result->getCause()?->getFailureReason());
-        self::assertStringEndsWith(SettingsPath::FileNaming->then('Long Name Handling') . '.', (string) $result->getCause()->getMessage());
+        self::assertStringEndsWith(NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')) . '.', (string) $result->getCause()->getMessage());
         self::assertSame(self::SRT, file_get_contents($this->source));
     }
 

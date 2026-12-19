@@ -1493,6 +1493,21 @@ it('takes the warning from the list of connections as a save drew it again', () 
     expect(warning.textContent).toBe('Files added or moved outside Tabularr, such as files that Radarr imports, stay unknown.');
 });
 
+it('draws the names a warning marks as names, and no mark as a character', () => {
+    document.querySelector('script[data-connection-scan-example]').outerHTML = scanExampleHtml({
+        off: {no: 'It does not watch its folders, and \u2061Scan Requests\u2062 is \u2061Off\u2062.', some: 'Some.'},
+        app: {no: 'App.', some: 'App, some.'},
+    });
+    const card = document.querySelector('.connection-row-name');
+    card.dataset.connType = 'plex';
+    card.dataset.connScanRequests = 'off';
+    card.dataset.connWatchesFolders = 'no';
+    card.click();
+    const warning = document.getElementById('connection-folder-watch-warning');
+    expect([...warning.querySelectorAll('.option-name')].map((span) => span.textContent)).toEqual(['Scan Requests', 'Off']);
+    expect(warning.textContent).toBe('It does not watch its folders, and Scan Requests is Off.');
+});
+
 describe('testing the connection before it is saved', () => {
     /**
      * htmx fires `htmx:confirm` before issuing a request and hands over an

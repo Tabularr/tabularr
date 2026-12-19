@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\MediaInfo\History\MediaInfoHistory;
 use App\MediaInfo\History\MediaInfoSnapshotRepository;
 
@@ -54,7 +55,7 @@ class MediaInfoHistoryPruner
             ), LogCategory::forClass(self::class));
         }
 
-        return Result::successWithInt($deleted, 'MediaInfo History pruned.', LogLevel::Debug)
+        return Result::successWithInt($deleted, NameMark::fromStars('*MediaInfo History* pruned.'), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\UnicodeLower;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TagGroup;
@@ -180,7 +181,7 @@ final readonly class TagSetImporter
             if ($taken === null && ($choice === null || $choice['choice'] === self::USE_YOURS)) {
                 $label = $tag->label;
             } elseif ($taken !== null && $choice === null) {
-                return new TagSetProblem(PresetNote::quote($tag->label) . ' is a tag here. Choose Use Yours or Rename for it.');
+                return new TagSetProblem(PresetNote::quote($tag->label) . NameMark::fromStars(' is a tag here. Choose *Use Yours* or *Rename* for it.'));
             } elseif ($choice['choice'] === self::USE_YOURS) {
                 $labels[$tag->key] = null;
                 continue;
@@ -193,7 +194,7 @@ final readonly class TagSetImporter
                     return new TagSetProblem(PresetNote::quote($label) . ' is a tag here too. Choose another name for ' . PresetNote::quote($tag->label) . '.');
                 }
             } else {
-                return new TagSetProblem('Choose Use Yours or Rename for ' . PresetNote::quote($tag->label) . '.');
+                return new TagSetProblem(NameMark::fromStars('Choose *Use Yours* or *Rename* for ') . PresetNote::quote($tag->label) . '.');
             }
             $normalized = TitleTagService::normalizeLabel($label);
             if (isset($added[$normalized])) {

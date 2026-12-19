@@ -12,6 +12,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ResultSubtype;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
@@ -554,7 +555,7 @@ final class TagReviewServiceTest extends TestCase
             $refused = $this->service->import(self::selection(1, '5'));
             self::assertTrue($refused->isFailure());
             self::assertSame(ResultSubtype::InvalidArgumentFailure, $refused->getSubtype());
-            self::assertSame('The connection is not on Review.', $refused->getMessage());
+            self::assertSame(NameMark::fromStars('The connection is not on *Review*.'), $refused->getMessage());
             self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
         }
     }

@@ -19,6 +19,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\TitleCase;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Tasks\Contracts\StagedAdjustmentKind;
@@ -230,12 +231,25 @@ function site_provider_labels(): array
 }
 
 /**
+ * The names with each mark the app writes around a name in a description left out, because the
+ * file only tells which pages a changed description covers, and a mark changes no word.
+ */
+function site_app_names_plain(mixed $value): mixed
+{
+    if (is_string($value)) {
+        return NameMark::plain($value);
+    }
+
+    return is_array($value) ? array_map(site_app_names_plain(...), $value) : $value;
+}
+
+/**
  * The file's bytes: pretty JSON with LF endings and a final newline.
  */
 function site_app_names_json(string $repository): string
 {
     return json_encode(
-        site_app_names($repository),
+        site_app_names_plain(site_app_names($repository)),
         JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
     ) . "\n";
 }

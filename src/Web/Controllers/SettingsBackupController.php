@@ -26,6 +26,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
@@ -84,7 +85,7 @@ class SettingsBackupController
      * The answer for a support file that is not in the support folder now, because a newer
      * export replaced it or the folder was removed, which names the button that writes a new one.
      */
-    private const string SUPPORT_FILE_GONE = 'That support file is gone from the support folder. Choose %s in the Support section of the Logs page in Settings to write a new one.';
+    private const string SUPPORT_FILE_GONE = 'That support file is gone from the support folder. Choose %s in the ' . NameMark::OPEN . 'Support' . NameMark::CLOSE . ' section of the ' . NameMark::OPEN . 'Logs' . NameMark::CLOSE . ' page in ' . NameMark::OPEN . 'Settings' . NameMark::CLOSE . ' to write a new one.';
 
     /** The refusal of a support export download without the current password while sign-in is on. */
     private const string CURRENT_PASSWORD_FOR_SUPPORT_DOWNLOAD = 'Type the current password to download a support export.';
@@ -584,7 +585,7 @@ class SettingsBackupController
         if ($result->isFailure()) {
             $this->logger->notice('libraryListExport failed to start error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return Response::html($this->renderActionStatus(
-                'Export Library List could not be queued: ' . ReaderMessage::of($result),
+                NameMark::fromStars('*Export Library List* could not be queued: ') . ReaderMessage::of($result),
                 true,
                 'backup-actions-status',
                 'library-list',
@@ -598,7 +599,7 @@ class SettingsBackupController
         $state = TaskLaunchNotice::state($payload);
 
         return Response::html($this->renderActionStatus(
-            TaskLaunchNotice::sentence('Export Library List', $state),
+            TaskLaunchNotice::sentence(NameMark::of('Export Library List'), $state),
             false,
             'backup-actions-status',
             'library-list',
@@ -668,7 +669,7 @@ class SettingsBackupController
         $ticket = $this->downloadTicket->issue(self::downloadSubject($backupId), session_id() ?: '');
         if ($ticket === '') {
             $this->logger->warning('backupDownloadTicket: no key to sign the download with.', LogCategory::forClass(self::class));
-            return ApiResponder::error('Tabularr could not sign the download, because it cannot write its key into the runtime folder. The Events page has the reason.', 500, 'download_ticket_failed');
+            return ApiResponder::error(NameMark::fromStars('Tabularr could not sign the download, because it cannot write its key into the runtime folder. The *Events* page has the reason.'), 500, 'download_ticket_failed');
         }
 
         return ApiResponder::ok(['url' => '/ui/system/backups/' . $backupId . '/download?ticket=' . rawurlencode($ticket)]);
@@ -688,7 +689,7 @@ class SettingsBackupController
         $backupId = (int) $request->getStringRoute('id');
         if (!$this->downloadTicket->opens($request->getStringQuery('ticket'), self::downloadSubject($backupId), session_id() ?: '')) {
             $this->logger->notice('backupDownload refused backup ' . $backupId . ': the ticket is missing, expired, or for another file or session.', LogCategory::forClass(self::class));
-            return ApiResponder::error('This download link has expired. Choose Download again on the Backups page of Settings.', 403, 'download_ticket_refused');
+            return ApiResponder::error(NameMark::fromStars('This download link has expired. Choose *Download* again on the *Backups* page of *Settings*.'), 403, 'download_ticket_refused');
         }
         $found = $this->backupService->downloadableBackup($backupId)->log($this->resultHandler, __METHOD__);
         if ($found->isFailure()) {
@@ -747,7 +748,7 @@ class SettingsBackupController
         $ticket = $this->downloadTicket->issue(self::supportDownloadSubject($name), session_id() ?: '');
         if ($ticket === '') {
             $this->logger->warning('supportExportDownloadTicket: no key to sign the download with.', LogCategory::forClass(self::class));
-            return ApiResponder::error('Tabularr could not sign the download, because it cannot write its key into the runtime folder. The Events page has the reason.', 500, 'download_ticket_failed');
+            return ApiResponder::error(NameMark::fromStars('Tabularr could not sign the download, because it cannot write its key into the runtime folder. The *Events* page has the reason.'), 500, 'download_ticket_failed');
         }
 
         return ApiResponder::ok(['url' => '/ui/system/support-exports/' . rawurlencode($name) . '/download?ticket=' . rawurlencode($ticket)]);
@@ -765,7 +766,7 @@ class SettingsBackupController
         $name = $request->getStringRoute('file');
         if (!$this->downloadTicket->opens($request->getStringQuery('ticket'), self::supportDownloadSubject($name), session_id() ?: '')) {
             $this->logger->notice('supportExportDownload refused ' . LogText::name($name) . ': the ticket is missing, expired, or for another file or session.', LogCategory::forClass(self::class));
-            return ApiResponder::error('This download link has expired. Choose Download again in the Support section of the Logs page in Settings.', 403, 'download_ticket_refused');
+            return ApiResponder::error(NameMark::fromStars('This download link has expired. Choose *Download* again in the *Support* section of the *Logs* page in *Settings*.'), 403, 'download_ticket_refused');
         }
         $path = $this->supportExportFiles->downloadPath($name);
         if ($path === null) {
@@ -860,7 +861,7 @@ class SettingsBackupController
 
         if ($result->isFailure()) {
             $html = $this->renderActionStatus(
-                'Optimize Databases could not be queued: ' . ReaderMessage::of($result),
+                NameMark::fromStars('*Optimize Databases* could not be queued: ') . ReaderMessage::of($result),
                 true,
                 'maintenance-actions-status',
                 'optimize',
@@ -874,7 +875,7 @@ class SettingsBackupController
         $jobId = Cast::toInt($payload['job_id'] ?? 0);
         $state = TaskLaunchNotice::state($payload);
         $html = $this->renderActionStatus(
-            TaskLaunchNotice::sentence('Optimize Databases', $state),
+            TaskLaunchNotice::sentence(NameMark::of('Optimize Databases'), $state),
             false,
             'maintenance-actions-status',
             'optimize',
@@ -1035,7 +1036,7 @@ class SettingsBackupController
         if ($deferred) {
             $message = $restarting
                 ? 'The database is in use, so the restore waits for Tabularr to restart. Tabularr is restarting now to apply it.'
-                : 'The database is in use, so the restore waits. It is applied the next time Tabularr starts, and until then the Cancel Restore button on the ' . SettingsPath::Status->value . ' page cancels it.';
+                : 'The database is in use, so the restore waits. It is applied the next time Tabularr starts, and until then the Cancel Restore button on the ' . NameMark::of(SettingsPath::Status->value) . ' page cancels it.';
             $this->eventRecorder->record(
                 EventType::BackupRestored,
                 'A restore waits. It replaces the database the next time Tabularr starts.',

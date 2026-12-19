@@ -45,6 +45,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\GzipFile;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -683,7 +684,7 @@ class BackupService
         if ($notWritable !== null) {
             return Result::fileSystemFailure(sprintf(
                 'The backup folder cannot be written: %s%s No backup can be created until '
-                . 'that is fixed. %s, or set a different backup folder in ' . SettingsPath::Backups->value . '.',
+                . 'that is fixed. %s, or set a different backup folder in ' . NameMark::of(SettingsPath::Backups->value) . '.',
                 LogText::path($backupDir),
                 $notWritable === '' ? '.' : ': ' . $notWritable . '.',
                 FolderWriteAdvice::forDetail($notWritable),
@@ -890,8 +891,8 @@ class BackupService
                 return Result::databaseFailure(
                     'The backup was not kept, because its copy of the database failed the integrity check. '
                     . 'The database or the backup disk is damaged, and the older backups were left in place. '
-                    . 'Run Optimize Databases to check the database. If the check fails, restore a backup '
-                    . 'from ' . SettingsPath::Backups->value . '. ' . $detail,
+                    . NameMark::fromStars('Run *Optimize Databases* to check the database. If the check fails, restore a backup ')
+                    . 'from ' . NameMark::of(SettingsPath::Backups->value) . '. ' . $detail,
                 )->withFailureReason(MessageAudience::Reader)->withCategory(LogCategory::forClass(self::class));
             }
             $prune = false;
@@ -1184,9 +1185,9 @@ class BackupService
         }
         $reason = match (BackupStatus::tryFrom($backup->status)) {
             BackupStatus::Creating => 'This backup is still being written or checked, so it cannot be restored yet.',
-            BackupStatus::Stopped => 'This backup stopped before it finished, so it cannot be restored. Restore a backup whose status is Created.',
-            BackupStatus::Failed => 'This backup failed, so it has no file to restore. Restore a backup whose status is Created.',
-            default => 'This row is not a finished backup, so it cannot be restored. Restore a backup whose status is Created.',
+            BackupStatus::Stopped => NameMark::fromStars('This backup stopped before it finished, so it cannot be restored. Restore a backup whose status is *Created*.'),
+            BackupStatus::Failed => NameMark::fromStars('This backup failed, so it has no file to restore. Restore a backup whose status is *Created*.'),
+            default => NameMark::fromStars('This row is not a finished backup, so it cannot be restored. Restore a backup whose status is *Created*.'),
         };
 
         return Result::invalidArgumentFailure($reason, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
@@ -1502,7 +1503,7 @@ class BackupService
                 return Result::runtimeFailure(
                     'The backup before the restore failed, so nothing was restored. '
                     . ReaderMessage::of($createBackupResult)
-                    . ' To restore without that backup, turn off Backup Before Restore in ' . SettingsPath::Backups->value . '.',
+                    . NameMark::fromStars(' To restore without that backup, turn off *Backup Before Restore* in ') . NameMark::of(SettingsPath::Backups->value) . '.',
                 )->withCause($createBackupResult)->withCategory(LogCategory::forClass(self::class));
             }
             $safetyBackupName = Cast::toString($createBackupResult->getValue()['backup_name'] ?? '');
@@ -2068,7 +2069,7 @@ class BackupService
             $refusal = $backup->isRestorable() && is_file($backup->backupPath) ? $this->fileProbe->versionRefusal($backup->backupPath) : null;
             if ($refusal !== null) {
                 $staying[PathNormalizer::onDiskKey($backup->backupPath)] = true;
-                $this->logger->verbose('Retention does not count backup #' . $backup->id . ', because Restore would refuse it: ' . $refusal . ': ' . LogText::path($backup->backupPath), LogCategory::forClass(self::class));
+                $this->logger->verbose('Retention does not count backup #' . $backup->id . NameMark::fromStars(', because *Restore* would refuse it: ') . $refusal . ': ' . LogText::path($backup->backupPath), LogCategory::forClass(self::class));
                 continue;
             }
             $counted[] = $backup;

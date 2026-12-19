@@ -14,6 +14,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
@@ -701,7 +702,7 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertCount(1, $this->published);
 
         $invalid = $this->controller->setPanelVisibility($this->selection('/ui/tags/panel-visibility', [2], ['show_in_media_panel' => 'invalid']));
-        self::assertStringContainsString('Choose Shown or Hidden', $invalid->getBody());
+        self::assertStringContainsString('Choose <span class="option-name">Shown</span> or <span class="option-name">Hidden</span>', $invalid->getBody());
         self::assertSame(0, $this->scalarInt('SELECT show_in_media_panel FROM tags WHERE id = 2'));
         self::assertCount(1, $this->published);
     }
@@ -887,7 +888,7 @@ final class TitleTagPageControllerTest extends TestCase
 
         $confirm = $this->unlinkConfirm('1');
         self::assertSame('Unlink from Sonarr A', $confirm['title'] ?? null);
-        self::assertSame('The next sync leaves “kids” out until you restore it under Sonarr A → Skipped.', $confirm['detail'] ?? null);
+        self::assertSame(NameMark::fromStars('The next sync leaves “kids” out until you restore it under Sonarr A → *Skipped*.'), $confirm['detail'] ?? null);
         self::assertSame(['unlink-tag', null], [$confirm['helpDialog'] ?? null, $confirm['checkbox'] ?? null]);
 
         $this->write("UPDATE tag_mappings SET direction = 'bidirectional' WHERE id = 10");

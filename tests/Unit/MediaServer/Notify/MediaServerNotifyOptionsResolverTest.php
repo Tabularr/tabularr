@@ -10,6 +10,7 @@ use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaServer\Notify\MediaServerNotifyOptionsResolver;
@@ -26,8 +27,8 @@ final class MediaServerNotifyOptionsResolverTest extends TestCase
             $answer = $resolver->resolve(['/media/Show/episode.mkv']);
             self::assertSame($choice->includesAppChanges() ? ['Server'] : [], $answer['names']);
             if ($choice === \App\Connections\Registry\ScanRequests::Off) {
-                self::assertStringContainsString('Scan Requests', $answer['reason']);
-                self::assertStringContainsString(SettingsPath::Connections->value, $answer['reason']);
+                self::assertStringContainsString(NameMark::fromStars('*Scan Requests*'), $answer['reason']);
+                self::assertStringContainsString(NameMark::of(SettingsPath::Connections->value), $answer['reason']);
             }
         }
     }
@@ -72,7 +73,7 @@ final class MediaServerNotifyOptionsResolverTest extends TestCase
         $result = (new MediaServerNotifyOptionsResolver($libraries, $registry, $titles))->resolve(['/downloads/Show/episode.mkv']);
 
         self::assertSame([], $result['names']);
-        self::assertSame('Work folder files are in no media server library, so there is nothing to update.', $result['reason']);
+        self::assertSame(NameMark::fromStars('*Work folder* files are in no media server library, so there is nothing to update.'), $result['reason']);
     }
 
     public function testOneAvailableServerIsNamed(): void
@@ -99,7 +100,7 @@ final class MediaServerNotifyOptionsResolverTest extends TestCase
             [
                 'names'  => [],
                 'reason'  => 'No media server is selected for the library path this selection is in '
-                    . '(' . SettingsPath::Libraries->value . ').',
+                    . '(' . NameMark::of(SettingsPath::Libraries->value) . ').',
             ],
             $result,
         );
@@ -126,7 +127,7 @@ final class MediaServerNotifyOptionsResolverTest extends TestCase
         self::assertSame([], $noneAtAll['names']);
         self::assertSame([], $notNotifying['names']);
         self::assertStringContainsString('No media server connection is configured', $noneAtAll['reason']);
-        self::assertStringContainsString('Scan Requests', $notNotifying['reason']);
+        self::assertStringContainsString(NameMark::fromStars('*Scan Requests*'), $notNotifying['reason']);
         self::assertNotSame($noneAtAll['reason'], $notNotifying['reason']);
     }
 
@@ -141,8 +142,8 @@ final class MediaServerNotifyOptionsResolverTest extends TestCase
 
         self::assertSame([], $result['names']);
         self::assertSame(
-            'None of the media servers chosen under Media Servers in the settings of this selection\'s library path '
-            . 'has Scan Requests set to Tabularr\'s Changes or All Changes (' . SettingsPath::Connections->value . ').',
+            NameMark::fromStars('None of the media servers chosen under *Media Servers* in the settings of this selection\'s library path ')
+            . NameMark::fromStars('has *Scan Requests* set to Tabularr\'s Changes or All Changes (') . NameMark::of(SettingsPath::Connections->value) . ').',
             $result['reason'],
         );
     }
@@ -161,10 +162,10 @@ final class MediaServerNotifyOptionsResolverTest extends TestCase
         ];
 
         self::assertSame([
-            'No media server that is set up in Tabularr is chosen under Media Servers in the settings of this selection\'s library path ('
-                . SettingsPath::Libraries->value . ').',
-            'Every media server chosen under Media Servers in the settings of this selection\'s library path is disabled or not set up completely ('
-                . SettingsPath::Connections->value . ').',
+            NameMark::fromStars('No media server that is set up in Tabularr is chosen under *Media Servers* in the settings of this selection\'s library path (')
+                . NameMark::of(SettingsPath::Libraries->value) . ').',
+            NameMark::fromStars('Every media server chosen under *Media Servers* in the settings of this selection\'s library path is disabled or not set up completely (')
+                . NameMark::of(SettingsPath::Connections->value) . ').',
         ], $reasons);
         foreach ($reasons as $reason) {
             self::assertStringNotContainsString(' names ', $reason);

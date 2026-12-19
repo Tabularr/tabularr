@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaInfo\Worker;
 
 use App\Config\SettingsRegistry;
+use App\Core\Utils\NameMark;
 use App\MediaInfo\Worker\MediaInfoReadPace;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -76,7 +77,7 @@ final class MediaInfoReadPaceTest extends TestCase
         self::assertTrue($pace->hasSettled());
         self::assertSame(6, $pace->limit());
         self::assertSame(6, max($limits));
-        self::assertSame('Automatic reads MediaInfo from 6 files at once, which is the most that Automatic allows on this computer.', $pace->summary());
+        self::assertSame(NameMark::fromStars('Automatic reads MediaInfo from 6 files at once, which is the most that *Automatic* allows on this computer.'), $pace->summary());
     }
 
     /**
@@ -179,7 +180,7 @@ final class MediaInfoReadPaceTest extends TestCase
 
         self::assertTrue($pace->hasSettled());
         self::assertSame(4, $pace->limit());
-        self::assertSame('Automatic reads MediaInfo from 4 files at once, which is the most that Automatic allows on this computer.', $pace->takeNews());
+        self::assertSame(NameMark::fromStars('Automatic reads MediaInfo from 4 files at once, which is the most that *Automatic* allows on this computer.'), $pace->takeNews());
     }
 
     /** The sentence about where it settled is news once, and a search that ends at the same place has none. */
@@ -238,7 +239,7 @@ final class MediaInfoReadPaceTest extends TestCase
             $this->measureOneStep($pace, $rate);
         }
 
-        self::assertSame('Automatic reads MediaInfo from 8 files at once, which is the most that Automatic allows on this computer.', $pace->summary());
+        self::assertSame(NameMark::fromStars('Automatic reads MediaInfo from 8 files at once, which is the most that *Automatic* allows on this computer.'), $pace->summary());
     }
 
     /**
@@ -386,7 +387,7 @@ final class MediaInfoReadPaceTest extends TestCase
             $this->measureOneStep($pace, 1000.0 * 1.04 ** $pace->limit());
         }
 
-        self::assertSame('Automatic reads MediaInfo from 8 files at once, which is the most that Automatic allows on this computer.', $pace->summary());
+        self::assertSame(NameMark::fromStars('Automatic reads MediaInfo from 8 files at once, which is the most that *Automatic* allows on this computer.'), $pace->summary());
     }
 
     /**

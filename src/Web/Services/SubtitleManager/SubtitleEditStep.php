@@ -7,6 +7,7 @@ namespace App\Web\Services\SubtitleManager;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
@@ -102,7 +103,7 @@ final readonly class SubtitleEditStep
         // A track is named by its format, because its path is the video that holds it.
         $cues = $this->cueEditor->cues($read->text, $source->isWaitingTrack() ? 'track.' . $read->extension : $source->path)->log($this->resultHandler, __METHOD__);
         if ($cues->isFailure()) {
-            $this->logger->notice('Edit Subtitles could not read the cues of ' . $source->key() . ': ' . $cues->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* could not read the cues of ') . $source->key() . ': ' . $cues->getMessage(), LogChannel::SUBTITLE_MANAGER);
             $panel['state'] = 'failed';
             $panel['reason'] = ReaderMessage::of($cues);
 

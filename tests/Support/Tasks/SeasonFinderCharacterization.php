@@ -13,6 +13,7 @@ use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Release\ReleaseFactsParser;
@@ -59,7 +60,12 @@ trait SeasonFinderCharacterization
         self::assertIsString($fixture);
         $expected = json_decode($fixture, true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($expected);
-        self::assertSame($expected[$case], $this->observeSeason($class, $case));
+        // A name a reason marks is written between asterisks, so the fixture reads as the manual does.
+        $observed = $this->observeSeason($class, $case);
+        array_walk_recursive($observed, static function (mixed &$value): void {
+            $value = is_string($value) ? NameMark::stars($value) : $value;
+        });
+        self::assertSame($expected[$case], $observed);
     }
 
     /**

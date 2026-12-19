@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Confirm;
 
+use App\Core\Utils\NameMark;
+
 /**
  * What a purge of scanned data takes, as its dialogs list it.
  *
@@ -47,9 +49,9 @@ enum ScannedData implements Consequence
             self::ReleaseDetails => 'Release details, including the ones you edited',
             self::MediaManagerData => 'Media manager data of the files',
             self::MediaServerData => 'Media server data of the files',
-            self::TaskHistory => 'Task history of the files, and with it Undo Rename and the undo of track edits',
+            self::TaskHistory => NameMark::fromStars('Task history of the files, and with it *Undo Rename* and the undo of track edits'),
             self::HandledFiles => 'The record of which tasks already handled each file, so they handle it again',
-            self::NewSubtitles => 'The rows of those subtitles on the New Subtitles page',
+            self::NewSubtitles => NameMark::fromStars('The rows of those subtitles on the *New Subtitles* page'),
             self::Titles => 'Titles, seasons, episodes, and cast that no other file uses',
             self::TitleSources => 'What media managers, media servers, metadata providers, and NFO files said about those titles',
             self::Tags => 'The tags on those titles, including the ones you added',

@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\RenamedNameFitter;
@@ -152,7 +153,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
     #[\Override]
     public static function detailedMediaInfoLabelTitle(): string
     {
-        return "Waits for a file's Detailed MediaInfo before it renames the file while Update Audio Tag is on, because a fast read can give DTS for a DTS-HD Master Audio track and TrueHD for a TrueHD track with Atmos.";
+        return NameMark::fromStars("Waits for a file's *Detailed MediaInfo* before it renames the file while *Update Audio Tag* is on, because a fast read can give DTS for a DTS-HD Master Audio track and TrueHD for a TrueHD track with Atmos.");
     }
 
     #[SkipReason(when: 'The name already carries the resolution, codec, and audio language tags the file\'s MediaInfo gives, as the options ask for them.')]

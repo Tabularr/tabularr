@@ -10,6 +10,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\Models\TagGroup;
 use App\Library\TitleTags\Sync\TagLinkService;
@@ -112,7 +113,7 @@ final class TitleTagEditorController
         if (array_key_exists('show_in_media_panel', $request->getBodyParams())) {
             $value = $request->getStringInput('show_in_media_panel');
             if (!in_array($value, ['0', '1'], true)) {
-                return $this->renderEditor($id, $posted, 'Choose Shown or Hidden for Media Panel.');
+                return $this->renderEditor($id, $posted, NameMark::fromStars('Choose *Shown* or *Hidden* for *Media Panel*.'));
             }
             $posted['show_in_media_panel'] = $value === '1';
         }

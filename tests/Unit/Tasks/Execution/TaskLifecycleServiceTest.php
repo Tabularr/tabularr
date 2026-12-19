@@ -87,7 +87,7 @@ final class TaskLifecycleServiceTest extends TestCase
             'preset_ids' => [], 'task_key' => TaskKeys::of(ConvertToMkv::class), 'target_paths' => ['/library/A'], 'run_all' => false, 'scan_gates' => null,
             'trigger_source' => 'manual', 'origin' => 'manual', 'options' => ['dry_run' => true, 'update_version_tag' => false], 'plan' => $plan,
         ];
-        self::assertSame($expected + ['retry_of_job_id' => 7], $launches[0]);
+        self::assertSame($expected + ['retry_of_job_id' => 7, 'run_again' => true], $launches[0]);
         $expected['options']['dry_run'] = false;
         self::assertSame($expected + ['real_run_of_job_id' => 7], $launches[1]);
     }

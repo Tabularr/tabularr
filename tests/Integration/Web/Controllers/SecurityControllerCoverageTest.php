@@ -98,7 +98,7 @@ final class SecurityControllerCoverageTest extends SettingsControllerFixture
             'network_access' => 'local_only',
         ]));
 
-        self::assertStringContainsString('Not saved, because Local Network Only would refuse this device.', $response->getBody());
+        self::assertStringContainsString('Not saved, because Local Network Only would refuse this device.', strip_tags($response->getBody()));
         self::assertSame($before, file_get_contents($this->root . '/config.json'));
     }
 

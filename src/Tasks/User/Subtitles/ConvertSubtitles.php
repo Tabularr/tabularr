@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
@@ -51,7 +52,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     triggerable : Triggerable::Yes,
     stagesOutput: true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
-        'reason' => 'It converts each file by one fixed rule, and Edit Subtitles has no step that edits a conversion, so the output holds no choice a person could correct there.',
+        'reason' => 'It converts each file by one fixed rule, and ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . ' has no step that edits a conversion, so the output holds no choice a person could correct there.',
     ]),
     description: 'External subtitle files are converted to SRT or styled ASS.',
     changeVerb: 'converted',

@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\RowReference;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -71,7 +72,7 @@ use App\Tasks\User\Manage\RenameFiles;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     renamesOnly  : true,
-    description  : 'Each filename is rebuilt from a template: the Naming Formats on the File Naming settings page, a Template Preset, or a template you type.',
+    description  : 'Each filename is rebuilt from a template: the ' . NameMark::OPEN . 'Naming Formats' . NameMark::CLOSE . ' on the ' . NameMark::OPEN . 'File Naming' . NameMark::CLOSE . ' settings page, a ' . NameMark::OPEN . 'Template Preset' . NameMark::CLOSE . ', or a template you type.',
     changeVerb   : 'renamed',
     icon         : 'fa-pen',
     category     : 'rename',
@@ -88,7 +89,7 @@ use App\Tasks\User\Manage\RenameFiles;
             'type'        => 'select',
             RowReference::KEY => RowReference::RenamePreset,
             'label'       => 'Template Preset',
-            'description' => 'Each file is named with this Template rename preset. With no preset and no Filename Template, each file is named with the Naming Formats on the File Naming settings page.',
+            'description' => 'Each file is named with this Template rename preset. With no preset and no ' . NameMark::OPEN . 'Filename Template' . NameMark::CLOSE . ', each file is named with the ' . NameMark::OPEN . 'Naming Formats' . NameMark::CLOSE . ' on the ' . NameMark::OPEN . 'File Naming' . NameMark::CLOSE . ' settings page.',
             'options'     => [
                 ['value' => '', 'label' => 'Choose…'],
             ],
@@ -97,14 +98,14 @@ use App\Tasks\User\Manage\RenameFiles;
             'key'         => 'template',
             'type'        => 'text',
             'label'       => 'Filename Template',
-            'description' => 'Each file is named with this Sonarr-style template when no Template Preset is set, such as {Series Title} - S{season:00}E{episode:00}.',
+            'description' => 'Each file is named with this Sonarr-style template when no ' . NameMark::OPEN . 'Template Preset' . NameMark::CLOSE . ' is set, such as {Series Title} - S{season:00}E{episode:00}.',
         ],
         LongNamesTaskOption::FIELD,
         [
             'key'         => self::OPTION_RENAME_TITLE_FOLDERS,
             'type'        => 'checkbox',
             'label'       => 'Rename Title Folders',
-            'description' => 'Each title folder is renamed too, as Rename Title Folders from Template renames it. The whole folder moves with every file in it.',
+            'description' => 'Each title folder is renamed too, as ' . NameMark::OPEN . 'Rename Title Folders from Template' . NameMark::CLOSE . ' renames it. The whole folder moves with every file in it.',
             'folded'      => true,
         ],
     ],
@@ -205,9 +206,9 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
             foreach (NamingFormats::fileFormats() as $format) {
                 $this->namingFormatTemplates[$format->value] = ['template' => $this->namingFormats->format($format), 'label' => $format->label()];
             }
-            $this->logger->debug('prepareDiscovery: using the Naming Formats.', LogCategory::forClass(self::class));
+            $this->logger->debug(NameMark::fromStars('prepareDiscovery: using the *Naming Formats*.'), LogCategory::forClass(self::class));
 
-            return Result::success('The Naming Formats name the files.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::success(NameMark::fromStars('The *Naming Formats* name the files.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         if ($hasTemplate) {
@@ -232,7 +233,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         $mode = Cast::toString($preset->config['mode'] ?? '');
         if ($mode !== 'template') {
             return Result::invalidArgumentFailure(
-                'That preset is a Rules preset, not a Template preset.',
+                NameMark::fromStars('That preset is a *Rules* preset, not a Template preset.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -240,7 +241,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         $presetTemplate = trim(Cast::toString($preset->config['template'] ?? ''));
         if ($presetTemplate === '') {
             return Result::invalidArgumentFailure(
-                'That Template Preset has no template string.',
+                NameMark::fromStars('That *Template Preset* has no template string.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -418,7 +419,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         if ($plan->state !== TitleFolderTemplateState::Changes) {
             return match ($plan->state) {
                 TitleFolderTemplateState::AlreadyNamed, TitleFolderTemplateState::NoTitleFolder, TitleFolderTemplateState::NoFormat => null,
-                TitleFolderTemplateState::Managed => 'The title folder keeps its name, because ' . $plan->manager . ' manages this title, so Rename Title Folders to Match Media Manager renames its folder.',
+                TitleFolderTemplateState::Managed => 'The title folder keeps its name, because ' . $plan->manager . NameMark::fromStars(' manages this title, so *Rename Title Folders to Match Media Manager* renames its folder.'),
                 TitleFolderTemplateState::Kept, TitleFolderTemplateState::Shortened, TitleFolderTemplateState::GivenByOption => 'The title folder keeps its name, which is kept on purpose.',
                 TitleFolderTemplateState::NotInLibrary => 'The title folder keeps its name, because the title is not in the library.',
                 TitleFolderTemplateState::MatchNotConfirmed => 'The title folder keeps its name, because the title\'s ' . $plan->detail . ' match must be confirmed first.',

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Tasks\User\Rename\SeriesRenameGroup;
 use App\Web\Config\Icon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TaskMonitorRowStatus;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -31,9 +32,9 @@ $rowClass = $seriesStatus->rowClass();
     <span class="tmr-status-icon" aria-hidden="true"><i class="<?= ViewEscape::escape($statusIcon) ?>"></i></span>
     <div class="tmr-main">
         <div class="tmr-name"<?= ValueTitle::attribute($series->titlePath) ?>><span class="tmr-name-head"><?= ViewEscape::name($series->title) ?></span></div>
-        <div class="tmr-result tmr-result--<?= ViewEscape::escape($seriesStatus->value) ?>"><?= ViewEscape::escape($series->summary) ?></div>
+        <div class="tmr-result tmr-result--<?= ViewEscape::escape($seriesStatus->value) ?>"><?= OptionName::marked($series->summary) ?></div>
         <?php if ($series->detail !== ''): ?>
-            <p class="tmr-detail-text"><?= ViewEscape::escape($series->detail) ?></p>
+            <p class="tmr-detail-text"><?= OptionName::marked($series->detail) ?></p>
         <?php endif; ?>
     </div>
     <div class="tmr-actions">

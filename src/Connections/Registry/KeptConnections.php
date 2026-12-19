@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Registry;
 
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 
 /**
  * The warning a person reads on the Events page when Tabularr keeps a connection turned off
@@ -27,7 +28,7 @@ final class KeptConnections
         $one = count($kept) === 1;
 
         return sprintf(
-            'Tabularr turned off %s, because %s now %s, and kept %s with %s data%s. Turn %s on or delete %s in Settings, on the Connections page.',
+            NameMark::fromStars('Tabularr turned off %s, because %s now %s, and kept %s with %s data%s. Turn %s on or delete %s in *Settings*, on the *Connections* page.'),
             ListWords::joined(array_column($kept, 'from')),
             $one ? 'its connection ID' : 'their connection IDs',
             $one ? 'names another service' : 'name other services',
@@ -53,7 +54,7 @@ final class KeptConnections
         $one = count($kept) === 1;
 
         return sprintf(
-            'An earlier version of Tabularr stopped using %s without showing %s, so Tabularr brought %s back, turned off and with %s data%s. Turn %s on or delete %s in Settings, on the Connections page.',
+            NameMark::fromStars('An earlier version of Tabularr stopped using %s without showing %s, so Tabularr brought %s back, turned off and with %s data%s. Turn %s on or delete %s in *Settings*, on the *Connections* page.'),
             ListWords::joined(array_column($kept, 'from')),
             $one ? 'it' : 'them',
             $one ? 'it' : 'them',
@@ -80,6 +81,6 @@ final class KeptConnections
             return ', as ' . $renamed[0]['as'];
         }
 
-        return ', and Settings lists ' . ListWords::joined(array_map(static fn(array $one): string => $one['from'] . ' as ' . $one['as'], $renamed));
+        return NameMark::fromStars(', and *Settings* lists ') . ListWords::joined(array_map(static fn(array $one): string => $one['from'] . ' as ' . $one['as'], $renamed));
     }
 }

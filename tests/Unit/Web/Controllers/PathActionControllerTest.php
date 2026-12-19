@@ -13,6 +13,7 @@ use App\Connections\Servarr\Services\ServarrPathContexts;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -352,7 +353,7 @@ final class PathActionControllerTest extends TestCase
         $data = $this->fittedDestination('/media/tv/Show/' . $name, '/media/archive');
 
         self::assertSame('/media/archive/' . $name, $data['path']);
-        self::assertStringContainsString(SettingsPath::FileNaming->then('Long Name Handling'), $data['refusal']);
+        self::assertStringContainsString(NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')), $data['refusal']);
     }
 
     public function testAFileAlreadyInTheDestinationKeepsItsName(): void
@@ -1058,7 +1059,7 @@ final class PathActionControllerTest extends TestCase
 
         $this->controller->moveDialogPost($this->post(['folder_paths' => [$titlePath], 'title_locked' => '1', 'operation_mode' => 'files', 'destination_path' => '']));
 
-        self::assertSame('Destination Path is required.', $this->renderedError(1));
+        self::assertSame(NameMark::fromStars('*Destination Path* is required.'), $this->renderedError(1));
         self::assertSame(['titles', true], [$this->modeData(1)['mode'], $this->modeData(1)['locked']]);
     }
 
@@ -1212,7 +1213,7 @@ final class PathActionControllerTest extends TestCase
 
         $this->controller->moveDialogPost($this->post(['file_ids' => ['7'], 'destination_path' => '   ']));
 
-        self::assertSame('Destination Path is required.', $this->renderedError());
+        self::assertSame(NameMark::fromStars('*Destination Path* is required.'), $this->renderedError());
         self::assertSame([], $this->launched);
     }
 
@@ -2127,7 +2128,7 @@ final class PathActionControllerTest extends TestCase
             ]));
 
             self::assertSame(
-                'New Name must be a bare folder name, with no slashes, and not "." or "..".',
+                NameMark::fromStars('*New Name* must be a bare folder name, with no slashes, and not "." or "..".'),
                 $this->renderedError(),
                 'Rejected name: ' . var_export($badName, true),
             );
@@ -2381,7 +2382,7 @@ final class PathActionControllerTest extends TestCase
 
         self::assertSame([], $this->launched);
         self::assertStringContainsString('cannot be written', $this->renderedError());
-        self::assertStringEndsWith(SettingsPath::FileNaming->then('Long Name Handling') . '.', $this->renderedError());
+        self::assertStringEndsWith(NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')) . '.', $this->renderedError());
     }
 
     /**
@@ -2432,7 +2433,7 @@ final class PathActionControllerTest extends TestCase
         ]));
 
         self::assertSame(
-            'New Name must be a bare file name, with no slashes, and not "." or "..".',
+            NameMark::fromStars('*New Name* must be a bare file name, with no slashes, and not "." or "..".'),
             $this->renderedError(),
         );
         self::assertStringNotContainsString('[RenamePlan]', $this->renderedError());

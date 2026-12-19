@@ -21,6 +21,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TempPathProvider;
@@ -65,6 +66,7 @@ use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
@@ -126,7 +128,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
             'type'        => 'tag-input',
             'suggest'     => ValueCatalog::SubtitleLanguage,
             'label'       => 'Subtitle Languages to Embed',
-            'description' => 'Only subtitle files with one of these languages are embedded, including languages assigned by Missing Subtitle Language. '
+            'description' => 'Only subtitle files with one of these languages are embedded, including languages assigned by ' . NameMark::OPEN . 'Missing Subtitle Language' . NameMark::CLOSE . '. '
                 . 'A VobSub file that holds several languages gives only the tracks in these languages, and stays beside the video while it holds another one. '
                 . 'Leave blank to embed every subtitle file.',
             'heading'     => 'Subtitle Files',
@@ -137,7 +139,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
             'suggest'     => ValueCatalog::Extension,
             'label'       => 'Subtitle Formats to Embed',
             'description' => 'Only subtitle files with these extensions are embedded. '
-                . 'Blank accepts every supported format; MP4 keeps text subtitles only unless Convert Video to MKV is enabled.',
+                . 'Blank accepts every supported format; MP4 keeps text subtitles only unless ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' is enabled.',
             'heading'     => 'Subtitle Files',
         ],
         ['key' => 'keep_existing_subtitles', 'type' => 'checkbox', 'label' => 'Keep Existing Subtitle Tracks',
@@ -159,12 +161,12 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
                 ['value' => 'detect', 'label' => 'Detect from Text'],
                 ['value' => 'set', 'label' => 'Set Language'],
             ],
-            'description' => 'The language a subtitle file gets when its name carries none. Detect from Text uses the language its text reads as, '
+            'description' => 'The language a subtitle file gets when its name carries none. ' . NameMark::OPEN . 'Detect from Text' . NameMark::CLOSE . ' uses the language its text reads as, '
                 . 'and leaves the file undetermined when the text is too short or unclear. A language in the name always wins. '
-                . 'A VobSub file takes the language it names itself, and Set Language replaces it only in a file with one language.', 'heading' => 'Tracks'],
+                . 'A VobSub file takes the language it names itself, and ' . NameMark::OPEN . 'Set Language' . NameMark::CLOSE . ' replaces it only in a file with one language.', 'heading' => 'Tracks'],
         ['key' => 'unnamed_subtitle_language', 'type' => 'tag-input', 'suggest' => ValueCatalog::SubtitleLanguage,
             'label' => 'Language to Set',
-            'description' => 'When Missing Subtitle Language is Set Language, every subtitle file whose name carries no language gets this one.',
+            'description' => 'When ' . NameMark::OPEN . 'Missing Subtitle Language' . NameMark::CLOSE . ' is ' . NameMark::OPEN . 'Set Language' . NameMark::CLOSE . ', every subtitle file whose name carries no language gets this one.',
             'heading' => 'Tracks'],
         ['key' => 'track_titles', 'type' => 'checkbox', 'label' => 'Add Language Track Titles',
             'description' => 'Each embedded track is titled with its language, such as English or English (SDH). '
@@ -194,7 +196,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     public static function scheduleOptionRefusal(array $options): ?string
     {
         return self::embedsKeptFilesAgain($options)
-            ? 'Embed Subtitles cannot run on a schedule with Keep Embedded Subtitle Files on, unless Keep Existing Subtitle Tracks and Convert Video to MKV are on too, because each run embeds the kept files again.'
+            ? NameMark::fromStars('*Embed Subtitles* cannot run on a schedule with *Keep Embedded Subtitle Files* on, unless *Keep Existing Subtitle Tracks* and *Convert Video to MKV* are on too, because each run embeds the kept files again.')
             : null;
     }
 
@@ -232,16 +234,22 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     private const string NOT_A_VIDEO = 'This task processes video files only';
 
     #[SkipReason(when: 'The video is neither an MKV nor an MP4, and *Convert Video to MKV* is off.')]
-    private const string KEEPS_NO_CONTAINER = 'Only MKV and MP4 can keep their container. Turn on Convert Video to MKV for this video';
+    private const string KEEPS_NO_CONTAINER = 'Only MKV and MP4 can keep their container. Turn on *Convert Video to MKV* for this video';
 
-    #[SkipReason(when: 'No subtitle file of a format in *Subtitle Formats to Embed* is beside the video under its name, or a run from Edit Subtitles planned none.')]
+    #[SkipReason(when: 'No subtitle file of a format in *Subtitle Formats to Embed* is beside the video under its name, or a run from *Edit Subtitles* planned none.')]
     private const string NO_SUBTITLE_FILE = 'No subtitle file beside the video shares its name';
 
     #[SkipReason(when: 'The video is an MP4, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub.')]
-    private const string MP4_TEXT_ONLY = 'An MP4 takes text subtitles only. Turn on Convert Video to MKV to embed image subtitles';
+    private const string MP4_TEXT_ONLY = 'An MP4 takes text subtitles only. Turn on *Convert Video to MKV* to embed image subtitles';
 
-    #[SkipReason(when: '*Subtitle Languages to Embed* is blank, and every subtitle file beside the video is left out, such as a VobSub index whose .sub is missing.', blocked: true)]
-    private const string NONE_EMBEDDABLE = 'No subtitle file beside the video can be embedded';
+    #[SkipReason(when: '*Subtitle Languages to Embed* is blank, every subtitle file beside the video is left out, and the files give different reasons, such as a VobSub index whose .sub is missing and one that names no picture. A line for each file says which. Where every file gives the same reason, that reason is the result instead.', blocked: true)]
+    private const string NONE_EMBEDDABLE = '{count} subtitle files beside the video cannot be embedded, for {reasons} different reasons';
+
+    #[SkipReason(when: '*Subtitle Languages to Embed* is blank, and every subtitle file beside the video is a VobSub index without the .sub file of the same name, which holds its pictures. A line for each file names it.', blocked: true)]
+    private const string INDEX_WITHOUT_SUB = 'A VobSub index has no .sub file beside it';
+
+    #[SkipReason(when: '*Subtitle Languages to Embed* is blank, and every subtitle file beside the video is a VobSub index that names no picture, so it has nothing to embed. A line for each file names it.', blocked: true)]
+    private const string INDEX_WITHOUT_PICTURE = 'A VobSub index names no picture';
 
     #[SkipReason(when: 'No subtitle file beside the video has a language of *Subtitle Languages to Embed*, with *Missing Subtitle Language* giving a language to the files whose names carry none.')]
     private const string NO_LANGUAGE_MATCHES = 'No subtitle file beside the video has a language matching {languages}';
@@ -249,7 +257,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     #[SkipReason(when: 'An MKV already carries every subtitle the run would embed: a track of the same format, language, and forced flag with as many cues, or with as many pictures for a VobSub file. The details name the files. The run looks for them when *Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* are on, and for a VobSub file with several languages also when *Keep Embedded Subtitle Files* is off, because such a file stays beside the video while a language of it is left out.')]
     private const string ALREADY_EMBEDDED = 'The video already carries every subtitle this run would embed';
 
-    #[SkipReason(when: 'No subtitle file beside the video has a language of *Subtitle Languages to Embed* in its name, with *Missing Subtitle Language* at Undetermined. The reason gives a name that would match.')]
+    #[SkipReason(when: 'No subtitle file beside the video has a language of *Subtitle Languages to Embed* in its name, with *Missing Subtitle Language* at *Undetermined*. The reason gives a name that would match.')]
     private const string NOT_NAMED_FOR = 'No subtitle file beside the video is named for {languages}. The language goes in the name, such as {example}';
 
     public function __construct(
@@ -302,7 +310,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     public const array DEFAULT_SUBTITLE_EXTENSIONS = ['srt', 'ass', 'sup'];
 
     /** What a person does with a video whose conversion loses a track, because this task holds no output for review. */
-    private const string CONVERT_FIRST = 'Run Convert to MKV on this video instead. Its MKV waits in Staged Files for you to check, '
+    private const string CONVERT_FIRST = 'Run ' . NameMark::OPEN . 'Convert to MKV' . NameMark::CLOSE . ' on this video instead. Its MKV waits in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ' for you to check, '
         . 'and once you accept it, the subtitles can be embedded into it.';
 
     public const bool DEFAULT_TRACK_TITLES = true;
@@ -321,7 +329,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         }
 
         return count(self::listValues($options['unnamed_subtitle_language'] ?? self::DEFAULT_UNNAMED_SUBTITLE_LANGUAGE)) === 1
-            ? null : 'Set Language requires exactly one Language to Set.';
+            ? null : NameMark::fromStars('*Set Language* requires exactly one *Language to Set*.');
     }
 
     /**
@@ -375,6 +383,8 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $languages = $planned === null ? $this->listOption('languages', self::DEFAULT_LANGUAGES) : [];
         $sidecars = [];
         $leftOut = [];
+        // Why each file that gives no track was left, which names the cause when every file is left.
+        $leftNotes = [];
         foreach ($this->sidecarScanner->orderSrtLast($found) as $sidecar) {
             if ($sourceExtension === 'mp4' && !$convertToMkv
                 && !in_array($sidecar['extension'], SubtitleFormat::textFileExtensions(), true)) {
@@ -384,11 +394,17 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             $companion = $sidecar['extension'] === 'idx' ? $this->vobSubCompanion($sidecar['path']) : '';
             if ($companion === null) {
                 $this->logger->info('Not embedded, because a VobSub index needs its .sub beside it: ' . LogText::name(basename($sidecar['path'])), LogCategory::forClass(self::class));
+                $leftNotes[] = self::leftNote(TaskSkip::of(self::INDEX_WITHOUT_SUB), basename($sidecar['path']) . ' has no .sub file of the same name beside it.');
                 continue;
             }
             $tracks = $this->tracksOf($sidecar + ['companion' => $companion], $planned === null, $languages);
             if ($tracks->isFailure()) {
                 return $tracks;
+            }
+            // With every language asked for, an index gives no track only when it names no picture,
+            // because one whose languages cannot be read fails the video instead.
+            if ($tracks->getValue() === [] && $languages === []) {
+                $leftNotes[] = self::leftNote(TaskSkip::of(self::INDEX_WITHOUT_PICTURE), basename($sidecar['path']) . ' names no picture, so it has nothing to embed.');
             }
             foreach ($tracks->getValue() as $track) {
                 if ($this->matchesLanguage($track['language'], $languages)) {
@@ -405,7 +421,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
                 return $this->skippedItem(TaskSkip::of(self::MP4_TEXT_ONLY), LogCategory::forClass(self::class));
             }
             $skip = match (true) {
-                $languages === [] => TaskSkip::of(self::NONE_EMBEDDABLE),
+                $languages === [] => TaskSkip::fromNotes(self::NONE_EMBEDDABLE, $leftNotes),
                 $this->taskRunOptions->get('unnamed_subtitles', self::DEFAULT_UNNAMED_SUBTITLES) !== self::DEFAULT_UNNAMED_SUBTITLES
                     => TaskSkip::of(self::NO_LANGUAGE_MATCHES, languages: implode(', ', $languages)),
                 default => TaskSkip::of(
@@ -750,6 +766,17 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         }
 
         return $details;
+    }
+
+    /**
+     * The note of a subtitle file left for `$cause`, whose line names the file. The cause carries
+     * the line too, so a report headed by the cause every file shares still names each file.
+     */
+    private static function leftNote(TaskSkip $cause, string $line): SkipNote
+    {
+        $detail = FileReportDetail::text($line);
+
+        return new SkipNote($cause->withDetail($detail), $detail);
     }
 
     /** @param Sidecar $sidecar */

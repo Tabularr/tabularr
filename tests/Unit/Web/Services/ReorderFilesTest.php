@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Config\Config;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerFileRenamers;
@@ -217,7 +218,7 @@ final class ReorderFilesTest extends TestCase
         $chosen = ChosenEpisodes::fromText($text);
         self::assertSame([[701, 702]], $chosen->parts);
         self::assertTrue($chosen->join, 'the rename queues the join on part 1 once it named the parts');
-        self::assertStringContainsString('Once it has named them, it queues Join Video Parts, which joins the parts into one file', $started->getValue()->sentence);
+        self::assertStringContainsString(NameMark::fromStars('Once it has named them, it queues *Join Video Parts*, which joins the parts into one file'), $started->getValue()->sentence);
 
         $this->launched = [];
         self::assertTrue($this->tabularrService()->start(30, [702 => 'e3'], ReorderFilesDialog::PARTS)->isSuccess());
@@ -226,7 +227,7 @@ final class ReorderFilesTest extends TestCase
 
     public function testAJoinWhoseMediaToolsAreMissingSaysWhatHappensAndWarns(): void
     {
-        $this->refused = 'Join Video Parts cannot run: mkvmerge is not installed, or not on this machine\'s PATH.';
+        $this->refused = NameMark::fromStars('*Join Video Parts* cannot run: mkvmerge is not installed, or not on this machine\'s PATH.');
 
         $started = $this->tabularrService()->start(30, [702 => 'e3'], ReorderFilesDialog::JOIN);
 
@@ -234,9 +235,9 @@ final class ReorderFilesTest extends TestCase
         self::assertSame([RenameToEpisodeOrder::class], $this->launchedTasks());
         self::assertTrue($started->getValue()->warns, 'a join that was not queued is never said as a success');
         self::assertSame(
-            'Rename Files to Episode Order is queued for this series, and it renames 2 files to the episodes you chose, with the files chosen for one episode named as its parts.'
-            . ' Join Video Parts was not queued, so the parts stay two files, and Plex shows them as one episode. Join Video Parts cannot run: mkvmerge is not installed, or not on this machine\'s PATH.'
-            . ' Then run Join Video Parts on the first part.',
+            NameMark::fromStars('*Rename Files to Episode Order* is queued for this series, and it renames 2 files to the episodes you chose, with the files chosen for one episode named as its parts.')
+            . NameMark::fromStars(' *Join Video Parts* was not queued, so the parts stay two files, and Plex shows them as one episode. *Join Video Parts* cannot run: mkvmerge is not installed, or not on this machine\'s PATH.')
+            . NameMark::fromStars(' Then run *Join Video Parts* on the first part.'),
             $started->getValue()->sentence,
         );
         self::assertFalse($this->chosenParts()->join, 'a join that cannot run is not asked of the rename');
@@ -420,7 +421,7 @@ final class ReorderFilesTest extends TestCase
             $started = $this->tabularrService()->start(30, [702 => 'e3'], ReorderFilesDialog::JOIN);
 
             self::assertTrue($started->isSuccess(), $started->getMessage());
-            self::assertStringEndsWith(' it queues Join Video Parts, which joins the parts into one file, which then waits on the Staged Files page until you accept it.', $started->getValue()->sentence);
+            self::assertStringEndsWith(NameMark::fromStars(' it queues *Join Video Parts*, which joins the parts into one file, which then waits on the *Staged Files* page until you accept it.'), $started->getValue()->sentence);
         }
     }
 

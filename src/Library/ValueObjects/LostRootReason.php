@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\ValueObjects;
 
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 
@@ -117,9 +118,9 @@ enum LostRootReason: string
         if ($libraryPoints !== []) {
             $sentences[] = count($libraryPoints) === 1
                 ? 'If the share at ' . $libraryPoints[0] . ' is gone for good, remove that path from its library in '
-                    . SettingsPath::Libraries->value . ' rather than delete the folder, because the folder is the library path itself.'
+                    . NameMark::of(SettingsPath::Libraries->value) . ' rather than delete the folder, because the folder is the library path itself.'
                 : 'If the shares at ' . ListWords::firstAndMore($libraryPoints) . ' are gone for good, remove those paths from their'
-                    . ' libraries in ' . SettingsPath::Libraries->value . ' rather than delete the folders, because each folder is'
+                    . ' libraries in ' . NameMark::of(SettingsPath::Libraries->value) . ' rather than delete the folders, because each folder is'
                     . ' a library path itself.';
         }
         if ($innerPoints !== []) {

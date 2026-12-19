@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\Web\Presenters\NewSubtitleAlert;
 use App\Web\Presenters\NewSubtitlePageRow;
 use App\Web\Presenters\NewSubtitleRowText;
@@ -118,8 +119,8 @@ readonly class NewSubtitleStrip
             'steps' => $waiting ? array_map(static fn(SubtitleAction $step): string => $step->value, $row->alerts->steps()) : [],
             'reason' => $waiting ? $row->alerts->reason : '',
             'state' => match ($row->status) {
-                NewSubtitlesView::Checked => 'This subtitle is marked as checked on the New Subtitles page.',
-                NewSubtitlesView::Ignored => 'This subtitle is ignored on the New Subtitles page.',
+                NewSubtitlesView::Checked => NameMark::fromStars('This subtitle is marked as checked on the *New Subtitles* page.'),
+                NewSubtitlesView::Ignored => NameMark::fromStars('This subtitle is ignored on the *New Subtitles* page.'),
                 default => '',
             },
             'waiting' => $waiting,

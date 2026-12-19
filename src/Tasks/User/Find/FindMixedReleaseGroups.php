@@ -82,7 +82,7 @@ class FindMixedReleaseGroups extends AbstractSeasonValueFinder
     private const string MAJORITY = '{group}, the most common release group in the season';
 
     #[SkipReason(when: '*Ignore Unknown Release Groups* is on and the file name gives no release group, so the season is compared without the file, which is listed as *Skipped*.')]
-    private const string IGNORED_UNKNOWN = 'No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison';
+    private const string IGNORED_UNKNOWN = 'No release group in the filename, so *Ignore Unknown Release Groups* leaves the file out of the comparison';
 
     public function __construct(
         Config          $config,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\TaskRegistry;
@@ -28,15 +29,15 @@ final class TaskScheduleRefusalTest extends TestCase
      */
     public static function repeatingPresets(): iterable
     {
-        yield 'Remove Audio Tracks by position alone' => ['57ce6efd', [TrackTaskOption::POSITIONS => ['2']], 'Remove Audio Tracks cannot run on a schedule with Audio Positions to Remove as its only rule, because the next audio track moves into that position and each run removes another one.'];
-        yield 'Remove Subtitle Tracks by position alone' => ['8ee24614', [TrackTaskOption::POSITIONS => ['last']], 'Remove Subtitle Tracks cannot run on a schedule with Subtitle Positions to Remove as its only rule, because the next subtitle track moves into that position and each run removes another one.'];
-        yield 'Add Blank Forced Subtitle Tracks over a forced track' => ['e14e526a', ['skip_existing_forced' => false], 'Add Blank Forced Subtitle Tracks cannot run on a schedule with Skip Already Forced Files off, because each run adds another blank forced track to every file.'];
-        yield 'Embed Subtitles keeping the files' => ['22da6dcb', ['keep_subtitle_files' => true], 'Embed Subtitles cannot run on a schedule with Keep Embedded Subtitle Files on, unless Keep Existing Subtitle Tracks and Convert Video to MKV are on too, because each run embeds the kept files again.'];
-        yield 'Embed Subtitles keeping the files and replacing the tracks' => ['22da6dcb', ['keep_subtitle_files' => true, 'keep_existing_subtitles' => false, 'convert_to_mkv' => true], 'Embed Subtitles cannot run on a schedule with Keep Embedded Subtitle Files on, unless Keep Existing Subtitle Tracks and Convert Video to MKV are on too, because each run embeds the kept files again.'];
-        yield 'Extract Subtitles replacing its files' => ['df956d14', ['overwrite_existing' => true], 'Extract Subtitles cannot run on a schedule with Replace Existing Output Files on, because each run extracts every subtitle again and moves the last copy to the trash.'];
-        yield 'Write Artwork Files replacing its files' => ['bb911f39', ['existing_files' => 'replace'], 'Write Artwork Files cannot run on a schedule with Existing Artwork Files set to Replace, because each run writes every image again and moves the last copy to the trash. Replace When Different can run on a schedule.'];
-        yield 'Convert to MKV over MKV files' => ['4c0462e8', ['include_extensions' => ['@video', '.MKV']], 'Convert to MKV cannot run on a schedule with mkv in Required Extensions, because each run converts every MKV file to MKV again.'];
-        yield 'Convert to MP4 over MP4 files' => ['e40c0c9c', ['include_extensions' => ['mp4']], 'Convert to MP4 cannot run on a schedule with mp4 in Required Extensions, because each run converts every MP4 file to MP4 again.'];
+        yield 'Remove Audio Tracks by position alone' => ['57ce6efd', [TrackTaskOption::POSITIONS => ['2']], NameMark::fromStars('*Remove Audio Tracks* cannot run on a schedule with *Audio Positions to Remove* as its only rule, because the next audio track moves into that position and each run removes another one.')];
+        yield 'Remove Subtitle Tracks by position alone' => ['8ee24614', [TrackTaskOption::POSITIONS => ['last']], NameMark::fromStars('*Remove Subtitle Tracks* cannot run on a schedule with *Subtitle Positions to Remove* as its only rule, because the next subtitle track moves into that position and each run removes another one.')];
+        yield 'Add Blank Forced Subtitle Tracks over a forced track' => ['e14e526a', ['skip_existing_forced' => false], NameMark::fromStars('*Add Blank Forced Subtitle Tracks* cannot run on a schedule with *Skip Already Forced Files* off, because each run adds another blank forced track to every file.')];
+        yield 'Embed Subtitles keeping the files' => ['22da6dcb', ['keep_subtitle_files' => true], NameMark::fromStars('*Embed Subtitles* cannot run on a schedule with *Keep Embedded Subtitle Files* on, unless *Keep Existing Subtitle Tracks* and *Convert Video to MKV* are on too, because each run embeds the kept files again.')];
+        yield 'Embed Subtitles keeping the files and replacing the tracks' => ['22da6dcb', ['keep_subtitle_files' => true, 'keep_existing_subtitles' => false, 'convert_to_mkv' => true], NameMark::fromStars('*Embed Subtitles* cannot run on a schedule with *Keep Embedded Subtitle Files* on, unless *Keep Existing Subtitle Tracks* and *Convert Video to MKV* are on too, because each run embeds the kept files again.')];
+        yield 'Extract Subtitles replacing its files' => ['df956d14', ['overwrite_existing' => true], NameMark::fromStars('*Extract Subtitles* cannot run on a schedule with *Replace Existing Output Files* on, because each run extracts every subtitle again and moves the last copy to the trash.')];
+        yield 'Write Artwork Files replacing its files' => ['bb911f39', ['existing_files' => 'replace'], NameMark::fromStars('*Write Artwork Files* cannot run on a schedule with *Existing Artwork Files* set to *Replace*, because each run writes every image again and moves the last copy to the trash. *Replace When Different* can run on a schedule.')];
+        yield 'Convert to MKV over MKV files' => ['4c0462e8', ['include_extensions' => ['@video', '.MKV']], NameMark::fromStars('*Convert to MKV* cannot run on a schedule with mkv in *Required Extensions*, because each run converts every MKV file to MKV again.')];
+        yield 'Convert to MP4 over MP4 files' => ['e40c0c9c', ['include_extensions' => ['mp4']], NameMark::fromStars('*Convert to MP4* cannot run on a schedule with mp4 in *Required Extensions*, because each run converts every MP4 file to MP4 again.')];
     }
 
     /**

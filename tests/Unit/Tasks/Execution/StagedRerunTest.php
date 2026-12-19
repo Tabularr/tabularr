@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Execution;
 
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Tasks\Execution\EditDryRunOptions;
@@ -161,7 +162,7 @@ final class StagedRerunTest extends TestCase
         ])->form([4, 5]);
 
         self::assertTrue($result->isFailure());
-        self::assertSame('Run Again with Other Options runs one task, and the chosen files wait for 2 tasks. Choose the files of one task.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('*Run Again with Other Options* runs one task, and the chosen files wait for 2 tasks. Choose the files of one task.'), $result->getMessage());
     }
 
     public function testARowBeingInstalledIsRefused(): void
@@ -180,7 +181,7 @@ final class StagedRerunTest extends TestCase
         $result = $this->rerun([])->form([4]);
 
         self::assertTrue($result->isFailure());
-        self::assertSame('This file no longer waits in Staged Files, because it was accepted or rejected.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('This file no longer waits in *Staged Files*, because it was accepted or rejected.'), $result->getMessage());
     }
 
     /** @param class-string $taskClass */

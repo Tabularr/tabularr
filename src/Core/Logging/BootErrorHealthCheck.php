@@ -7,6 +7,7 @@ namespace App\Core\Logging;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 
 /**
  * Reports that something died during boot, before the app could reach its own logger.
@@ -42,7 +43,7 @@ final class BootErrorHealthCheck implements HealthCheck
                 title: 'Tabularr recorded an error while starting up',
                 message: 'Something failed early enough in startup that it could not be written to the '
                     . 'normal logs. The details were saved to ' . $this->bootErrorLog->path()
-                    . '. Read them on the Status page, then clear the record.',
+                    . NameMark::fromStars('. Read them on the *Status* page, then clear the record.'),
                 actionUrl: '/settings/status#health',
                 actionLabel: 'Read the Details',
             ),

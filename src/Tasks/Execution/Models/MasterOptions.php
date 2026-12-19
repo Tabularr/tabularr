@@ -6,6 +6,7 @@ namespace App\Tasks\Execution\Models;
 
 use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
 use App\Tasks\Batch\Models\FileSource;
@@ -164,7 +165,7 @@ final class MasterOptions
             'key' => 'check_file_use',
             'type' => 'checkbox',
             'label' => 'Skip Files in Use',
-            'description' => 'Files another program is writing, encoding, or playing are skipped. Choose the checks in ' . SettingsPath::Tasks->value . '.',
+            'description' => 'Files another program is writing, encoding, or playing are skipped. Choose the checks in ' . NameMark::OPEN . SettingsPath::Tasks->value . NameMark::CLOSE . '.',
             'group' => self::GROUP,
             'section' => 'selection',
         ],
@@ -223,7 +224,7 @@ final class MasterOptions
             'type' => 'tag-input',
             'suggest' => ValueCatalog::Extension,
             'label' => 'Required Extensions',
-            'description' => 'Only files with these extensions are processed. The extension groups you can pick here are defined on the ' . SettingsPath::Scanning->value . ' page. Empty means every extension.',
+            'description' => 'Only files with these extensions are processed. The extension groups you can pick here are defined on the ' . NameMark::OPEN . SettingsPath::Scanning->value . NameMark::CLOSE . ' page. Empty means every extension.',
             'group' => self::GROUP,
             'section' => 'filters',
             'heading' => 'Extensions',
@@ -233,7 +234,7 @@ final class MasterOptions
             'type' => 'tag-input',
             'suggest' => ValueCatalog::Extension,
             'label' => 'Excluded Extensions',
-            'description' => 'Files with these extensions are never processed. The extension groups you can pick here are defined on the ' . SettingsPath::Scanning->value . ' page.',
+            'description' => 'Files with these extensions are never processed. The extension groups you can pick here are defined on the ' . NameMark::OPEN . SettingsPath::Scanning->value . NameMark::CLOSE . ' page.',
             'group' => self::GROUP,
             'section' => 'filters',
             'heading' => 'Extensions',
@@ -279,7 +280,7 @@ final class MasterOptions
             'type' => 'tag-input',
             'suggest' => ValueCatalog::TitleTag,
             'label' => 'Required Title Tags',
-            'description' => 'Only files the library holds of titles with these tags are processed, as tagged when the run starts. Required Title Tag Matching decides whether a title needs any of them or all.',
+            'description' => 'Only files the library holds of titles with these tags are processed, as tagged when the run starts. ' . NameMark::OPEN . 'Required Title Tag Matching' . NameMark::CLOSE . ' decides whether a title needs any of them or all.',
             'group' => self::GROUP,
             'section' => 'filters',
             'heading' => 'Title Tags',
@@ -309,7 +310,7 @@ final class MasterOptions
             'key' => 'remove_temp_tracks',
             'type' => 'checkbox',
             'label' => 'Remove Temporary Tracks',
-            'description' => 'The subtitle and audio tracks a task extracts to work on are deleted as each file finishes. When this is off, they stay in the temp folder for troubleshooting until Clean Up Tabularr Data removes them.',
+            'description' => 'The subtitle and audio tracks a task extracts to work on are deleted as each file finishes. When this is off, they stay in the temp folder for troubleshooting until ' . NameMark::OPEN . 'Clean Up Tabularr Data' . NameMark::CLOSE . ' removes them.',
             'group' => self::GROUP,
             'section' => 'processing',
             'folded' => true,
@@ -318,7 +319,7 @@ final class MasterOptions
             'key' => 'update_version_tag',
             'type' => 'checkbox',
             'label' => 'Update Filename Version Tag',
-            'description' => 'The filename version tag is added or increased when this task rewrites the file. ' . SettingsPath::FileNaming->value . ' defines its style.',
+            'description' => 'The filename version tag is added or increased when this task rewrites the file. ' . NameMark::OPEN . SettingsPath::FileNaming->value . NameMark::CLOSE . ' defines its style.',
             'group' => self::GROUP,
             'section' => 'side_effects',
             'folded' => true,
@@ -327,7 +328,7 @@ final class MasterOptions
             'key' => 'ask_connections_to_rescan',
             'type' => 'checkbox',
             'label' => 'Ask Connections to Rescan',
-            'description' => 'The connections that cover the titles this run changes are asked to rescan them, when their Scan Requests choice permits Tabularr\'s changes.',
+            'description' => 'The connections that cover the titles this run changes are asked to rescan them, when their ' . NameMark::OPEN . 'Scan Requests' . NameMark::CLOSE . ' choice permits Tabularr\'s changes.',
             'group' => self::GROUP,
             'section' => 'side_effects',
             'folded' => true,
@@ -336,7 +337,7 @@ final class MasterOptions
             'key' => 'rename_in_media_manager',
             'type' => 'checkbox',
             'label' => 'Rename in Media Managers',
-            'description' => 'After the rescan, the files this run changed are renamed to the names Sonarr or Radarr suggests, in a Rename Files in Media Manager run of their own. It runs only when Ask Connections to Rescan is on.',
+            'description' => 'After the rescan, the files this run changed are renamed to the names Sonarr or Radarr suggests, in a ' . NameMark::OPEN . 'Rename Files in Media Manager' . NameMark::CLOSE . ' run of their own. It runs only when ' . NameMark::OPEN . 'Ask Connections to Rescan' . NameMark::CLOSE . ' is on.',
             'group' => self::GROUP,
             'section' => 'side_effects',
             'folded' => true,
@@ -346,7 +347,7 @@ final class MasterOptions
             'key' => 'write_log_file',
             'type' => 'checkbox',
             'label' => 'Write to Log File',
-            'description' => 'The run is written to its log file in the logs folder. When this is off, its warnings and errors stay out of Tabularr\'s log too, and only Task Monitor and ' . SettingsPath::Events->value . ' show them.',
+            'description' => 'The run is written to its log file in the logs folder. When this is off, its warnings and errors stay out of Tabularr\'s log too, and only ' . NameMark::OPEN . 'Task Monitor' . NameMark::CLOSE . ' and ' . NameMark::OPEN . SettingsPath::Events->value . NameMark::CLOSE . ' show them.',
             'group' => self::GROUP,
             'section' => 'logging',
             'folded' => true,

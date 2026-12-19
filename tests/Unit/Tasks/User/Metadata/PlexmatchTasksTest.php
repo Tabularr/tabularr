@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Metadata;
 
 use App\Config\Config;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Services\LiveFileRegistrar;
@@ -255,7 +256,7 @@ final class PlexmatchTasksTest extends TestCase
     {
         $this->result = PlexmatchResult::refused(PlexmatchRefusal::WatchHistoryNotAllowed, 'Attic');
 
-        self::assertStringContainsString('on the Connections page of Settings and turn on Allow Writing Watch History under Plex Permissions, or turn Keep Watch History off.', $this->outcome()->report?->toLogLine() ?? '');
+        self::assertStringContainsString(NameMark::fromStars('on the Connections page of *Settings* and turn on Allow Writing Watch History under Plex Permissions, or turn *Keep Watch History* off.'), $this->outcome()->report?->toLogLine() ?? '');
     }
 
     public function testAFileOutsideEveryTitleFolderIsSkipped(): void

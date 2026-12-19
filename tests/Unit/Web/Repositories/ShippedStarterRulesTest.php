@@ -17,6 +17,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\State\TitleTagSends;
@@ -262,7 +263,7 @@ final class ShippedStarterRulesTest extends TestCase
         self::assertNotNull($starter);
 
         self::assertSame(
-            'Tabularr has no extension group named @vidoe. The Extension Groups section of the Scanning settings page lists the groups, such as @video and @audio.',
+            NameMark::fromStars('Tabularr has no extension group named @vidoe. The *Extension Groups* section of the *Scanning* settings page lists the groups, such as @video and @audio.'),
             $this->rules->previewConditions($starter['conditions'], 'any_file', fileExtensions: '@vidoe')->getMessage(),
         );
         self::assertSame(

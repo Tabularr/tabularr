@@ -18,6 +18,7 @@ use App\Core\Process\ProcessLeaseRepository;
 use App\Core\Process\ProcessLeaseStatus;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
@@ -250,7 +251,7 @@ class ScheduleController
         if ($mode === Schedule::MODE_AUTOMATIC) {
             $existing = $this->scheduleRepository->getById($id)->log($this->resultHandler, __METHOD__);
             if ($existing->isFailure() || !$this->automaticInterval->isEligible($existing->getValue())) {
-                return $this->refusal('Automatic is available only for Scan & Update and Deep Scan & Update system schedules.');
+                return $this->refusal(NameMark::fromStars('Automatic is available only for *Scan & Update* and *Deep Scan & Update* system schedules.'));
             }
             $resolved = $this->automaticInterval->resolve($existing->getValue())->log($this->resultHandler, __METHOD__);
             if ($resolved->isFailure()) {
@@ -280,7 +281,7 @@ class ScheduleController
                 }
             }
             if ($resolvedTaskKey !== $this->taskRegistry->keyFor(EditTracks::class) && count($selectedPresets) > 1) {
-                return $this->refusal('Only Edit Tracks schedules may use multiple presets.');
+                return $this->refusal(NameMark::fromStars('Only *Edit Tracks* schedules may use multiple presets.'));
             }
             $taskKey = $resolvedTaskKey;
         }

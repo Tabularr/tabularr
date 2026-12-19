@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Cleaning;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords;
 use App\MediaProcessing\Subtitles\SubtitleCleanerLineData;
 use App\MediaProcessing\Subtitles\SubtitleLine;
@@ -39,7 +40,7 @@ final class ThresholdRemovalWordsTest extends TestCase
     public function testSeveralCuesAreCountedWithTheirTimes(): void
     {
         self::assertSame(
-            'the cleaner removed 2 cues whose scores are exactly the Removal Score Threshold of 3 points, at 0:12 and 41:03 of track 2',
+            NameMark::fromStars('the cleaner removed 2 cues whose scores are exactly the *Removal Score Threshold* of 3 points, at 0:12 and 41:03 of track 2'),
             ThresholdRemovalWords::clause([
                 ThresholdRemovalWords::entry(self::line('One', 12.0), 'track 2'),
                 ThresholdRemovalWords::entry(self::line('Two', 2463.0), 'track 2'),

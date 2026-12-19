@@ -16,6 +16,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -63,7 +64,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Back Up Database made a backup' . $size . ', and keeps the newest 4 backups.', $outcome->terminalMessage());
+        self::assertSame(NameMark::of('Back Up Database') . ' made a backup' . $size . ', and keeps the newest 4 backups.', $outcome->terminalMessage());
         self::assertSame([['running', 20, 'Creating database backup.', null, 'info']], $events);
     }
 
@@ -170,7 +171,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
-            'Back Up Database made a backup, and keeps the newest 4 backups. Library list for 2026-11-15 written to /lists/library-list-20261115-120000: 2 titles and 3 files, 2.00 KB.',
+            NameMark::fromStars('*Back Up Database* made a backup, and keeps the newest 4 backups. Library list for 2026-11-15 written to /lists/library-list-20261115-120000: 2 titles and 3 files, 2.00 KB.'),
             $outcome->terminalMessage(),
         );
     }
@@ -192,7 +193,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
-            'Back Up Database made a backup, and keeps the newest 4 backups. The library list was not written: The Library List Folder /gone does not exist.',
+            NameMark::fromStars('*Back Up Database* made a backup, and keeps the newest 4 backups. The library list was not written: The Library List Folder /gone does not exist.'),
             $outcome->terminalMessage(),
         );
     }
@@ -238,7 +239,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
-            'Back Up Database made a backup of 1.10 GB, compressed, and keeps the newest 4 backups.',
+            NameMark::fromStars('*Back Up Database* made a backup of 1.10 GB, compressed, and keeps the newest 4 backups.'),
             $outcome->terminalMessage(),
         );
     }
@@ -255,7 +256,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Back Up Database made a backup, and keeps the newest 4 backups.', $outcome->terminalMessage());
+        self::assertSame(NameMark::fromStars('*Back Up Database* made a backup, and keeps the newest 4 backups.'), $outcome->terminalMessage());
     }
 
     public function testExecuteFailsAndEmitsFailedWhenBackupFails(): void
@@ -284,9 +285,9 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
     /** @return iterable<string, array{int, string}> */
     public static function keptCounts(): iterable
     {
-        yield 'every backup' => [0, 'Back Up Database made a backup of 1.00 MB, and keeps every backup.'];
-        yield 'one backup' => [1, 'Back Up Database made a backup of 1.00 MB, and keeps only the newest backup.'];
-        yield 'twelve backups' => [12, 'Back Up Database made a backup of 1.00 MB, and keeps the newest 12 backups.'];
+        yield 'every backup' => [0, NameMark::fromStars('*Back Up Database* made a backup of 1.00 MB, and keeps every backup.')];
+        yield 'one backup' => [1, NameMark::fromStars('*Back Up Database* made a backup of 1.00 MB, and keeps only the newest backup.')];
+        yield 'twelve backups' => [12, NameMark::fromStars('*Back Up Database* made a backup of 1.00 MB, and keeps the newest 12 backups.')];
     }
 
     /** The closing line says how many backups Settings, Backups keeps, rather than that retention was applied. */
@@ -309,11 +310,11 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
     {
         yield 'a folder' => [
             Result::fileSystemFailure('The backup was not made, because its working folder could not be created: /data/.backup-working: No such file or directory'),
-            'The backup failed, because Tabularr could not use a folder or a file it needs, so no backup file was kept. The run\'s Run Info names it.',
+            'The backup failed, because Tabularr could not use a folder or a file it needs, so no backup file was kept. The run\'s ' . NameMark::of('Run Info') . ' names it.',
         ];
         yield 'the copy' => [
             Result::databaseFailure('Failed to create database backup: disk I/O error'),
-            'The backup failed, so no backup file was kept. The run\'s Run Info says why.',
+            'The backup failed, so no backup file was kept. The run\'s ' . NameMark::of('Run Info') . ' says why.',
         ];
     }
 

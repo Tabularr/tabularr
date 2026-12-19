@@ -90,7 +90,7 @@ class FindMixedVideoQuality extends AbstractSeasonValueFinder
     private const string MAJORITY = '{quality}, the most common quality in the season';
 
     #[SkipReason(when: '*Ignore Unknown Quality* is on and the file name gives no quality, so the season is compared without the file, which is listed as *Skipped*.')]
-    private const string IGNORED_UNKNOWN = 'No quality in the filename, so Ignore Unknown Quality leaves the file out of the comparison';
+    private const string IGNORED_UNKNOWN = 'No quality in the filename, so *Ignore Unknown Quality* leaves the file out of the comparison';
 
     #[SkipReason(when: 'The file name gives a source and no resolution, such as a bare `WEB-DL`, and the media information gives no picture size either, so the season is compared without the file.', blocked: true)]
     private const string NO_RESOLUTION = '{source} with no resolution in the filename or the media information';

@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\VisibleText;
 
 /**
@@ -33,7 +34,7 @@ final class ImportedPresetCheck
             'column' => self::column($config),
             'filter' => self::filter($config),
             'style' => self::style($config),
-            default => self::failure('This file is not a Media Table preset.'),
+            default => self::failure(NameMark::fromStars('This file is not a *Media Table* preset.')),
         };
         if ($checked->isFailure()) {
             return $checked;

@@ -18,6 +18,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -90,7 +91,7 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
     triggerable  : Triggerable::Yes,
     keepsNoCopy  : true,
     fileHistoryRestores: true,
-    description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, or the language it speaks when the speech language model from ' . SettingsPath::Tools->value . ' hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.',
+    description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, or the language it speaks when the speech language model from ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.',
     icon         : 'fa-earth-europe',
     category     : 'audio',
     changeVerb   : 'tagged',
@@ -184,7 +185,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
     }
 
     /** What a run without the speech language model says once. */
-    public const string NO_MODEL_NOTE = 'The speech language model is not installed. Installing it on ' . SettingsPath::Tools->value . ' lets this task hear which language a track speaks, so it can confirm more tracks.';
+    public const string NO_MODEL_NOTE = 'The speech language model is not installed. Installing it on ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' lets this task hear which language a track speaks, so it can confirm more tracks.';
 
     #[\Override]
     public function getDefaultSearchMode(): string
@@ -413,7 +414,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
      */
     private function unconfirmedStep(bool $setUnconfirmed): string
     {
-        return trim(($this->modelInstalled === false ? 'The speech language model, which *' . SettingsPath::Tools->value . '* installs, hears the language of such a track.' : '')
+        return trim(($this->modelInstalled === false ? 'The speech language model, which ' . NameMark::of(SettingsPath::Tools->value) . ' installs, hears the language of such a track.' : '')
             . ($setUnconfirmed ? '' : ' *Allow Unconfirmed Languages* sets the original language on such a track.'));
     }
 

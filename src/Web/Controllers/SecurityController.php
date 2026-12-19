@@ -21,6 +21,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Net\IpRange;
 use App\Core\Net\ServerNetworks;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
@@ -222,7 +223,7 @@ class SecurityController
         if ($everyAddress !== []) {
             $this->logger->notice('save rejected: an allowed network covers every address.', LogCategory::forClass(self::class));
             return Response::html($this->saveStatusHtml(sprintf(
-                'Not saved, because %s covers every address. To allow every network, set a password and set Network Access to Anywhere.',
+                NameMark::fromStars('Not saved, because %s covers every address. To allow every network, set a password and set *Network Access* to *Anywhere*.'),
                 implode(', ', $everyAddress),
             ), true));
         }
@@ -290,7 +291,7 @@ class SecurityController
             $this->logger->debug('save refused: Anywhere over plain HTTP was not accepted.', LogCategory::forClass(self::class));
             return Response::html($this->saveStatusHtml(
                 'Not saved, because Tabularr is served over plain HTTP, so passwords from other networks would travel unencrypted. '
-                . 'Save again and confirm to allow Anywhere anyway, or serve Tabularr over HTTPS first.',
+                . NameMark::fromStars('Save again and confirm to allow *Anywhere* anyway, or serve Tabularr over HTTPS first.'),
                 true,
             ));
         }
@@ -410,7 +411,7 @@ class SecurityController
         }
 
         return Response::html($this->saveStatusHtml(
-            $closedRemoteAccess ? 'Saved. Network access is Local Network Only, because remote access needs a password.' : 'Saved.',
+            $closedRemoteAccess ? NameMark::fromStars('Saved. Network access is *Local Network Only*, because remote access needs a password.') : 'Saved.',
             false,
         ));
     }
@@ -429,7 +430,7 @@ class SecurityController
     private function resolveListenScope(Request $request, AuthMethod $method, AuthRequirement $requirement): Result
     {
         if (!DesktopServer::runsHere()) {
-            return Result::successWithNullableObject(null, ListenScope::class, 'Reachable From applies to a Desktop install only.', LogLevel::Debug);
+            return Result::successWithNullableObject(null, ListenScope::class, NameMark::fromStars('Reachable From applies to a *Desktop* install only.'), LogLevel::Debug);
         }
 
         $stored = ListenScope::fromSetting($this->config->fileSettingString(ListenScope::SETTING));
@@ -444,8 +445,8 @@ class SecurityController
         $signsIn = (new AuthPolicy($method, $requirement, [], 0))->networkVisitorsSignIn();
         if ($scope === ListenScope::Network && !$signsIn) {
             return Result::invalidArgumentFailure($stored === ListenScope::Network
-                ? 'Not saved, because other devices reach Tabularr and would use it without signing in. Set Reachable From to This Computer Only first, or keep a password with Authentication Required at Enabled.'
-                : 'Not saved, because other devices may connect only while each one signs in. Set a password and set Authentication Required to Enabled.', LogLevel::Debug);
+                ? NameMark::fromStars('Not saved, because other devices reach Tabularr and would use it without signing in. Set Reachable From to This Computer Only first, or keep a password with *Authentication Required* at *Enabled*.')
+                : NameMark::fromStars('Not saved, because other devices may connect only while each one signs in. Set a password and set *Authentication Required* to *Enabled*.'), LogLevel::Debug);
         }
 
         return Result::successWithObject($scope, 'Reachable From resolved.', LogLevel::Debug);
@@ -499,7 +500,7 @@ class SecurityController
         return Result::invalidArgumentFailure(
             $decision->code === NetworkAccessDecision::REMOTE_ACCESS_NEEDS_PASSWORD || $turnsPasswordOff
                 ? 'Not saved, because this device is outside the local network and reaching Tabularr from there needs a password.'
-                : 'Not saved, because Local Network Only would refuse this device. Keep Anywhere, or add its network to Allowed Networks.',
+                : NameMark::fromStars('Not saved, because *Local Network Only* would refuse this device. Keep *Anywhere*, or add its network to *Allowed Networks*.'),
             LogLevel::Debug,
         );
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Connections\Registry;
 
 use App\Connections\Registry\MediaServerSyncOption;
+use App\Core\Utils\NameMark;
 use App\MediaServer\Sync\MediaServerSyncRequest;
 use PHPUnit\Framework\TestCase;
 
@@ -17,7 +18,7 @@ final class MediaServerSyncOptionTest extends TestCase
             'key' => 'check_files',
             'type' => 'checkbox',
             'label' => 'Check Files on Disk',
-            'description' => 'Jellyfin checks the file of each item on disk, which fills the File Exists and File Accessible columns of its File group. This takes longer.',
+            'description' => NameMark::fromStars('Jellyfin checks the file of each item on disk, which fills the File Exists and File Accessible columns of its *File* group. This takes longer.'),
         ], MediaServerSyncOption::CheckFiles->schemaRow('Jellyfin'));
         self::assertSame('file checks', MediaServerSyncOption::CheckFiles->progressPhrase());
     }

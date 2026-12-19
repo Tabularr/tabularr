@@ -11,6 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\HardwareDecoding;
 use App\MediaProcessing\Pipeline\Models\IntegrityCheckOptions;
@@ -261,7 +262,7 @@ class CheckVideoIntegrity extends AbstractBatchProcessor
             : FileReport::summary('No integrity errors found');
         if ($report->ignoredCount > 0) {
             $fileReport = $fileReport->withDetail(FileReportDetail::text(
-                CountFormatter::withNoun($report->ignoredCount, 'line', 'lines') . ' matched Ignored FFmpeg Errors.',
+                CountFormatter::withNoun($report->ignoredCount, 'line', 'lines') . NameMark::fromStars(' matched *Ignored FFmpeg Errors*.'),
             ));
         }
 

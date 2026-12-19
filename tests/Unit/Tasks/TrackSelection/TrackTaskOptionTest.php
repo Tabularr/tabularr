@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\TrackSelection;
 
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\ValueCatalog;
 use App\MediaProcessing\Subtitles\PlannedTracks;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
@@ -96,7 +97,7 @@ final class TrackTaskOptionTest extends TestCase
         self::assertTrue($factory->select($tracks)->tracks->isEmpty());
         $plan = new PlannedTracks([8 => []]);
         self::assertSame([$track], $factory->select($tracks, $plan)->tracks->toArray());
-        self::assertStringContainsString('because the plan Edit Subtitles made for this video includes it', $factory->select($tracks, $plan)->report('Chosen')->toLogLine());
+        self::assertStringContainsString(NameMark::fromStars('because the plan *Edit Subtitles* made for this video includes it'), $factory->select($tracks, $plan)->report('Chosen')->toLogLine());
     }
 
     public function testMalformedRoleAndPositionValuesCannotBroadenTheSelection(): void

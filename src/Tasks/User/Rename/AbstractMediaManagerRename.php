@@ -70,7 +70,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
     #[SkipReason(when: 'Sonarr or Radarr cannot give its rename preview for the title, or a file\'s size differs from the one it stores, so its names may be stale. The cause follows the reason.', blocked: true)]
     private const string NO_SUGGESTED_NAMES = 'Could not read the suggested file names';
 
-    #[SkipReason(when: 'Rename Temporary Episode Titles only: the file name carries none of the *Placeholder Episode Titles* as a word of its own.')]
+    #[SkipReason(when: '*Rename Temporary Episode Titles* only: the file name carries none of the *Placeholder Episode Titles* as a word of its own.')]
     private const string NOT_TEMPORARY = 'The file name has no temporary episode title';
 
     #[SkipReason(when: 'The title\'s folder resolves to no media manager title, as when the file sits directly in a library root.', blocked: true)]

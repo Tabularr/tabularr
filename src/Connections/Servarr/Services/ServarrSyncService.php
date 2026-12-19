@@ -47,6 +47,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -2106,7 +2107,7 @@ class ServarrSyncService implements MediaManagerScanSync
                     $this->logger->warning(sprintf(
                         '%s holds %s below %s, such as %s, and Tabularr reads that folder as one title. '
                         . 'Set where its titles are with a Title Folder Exception on its library path, under '
-                        . SettingsPath::Libraries->value . '.',
+                        . NameMark::of(SettingsPath::Libraries->value) . '.',
                         self::connectionName($context),
                         CountFormatter::withNoun($count, $label, $label === 'series' ? $label : $label . 's'),
                         LogText::path(PathNormalizer::normalize($titlePath)),

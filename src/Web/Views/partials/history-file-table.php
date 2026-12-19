@@ -10,6 +10,7 @@ use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\HiddenLine;
 use App\Web\Presenters\LibraryAccessLink;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -372,10 +373,10 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                             <?php endif; ?>
                         </div>
                         <?php if ($tSummary !== ''): ?>
-                            <div class="history-v-summary"<?= ValueTitle::attribute($tSummary) ?>><?= ViewEscape::escape($tSummary); ?></div>
+                            <div class="history-v-summary"<?= ValueTitle::attribute($tSummary) ?>><?= OptionName::marked($tSummary); ?></div>
                         <?php endif; ?>
                         <?php if ($tDescription !== ''): ?>
-                            <div class="history-v-task-desc history-extra"><?= ViewEscape::escape($tDescription); ?></div>
+                            <div class="history-v-task-desc history-extra"><?= OptionName::marked($tDescription); ?></div>
                         <?php endif; ?>
                     </div>
                 </li>

@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\References\ReferenceDirectory;
 use App\Realtime\Mercure\MercureSettings;
@@ -188,7 +189,7 @@ final class TaskPresetPageController
                 'label'   => $definition?->getLabel() ?? $this->taskRegistry->nameOf($preset->taskKey) . ($this->taskRegistry->isRetired($preset->taskKey) ? ', no longer a task' : ''),
                 'icon'    => $definition?->getIcon() ?? '',
                 'unused'  => $definition !== null && !$definition->takesPresets()
-                    ? 'Nothing can use this preset, because Run Task, a schedule, and a trigger cannot start ' . $definition->getLabel() . ' with a preset.'
+                    ? NameMark::fromStars('Nothing can use this preset, because *Run Task*, a schedule, and a trigger cannot start ') . $definition->getLabel() . ' with a preset.'
                     : '',
                 'rows'    => [],
             ];

@@ -12,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\AudioCodecFamily;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
@@ -96,7 +97,7 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
     #[SkipReason(when: 'Another audio track of the file is already in the format the task adds, in the language of the main track.')]
     private const string ALREADY_HAS = 'The file already has {added} in {language}';
 
-    #[SkipReason(when: 'The main audio track is in a format the task does not make its track from, such as AAC for Add AC3 Track from DTS or TrueHD.')]
+    #[SkipReason(when: 'The main audio track is in a format the task does not make its track from, such as AAC for *Add AC3 Track from DTS or TrueHD*.')]
     private const string MAIN_NOT_A_SOURCE = 'The main audio track is {format}, which this task does not add a track for';
 
     #[SkipReason(when: 'A person ran the task again from Choose New Tracks on its staged output, and none of the tracks they checked is one the task can make its track from now.')]
@@ -258,7 +259,7 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
             $sources[] = $main;
             $candidates = array_filter($group, fn(TrackSnapshot $track): bool => $this->isSource($track) && !$this->isAdded($track));
             if (!self::hasDefault($group) && count($candidates) > 1) {
-                $unsure[] = 'no audio track is marked Default, so Tabularr took the first of ' . count($candidates) . ' audio tracks it could use, '
+                $unsure[] = NameMark::fromStars('no audio track is marked *Default*, so Tabularr took the first of ') . count($candidates) . ' audio tracks it could use, '
                     . TrackLabel::line($this->languageUtils, $main) . ', as the main one';
             }
         }

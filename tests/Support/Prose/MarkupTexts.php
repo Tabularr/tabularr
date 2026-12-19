@@ -208,6 +208,10 @@ final class MarkupTexts
      * message. Such a text carries a name in a `NameMark`, which it writes as `*Name*` or with
      * `NameMark::of()`, and the page draws the mark.
      *
+     * A migration step is not read, because a step that shipped in a release is never edited, and
+     * its words are the history it keeps or the data it writes and looks for, such as a preset's
+     * name, which a mark would change.
+     *
      * @return list<MarkupText>
      */
     public static function plainFromRepository(string $repository): array
@@ -215,12 +219,50 @@ final class MarkupTexts
         $texts = [];
         foreach (self::files($repository . '/src', 'php') as $file) {
             $relative = self::relative($repository, $file);
-            if (!str_starts_with($relative, 'src/Web/Views/')) {
+            if (!str_starts_with($relative, 'src/Web/Views/') && !self::isMigrationStep($relative)) {
                 array_push($texts, ...self::ofPlainLiterals($relative, (string) file_get_contents($file)));
             }
         }
 
         return $texts;
+    }
+
+    /** Whether the file is a migration step of the main database or of runtime.db, which is never read for texts. */
+    public static function isMigrationStep(string $relative): bool
+    {
+        return str_starts_with($relative, 'src/Core/Database/Migration/Steps/')
+            || str_starts_with($relative, 'src/Core/Database/Migration/RuntimeSteps/');
+    }
+
+    /**
+     * Whether a literal is code that a program reads rather than words a person reads: a regular
+     * expression, an SQL statement, a path of a web address, or a single token such as a field
+     * name of MediaInfo's output. A mark would change what the program matches or sends.
+     */
+    public static function isCode(string $literal): bool
+    {
+        return self::isPattern($literal) || preg_match('/\s/u', trim($literal)) !== 1;
+    }
+
+    /**
+     * Whether a literal is a regular expression or a piece of one, an SQL statement or a piece of
+     * one, a path of a web address, a declaration of C, or a line of a file Tabularr writes, which a
+     * piece of a joined text can be too, unlike a single token such as a comma.
+     */
+    public static function isPattern(string $literal): bool
+    {
+        $trimmed = trim($literal);
+
+        return preg_match('/^([\/~#]).*\1[a-zA-Z]*$/s', $trimmed) === 1
+            || preg_match('/^(?:SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|ALTER|DROP)\b|\bGLOB\b|\bTHEN\b/', $trimmed) === 1
+            || str_contains($trimmed, '/* bulk-read-allow')
+            || preg_match('/^\/\w/', $trimmed) === 1
+            // A piece of a regular expression, with an escape such as \. or \d, or its end and flags.
+            || preg_match('/\\\\[.dswbDSWB]|\$\/[a-z]*$/', $trimmed) === 1
+            // A declaration of C, which a call through FFI reads.
+            || str_contains($trimmed, 'typedef struct')
+            // A line of a file Tabularr writes, such as the comment that opens a .plexmatch file or an NFO file.
+            || preg_match('/^(?:# |<!--)/', $trimmed) === 1;
     }
 
     /**
@@ -239,7 +281,7 @@ final class MarkupTexts
             $literal = $token[1][0] === "'"
                 ? str_replace(['\\\\', "\\'"], ['\\', "'"], substr($token[1], 1, -1))
                 : stripcslashes(substr($token[1], 1, -1));
-            if (preg_match('/<[a-zA-Z\/]/', $literal) === 1 || !self::isSentence($literal)) {
+            if (preg_match('/<[a-zA-Z\/]/', $literal) === 1 || self::isCode($literal) || !self::isSentence($literal)) {
                 continue;
             }
             $marked = str_replace([NameMark::OPEN, NameMark::CLOSE], [MarkupText::MARK_OPEN, MarkupText::MARK_CLOSE], NameMark::fromStars($literal));

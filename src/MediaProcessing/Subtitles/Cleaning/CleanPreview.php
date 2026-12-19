@@ -8,6 +8,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Subtitles\Cues\CueList;
@@ -173,8 +174,8 @@ final readonly class CleanPreview
                 $kind === 'edited' => '',
                 $override === 'keep' => 'Kept by choice.',
                 $override === 'remove' => 'Removed by choice.',
-                $kind === 'protected' && $options->keeps($stringText) => 'The cue holds a string from Strings to Keep.',
-                $kind === 'removed' && $options->removes($stringText) => 'The cue holds a string from Strings to Remove.',
+                $kind === 'protected' && $options->keeps($stringText) => NameMark::fromStars('The cue holds a string from *Strings to Keep*.'),
+                $kind === 'removed' && $options->removes($stringText) => NameMark::fromStars('The cue holds a string from *Strings to Remove*.'),
                 $kind === 'removed' && $score >= $options->purgeThreshold => 'The cue matches an ad pattern.',
                 $kind === 'trimmed' => self::trimmedReason($line->getCleanerData()),
                 $kind === 'removed' => 'The cue is next to an ad.',

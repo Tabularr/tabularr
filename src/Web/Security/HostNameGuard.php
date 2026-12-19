@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Net\IpRange;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Web\Http\Request;
@@ -199,7 +200,7 @@ final readonly class HostNameGuard
     {
         $message = sprintf(
             'Refused a visit under the host name %s, which is not one of Tabularr\'s names. '
-            . 'If you open Tabularr by this name, add it to the Allowed Host Names setting on the ' . SettingsPath::Security->value . ' page.',
+            . NameMark::fromStars('If you open Tabularr by this name, add it to the *Allowed Host Names* setting on the ') . NameMark::of(SettingsPath::Security->value) . ' page.',
             $name,
         );
         match ($entry) {
@@ -216,7 +217,7 @@ final readonly class HostNameGuard
         if ($added->isSuccess()) {
             $this->eventRecorder->record(
                 EventType::SettingsChanged,
-                sprintf('Added %s to Allowed Host Names, because a signed-in browser opened Tabularr by this name.', $name),
+                sprintf(NameMark::fromStars('Added %s to *Allowed Host Names*, because a signed-in browser opened Tabularr by this name.'), $name),
             );
         }
     }
@@ -243,11 +244,11 @@ final readonly class HostNameGuard
             $name === '' ? 'that is not a host name' : LogText::name($name),
         ), LogCategory::forClass(self::class));
         $reason = 'This server does not answer to the name in the address. Open it by its IP address, '
-            . 'and add the name to the Allowed Host Names setting on the ' . SettingsPath::Security->value . ' page.';
+            . NameMark::fromStars('and add the name to the *Allowed Host Names* setting on the ') . NameMark::of(SettingsPath::Security->value) . ' page.';
         if ($request->isHtmx() || $request->wantsJson() || str_starts_with($request->getPath(), '/api/') || str_starts_with($request->getPath(), '/ui/')) {
             return Response::json([
                 'ok'    => false,
-                'error' => $reason,
+                'error' => NameMark::plain($reason),
                 'code'  => self::REFUSED_CODE,
             ], 403)->withHeader('Cache-Control', 'no-store');
         }

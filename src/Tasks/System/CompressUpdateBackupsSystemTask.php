@@ -11,6 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -52,7 +53,7 @@ final class CompressUpdateBackupsSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         if (!$this->config->settingBool('backups.compress')) {
-            $message = 'Compress Update Backups compressed nothing, because Compress Backups is off on the ' . SettingsPath::Backups->value . ' page.';
+            $message = NameMark::fromStars('*Compress Update Backups* compressed nothing, because *Compress Backups* is off on the ') . NameMark::of(SettingsPath::Backups->value) . ' page.';
 
             return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
         }

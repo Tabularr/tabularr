@@ -31,6 +31,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -575,7 +576,7 @@ final class LibraryControllerEndpointsTest extends TestCase
     {
         yield 'delete without id' => ['deleteLibrary', [], 'Library ID is required.'];
         yield 'path without library' => ['upsertPath', ['path' => '/media/new'], 'Library is required.'];
-        yield 'path with no media type chosen' => ['upsertPath', ['library_config_key' => 'movies', 'path' => '/media/new', 'media_type' => ''], "Choose the path's Media Type: Movie, Series, Music, or Other."];
+        yield 'path with no media type chosen' => ['upsertPath', ['library_config_key' => 'movies', 'path' => '/media/new', 'media_type' => ''], NameMark::fromStars("Choose the path's *Media Type*: *Movie*, *Series*, *Music*, or *Other*.")];
         yield 'path delete unknown library' => ['deletePath', ['library_config_key' => 'missing', 'orig_path' => '/media/old'], 'Unknown library.'];
         yield 'library without a name' => ['upsertLibrary', ['name' => ' '], 'Enter a name for the library.'];
         yield 'edit of a library that is gone' => ['upsertLibrary', ['_prev_id' => 'gone', 'name' => 'Gone'], 'The library was not found, because it was deleted. Reload the page.'];
@@ -635,7 +636,7 @@ final class LibraryControllerEndpointsTest extends TestCase
 
         $this->controller->upsertLibrary($this->mockRequest(['_prev_id' => 'movies', 'name' => 'Movies', 'default_view' => 'flat']));
         $this->controller->upsertLibrary($this->mockRequest(['name' => 'TV Shows', 'default_view' => 'folder']));
-        $this->controller->upsertLibrary($this->mockRequest(['name' => 'Music', 'default_view' => 'titles']));
+        $this->controller->upsertLibrary($this->mockRequest(['name' => NameMark::fromStars('*Music*'), 'default_view' => 'titles']));
 
         self::assertSame('flat', $saved[0][0] ?? null);
         self::assertSame('folder', $saved[1][1] ?? null);
@@ -647,11 +648,11 @@ final class LibraryControllerEndpointsTest extends TestCase
     {
         $this->libraryRegistry->method('getLibraries')->willReturn([
             new Library('movies', 'Movies', '', [], defaultView: LibraryDefaultView::Tree),
-            new Library('series', 'Series', '', []),
+            new Library('series', NameMark::fromStars('*Series*'), '', []),
         ]);
         $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
             ['id' => 7, 'config_key' => 'movies', 'name' => 'Movies', 'paths' => []],
-            ['id' => 8, 'config_key' => 'series', 'name' => 'Series', 'paths' => []],
+            ['id' => 8, 'config_key' => 'series', 'name' => NameMark::fromStars('*Series*'), 'paths' => []],
         ]));
         $saved = [];
         $this->syncService->method('saveLibraries')->willReturnCallback(static function (array $libraries) use (&$saved): Result {
@@ -766,7 +767,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         ]));
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 31]], json_decode($response->getBody(), true));
+        $this->assertSame(['ok' => true, 'message' => NameMark::fromStars('*Purge Scanned Data* queued.'), 'data' => ['job_id' => 31]], json_decode($response->getBody(), true));
     }
 
     public function testDeleteLibraryLeavesTheLibraryAloneWhenThePurgeCannotBeQueued(): void
@@ -959,7 +960,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         );
         yield 'a Media Type the connection does not hold' => [
             $refused(['connection_id' => 'radarr_main'], ['radarr_main' => ['type' => 'radarr', 'address' => 'localhost', 'name' => 'Radarr']]),
-            'Radarr holds movies, so Media Type of Z:\\Shows must be Movie.',
+            NameMark::fromStars('Radarr holds movies, so *Media Type* of Z:\\Shows must be Movie.'),
         ];
         yield 'an invalid media_type' => [
             $refused(['media_type' => 'bluray']),
@@ -1757,7 +1758,7 @@ final class LibraryControllerEndpointsTest extends TestCase
 
         self::assertSame(400, $response->getStatusCode());
         self::assertSame(
-            'A selected path is no longer in ' . SettingsPath::Libraries->value . ': /media/tv/gone. Close the dialog and select the paths again.',
+            'A selected path is no longer in ' . NameMark::of(SettingsPath::Libraries->value) . ': /media/tv/gone. Close the dialog and select the paths again.',
             self::errorOf($response),
         );
     }

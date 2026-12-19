@@ -21,6 +21,7 @@ use App\Core\Lifecycle\InstallShape;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\ToolLocator;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Exclusions\AppFolder;
@@ -108,7 +109,7 @@ final class MachineBundleSectionTest extends TestCase
         self::assertSame(1, $result->getValue());
         self::assertSame([['forms', 'local_only', '10.9.8.0/24', '']], $asked);
         self::assertSame(['security_network_access' => 'anywhere', 'library_read_only' => false], $this->stored(['security_network_access', 'security_trusted_proxies', 'library_read_only']));
-        self::assertSame(["Sign-in and network rules stay as configured here, because the file's rules would refuse the device importing it. This server accepts connections from its local network only. Change them under " . SettingsPath::Security->value . "."], $skipped);
+        self::assertSame(["Sign-in and network rules stay as configured here, because the file's rules would refuse the device importing it. This server accepts connections from its local network only. Change them under " . NameMark::of(SettingsPath::Security->value) . "."], $skipped);
     }
 
     /** A Desktop Server that serves the network keeps its sign-in when the file would let network devices in without it. */
@@ -128,7 +129,7 @@ final class MachineBundleSectionTest extends TestCase
             ['security_authentication_method' => 'forms', 'security_network_access' => 'anywhere', 'library_read_only' => false],
             $this->stored(['security_authentication_method', 'security_network_access', 'library_read_only']),
         );
-        self::assertSame(["Sign-in and network rules stay as configured here, because other devices reach Tabularr and the file's rules would let them use it without signing in. Set Reachable From to This Computer Only under " . SettingsPath::Security->value . " first."], $skipped);
+        self::assertSame(["Sign-in and network rules stay as configured here, because other devices reach Tabularr and the file's rules would let them use it without signing in. Set Reachable From to This Computer Only under " . NameMark::of(SettingsPath::Security->value) . " first."], $skipped);
     }
 
     /** Letting local addresses skip sign-in is the same opening as turning it off. */
@@ -258,8 +259,8 @@ final class MachineBundleSectionTest extends TestCase
         self::assertSame($written, array_key_exists('security_network_access', $accepted));
         self::assertSame('10.9.8.0/24', $accepted['security_trusted_proxies']);
         self::assertSame($written ? [] : [
-            'Network Access stays as configured here, because Tabularr is served over plain HTTP, so passwords from other networks would travel unencrypted. '
-            . 'To open it anyway, choose Anywhere under ' . SettingsPath::Security->value . ', save, and confirm.',
+            NameMark::fromStars('*Network Access* stays as configured here, because Tabularr is served over plain HTTP, so passwords from other networks would travel unencrypted. ')
+            . NameMark::fromStars('To open it anyway, choose *Anywhere* under ') . NameMark::of(SettingsPath::Security->value) . ', save, and confirm.',
         ], $skipped);
     }
 
@@ -379,7 +380,7 @@ final class MachineBundleSectionTest extends TestCase
         );
 
         self::assertSame(['server.port' => 8000], $accepted);
-        self::assertSame('Working File Location, which needs that Temp Folder', $kept['temp_placement']);
+        self::assertSame(NameMark::fromStars('*Working File Location*, which needs that *Temp Folder*'), $kept['temp_placement']);
         self::assertSame(
             [['temp_placement' => 'custom'], []],
             MachineBundleSection::keepPlacementWithItsFolder(['temp_placement' => 'custom'], []),

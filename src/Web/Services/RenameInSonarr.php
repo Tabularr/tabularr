@@ -7,6 +7,7 @@ namespace App\Web\Services;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerFileRenamer;
@@ -92,7 +93,7 @@ final readonly class RenameInSonarr
         // Sonarr's preview is the same empty one where each name is right and where it renames no file at all, so only then is it asked which.
         $keepsNames = array_all($rows, static fn(RenameInSonarrRow $row): bool => $row->newName === '') && $renamer->renamesFiles($resolved->getValue()) === false;
 
-        return Result::successWithObject(new RenameInSonarrPreview($rows, keepsNames: $keepsNames), 'Rename in Sonarr previewed.', LogLevel::Debug);
+        return Result::successWithObject(new RenameInSonarrPreview($rows, keepsNames: $keepsNames), NameMark::fromStars('*Rename in Sonarr* previewed.'), LogLevel::Debug);
     }
 
     /**
@@ -124,7 +125,7 @@ final readonly class RenameInSonarr
 
         return $launched->isFailure()
             ? $launched
-            : Result::successWithArray(['queued' => $ids, 'left' => count(array_unique($fileIds)) - count($ids)], 'Rename in Sonarr queued.', LogLevel::Debug);
+            : Result::successWithArray(['queued' => $ids, 'left' => count(array_unique($fileIds)) - count($ids)], NameMark::fromStars('*Rename in Sonarr* queued.'), LogLevel::Debug);
     }
 
     /** @return Result<list<FileNamedOtherwise>> */

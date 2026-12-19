@@ -634,6 +634,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A message about a task, a setting, or a page draws the names it holds as names.** A
+  reason on a run's row and in the Task Monitor, an Events message, a health issue, a callout, a
+  task's description in Run Task and in File History, an option's description, the list of a
+  confirmation, and the purpose of each tool on Settings, Media Tools set the name of a control, an
+  option, a page, or a task apart from the sentence around it, as a page's own text does, such as
+  Settings → Media Tools → Custom Executable Paths after a tool that cannot run. A tooltip, the
+  settings search, a log file, and the command line write the same words plain, and the search of
+  Run Task finds a description by the words a person reads.
 - **Tasks — Fix Subtitle Files fixes WebVTT files by default.** Required Extensions is `srt` and
   `vtt` at its default, so a run finds the WebVTT files it writes back as WebVTT without a person
   adding the extension. A preset or a schedule saved with its own list of extensions keeps that
@@ -1259,6 +1267,26 @@ All notable changes to this project are documented here. The format follows
   lists of trusted and distrusted roots were out of date, that read waited for Windows to fetch new
   ones from Windows Update, up to 12 seconds on a network whose firewall drops the request. Tabularr
   now waits at most a second for that fetch, and Windows still judges every root as before.
+- **Tasks — Embed Subtitles, Clean Embedded Subtitles, and the conversions of embedded subtitles
+  to SRT name why they left a subtitle.** Convert Embedded ASS to SRT, Convert Embedded VTT to SRT,
+  and Clean Embedded Subtitles named only the first reason when they left a video's tracks for
+  different reasons, and Embed Subtitles said only that no file beside the video could be
+  embedded. Each now names the reason when every track or file was left for the same one, such as
+  a VobSub index with no .sub file beside it, and counts the reasons with a line for each when
+  they differ. A run from an earlier version that Embed Subtitles blocked can still be retried
+  with Retry Blocked.
+- **Tasks — Run Again says it runs the task again.** Run Again on a failed or canceled run said
+  "Retrying as task #33." and the new run's row said "Retry of #32", the words of Retry Failed and
+  Retry Blocked. It now says "Running again as task #33.", and the row and the Task Monitor say
+  "Run again from #32". A run that retried some files keeps "Retry of".
+- **Tasks — A run whose files were blocked never reads as clean on the Events page.** A run whose
+  every file was blocked, as when mkvmerge cannot run, said "0 files were checked; nothing was
+  changed." It now says "nothing was checked, and 3 files were blocked.", and a run that checked
+  some files and blocked others names both, for every task. A file that was read and then blocked
+  no longer counts as checked.
+- **Diagnostics — Every log file and the command line write plain words.** A log line written while
+  Tabularr starts, and the output of a task run from the command line, carried the two invisible
+  characters that mark a name in the app, which a search of the file then missed.
 - **UI — Run Task names a missing model beside a tool that cannot run.** The tile of Add SRT Track
   from Image-Based Subtitles, or of another task that reads pictures, with Tesseract's path wrong and
   its English model removed named only the path, so the model's line showed only after the path was

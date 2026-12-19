@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Rename\ArrMediaInfoFormatter;
@@ -100,7 +101,7 @@ final class TrackEditorPresenter
             }
             $record = $this->loadRecord($fileId);
             if (!$record instanceof MediaInfoRecord) {
-                $views[] = $base + ['supported' => false, 'converts' => false, 'reason' => 'The tracks of this file have not been read. Scan it, then open Edit Tracks again.', 'issues' => [], 'tracks' => []];
+                $views[] = $base + ['supported' => false, 'converts' => false, 'reason' => NameMark::fromStars('The tracks of this file have not been read. Scan it, then open *Edit Tracks* again.'), 'issues' => [], 'tracks' => []];
                 continue;
             }
 
@@ -137,7 +138,7 @@ final class TrackEditorPresenter
     {
         return TrackEditConversion::isUnreadableVideo($path)
             ? str_replace('{container}', strtoupper($container), TrackEditConversion::CANNOT_CONVERT) . '.'
-            : 'Edit Tracks changes MKV, MP4, and M4V files only.';
+            : NameMark::fromStars('*Edit Tracks* changes MKV, MP4, and M4V files only.');
     }
 
     /**

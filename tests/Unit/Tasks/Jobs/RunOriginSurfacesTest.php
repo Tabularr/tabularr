@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\AppAddress;
 use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\References\ReferenceDirectory;
 use App\Notifications\ChatFact;
@@ -53,7 +54,7 @@ final class RunOriginSurfacesTest extends TestCase
         'schedule'         => ['Schedule', 'Started on schedule', false, 'A schedule started this run.'],
         'schedule-catchup' => ['Schedule', 'Started on schedule as a catch-up run', false, 'A schedule started this run to catch up a missed time.'],
         'watch'            => ['File Watcher', 'Started automatically after files changed', false, 'The file watcher started this run after files changed.'],
-        'recent-changes'   => ['Get Recent Changes from Managers and Servers', 'Started automatically by Get Recent Changes from Managers and Servers', false, 'Get Recent Changes from Managers and Servers started this run after a connection reported a change.'],
+        'recent-changes'   => ['Get Recent Changes from Managers and Servers', 'Started automatically by Get Recent Changes from Managers and Servers', false, NameMark::OPEN . 'Get Recent Changes from Managers and Servers' . NameMark::CLOSE . ' started this run after a connection reported a change.'],
         'auto'             => ['Tabularr', 'Started automatically', false, 'Tabularr started this run on its own.'],
         'auto-missing'     => ['Tabularr', 'Started automatically', false, 'Tabularr started this run to fill in missing details.'],
         'bazarr'           => ['Bazarr', 'Started automatically by a Bazarr download', false, 'Bazarr started this run after downloading subtitles.'],

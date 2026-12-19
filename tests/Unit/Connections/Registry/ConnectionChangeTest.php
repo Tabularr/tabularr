@@ -7,6 +7,7 @@ namespace Tests\Unit\Connections\Registry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionTypeCatalog;
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\TestCase;
 
 /** The permissions of a connection: what Tabularr may change in its service. */
@@ -41,7 +42,7 @@ final class ConnectionChangeTest extends TestCase
         $connection = new Connection('plex_main', 'Attic', 'plex', true, 'host', 32400, false, '', 'key', '');
 
         self::assertSame(
-            "Allow Setting Episode Orders is off in Tabularr's Attic connection. Open Attic on the Connections page of Settings, and turn on Allow Setting Episode Orders under Plex Permissions.",
+            NameMark::fromStars('*Allow Setting Episode Orders* is off in Tabularr\'s Attic connection. Open Attic on the *Connections* page of *Settings*, and turn on *Allow Setting Episode Orders* under *Plex Permissions*.'),
             ConnectionChange::EpisodeOrders->isOffIn($connection),
         );
     }

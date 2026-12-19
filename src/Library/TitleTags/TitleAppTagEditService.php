@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\UnicodeLower;
@@ -620,7 +621,7 @@ final class TitleAppTagEditService
             return $made;
         }
 
-        return Result::successWithInt($made->getValue()->id, sprintf('Made the tag %s for the connection tag Save created.', LogText::name($name)));
+        return Result::successWithInt($made->getValue()->id, sprintf(NameMark::fromStars('Made the tag %s for the connection tag *Save* created.'), LogText::name($name)));
     }
 
     /**

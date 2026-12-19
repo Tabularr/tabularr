@@ -265,18 +265,20 @@ export function plainText(text) {
 /**
  * A text the server sent, such as a task's reason for a file, escaped, with each name it carries in
  * its mark drawn as `optionNameHtml()` draws one, as `App\Web\Presenters\OptionName::marked()`
- * draws it in PHP.
+ * draws it in PHP. The words between the marks are drawn by `between`, which escapes them unless a
+ * caller sets more in them, as an option's description sets the names of the other options.
  *
  * @param {string} text
+ * @param {(words: string) => string} [between]
  * @returns {string} markup
  */
-export function markedHtml(text) {
+export function markedHtml(text, between = escapeHtml) {
     return String(text).split(NAME_MARK_OPEN).map((piece, index) => {
         const close = piece.indexOf(NAME_MARK_CLOSE);
         if (index === 0 || close < 0) {
-            return escapeHtml(piece);
+            return between(piece);
         }
-        return optionNameHtml(piece.slice(0, close)) + escapeHtml(piece.slice(close + 1));
+        return optionNameHtml(piece.slice(0, close)) + between(piece.slice(close + 1));
     }).join("");
 }
 

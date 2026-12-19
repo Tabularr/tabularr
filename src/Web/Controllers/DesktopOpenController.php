@@ -12,6 +12,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Process\DesktopOpenAction;
 use App\Core\Process\DesktopOpener;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
@@ -147,7 +148,7 @@ final readonly class DesktopOpenController
     private function refusalReason(Request $request, ClientAddress $client): string
     {
         if ($client->forwardedByUntrustedPeer) {
-            return 'relayed by a proxy outside Trusted Proxies.';
+            return NameMark::fromStars('relayed by a proxy outside *Trusted Proxies*.');
         }
         $relayed = $this->loopbackRelay->foreignHostOf($request, $client);
 

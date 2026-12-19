@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Execution;
 
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskConnectionPreflight;
@@ -48,7 +49,7 @@ final class TaskConnectionPreflightTest extends TestCase
         self::assertSame('The connection "Sonarr" has no API key', $keyless->missing($definition));
         self::assertSame(TaskConnectionPreflight::FIX_KEY, $keyless->fix($definition));
         self::assertSame(
-            'Find Things cannot run: the connection "Sonarr" has no API key. Enter the key under ' . SettingsPath::Connections->value . '.',
+            'Find Things cannot run: the connection "Sonarr" has no API key. Enter the key under ' . NameMark::of(SettingsPath::Connections->value) . '.',
             $keyless->refusal($definition),
         );
 

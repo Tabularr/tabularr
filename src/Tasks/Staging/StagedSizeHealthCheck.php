@@ -9,6 +9,7 @@ use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -54,7 +55,7 @@ final class StagedSizeHealthCheck implements HealthCheck
                 severity: HealthSeverity::Warning,
                 title: 'Staged files are larger than your warning size',
                 message: sprintf(
-                    'Staged files use %s. Accept or reject some in Staged Files.',
+                    NameMark::fromStars('Staged files use %s. Accept or reject some in *Staged Files*.'),
                     $this->byteFormatter->formatRounded($total->getValue()),
                 ),
                 actionUrl: '/staged',

@@ -18,6 +18,7 @@ use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaInfo\Models\MediaInfoAudio;
@@ -371,7 +372,7 @@ final class UpdateMediaManagerFileLanguagesTest extends TestCase
             'changed' => 'Set the language to Japanese in Main',
             'partial allowed' => 'Set the language to English in Main',
             'partial up to date' => 'Main already has English',
-            'partial blocked' => 'Main has no name for QAA, so nothing is set while Allow Partial Language Updates is off',
+            'partial blocked' => NameMark::fromStars('Main has no name for QAA, so nothing is set while *Allow Partial Language Updates* is off'),
             'partial blocked up to date' => 'Main already has English',
             'dry' => 'Would set the language to Japanese in Main',
             'unchanged' => 'Main already has English',

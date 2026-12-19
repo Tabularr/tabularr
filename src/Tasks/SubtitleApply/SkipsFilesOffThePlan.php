@@ -24,14 +24,14 @@ use App\Tasks\Batch\Results\TaskSkip;
  */
 trait SkipsFilesOffThePlan
 {
-    #[SkipReason(when: 'The run comes from Edit Subtitles, and its plan does not name the file.')]
+    #[SkipReason(when: 'The run comes from *Edit Subtitles*, and its plan does not name the file.')]
     private const string PLAN_NOT_NAMED = 'Not named by the plan';
 
-    #[SkipReason(when: 'The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read.', blocked: true)]
+    #[SkipReason(when: 'The run comes from *Edit Subtitles*, and the file could not be read to compare it with what the preview read.', blocked: true)]
     private const string PLAN_UNREADABLE = 'Could not be read to compare with its preview';
 
-    #[SkipReason(when: 'The run comes from Edit Subtitles, and the file\'s size or modification time is no longer what Edit Subtitles read.', blocked: true)]
-    private const string PLAN_CHANGED = '{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again';
+    #[SkipReason(when: 'The run comes from *Edit Subtitles*, and the file\'s size or modification time is no longer what *Edit Subtitles* read.', blocked: true)]
+    private const string PLAN_CHANGED = '{file} changed after *Edit Subtitles* read it, so it was left as it is. Open it in *Edit Subtitles* again';
 
     /** @var list<string> the file names of this run that changed after Edit Subtitles read them */
     private array $changedAfterTheRead = [];

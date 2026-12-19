@@ -14,6 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryEditLock;
 use App\Library\Services\LibrariesAndConnectionsSave;
@@ -130,10 +131,10 @@ final readonly class SetupSchedules
         $scanTime = ScheduleCadence::normalizeAnchorTime($posted['library_scan_time'] ?? $view['libraryScan']['time']);
         if ($scan !== null && ($scanValue !== $view['libraryScan']['value'] || ($scanTime !== null && $scanTime !== $view['libraryScan']['time'] && $scanValue !== self::OFF))) {
             if (!isset($view['libraryScan']['options'][$scanValue])) {
-                return Result::invalidArgumentFailure('Library Scan takes ' . implode(' or ', $view['libraryScan']['options']) . '.', LogLevel::Notice);
+                return Result::invalidArgumentFailure(NameMark::fromStars('*Library Scan* takes ') . implode(' or ', $view['libraryScan']['options']) . '.', LogLevel::Notice);
             }
             if ($scanTime === null && ($scanValue === self::DAILY || $view['libraryScan']['timed'])) {
-                return Result::invalidArgumentFailure('Library Scan needs a time such as 02:00.', LogLevel::Notice);
+                return Result::invalidArgumentFailure(NameMark::fromStars('*Library Scan* needs a time such as 02:00.'), LogLevel::Notice);
             }
             $plans[] = [$scan, ...$this->libraryScanPlan($scan, $scanValue, $scanTime)];
         }
@@ -188,7 +189,7 @@ final readonly class SetupSchedules
             $changed[] = $watchOn ? 'Monitoring on for every library folder.' : 'Monitoring off for every library folder.';
         }
         foreach ($written as $schedule) {
-            $this->eventRecorder->record(EventType::ScheduleChanged, sprintf('Schedule "%s" was changed in Setup.', $schedule->scheduleName));
+            $this->eventRecorder->record(EventType::ScheduleChanged, sprintf(NameMark::fromStars('Schedule "%s" was changed in *Setup*.'), $schedule->scheduleName));
         }
 
         return Result::successWithArray($changed, $changed === [] ? 'No schedule changed.' : implode(' ', $changed), LogLevel::Info);

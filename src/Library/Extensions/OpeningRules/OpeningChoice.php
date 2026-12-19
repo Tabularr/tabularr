@@ -6,6 +6,7 @@ namespace App\Library\Extensions\OpeningRules;
 
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 
 /**
  * What a rule does, as one of the five choices Settings, Desktop offers.
@@ -34,13 +35,13 @@ final readonly class OpeningChoice
         ?OpeningChoiceKind $browserFallback = null,
     ): Result {
         if ($browserFallback !== null && !$browserFallback->isView()) {
-            return Result::invalidArgumentFailure('A browser fallback must be Preview or Edit Subtitles.');
+            return Result::invalidArgumentFailure(NameMark::fromStars('A browser fallback must be *Preview* or *Edit Subtitles*.'));
         }
         if ($kind->isView() && $browserFallback !== null) {
             return Result::invalidArgumentFailure('A view has no browser fallback of its own.');
         }
         if ($kind === OpeningChoiceKind::UserApp && trim($userAppName) === '') {
-            return Result::invalidArgumentFailure('Choose an app for One of Your Apps.');
+            return Result::invalidArgumentFailure(NameMark::fromStars('Choose an app for One of *Your Apps*.'));
         }
 
         return Result::successWithObject(

@@ -17,6 +17,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
@@ -3727,7 +3728,7 @@ final class ScannedFilePipelineTest extends TestCase
         self::assertContains(
             'Kept 1 indexed file(s), because ' . $library . ' has nothing mounted on it, though an earlier scan saw a share'
             . ' mounted there. Nothing there was marked missing. Scan again once it is back. If the share at ' . $library
-            . ' is gone for good, remove that path from its library in ' . "Settings\u{00A0}→\u{00A0}Libraries"
+            . ' is gone for good, remove that path from its library in ' . NameMark::of("Settings\u{00A0}→\u{00A0}Libraries")
             . ' rather than delete the folder, because the folder is the library path itself.',
             $warnings->getArrayCopy(),
         );

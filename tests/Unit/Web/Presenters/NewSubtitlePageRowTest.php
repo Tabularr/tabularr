@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
@@ -190,7 +191,7 @@ final class NewSubtitlePageRowTest extends TestCase
         $failed = new NewSubtitlePageRow($waiting->listing, $waiting->status, '', 'en', 'English', false, false, false, '', '', $waiting->alerts, videoId: 30, downloadOwed: true, downloadAgainAt: '2026-12-03 12:05:00');
 
         self::assertSame('Bazarr', $failed->downloadWaitLine(), 'The line is as short as the hourglass line, because it sits beside the time.');
-        self::assertSame("Tabularr could not read Bazarr's history for this subtitle the last time it asked, so it asks again at 12:05 PM. The Events page says why.", $failed->downloadAgainSentence('12:05 PM'));
+        self::assertSame(NameMark::fromStars('Tabularr could not read Bazarr\'s history for this subtitle the last time it asked, so it asks again at 12:05 PM. The *Events* page says why.'), $failed->downloadAgainSentence('12:05 PM'));
         self::assertTrue($failed->downloadFailed());
         self::assertFalse((new NewSubtitlePageRow($waiting->listing, $waiting->status, '', 'en', 'English', false, false, false, '', '', $waiting->alerts, downloadOwed: true))->downloadFailed());
     }

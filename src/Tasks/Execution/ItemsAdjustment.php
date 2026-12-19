@@ -12,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Batch\Results\ReportFormatNames;
@@ -162,7 +163,7 @@ class ItemsAdjustment
         }
         $row = $found->getValue();
         if (!$row instanceof StagedOutput) {
-            return Result::fileNotFoundFailure('This file no longer waits in Staged Files, because it was accepted or rejected.', LogLevel::Notice)
+            return Result::fileNotFoundFailure(NameMark::fromStars('This file no longer waits in *Staged Files*, because it was accepted or rejected.'), LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $busy = $this->stagedOutputs->idsBeingAccepted()->log($this->resultHandler, __METHOD__);
@@ -180,7 +181,7 @@ class ItemsAdjustment
         // The tracks are named as the media table names their formats, so the dialog and its refusals read as the page does.
         $items = self::itemsOf($row->report === null ? [] : ReportFormatNames::shown($row->report, $this->config->settingBool('ui.mediainfo_friendly_labels'))->adjustment);
         if ($items === []) {
-            return self::refusal('This output was staged before ' . $definition->getLabel() . ' kept its ' . $declared->text('items') . ', so they cannot be chosen here. Run Again with Other Options runs it again.');
+            return self::refusal('This output was staged before ' . $definition->getLabel() . ' kept its ' . $declared->text('items') . NameMark::fromStars(', so they cannot be chosen here. *Run Again with Other Options* runs it again.'));
         }
 
         return Result::successWithArray(['row' => $row, 'definition' => $definition, 'adjustment' => $declared, 'items' => $items, 'keepingAllIsOriginal' => Cast::toBool($row->report->adjustment[self::KEEPING_ALL_IS_ORIGINAL] ?? false), 'keepingNoneIsOriginal' => Cast::toBool($row->report->adjustment[self::KEEPING_NONE_IS_ORIGINAL] ?? false)]);

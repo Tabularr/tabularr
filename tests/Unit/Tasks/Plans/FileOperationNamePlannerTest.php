@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Plans;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Plans\FileOperationNamePlanner;
@@ -50,7 +51,7 @@ final class FileOperationNamePlannerTest extends TestCase
         $result = $planner->fit($destination, [$destination], $source . '/' . $stem . '.nfo');
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString(SettingsPath::FileNaming->then('Long Name Handling'), $result->getMessage());
+        self::assertStringContainsString(NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')), $result->getMessage());
         self::assertFileExists($source . '/' . $stem . '.nfo');
     }
 

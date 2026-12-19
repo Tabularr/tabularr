@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\Spinner;
@@ -59,6 +60,15 @@ final class EmptyStateTest extends TestCase
             '<div class="empty-state empty-state--sm empty-state--error">' . Icon::ErrorAlert->html('empty-state__icon')
             . '<span>Not found.</span></div>',
             EmptyState::line('Not found.', Icon::ErrorAlert, error: true),
+        );
+    }
+
+    /** A name the line marks is drawn as a name, and the rest of the line is escaped. */
+    public function testANameTheLineMarksIsDrawnAsAName(): void
+    {
+        self::assertSame(
+            '<div class="empty-state empty-state--sm"><span><span class="option-name">Metadata Matches</span> has no &lt;such&gt; area.</span></div>',
+            EmptyState::line(NameMark::fromStars('*Metadata Matches* has no <such> area.')),
         );
     }
 

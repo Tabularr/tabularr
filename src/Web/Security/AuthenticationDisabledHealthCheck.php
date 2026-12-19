@@ -13,6 +13,7 @@ use App\Core\Lifecycle\DesktopServer;
 use App\Core\Notices\NoticeKind;
 use App\Core\Notices\NoticeRepository;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -82,7 +83,7 @@ final readonly class AuthenticationDisabledHealthCheck implements HealthCheck
                 key        : self::KEY,
                 severity   : HealthSeverity::Reminder,
                 title      : 'No password is set',
-                message    : ucfirst($this->whoCanUseIt()) . ' Set a password on the Security page of Settings, or dismiss this reminder for seven days.',
+                message    : ucfirst($this->whoCanUseIt()) . NameMark::fromStars(' Set a password on the *Security* page of *Settings*, or dismiss this reminder for seven days.'),
                 actionUrl  : '/settings/security',
                 actionLabel: 'Open Security Settings',
                 dismissable: true,

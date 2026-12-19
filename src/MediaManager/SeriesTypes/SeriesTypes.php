@@ -14,6 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerPathRouter;
 use App\MediaManager\MediaManagerSeriesTypeSource;
@@ -64,7 +65,7 @@ class SeriesTypes
         $read = $source->typeOfSeries($titlePath)->log($this->resultHandler, __METHOD__);
         if ($read->isNoOp()) {
             if ($series->recorded) {
-                return Result::dependencyFailure('Sonarr does not find the series at this folder. Run Scan & Update on the folder, or check the path mappings of the Sonarr connection.', LogLevel::Debug);
+                return Result::dependencyFailure(NameMark::fromStars('Sonarr does not find the series at this folder. Run *Scan & Update* on the folder, or check the path mappings of the Sonarr connection.'), LogLevel::Debug);
             }
 
             return Result::successWithObject(SonarrSeriesType::Standard, 'The media manager does not hold the series.', LogLevel::Debug);

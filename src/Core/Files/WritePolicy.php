@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -25,9 +26,11 @@ interface WritePolicy
      *
      * It lives on the contract rather than on the implementation, so a caller that has no
      * path to ask about, such as a task launch, words the refusal the same way the path
-     * verdicts do without reaching into `App\Library`.
+     * verdicts do without reaching into `App\Library`. It carries its names in their
+     * `NameMark`, so a run that stored it before the names were marked stored it plain, which
+     * `BlockedReasons` reads as the same reason.
      */
-    public const string GLOBAL_READ_ONLY_MESSAGE = 'Library Access is read only. Change it in ' . SettingsPath::General->value . ' to allow file changes.';
+    public const string GLOBAL_READ_ONLY_MESSAGE = NameMark::OPEN . 'Library Access' . NameMark::CLOSE . ' is read only. Change it in ' . NameMark::OPEN . SettingsPath::General->value . NameMark::CLOSE . ' to allow file changes.';
 
     /** How the sentence of a library that is read only starts, before its folder. */
     public const string LIBRARY_READ_ONLY_START = 'This library is read only: ';

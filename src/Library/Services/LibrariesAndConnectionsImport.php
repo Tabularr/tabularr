@@ -21,6 +21,7 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\BulkDeletionAssessment;
@@ -264,7 +265,7 @@ final class LibrariesAndConnectionsImport
     private function assess(array $libraries): Result
     {
         if (!$this->bulkDeletionGuard->isEnabled()) {
-            return Result::successWithNullableObject(null, BulkDeletionAssessment::class, 'The Bulk Delete Guard is off.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithNullableObject(null, BulkDeletionAssessment::class, NameMark::fromStars('The *Bulk Delete Guard* is off.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $paths = $this->libraryRepository->capturePathsForRemovedLibraries($libraries)->log($this->resultHandler, __METHOD__);
         if ($paths->isFailure()) {

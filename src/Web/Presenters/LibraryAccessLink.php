@@ -44,7 +44,7 @@ final class LibraryAccessLink
      */
     public static function noticeHtml(string $consequence): string
     {
-        return 'Library Access is read only, so ' . ViewEscape::escape($consequence) . '. Change it in ' . self::html() . '.';
+        return OptionName::html('Library Access') . ' is read only, so ' . ViewEscape::escape($consequence) . '. Change it in ' . self::html() . '.';
     }
 
     /**

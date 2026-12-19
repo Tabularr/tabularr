@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Process\ProcessSwitch;
+use App\Core\Utils\NameMark;
 use CurlHandle;
 
 /**
@@ -50,7 +51,7 @@ final class CurlToolDownloader implements ToolDownloader
     private const int CONNECT_TIMEOUT_SECONDS = 30;
 
     /** What a person does when the certificate of a download server could not be checked. */
-    public const string CERTIFICATE_ADVICE = 'Update the list of certificate authorities on this computer, then press Install again.';
+    public const string CERTIFICATE_ADVICE = 'Update the list of certificate authorities on this computer, then press ' . NameMark::OPEN . 'Install' . NameMark::CLOSE . ' again.';
 
     /**
      * The stall threshold. There is no total timeout.

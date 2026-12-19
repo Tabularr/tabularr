@@ -12,6 +12,7 @@ use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
@@ -140,7 +141,7 @@ final class TagSetImporterTest extends TestCase
         self::assertSame('Dolby Vision 2', $plan['tags'][0]['rename']);
         self::assertNull($plan['tags'][1]['taken']);
         self::assertTrue($refused->isFailure());
-        self::assertSame('“Dolby Vision” is a tag here. Choose Use Yours or Rename for it.', $refused->getMessage());
+        self::assertSame(NameMark::fromStars('“Dolby Vision” is a tag here. Choose *Use Yours* or *Rename* for it.'), $refused->getMessage());
         self::assertSame(1, $this->number('SELECT COUNT(*) FROM tags'));
         self::assertSame(0, $this->number('SELECT COUNT(*) FROM tag_groups'));
         self::assertSame(0, $this->number('SELECT COUNT(*) FROM tag_definitions'));

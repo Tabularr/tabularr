@@ -7,6 +7,7 @@ namespace Tests\Integration\Web\Controllers;
 use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageEvidence;
@@ -310,7 +311,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         $row = $this->trackRow($this->readFacts());
 
-        self::assertStringContainsString(htmlspecialchars(NewSubtitleRows::TRACK_READ_FAILED, ENT_QUOTES), $row);
+        self::assertStringContainsString(htmlspecialchars(NameMark::plain(NewSubtitleRows::TRACK_READ_FAILED), ENT_QUOTES), $row);
         self::assertStringNotContainsString('It reads the text when it checks the track against the audio.', $row);
     }
 

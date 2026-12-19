@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Confirm;
 
+use App\Core\Utils\NameMark;
+
 /** What the next scan takes from the files a new exclusion covers, as its dialog lists it. */
 enum RetiredFiles implements Consequence
 {
@@ -15,7 +17,7 @@ enum RetiredFiles implements Consequence
     public function text(): string
     {
         return match ($this) {
-            self::TableRows => 'The files from the Media Table',
+            self::TableRows => NameMark::fromStars('The files from the *Media Table*'),
             self::MediaInfo => 'Their MediaInfo data',
             self::ReleaseDetails => 'Their release details, except the ones you edited',
             self::AppData => 'What media managers and media servers reported about them',

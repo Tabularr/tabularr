@@ -20,6 +20,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -78,7 +79,7 @@ final class TriggerHookController
     public const string EARLIER_INSTALLATION_ADVICE = "Another app still calls a trigger of an earlier installation. Remove that webhook in the calling app's Connect settings.";
 
     /** What a request to a trigger's URL from before the URLs named a uid is answered. */
-    public const string OLD_URL = 'Trigger URLs changed in this version. Copy this trigger\'s URL again from ' . SettingsPath::Triggers->value . ' into the webhook that calls it.';
+    public const string OLD_URL = 'Trigger URLs changed in this version. Copy this trigger\'s URL again from ' . NameMark::OPEN . SettingsPath::Triggers->value . NameMark::CLOSE . ' into the webhook that calls it.';
 
     public function __construct(
         private readonly ApiAuthGuard $apiAuthGuard,
@@ -226,7 +227,7 @@ final class TriggerHookController
             $this->triggerRepository->setEnabled($trigger->id, false)->log($this->resultHandler, __METHOD__);
             $this->logger->warning('Trigger "' . LogText::name($trigger->name) . '" was turned off. ' . $offReason, LogCategory::forClass(self::class));
             $this->recordReceipt($trigger, TriggerOutcome::Ignored, null, 0, $offReason);
-            return V1Responder::data($request, ['ignored' => true, 'reason' => $offReason]);
+            return V1Responder::data($request, ['ignored' => true, 'reason' => NameMark::plain($offReason)]);
         }
         // A preset whose option takes or adds something more at each call, as a removal by
         // track position alone or a blank forced track over a forced one does, starts nothing,
@@ -241,7 +242,7 @@ final class TriggerHookController
                 $optionReason,
             ));
             $this->recordReceipt($trigger, TriggerOutcome::Ignored, null, 0, $optionReason);
-            return V1Responder::data($request, ['ignored' => true, 'reason' => $optionReason]);
+            return V1Responder::data($request, ['ignored' => true, 'reason' => NameMark::plain($optionReason)]);
         }
 
         $bodyRefusal = $request->bodyRefusal();

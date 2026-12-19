@@ -14,6 +14,7 @@ use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -83,12 +84,12 @@ class ServarrTrashUnmonitorProcessor implements MediaManagerTrashUnmonitor
             return TrashUnmonitorPlan::refuseAll(
                 $titlePath,
                 $mediaFileIds,
-                $connection . ' has Scan Requests set to Off (' . SettingsPath::Connections->value . '), so it cannot be asked to unmonitor this file.',
+                $connection . NameMark::fromStars(' has *Scan Requests* set to *Off* (') . NameMark::of(SettingsPath::Connections->value) . '), so it cannot be asked to unmonitor this file.',
             );
         }
         $connectionId = $context->getDbId();
         if ($connectionId === null || $connectionId < 1) {
-            return TrashUnmonitorPlan::refuseAll($titlePath, $mediaFileIds, $connection . ' has not been synced yet, so this file cannot be unmonitored. Run Scan & Update first.');
+            return TrashUnmonitorPlan::refuseAll($titlePath, $mediaFileIds, $connection . NameMark::fromStars(' has not been synced yet, so this file cannot be unmonitored. Run *Scan & Update* first.'));
         }
 
         $title = $this->satellites->findTitleByPath($titlePath, $connectionId)->log($this->resultHandler, __METHOD__);
@@ -104,7 +105,7 @@ class ServarrTrashUnmonitorProcessor implements MediaManagerTrashUnmonitor
             return TrashUnmonitorPlan::refuseAll(
                 $titlePath,
                 $mediaFileIds,
-                $connection . ' had no ' . $context->getEntityLabel() . ' for this folder at the last sync, so this file cannot be unmonitored. Run Scan & Update, or trash it without unmonitoring.',
+                $connection . ' had no ' . $context->getEntityLabel() . NameMark::fromStars(' for this folder at the last sync, so this file cannot be unmonitored. Run *Scan & Update*, or trash it without unmonitoring.'),
             );
         }
 

@@ -16,6 +16,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -77,7 +78,7 @@ use App\Tasks\Execution\TaskRunOptions;
     leavesDiscTreesWhole: true,
     stagesOutput: true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
-        'reason' => 'The output differs from the original only in its embedded cover, which comes from the source the options name, so Run Again with Other Options is the way to take another cover.',
+        'reason' => 'The output differs from the original only in its embedded cover, which comes from the source the options name, so ' . NameMark::OPEN . 'Run Again with Other Options' . NameMark::CLOSE . ' is the way to take another cover.',
     ]),
     toolsFor: [
         'A cover it scales down or converts to a JPEG' => [ExternalTool::Ffmpeg],
@@ -88,7 +89,7 @@ final class EmbedCoverArtInMusicFiles extends AbstractMusicTagTask
 {
     use SkipsSearchMatchedTitles;
 
-    #[SkipReason(when: 'Existing Covers is Skip, and the file already holds a front cover, or a picture of no stated kind, which players show as the cover.')]
+    #[SkipReason(when: '*Existing Covers* is *Skip*, and the file already holds a front cover, or a picture of no stated kind, which players show as the cover.')]
     private const string ALREADY_HAS_COVER = 'The file already has an embedded cover';
 
     #[SkipReason(when: 'The cover the file holds is the same image as the album\'s cover.')]
@@ -97,7 +98,7 @@ final class EmbedCoverArtInMusicFiles extends AbstractMusicTagTask
     #[SkipReason(when: 'The file belongs to no album of a music library, so it has no album cover.')]
     private const string NOT_IN_ALBUM = 'The file belongs to no album';
 
-    #[SkipReason(when: 'Neither the album folder nor the source Cover Source names holds a cover for the album.')]
+    #[SkipReason(when: 'Neither the album folder nor the source *Cover Source* names holds a cover for the album.')]
     private const string NO_COVER = 'No cover was found for the album';
 
     #[SkipReason(when: 'A source that may hold the album\'s cover did not answer, so no other source stands in for it. The run can be started again once it answers.')]
@@ -131,7 +132,7 @@ final class EmbedCoverArtInMusicFiles extends AbstractMusicTagTask
             'key' => 'cover_source',
             'type' => 'select',
             'label' => 'Cover Source',
-            'description' => 'Folder Image First takes the image in the album folder, such as cover.jpg or folder.jpg, and otherwise the album cover from the artwork sources in the order of Metadata Priority on the ' . SettingsPath::Metadata->value . ' page, and then the cover embedded in another file of the album.',
+            'description' => NameMark::OPEN . 'Folder Image First' . NameMark::CLOSE . ' takes the image in the album folder, such as cover.jpg or folder.jpg, and otherwise the album cover from the artwork sources in the order of ' . NameMark::OPEN . 'Metadata Priority' . NameMark::CLOSE . ' on the ' . NameMark::OPEN . SettingsPath::Metadata->value . NameMark::CLOSE . ' page, and then the cover embedded in another file of the album.',
             'options' => [
                 ['value' => self::SOURCE_FOLDER_FIRST, 'label' => 'Folder Image First'],
                 ['value' => self::SOURCE_FOLDER, 'label' => 'Folder Image Only'],

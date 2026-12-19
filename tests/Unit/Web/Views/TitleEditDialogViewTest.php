@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use App\Connections\Servarr\Models\ServarrTitleEditField;
 use App\Core\Files\WritePolicy;
+use App\Core\Utils\NameMark;
 use App\MediaManager\Models\MediaManagerTitleField;
 use App\MediaManager\Models\MediaManagerTitleFieldOption;
 use App\MediaManager\Models\MediaManagerTitleForm;
@@ -156,7 +157,7 @@ final class TitleEditDialogViewTest extends TestCase
         foreach (['//button[@data-title-edit-move]', '//button[@data-title-edit-delete]'] as $query) {
             $button = $this->element($xpath, $query);
             self::assertTrue($button->hasAttribute('disabled'), $query);
-            self::assertSame(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, $button->getAttribute('data-tooltip'));
+            self::assertSame(NameMark::plain(WritePolicy::GLOBAL_READ_ONLY_MESSAGE), $button->getAttribute('data-tooltip'));
         }
         self::assertFalse($this->control($xpath, 'monitored')->hasAttribute('disabled'));
     }

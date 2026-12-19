@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogThreshold;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Release\ReleaseFactsParser;
@@ -100,7 +101,7 @@ final class FindMixedStreamingPlatformsTest extends TestCase
         yield 'a disc rip beside one platform, left out by default' => [
             ['Show S01E01 1080p NF WEB-DL -GRP.mkv', 'Show S01E02 1080p BluRay -GRP.mkv'],
             [], [false, false],
-            ["The season's known streaming platforms are all NF", 'No streaming platform in the filename, so Ignore Unknown Streaming Platforms leaves the file out of the comparison'],
+            ["The season's known streaming platforms are all NF", NameMark::fromStars('No streaming platform in the filename, so *Ignore Unknown Streaming Platforms* leaves the file out of the comparison')],
         ];
         yield 'a disc rip counted as Unknown' => [
             ['Show S01E01 1080p NF WEB-DL -GRP.mkv', 'Show S01E02 1080p BluRay -GRP.mkv'],
@@ -115,7 +116,7 @@ final class FindMixedStreamingPlatformsTest extends TestCase
         yield 'a listed platform only, the other counting as Unknown and left out' => [
             ['Show S01E01 1080p NF WEB-DL -GRP.mkv', 'Show S01E02 1080p AMZN WEB-DL -GRP.mkv'],
             ['streaming_platforms' => ['nf']], [false, false],
-            ["The season's known streaming platforms are all NF", 'No streaming platform in the filename, so Ignore Unknown Streaming Platforms leaves the file out of the comparison'],
+            ["The season's known streaming platforms are all NF", NameMark::fromStars('No streaming platform in the filename, so *Ignore Unknown Streaming Platforms* leaves the file out of the comparison')],
         ];
     }
 

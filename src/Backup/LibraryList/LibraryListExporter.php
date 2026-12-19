@@ -16,6 +16,7 @@ use App\Core\Utils\CsvWriter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\History\FileHistoryStatus;
 use App\Library\History\FileRemoval;
@@ -163,7 +164,7 @@ class LibraryListExporter
 
         $this->clearAbandonedStaging($dir);
 
-        return Result::success('Library List Folder ready.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success(NameMark::fromStars('*Library List Folder* ready.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

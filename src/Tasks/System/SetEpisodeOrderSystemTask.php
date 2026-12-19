@@ -19,6 +19,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SentenceEnd;
 use App\MediaServer\EpisodeOrders\EpisodeOrderRunner;
@@ -201,7 +202,7 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         if ($waiting->getValue() === []) {
             return false;
         }
-        Result::success('Another run of Set Episode Order waits, so this run stops reading the series it set again, and Finish Media Server Reads reads those the server does not show in the new order yet.', LogLevel::Info)
+        Result::success(NameMark::fromStars('Another run of *Set Episode Order* waits, so this run stops reading the series it set again, and *Finish Media Server Reads* reads those the server does not show in the new order yet.'), LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 
         return true;
@@ -288,7 +289,7 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
             $sentences[] = 'The watch history of ' . ListWords::joined($report->unsaved) . ' was not saved.';
         }
         if ($report->owed) {
-            $sentences[] = 'Restore Watch History After Renames puts back what is left.';
+            $sentences[] = NameMark::fromStars('*Restore Watch History After Renames* puts back what is left.');
         }
         $left = [];
         foreach ($report->left as $name => $reason) {

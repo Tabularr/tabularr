@@ -18,6 +18,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileLifecycleRepository;
@@ -144,7 +145,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertSame([[40, DeleteReason::MISSING]], $this->gone);
         $request = $this->request();
         self::assertSame(SubtitleManagerRequestState::Done, $request->state);
-        self::assertSame('Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', $request->message);
+        self::assertSame(NameMark::fromStars('Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which *New Subtitles* lists when Bazarr downloads it.'), $request->message);
     }
 
     /**
@@ -163,7 +164,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
             self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], self::counts($ran));
             self::assertSame([[40, DeleteReason::MISSING]], $this->gone);
-            self::assertSame('Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', $this->request()->message);
+            self::assertSame(NameMark::fromStars('Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which *New Subtitles* lists when Bazarr downloads it.'), $this->request()->message);
         } finally {
             AttributeCachingMount::unregister();
         }
@@ -210,7 +211,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertSame([], $this->gone, 'The row follows the subtitle now at its path.');
         self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], self::counts($ran));
         self::assertSame(SubtitleManagerRequestState::Done, $this->request()->state);
-        self::assertSame('Bazarr deleted the subtitle, keeps it from being downloaded again, and saved another one at its name, which New Subtitles lists in its place.', $this->request()->message);
+        self::assertSame(NameMark::fromStars('Bazarr deleted the subtitle, keeps it from being downloaded again, and saved another one at its name, which *New Subtitles* lists in its place.'), $this->request()->message);
     }
 
     /** The same answer that comes back in time says what Bazarr did, and not that the file is still there. */
@@ -225,7 +226,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertSame(['reject'], $this->asked);
         self::assertSame([], $this->gone);
         self::assertSame([], $this->toasts);
-        self::assertSame('Bazarr deleted the subtitle, keeps it from being downloaded again, and saved another one at its name, which New Subtitles lists in its place.', $this->request()->message);
+        self::assertSame(NameMark::fromStars('Bazarr deleted the subtitle, keeps it from being downloaded again, and saved another one at its name, which *New Subtitles* lists in its place.'), $this->request()->message);
     }
 
     /** A subtitle manager that does not answer is a failure of the run, not a decline. */
@@ -279,8 +280,8 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([], $this->asked);
         self::assertSame(['Bazarr'], $ran->getValue()['notRead']->names());
-        self::assertSame(UnbrokenTimes::in('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.'), $this->request()->message);
-        self::assertSame([UnbrokenTimes::in('The request about the English subtitle file ending in .en.srt of Show, Season 1, Episode 2 was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.')], $this->toasts);
+        self::assertSame(UnbrokenTimes::in(NameMark::fromStars('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the *Connections* page of *Settings*, and try again once it is available.')), $this->request()->message);
+        self::assertSame([UnbrokenTimes::in(NameMark::fromStars('The request about the English subtitle file ending in .en.srt of Show, Season 1, Episode 2 was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the *Connections* page of *Settings*, and try again once it is available.'))], $this->toasts);
     }
 
     /**
@@ -299,7 +300,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([], $this->asked);
-        $left = UnbrokenTimes::in('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.');
+        $left = UnbrokenTimes::in(NameMark::fromStars('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the *Connections* page of *Settings*, and try again once it is available.'));
         self::assertSame([$left, $left], array_map(static fn(SubtitleManagerRequest $request): string => $request->message, $this->requests->byIds($ids)->getValue()));
     }
 
@@ -442,7 +443,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertTrue($this->runner($reach)->run($two, self::noWait(...))->isSuccess());
 
         self::assertSame([
-            [$one, 'Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', true],
+            [$one, NameMark::fromStars('Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which *New Subtitles* lists when Bazarr downloads it.'), true],
             [$held, '', false],
             [$two, 'Bazarr did not sync 2 subtitles. The row of each subtitle says why.', false],
         ], $this->ended);

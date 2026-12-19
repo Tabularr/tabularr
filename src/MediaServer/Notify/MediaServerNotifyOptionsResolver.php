@@ -8,6 +8,7 @@ use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionTypeCatalog;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 use App\Library\Paths\TitlePathResolver;
@@ -61,7 +62,7 @@ class MediaServerNotifyOptionsResolver
             $libraryPath = $this->libraryRegistry->findLibraryPathForPath($matchedPath);
             if ($libraryPath === null && $this->libraryRegistry->findLibraryOrWorkFolderPathForPath($matchedPath) !== null) {
                 return $this->unavailable(
-                    'Work folder files are in no media server library, so there is nothing to update.',
+                    NameMark::fromStars('*Work folder* files are in no media server library, so there is nothing to update.'),
                 );
             }
             if ($libraryPath === null) {
@@ -73,7 +74,7 @@ class MediaServerNotifyOptionsResolver
             if ($libraryPath->mediaServers === []) {
                 return $this->unavailable(
                     'No media server is selected for the library path this selection is in '
-                    . '(' . SettingsPath::Libraries->value . ').',
+                    . '(' . NameMark::of(SettingsPath::Libraries->value) . ').',
                 );
             }
 
@@ -120,7 +121,7 @@ class MediaServerNotifyOptionsResolver
         );
 
         if ($mediaServers === []) {
-            return 'No media server connection is configured (' . SettingsPath::Connections->value . ').';
+            return 'No media server connection is configured (' . NameMark::of(SettingsPath::Connections->value) . ').';
         }
 
         if ($named !== null) {
@@ -129,8 +130,8 @@ class MediaServerNotifyOptionsResolver
                 static fn(Connection $connection): bool => in_array($connection->id, $named, true),
             );
             if ($mediaServers === []) {
-                return 'No media server that is set up in Tabularr is chosen under Media Servers in the settings of '
-                    . 'this selection\'s library path (' . SettingsPath::Libraries->value . ').';
+                return NameMark::fromStars('No media server that is set up in Tabularr is chosen under *Media Servers* in the settings of ')
+                    . 'this selection\'s library path (' . NameMark::of(SettingsPath::Libraries->value) . ').';
             }
         }
 
@@ -138,13 +139,13 @@ class MediaServerNotifyOptionsResolver
         if ($usable === []) {
             return ($named === null
                     ? 'Every configured media-server connection'
-                    : 'Every media server chosen under Media Servers in the settings of this selection\'s library path')
-                . ' is disabled or not set up completely (' . SettingsPath::Connections->value . ').';
+                    : NameMark::fromStars('Every media server chosen under *Media Servers* in the settings of this selection\'s library path'))
+                . ' is disabled or not set up completely (' . NameMark::of(SettingsPath::Connections->value) . ').';
         }
 
         return ($named === null
                 ? 'No media-server connection'
-                : 'None of the media servers chosen under Media Servers in the settings of this selection\'s library path')
-            . ' has Scan Requests set to Tabularr\'s Changes or All Changes (' . SettingsPath::Connections->value . ').';
+                : NameMark::fromStars('None of the media servers chosen under *Media Servers* in the settings of this selection\'s library path'))
+            . NameMark::fromStars(' has *Scan Requests* set to Tabularr\'s Changes or All Changes (') . NameMark::of(SettingsPath::Connections->value) . ').';
     }
 }

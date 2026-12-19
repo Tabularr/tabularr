@@ -10,6 +10,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\TaskOutcome;
@@ -72,7 +73,7 @@ final class CreateSupportExportSystemTaskTest extends TestCase
         $result = $this->task(Result::fileSystemFailure('Export directory is full.'), $logger)->execute($this->context(), $this->reporter($events));
         self::assertSame([false, ResultSubtype::RuntimeFailure, 'CreateSupportExportSystemTask', 'Export directory is full.', [
             ['running', 20, 'Copying the database and removing credentials.', null, 'info'],
-            ['failed', 100, "The support export failed, because Tabularr could not use a folder or a file it needs, so it wrote no new file. The run's Run Info names it.", null, 'error'],
+            ['failed', 100, NameMark::fromStars('The support export failed, because Tabularr could not use a folder or a file it needs, so it wrote no new file. The run\'s *Run Info* names it.'), null, 'error'],
         ], ['Export directory is full.']], [
             $result->isSuccess(), $result->getSubtype(), $result->getCategory(), $result->getMessage(), $events, $logger->messagesAt(LogLevel::Error),
         ]);
@@ -87,11 +88,11 @@ final class CreateSupportExportSystemTaskTest extends TestCase
         ];
         yield 'a folder' => [
             Result::fileSystemFailure('Failed to create the support export folder: /data/support'),
-            "The support export failed, because Tabularr could not use a folder or a file it needs, so it wrote no new file. The run's Run Info names it.",
+            NameMark::fromStars('The support export failed, because Tabularr could not use a folder or a file it needs, so it wrote no new file. The run\'s *Run Info* names it.'),
         ];
         yield 'the copy' => [
             Result::databaseFailure('Failed to sanitize the export copy: UNIQUE constraint failed'),
-            "The support export failed, so it wrote no new file. The run's Run Info says why.",
+            NameMark::fromStars('The support export failed, so it wrote no new file. The run\'s *Run Info* says why.'),
         ];
     }
 

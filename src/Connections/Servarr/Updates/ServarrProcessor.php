@@ -27,6 +27,7 @@ use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerNoItemReason;
@@ -257,7 +258,7 @@ class ServarrProcessor
         }
         if (!$context->notifiesOnChanges()) {
             $this->logger->debug(
-                'Skipping *arr rescan; connection has Scan Requests set to Off.',
+                NameMark::fromStars('Skipping *arr rescan; connection has *Scan Requests* set to *Off*.'),
                 LogCategory::forClass(self::class),
             );
             return true;

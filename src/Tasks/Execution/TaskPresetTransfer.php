@@ -16,6 +16,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\References\ReferenceDirectory;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -196,7 +197,7 @@ final class TaskPresetTransfer
 
         return Result::successWithObject(
             new TaskPresetImport($taskKey, $definition->getLabel(), $name, $finalName->getValue(), trim($description), $kept, [...$problems, ...$optionProblems]),
-            'Preset JSON read.',
+            NameMark::fromStars('*Preset JSON* read.'),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -260,7 +261,7 @@ final class TaskPresetTransfer
                 $this->trackRecipeParser,
             )->log($this->resultHandler, __METHOD__);
             if ($normalized->isFailure()) {
-                return $this->refuse('The track recipe does not fit Edit Tracks: ' . $normalized->getMessage());
+                return $this->refuse(NameMark::fromStars('The track recipe does not fit *Edit Tracks*: ') . $normalized->getMessage());
             }
             $kept[self::TRACK_RECIPE_KEY] = $normalized->getValue()[self::TRACK_RECIPE_KEY];
             $sized = TrackRecipeCodec::withinLimits($name, $kept)->log($this->resultHandler, __METHOD__);

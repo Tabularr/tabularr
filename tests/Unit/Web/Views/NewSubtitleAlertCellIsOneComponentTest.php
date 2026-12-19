@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
@@ -81,7 +82,7 @@ final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
 
         self::assertInstanceOf(DOMElement::class, $chip);
         self::assertSame('The lines start 2.8 s after the speech. Click the alert to open Basic Sync.', $chip->getAttribute('data-tooltip'));
-        self::assertSame('Click the alert to open Basic Sync in Edit Subtitles.', $alert->stepSentence());
+        self::assertSame(NameMark::fromStars('Click the alert to open Basic Sync in *Edit Subtitles*.'), $alert->stepSentence());
     }
 
     /**

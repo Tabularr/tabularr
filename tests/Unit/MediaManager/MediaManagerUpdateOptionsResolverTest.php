@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeDescriptor;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\ScanRequests;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Library\Paths\TitlePathResolver;
@@ -279,7 +280,7 @@ final class MediaManagerUpdateOptionsResolverTest extends TestCase
         $data = $this->resolver()->resolve(['/media/a']);
 
         self::assertFalse($data['enabled']);
-        self::assertStringContainsString('Sonarr (Main) has Scan Requests set to Off', $data['reason']);
+        self::assertStringContainsString(NameMark::fromStars('Sonarr (Main) has *Scan Requests* set to *Off*'), $data['reason']);
         self::assertStringContainsString(SettingsPath::Connections->value, $data['reason']);
     }
 
@@ -290,7 +291,7 @@ final class MediaManagerUpdateOptionsResolverTest extends TestCase
 
         $data = $this->resolver()->resolve(['/media/a']);
 
-        self::assertStringStartsWith('Radarr has Scan Requests', $data['reason']);
+        self::assertStringStartsWith(NameMark::fromStars('Radarr has *Scan Requests*'), $data['reason']);
     }
 
     /**

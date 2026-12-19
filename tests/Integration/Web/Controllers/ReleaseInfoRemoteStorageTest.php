@@ -25,6 +25,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
@@ -92,7 +93,7 @@ final class ReleaseInfoRemoteStorageTest extends TestCase
             default => 'The remote update failed in Fake.',
         };
         $updated = count($accepted) === 0 ? '' : '1 file was updated in Sonarr or Radarr. ';
-        $error = 'Local release info was saved. ' . $updated . $failureMessage . ' Retry Update applies only to the files that failed.';
+        $error = 'Local release info was saved. ' . $updated . $failureMessage . NameMark::fromStars(' *Retry Update* applies only to the files that failed.');
         $idField = $type === 'sonarr' ? 'episodeFileIds' : 'movieFileIds';
         self::assertSame([
             'rows' => $expectedRows,

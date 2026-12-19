@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\NameMark;
 use App\Web\Presenters\CompareTitleRow;
 use PHPUnit\Framework\TestCase;
 
@@ -21,7 +22,7 @@ final class CompareTitleRowTest extends TestCase
 
         self::assertStringStartsWith('Search TMDB for the title it was merged into rather than adding this title again.', $text, 'The gist leads the warning, so the advice starts with what to do.');
         self::assertStringContainsString('Radarr lists the movie under that ID and cannot change it, so remove the movie in Radarr without deleting its files, and add it again under the new ID.', $text);
-        self::assertStringEndsWith('Search Match below changes only Tabularr\'s match.', $text);
+        self::assertStringEndsWith(NameMark::fromStars('*Search Match* below changes only Tabularr\'s match.'), $text);
     }
 
     /**

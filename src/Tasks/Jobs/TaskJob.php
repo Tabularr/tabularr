@@ -45,6 +45,14 @@ final readonly class TaskJob
     public const string FOUND_BY_DRY_RUN_OPTION = 'found_by_dry_run';
 
     /**
+     * The mark of a run that Run Again started, which runs the whole task again from the run it
+     * names in `retry_of_job_id`, so its row says it runs again from that run where a run that
+     * Retry Failed or Retry Blocked started says it retries it. It is engine plumbing that lands on
+     * the job past the option sanitizer, only on a retry, and a retry of the run leaves it out.
+     */
+    public const string RUN_AGAIN_OPTION = 'run_again';
+
+    /**
      * The option that holds the names of the libraries a schedule's scan left out, because
      * their first scan has not started. It is engine plumbing, as `scan_gates` is, and the scan
      * names them in its task log.
@@ -398,6 +406,22 @@ final readonly class TaskJob
         return max(0, Cast::toInt($options[self::FOUND_BY_DRY_RUN_OPTION] ?? 0));
     }
 
+    /**
+     * Whether a run's options mark it as started by Run Again. See {@see RUN_AGAIN_OPTION}.
+     *
+     * @param array<string, mixed> $options
+     */
+    public static function ranAgainOf(array $options): bool
+    {
+        return ($options[self::RUN_AGAIN_OPTION] ?? false) === true;
+    }
+
+    /** Whether Run Again started this run from the run it retries. See {@see RUN_AGAIN_OPTION}. */
+    public function ranAgain(): bool
+    {
+        return $this->retryOfJobId !== null && self::ranAgainOf($this->options);
+    }
+
     /** The dry run whose found files this run takes, or 0. See {@see FOUND_BY_DRY_RUN_OPTION}. */
     public function foundByDryRun(): int
     {
@@ -564,7 +588,7 @@ final readonly class TaskJob
     public function taskOptions(): array
     {
         $options = $this->options;
-        unset($options['run_all'], $options['scan_gates'], $options[self::REPLACES_STAGED_OPTION], $options[self::FOUND_BY_DRY_RUN_OPTION], $options[self::WATCHED_FILES_OPTION], $options[self::LEFT_OUT_LIBRARIES_OPTION], $options[self::FEED_ITEM_IDS_OPTION], $options[self::DECIDED_TITLES_OPTION]);
+        unset($options['run_all'], $options['scan_gates'], $options[self::REPLACES_STAGED_OPTION], $options[self::FOUND_BY_DRY_RUN_OPTION], $options[self::RUN_AGAIN_OPTION], $options[self::WATCHED_FILES_OPTION], $options[self::LEFT_OUT_LIBRARIES_OPTION], $options[self::FEED_ITEM_IDS_OPTION], $options[self::DECIDED_TITLES_OPTION]);
         unset($options[self::OWED_FOLDERS_OPTION], $options[self::SCAN_REQUESTS_OPTION], $options[self::OWED_READ_OPTION]);
 
         return $options;

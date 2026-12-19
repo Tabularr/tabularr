@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
@@ -50,7 +51,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
-        'reason' => 'It trims the cues at the end of the video, a time it measures rather than guesses, and Edit Subtitles has no step that trims and edits no embedded track by hand, so no editor opens on it.',
+        'reason' => 'It trims the cues at the end of the video, a time it measures rather than guesses, and ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . ' has no step that trims and edits no embedded track by hand, so no editor opens on it.',
     ]),
     description  : 'Embedded subtitle cues that extend past the video duration in MKV files are trimmed.',
     icon         : 'fa-crop-simple',
@@ -108,7 +109,7 @@ class TrimSubtitlesToVideoDuration extends AbstractBatchProcessor
     private const string NO_SUBTITLE_TRACK = 'No subtitle track';
 
     #[SkipReason(when: 'No track of the video passes the *Tracks* options. The details list why each track was left out.')]
-    private const string NO_TRACK_MATCHES = 'No subtitle track matches the Tracks options';
+    private const string NO_TRACK_MATCHES = 'No subtitle track matches the *Tracks* options';
 
     #[SkipReason(when: 'No selected track is in a language of *Track Languages to Trim* and a format of *Subtitle Formats to Trim*. The reason names them, such as English SRT or ASS.')]
     private const string NO_TRACK_IN_SCOPE = 'No {tracks} subtitle';

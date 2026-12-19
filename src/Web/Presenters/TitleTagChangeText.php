@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 use App\Library\TitleTags\Models\EffectiveTitleTag;
 use App\Library\TitleTags\State\TitleTagSourceKind;
 use App\Web\Query\TitleTagHistoryEntry;
@@ -49,9 +50,9 @@ final readonly class TitleTagChangeText
     private static function who(TitleTagSourceKind $kind, string $sourceName, string $viaName): string
     {
         return match ($kind) {
-            TitleTagSourceKind::Person => $viaName !== '' ? 'by you in the ' . $viaName . ' section of Edit Title Tags' : 'by you in Tabularr',
+            TitleTagSourceKind::Person => $viaName !== '' ? 'by you in the ' . $viaName . NameMark::fromStars(' section of *Edit Title Tags*') : 'by you in Tabularr',
             TitleTagSourceKind::Connection => 'by a change in ' . ($sourceName !== '' ? $sourceName : 'a connection that was deleted since'),
-            TitleTagSourceKind::Rule => $sourceName !== '' ? 'by the Auto Tagging rule “' . $sourceName . '”' : 'by an Auto Tagging rule that was deleted since',
+            TitleTagSourceKind::Rule => $sourceName !== '' ? NameMark::fromStars('by the *Auto Tagging* rule “') . $sourceName . '”' : NameMark::fromStars('by an *Auto Tagging* rule that was deleted since'),
             TitleTagSourceKind::Tabularr => 'by Tabularr when it merged two tags or two titles',
         };
     }

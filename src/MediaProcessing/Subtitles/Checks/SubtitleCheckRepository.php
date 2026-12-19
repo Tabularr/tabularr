@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Library\Files\DeleteReason;
 use App\MetadataProvider\Support\ShownTitleIdentity;
@@ -895,7 +896,7 @@ class SubtitleCheckRepository
               WHERE n.media_file_id IN (SELECT value FROM json_each(:ids))
               ORDER BY n.id',
             [':ids' => [$list, SQLITE3_TEXT]],
-            'Read the new subtitles of the files Edit Subtitles shows',
+            NameMark::fromStars('Read the new subtitles of the files *Edit Subtitles* shows'),
             self::category(),
         );
         if ($rows->isFailure()) {
@@ -983,7 +984,7 @@ class SubtitleCheckRepository
         $rows = $this->runner->fetchAll(
             "SELECT id, name FROM libraries WHERE deleted_at IS NULL AND kind = 'library' ORDER BY name COLLATE NOCASE, id",
             [],
-            'Read the libraries for New Subtitles',
+            NameMark::fromStars('Read the libraries for *New Subtitles*'),
             self::category(),
         );
         if ($rows->isFailure()) {
@@ -1006,7 +1007,7 @@ class SubtitleCheckRepository
         $row = $this->runner->fetchOne(
             "SELECT name FROM libraries WHERE id = :id AND deleted_at IS NULL AND kind = 'library'",
             [':id' => [$libraryId, SQLITE3_INTEGER]],
-            'Read the name of a library for New Subtitles',
+            NameMark::fromStars('Read the name of a library for *New Subtitles*'),
             self::category(),
         );
         if ($row->isFailure()) {

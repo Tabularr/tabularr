@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Files\MediaFileRepository;
@@ -91,7 +92,7 @@ final class TaskHandlerScriptRefusalTest extends TestCase
         $launched = $this->handler()->launch(['task_key' => '5d117bce', 'target_paths' => ['/media/a.mkv']]);
 
         self::assertTrue($launched->isFailure());
-        self::assertSame('Find Sample Files is a script task that is switched off. Switch it on in ' . SettingsPath::ScriptTasks->value . '.', $launched->getMessage());
+        self::assertSame('Find Sample Files is a script task that is switched off. Switch it on in ' . NameMark::of(SettingsPath::ScriptTasks->value) . '.', $launched->getMessage());
         self::assertSame(LogLevel::Warning, $launched->getLogLevel());
     }
 

@@ -69,7 +69,7 @@ final class TitleHistoryControllerTest extends TestCase
 
         $body = $this->mergeAgain(2, 1)->getBody();
 
-        self::assertMatchesRegularExpression('/inline-status--warning[^>]*>.*Merged again\. Scan &amp; Update could not be queued: /s', $body);
+        self::assertMatchesRegularExpression('/inline-status--warning[^>]*>.*Merged again\. <span class="option-name">Scan &amp; Update<\/span> could not be queued: /s', $body);
         self::assertStringNotContainsString('inline-status--success', $body);
     }
 

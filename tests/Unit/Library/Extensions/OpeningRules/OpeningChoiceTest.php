@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Extensions\OpeningRules;
 
+use App\Core\Utils\NameMark;
 use App\Library\Extensions\OpeningRules\OpeningChoice;
 use App\Library\Extensions\OpeningRules\OpeningChoiceKind;
 use PHPUnit\Framework\TestCase;
@@ -33,7 +34,7 @@ final class OpeningChoiceTest extends TestCase
         $result = OpeningChoice::validated(OpeningChoiceKind::DefaultApp, browserFallback: OpeningChoiceKind::Ask);
 
         self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertStringContainsString('must be Preview or Edit Subtitles', $result->getMessage());
+        self::assertStringContainsString(NameMark::fromStars('must be *Preview* or *Edit Subtitles*'), $result->getMessage());
     }
 
     public function testValidatedRefusesAUserAppWithNoName(): void

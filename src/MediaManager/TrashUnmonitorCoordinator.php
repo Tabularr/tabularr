@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\Models\MonitorTarget;
 use App\MediaManager\Models\TrashUnmonitorPlan;
@@ -123,7 +124,7 @@ class TrashUnmonitorCoordinator
                 : $unmonitor->monitorAgain($connection, $group['connectionId'], $group['target'], $group['ids'], $restoredPath);
             if ($note === null) {
                 $note = ($connection->name ?? 'The connection the trash unmonitored in')
-                    . ' is gone, disabled, or has Scan Requests set to Off, so '
+                    . NameMark::fromStars(' is gone, disabled, or has *Scan Requests* set to *Off*, so ')
                     . $group['target']->value . ' ' . implode(', ', $group['ids']) . ' stays unmonitored.';
                 $this->logger->info($note, LogCategory::forClass(self::class));
             }

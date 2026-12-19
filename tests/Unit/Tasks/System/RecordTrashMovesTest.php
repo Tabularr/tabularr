@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\OwedTrashRecord;
@@ -103,7 +104,7 @@ final class RecordTrashMovesTest extends TestCase
         self::assertSame([1, 2, 3, 4], $settled);
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
-            'Move to Trash #5 ended before it recorded 2 files it had moved to the trash. They are recorded now, so Trash lists them and Restore can put them back. '
+            NameMark::fromStars('Move to Trash #5 ended before it recorded 2 files it had moved to the trash. They are recorded now, so *Trash* lists them and *Restore* can put them back. ')
             . 'Delete Title #6 ended before it removed "Show (2020)" from its media manager, so the 2 files it had moved to the trash went back. Nothing of the title was deleted, and no list exclusion was added.',
             $outcome->message,
         );

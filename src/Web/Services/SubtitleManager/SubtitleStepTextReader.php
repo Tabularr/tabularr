@@ -107,7 +107,7 @@ final readonly class SubtitleStepTextReader
 
         $text = OpenedFile::contentsOf(WindowsLongPath::forPhp($realPath), true, SettingsRegistry::SUBTITLE_PREVIEW_MAX_FILE_BYTES);
         if ($text === false) {
-            $this->logger->warning('Edit Subtitles cannot read ' . LogText::path($source->path), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->warning(NameMark::fromStars('*Edit Subtitles* cannot read ') . LogText::path($source->path), LogChannel::SUBTITLE_MANAGER);
 
             return SubtitleStepText::failed('The file cannot be read.');
         }
@@ -127,7 +127,7 @@ final readonly class SubtitleStepTextReader
 
         $text = @file_get_contents($content->textPath);
         if ($text === false) {
-            $this->logger->warning('Edit Subtitles cannot read the extracted track ' . LogText::path($content->textPath), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->warning(NameMark::fromStars('*Edit Subtitles* cannot read the extracted track ') . LogText::path($content->textPath), LogChannel::SUBTITLE_MANAGER);
 
             return SubtitleStepText::failed('The extracted track cannot be read.', $source->fingerprint);
         }

@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\LiveFileSnapshotRepository;
 use App\MediaInfo\Filter\FilterSqlCompiler;
@@ -83,7 +84,7 @@ final class FindInterlacedVideosTest extends TestCase
 
         self::assertFalse($outcome->matched);
         self::assertFalse($outcome->isSkipped());
-        self::assertSame('The video is mixed, and Include Mixed Videos is off', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('The video is mixed, and *Include Mixed Videos* is off'), $outcome->report?->summary);
         self::assertTrue($this->decide(self::record([self::video('Interlaced')]), ['include_mixed' => false])->matched, 'The option leaves out mixed videos alone.');
     }
 

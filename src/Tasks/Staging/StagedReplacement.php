@@ -10,6 +10,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -153,7 +154,7 @@ class StagedReplacement
         $rejected = $this->decisions->reject([$row->id], false, replaced: true)->log($this->resultHandler, __METHOD__);
         if ($rejected->isFailure()) {
             return Result::fileSystemFailure(sprintf(
-                'The output of %s that waited in Staged Files could not be replaced: %s',
+                NameMark::fromStars('The output of %s that waited in *Staged Files* could not be replaced: %s'),
                 LogText::name(basename($row->sourcePath)),
                 ReaderMessage::of($rejected),
             ))->withCategory(LogCategory::forClass(self::class));

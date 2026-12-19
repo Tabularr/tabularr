@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskOptionRequirements;
 use App\Tasks\Execution\TaskRegistry;
@@ -85,7 +86,7 @@ final class TaskOptionRequirementsTest extends TestCase
         self::assertNull(TaskOptionRequirements::refusal($subtitles, ['keep_forced' => true, 'remove_sdh' => true]));
         $audio = $registry->get(TaskKeys::of(RemoveAudioTracks::class));
         self::assertNotNull($audio);
-        self::assertSame('Maximum Channels to Keep cannot be less than Minimum Channels to Keep when both options are greater than 0.', TaskOptionRequirements::refusal($audio, ['min_channels' => 8, 'max_channels' => 6]));
+        self::assertSame(NameMark::fromStars('*Maximum Channels to Keep* cannot be less than *Minimum Channels to Keep* when both options are greater than 0.'), TaskOptionRequirements::refusal($audio, ['min_channels' => 8, 'max_channels' => 6]));
         self::assertNull(TaskOptionRequirements::refusal($audio, ['min_channels' => 8, 'max_channels' => 0]));
         self::assertNull(TaskOptionRequirements::refusal($audio, ['min_channels' => 0, 'max_channels' => 6]));
     }

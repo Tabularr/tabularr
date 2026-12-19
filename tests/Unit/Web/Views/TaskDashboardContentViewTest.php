@@ -1245,6 +1245,17 @@ final class TaskDashboardContentViewTest extends TestCase
         self::assertStringContainsString('data-tooltip="Reviewed when it was retried as #7011"', $sourceRow);
     }
 
+    /** A run that Run Again started says it runs the task again from that run, where a file retry says it retries it. */
+    public function testARunThatRunAgainStartedSaysItRunsAgainFromTheRun(): void
+    {
+        $again = self::assertSucceeded(TaskJob::fromRow(['id' => 7013, 'task_key' => 'remux', 'status' => 'queued', 'retry_of_job_id' => 7004, 'options_json' => '{"run_again":true}', 'updated_at' => '2026-10-16 10:00:00']));
+
+        $row = $this->renderHistory($again);
+
+        self::assertStringContainsString('<span class="td-row-link">Run again from <button class="btn btn--link" type="button" data-tooltip="Open run #7004" data-action="task-monitor.open-task" data-job-id="7004">#7004</button></span>', $row);
+        self::assertStringNotContainsString('Retry of', $row);
+    }
+
     /** A real run links the dry run it carries out to its monitor, as a retry links the run it retries. */
     public function testARealRunLinksTheDryRunItCarriesOut(): void
     {

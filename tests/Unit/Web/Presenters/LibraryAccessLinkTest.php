@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Core\Files\WritePolicy;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Web\Presenters\LibraryAccessLink;
 use PHPUnit\Framework\TestCase;
@@ -31,7 +32,7 @@ final class LibraryAccessLinkTest extends TestCase
         self::assertStringContainsString('export const LIBRARY_ACCESS_URL = "' . LibraryAccessLink::url() . '";', $module);
         self::assertStringContainsString('export const LIBRARY_ACCESS_ACTION_LABEL = "' . LibraryAccessLink::ACTION_LABEL . '";', $module);
         // The refusal says where to change the setting in the words of the banner above it, "Change it in Settings → General."
-        self::assertSame("Library Access is read only. Change it in Settings\u{00A0}→\u{00A0}General to allow file changes.", WritePolicy::GLOBAL_READ_ONLY_MESSAGE);
+        self::assertSame(NameMark::fromStars("*Library Access* is read only. Change it in *Settings\u{00A0}→\u{00A0}General* to allow file changes."), WritePolicy::GLOBAL_READ_ONLY_MESSAGE);
         self::assertStringContainsString('export const GLOBAL_READ_ONLY_REASON = "Library Access is read only";', $module);
     }
 
@@ -39,7 +40,7 @@ final class LibraryAccessLinkTest extends TestCase
     {
         $html = LibraryAccessLink::noticeHtml('<b>Retry</b> is off');
 
-        self::assertStringStartsWith('Library Access is read only, so &lt;b&gt;Retry&lt;/b&gt; is off. Change it in ', $html);
+        self::assertStringStartsWith('<span class="option-name">Library Access</span> is read only, so &lt;b&gt;Retry&lt;/b&gt; is off. Change it in ', $html);
         self::assertStringEndsWith('</a></span>.', $html);
     }
 

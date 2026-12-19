@@ -7,6 +7,7 @@ namespace App\Web\Services\SubtitleManager;
 use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\SubtitleApply\ChangedFilesNote;
@@ -55,6 +56,6 @@ readonly class SubtitleChangedFiles
             }
         }
 
-        return Result::successWithString(ChangedFilesNote::of($names), 'Read the files that changed after Edit Subtitles read them.', LogLevel::Debug);
+        return Result::successWithString(ChangedFilesNote::of($names), NameMark::fromStars('Read the files that changed after *Edit Subtitles* read them.'), LogLevel::Debug);
     }
 }

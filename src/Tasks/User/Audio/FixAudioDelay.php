@@ -21,6 +21,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
@@ -76,7 +77,7 @@ use DI\NotFoundException;
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
         'reason' => 'It reads each audio track\'s delay from the container, where mkvmerge and MediaInfo must not disagree, and pads the audio by that delay, so it guesses no time a person could move.',
     ]),
-    description  : 'Audio delay issues are fixed in MKV files. A video in another format is fixed only when the Convert Video to MKV option is on, because mkvmerge writes the fixed tracks into an MKV file.',
+    description  : 'Audio delay issues are fixed in MKV files. A video in another format is fixed only when the ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' option is on, because mkvmerge writes the fixed tracks into an MKV file.',
     icon         : 'fa-arrows-left-right',
     category     : 'audio',
     defaults     : [
@@ -198,17 +199,17 @@ class FixAudioDelay extends AbstractBatchProcessor
 
     public const string DEFAULT_FALLBACK_AUDIO_BITRATE = AudioProcessor::DEFAULT_FALLBACK_BITRATE;
 
-    #[SkipReason(when: 'The file is not an MKV and Convert Video to MKV is off.')]
-    private const string NOT_MKV = 'The fixed audio is embedded with mkvmerge, which writes MKV. Turn on Convert Video to MKV for this video';
+    #[SkipReason(when: 'The file is not an MKV and *Convert Video to MKV* is off.')]
+    private const string NOT_MKV = 'The fixed audio is embedded with mkvmerge, which writes MKV. Turn on *Convert Video to MKV* for this video';
 
     #[SkipReason(when: 'The file has no audio track.')]
     private const string NO_AUDIO = 'No audio track';
 
-    #[SkipReason(when: 'No audio track starts later than Minimum Delay to Fix, by mkvmerge or by MediaInfo.')]
+    #[SkipReason(when: 'No audio track starts later than *Minimum Delay to Fix*, by mkvmerge or by MediaInfo.')]
     private const string NO_DELAY = 'No audio track has a delay over {threshold} s';
 
-    #[SkipReason(when: 'An audio track of the file, delayed or not, uses an encoder in Audio Encoders to Skip.')]
-    private const string EXCLUDED_ENCODER = 'Track {track} is {codec}, and Audio Encoders to Skip lists its encoder {encoder}';
+    #[SkipReason(when: 'An audio track of the file, delayed or not, uses an encoder in *Audio Encoders to Skip*.')]
+    private const string EXCLUDED_ENCODER = 'Track {track} is {codec}, and *Audio Encoders to Skip* lists its encoder {encoder}';
 
 
     public function __construct(
@@ -346,7 +347,7 @@ class FixAudioDelay extends AbstractBatchProcessor
         if ($matroskaPath === null && $mediaInfo->general?->isFastRead() === true && self::needsMediaInfoTimes($mkvMergeData, $threshold)) {
             $detailed = $this->mediainfoService->getMediaInfoForPathInMemory($taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
             if ($detailed->isFailure()) {
-                return Result::dependencyFailure('Could not read the Detailed MediaInfo')->withCause($detailed);
+                return Result::dependencyFailure(NameMark::fromStars('Could not read the *Detailed MediaInfo*'))->withCause($detailed);
             }
             $mediaInfo = $detailed->getValue();
         }

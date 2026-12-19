@@ -31,7 +31,7 @@ final readonly class UpdateAvailableHealthCheck implements HealthCheck
 {
     public const string KEY = 'updates.available';
 
-    private const string STATUS_PAGE = 'the Updates section of the Status page in Settings';
+    private const string STATUS_PAGE = 'the ' . NameMark::OPEN . 'Updates' . NameMark::CLOSE . ' section of the ' . NameMark::OPEN . 'Status' . NameMark::CLOSE . ' page in ' . NameMark::OPEN . 'Settings' . NameMark::CLOSE;
 
     public function __construct(
         private UpdateService $updates,

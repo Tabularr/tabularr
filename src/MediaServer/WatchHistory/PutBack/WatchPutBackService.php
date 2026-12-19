@@ -22,6 +22,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\MediaServerPause;
@@ -65,7 +66,7 @@ class WatchPutBackService
     private const string SAVE_GONE = 'The saved watch history or its media server is no longer there.';
     private const string NO_NOTE = 'The data folder took no note of the change, so nothing was changed.';
     /** A put back that finds another server at the connection's address. */
-    private const string ANOTHER_SERVER = '%s answers as another server than the one the watch history was saved from, so nothing was put back there. The saved history is in ' . SettingsPath::Backups->value . ', and Restore Watch History with Clear Marks Not in the Save puts it back once that server answers again.';
+    private const string ANOTHER_SERVER = '%s answers as another server than the one the watch history was saved from, so nothing was put back there. The saved history is in ' . NameMark::OPEN . SettingsPath::Backups->value . NameMark::CLOSE . ', and ' . NameMark::OPEN . 'Restore Watch History' . NameMark::CLOSE . ' with ' . NameMark::OPEN . 'Clear Marks Not in the Save' . NameMark::CLOSE . ' puts it back once that server answers again.';
     private const string BUSY = 'Another run changes %s, or its watch history is being put back. Run this again when that has ended.';
     /** What a put back by episode says, with the server, the series, the libraries, and the marks put back in each. */
     private const string BY_EPISODE = '%s shows %s %s, so each mark was put back on its own episode wherever a library shows that episode: %s.';
@@ -366,7 +367,7 @@ class WatchPutBackService
             return ['report' => null, 'problems' => [self::SAVE_GONE], 'notes' => [], 'again' => false];
         }
         if (!$connection->allows(ConnectionChange::WatchHistory)) {
-            return ['report' => null, 'problems' => [ConnectionChange::WatchHistory->label() . ' was turned off in ' . AppVersion::NAME . "'s " . $connection->name . ' connection. The saved history is in ' . SettingsPath::Backups->value . '.'], 'notes' => [], 'again' => false];
+            return ['report' => null, 'problems' => [ConnectionChange::WatchHistory->label() . ' was turned off in ' . AppVersion::NAME . "'s " . $connection->name . ' connection. The saved history is in ' . NameMark::of(SettingsPath::Backups->value) . '.'], 'notes' => [], 'again' => false];
         }
         $paused = $this->pause->reasonForKey($connection->id, $connection->name);
         if ($paused !== '') {

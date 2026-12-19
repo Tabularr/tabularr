@@ -7,6 +7,7 @@ namespace App\Library\Extensions;
 use App\Config\Config;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Library\TitleTags\TitleTagFileScope;
 use App\Library\TitleTags\TitleTagRuleRepository;
 
@@ -26,10 +27,10 @@ class ExtensionGroupUsageFinder
 {
     /** @var array<string, string> Setting key => the field's label on Settings, Scanning, and the section it is in. */
     private const array LABELED_KEYS = [
-        'library.exclude.ignore_extensions'    => 'Exclude Extensions under Indexing Scope',
-        'library.exclude.no_enrich_extensions' => 'Exclude Extensions under Metadata Enrichment',
-        'library.index.only_extensions'        => 'Only These Extensions under Indexing Scope',
-        'library.enrich.only_extensions'       => 'Only These Extensions under Metadata Enrichment',
+        'library.exclude.ignore_extensions'    => NameMark::OPEN . 'Exclude Extensions' . NameMark::CLOSE . ' under ' . NameMark::OPEN . 'Indexing Scope' . NameMark::CLOSE,
+        'library.exclude.no_enrich_extensions' => NameMark::OPEN . 'Exclude Extensions' . NameMark::CLOSE . ' under ' . NameMark::OPEN . 'Metadata Enrichment' . NameMark::CLOSE,
+        'library.index.only_extensions'        => NameMark::OPEN . 'Only These Extensions' . NameMark::CLOSE . ' under ' . NameMark::OPEN . 'Indexing Scope' . NameMark::CLOSE,
+        'library.enrich.only_extensions'       => NameMark::OPEN . 'Only These Extensions' . NameMark::CLOSE . ' under ' . NameMark::OPEN . 'Metadata Enrichment' . NameMark::CLOSE,
     ];
 
     public function __construct(
@@ -76,6 +77,6 @@ class ExtensionGroupUsageFinder
             }
         }
 
-        return Result::successWithArray($names, 'Auto Tagging rules that name the group found.', LogLevel::Debug);
+        return Result::successWithArray($names, NameMark::fromStars('*Auto Tagging* rules that name the group found.'), LogLevel::Debug);
     }
 }

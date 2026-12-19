@@ -7,6 +7,7 @@ namespace Tests\Unit\Library\Services;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
@@ -190,7 +191,7 @@ final class ProcessedFileLineageServiceTest extends TestCase
 
         $result = $this->service()->recordProcessedReplacement($path, $path, 'convert');
 
-        self::assertSame([true, ResultSubtype::FileSystemFailure, 'New file does not exist: ' . PathNormalizer::forDisplay($path)], [
+        self::assertSame([true, ResultSubtype::FileSystemFailure, NameMark::fromStars('*New file* does not exist: ') . PathNormalizer::forDisplay($path)], [
             $result->isFailure(), $result->getSubtype(), $result->getMessage(),
         ]);
     }

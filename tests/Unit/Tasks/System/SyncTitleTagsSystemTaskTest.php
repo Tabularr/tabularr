@@ -21,6 +21,7 @@ use App\Core\Progress\Stage;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Progress\StageState;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\MediaIdentityRepository;
@@ -581,7 +582,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertStringNotContainsString('tag mapping', $executed->getMessage());
         $summary = $executed->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $summary);
-        self::assertSame('No Auto Tagging rule changed a title.', $summary->terminalMessage());
+        self::assertSame(NameMark::fromStars('No *Auto Tagging* rule changed a title.'), $summary->terminalMessage());
     }
 
     /** A disabled connection still leaves the global queued push visible in the result. */

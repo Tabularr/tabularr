@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Web\Http\Request;
@@ -97,7 +98,7 @@ final class LibraryPathMetadataController
             }
         }
         if ($paths === []) {
-            return Result::invalidArgumentFailure('The selected paths are no longer in ' . SettingsPath::Libraries->value . '. Close the dialog and select the paths again.', LogLevel::Notice)
+            return Result::invalidArgumentFailure('The selected paths are no longer in ' . NameMark::of(SettingsPath::Libraries->value) . '. Close the dialog and select the paths again.', LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

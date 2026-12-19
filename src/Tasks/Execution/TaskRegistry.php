@@ -12,6 +12,7 @@ use App\Connections\Registry\MediaServerSyncOption;
 use App\Core\Process\ExternalTool;
 use App\Core\RowReference;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
 use App\Library\ValueObjects\ScanGates;
@@ -716,7 +717,7 @@ class TaskRegistry implements TaskLabels
         // folders, and folders win over both. The API, the CLI and a stored preset still set them.
         $scanSchema = [
             ['key' => 'run_all', 'type' => 'checkbox', 'label' => 'Include All Libraries', 'description' => 'The scan covers every library when the run names no folders.', 'showInTaskPicker' => false],
-            ['key' => 'library_ids', 'type' => 'tag-input', RowReference::KEY => RowReference::Library, 'label' => 'Libraries to Cover', 'description' => 'The scan covers these libraries when the run names no folders. When this is empty and Include All Libraries is off, the run needs folders.', 'showInTaskPicker' => false],
+            ['key' => 'library_ids', 'type' => 'tag-input', RowReference::KEY => RowReference::Library, 'label' => 'Libraries to Cover', 'description' => NameMark::fromStars('The scan covers these libraries when the run names no folders. When this is empty and *Include All Libraries* is off, the run needs folders.'), 'showInTaskPicker' => false],
             ['key' => 'memory_limit_mb', 'type' => 'number', 'label' => 'Worker Memory Limit', 'unit' => 'MB', 'description' => 'PHP worker memory is limited to this many MB, capped by the memory available on this host.'],
             ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
         ];
@@ -1049,7 +1050,7 @@ class TaskRegistry implements TaskLabels
             'ea85805a',
             \App\Tasks\System\RebuildTitleMetadataSystemTask::class,
             'Rebuild Title Metadata',
-            'Every title takes its details again from the sources Tabularr already holds, in the order of Metadata Priority on the ' . SettingsPath::Metadata->value . ' page. Tabularr asks no media manager or media server, and no sync is needed.',
+            NameMark::fromStars('Every title takes its details again from the sources Tabularr already holds, in the order of *Metadata Priority* on the ') . NameMark::of(SettingsPath::Metadata->value) . ' page. Tabularr asks no media manager or media server, and no sync is needed.',
             false,
             false,
             1,
@@ -1102,7 +1103,7 @@ class TaskRegistry implements TaskLabels
             '15411cb5',
             \App\Tasks\System\SyncTitleTagsSystemTask::class,
             'Sync Title Tags',
-            'Queued Auto Tagging rules are applied, then every enabled tag mapping is pushed and pulled against Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby, which adds and removes tags on both sides. Unknown metadata never removes a tag.',
+            NameMark::fromStars('Queued *Auto Tagging* rules are applied, then every enabled tag mapping is pushed and pulled against Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby, which adds and removes tags on both sides. Unknown metadata never removes a tag.'),
             false,
             false,
             1,
@@ -1230,7 +1231,7 @@ class TaskRegistry implements TaskLabels
             'aa11a5b7',
             \App\Tasks\System\FileCleanupSystemTask::class,
             'Clean Up Tabularr Data',
-            'Data folder cleanup caps raw runtime logs, removes abandoned worker temp folders and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures folder sizes for ' . SettingsPath::Status->value . '.',
+            'Data folder cleanup caps raw runtime logs, removes abandoned worker temp folders and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures folder sizes for ' . NameMark::of(SettingsPath::Status->value) . '.',
             false,
             false,
             1,
@@ -1255,7 +1256,7 @@ class TaskRegistry implements TaskLabels
             '82ba9f5d',
             \App\Tasks\System\MeasureFolderSizesSystemTask::class,
             'Measure Folder Sizes',
-            'The size and file count of Tabularr\'s data folders are recorded for ' . SettingsPath::Status->value . ' and the trash-size warning. It measures each of databases, logs, backups, runtime, temp, transcode, cache, and trash that exists, and deletes nothing.',
+            'The size and file count of Tabularr\'s data folders are recorded for ' . NameMark::of(SettingsPath::Status->value) . ' and the trash-size warning. It measures each of databases, logs, backups, runtime, temp, transcode, cache, and trash that exists, and deletes nothing.',
             false,
             false,
             1,
@@ -1450,7 +1451,7 @@ class TaskRegistry implements TaskLabels
             'b4631100',
             \App\Tasks\System\PurgeScannedDataSystemTask::class,
             'Purge Scanned Data',
-            'The scanned data of one library, one library path, a work folder, the files no library claims, the empty titles, or the albums without audio or video is deleted for good, a library a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the ' . SettingsPath::Libraries->value . ' page or the ' . SettingsPath::Database->value . ' page.',
+            'The scanned data of one library, one library path, a work folder, the files no library claims, the empty titles, or the albums without audio or video is deleted for good, a library a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page or the ' . NameMark::of(SettingsPath::Database->value) . ' page.',
             false,
             false,
             1,
@@ -1459,7 +1460,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'purge_library_id', 'type' => 'number', RowReference::KEY => RowReference::Library, 'label' => 'Library to Purge', 'description' => 'The scanned data of this library is purged. 0 names no library.', 'min' => 0, 'zero_label' => 'None', 'showInTaskPicker' => false],
                 ['key' => 'purge_path', 'type' => 'text', 'label' => 'Path to Purge', 'description' => 'The scanned data of the files under this library path or work folder is purged. Empty names no path.', 'showInTaskPicker' => false],
                 ['key' => 'purge_orphaned_files', 'type' => 'checkbox', 'label' => 'Purge Orphaned Files', 'description' => 'The scanned data of the files no library claims, and the titles that name no folder, is purged.', 'showInTaskPicker' => false],
-                ['key' => 'purge_titles', 'type' => 'select', 'label' => 'Titles to Purge', 'description' => 'Empty Titles purges the titles that hold no file, and Albums Without Audio or Video purges the albums whose files hold no audio or video. None purges a library, a path, or the orphaned files.', 'options' => \App\Tasks\System\PurgeScannedDataSystemTask::TITLE_CHOICES, 'showInTaskPicker' => false],
+                ['key' => 'purge_titles', 'type' => 'select', 'label' => 'Titles to Purge', 'description' => NameMark::fromStars('*Empty Titles* purges the titles that hold no file, and *Albums Without Audio or Video* purges the albums whose files hold no audio or video. None purges a library, a path, or the orphaned files.'), 'options' => \App\Tasks\System\PurgeScannedDataSystemTask::TITLE_CHOICES, 'showInTaskPicker' => false],
                 ['key' => 'purge_title_ids', 'type' => 'text', RowReference::KEY => RowReference::Record, 'label' => 'Titles Checked', 'description' => 'The IDs of the titles you checked in the dialog, separated by commas. An empty title that holds your tags or choices is purged only when it is checked here.', 'count_of' => ['title', 'titles'], 'showInTaskPicker' => false],
                 ['key' => 'then_remove', 'type' => 'select', 'label' => 'Remove After the Purge', 'description' => 'What the purge removes from the settings once it succeeds: the library, the library path, or the work folder. None removes nothing.', 'options' => \App\Tasks\System\PurgeScannedDataSystemTask::REMOVE_CHOICES, 'showInTaskPicker' => false],
                 ['key' => 'remove_key', 'type' => 'text', 'label' => 'Key of What Is Removed', 'description' => 'The key of the library that is removed or that holds the path, or the ID of the work folder.', 'showInTaskPicker' => false],
@@ -1490,13 +1491,13 @@ class TaskRegistry implements TaskLabels
             'd6082dac',
             \App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::class,
             'Mark New Subtitles as Checked',
-            'Every subtitle that waits on the New Subtitles page and matches its filters is marked as checked. The page starts this task when Mark as Checked takes more subtitles than it marks at once.',
+            NameMark::fromStars('Every subtitle that waits on the *New Subtitles* page and matches its filters is marked as checked. The page starts this task when *Mark as Checked* takes more subtitles than it marks at once.'),
             false,
             false,
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => \App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::OPTION_FILTER, 'type' => 'text', 'label' => 'Page Filters', 'description' => 'The filters of the New Subtitles page whose waiting subtitles are marked, as the page\'s query string. Mark as Checked on the page fills it.', 'showInTaskPicker' => false],
+                ['key' => \App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::OPTION_FILTER, 'type' => 'text', 'label' => 'Page Filters', 'description' => NameMark::fromStars('The filters of the *New Subtitles* page whose waiting subtitles are marked, as the page\'s query string. *Mark as Checked* on the page fills it.'), 'showInTaskPicker' => false],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL, 'folded' => true],
             ],
             [
@@ -1517,7 +1518,7 @@ class TaskRegistry implements TaskLabels
             'ea79ef4f',
             \App\Tasks\System\ReadNewSubtitlesSystemTask::class,
             'Read New Subtitles',
-            'Each subtitle listed on the New Subtitles page is read once, newest first, so the page shows its alerts as soon as it is opened and its Alerts filter finds it. The run pauses while a library scan runs.',
+            NameMark::fromStars('Each subtitle listed on the *New Subtitles* page is read once, newest first, so the page shows its alerts as soon as it is opened and its *Alerts* filter finds it. The run pauses while a library scan runs.'),
             false,
             false,
             1,
@@ -1593,7 +1594,7 @@ class TaskRegistry implements TaskLabels
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => \App\Tasks\System\AskSubtitleManagerSystemTask::OPTION_REQUESTS, 'type' => 'text', 'label' => 'Requests', 'description' => 'The requests of the New Subtitles page to send, by their numbers. Delete and Blacklist and Ask Bazarr to Sync fill it.', 'showInTaskPicker' => false],
+                ['key' => \App\Tasks\System\AskSubtitleManagerSystemTask::OPTION_REQUESTS, 'type' => 'text', 'label' => 'Requests', 'description' => NameMark::fromStars('The requests of the *New Subtitles* page to send, by their numbers. *Delete and Blacklist* and *Ask Bazarr to Sync* fill it.'), 'showInTaskPicker' => false],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL, 'folded' => true],
             ],
             [
@@ -1657,7 +1658,7 @@ class TaskRegistry implements TaskLabels
             'a7e6fd3d',
             \App\Tasks\System\TrashEmptySystemTask::class,
             'Empty Trash',
-            'The trash copies chosen with Delete on the Trash page are deleted for good, and their records say so. A copy whose trash folder does not answer stays with its record.',
+            NameMark::fromStars('The trash copies chosen with *Delete* on the *Trash* page are deleted for good, and their records say so. A copy whose trash folder does not answer stays with its record.'),
             false,
             false,
             1,
@@ -1709,7 +1710,7 @@ class TaskRegistry implements TaskLabels
             '8edff3d9',
             \App\Tasks\System\BackUpDatabaseSystemTask::class,
             'Back Up Database',
-            'The library database is copied with SQLite\'s VACUUM INTO, checked for damage, and compressed unless Compress Backups is off on the ' . SettingsPath::Backups->value . ' page. The oldest backups beyond the Retention Count are then deleted. The run history and caches in runtime.db are left out.',
+            NameMark::fromStars('The library database is copied with SQLite\'s VACUUM INTO, checked for damage, and compressed unless *Compress Backups* is off on the ') . NameMark::of(SettingsPath::Backups->value) . NameMark::fromStars(' page. The oldest backups beyond the *Retention Count* are then deleted. The run history and caches in runtime.db are left out.'),
             false,
             false,
             1,
@@ -1736,7 +1737,7 @@ class TaskRegistry implements TaskLabels
             '54e25720',
             \App\Tasks\System\CompressUpdateBackupsSystemTask::class,
             'Compress Update Backups',
-            'Each backup that Tabularr made before an update changed the database is compressed in the backup folder, unless Compress Backups is off on the ' . SettingsPath::Backups->value . ' page. The update leaves the backup uncompressed, so Tabularr serves its pages again sooner.',
+            NameMark::fromStars('Each backup that Tabularr made before an update changed the database is compressed in the backup folder, unless *Compress Backups* is off on the ') . NameMark::of(SettingsPath::Backups->value) . ' page. The update leaves the backup uncompressed, so Tabularr serves its pages again sooner.',
             false,
             false,
             1,
@@ -1842,7 +1843,7 @@ class TaskRegistry implements TaskLabels
             TaskDefinition::SCOPE_SYSTEM,
             [
                 ['key' => \App\Tasks\System\WatchHistorySaveSystemTask::OPTION_CONNECTIONS, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Media Servers to Save', 'description' => 'Only these media servers are saved. Empty saves every one.'],
-                ['key' => \App\Tasks\System\WatchHistorySaveSystemTask::OPTION_ACCOUNTS, 'type' => 'tag-input', 'label' => 'Accounts to Save', 'description' => 'Only the accounts with these IDs are saved. Empty saves every account. The dialog on ' . SettingsPath::Backups->value . ' fills it.', 'showInTaskPicker' => false],
+                ['key' => \App\Tasks\System\WatchHistorySaveSystemTask::OPTION_ACCOUNTS, 'type' => 'tag-input', 'label' => 'Accounts to Save', 'description' => 'Only the accounts with these IDs are saved. Empty saves every account. The dialog on ' . NameMark::of(SettingsPath::Backups->value) . ' fills it.', 'showInTaskPicker' => false],
                 ['key' => \App\Tasks\System\WatchHistorySaveSystemTask::OPTION_KEEP, 'type' => 'number', 'label' => 'Saves to Keep', 'unit' => 'saves', 'description' => 'After a run, the oldest saves of each media server are deleted until only this many are left. The save with the most marks of an account stays while a newer save holds less than half of them, so a server that lost its watch history does not push out the last full save. A save of chosen titles is never deleted. 0 keeps every save.', 'min' => 0, 'max' => 1000],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL, 'folded' => true],
             ],
@@ -1910,10 +1911,10 @@ class TaskRegistry implements TaskLabels
             TaskDefinition::SCOPE_SYSTEM,
             [
                 ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_CONNECTION, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Media Server Connection', 'description' => 'The connection of the Plex, Jellyfin, or Emby server the series are set on.'],
-                ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series and Orders', 'description' => 'Each series by its ID, with the order it is to follow. The Set Episode Order dialog fills it in.'],
+                ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series and Orders', 'description' => NameMark::fromStars('Each series by its ID, with the order it is to follow. The *Set Episode Order* dialog fills it in.')],
                 ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SAVE, 'type' => 'checkbox', 'label' => 'Save Watch History First', 'description' => 'Every account\'s watch history of the series is saved before the first change.'],
                 ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_PUT_BACK, 'type' => 'checkbox', 'label' => 'Restore Watch History After', 'description' => 'The watch marks that the change moved are put back from the save. When this is off, they are only counted.'],
-                ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_PRESERVE, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series to Preserve', 'description' => 'The series whose watch history is saved and put back, by ID, when only some of them can have their marks moved. Empty means every series. The Set Episode Order dialog fills it in.'],
+                ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_PRESERVE, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series to Preserve', 'description' => NameMark::fromStars('The series whose watch history is saved and put back, by ID, when only some of them can have their marks moved. Empty means every series. The *Set Episode Order* dialog fills it in.')],
                 ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_DRY_RUN, 'type' => 'checkbox', 'label' => 'Preview Changes Only', 'description' => 'Each series is compared with its order, and nothing is changed.'],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
@@ -1942,7 +1943,7 @@ class TaskRegistry implements TaskLabels
             '6f3d725e',
             \App\Tasks\System\WatchPutBackSystemTask::class,
             'Restore Watch History After Renames',
-            'After a rename to an episode order, or a Set Episode Order in Media Servers run that stopped partway, what people watched is put back on the files it was saved from.',
+            NameMark::fromStars('After a rename to an episode order, or a *Set Episode Order in Media Servers* run that stopped partway, what people watched is put back on the files it was saved from.'),
             false,
             false,
             1,
@@ -1974,7 +1975,7 @@ class TaskRegistry implements TaskLabels
             TaskDefinition::SCOPE_SYSTEM,
             [
                 ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_CONNECTION, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Media Server Connection', 'description' => 'The Plex, Jellyfin, or Emby connection that is asked for a metadata refresh of the series.'],
-                ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series', 'description' => 'Each series by its ID. The Set Episode Order dialog fills it in.'],
+                ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series', 'description' => NameMark::fromStars('Each series by its ID. The *Set Episode Order* dialog fills it in.')],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             [
@@ -2046,7 +2047,7 @@ class TaskRegistry implements TaskLabels
             '54415b89',
             \App\Tasks\System\RecordTrashMovesSystemTask::class,
             'Record Trash Moves',
-            'Files a stopped task left in the trash are recorded, so Trash lists them and Restore can put them back. A title Delete Title did not finish gets its files put back.',
+            NameMark::fromStars('Files a stopped task left in the trash are recorded, so *Trash* lists them and *Restore* can put them back. A title *Delete Title* did not finish gets its files put back.'),
             false,
             false,
             1,
@@ -2068,13 +2069,13 @@ class TaskRegistry implements TaskLabels
             'ee46c31f',
             \App\Tasks\System\FindUnrecordedTrashSystemTask::class,
             'Find Unrecorded Trash Files',
-            'Files in the trash that no record names are listed, so Trash can show them. A run can record them, so Restore can put them back, or delete them.',
+            NameMark::fromStars('Files in the trash that no record names are listed, so *Trash* can show them. A run can record them, so *Restore* can put them back, or delete them.'),
             false,
             false,
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => \App\Tasks\System\FindUnrecordedTrashSystemTask::OPTION_FOUND_FILES, 'type' => 'select', 'label' => 'Found Files', 'description' => 'List Only names each file in the log and changes nothing. Record in Trash lists them in Trash. Delete removes them for good.', 'options' => \App\Tasks\System\FindUnrecordedTrashSystemTask::CHOICES],
+                ['key' => \App\Tasks\System\FindUnrecordedTrashSystemTask::OPTION_FOUND_FILES, 'type' => 'select', 'label' => 'Found Files', 'description' => NameMark::fromStars('*List Only* names each file in the log and changes nothing. *Record in Trash* lists them in *Trash*. Delete removes them for good.'), 'options' => \App\Tasks\System\FindUnrecordedTrashSystemTask::CHOICES],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             [
@@ -2099,14 +2100,14 @@ class TaskRegistry implements TaskLabels
             '09d9afa7',
             \App\Tasks\System\ExportAsCsvSystemTask::class,
             'Export Table View as CSV',
-            'The media table\'s rows are saved as a CSV file, with the columns, filter, and sort the table shows, and the Task Monitor offers the file for download.',
+            NameMark::fromStars('The media table\'s rows are saved as a CSV file, with the columns, filter, and sort the table shows, and the *Task Monitor* offers the file for download.'),
             false,
             false,
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => \App\Tasks\System\ExportAsCsvSystemTask::OPTION_VIEW, 'type' => 'text', 'label' => 'Table View', 'description' => 'The media table view to export, as the table\'s query string. Run Task fills it from the Media Table.', 'showInTaskPicker' => false, 'shown_as' => \App\Tasks\System\ExportAsCsvSystemTask::OPTION_VIEW_SUMMARY],
-                ['key' => \App\Tasks\System\ExportAsCsvSystemTask::OPTION_VIEW_SUMMARY, 'type' => 'text', 'label' => 'Table View in Words', 'description' => 'The view\'s filter, sort, and columns in words, which Run Task fills in and the Task Monitor shows as the Table View. The export reads only the Table View.', 'showInTaskPicker' => false],
+                ['key' => \App\Tasks\System\ExportAsCsvSystemTask::OPTION_VIEW, 'type' => 'text', 'label' => 'Table View', 'description' => NameMark::fromStars('The media table view to export, as the table\'s query string. *Run Task* fills it from the *Media Table*.'), 'showInTaskPicker' => false, 'shown_as' => \App\Tasks\System\ExportAsCsvSystemTask::OPTION_VIEW_SUMMARY],
+                ['key' => \App\Tasks\System\ExportAsCsvSystemTask::OPTION_VIEW_SUMMARY, 'type' => 'text', 'label' => 'Table View in Words', 'description' => NameMark::fromStars('The view\'s filter, sort, and columns in words, which *Run Task* fills in and the *Task Monitor* shows as the *Table View*. The export reads only the *Table View*.'), 'showInTaskPicker' => false],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL, 'folded' => true],
             ],
             [
@@ -2237,7 +2238,7 @@ class TaskRegistry implements TaskLabels
             '5e7bdd12',
             \App\Tasks\System\DeleteProviderDetailsSystemTask::class,
             'Delete Provider Details',
-            'The keywords, companies, ratings, and official lists that a TMDB or TVDB connection kept while its Details to Keep was Detailed are deleted a range of titles at a time. Everything else the connection fetched stays.',
+            NameMark::fromStars('The keywords, companies, ratings, and official lists that a TMDB or TVDB connection kept while its *Details* to *Keep* was Detailed are deleted a range of titles at a time. Everything else the connection fetched stays.'),
             false,
             false,
             1,

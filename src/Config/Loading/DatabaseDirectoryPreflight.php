@@ -10,6 +10,7 @@ use App\Core\Diagnostics\FilesystemTypeReader;
 use App\Core\Files\ProcessOwner;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 
@@ -263,7 +264,7 @@ final class DatabaseDirectoryPreflight
         return sprintf(
             'The export also gives the files this account creates to uid %d, and Tabularr runs as uid %d,'
             . ' so PHP refuses the sign-in sessions kept on it. Tabularr keeps them in the system temp'
-            . ' folder instead, where they end at each restart, and ' . SettingsPath::Status->value . ' says so. Export'
+            . ' folder instead, where they end at each restart, and ' . NameMark::of(SettingsPath::Status->value) . ' says so. Export'
             . ' the share with anonuid=%d,anongid=%d to keep them on the share.',
             $owner,
             $uid,

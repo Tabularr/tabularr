@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Models;
 
+use App\Core\Utils\NameMark;
 use App\MediaManager\Models\MediaManagerTitleFieldKind;
 
 /**
@@ -62,8 +63,8 @@ enum ServarrTitleEditField: string
             self::MinimumAvailability => 'Radarr searches for the movie once it reaches this availability.',
             self::MetadataLanguage => 'Titles and episode titles come from the metadata in this language.',
             self::EpisodeOrder => 'Sonarr numbers seasons and episodes by this order.',
-            self::Path => sprintf('%s keeps this %s in this folder. Move Title moves it.', $product, $entity),
-            self::Tags => sprintf('Edit Title Tags changes the tags %s keeps on this %s.', $product, $entity),
+            self::Path => sprintf(NameMark::fromStars('%s keeps this %s in this folder. *Move Title* moves it.'), $product, $entity),
+            self::Tags => sprintf(NameMark::fromStars('*Edit Title Tags* changes the tags %s keeps on this %s.'), $product, $entity),
         };
     }
 

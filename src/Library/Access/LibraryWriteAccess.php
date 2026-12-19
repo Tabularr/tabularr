@@ -17,6 +17,7 @@ use App\Core\Files\WriteRefusal;
 use App\Core\Files\WriteVerdict;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathGuard;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
@@ -88,7 +89,7 @@ final class LibraryWriteAccess implements WritePolicy
             return WriteVerdict::refused(
                 WriteRefusal::LibraryReadOnly,
                 WritePolicy::LIBRARY_READ_ONLY_START . PathNormalizer::forDisplay($libraryPath->path)
-                . '. Change its access in ' . SettingsPath::Libraries->value . '.',
+                . '. Change its access in ' . NameMark::of(SettingsPath::Libraries->value) . '.',
             );
         }
 
@@ -103,7 +104,7 @@ final class LibraryWriteAccess implements WritePolicy
                 WriteRefusal::LibraryNotWritable,
                 sprintf(
                     WritePolicy::NOT_WRITABLE_START . '%s%s Fix the ownership and permissions, or mark'
-                    . ' this library read only in ' . SettingsPath::Libraries->value . '.',
+                    . ' this library read only in ' . NameMark::of(SettingsPath::Libraries->value) . '.',
                     PathNormalizer::forDisplay($libraryPath->path),
                     $detail === '' ? '.' : ': ' . $detail . '.',
                 ),

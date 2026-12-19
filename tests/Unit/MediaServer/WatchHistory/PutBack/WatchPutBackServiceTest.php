@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionsNotRead;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\Notify\MediaServerNotifier;
@@ -339,7 +340,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $this->allowed = [];
 
         self::assertSame(
-            ["Allow Writing Watch History was turned off in Tabularr's Plex connection. The saved history is in " . SettingsPath::Backups->value . "."],
+            ["Allow Writing Watch History was turned off in Tabularr's Plex connection. The saved history is in " . NameMark::of(SettingsPath::Backups->value) . "."],
             $this->putBack(moved: true)->problems,
         );
     }

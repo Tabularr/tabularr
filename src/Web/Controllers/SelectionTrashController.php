@@ -14,6 +14,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashLocations;
 use App\Tasks\Execution\TaskHandler;
@@ -65,7 +66,7 @@ final class SelectionTrashController
     {
         $selection = SelectionRequest::input($request, $this->settings);
         if ($selection['files'] === [] && $selection['folders'] === [] && $selection['titles'] === []) {
-            $this->logger->notice('The Delete dialog was opened with nothing selected.', LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('The *Delete* dialog was opened with nothing selected.'), LogCategory::forClass(self::class));
             return Response::html(InlineStatus::error('Select files, folders, or a title to delete.'));
         }
         // The dialog describes every selected file, so a larger selection is refused before any read.
@@ -97,11 +98,11 @@ final class SelectionTrashController
         };
         $choices = self::choices($request);
         if ($mode === '' || ($selection['files'] === [] && $selection['folders'] === [] && $selection['titles'] === [])) {
-            $this->logger->notice(sprintf('The Delete dialog posted mode "%s" with %s.', $mode, self::selectionText($selection)), LogCategory::forClass(self::class));
+            $this->logger->notice(sprintf(NameMark::fromStars('The *Delete* dialog posted mode "%s" with %s.'), $mode, self::selectionText($selection)), LogCategory::forClass(self::class));
             return Response::html(InlineStatus::error('Select files, folders, or a title to delete.'));
         }
         if ($this->includesTrashDirectory($selection['folders'])) {
-            $this->logger->notice('The Delete dialog refused the trash folder.', LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('The *Delete* dialog refused the trash folder.'), LogCategory::forClass(self::class));
             return Response::html(InlineStatus::error('The trash folder cannot go to the trash.'));
         }
 
@@ -112,7 +113,7 @@ final class SelectionTrashController
         $description = $described->getValue();
         $refusal = $this->refusal($request, $description, $mode, $choices);
         if ($refusal !== '') {
-            $this->logger->notice('The Delete dialog refused a post: ' . $refusal, LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('The *Delete* dialog refused a post: ') . $refusal, LogCategory::forClass(self::class));
             $description['mode'] = $mode;
             // The re-render shows the selection as it is now, which may hold other titles, so
             // a removal waits for a Confirm Removal given to that list.
@@ -153,7 +154,7 @@ final class SelectionTrashController
             return $this->render($request, $selection, $description, ReaderMessage::of($launch), $choices);
         }
 
-        $this->logger->info(sprintf('The Delete dialog queued %s for the trash in %s mode.', CountFormatter::withNoun(count($ids), 'file', 'files'), $mode), LogCategory::forClass(self::class));
+        $this->logger->info(sprintf(NameMark::fromStars('The *Delete* dialog queued %s for the trash in %s mode.'), CountFormatter::withNoun(count($ids), 'file', 'files'), $mode), LogCategory::forClass(self::class));
         // A folder leaves the table when the run empties it, which Files does only to a folder the
         // table shows whole.
         $folders = match (true) {
@@ -194,7 +195,7 @@ final class SelectionTrashController
         }
 
         $this->logger->info(sprintf(
-            'The Delete dialog queued %s with %s%s.',
+            NameMark::fromStars('The *Delete* dialog queued %s with %s%s.'),
             CountFormatter::withNoun(count($titles['titles']), 'title', 'titles'),
             CountFormatter::withNoun(count($titles['fileIds']), 'file', 'files'),
             $remove ? ', removing them from ' . LogText::name($titles['removal']['label']) : '',
@@ -221,7 +222,7 @@ final class SelectionTrashController
             }
             $removing = $choices['remove_from_media_manager'] && $description['titles']['removal']['enabled'];
             if ($removing && !$choices['confirm_removal']) {
-                return 'Check Confirm Removal to remove the titles from ' . self::product($description['titles']['removal']['label']) . '.';
+                return NameMark::fromStars('Check *Confirm Removal* to remove the titles from ') . self::product($description['titles']['removal']['label']) . '.';
             }
             return '';
         }

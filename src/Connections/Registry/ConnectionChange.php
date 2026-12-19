@@ -6,6 +6,7 @@ namespace App\Connections\Registry;
 
 use App\Core\AppVersion;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -49,7 +50,7 @@ enum ConnectionChange: string
     /** The clause that says this permission is off in the connection, such as "Allow Changing File Qualities is off in Tabularr's Sonarr connection". */
     public function offIn(Connection $connection): string
     {
-        return sprintf("%s is off in %s's %s connection", $this->label(), AppVersion::NAME, $connection->name);
+        return sprintf("%s is off in %s's %s connection", NameMark::of($this->label()), AppVersion::NAME, $connection->name);
     }
 
     /**
@@ -60,7 +61,7 @@ enum ConnectionChange: string
      */
     public function turnOnIn(Connection $connection): string
     {
-        return sprintf('Open %s on the %s page of Settings, and turn on %s under %s.', $connection->name, SettingsPath::Connections->page(), $this->label(), self::heading($connection->type));
+        return sprintf(NameMark::fromStars('Open %s on the %s page of *Settings*, and turn on %s under %s.'), $connection->name, NameMark::of(SettingsPath::Connections->page()), NameMark::of($this->label()), NameMark::of(self::heading($connection->type)));
     }
 
     /** The name of the dialog's switch. */

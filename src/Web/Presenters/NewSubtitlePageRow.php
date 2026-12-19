@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
@@ -126,7 +127,7 @@ final readonly class NewSubtitlePageRow
             return $this->refusal;
         }
         if ($this->listing->isTrack()) {
-            return 'No subtitle manager offers Delete and Blacklist for a subtitle inside the video.';
+            return NameMark::fromStars('No subtitle manager offers *Delete and Blacklist* for a subtitle inside the video.');
         }
         if ($this->waitsForManager()) {
             return 'Tabularr waits for ' . $this->managerName() . ' to answer the request it sent for this subtitle.';
@@ -135,16 +136,16 @@ final readonly class NewSubtitlePageRow
             return SubtitleManagerOffer::UPLOAD_NOT_BLACKLISTED;
         }
         if ($this->downloadOwed) {
-            return 'No subtitle manager offers Delete and Blacklist for this subtitle yet, because Tabularr has not read the subtitle manager\'s history of it.';
+            return NameMark::fromStars('No subtitle manager offers *Delete and Blacklist* for this subtitle yet, because Tabularr has not read the subtitle manager\'s history of it.');
         }
 
-        return 'No subtitle manager offers Delete and Blacklist for this subtitle, because no subtitle manager downloaded it.';
+        return NameMark::fromStars('No subtitle manager offers *Delete and Blacklist* for this subtitle, because no subtitle manager downloaded it.');
     }
 
     /** Why the row's Move to Trash is off, which its tooltip says, or empty while the button is on: a subtitle inside the video has no file of its own. */
     public function trashOff(): string
     {
-        return $this->listing->isTrack() ? 'A subtitle inside the video is removed with Edit Tracks, because it has no file of its own to move to the trash.' : '';
+        return $this->listing->isTrack() ? NameMark::fromStars('A subtitle inside the video is removed with *Edit Tracks*, because it has no file of its own to move to the trash.') : '';
     }
 
     /** The row whose request on its way names the connection the run that sends it asks. */
@@ -327,7 +328,7 @@ final readonly class NewSubtitlePageRow
      */
     public function downloadAgainSentence(string $time): string
     {
-        return 'Tabularr could not read ' . $this->managerName() . "'s history for this subtitle the last time it asked, so it asks again at " . $time . '. The Events page says why.';
+        return 'Tabularr could not read ' . $this->managerName() . "'s history for this subtitle the last time it asked, so it asks again at " . $time . NameMark::fromStars('. The *Events* page says why.');
     }
 
     /** The whole sentence of {@see self::downloadWaitLine()}, which its tooltip says. */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 use App\MediaServer\Plexmatch\PlexmatchFacts;
 use App\MediaServer\Plexmatch\PlexmatchRule;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
@@ -385,7 +386,7 @@ final class EpisodeOrderReachesTest extends TestCase
 
         $group = self::named(self::row($lines, [self::jellyfin(1, lists: [1])])->reaches(0, new DateFormatter()), 'Jellyfin');
         self::assertSame(
-            [EpisodeOrderReach::NOT_POSSIBLE, 'Tabularr sets a TMDB episode group in Jellyfin only when it is the series\' one DVD or one Absolute group.'],
+            [EpisodeOrderReach::NOT_POSSIBLE, NameMark::fromStars('Tabularr sets a TMDB episode group in Jellyfin only when it is the series\' one DVD or one *Absolute* group.')],
             [$group->state, $group->why],
         );
         $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 1))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [1], true);
@@ -413,7 +414,7 @@ final class EpisodeOrderReachesTest extends TestCase
     {
         $lines = [self::aired(best: true), self::line('Absolute', 'absolute:', new EpisodeOrderScore(4, 6, 0, 0, null))];
         $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0, 1], true, wishes: [1 => 'order:Absolute'], connectionKey: 'emby_1');
-        $warning = 'In Absolute, Emby moves the watched marks of later seasons to other files and hides some files as duplicates.';
+        $warning = NameMark::fromStars('In *Absolute*, Emby moves the watched marks of later seasons to other files and hides some files as duplicates.');
 
         self::assertSame($warning, self::named(self::row($lines, [$emby], onDisk: [1 => 5, 2 => 5])->reaches(1, new DateFormatter()), 'Attic')->warn);
         self::assertSame('', self::named(self::row($lines, [$emby], onDisk: [1 => 10])->reaches(1, new DateFormatter()), 'Attic')->warn, 'Files of one season keep their numbers.');

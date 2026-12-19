@@ -48,9 +48,9 @@ final class SubtitleActionRules
 
     public const string EDIT_FORMAT = 'Edit reads SRT and ASS files only.';
 
-    public const string SYNC_FORMAT = 'Basic Sync reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
+    public const string SYNC_FORMAT = NameMark::OPEN . 'Basic Sync' . NameMark::CLOSE . ' reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
 
-    public const string SPEECH_SYNC_FORMAT = 'Sync to Audio reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
+    public const string SPEECH_SYNC_FORMAT = NameMark::OPEN . 'Sync to Audio' . NameMark::CLOSE . ' reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
 
     public const string CONVERT_EMBEDDED_SRT = 'An embedded SRT track has no other format to convert to.';
 

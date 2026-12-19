@@ -19,6 +19,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerTitleRemover;
 use App\MediaManager\Models\MediaManagerTitleRemoval;
@@ -201,7 +202,7 @@ class ServarrTitleRemovalProcessor implements MediaManagerTitleRemover
     {
         if ($foreignAlbumId === '') {
             return Result::runtimeFailure(sprintf(
-                '%s holds no MusicBrainz ID for Lidarr album %d, so it cannot tell which album Lidarr means by that ID, and nothing was removed. Run Scan & Update to read Lidarr again.',
+                NameMark::fromStars('%s holds no MusicBrainz ID for Lidarr album %d, so it cannot tell which album Lidarr means by that ID, and nothing was removed. Run *Scan & Update* to read Lidarr again.'),
                 AppVersion::NAME,
                 $albumId,
             ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
@@ -218,7 +219,7 @@ class ServarrTitleRemovalProcessor implements MediaManagerTitleRemover
         }
 
         return Result::runtimeFailure(sprintf(
-            'Lidarr holds another album under ID %d than the one %s read there, so nothing was removed and the files stay in place. Run Scan & Update to read Lidarr again.',
+            NameMark::fromStars('Lidarr holds another album under ID %d than the one %s read there, so nothing was removed and the files stay in place. Run *Scan & Update* to read Lidarr again.'),
             $albumId,
             AppVersion::NAME,
         ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));

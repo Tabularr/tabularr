@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Execution\Support;
 use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 use App\Library\Paths\TitlePathResolver;
 use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -149,7 +150,7 @@ final class TaskRunEventRecorderTest extends TestCase
             'schedule-catchup' => 'A schedule started this run to catch up a missed time.',
             'auto' => 'Tabularr started this run on its own.',
             'auto-missing' => 'Tabularr started this run to fill in missing details.',
-            'recent-changes' => 'Get Recent Changes from Managers and Servers started this run after a connection reported a change.',
+            'recent-changes' => NameMark::fromStars('*Get Recent Changes from Managers and Servers* started this run after a connection reported a change.'),
             'external' => 'An API call started this run.',
             'script' => 'A script trigger started this run.',
         ];

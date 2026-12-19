@@ -9,6 +9,7 @@ use App\Web\Help\HelpTip;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\HelpTipCallout;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -60,7 +61,7 @@ $readWith = static fn(WatchAccountKind $kind): string => match ($kind) {
             <tr class="is-disabled">
                 <td class="data-table__fit"></td>
                 <td class="data-table__fill"<?= ValueTitle::attribute($account->name) ?>><?= ViewEscape::name($account->name) ?></td>
-                <td colspan="2" class="data-table__fill data-table__muted"<?= ValueTitle::attribute($account->reason) ?>><?= ViewEscape::escape($account->reason) ?></td>
+                <td colspan="2" class="data-table__fill data-table__muted"<?= ValueTitle::attribute($account->reason) ?>><?= OptionName::marked($account->reason) ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
