@@ -337,6 +337,106 @@ final class PlexNotifyClientTest extends TestCase
         ], MediaServerSender::Copy)->now);
     }
 
+    /**
+     * A library whose own folder lies inside a changed title folder, as a library over one season
+     * folder, keeps no other library from its library scan of the title folder, and gets one library
+     * scan of its own folder, which reaches only that title's files. None is a metadata refresh, and
+     * each is sent once in a run however many batches name the title.
+     *
+     * @return iterable<string, array{MediaServerSender}>
+     */
+    public static function senders(): iterable
+    {
+        yield 'a rename' => [MediaServerSender::Renumber];
+        yield 'a follow-up read' => [MediaServerSender::FollowUpRead];
+        yield 'a rescan a person asked for' => [MediaServerSender::PersonRescan];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('senders')]
+    public function testALibraryInsideTheTitleFolderKeepsNoLibraryFromItsScanAndGetsOneOfItsOwnFolder(MediaServerSender $sender): void
+    {
+        $api = $this->createMock(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => '21', 'Location' => [['path' => '/media/Series/P783']]],
+            ['key' => '22', 'Location' => [['path' => '/media/Series/P783'], ['path' => '/media/Series/TV-SHOW']]],
+            ['key' => '23', 'Location' => [['path' => '/media/Series/P783/Firefly (2002)/Season 01']]],
+        ]));
+        $sent = [];
+        $api->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path) use (&$sent): Result {
+            $sent[] = [$sectionKey, $path];
+
+            return Result::success();
+        });
+        $api->expects(self::never())->method('refreshSection');
+        $api->expects(self::never())->method('refreshItem');
+        $api->expects(self::never())->method('putRefresh');
+
+        $requests = $this->client($api)->requests($this->connection(), 'http://plex', [
+            ['path' => '/media/Series/P783/Firefly (2002)', 'type' => MediaServerUpdateType::Modified],
+        ], $sender);
+        foreach ([...$requests->now, ...$requests->atRunEnd] as $request) {
+            $request();
+        }
+
+        self::assertSame([
+            ['21', '/media/Series/P783/Firefly (2002)'],
+            ['22', '/media/Series/P783/Firefly (2002)'],
+            ['23', '/media/Series/P783/Firefly (2002)/Season 01'],
+        ], $sent);
+        self::assertCount(3, array_filter(array_keys($requests->now), is_string(...)), 'Each request has a key, so a run sends it once.');
+        self::assertSame([], array_filter($this->logger->entries, static fn(array $entry): bool => str_contains((string) json_encode($entry['message']), 'was not asked to scan')));
+    }
+
+    /** A library inside a title folder that no other library holds still gets a library scan of its own folder. */
+    public function testALibraryInsideATitleFolderNoLibraryHoldsIsAskedForItsOwnFolder(): void
+    {
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => '23', 'Location' => [['path' => '/media/Series/Firefly (2002)/Season 01']]],
+        ]));
+        $sent = [];
+        $api->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path) use (&$sent): Result {
+            $sent[] = [$sectionKey, $path];
+
+            return Result::success();
+        });
+
+        $requests = $this->client($api)->requests($this->connection(), 'http://plex', [
+            ['path' => '/media/Series/Firefly (2002)', 'type' => MediaServerUpdateType::Modified],
+        ], MediaServerSender::Renumber);
+        foreach ([...$requests->now, ...$requests->atRunEnd] as $request) {
+            $request();
+        }
+
+        self::assertSame([['23', '/media/Series/Firefly (2002)/Season 01']], $sent);
+        self::assertSame([], array_filter($this->logger->entries, static fn(array $entry): bool => $entry['level'] === LogLevel::Warning));
+    }
+
+    /** A folder that is gone holds no library's folder any more, so a library over a folder that was inside it is asked nothing. */
+    public function testALibraryInsideAGoneFolderIsAskedNothing(): void
+    {
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => '21', 'Location' => [['path' => '/media/Series']]],
+            ['key' => '23', 'Location' => [['path' => '/media/Series/Firefly (2002)/Season 01']]],
+        ]));
+        $sent = [];
+        $api->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path) use (&$sent): Result {
+            $sent[] = [$sectionKey, $path];
+
+            return Result::success();
+        });
+
+        $requests = $this->client($api)->requests($this->connection(), 'http://plex', [
+            ['path' => '/media/Series/Firefly (2002)', 'type' => MediaServerUpdateType::Deleted, 'gone' => true],
+        ], MediaServerSender::Deletion);
+        foreach ([...$requests->now, ...$requests->atRunEnd] as $request) {
+            $request();
+        }
+
+        self::assertSame([], $sent);
+    }
+
     private function client(PlexApiClient $api): PlexNotifyClient
     {
         $index = new PlexSectionIndex($api, self::createStub(ResultHandler::class), $this->clock);
