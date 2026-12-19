@@ -94,7 +94,7 @@ After an update that changed the middle or the first number, the newer version m
 <!-- tabs -->
 <!-- tab Linux -->
 
-`sudo` asks for your password and shows nothing as you type it. The first command stops Tabularr, so it cannot write the settings file again before the older version is installed.
+The .deb and .rpm packages do this themselves when you install the older version: they set the newer `config.json` aside and put back the copy from before the update, and the installer's output names both files. On Arch Linux, run these commands before you install the older version. `sudo` asks for your password and shows nothing as you type it. The first command stops Tabularr, so it cannot write the settings file again before the older version is installed.
 
 ```console title="Terminal"
 $ sudo systemctl stop tabularr

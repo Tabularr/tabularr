@@ -46,9 +46,11 @@ parameters:
         - tools/phpstan-bootstrap.php
     scanFiles:
         - tools/data-consistency.php
-        # RootUpdaterTest requires the Linux packages' root updater, which runs on its own as root
-        # and so stays outside the architecture rules written for application code.
+        # RootUpdaterTest and PutBackSettingsTest require the Linux packages' root updater and the
+        # script that puts config.json back on going back a version, which run on their own, outside
+        # the app, and so stay outside the architecture rules written for application code.
         - deploy/tabularr-update.php
+        - deploy/put-back-settings.php
         # `tests/bootstrap.php` calls lower_cpu_priority() from this file.
         - tools/cpu-priority.php
         # `tools/` is not analyzed, but IconCatalogConsistencyTest require_once's this

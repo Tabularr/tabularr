@@ -1134,6 +1134,27 @@ install, because after an upgrade the old server may still run.
   package's changed desktop entry then makes the panel ask for the icon again. GNOME Shell
   rereads the theme by itself.
 
+### Going back to an older package
+
+An older version stops in its package script at a `config.json` whose settings schema is newer
+than it reads, so a package being replaced by an older one puts back the copy of `config.json`
+that the update to it kept beside its backup, `pre_update_…config.json` in the backup folder,
+before the older version reads the file. `deploy/put-back-settings.php` does it as the service
+account: it reads the schema the program now in `/opt/tabularr` reads from its `ConfigSchema.php`,
+and when `config.json` is newer, it renames it to the dated `config.json.set-aside-` name that the
+Set-Aside Files section of Settings, Backups lists and copies the newest kept copy that the older
+version reads in its place. It changes nothing when the older version reads `config.json` or when
+no such copy is kept, and says so in the second case.
+
+Each package manager runs the scripts of the two packages in its own order, so each kind runs it
+where it can:
+
+| Package | Order on going back | Where the script runs |
+|---|---|---|
+| `.deb` | The newer `prerm`, the older `preinst`, the older files, the newer `postrm`, then the older `postinst`, which reads `config.json` | The newer `prerm` copies it to `/run/tabularr-put-back`, because the older files replace the program folder, and the newer `postrm` runs it before the older `postinst`. |
+| `.rpm` | The older `%pre`, the older files, the older `%post`, which reads `config.json` and stops, then the newer `%preun` and `%postun` | The newer `%preun`, after the older `%post`. When it put the copy back, it starts the service, whose start provisions as the older `%post` would have, and `%posttrans` reports the install as it is. |
+| Arch | Only the older package's `pre_upgrade` and `post_upgrade` | Nowhere, because pacman runs no script of the package it replaces, so the manual's command puts the copy back by hand before the older package is installed. |
+
 ### The Arch package
 
 - The version joins the channel to the build number, `0.1.0.1850beta`, because pacman sorts

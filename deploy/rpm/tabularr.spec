@@ -524,7 +524,26 @@ exit 0
 # upgrade, where the new version's files are installed and its %%post has run. Stopping the
 # service here would take the app down on every upgrade, moments after %%post brought it back
 # up.
+#
+# When the incoming version is older, its %%post has already stopped at a config.json this one
+# wrote, because rpm runs it before any script of the package it replaces, so this puts back the
+# copy kept from before the update, as the service account, because root writes nothing below the
+# data root. The script is this package's own, which is still in place, and does nothing when the
+# incoming version reads config.json. When it put the copy back, this sets the install up as that
+# %%post could not, by starting the service, whose start provisions, and %%posttrans then reports
+# the install as it is. See deploy/put-back-settings.php.
 if [ "$1" -ge 1 ]; then
+    PUT_BACK=/opt/tabularr/deploy/put-back-settings.php
+    if [ -f "$PUT_BACK" ] && [ -x /opt/tabularr/runtime/frankenphp/frankenphp ] && id tabularr >/dev/null 2>&1; then
+        STATUS=0
+        runuser -u tabularr -- env TABULARR_DATA_DIR=/var/lib/tabularr PHPRC=/opt/tabularr/deploy/php.posix.ini \
+            /opt/tabularr/runtime/frankenphp/frankenphp php-cli "$PUT_BACK" /opt/tabularr || STATUS=$?
+        if [ "$STATUS" = 3 ] && [ -f /var/lib/rpm-state/tabularr/not-set-up ] && [ -d /run/systemd/system ]; then
+            if systemctl is-enabled --quiet tabularr.service 2>/dev/null && systemctl restart tabularr.service; then
+                rm -f /var/lib/rpm-state/tabularr/not-set-up
+            fi
+        fi
+    fi
     exit 0
 fi
 
