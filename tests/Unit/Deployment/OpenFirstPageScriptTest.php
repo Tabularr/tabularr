@@ -92,4 +92,57 @@ final class OpenFirstPageScriptTest extends TestCase
         );
         self::assertStringContainsString('ewWaitUntilTerminated', substr($procedure, (int) strpos($procedure, 'open-first-page.ps1')));
     }
+
+    /**
+     * A Desktop install starts no Server in Setup, so on a Windows 11 lab guest with two cores the first
+     * page a person opened after a fresh install waited about a minute, most of it Defender reading the
+     * new files. Every Desktop Setup that Tabularr did not start itself now starts the Server's task
+     * inside post-install.ps1's step, while Setup's progress shows, asks for the first page, and then
+     * stops the Server again through its power intent, because finishing an install starts nothing.
+     */
+    public function testADesktopSetupOpensTheFirstPageAndStopsTheServerAgain(): void
+    {
+        $iss = self::read('deploy/windows/installer/tabularr.iss');
+        self::assertStringContainsString("if ShapeIsDesktop() and not IsInAppDesktopUpdate() then\n    Params := Params + ' -OpenFirstPage';", $iss);
+
+        $postInstall = self::read('deploy/windows/installer/post-install.ps1');
+        $desktopDone = (int) strpos($postInstall, "Write-Log 'done - nothing is running yet, which is correct for this shape.'");
+        $opened = (int) strpos($postInstall, 'if ($OpenFirstPage) {');
+        self::assertGreaterThan(0, $opened);
+        self::assertLessThan($desktopDone, $opened, 'The page is opened inside the step whose progress shows.');
+        self::assertStringContainsString("open-desktop-first-page.ps1') -DataDir \$DataDir", substr($postInstall, $opened, 400));
+
+        $script = self::read('deploy/windows/open-desktop-first-page.ps1');
+        $page = (int) strpos($script, "-File (Join-Path \$PSScriptRoot 'open-first-page.ps1')");
+        self::assertGreaterThan(0, $page);
+        self::assertLessThan($page, (int) strpos($script, 'Start-ScheduledTask -TaskName $TaskName'), 'The Server starts first.');
+        self::assertGreaterThan($page, (int) strpos($script, "    Write-TabularrShutdownIntent -DataDir \$DataDir\n"), 'It stops once the page was asked for.');
+        self::assertStringContainsString("if (\$wasRunning) {", $script, 'A Server that was running before is left running.');
+        self::assertStringNotContainsString('Add-MpPreference', $script, 'No protection changes.');
+        self::assertStringNotContainsString('Stop-Process', $script, 'The Server stops through its supervisor, never by a kill.');
+    }
+
+    /** The intent is the one the window writes when it cannot ask the page: shutdown and a time, renamed into place. */
+    public function testTheServerIsAskedToStopTheWayTheWindowAsksIt(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('Setup and its PowerShell run on Windows.');
+        }
+        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'open-desktop-first-page-' . bin2hex(random_bytes(4));
+        mkdir($dir . '/runtime', 0o777, true);
+        $script = (string) realpath(dirname(__DIR__, 3) . '/deploy/windows/open-desktop-first-page.ps1');
+        $process = new \Symfony\Component\Process\Process(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
+            ". '" . str_replace("'", "''", $script) . "'; Write-TabularrShutdownIntent -DataDir '" . str_replace("'", "''", $dir) . "'"]);
+        $process->setTimeout(60);
+        $process->run();
+        $intent = (string) @file_get_contents($dir . '/runtime/power-intent');
+        $left = glob($dir . '/runtime/*') ?: [];
+        @unlink($dir . '/runtime/power-intent');
+        @rmdir($dir . '/runtime');
+        @rmdir($dir);
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertMatchesRegularExpression('/^shutdown\n\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00\n$/', $intent);
+        self::assertCount(1, $left, 'Nothing but the intent is left in the runtime folder.');
+    }
 }

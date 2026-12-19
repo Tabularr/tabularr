@@ -1228,6 +1228,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Deploy — On Windows, the Tabularr tray icon comes back after an update.** Setup closes the tray
+  icon of every person signed in to Windows before it installs, and after an update that the Windows
+  service on Local System ran itself, or a silent install by a management tool, no icon came back
+  until each person signed in again, nor did the icons of the other people signed in after any
+  update. Setup now starts each icon it closed again in its person's session, where that person kept
+  the icon.
+- **Deploy — On Windows, Tabularr installed In My Windows Account opens its first page without a long
+  wait.** Windows Setup starts no Tabularr Server for that choice, so the first time a person opened
+  Tabularr after Setup, Microsoft Defender read every new file while the person waited, about a
+  minute on a computer with two cores. Setup now starts the Server once while its own progress
+  shows, opens the first page, and stops the Server again.
 - **Library — A file a task rewrote keeps the File Added date it was first added on.** A file that
   Edit Tracks, Embed Subtitles, a conversion, a rename, or a move replaced with a new version took
   the new version's modified time as its File Added date when no media server dates it, so the
