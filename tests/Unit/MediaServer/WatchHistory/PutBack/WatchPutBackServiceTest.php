@@ -873,6 +873,62 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
     }
 
     /**
+     * A library that has not read the rename yet, as one whose library scan waits behind a long
+     * scan of its other series, still lists the files under the names they left. The other library
+     * lists every file where it is now, so the files are all listed, but nothing tells yet whether
+     * the two libraries show the series in two episode orders. The put-back waits until no library
+     * lists a name the files left, and so finds the two orders and puts each mark on its own
+     * episode, rather than putting the marks back by file through the library that read the rename
+     * first, which gave Bushwhacked the watched mark of The Train Job (801).
+     */
+    public function testALibraryThatHasNotReadTheRenameYetIsWaitedForBeforeAnyMarkIsPutBack(): void
+    {
+        $this->server->items = [];
+        $this->server->libraries = ['1', '2'];
+        // Library 1 numbers the series in the aired order, library 2 in the DVD order, which puts Serenity first.
+        $this->server->add('5101', '/data/Some Show/S01E01 - The Train Job.mkv', 1, 1, 'The Train Job', 'train-job', '900', '1');
+        $this->server->add('5102', '/data/Some Show/S01E02 - Bushwhacked.mkv', 1, 2, 'Bushwhacked', 'bushwhacked', '900', '1');
+        $this->server->add('6101', '/data/Some Show/S01E01 - The Train Job.mkv', 1, 1, 'Serenity', 'serenity', '901', '2');
+        $this->server->add('6102', '/data/Some Show/S01E02 - Bushwhacked.mkv', 1, 2, 'The Train Job', 'train-job', '901', '2');
+        $this->server->mark('1', 'train-job', new WatchState(true, 2, 100));
+        $this->server->mark('1', 'bushwhacked', new WatchState(positionMs: 600_000));
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Some Show']], 'Rename Files to Episode Order');
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+        $ledger = $begun->getValue()->ledger;
+        self::assertNotNull($ledger);
+        $ledger->moving(self::SHOW . '/S01E02 - Bushwhacked.mkv', self::SHOW . '/S01E03 - Bushwhacked.mkv');
+        $ledger->moving(self::SHOW . '/S01E01 - The Train Job.mkv', self::SHOW . '/S01E02 - The Train Job.mkv');
+        // Library 1 reads the rename at once, and Our Mrs. Reynolds takes the mark of the file at its number.
+        unset($this->server->items['5101']);
+        $this->server->add('5102', '/data/Some Show/S01E02 - The Train Job.mkv', 1, 2, 'Bushwhacked', 'bushwhacked', '900', '1');
+        $this->server->add('5103', '/data/Some Show/S01E03 - Bushwhacked.mkv', 1, 3, 'Our Mrs. Reynolds', 'reynolds', '900', '1');
+        $this->server->mark('1', 'reynolds', new WatchState(true, 1, 100));
+        $ledger->release();
+        // Library 2 reads it only after 20 minutes, longer than the first look and the look two minutes after.
+        $began = $this->clock->now();
+        $caughtUp = null;
+        $writesBefore = [];
+
+        $outcome = $this->putBack(pause: function () use ($began, &$caughtUp, &$writesBefore): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            if ($caughtUp === null && $this->clock->now() - $began >= 1200) {
+                $caughtUp = $this->clock->now();
+                $writesBefore = $this->server->writes;
+                unset($this->server->items['6101']);
+                $this->server->add('6102', '/data/Some Show/S01E02 - The Train Job.mkv', 1, 2, 'The Train Job', 'train-job', '901', '2');
+                $this->server->add('6103', '/data/Some Show/S01E03 - Bushwhacked.mkv', 1, 3, 'Bushwhacked', 'bushwhacked', '901', '2');
+            }
+        });
+
+        self::assertNotNull($caughtUp, 'The put-back was still waiting when library 2 read the rename.');
+        self::assertSame([], $writesBefore, 'No mark is written while a library still lists the files under the names they left.');
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame([true, 2, 0], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays, $this->server->state('1', 'train-job')->positionMs], 'The Train Job is watched.');
+        self::assertSame([false, 0, 600_000], [$this->server->state('1', 'bushwhacked')->watched, $this->server->state('1', 'bushwhacked')->plays, $this->server->state('1', 'bushwhacked')->positionMs], 'Bushwhacked is stopped partway, not watched.');
+        self::assertTrue($this->server->state('1', 'reynolds')->isEmpty(), 'Our Mrs. Reynolds, which nobody watched, loses the mark the rename gave it.');
+    }
+
+    /**
      * The put-back reads the series of several accounts in one read, a few at a time, as the save
      * does, and each account's series once, so a server with dozens of accounts is not asked for
      * them one after another (REVIEW-MATCHES-AND-ORDER-READS R2).
