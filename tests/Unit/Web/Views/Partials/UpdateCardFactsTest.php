@@ -151,11 +151,12 @@ final class UpdateCardFactsTest extends TestCase
 
         $items = [];
         foreach ($xpath->query('//div[contains(@class, "update-before")]//li') ?: [] as $item) {
+            self::assertInstanceOf(DOMElement::class, $item);
             $items[] = trim($item->textContent);
         }
         self::assertSame(['Change your scripts first.', 'Sign in again after the update.'], $items);
         self::assertLessThan(strpos($html, 'data-update-action="apply"'), strpos($html, 'update-before'));
-        self::assertStringContainsString('Read Before You Update', (string) $xpath->evaluate('string(//button[@data-update-action="apply"]/@hx-confirm)'));
+        self::assertStringContainsString('Read Before You Update', self::evaluated($xpath, 'string(//button[@data-update-action="apply"]/@hx-confirm)'));
     }
 
     /**
@@ -171,11 +172,11 @@ final class UpdateCardFactsTest extends TestCase
             'installSentence' => 'Install Update downloads the installer, checks it against the signed update feed, and runs it.',
         ]));
 
-        self::assertSame('Install Update', trim((string) $xpath->evaluate('string(//button[@data-update-action="apply"])')));
-        self::assertSame('Install Update', (string) $xpath->evaluate('string(//button[@data-update-action="apply"]/@data-confirm-title)'));
+        self::assertSame('Install Update', trim(self::evaluated($xpath, 'string(//button[@data-update-action="apply"])')));
+        self::assertSame('Install Update', self::evaluated($xpath, 'string(//button[@data-update-action="apply"]/@data-confirm-title)'));
         self::assertSame(
             'Install Update downloads the installer, checks it against the signed update feed, and runs it.',
-            trim((string) $xpath->evaluate('string(//div[contains(@class, "settings-facts-actions")]/p[@data-update-does])')),
+            trim(self::evaluated($xpath, 'string(//div[contains(@class, "settings-facts-actions")]/p[@data-update-does])')),
         );
     }
 
@@ -184,7 +185,7 @@ final class UpdateCardFactsTest extends TestCase
     {
         $xpath = $this->xpath($this->render(['state' => 'available', 'latestVersion' => '0.2.0-beta', 'canApply' => true, 'byHandOff' => true]));
 
-        self::assertSame('Download 0.2.0-beta', trim((string) $xpath->evaluate('string(//button[@data-update-action="apply"])')));
+        self::assertSame('Download 0.2.0-beta', trim(self::evaluated($xpath, 'string(//button[@data-update-action="apply"])')));
         self::assertSame(0, $this->countNodes($xpath, '//p[@data-update-does]'));
     }
 
@@ -218,6 +219,15 @@ final class UpdateCardFactsTest extends TestCase
             'channelPin'     => '',
             'csrfToken'      => 'csrf-token',
         ], $overrides));
+    }
+
+    /** The string an XPath expression such as string(...) gives. */
+    private static function evaluated(DOMXPath $xpath, string $expression): string
+    {
+        $value = $xpath->evaluate($expression);
+        self::assertIsString($value);
+
+        return $value;
     }
 
     private function fact(DOMXPath $xpath, string $label): string

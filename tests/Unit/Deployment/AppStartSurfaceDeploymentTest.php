@@ -3364,15 +3364,4 @@ final class AppStartSurfaceDeploymentTest extends TestCase
             $iss,
         );
     }
-
-    /** @return list<int> Where each occurrence of the text starts. */
-    private static function offsetsOf(string $haystack, string $needle): array
-    {
-        $offsets = [];
-        for ($at = strpos($haystack, $needle); $at !== false; $at = strpos($haystack, $needle, $at + 1)) {
-            $offsets[] = $at;
-        }
-
-        return $offsets;
-    }
 }

@@ -102,7 +102,8 @@ final class InstallInstructionPresenterTest extends TestCase
     {
         $texts = [];
         foreach ($xpath->query($query) ?: [] as $node) {
-            $texts[] = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
+            self::assertInstanceOf(\DOMNode::class, $node);
+            $texts[] = trim((string) preg_replace('/\s+/', ' ', (string) $node->nodeValue));
         }
 
         return $texts;

@@ -46,6 +46,7 @@ final class SettingsInstallInstructionTest extends TestCase
         ]];
     }
 
+    /** @param list<string> $commands */
     #[DataProvider('mediaToolCallouts')]
     public function testTheMediaToolsCalloutNamesThisHostsCommands(HostDistribution $distribution, string $lead, array $commands): void
     {
@@ -191,6 +192,7 @@ final class SettingsInstallInstructionTest extends TestCase
         yield 'the container image' => [HostDistribution::Container, ['docker compose pull', 'docker compose up -d']];
     }
 
+    /** @param list<string> $commands */
     #[DataProvider('updateNotices')]
     public function testTheUpdateCardNamesThisHostsWayToInstallARelease(HostDistribution $distribution, array $commands): void
     {
@@ -262,7 +264,8 @@ final class SettingsInstallInstructionTest extends TestCase
     {
         $texts = [];
         foreach ($xpath->query($query) ?: [] as $node) {
-            $texts[] = trim((string) preg_replace('/[\s\x{00A0}]+/u', ' ', $node->textContent));
+            self::assertInstanceOf(\DOMNode::class, $node);
+            $texts[] = trim((string) preg_replace('/[\s\x{00A0}]+/u', ' ', (string) $node->nodeValue));
         }
 
         return $texts;
