@@ -251,17 +251,41 @@ final class V358SideFileLines implements MigrationStep
      * fires gives the side file's line the video's links, part, and extra, and moves its new
      * subtitles and their checks to the video's line.
      *
+     * The read comes in the order of the side files' lines and each line is given its video as soon
+     * as its rows end, so the step holds the names of one side file at a time however many side files
+     * a library holds. The write changes only the line whose rows the read has passed, and the links
+     * the trigger adds are that line's, so the rows still to come are the ones the read would have
+     * met had nothing been written.
+     *
      * @return Result<int> The lines of side files given their video.
      */
     private function giveLoneSideFilesTheirVideos(SqliteStatementRunner $runner): Result
     {
         $category = LogCategory::forClass(self::class);
-        // The read streams its rows and keeps only each side file's longest name, so its memory is a
-        // few numbers for each lone side file, and nothing is written until the read has ended.
-        /** @var array<int, array{length: int, videos: array<int, true>}> $best */
-        $best = [];
+        /** @var array{side: int, length: int, videos: array<int, true>} $named */
+        $named = ['side' => 0, 'length' => 0, 'videos' => []];
+        $given = 0;
+        /** @var Result<int>|null $failed */
+        $failed = null;
+        $give = static function (array $named) use ($runner, $category, &$given): ?Result {
+            if ($named['side'] === 0 || count($named['videos']) !== 1) {
+                return null;
+            }
+            $pointed = $runner->execute(
+                'UPDATE media_items SET video_item_id = :video WHERE id = :side AND video_item_id IS NULL',
+                [':video' => [array_key_first($named['videos']), SQLITE3_INTEGER], ':side' => [$named['side'], SQLITE3_INTEGER]],
+                'V358SideFileLines lone side file',
+                $category,
+            );
+            if ($pointed->isFailure()) {
+                return $pointed;
+            }
+            $given += $pointed->getValue();
+
+            return null;
+        };
         $pairs = $runner->fetchUntil(
-            "SELECT /* bulk-read-allow: the side files no video or episode holds, each with the videos of its folder whose name starts its own */
+            "SELECT /* bulk-read-allow: the side files no video or episode holds, each with the videos of its folder whose name starts its own, one side file after another */
                     s.id AS side_line, sf.filename AS side_name, v.id AS video_line, vf.filename AS video_name
                FROM media_items s
                JOIN media_titles t ON t.id = s.media_title_id AND t.kind IN ('series', 'movie')
@@ -272,10 +296,19 @@ final class V358SideFileLines implements MigrationStep
                 AND substr(sf.filename, 1, length(" . self::VIDEO_STEM . ") + 1) = " . self::VIDEO_STEM . " || '.'
                JOIN media_items v ON v.id = vf.media_item_id AND v.media_title_id = s.media_title_id AND v.kind <> 'companion'
               WHERE s.kind = 'companion' AND s.video_item_id IS NULL
-                AND NOT EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = s.id)",
+                AND NOT EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = s.id)
+              ORDER BY s.id",
             [],
             'V358SideFileLines lone side files',
-            static function (array $row) use (&$best): bool {
+            static function (array $row) use (&$named, &$failed, $give): bool {
+                $side = RowCast::int($row['side_line'] ?? null);
+                if ($side !== $named['side']) {
+                    $failed = $give($named);
+                    if ($failed !== null) {
+                        return false;
+                    }
+                    $named = ['side' => $side, 'length' => 0, 'videos' => []];
+                }
                 $sideName = RowCast::string($row['side_name'] ?? null);
                 $videoName = RowCast::string($row['video_name'] ?? null);
                 $dot = strrpos($videoName, '.');
@@ -283,13 +316,13 @@ final class V358SideFileLines implements MigrationStep
                 if ($stem === '' || !str_starts_with($sideName, $stem . '.')) {
                     return true;
                 }
-                $side = RowCast::int($row['side_line'] ?? null);
                 $video = RowCast::int($row['video_line'] ?? null);
                 $length = strlen($stem);
-                if (!isset($best[$side]) || $length > $best[$side]['length']) {
-                    $best[$side] = ['length' => $length, 'videos' => [$video => true]];
-                } elseif ($length === $best[$side]['length']) {
-                    $best[$side]['videos'][$video] = true;
+                if ($length > $named['length']) {
+                    $named['length'] = $length;
+                    $named['videos'] = [$video => true];
+                } elseif ($length === $named['length']) {
+                    $named['videos'][$video] = true;
                 }
 
                 return true;
@@ -299,21 +332,12 @@ final class V358SideFileLines implements MigrationStep
         if ($pairs->isFailure()) {
             return $pairs;
         }
-        $given = 0;
-        foreach ($best as $side => $named) {
-            if (count($named['videos']) !== 1) {
-                continue;
-            }
-            $pointed = $runner->execute(
-                'UPDATE media_items SET video_item_id = :video WHERE id = :side AND video_item_id IS NULL',
-                [':video' => [array_key_first($named['videos']), SQLITE3_INTEGER], ':side' => [$side, SQLITE3_INTEGER]],
-                'V358SideFileLines lone side file',
-                $category,
-            );
-            if ($pointed->isFailure()) {
-                return $pointed;
-            }
-            $given += $pointed->getValue();
+        if ($failed !== null) {
+            return $failed;
+        }
+        $failed = $give($named);
+        if ($failed !== null) {
+            return $failed;
         }
 
         return Result::successWithInt($given);
