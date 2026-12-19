@@ -4144,7 +4144,11 @@ registerActions({
     "ctx.dismiss": () => dismissCtxDialog(),
     // A subtitle track a run wrote into a video in the library, which the task monitor and Staged
     // Files open in Edit Subtitles on that video.
-    "subtitle-output.edit": (element) => loadCtxDialog("/partials/subtitles", new URLSearchParams({"file_ids[]": String(element.dataset.fileId || "")})),
+    // A track of a copy that waits in Staged Files opens Edit Subtitles at the Edit step on the
+    // track, and a track of a video in the library opens it on the video.
+    "subtitle-output.edit": (element) => loadCtxDialog("/partials/subtitles", element.dataset.stagedId
+        ? new URLSearchParams({staged_id: String(element.dataset.stagedId), track: String(element.dataset.track || "0")})
+        : new URLSearchParams({"file_ids[]": String(element.dataset.fileId || "")})),
     // The Browse… toggle beside a destination field. The two element ids it works on are
     // rendered per dialog, so they travel on the button rather than in the action name.
     "ctx.browse": (element) => ctxDialogBrowse(

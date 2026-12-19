@@ -23,8 +23,10 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Utils\RemuxProcessorResolver;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayout;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayoutReader;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerTrack;
+use App\MediaProcessing\Subtitles\Embedding\WrittenSubtitleTrack;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -201,10 +203,11 @@ class FixAssSubtitlePlayback extends AbstractBatchProcessor
             return $claim;
         }
 
-        $order = $this->sourceTrackOrder($taskRunFile->getRealPath());
-        if ($order->isFailure()) {
-            return Result::commandFailure(self::FAILED_ORDER)->withCause($order);
+        $layout = $this->layoutReader->read($taskRunFile->getRealPath(), ContainerFormat::Matroska)->log($this->resultHandler, __METHOD__);
+        if ($layout->isFailure()) {
+            return Result::commandFailure(self::FAILED_ORDER)->withCause(Result::commandFailure('mkvmerge could not list the tracks')->withCause($layout));
         }
+        $order = self::sourceTrackOrder($layout->getValue());
 
         $processor = $this->remuxProcessorResolver->resolvePrimaryProcessor($taskRunFile);
         $processor->setIsDryRun($this->runOptions->isDryRun());
@@ -214,7 +217,7 @@ class FixAssSubtitlePlayback extends AbstractBatchProcessor
         // The processor is a singleton, so the order is set for this remux only and replaces
         // whatever an earlier task left on it.
         if ($processor instanceof MkvMergeProcessor) {
-            $processor->setTrackEditArgs([], $order->getValue());
+            $processor->setTrackEditArgs([], $order);
         }
         $remuxResult = $processor->remux($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($processor instanceof MkvMergeProcessor) {
@@ -251,6 +254,7 @@ class FixAssSubtitlePlayback extends AbstractBatchProcessor
         if ($finalizeResult->isFailure()) {
             return Result::commandFailure(self::FAILED_INSTALL)->withCause($finalizeResult);
         }
+        $taskRunFile->addWrittenSubtitleTracks(self::assTracks($layout->getValue()));
 
         // The install recorded the replacement on the item, and the reconciler derives the
         // lineage from it.
@@ -316,19 +320,34 @@ class FixAssSubtitlePlayback extends AbstractBatchProcessor
     /**
      * The `--track-order` selectors that keep every track of the source where it is.
      *
-     * @return Result<list<string>>
+     * @return list<string>
      */
-    private function sourceTrackOrder(string $path): Result
+    private static function sourceTrackOrder(ContainerLayout $layout): array
     {
-        $layout = $this->layoutReader->read($path, ContainerFormat::Matroska)->log($this->resultHandler, __METHOD__);
-        if ($layout->isFailure()) {
-            return Result::commandFailure('mkvmerge could not list the tracks')->withCause($layout);
+        return array_map(static fn(ContainerTrack $track): string => '0:' . $track->index, $layout->tracks);
+    }
+
+    /**
+     * The ASS tracks the remux wrote again, each in its own place, with the same track of the
+     * video the run read as its text before, so the run lists each one to view and compare.
+     *
+     * @return list<WrittenSubtitleTrack>
+     */
+    private static function assTracks(ContainerLayout $layout): array
+    {
+        $tracks = [];
+        $ordinal = -1;
+        foreach ($layout->tracks as $track) {
+            if (!$track->isSubtitle()) {
+                continue;
+            }
+            $ordinal++;
+            if (WrittenSubtitleTrack::textFormatOf($track) === 'ass') {
+                $tracks[] = new WrittenSubtitleTrack($ordinal, (string) $track->properties->name, 'ass', $ordinal, 'ass', true);
+            }
         }
 
-        return Result::successWithArray(array_map(
-            static fn(ContainerTrack $track): string => '0:' . $track->index,
-            $layout->getValue()->tracks,
-        ));
+        return $tracks;
     }
 
     private function report(string $summary, LanguageTaggedStatistics $statistics, FileReportTagTone $tone): FileReport

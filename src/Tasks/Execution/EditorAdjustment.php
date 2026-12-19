@@ -9,9 +9,11 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTracks;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -44,7 +46,56 @@ class EditorAdjustment
         private readonly SubtitleInventoryService $subtitleInventory,
         private readonly EditDryRunOptions        $editDryRunOptions,
         private readonly ResultHandler            $resultHandler,
+        private readonly WaitingVideoTracks       $waitingTracks,
     ) {}
+
+    /** Why a track's Edit opens nothing, when the copy no longer lists the track. */
+    public const string TRACK_GONE = 'This track is no longer in the copy that waits in *Staged Files*.';
+
+    /**
+     * What Edit Subtitles opens on for track `$track` of the copy that waits in staged row
+     * `$stagedId`: the track's video, with the track alone checked, at the Edit step, where Apply
+     * writes the person's cues into the copy. `replaces` is false, because the Apply changes the
+     * copy and starts no run whose output takes the row's place.
+     *
+     * @return Result<array{staged_id: int, editor: string, step: string, video_ids: list<int>, folder: string, opened_ids: list<int>, opened_keys: list<string>, options: array<string, mixed>, replaces: bool}>
+     */
+    public function forStagedTrack(int $stagedId, int $track): Result
+    {
+        $found = $this->stagedOutputs->find($stagedId)->log($this->resultHandler, __METHOD__);
+        if ($found->isFailure()) {
+            return $found;
+        }
+        $row = $found->getValue();
+        if (!$row instanceof StagedOutput) {
+            return Result::fileNotFoundFailure('This file no longer waits in Staged Files, because it was accepted or rejected.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $busy = $this->stagedOutputs->idsBeingAccepted()->log($this->resultHandler, __METHOD__);
+        if ($busy->isFailure()) {
+            return $busy;
+        }
+        if (isset($busy->getValue()[$row->id])) {
+            return self::refusal(PathNormalizer::baseName($row->sourcePath) . ' is being installed now, so it cannot be adjusted.');
+        }
+        foreach ($this->waitingTracks->forVideos([$row->mediaFileId])[$row->mediaFileId] ?? [] as $waiting) {
+            if ($waiting->stagedId === $row->id && $waiting->track === $track) {
+                return Result::successWithArray([
+                    'staged_id' => $row->id,
+                    'editor' => 'edit-subtitles',
+                    'step' => 'edit',
+                    'video_ids' => [$row->mediaFileId],
+                    'folder' => '',
+                    'opened_ids' => [],
+                    'opened_keys' => [$waiting->key()],
+                    'options' => [],
+                    'replaces' => false,
+                ], 'Read what the editor opens on.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+
+        return self::refusal(NameMark::fromStars(self::TRACK_GONE));
+    }
 
     /**
      * What the editor opens on for staged row `$stagedId`: the editor and its step, the videos it

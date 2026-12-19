@@ -106,7 +106,7 @@ final class SubtitleApplyGatesTest extends TestCase
     public function testAFileTheTasksExtensionsExcludeIsRefusedWithTheList(): void
     {
         self::assertSame('Clean Subtitle Files works on SRT and ASS files.', $this->clean(self::external('/tv/Show/Show - S01E04.en.vtt', SubtitleFormat::WebVtt)));
-        self::assertSame('Fix Subtitle Files works on SRT files.', $this->fix(self::external('/tv/Show/Show - S01E04.en.ass', SubtitleFormat::Ass)));
+        self::assertSame('Fix Subtitle Files works on SRT and VTT files.', $this->fix(self::external('/tv/Show/Show - S01E04.en.ass', SubtitleFormat::Ass)));
         self::assertNull($this->fix(self::external('/tv/Show/Show - S01E04.en.srt')));
         self::assertSame(
             'Clean Subtitle Files works on ASS files.',

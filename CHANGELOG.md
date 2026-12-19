@@ -74,6 +74,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — A subtitle track in a copy that waits in Staged Files is edited before you accept
+  it.** Edit on the track's row in Staged Files, or in the Files menu of its run in the task
+  monitor, opens Edit Subtitles at the Edit step with the track's cues as the run left them. Saving
+  writes your cues into the waiting copy with the new Edit Subtitle Tracks in Staged Files, so the
+  row then holds the edited copy, Accept places it, and Reject deletes it, while the video in your
+  library stays as it is until you accept. The other steps of Edit Subtitles say they work on the
+  track once you accept the output.
+- **Tasks — Every task that writes subtitle tracks into a video lists them for View, Compare, and
+  Edit.** Convert Embedded ASS to SRT, Convert Embedded VTT to SRT, Clean, Fix, Sync, and Trim
+  Embedded Subtitles, Remove ASS Tags from Embedded SRT, Fix ASS Subtitle Playback, and Add Blank
+  Forced Subtitle Tracks now name each track they wrote in Staged Files and in the task monitor's
+  Files menu, as the Add SRT Track tasks do. Compare shows a rewritten track beside the same track
+  of the video the run read, while that video or its copy in the trash is there.
 - **Library — Rename Title Folders from Template and Rename Title Folders to Match Media Manager keep
   watch history.** Their new Keep Watch History option starts on, as in Rename Files to Episode
   Order. Before the first folder moves, the watched state, play count, and position of every
@@ -620,6 +633,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Fix Subtitle Files fixes WebVTT files by default.** Required Extensions is `srt` and
+  `vtt` at its default, so a run finds the WebVTT files it writes back as WebVTT without a person
+  adding the extension. A preset or a schedule saved with its own list of extensions keeps that
+  list.
 - **UI — The Tracklist names each release of an album other than the album's own.** The songs of
   another release, such as a deluxe edition in the same album folder, come under a row that names
   the release by its album tag, or by its MusicBrainz release ID when the songs hold no album tag.
@@ -1236,6 +1253,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Run Task names a missing model beside a tool that cannot run.** The tile of Add SRT Track
+  from Image-Based Subtitles, or of another task that reads pictures, with Tesseract's path wrong and
+  its English model removed named only the path, so the model's line showed only after the path was
+  set. The tile names both, so one visit to Media Tools mends them.
 - **Deploy — On Windows, the Tabularr tray icon comes back after an update.** Setup closes the tray
   icon of every person signed in to Windows before it installs, and after an update that the Windows
   service on Local System ran itself, or a silent install by a management tool, no icon came back
@@ -1325,8 +1346,10 @@ All notable changes to this project are documented here. The format follows
   task that changes or adds a subtitle track inside an MKV wrote the video again without any track
   mkvmerge cannot read, such as a DVB subtitle track that ffmpeg wrote, because mkvmerge leaves such
   a track out of its list and says so only in a warning. Tabularr now counts the video's tracks with
-  ffprobe as well and leaves a video that holds such a track as it is, with a result that says how
-  many tracks mkvmerge does not list.
+  ffprobe as well, and writes a video that holds such a track with ffmpeg, then compares every track
+  with its order, flags, language, and title, and every attachment, chapter, and tag with the video's
+  before the new file takes its place. A video that would lose any of them is left as it is, with a
+  result that names what it would lose.
 - **UI — The New Subtitles page shows the Alerts counts and the other rows of a checked video as
   they are now.** The counts in the Alerts menu were read once with the list, so after a subtitle
   arrived or a row was checked they stayed as they were until a reload, such as Audio Not Checked

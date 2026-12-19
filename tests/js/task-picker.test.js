@@ -378,6 +378,19 @@ describe('the Pinned view', () => {
     });
 
     /** A missing tool keeps its short reason after the task's name, as a missing connection does. */
+    it('names a missing model after the tool that keeps the task from launching', () => {
+        const notice = "Tesseract's English model is not installed. Press \u2061Install\u2062 beside \u2061Tesseract\u2062 on \u2061Settings\u00a0→\u00a0Media\u00a0Tools\u2062.";
+        window.appState.taskDefinitions = [...defs, {key: 'ocr', label: 'Convert', category: 'convert', task_picker_eligible: true, supports_multi_select: true,
+            tool_refusal: 'No executable exists at the path configured for Tesseract (/opt/none/tesseract)', tool_fix: 'Set its location under Settings\u00a0→\u00a0Media\u00a0Tools.', needs_notice: notice}];
+        setPickerCategory('all');
+
+        const tile = document.querySelector('.task-picker-tile[data-task-key="ocr"]');
+        expect(tile?.classList.contains('is-disabled')).toBe(true);
+        expect(tile?.querySelector('.task-picker-tile-refusal')?.textContent).toBe(
+            "No executable exists at the path configured for Tesseract (/opt/none/tesseract). Set its location under Settings\u00a0→\u00a0Media\u00a0Tools. Tesseract's English model is not installed. Press Install beside Tesseract on Settings\u00a0→\u00a0Media\u00a0Tools.",
+        );
+    });
+
     it('names the task before a missing tool when a pinned task is refused', () => {
         window.appState.taskDefinitions = [{key: 'ocr', label: 'Convert', category: 'convert', task_picker_eligible: true, supports_multi_select: true,
             tool_refusal: "Tesseract is not installed, or not on this machine's PATH"}];

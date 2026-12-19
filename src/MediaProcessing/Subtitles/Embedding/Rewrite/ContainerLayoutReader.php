@@ -27,7 +27,9 @@ use App\MediaProcessing\Pipeline\Services\Mp4TrackTitles;
  * that list would lose the track, and the proof that compares the output with the list would not
  * see it, so the streams of a Matroska file are also counted with ffprobe, and a layout that lists
  * fewer video, audio, or subtitle tracks than ffprobe finds is refused. A cover picture and an
- * attached font are no tracks, because mkvmerge lists them as attachments.
+ * attached font are no tracks, because mkvmerge lists them as attachments. A caller that writes
+ * with ffmpeg when mkvmerge cannot read the file whole passes `ffmpegWrites`, and gets the layout
+ * ffprobe reads in place of the refusal, which {@see readWithFfprobe()} also reads for its output.
  *
  * It never reads a cache, because it reads a temp output a moment after the mux wrote it.
  */
@@ -41,7 +43,7 @@ class ContainerLayoutReader
     ) {}
 
     /** @return Result<ContainerLayout> */
-    public function read(string $path, ContainerFormat $format): Result
+    public function read(string $path, ContainerFormat $format, bool $ffmpegWrites = false): Result
     {
         $command = $format === ContainerFormat::Matroska
             ? $this->toolPaths->commandLine(ExternalTool::MkvMerge)->with('-J', $path)
@@ -65,7 +67,7 @@ class ContainerLayoutReader
         if ($format === ContainerFormat::Matroska) {
             $layout = ContainerLayout::fromMkvMergeJson($json);
 
-            return $layout->isFailure() ? $layout : $this->withEveryTrack($path, $layout->getValue());
+            return $layout->isFailure() ? $layout : $this->withEveryTrack($path, $layout->getValue(), $ffmpegWrites);
         }
         $titles = $this->mp4TrackTitles->read($path)->log($this->resultHandler, __METHOD__);
         if ($titles->isFailure()) {
@@ -77,12 +79,38 @@ class ContainerLayoutReader
     }
 
     /**
-     * The Matroska layout, or a failure when ffprobe finds a video, audio, or subtitle track that
-     * mkvmerge does not list.
+     * The layout ffprobe reads of a Matroska file, with every track, attachment, chapter, and tag,
+     * for a file mkvmerge cannot read whole, which ffmpeg writes.
      *
      * @return Result<ContainerLayout>
      */
-    private function withEveryTrack(string $path, ContainerLayout $layout): Result
+    public function readWithFfprobe(string $path): Result
+    {
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
+            ->with('-v', 'error', '-show_streams', '-show_chapters', '-show_format', '-of', 'json', $path);
+        $run = $this->commandRunner->run($command, logDebug: true, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS)
+            ->log($this->resultHandler, __METHOD__);
+        if ($run->isFailure()) {
+            return Result::commandFailure('Could not read the tracks of ' . LogText::path($path) . ' with ffprobe: ' . $run->getMessage())
+                ->withCategory(LogCategory::forClass(self::class))->withCause($run);
+        }
+        $json = Json::decodeValue($this->commandRunner->output(), $jsonError, true, 512, JSON_BIGINT_AS_STRING);
+        if (!is_array($json)) {
+            return Result::invalidJsonFailure('The track listing of ' . LogText::path($path) . ' is not JSON: ' . $jsonError)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return ContainerLayout::fromFfprobeMatroskaJson($json);
+    }
+
+    /**
+     * The Matroska layout, or when ffprobe finds a video, audio, or subtitle track that mkvmerge
+     * does not list, the layout ffprobe reads for a caller that writes with ffmpeg, and a failure
+     * for any other.
+     *
+     * @return Result<ContainerLayout>
+     */
+    private function withEveryTrack(string $path, ContainerLayout $layout, bool $ffmpegWrites): Result
     {
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
             ->with('-v', 'error', '-show_entries', 'stream=codec_type:stream_disposition=attached_pic', '-of', 'json', $path);
@@ -111,6 +139,10 @@ class ContainerLayoutReader
                 $noun = TrackKind::from($kind) === TrackKind::Subtitles ? 'subtitle' : $kind;
                 $missing[] = CountFormatter::withNoun($count - $listed, $noun . ' track', $noun . ' tracks');
             }
+        }
+
+        if ($missing !== [] && $ffmpegWrites) {
+            return $this->readWithFfprobe($path);
         }
 
         return $missing === []

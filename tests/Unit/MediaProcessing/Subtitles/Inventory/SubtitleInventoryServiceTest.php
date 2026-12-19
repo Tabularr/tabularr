@@ -13,6 +13,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\EpisodeEvidenceParser;
 use App\MediaProcessing\Subtitles\Inventory\MatchEvidenceKind;
 use App\MediaProcessing\Subtitles\Inventory\MatchOutcome;
+use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFolderLister;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
@@ -26,6 +27,7 @@ use App\MediaProcessing\Subtitles\Inventory\UnmatchedSubtitle;
 use App\MediaProcessing\Subtitles\Inventory\VideoMatcher;
 use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
 use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\Logging\SpyLogger;
@@ -135,6 +137,30 @@ final class SubtitleInventoryServiceTest extends TestCase
         );
         self::assertSame(SubtitleOrigin::External, $sources[0]->origin);
         self::assertSame(SubtitleOrigin::Embedded, $sources[3]->origin);
+    }
+
+    /**
+     * A track a run wrote into a copy of the video that waits in Staged Files is listed with the
+     * video, before the video's own tracks, named by its row and its place in the copy, dated by the
+     * copy, and taken for no track of the video in the library.
+     */
+    public function testATrackOfACopyThatWaitsInStagedFilesIsListedWithItsVideo(): void
+    {
+        $copy = $this->season . '/.tmp/Harbor Lights - S01E04 - The Tide Table.mkv';
+        $waiting = new WaitingVideoTrack(41, $this->episodes[4], $this->season . '/Harbor Lights - S01E04 - The Tide Table.mkv', $copy, 1, 'Signs', 'eng', 'en', 'ass', false, true, new SourceFingerprint(2048, 1_700_000_100));
+
+        $result = $this->service(waitingTracks: [$waiting])->forVideos([$this->episodes[4]]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $sources = $result->getValue()->videos[0]->sources;
+        $track = $sources[3];
+        self::assertSame('staged:' . $this->episodes[4] . ':41:track:1', $track->key());
+        self::assertSame([SubtitleOrigin::Embedded, $copy, 41, 1, null, null], [$track->origin, $track->path, $track->stagedId, $track->stagedTrack, $track->uniqueId, $track->streamOrder]);
+        self::assertSame([SubtitleFormat::Ass, 'Signs', 'en', true], [$track->format, $track->title, $track->languageCode, $track->default]);
+        self::assertSame([2048, 1_700_000_100], [$track->fingerprint?->size, $track->fingerprint?->mtime]);
+        self::assertTrue($track->isWaiting() && $track->isWaitingTrack());
+        self::assertSame('English', $sources[4]->title, 'The video\'s own tracks follow the waiting copy\'s track.');
+        self::assertSame($track, $result->getValue()->find('staged:' . $this->episodes[4] . ':41:track:1'));
     }
 
     public function testExternalFilesCarryTheirNameTagsAndEvidence(): void
@@ -357,7 +383,8 @@ final class SubtitleInventoryServiceTest extends TestCase
         return $result->getValue();
     }
 
-    private function service(?UnreachableRootGuard $guard = null): SubtitleInventoryService
+    /** @param list<WaitingVideoTrack> $waitingTracks */
+    private function service(?UnreachableRootGuard $guard = null, array $waitingTracks = []): SubtitleInventoryService
     {
         $logger = new SpyLogger();
         $parser = new EpisodeEvidenceParser();
@@ -374,6 +401,7 @@ final class SubtitleInventoryServiceTest extends TestCase
             $logger,
             new VobSubLanguages(new LanguageUtils()),
             new \Tests\Support\Subtitles\WaitingFiles(),
+            new \Tests\Support\Subtitles\WaitingTracks($waitingTracks),
         );
     }
 

@@ -87,6 +87,7 @@ final class TaskOutputPreviewInventoryTest extends TestCase
         'FixIsStreamable'              => 'replacement',
         'FixSubtitleFiles'             => 'subtitle-file',
         'EditSubtitleFiles'            => 'subtitle-file',
+        'EditSubtitleTracksInStagedFiles' => 'added',
         'ImportFiles'                  => 'moved',
         'JoinVideoParts'               => 'parts',
         'MoveEpisodesIntoSeasonFolders' => 'moved',

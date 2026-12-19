@@ -14,6 +14,7 @@ use App\MediaProcessing\Subtitles\Cover\CoverTaskOptions;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\MediaProcessing\Subtitles\Naming\SubtitleDroppedProperty;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameOutcome;
@@ -442,6 +443,11 @@ final readonly class SubtitleStepPresenter
     {
         if (!in_array($action, [SubtitleApplyAction::Clean, SubtitleApplyAction::Fix, SubtitleApplyAction::Edit, SubtitleApplyAction::Sync, SubtitleApplyAction::Convert, SubtitleApplyAction::Cover], true)) {
             return '';
+        }
+        // An edit of a track of a copy that waits in Staged Files writes a new copy in its place and keeps nothing in the trash.
+        if ($routes !== [] && array_all($routes, static fn(SubtitleApplyRoute $route): bool => $route->sourceKeys !== []
+            && array_all($route->sourceKeys, static fn(string $key): bool => str_starts_with($key, WaitingVideoTrack::KEY_PREFIX)))) {
+            return ' The edited copy takes the place of the copy that waits to be accepted, and the video in the library stays as it is.';
         }
         $values = [];
         $options = is_array($panel['options'] ?? null) ? $panel['options'] : [];

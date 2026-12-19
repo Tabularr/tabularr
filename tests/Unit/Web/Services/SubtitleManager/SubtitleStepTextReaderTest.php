@@ -44,6 +44,28 @@ final class SubtitleStepTextReaderTest extends TestCase
         self::assertEquals(new SourceFingerprint((int) filesize($path), (int) filemtime($path)), $read->fingerprint);
     }
 
+    /**
+     * A track of a copy that waits in Staged Files is read out of the copy in its own format, and
+     * dated by the copy as it is now, for the Edit step to show it as the run left it.
+     */
+    public function testATrackOfAWaitingCopyIsReadOutOfTheCopyAndDatedByIt(): void
+    {
+        mkdir($this->season . '/.tmp');
+        $copy = $this->season . '/.tmp/Harbor Lights - S01E04 - The Tide Table.mkv';
+        file_put_contents($copy, 'copy');
+        $source = (new \App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryFactory())->waitingTrack(
+            new \App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack(41, 12, $this->season . '/Harbor Lights - S01E04 - The Tide Table.mkv', $copy, 2, 'Signs', 'eng', 'en', 'ass', false, false, new SourceFingerprint(1, 1)),
+        );
+        $trackText = self::createMock(\App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText::class);
+        $trackText->expects(self::once())->method('read')->with($copy, 2, 'ass')->willReturn(\App\Core\Models\Result::successWithString('[Script Info]'));
+
+        $read = $this->stepTextReader($this->reader(), $this->library, $trackText)->readEditable($source);
+
+        self::assertTrue($read->isRead(), $read->reason);
+        self::assertSame(['[Script Info]', $copy, 'ass'], [$read->text, $read->path, $read->extension]);
+        self::assertEquals(new SourceFingerprint(4, (int) filemtime($copy)), $read->fingerprint);
+    }
+
     public function testAFileGoneFromBesideItsVideoSaysSo(): void
     {
         $key = $this->externalKey('.en.srt');

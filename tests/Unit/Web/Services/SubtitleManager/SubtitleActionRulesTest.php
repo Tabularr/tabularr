@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
+use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryFactory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 use App\Web\Services\SubtitleManager\SubtitleActionRules;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -124,6 +128,25 @@ final class SubtitleActionRulesTest extends TestCase
         foreach (SubtitleAction::cases() as $action) {
             self::assertSame($reason, (new SubtitleActionRules())->refusal($action, $track, $reason));
         }
+    }
+
+    /**
+     * A text track a run wrote into a copy that waits in Staged Files is changed by Edit alone, and
+     * every other step says it works on the track once the output is accepted. A track of a copy that
+     * Edit reads no text of says so as Edit does for a file.
+     */
+    public function testATrackOfAWaitingCopyIsChangedByEditAloneAndTheOtherStepsSayWhy(): void
+    {
+        $copy = '/tv/Show/.tmp/Show - S01E01.mkv';
+        $factory = new SubtitleInventoryFactory();
+        $ass = $factory->waitingTrack(new WaitingVideoTrack(41, 12, '/tv/Show/Show - S01E01.mkv', $copy, 1, 'Signs', 'eng', 'en', 'ass', false, false, new SourceFingerprint(10, 1)));
+        $vtt = $factory->waitingTrack(new WaitingVideoTrack(41, 12, '/tv/Show/Show - S01E01.mkv', $copy, 2, '', '', '', 'vtt', false, false, new SourceFingerprint(10, 1)));
+        $rules = new SubtitleActionRules();
+
+        foreach (SubtitleAction::cases() as $action) {
+            self::assertSame($action === SubtitleAction::Edit ? '' : NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT), $rules->refusal($action, $ass, '', '/tv/Show/Show - S01E01.mkv'), $action->value);
+        }
+        self::assertSame(SubtitleActionRules::EDIT_FORMAT, $rules->refusal(SubtitleAction::Edit, $vtt, ''));
     }
 
     /**

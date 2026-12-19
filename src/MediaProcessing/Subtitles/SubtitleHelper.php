@@ -236,6 +236,15 @@ class SubtitleHelper
     }
 
     /**
+     * Takes a file off the temp files this helper deletes, because its caller keeps it, as Edit
+     * Subtitle Tracks in Staged Files keeps the copy it wrote once a Staged Files row names it.
+     */
+    public function keepTempFile(string $file): void
+    {
+        $this->tempFiles = array_values(array_filter($this->tempFiles, static fn(string $path): bool => $path !== $file));
+    }
+
+    /**
      * @param string $file
      * @return void
      */

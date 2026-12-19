@@ -98,9 +98,14 @@ final class SubtitleManagerController
         // that staged it, with that run's options, and the run Apply starts replaces the output.
         $staged = null;
         $stagedId = $request->getIntQuery('staged_id');
+        $stagedTrack = $request->getIntQueryOrNull('track');
         if ($stagedId > 0) {
-            // A new subtitle file's own Edit Cues button names the file, which opens alone.
-            $opening = $this->editorAdjustment->forStaged($stagedId, $request->getIntQueryOrNull('file'))->log($this->resultHandler, __METHOD__);
+            // A new subtitle file's own Edit Cues button names the file, which opens alone, and a
+            // track a run wrote into the copy that waits names the track, which opens at the Edit
+            // step on itself, where Apply writes into the copy.
+            $opening = $stagedTrack !== null
+                ? $this->editorAdjustment->forStagedTrack($stagedId, $stagedTrack)->log($this->resultHandler, __METHOD__)
+                : $this->editorAdjustment->forStaged($stagedId, $request->getIntQueryOrNull('file'))->log($this->resultHandler, __METHOD__);
             if ($opening->isFailure()) {
                 return $this->dialogError(ReaderMessage::of($opening));
             }
@@ -178,7 +183,7 @@ final class SubtitleManagerController
             'openOffset' => $offset,
             'openStep' => $step === null || !$step->hasStep() ? '' : $step->value,
             'openOptions' => $staged === null ? $stepOptions : $staged['options'],
-            'replacesStaged' => $staged === null ? 0 : $staged['staged_id'],
+            'replacesStaged' => $staged === null || ($staged['replaces'] ?? true) === false ? 0 : $staged['staged_id'],
             'openLabelValues' => $labelValues,
             'conversionsWait' => $this->stagedOutputNote->isOn(),
         ]));

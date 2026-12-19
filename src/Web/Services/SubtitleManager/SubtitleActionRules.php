@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFile;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\Tasks\SubtitleApply\SubtitleApplyGates;
 use App\Tasks\TrackEdit\TrackEditConversion;
 
@@ -81,7 +83,7 @@ final class SubtitleActionRules
             return $writeRefusal;
         }
         if ($source->isWaiting() && $action !== SubtitleAction::Edit) {
-            return WaitingSubtitleFile::ONLY_EDIT;
+            return $source->isWaitingTrack() ? NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT) : WaitingSubtitleFile::ONLY_EDIT;
         }
 
         return match ($action) {
@@ -156,12 +158,15 @@ final class SubtitleActionRules
         return !VideoContainers::has(VideoContainers::EMBED_INTO, $container) || ($container === 'mp4' && !$format->canEmbedInMp4());
     }
 
-    /** Edit rewrites an external SRT or ASS file, and no track inside a video yet. */
+    /**
+     * Edit rewrites an external SRT or ASS file, and of the tracks inside a video only a track a run
+     * wrote into a copy that waits in Staged Files.
+     */
     private function edit(SubtitleSource $source): string
     {
         return match (true) {
             $source->isImageBased() => self::IMAGE_BASED,
-            !$source->isExternal() => self::EDIT_EMBEDDED,
+            !$source->isExternal() && !$source->isWaitingTrack() => self::EDIT_EMBEDDED,
             !$source->format->canClean() => self::EDIT_FORMAT,
             default => '',
         };
