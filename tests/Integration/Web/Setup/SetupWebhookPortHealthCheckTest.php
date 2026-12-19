@@ -92,7 +92,7 @@ final class SetupWebhookPortHealthCheckTest extends SettingsControllerFixture
         self::assertStringContainsString(NameMark::fromStars('the webhook that *Setup*\'s Automation step added to Sonarr may still call port 7676'), $issues[0]->message);
         self::assertStringNotContainsString('Radarr', $issues[0]->message . $issues[0]->button?->detail . $issues[0]->button?->workingNote);
         self::assertStringContainsString(NameMark::fromStars('*Update Webhooks* asks Sonarr and moves only the webhook *Setup* added to port 7677.'), $issues[0]->message);
-        self::assertSame('Move the webhook Setup added to port 7677?', $issues[0]->button?->confirm);
+        self::assertSame(NameMark::fromStars('Move the webhook *Setup* added to port 7677?'), $issues[0]->button?->confirm);
         self::assertStringContainsString('Tabularr asks Sonarr for the webhook', $issues[0]->button->detail);
         self::assertStringContainsString('Sonarr gets a new token for it, and every other webhook stays as it is.', $issues[0]->button->detail);
         self::assertSame(

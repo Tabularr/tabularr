@@ -265,7 +265,7 @@ final class PlexProviderSettingsControllerTest extends SeriesTextDatabaseTest
         self::assertStringContainsString('The agent Tabularr First has Tabularr as its primary provider, so Plex matched every item in this library again', $html);
         self::assertStringContainsString('In Plex, choose Manage Library and then Edit Library in the library&#039;s menu, open Advanced, and set Agent', $html, 'The words follow the steps view.');
         self::assertStringContainsString('Tabularr stands above <span class="option-name">Plex Series</span> in this agent, so the text that Tabularr sends, and the still images of episodes, replace Plex&#039;s in this library. Nothing else changes.', $html, 'A lab Plex 1.43.3 took each of them from Tabularr dragged above Plex Series.');
-        self::assertStringContainsString('Tabularr stands above Plex Movie in this agent, so the text that Tabularr sends replaces Plex&#039;s in this library. Nothing else changes.', $html, 'A lab Plex 1.43.3 took it from Tabularr dragged above Plex Movie.');
+        self::assertStringContainsString('Tabularr stands above <span class="option-name">Plex Movie</span> in this agent, so the text that Tabularr sends replaces Plex&#039;s in this library. Nothing else changes.', $html, 'A lab Plex 1.43.3 took it from Tabularr dragged above Plex Movie.');
         self::assertSame([], $this->recorded, 'The list only reads, and the sync or Add to Plex keeps the verdict.');
         self::assertStringNotContainsString('A library on another agent cannot be checked', $html);
     }

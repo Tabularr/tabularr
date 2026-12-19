@@ -1261,7 +1261,7 @@ All notable changes to this project are documented here. The format follows
   changed." It now says "nothing was checked, and 3 files were blocked.", and a run that checked
   some files and blocked others names both, for every task. A file that was read and then blocked
   no longer counts as checked.
-- **Logging — Every log file and the command line write plain words.** A log line written while
+- **Diagnostics — Every log file and the command line write plain words.** A log line written while
   Tabularr starts, and the output of a task run from the command line, carried the two invisible
   characters that mark a name in the app, which a search of the file then missed.
 - **Connections — A Plex library over one season folder of a series no longer stops the library

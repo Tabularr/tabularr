@@ -1460,7 +1460,7 @@ final class TitleTagControllerTest extends TestCase
         ] + $sections, JSON_THROW_ON_ERROR);
         $schedule = ['tag_sync_connections' => [['connection_key' => 'sonarr_71', 'connection_type' => 'sonarr', 'sync_kind' => 'automatic',
             'direction_kind' => 'pull', 'schedule_kind' => 'own', 'interval_minutes' => 90, 'filters_json' => '[]']]];
-        $import = fn(string $json): string => str_replace("\u{a0}", ' ', html_entity_decode($this->controller->import($this->paneRequest('/ui/tags/import', ['config_json' => $json]))->getBody(), ENT_QUOTES));
+        $import = fn(string $json): string => str_replace("\u{a0}", ' ', html_entity_decode(strip_tags($this->controller->import($this->paneRequest('/ui/tags/import', ['config_json' => $json]))->getBody()), ENT_QUOTES));
 
         self::assertStringContainsString(
             'Anything already here was left as it is. The rule "A <b>" arrived turned off, because a file starts no work by itself. Check it on the Auto Tagging page of Settings → Title Tags, and turn it on there.',

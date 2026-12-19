@@ -33,7 +33,9 @@ final class ChangedFilesNoteTest extends TestCase
     public function testTheTasksDeclareTheSameReason(): void
     {
         foreach ([\App\Tasks\User\Subtitles\EditSubtitleFiles::class, \App\Tasks\User\Subtitles\CleanSubtitleFiles::class, \App\Tasks\User\Subtitles\FixSubtitleFiles::class] as $task) {
-            self::assertSame(ChangedFilesNote::REASON, NameMark::fromStars((string) (new \ReflectionClassConstant($task, 'PLAN_CHANGED'))->getValue()), $task);
+            $declared = (new \ReflectionClassConstant($task, 'PLAN_CHANGED'))->getValue();
+            self::assertIsString($declared);
+            self::assertSame(ChangedFilesNote::REASON, NameMark::fromStars($declared), $task);
         }
     }
 

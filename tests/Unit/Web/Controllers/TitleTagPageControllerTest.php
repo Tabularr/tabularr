@@ -702,7 +702,7 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertCount(1, $this->published);
 
         $invalid = $this->controller->setPanelVisibility($this->selection('/ui/tags/panel-visibility', [2], ['show_in_media_panel' => 'invalid']));
-        self::assertStringContainsString('Choose Shown or Hidden', $invalid->getBody());
+        self::assertStringContainsString('Choose <span class="option-name">Shown</span> or <span class="option-name">Hidden</span>', $invalid->getBody());
         self::assertSame(0, $this->scalarInt('SELECT show_in_media_panel FROM tags WHERE id = 2'));
         self::assertCount(1, $this->published);
     }

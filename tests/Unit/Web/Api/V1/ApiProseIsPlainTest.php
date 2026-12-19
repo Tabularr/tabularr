@@ -24,8 +24,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * The API writes the sentences Tabularr wrote, such as an event's message, a run's summary for a
  * file, and a problem's detail, as their words alone, because a caller reads plain text and a
- * mark of a name is a character it would show. A path and a file name keep every character they
- * hold, because a caller sends them back.
+ * mark of a name is a character it would show. Each resource keeps a path and a file name as they
+ * are, and the answer's encoding takes the two characters out of every text it sends.
  */
 final class ApiProseIsPlainTest extends TestCase
 {
@@ -65,15 +65,25 @@ final class ApiProseIsPlainTest extends TestCase
             'task_rows' => [['task_job_id' => 9, 'task_key' => '007417ad', 'result_status' => 'success', 'media_file_id' => 3, 'new_media_file_id' => 0, 'report_summary' => self::MARKED, 'created_at' => '2026-12-19 10:00:00']],
         ], static fn(string $path): string => $path);
 
-        self::assertSame(self::PLAIN, $history['taskRuns'][0]['summary']);
-        self::assertSame([self::ODD_PATH, "a\u{2061}b\u{2062}.mkv"], [$history['versions'][0]['path'], $history['versions'][0]['name']]);
+        self::assertSame(self::PLAIN, self::at($history, 'taskRuns', 0, 'summary'));
+        self::assertSame([self::ODD_PATH, "a\u{2061}b\u{2062}.mkv"], [self::at($history, 'versions', 0, 'path'), self::at($history, 'versions', 0, 'name')]);
     }
 
     public function testAProblemsDetailAndItsFieldErrorsArePlain(): void
     {
         $body = (new Problem(ErrorCode::ValidationFailed, self::MARKED, [new FieldError('/options', 'required', self::MARKED)]))->toArray('r1');
 
-        self::assertSame([self::PLAIN, self::PLAIN], [$body['detail'], $body['errors'][0]['message']]);
+        self::assertSame([self::PLAIN, self::PLAIN], [self::at($body, 'detail'), self::at($body, 'errors', 0, 'message')]);
+    }
+
+    /** The value at the keys, one level down for each, or null where a level is not an array. */
+    private static function at(mixed $value, string|int ...$keys): mixed
+    {
+        foreach ($keys as $key) {
+            $value = is_array($value) ? ($value[$key] ?? null) : null;
+        }
+
+        return $value;
     }
 
     public function testWarningsArePlain(): void
@@ -81,7 +91,9 @@ final class ApiProseIsPlainTest extends TestCase
         $response = V1Responder::dataWithWarnings(new Request('GET', '/api/v1/files'), ['path' => self::ODD_PATH], [self::MARKED]);
         $body = json_decode($response->getBody(), true);
 
-        self::assertSame([self::PLAIN], $body['warnings']);
-        self::assertSame(self::ODD_PATH, $body['data']['path']);
+        self::assertIsArray($body);
+        self::assertSame([self::PLAIN], $body['warnings'] ?? null);
+        // The encoding of an answer writes every text plain, a path included.
+        self::assertSame(['path' => NameMark::plain(self::ODD_PATH)], $body['data'] ?? null);
     }
 }
