@@ -1824,7 +1824,6 @@ return [
     ],
     'src/Tasks/User/Metadata/WriteNfoFiles.php' => [
         'Values from this provider are left out of every file. The next source in Metadata Priority, on the',
-        'Once the run is over, Plex refreshes each movie and series it wrote for in a library on an NFO agent, and Jellyfin and Emby read the changed folders. A server whose Scan Requests is Off is not asked.',
         'Fill Missing Tags, under Files Written by Others, adds the tags it lacks, and Replace writes another. Either sends it to the trash first',
     ],
     'src/Tasks/User/Metadata/WritePlexmatchFiles.php' => [
