@@ -106,7 +106,9 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
         foreach ($updates as $update) {
             $whole = $this->readsOneTitle($connection, $update) ? [] : self::librariesReaching($update['path'], $libraries->getValue());
             if ($whole === []) {
-                $now[] = ['path' => $update['path'], 'type' => $update['type']];
+                foreach ($this->pathsReadAlone($connection, $update) as $path) {
+                    $now[] = ['path' => $path, 'type' => $update['type']];
+                }
                 continue;
             }
             foreach ($whole as $folders) {
@@ -134,6 +136,24 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
         $held = $update['held'] ?? null;
 
         return $held !== null && ($connection->type !== 'jellyfin' || MediaKind::fromTitleKind($held) !== MediaKind::Movie);
+    }
+
+    /**
+     * The paths of a title the server reads alone that the request names: the title's folder, or
+     * for Jellyfin, where a library scan found files gone from a title whose folder stays, each gone
+     * file's path. Jellyfin keeps an episode gone from a season folder after a library scan of its
+     * series folder, and takes it away after a library scan of the episode's own path, which reads
+     * only the folder that held it (Jellyfin 10.11.11 and 12.4, 2026-12-19). Emby takes it away
+     * after a library scan of the series folder, so it is sent that folder.
+     *
+     * @param MediaServerUpdate $update
+     * @return list<string>
+     */
+    private function pathsReadAlone(Connection $connection, array $update): array
+    {
+        $goneFiles = $update['goneFiles'] ?? [];
+
+        return $connection->type === 'jellyfin' && $goneFiles !== [] ? $goneFiles : [$update['path']];
     }
 
     /**

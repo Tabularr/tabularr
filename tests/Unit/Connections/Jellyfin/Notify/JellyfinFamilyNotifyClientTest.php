@@ -127,6 +127,42 @@ final class JellyfinFamilyNotifyClientTest extends TestCase
         self::assertSame([], $forEmby->atRunEnd);
     }
 
+    /**
+     * Files a library scan found gone from a series the server holds reach Jellyfin as a library scan
+     * of each gone file's path, because Jellyfin keeps a gone episode after a library scan of the
+     * series folder, and reach Emby as the series folder. A movie's folder still reaches Jellyfin
+     * through its whole library. Never a metadata refresh.
+     */
+    public function testFilesGoneFromAHeldSeriesReachJellyfinByTheirOwnPathsAndEmbyByTheSeriesFolder(): void
+    {
+        $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn(Result::successWithArray([['Name' => 'TV', 'Locations' => ['/srv/tv']], ['Name' => 'Films', 'Locations' => ['/srv/films']]]));
+        $told = new \ArrayObject();
+        $api->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use ($told): Result {
+            $told->append([$baseUrl, $updates]);
+
+            return Result::success();
+        });
+        $updates = [
+            ['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Deleted, 'held' => 'series', 'goneFiles' => ['/srv/tv/Show/Season 01/a.mkv', '/srv/tv/Show/Season 02/b.mkv']],
+            ['path' => '/srv/films/Film (2001)', 'type' => MediaServerUpdateType::Deleted, 'held' => 'movie', 'goneFiles' => ['/srv/films/Film (2001)/Film (2001).mkv']],
+        ];
+        $jellyfin = new Connection('jellyfin', 'Jellyfin', 'jellyfin', true, 'jellyfin', 8096, false, '', 'token', '');
+
+        $forJellyfin = $this->client($api)->requests($jellyfin, 'http://jellyfin', $updates, MediaServerSender::LibraryScan);
+        $forEmby = $this->client($api)->requests($this->connection(), 'http://emby', $updates, MediaServerSender::LibraryScan);
+        foreach ([...$forJellyfin->now, ...$forEmby->now] as $send) {
+            $send();
+        }
+
+        self::assertSame(["library\0/srv/films"], array_keys($forJellyfin->atRunEnd));
+        self::assertSame([], $forEmby->atRunEnd);
+        self::assertSame([
+            ['http://jellyfin', [['path' => '/srv/tv/Show/Season 01/a.mkv', 'type' => MediaServerUpdateType::Deleted], ['path' => '/srv/tv/Show/Season 02/b.mkv', 'type' => MediaServerUpdateType::Deleted]]],
+            ['http://emby', [['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Deleted], ['path' => '/srv/films/Film (2001)', 'type' => MediaServerUpdateType::Deleted]]],
+        ], $told->getArrayCopy());
+    }
+
     /** The library scan held for the end of a run is made again from its key, as a stopped run's ledger needs. */
     public function testTheLibraryScanOfARunsEndIsMadeAgainFromItsKey(): void
     {
