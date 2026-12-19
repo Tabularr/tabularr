@@ -40,6 +40,27 @@ final readonly class SubtitleContentFacts
         public array $findings = [],
     ) {}
 
+    /**
+     * The facts as they hold for a file whose name claims the language given, as
+     * {@see \App\MediaProcessing\Subtitles\Fixing\OcrMisreadings::listLanguage()} gives it, which
+     * keeps the findings that hold whatever the name claims and those that hold for that language.
+     */
+    public function forName(string $nameLanguage): self
+    {
+        $findings = array_values(array_filter($this->findings, static fn(SubtitleContentFinding $finding): bool => $finding->holdsForName($nameLanguage)));
+
+        return $findings === $this->findings ? $this : new self(
+            $this->cueCount,
+            $this->firstStartMs,
+            $this->lastEndMs,
+            $this->cleanRemovals,
+            $this->cleanNote,
+            $this->unreadable,
+            $this->language,
+            $findings,
+        );
+    }
+
     /** What one check found, or null when it found nothing or did not run. */
     public function finding(SubtitleContentCheck $check): ?SubtitleContentFinding
     {
