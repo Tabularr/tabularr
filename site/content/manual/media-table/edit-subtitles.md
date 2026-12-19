@@ -104,7 +104,7 @@ A save writes a file only while its size and modified time are what the dialog r
 
 ### Edit cues
 
-*Edit* opens a table of the cues of one SRT or ASS file at a time, beside the video. Change a cue's start, end, or text in its box, which takes the change when you leave the box or press Enter in a time. In a start or an end, Up and Down change the hours, minutes, seconds, or milliseconds the cursor is on by one, carrying over as a clock does, and Left and Right move the cursor to the unit before or after it.
+*Edit* opens a table of the cues of one SRT or ASS file at a time, beside the video. Change a cue's start, end, or text in its box, which takes the change when you leave the box or press Enter in a time. In a start or an end, the up and down arrow keys change the hours, minutes, seconds, or milliseconds the cursor is on by one, carrying over as a clock does, and the left and right arrow keys move the cursor to the unit before or after it.
 
 Click a row to select it, Ctrl+click a row to add it or take it away, and Shift+click a row to select every row from the last one you clicked, as in the other tables of this dialog. A selected row is a checked row, so its checkbox selects it too, and typing in a row's boxes selects nothing. Double-click a row to move the video to the start of its cue, or click the cue's number to play the video from it.
 
@@ -122,7 +122,7 @@ The buttons above the table act on the selected cues, or on the cue you are in:
 | *Delete* | Deletes the checked cues, or the cue you are in when none is checked |
 | *Shift Checked Cues* | Moves the checked cues later by the seconds you type, or earlier with a minus sign |
 | *Find Next* and *Replace All* | Find the next cue that holds the text, and replace it in every cue |
-| *Download* | Downloads the file as it was last saved, under the name the list shows, a file that waits in Staged Files included. Edits you have not saved are not in it |
+| *Download* | Downloads the file as it was last saved, under the name the list shows, a file that waits in [Staged Files](/manual/tasks/staged-files) included. Edits you have not saved are not in it |
 
 A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign. *Save* writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and keeps the original in the trash. A WebVTT file and a track inside the video cannot be edited here yet, and the list says so beside each.
 

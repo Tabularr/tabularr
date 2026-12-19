@@ -350,9 +350,9 @@ All notable changes to this project are documented here. The format follows
   at the left. A click on a row selects it, Ctrl and Shift add a row or a range as in the other
   tables of Edit Subtitles, and a selected row is a checked row. A double-click on a row moves the
   video to the cue's start. Set In and Set Out, or Alt+I and Alt+O, set the start or the end of the
-  selected cue to the video's time, in place of the button beside each time. Up and Down in a time
-  change the hours, minutes, seconds, or milliseconds the cursor is on, and Left and Right move the
-  cursor between them. Download downloads the file as it was last saved, a file that waits in
+  selected cue to the video's time, in place of the button beside each time. The up and down arrow
+  keys in a time change the hours, minutes, seconds, or milliseconds the cursor is on, and the left
+  and right arrow keys move the cursor between them. Download downloads the file as it was last saved, a file that waits in
   Staged Files included.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
