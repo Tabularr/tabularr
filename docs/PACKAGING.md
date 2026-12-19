@@ -1766,7 +1766,10 @@ repair.
   Server's task, which runs as its person, asks for the page, and stops the Server again through its
   power intent, so nothing is left running, and a Server that was running before is left running. An
   update Tabularr started starts the Desktop Server again in `StartDesktopAgainAfterInAppUpdate()`
-  and asks for the page there. No protection changes.
+  and asks for the page there. Both steps wait until `/api/health` says `idle`, because it answers
+  200 while the app updates its database, with `running` as its status, and a Desktop Server still
+  updating its database when the step ends is left running, because a stop would end the update
+  halfway. No protection changes.
 
 ### Signing the Windows programs
 

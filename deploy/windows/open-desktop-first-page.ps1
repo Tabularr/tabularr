@@ -17,6 +17,9 @@
     cannot ask the page, so run-app.ps1 stops the Server as it does for a person's Exit. A Server that
     was already running is left running, because somebody started it.
 
+    After an update the Server first updates its database, and a Server still doing that when the page
+    step ends is left running, because a stop would end the update halfway.
+
     It always exits 0, because a page not opened here only means the person's first page is slower,
     and it prints one line for each step for post-install.ps1's log.
 #>
@@ -30,6 +33,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
+. (Join-Path $PSScriptRoot 'open-first-page.ps1')
 
 # Asks run-app.ps1 to stop the Server, as App\Core\Lifecycle\PowerIntentFile and the window do: the
 # action and the time, written under another name and renamed, because the supervisor reads the file
@@ -43,6 +47,19 @@ function Write-TabularrShutdownIntent {
     [System.IO.File]::WriteAllText($partial, "shutdown`n" + [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'+00:00'") + "`n",
         (New-Object System.Text.UTF8Encoding $false))
     Move-Item -LiteralPath $partial -Destination $intent -Force
+}
+
+# Whether the Server answers that it serves its pages, rather than that it updates its database.
+function Test-TabularrServerIdle {
+    param([string] $DataDir)
+
+    try {
+        $health = Invoke-WebRequest -Uri ('http://127.0.0.1:' + (Get-TabularrPort -DataDir $DataDir) + '/api/health') `
+            -UseBasicParsing -Proxy $null -TimeoutSec 10 -ErrorAction Stop
+        return (Test-TabularrHealthServesPages -StatusCode $health.StatusCode -Content $health.Content)
+    } catch {
+        return $false
+    }
 }
 
 function Get-TabularrTaskState {
@@ -82,6 +99,13 @@ if (-not $wasRunning) {
 
 if ($wasRunning) {
     'The Server was already running, so it was left running.'
+    exit 0
+}
+
+# After an update the Server updates its database first, which can outlast the page step's limit, and a
+# stop now would end that update halfway, so the Server keeps running until it is done.
+if (-not (Test-TabularrServerIdle -DataDir $DataDir)) {
+    'The Server is still updating its database, so it was left running to finish the update.'
     exit 0
 }
 

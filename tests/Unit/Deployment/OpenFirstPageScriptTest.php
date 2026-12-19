@@ -68,10 +68,10 @@ final class OpenFirstPageScriptTest extends TestCase
     }
 
     /**
-     * After an update the app answers 503 while it updates its database, and the page it shows then
-     * is not the person's first page, which on a Windows 11 lab guest with two cores still took 6.6
-     * seconds after an update from 0.2.0. So the step waits, within its limit, until the health
-     * check answers 200.
+     * After an update the app updates its database first, and the page it shows then is not the
+     * person's first page, which on a Windows 11 lab guest with two cores still took 6.6 seconds after
+     * an update from 0.2.0. So the step waits, within its limit, until the health check says the app
+     * serves its pages.
      */
     public function testItWaitsUntilTheAppServesItsPagesNotWhileItUpdatesItsDatabase(): void
     {
@@ -79,7 +79,7 @@ final class OpenFirstPageScriptTest extends TestCase
         $serving = substr($script, (int) strpos($script, 'function Test-ServingPages'), 600);
 
         self::assertStringContainsString('/api/health', $serving);
-        self::assertStringContainsString('.StatusCode -eq 200', $serving);
+        self::assertStringContainsString('Test-TabularrHealthServesPages -StatusCode $health.StatusCode -Content $health.Content', $serving);
         self::assertStringContainsString('while (-not (Test-ServingPages)) {', $script);
     }
 
@@ -145,5 +145,69 @@ final class OpenFirstPageScriptTest extends TestCase
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         self::assertMatchesRegularExpression('/^shutdown\n\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00\n$/', $intent);
         self::assertCount(1, $left, 'Nothing but the intent is left in the runtime folder.');
+    }
+
+    /**
+     * `/api/health` answers 200 while the app updates its database, with `running` as its status, and
+     * the page then is the update's own page. On a Windows 11 lab guest a Desktop update from 0.2.0
+     * took that page for the first page after 2.6 seconds, so the step waits for the status `idle`.
+     */
+    public function testOnlyAnIdleHealthAnswerCountsAsServingPages(): void
+    {
+        $answer = $this->probeFirstPage(<<<'PS'
+            @{
+                idle     = Test-TabularrHealthServesPages -StatusCode 200 -Content '{"ok":true,"service":"tabularr","status":"idle"}'
+                running  = Test-TabularrHealthServesPages -StatusCode 200 -Content '{"ok":true,"service":"tabularr","status":"running"}'
+                stopped  = Test-TabularrHealthServesPages -StatusCode 503 -Content '{"ok":false,"service":"tabularr","status":"stopped"}'
+                notJson  = Test-TabularrHealthServesPages -StatusCode 200 -Content 'ok'
+            }
+            PS);
+
+        self::assertTrue($answer['idle']);
+        self::assertFalse($answer['running'], 'A database update is not the first page.');
+        self::assertFalse($answer['stopped']);
+        self::assertFalse($answer['notJson']);
+    }
+
+    /** A Server that is still updating its database once the page step ends is left running, because a stop would end the update. */
+    public function testTheDesktopStepNeverStopsADatabaseUpdate(): void
+    {
+        $script = self::read('deploy/windows/open-desktop-first-page.ps1');
+        $page = (int) strpos($script, "-File (Join-Path \$PSScriptRoot 'open-first-page.ps1')");
+        $updating = (int) strpos($script, 'if (-not (Test-TabularrServerIdle -DataDir $DataDir)) {');
+        $stop = (int) strpos($script, "    Write-TabularrShutdownIntent -DataDir \$DataDir\n");
+
+        self::assertGreaterThan($page, $updating);
+        self::assertLessThan($stop, $updating, 'The database update is asked about before the stop.');
+        self::assertStringContainsString('updating its database', substr($script, $updating, 400));
+    }
+
+    /** @return array<string, mixed> */
+    private function probeFirstPage(string $code): array
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('Setup and its PowerShell run on Windows.');
+        }
+        $dir = $this->createTemporaryDirectory('open-first-page-probe');
+        file_put_contents($dir . '/probe.ps1', implode("\n", [
+            '$ErrorActionPreference = "Stop"',
+            '. ' . "'" . str_replace("'", "''", (string) realpath(dirname(__DIR__, 3) . '/deploy/windows/open-first-page.ps1')) . "'",
+            '$answer = & {',
+            $code,
+            '}',
+            'ConvertTo-Json -InputObject $answer -Compress',
+            '',
+        ]));
+        $process = new Process(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $dir . '\probe.ps1']);
+        $process->setTimeout(120);
+        $process->run();
+        $output = trim($process->getOutput());
+        self::assertSame(0, $process->getExitCode(), $output . $process->getErrorOutput());
+        $lines = preg_split('/\R/', $output) ?: [];
+        $answer = json_decode((string) end($lines), true);
+        self::assertIsArray($answer, $output . $process->getErrorOutput());
+
+        /** @var array<string, mixed> $answer */
+        return $answer;
     }
 }
