@@ -84,10 +84,12 @@ upgrade)
     # config.json a newer version wrote when it is older. prerm copied the script that puts back the
     # copy kept from before the update, which runs as the service account, because root writes
     # nothing below the data root, and does nothing when the incoming version reads config.json.
+    APP_DIR=/opt/tabularr
+    export PHPRC="$APP_DIR/deploy/php.posix.ini"
     PUT_BACK=/run/tabularr-put-back/put-back-settings.php
-    if [ -f "$PUT_BACK" ] && [ -x /opt/tabularr/runtime/frankenphp/frankenphp ] && id tabularr >/dev/null 2>&1; then
-        runuser -u tabularr -- env TABULARR_DATA_DIR="$DATA_ROOT" PHPRC=/opt/tabularr/deploy/php.posix.ini \
-            /opt/tabularr/runtime/frankenphp/frankenphp php-cli "$PUT_BACK" /opt/tabularr || true
+    if [ -f "$PUT_BACK" ] && [ -x "$APP_DIR/runtime/frankenphp/frankenphp" ] && id tabularr >/dev/null 2>&1; then
+        runuser -u tabularr -- env TABULARR_DATA_DIR="$DATA_ROOT" PHPRC="$PHPRC" \
+            "$APP_DIR/runtime/frankenphp/frankenphp" php-cli "$PUT_BACK" "$APP_DIR" || true
     fi
     rm -rf /run/tabularr-put-back
     ;;

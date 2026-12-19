@@ -533,11 +533,13 @@ exit 0
 # %%post could not, by starting the service, whose start provisions, and %%posttrans then reports
 # the install as it is. See deploy/put-back-settings.php.
 if [ "$1" -ge 1 ]; then
-    PUT_BACK=/opt/tabularr/deploy/put-back-settings.php
-    if [ -f "$PUT_BACK" ] && [ -x /opt/tabularr/runtime/frankenphp/frankenphp ] && id tabularr >/dev/null 2>&1; then
+    APP_DIR=/opt/tabularr
+    export PHPRC="$APP_DIR/deploy/php.posix.ini"
+    PUT_BACK="$APP_DIR/deploy/put-back-settings.php"
+    if [ -f "$PUT_BACK" ] && [ -x "$APP_DIR/runtime/frankenphp/frankenphp" ] && id tabularr >/dev/null 2>&1; then
         STATUS=0
-        runuser -u tabularr -- env TABULARR_DATA_DIR=/var/lib/tabularr PHPRC=/opt/tabularr/deploy/php.posix.ini \
-            /opt/tabularr/runtime/frankenphp/frankenphp php-cli "$PUT_BACK" /opt/tabularr || STATUS=$?
+        runuser -u tabularr -- env TABULARR_DATA_DIR=/var/lib/tabularr PHPRC="$PHPRC" \
+            "$APP_DIR/runtime/frankenphp/frankenphp" php-cli "$PUT_BACK" "$APP_DIR" || STATUS=$?
         if [ "$STATUS" = 3 ] && [ -f /var/lib/rpm-state/tabularr/not-set-up ] && [ -d /run/systemd/system ]; then
             if systemctl is-enabled --quiet tabularr.service 2>/dev/null && systemctl restart tabularr.service; then
                 rm -f /var/lib/rpm-state/tabularr/not-set-up
