@@ -128,7 +128,7 @@ function Write-TabularrTrustedRoots {
 # refusing it Windows waited up to 12 s for that fetch, which every start of the Server waited with it.
 # So the chain lets Windows wait one second for each list it fetches, which is longer than such a fetch
 # took on a computer online, and a list it could not fetch in time stays as Windows has it, as it does
-# on a computer that is offline, and is fetched again at the next judgement.
+# on a computer that is offline, and is fetched again the next time a root is judged.
 function New-TabularrRootChain {
     $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
     $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
