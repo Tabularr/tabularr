@@ -298,7 +298,15 @@ class Bootstrap
             $message = $refusal ?? ($migration->error !== ''
                 ? $migration->error
                 : 'The database schema is incompatible with this version of Tabularr.');
-            $this->resolve($container, LoggerInterface::class)->error($message, LogCategory::forClass(self::class));
+            $logger = $this->resolve($container, LoggerInterface::class);
+            // The update already wrote a failed or stopped step as an error that names the step,
+            // which bin/migrate.php lands on the Events page, so the command's own line is
+            // information and does not repeat the reason there without its step.
+            if ($refusal === null && in_array($migration->status, [MigrationStatus::Failed, MigrationStatus::Stopped], true)) {
+                $logger->info($message, LogCategory::forClass(self::class));
+            } else {
+                $logger->error($message, LogCategory::forClass(self::class));
+            }
             exit(1);
         }
 

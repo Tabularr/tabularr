@@ -74,6 +74,31 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Updates — An update that fails at the same step three times stops and says how to go back.**
+  The Updating the Database page no longer tries the same step again and again. After the third try
+  it says that the update stopped, at which step, and what went wrong, names the version that last
+  opened the database with the command or steps that install it again on this kind of install, and
+  names the backup from before the update that the older version then offers to restore. A Try
+  Again button gives the update three more tries once the cause is gone, such as a full disk. The
+  failure and the stop are each a row on the Events page.
+- **Updates — The update log gives each step's time and memory.** Each step of a database update
+  writes how long it took and the most memory it used beside the memory PHP lets the update use,
+  and a step that uses more than half of it leaves a warning on the Events page while the update
+  goes on. When PHP stops an update for running out of memory or time, the log, the Events page,
+  and the Updating the Database page name the step and say so in words.
+- **Backups — Restore Backup shows its progress, and closing the page does not stop it.** On the
+  page an older version shows for data a newer version changed, and on the page shown when the
+  database does not open, Restore Backup now restores in the background and turns the page into a
+  list of the steps, copying the backup, checking the copy, setting the other database aside, and
+  bringing the backup up to date, with a bar that shows how much of the backup is copied. The app
+  opens by itself when the restore is done. A second press or a second browser starts no second
+  restore, and a restore that fails says so on the page with what to do.
+- **Sign-in — The recovery code field gives the command that reads the code.** In a browser on
+  another computer, the page that restores a backup gives, under the Recovery Code field, the
+  command that reads the code on this install, with its real path and a Copy button: `sudo cat` on
+  Linux, a PowerShell command on Windows, the path on a Mac, and `docker exec` or `podman exec` in a
+  container.
+
 - **Library — An OptimFROG file has its length, channels, sample rate, and bit depth.** A library
   scan reads them from the file's own header, with its tags and ReplayGain, because MediaInfo and
   FFprobe read nothing from an OptimFROG file, so the Media Table shows its format, bitrate,

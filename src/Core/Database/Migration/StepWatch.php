@@ -31,6 +31,14 @@ final class StepWatch
     /** The memory set aside while a step runs, which the shutdown function gives back first. */
     private const int RESERVE_BYTES = 2 * 1024 * 1024;
 
+    /**
+     * How far the shutdown function raises the memory_limit after a step ran out of it, so the
+     * failure can be recorded. The update's process resolves its event flusher then, to land the
+     * error on the Events page, which takes more than the memory set aside, and the step is over
+     * and changed nothing, so the room serves only the record.
+     */
+    private const int RECORD_ROOM_BYTES = 32 * 1024 * 1024;
+
     /** The errors after which PHP ends the process and runs the shutdown functions. */
     private const array FATAL_TYPES = [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_PARSE];
 
@@ -116,6 +124,10 @@ final class StepWatch
             $this->reserve = null;
         }
         $this->current = null;
+        $limit = AppMemoryProbe::parseMemoryLimit($this->memoryLimit);
+        if ($this->ranOutOfMemory($error['message']) && $limit !== null && $limit > 0) {
+            ini_set('memory_limit', (string) ($limit + self::RECORD_ROOM_BYTES));
+        }
         ($this->onFatal)($step, $this->reasonFor($error['message']));
     }
 
@@ -126,7 +138,7 @@ final class StepWatch
      */
     public function reasonFor(string $message): string
     {
-        if (str_contains($message, 'memory size') || str_contains($message, 'memory limit')) {
+        if ($this->ranOutOfMemory($message)) {
             return 'The update ran out of the ' . $this->limitText() . ' of memory that PHP lets it use, so PHP stopped it and the step changed nothing.';
         }
         if (str_contains($message, 'Maximum execution time')) {
@@ -134,6 +146,12 @@ final class StepWatch
         }
 
         return 'PHP stopped the update with an error, so the step changed nothing. PHP said: ' . $message;
+    }
+
+    /** Whether PHP's message of a fatal error says the process ran out of its memory_limit. */
+    private function ranOutOfMemory(string $message): bool
+    {
+        return str_contains($message, 'memory size') || str_contains($message, 'memory limit');
     }
 
     private function report(MigrationStep $step, int $peakBytes, float $seconds): void

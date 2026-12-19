@@ -292,18 +292,26 @@ elsewhere.
    says. It times the requests a person waits on and a plain library scan, saves the figures beside
    the earlier runs, and names each that got more than a fifth slower. A request it names is fixed,
    or the maintainer accepts it, before the tag.
-8. Run `php tools/released-schemas.php --check`, then tag the tested merge with
+8. Update a copy of the large-library stand-in from the last release's schema on a lab guest, under
+   the package's own PHP and its memory limit of 128 MB, once as it is and once grown to five times
+   its file rows, file events, and deleted rows, and keep each step's time and the peak heap the
+   update log gives beside the limit. A step whose peak passes half the limit, which the log also
+   gives as a warning, is made to read a batch of rows at a time before the tag, because an update
+   that runs out of memory stops and leaves the app unable to open.
+   [DATABASE.md "Schema and migrations"](DATABASE.md#schema-and-migrations) says how a step holds
+   its memory.
+9. Run `php tools/released-schemas.php --check`, then tag the tested merge with
    `git tag -a v0.2.0-beta -m "Release v0.2.0-beta"`. The tag closes the release's block of
    `CHANGELOG.md`. `git describe --tags` then places any working tree relative to a release.
-9. Move `master` forward to the tag. The first command refuses when `master` holds a fix that
-   `develop` does not, which is merged into `develop` and landed first.
+10. Move `master` forward to the tag. The first command refuses when `master` holds a fix that
+    `develop` does not, which is merged into `develop` and landed first.
 
-   ```bash
-   git merge-base --is-ancestor master v0.2.0-beta
-   git update-ref refs/heads/master "v0.2.0-beta^{commit}" master
-   ```
+    ```bash
+    git merge-base --is-ancestor master v0.2.0-beta
+    git update-ref refs/heads/master "v0.2.0-beta^{commit}" master
+    ```
 
-10. Open landings again.
+11. Open landings again.
 
 The build number needs no step, because it is whatever git counts when a package is built.
 The same command recovers it for a release afterwards, which matches a `0.2.0.1892-beta` in a

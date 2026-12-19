@@ -9,7 +9,7 @@ edge cases in matching sections.
 
 The engineering standards (architecture, Result pattern, SQL, Mercure, DI, testing) live in
 [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md), are binding, and are enforced by
-85 custom PHPStan rules. `PhpstanRuleInventoryTest` keeps that count, the registrations and
+86 custom PHPStan rules. `PhpstanRuleInventoryTest` keeps that count, the registrations and
 the doc's rules index in step, and this sentence with them.
 
 Before writing code, read that document's opening rules. Its table

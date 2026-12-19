@@ -1316,6 +1316,15 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        # A schema step holds its memory to a batch of rows, because an update runs under the
+        # package's 128 MB on a library of any size: the step that gave each file its own line
+        # of versions read 466 MB in one fetchAll() on four million files and stopped every
+        # update of that library. Shipped steps that read a whole result are allowed in the
+        # rule's own ALLOWED list, each with what bounds the read.
+        class: Tests\PHPStan\Rules\SchemaStepReadMustBeBoundedRule
+        tags:
+            - phpstan.rules.rule
+    -
         # Records the SQL a variable holds at each method call that reads it, so
         # BulkReadMustBeBoundedRule can read SQL built in steps.
         class: Tests\PHPStan\NodeVisitors\SqlVariableAssignmentsVisitor

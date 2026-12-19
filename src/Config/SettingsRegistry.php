@@ -2922,6 +2922,14 @@ final class SettingsRegistry
     public const int MIGRATION_RUNNER_START_WINDOW_SECONDS = 15;
 
     /**
+     * How long after a gate page started a restore in the background
+     * {@see \App\Backup\Recovery\BackgroundRestore} counts it as running before its process holds
+     * the restore's lock. A record still running past this wait with nothing holding the lock
+     * belongs to a process that stopped, and the page says the restore stopped.
+     */
+    public const int BACKGROUND_RESTORE_START_WINDOW_SECONDS = 30;
+
+    /**
      * How long a stopping server waits for open connections after its PHP requests finish,
      * rendered as the Caddyfile's `grace_period`. A Mercure subscription never ends on its
      * own, so without it every stop with a browser tab open waits for the supervisor's

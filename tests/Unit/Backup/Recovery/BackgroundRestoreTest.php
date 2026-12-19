@@ -7,6 +7,7 @@ namespace Tests\Unit\Backup\Recovery;
 use App\Backup\Recovery\BackgroundRestore;
 use App\Backup\Recovery\BackgroundRestoreKind;
 use App\Backup\Recovery\RestoreStep;
+use App\Config\SettingsRegistry;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -59,7 +60,7 @@ final class BackgroundRestoreTest extends TestCase
         $record->claim(BackgroundRestoreKind::Offer, 'backup.db', 400);
         $stale = json_decode((string) file_get_contents($this->dir . '/' . BackgroundRestore::FILE_NAME), true);
         self::assertIsArray($stale);
-        $stale['startedAt'] = time() - BackgroundRestore::START_WINDOW_SECONDS - 1;
+        $stale['startedAt'] = time() - SettingsRegistry::BACKGROUND_RESTORE_START_WINDOW_SECONDS - 1;
         file_put_contents($this->dir . '/' . BackgroundRestore::FILE_NAME, (string) json_encode($stale));
 
         self::assertNull($record->running());

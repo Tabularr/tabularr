@@ -14,7 +14,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  *
  * A step that passes half of the update's memory_limit writes a warning while the update goes on,
  * and a step that runs out of the memory_limit is named, with the reason in words, in the log and
- * in the update's record, from the shutdown of a child process whose memory_limit is 32 MB.
+ * in the update's record, from the shutdown of a child process whose memory_limit is 32 MB. The
+ * record is written with 8 MB of new memory, as the update's process needs to resolve its event
+ * flusher and land the error on the Events page after PHP ran out.
  */
 final class StepWatchInAChildProcessTest extends TestCase
 {

@@ -29,6 +29,9 @@ final class StepWatchRuns
         $state = new MigrationState($statePath);
         $watch = new StepWatch($logger, (string) ini_get('memory_limit'));
         $watch->arm(static function (MigrationStep $step, string $reason) use ($logger, $state): void {
+            // The update's process resolves its event flusher here, which takes a few megabytes.
+            $room = str_repeat('x', 8 * 1024 * 1024);
+            unset($room);
             $logger->error('Migration step to v' . $step->targetVersion() . ' (' . $step->describe() . ') failed: ' . $reason);
             $state->markFailed(354, 354, 356, $step->describe(), $reason)->log(new ResultHandler($logger), __METHOD__);
             self::print($logger);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup\Recovery;
 
+use App\Config\SettingsRegistry;
 use App\Core\Utils\Json;
 
 /**
@@ -14,7 +15,7 @@ use App\Core\Utils\Json;
  * leaving the page blank, so the page that confirms it starts a process of its own and draws its
  * progress from this record. The process holds an advisory `flock()` on a lock file for its whole
  * run, which the OS releases when the process dies, so a record that says running while nothing
- * holds the lock, past {@see START_WINDOW_SECONDS} after the start, belongs to a restore that
+ * holds the lock, past {@see SettingsRegistry::BACKGROUND_RESTORE_START_WINDOW_SECONDS} after the start, belongs to a restore that
  * ended without a word. The window covers the moment between the start and the process taking
  * the lock. {@see claim()} decides under a lock of its own, so a second press of Restore Backup,
  * from the same browser or another, starts no second restore.
@@ -31,9 +32,6 @@ final readonly class BackgroundRestore
 
     /** The lock that makes the look and the start of {@see claim()} one step. */
     public const string CLAIM_NAME = 'background-restore.claim';
-
-    /** How long after its start a restore counts as running before its process holds the lock. */
-    public const int START_WINDOW_SECONDS = 30;
 
     public function __construct(private string $runtimeDir) {}
 
@@ -64,7 +62,7 @@ final readonly class BackgroundRestore
         if ($snapshot === null || $snapshot->failed()) {
             return null;
         }
-        if ($this->lockHeldByAnother() || time() - $snapshot->startedAt < self::START_WINDOW_SECONDS) {
+        if ($this->lockHeldByAnother() || time() - $snapshot->startedAt < SettingsRegistry::BACKGROUND_RESTORE_START_WINDOW_SECONDS) {
             return $snapshot;
         }
         $this->fail(

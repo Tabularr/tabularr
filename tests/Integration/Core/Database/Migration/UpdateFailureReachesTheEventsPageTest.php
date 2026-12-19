@@ -62,6 +62,11 @@ final class UpdateFailureReachesTheEventsPageTest extends TestCase
         }
         $stopped = array_filter($this->errorEvents(), static fn(string $message): bool => str_contains($message, 'The database update stopped after ' . SettingsRegistry::MIGRATION_TRIES . ' tries'));
         self::assertCount(1, $stopped, implode("\n", $this->errorEvents()));
+        self::assertSame(
+            [],
+            array_values(array_filter($this->errorEvents(), static fn(string $message): bool => !str_contains($message, 'Renaming the subcleaner task ID to clean-subtitles'))),
+            'Every error row names the step, so none repeats the reason without it.',
+        );
     }
 
     /** @return list<string> The messages of the error rows of the Events page. */

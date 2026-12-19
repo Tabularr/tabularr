@@ -82,6 +82,16 @@ register_shutdown_function(static function () use ($bootScriptName): void {
     if (!($last['type'] & (E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR))) {
         return;
     }
+    // A process that ran out of memory has almost none left, and a fatal error in a shutdown
+    // function ends the ones after it, such as the update's record of the step that ran out, so
+    // the process gets 32 MB of room to write what happened. It reads the limit without loading a
+    // class, because loading one needs memory too.
+    if (str_starts_with($last['message'], 'Allowed memory size')) {
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+        if ($limit > 0) {
+            ini_set('memory_limit', (string) ($limit + 32 * 1024 * 1024));
+        }
+    }
     BootError::capture(
         new \ErrorException(
             $last['message'],

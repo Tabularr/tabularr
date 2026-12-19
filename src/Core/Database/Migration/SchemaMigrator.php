@@ -942,7 +942,7 @@ class SchemaMigrator
     {
         $this->logger->error(sprintf(
             'Migration step to v%d (%s) failed: %s. '
-            . 'Database left at v%d; will retry on next boot.',
+            . 'Database left at v%d.',
             $step->targetVersion(),
             $step->describe(),
             $error,
@@ -963,7 +963,7 @@ class SchemaMigrator
             $this->db->exec('ROLLBACK');
         }
         $this->logger->error(sprintf(
-            'Migration step to v%d (%s) failed: %s Database left at v%d; the update tries again.',
+            'Migration step to v%d (%s) failed: %s Database left at v%d.',
             $step->targetVersion(),
             $step->describe(),
             $reason,
@@ -983,7 +983,7 @@ class SchemaMigrator
             ? $last->error
             : 'Each try ended without a word, as a process does when the system stops it, for example for using too much memory.';
         $this->logger->error(sprintf(
-            'The database update stopped after %d tries at %s (schema v%d), and it does not start again by itself: %s',
+            'The database update stopped after %d tries at %s, with the database at schema v%d, and it does not start again by itself: %s',
             $tries,
             $last->stepLabel === '' ? 'its first step' : $last->stepLabel,
             $last->currentVersion,

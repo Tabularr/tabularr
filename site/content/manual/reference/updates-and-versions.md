@@ -49,6 +49,8 @@ A backup of your own, with *Create Backup* on {page:Settings.Backups}, is still 
 
 A conversion that stops partway, for example because the disk filled up during it, shows *The database could not be updated* and names the backup made before it, which is the one to restore when you go back. When that backup is no longer in its folder, the page says so, because Tabularr does not make a second backup of a database that the conversion has partly changed, and going back then needs an older backup. The message that says what went wrong can name folders on the computer Tabularr runs on, so once sign-in is on, the page shows it only in a browser that was signed in to Tabularr before the update, or in a browser on that computer, and anyone else reads a sentence that says so.
 
+Tabularr tries a step that fails again a few times, and a step that fails three times in a row stops the update, because a step that fails each time would otherwise hold every page at the same place. The page then says *The database update stopped* at which step and what went wrong, and gives the way back: the version that last opened the database, the command or steps that install it on your kind of install, and the backup that version then offers to restore, as [Go back to an older version](#go-back-to-an-older-version) says. When the message names a cause you can remove, such as a full disk, remove it and choose *Try Again*, which gives the update three more tries.
+
 <!-- fold What is the database? -->
 It is one file, `tabularr.db`, that holds what Tabularr knows: your library's index, your presets, your schedules, and your settings. Your videos, music, and subtitles aren't in it. A newer version sometimes needs the file organized differently, and rewrites it when it first starts.
 <!-- /fold -->
@@ -93,7 +95,7 @@ After an update that changed the middle or the first number, the newer version c
 - Your media files stay as they are now, so a file that a task changed since then stays changed.
 - The newer database is moved aside in the same folder, not deleted, with a name that starts with `tabularr.db.set-aside-`. So is the settings file when the newer version changed it.
 
-Check the box that says you understand what is lost, and choose *Restore Backup*. Tabularr then converts the backup for the version you installed, shows the progress, and opens by itself once it is done.
+Check the box that says you understand what is lost, and choose *Restore Backup*. The page then shows each step of the restore and how much of the backup is copied, and Tabularr converts the backup for the version you installed and opens by itself once it is done. A backup of several gigabytes takes a few minutes, and closing the page does not stop the restore.
 
 To keep everything instead, install the newer version again. It opens the database and the settings file as they are, and nothing is lost.
 
