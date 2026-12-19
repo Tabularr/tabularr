@@ -1059,8 +1059,8 @@ All notable changes to this project are documented here. The format follows
 - **Settings — A video or audio playing in Tabularr, and typing in a dialog, keep the web workers'
   memory.** Release Idle Memory no longer restarts the web workers while a video or audio plays in
   Tabularr's player, or while you type into a dialog, dictate, or do anything else in a page that
-  sends nothing to Tabularr for a while, which the restart then made slower to answer. A video paused and
-  left in a tab no longer keeps the web workers from their release.
+  sends nothing to Tabularr for a while, which the restart then made slower to answer. A video
+  paused and left in a tab no longer keeps the web workers from their release.
 - **Settings — The "Idle release" line in the log says how much memory the release gave back.** It
   gives the web server's memory before the release and once the web workers that restart answer
   again, and says the memory could not be read when they are not back within a minute. Before, it
