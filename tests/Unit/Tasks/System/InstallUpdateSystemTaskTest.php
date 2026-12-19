@@ -272,11 +272,9 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $outcome = $this->runTask()->getValue();
 
         self::assertInstanceOf(TaskOutcome::class, $outcome);
-        self::assertStringEndsWith(
-            NameMark::fromStars(' still running, so the Tabularr tray icon was not asked to start the installer. Let it finish, or stop it on the *Tasks* page, '
-            . 'and choose *Install Update* again. To run the installer yourself instead, it is at C:\\staged\\setup.exe'),
-            $outcome->terminalMessage(),
-        );
+        $ending = NameMark::fromStars(' still running, so the Tabularr tray icon was not asked to start the installer. Let it finish, or stop it on the *Tasks* page, '
+            . 'and choose *Install Update* again. To run the installer yourself instead, it is at C:\\staged\\setup.exe');
+        self::assertSame($ending, substr($outcome->terminalMessage(), -strlen($ending)));
         self::assertStringStartsWith('Downloaded and verified ', $outcome->terminalMessage());
         self::assertStringNotContainsString('cannot start an installer', $outcome->terminalMessage());
     }
@@ -425,10 +423,8 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $result = $this->runTask();
 
         self::assertTrue($result->isFailure());
-        self::assertStringEndsWith(
-            NameMark::fromStars('still running, so the update was not started. Let it finish, or stop it on the *Tasks* page, and choose *Install Update* again.'),
-            $result->getMessage(),
-        );
+        $ending = NameMark::fromStars('still running, so the update was not started. Let it finish, or stop it on the *Tasks* page, and choose *Install Update* again.');
+        self::assertSame($ending, substr($result->getMessage(), -strlen($ending)));
     }
 
     /**
@@ -457,10 +453,8 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $result = $this->runTask();
 
         self::assertTrue($result->isFailure());
-        self::assertStringEndsWith(
-            NameMark::fromStars('still running, so the update was not started. Let it finish, or stop it on the *Tasks* page, and choose *Install Update* again.'),
-            $result->getMessage(),
-        );
+        $ending = NameMark::fromStars('still running, so the update was not started. Let it finish, or stop it on the *Tasks* page, and choose *Install Update* again.');
+        self::assertSame($ending, substr($result->getMessage(), -strlen($ending)));
     }
 
     /**

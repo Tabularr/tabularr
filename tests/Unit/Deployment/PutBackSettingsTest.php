@@ -85,10 +85,11 @@ final class PutBackSettingsTest extends TestCase
     public function testAnEarlierSetAsideFileIsNeverReplaced(): void
     {
         $this->config('backups/pre_update_v0.2.0.25500-beta_from_v322_20261210_100000.config.json', 4, 'before the last update');
-        $stamp = gmdate('Ymd-His');
+        $now = time();
+        $stamp = gmdate('Ymd-His', $now);
         file_put_contents($this->data . '/config.json.set-aside-' . $stamp, 'an earlier one');
 
-        $this->putBack(static fn(): int => (int) \DateTimeImmutable::createFromFormat('!Ymd-His', $stamp, new \DateTimeZone('UTC'))?->getTimestamp());
+        $this->putBack(static fn(): int => $now);
 
         self::assertSame('an earlier one', file_get_contents($this->data . '/config.json.set-aside-' . $stamp));
         self::assertSame('newer', $this->marker('config.json.set-aside-' . $stamp . '-2'));

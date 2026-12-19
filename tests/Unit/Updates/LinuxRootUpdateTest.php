@@ -115,7 +115,7 @@ final class LinuxRootUpdateTest extends TestCase
     /** A finished update and a run that is still going have no refusal to show. */
     public function testOnlyARefusalOrAFailureIsShown(): void
     {
-        $this->update()->request('beta');
+        self::assertTrue($this->update()->request('beta')->isSuccess());
         foreach (["started\n\n", "checked\n0.3.0.200-beta\n", "installed\n0.3.0.200-beta\n"] as $outcome) {
             $this->answer(str_replace("\n\n", "\n", $outcome . $this->token() . "\n"));
             self::assertSame('', $this->update()->lastRefusal());
@@ -134,7 +134,7 @@ final class LinuxRootUpdateTest extends TestCase
         $this->answer("refused\nA run root started.\n");
         self::assertSame('', $this->update()->lastRefusal(), 'No request was written, so no answer is the card\'s own.');
 
-        $this->update()->request('beta');
+        self::assertTrue($this->update()->request('beta')->isSuccess());
         $this->answer("refused\nA run root started.\n");
         self::assertSame('', $this->update()->lastRefusal(), 'An answer without a token is not the card\'s.');
         $this->answer("refused\nAnother request's answer.\n" . str_repeat('9', 32) . "\n");

@@ -349,15 +349,14 @@ final class RootUpdaterTest extends TestCase
 
         $updater = new TabularrRootUpdater(
             $this->paths(),
-            static function (): ?string {
-                throw new \RuntimeException('the network library broke');
-            },
+            // An error of PHP's own, which no code of the updater raises on purpose.
+            static fn(): string => (string) intdiv(1, 0),
             fn(array $command): array => [0, ''],
             static function (): void {},
         );
 
         self::assertSame(1, $updater->run());
-        self::assertStringStartsWith("failed\nThe updater stopped on an error it did not expect: the network library broke", $this->outcome());
+        self::assertStringStartsWith("failed\nThe updater stopped on an error it did not expect: Division by zero", $this->outcome());
         self::assertStringEndsWith(str_repeat('d4', 16) . "\n", $this->outcome());
     }
 
