@@ -614,31 +614,31 @@ function patchRows(body, cues, warnings, measures) {
             kept.set(content, [...(kept.get(content) ?? []), row]);
         }
     }
-    let at = body.firstElementChild;
-    cues.forEach((cue, index) => {
-        const content = rowContent(cue, warnings[index]);
-        const same = kept.get(content);
+    const placed = cues.map((cue, index) => {
+        const same = kept.get(rowContent(cue, warnings[index]));
         const found = same?.findIndex((row) => holdsAsDrawn(row, cue)) ?? -1;
-        let row;
-        if (same && found >= 0) {
-            row = same.splice(found, 1)[0];
-            if (Number(row.dataset.editRow) !== index) {
-                numberRow(row, index);
-            }
-            paintMeasures(row, measures[index]);
-        } else {
-            row = cueRow(cue, index, warnings[index], measures[index]);
+        if (!same || found < 0) {
+            return cueRow(cue, index, warnings[index], measures[index]);
         }
+        const row = same.splice(found, 1)[0];
+        if (Number(row.dataset.editRow) !== index) {
+            numberRow(row, index);
+        }
+        paintMeasures(row, measures[index]);
+        return row;
+    });
+    // The rows no cue keeps go first, so every kept row after a changed one stays where it is,
+    // because moving a row makes the browser lay the whole table out again.
+    for (const rest of kept.values()) {
+        rest.forEach((row) => row.remove());
+    }
+    let at = body.firstElementChild;
+    for (const row of placed) {
         if (row === at) {
             at = at.nextElementSibling;
         } else {
             body.insertBefore(row, at);
         }
-    });
-    while (at) {
-        const gone = at;
-        at = at.nextElementSibling;
-        gone.remove();
     }
 }
 

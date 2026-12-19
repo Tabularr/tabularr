@@ -80,9 +80,17 @@ describe('a change in the Edit step', () => {
     it('draws again only the row whose text changed, and the measures of the row before it', async () => {
         const root = await edited();
         const before = rows(root);
+        const moves = [];
+        const watch = new MutationObserver((list) => list.forEach((change) => moves.push(...change.addedNodes, ...change.removedNodes)));
+        watch.observe(root.querySelector('tbody'), {childList: true});
 
         edit(row(root, 5).querySelector('textarea'), 'Cue six, read more slowly now');
         await tick();
+        watch.takeRecords().forEach((change) => moves.push(...change.addedNodes, ...change.removedNodes));
+        watch.disconnect();
+
+        expect(moves, 'the row drawn again takes the place of the old one, and no other row moves').toHaveLength(2);
+        expect(new Set(moves)).toEqual(new Set([row(root, 5), before[5]]));
 
         const after = rows(root);
         expect(after.filter((tr, index) => tr !== before[index]).map((tr) => Number(tr.dataset.editRow))).toEqual([5]);
