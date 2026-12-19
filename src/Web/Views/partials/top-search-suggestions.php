@@ -117,7 +117,7 @@ require __DIR__ . '/_path-display.php';
                 data-path="<?= ViewEscape::path(Cast::toString($item['path'] ?? '')); ?>">
             <span class="suggestion-poster-frame">
                 <span class="suggestion-poster suggestion-poster-fallback">
-                    <i class="fa-solid fa-magnifying-glass-plus"></i>
+                    <?= Icon::ScanThisPath->html() ?>
                 </span>
             </span>
             <span class="suggestion-text">

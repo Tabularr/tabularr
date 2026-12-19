@@ -603,6 +603,31 @@ the undo history as one change when the box loses the focus. Set In and Set Out 
 selected cue while the video shows. Download is a link to `/ui/subtitles/source-file` with
 `download=1`, so it serves the file as last saved, a waiting staged file included.
 
+### The waveform of the Edit step
+
+Show Waveform draws the video's sound above the cues, in `subtitle-step-waveform`, and stays off
+until a person presses it, because the first time the server reads the whole video for it.
+`GET /ui/subtitles/waveform?media_file_id=N` answers one byte for each hundredth of a second, on a
+scale of decibels from 60 below full scale to full scale, since on a straight scale the quiet
+speech of a film draws as a flat line. `Waveforms` gives back the copy `WaveformStore` keeps in
+`runtime.cache_waveforms` while the file keeps its size and modified time, and otherwise has
+`WaveformReader` run FFmpeg once over the track a player starts with, the one marked default or
+else the first, under a lock of that media file, so two pages that ask at once read it once. The
+read decodes only the core of a DTS track and starts the timeline at 0 as the speech profiles do,
+so a cue's time and the waveform's line up. The request runs under `RequestTimeLimit`, because a
+three-hour film with lossless sound takes up to a minute and a half on a small machine.
+Prune History and Logs drops kept waveforms under the two settings of the speech profiles, in the
+same step.
+
+The strip shows a box for each cue on one of two rows, the second for a cue that starts before
+the one on the first row ends, so overlapping cues stay whole. The rows and the view are kept while
+a box is dragged, so the strip never jumps, and the view moves only when the person scrolls, zooms,
+or moves the frame on the line under the strip. A drag writes its times into the cue's row as it
+goes and is taken by the Edit step as one change when the box is let go, through the handlers the
+step gives `onStrip()`, and a click on a box selects its row through `clickSelection()`. The strip
+is kept when step 2 is drawn again, as the video is, so its view and the sound it fetched last
+while the dialog is open.
+
 ## Label
 
 Label sets a subtitle's language, its role, its flags, and an embedded track's title, and

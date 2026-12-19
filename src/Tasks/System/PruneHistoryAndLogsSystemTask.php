@@ -23,6 +23,7 @@ use App\MediaManager\SeriesTypes\SeriesTypes;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
 use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
+use App\MediaProcessing\Subtitles\Waveform\WaveformStore;
 use App\MediaServer\ProviderSetup\ProviderRequestLog;
 use App\MetadataProvider\MetadataProviderExpiry;
 use App\MetadataProvider\MetadataProviderImageExpiry;
@@ -60,6 +61,8 @@ use Override;
  * those of the subtitles the page still lists.
  * {@see SpeechProfiles::prune()} drops the speech profiles in runtime.db that Audio Reading Retention
  * and Most Space for Audio Readings no longer keep, under `speech_profiles.keep_days` and `speech_profiles.max_mb`.
+ * {@see WaveformStore::prune()} drops the waveforms of the Edit step in runtime.db under the same two
+ * settings, in the same step, because both are readings of a video's sound.
  * {@see SpeechChecks::prune()} drops the checks of subtitles against the speech asked for longer ago
  * than `speech_profiles.keep_days`, and every check of a video that is gone.
  * {@see SharedCounts::prune()} deletes the stored counts in runtime.db that nothing counted again
@@ -132,6 +135,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         private readonly SharedCounts $sharedCounts,
         private readonly SpeechProfiles $speechProfiles,
         private readonly SpeechChecks $speechChecks,
+        private readonly WaveformStore $waveformStore,
         private readonly LoggerInterface     $logger,
         private readonly ResultHandler       $resultHandler,
         private readonly TaskDeadline $deadline,
@@ -166,7 +170,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             ['label' => 'Event history (runtime database)', 'did' => 'old events', 'run' => fn(): Result => $this->eventsPruner->run()],
             ['label' => 'Requests Plex made of the metadata provider (runtime database)', 'did' => 'old Plex provider requests', 'run' => fn(): Result => $this->plexProviderRequests->prune()],
             ['label' => 'Subtitle timing comparisons (runtime database)', 'did' => 'old subtitle timing comparisons', 'run' => fn(): Result => $this->subtitleComparisons->prune(time())],
-            ['label' => 'Speech profiles no longer kept (runtime database)', 'did' => 'old speech profiles', 'run' => fn(): Result => $this->speechProfiles->prune(time())],
+            ['label' => 'Speech profiles and waveforms no longer kept (runtime database)', 'did' => 'old speech profiles and waveforms', 'run' => fn(): Result => $this->pruneAudioReadings(time())],
             ['label' => 'Checks against the audio no longer kept (runtime database)', 'did' => 'old checks against the audio', 'run' => fn(): Result => $this->speechChecks->prune(time())],
             ['label' => 'Stored counts nothing counted again (runtime database)', 'did' => 'old stored counts', 'run' => fn(): Result => $this->sharedCounts->prune(time())],
             ['label' => 'Task metadata (main database)', 'did' => 'old task records', 'run' => fn(): Result => $this->jobsPruner->run()],
@@ -318,5 +322,27 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         $message = (string) preg_replace('/^\[[^\]]+\]\s*/', '', ReaderMessage::of($result));
 
         return $message === '' ? 'done.' : $message;
+    }
+
+    /**
+     * Drops the speech profiles and the waveforms that Audio Reading Retention and Most Space for
+     * Audio Readings no longer keep.
+     *
+     * @return Result<int> How many it dropped.
+     */
+    private function pruneAudioReadings(int $now): Result
+    {
+        $profiles = $this->speechProfiles->prune($now);
+        if ($profiles->isFailure()) {
+            return $profiles;
+        }
+        $waveforms = $this->waveformStore->prune($now)->log($this->resultHandler, __METHOD__);
+        if ($waveforms->isFailure()) {
+            return $waveforms;
+        }
+
+        $dropped = $profiles->getValue() + $waveforms->getValue();
+
+        return Result::successWithInt($dropped, 'Dropped ' . $dropped . ' speech profile(s) and waveform(s).', LogLevel::Debug);
     }
 }

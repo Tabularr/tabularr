@@ -20,6 +20,10 @@
  * Each change goes on the subtitle's undo list, which lasts while step 2 is open. A change in a
  * text box is one change when the box loses the focus or Enter is pressed, so the box's own undo
  * works while a person types, and Ctrl+Z and Ctrl+Y outside a box undo and redo whole changes.
+ *
+ * Show Waveform draws the video's sound above the table with a box for each cue, in
+ * `app/subtitle-step-waveform`, whose clicks select rows as the rows do and whose drags are
+ * changes taken here, one for each drag, as the row's own times are.
  */
 
 import {registerActions} from "app/actions";
@@ -30,6 +34,7 @@ import {countNoun, countText, formatCount} from "app/count-formatter";
 import {clickSelection, cuesOf, focusKey, requestStepRender, setCues} from "app/subtitle-step-table";
 import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
 import {VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
+import {onStrip, paintWave, paintWaveSelection} from "app/subtitle-step-waveform";
 
 /**
  * A cue of the file as the server reads it, with the key Edit Subtitle Files finds it by.
@@ -521,6 +526,7 @@ function paintTable(root, key) {
     paintHistory(root, model);
     paintDownload(root, key);
     useSubtitles(root, [{kind: "text", text: srtOf(cues)}]);
+    paintWave(root, key, cues, model.checked);
     if (focusAfterPaint !== null) {
         const {index, field} = focusAfterPaint;
         focusAfterPaint = null;
@@ -617,6 +623,7 @@ function paintSelection(root, model) {
             box.checked = on;
         }
     }
+    paintWaveSelection(root, model.checked);
     const all = host?.querySelector('[data-action-change="subtitles.edit-check-all"]');
     if (all instanceof HTMLInputElement) {
         all.checked = rows.length > 0 && model.checked.size === rows.length;
@@ -1111,6 +1118,50 @@ function rowEvent(target) {
     const at = row instanceof HTMLTableRowElement ? context(row) : null;
     return row instanceof HTMLTableRowElement && at ? {row, index: Number(row.dataset.editRow), at} : null;
 }
+
+// The waveform's boxes select rows as the rows do, show a drag in the cue's row as it goes, and
+// take the drag as one change when the box is let go. A click on the sound moves the video.
+onStrip({
+    select(root, index, mods) {
+        const at = context(root);
+        if (!at || !at.cues[index]) {
+            return;
+        }
+        at.model.anchor = clickSelection(at.model.checked, at.model.anchor, index, mods, at.cues.map((_, position) => position));
+        at.model.current = index;
+        paintSelection(root, at.model);
+        root.querySelector(`[data-edit-table] [data-edit-row="${index}"]`)?.scrollIntoView({block: "nearest"});
+    },
+    preview(root, index, start, end) {
+        const at = context(root);
+        const row = root.querySelector(`[data-edit-table] [data-edit-row="${index}"]`);
+        if (!at || !(row instanceof HTMLTableRowElement)) {
+            return;
+        }
+        for (const [field, ms] of [["start", start], ["end", end]]) {
+            const box = row.querySelector(`[data-edit-field="${field}"]`);
+            if (box instanceof HTMLInputElement) {
+                box.value = formatTime(Number(ms));
+            }
+        }
+        measureLive(row, at.cues);
+    },
+    commit(root, index, start, end) {
+        const at = context(root);
+        const cue = at?.cues[index];
+        if (!at || !cue || (cue.start === start && cue.end === end)) {
+            return;
+        }
+        at.cues[index] = {...cue, start, end};
+        commit(root, at.cues, null);
+    },
+    seek(root, ms) {
+        const player = stepPlayer(root);
+        if (player) {
+            player.seek(ms / 1000);
+        }
+    },
+});
 
 // A click on a row selects it as a click on the main page's rows does, and its checkbox is a
 // Ctrl-click, while a click in one of its boxes or on its play button is the box's or the

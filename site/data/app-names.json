@@ -898,12 +898,12 @@
         "speech_profiles.keep_days": {
             "label": "Audio Reading Retention",
             "page": "Settings.Scanning",
-            "description": "The audio reading of a video, which shows when people speak in it, is kept for this many days after a subtitle check last used it, so the next check or sync of that video reads nothing from the video file. A shorter time takes less space, but a check of a video whose audio reading was deleted reads the whole video file again, which takes from about half a minute to a few minutes for a two-hour film."
+            "description": "The audio reading of a video, which shows when people speak in it, is kept for this many days after a subtitle check last used it, and the waveform that the Edit step of Edit Subtitles draws is kept for this many days after it was last shown, so the next check, sync, or waveform of that video reads nothing from the video file. A shorter time takes less space, but a check of a video whose audio reading was deleted reads the whole video file again, which takes from about half a minute to a few minutes for a two-hour film."
         },
         "speech_profiles.max_mb": {
             "label": "Most Space for Audio Readings",
             "page": "Settings.Scanning",
-            "description": "Past this size, the audio readings used longest ago are deleted first. An audio reading takes about 255 KB for each hour of video."
+            "description": "Past this size, the audio readings used longest ago are deleted first, and the same for the waveforms, which have a space of this size of their own. An audio reading takes about 255 KB for each hour of video, and a waveform at most 360 KB."
         },
         "speech_sync.bazarr_check": {
             "label": "Check Subtitles from Bazarr Against the Audio",
@@ -3318,6 +3318,7 @@
         "run-task": "fa-play",
         "save": "fa-floppy-disk",
         "scan-and-update": "fa-arrows-spin",
+        "scan-this-path": "fa-magnifying-glass-plus",
         "scanning-page": "fa-binoculars",
         "schedules-page": "fa-clock",
         "script-tasks-page": "fa-scroll",
@@ -3409,6 +3410,7 @@
         "subtitle-tags-converted": "fa-code",
         "subtitle-trimmed": "fa-scissors",
         "subtitle-unmatched": "fa-circle-question",
+        "subtitle-waveform": "fa-wave-square",
         "swap-orders": "fa-right-left",
         "swap-places": "fa-arrows-up-down",
         "switch-all-off": "fa-circle-xmark",
@@ -3473,7 +3475,9 @@
         "website": "fa-globe",
         "workspace": "fa-layer-group",
         "written-file": "fa-file-lines",
-        "your-apps": "fa-table-cells-large"
+        "your-apps": "fa-table-cells-large",
+        "zoom-in": "fa-magnifying-glass-plus",
+        "zoom-out": "fa-magnifying-glass-minus"
     },
     "buttons": [
         "Accept",
@@ -3985,6 +3989,8 @@
         "View log",
         "Write .plexmatch Files",
         "Write Again",
+        "Zoom in",
+        "Zoom out",
         "action",
         "applyLabel",
         "button",
@@ -4091,7 +4097,9 @@
         "Title commands": "fa-ellipsis-vertical",
         "Title format": "fa-wand-magic-sparkles",
         "Title tags": "fa-tags",
-        "View log": "fa-file-lines"
+        "View log": "fa-file-lines",
+        "Zoom in": "fa-magnifying-glass-plus",
+        "Zoom out": "fa-magnifying-glass-minus"
     },
     "menu_items": [
         "Activity",
