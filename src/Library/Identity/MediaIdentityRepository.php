@@ -1721,11 +1721,13 @@ class MediaIdentityRepository
      *
      * @param string $folder The folder's normalized path with a slash at its end.
      * @param list<string> $stems
+     * @param bool $withSongs Whether audio files count as well, as the songs of an album do for its
+     *        lyrics files.
      * @return Result<list<array{file_path: string, media_item_id: int}>>
      */
-    public function findLiveVideosNamed(int $mediaTitleId, string $folder, array $stems, ?string $words): Result
+    public function findLiveVideosNamed(int $mediaTitleId, string $folder, array $stems, ?string $words, bool $withSongs = false): Result
     {
-        $extensions = FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO);
+        $extensions = $withSongs ? FileTypeService::primaryMediaExtensions() : FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO);
         $bindings = [
             ':title_id'   => [$mediaTitleId, SQLITE3_INTEGER],
             ':extensions' => [(string) Json::encodeValue($extensions), SQLITE3_TEXT],
