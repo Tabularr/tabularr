@@ -8,6 +8,7 @@ use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
 use App\Connections\Jellyfin\Notify\JellyfinFamilyMediaUpdates;
 use App\Connections\Jellyfin\Notify\JellyfinFamilyNotifyClient;
 use App\Connections\Registry\Connection;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\Notify\MediaServerSender;
@@ -164,7 +165,7 @@ final class JellyfinFamilyNotifyClientTest extends TestCase
         ], MediaServerSender::FollowUpRead);
 
         self::assertSame([[], []], [$requests->now, $requests->atRunEnd]);
-        self::assertCount(1, array_filter($this->logger->entries, static fn(array $entry): bool => str_contains((string) $entry['message'], 'was not asked to scan /srv/tv/Show')));
+        self::assertCount(1, array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $message): bool => str_contains($message, 'was not asked to scan /srv/tv/Show')));
     }
 
     /** A rescan a person asked for is sent as it is, without a read of the libraries. */
