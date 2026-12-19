@@ -54,7 +54,7 @@ final class V359SongIdentitiesTest extends TestCase
     }
 
     /**
-     * A converted copy a task registered on its source's line gets a line of its own that holds the
+     * A file a task added beside its source and registered on the source's line gets a line of its own that holds the
      * same episode, while the source keeps the line, the subtitle that names it, and its check.
      */
     public function testACopyATaskKeptBesideItsSourceGetsALineOfItsOwn(): void

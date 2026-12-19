@@ -190,8 +190,8 @@ class ProcessedFileLineageService
         $now = DbClock::now();
         // A side file has a line of its own, which names the source's video, so a subtitle a task
         // extracts or joins is never a version of the video. A video or audio file added beside its
-        // source, as a converted copy kept with the original, is another physical file of the same
-        // episodes, so it has a line of its own that holds what the source's line holds. See
+        // source, as the audio track Extract Audio writes beside its video, is another physical file
+        // of the same episodes, so it has a line of its own that holds what the source's line holds. See
         // docs/MEDIA_IDENTITY.md "A side file has a line of its own" and "A line per file".
         $line = FileTypeService::isPrimaryMediaExtension(strtolower(pathinfo($newPath, PATHINFO_EXTENSION)))
             ? $this->mediaIdentityRepository->lineForAddedMediaFile($sourceMediaFileId, $newPath, $now)->log($this->resultHandler, __METHOD__)

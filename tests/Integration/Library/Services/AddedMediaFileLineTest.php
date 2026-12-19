@@ -15,8 +15,8 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Web\ControllerDatabaseTest;
 
 /**
- * A video or audio file a task adds beside its source, as a converted copy kept with the original,
- * is a physical file of its own, so it starts a line of its own that holds what the source's line
+ * A video or audio file a task adds beside its source, as the audio track Extract Audio writes beside
+ * its video, is a physical file of its own, so it starts a line of its own that holds what the source's line
  * holds, and the source's History keeps listing the source's versions alone. A file a task writes
  * at the path of a live file continues that file's line. See docs/MEDIA_IDENTITY.md "A line per
  * file".

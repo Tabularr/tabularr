@@ -28,15 +28,18 @@ use App\Core\Utils\RowCast;
  * a folder that ignores case, as docs/MEDIA_IDENTITY.md "A line per file" and "A side file has a line
  * of its own" say.
  *
- * The version before registered a converted copy a task kept beside its original on the original's
- * line, so {@see FileLineageSplit} runs again on every item, with side files apart, and the live file
+ * The version before registered an audio or video file a task added beside its source, as the audio
+ * track Extract Audio writes beside its video, on the source's line, so {@see FileLineageSplit} runs again on every item, with side files apart, and the live file
  * that came first keeps the item's ID, so the source keeps its side files, its checks, and every
  * reference to its line, and each copy gets a line of its own with the same links. The step before
  * gave a lone side file the video whose name starts its own in exact letters only, while a scan
  * compares the names without case in a folder that ignores case, so each side file's line that still
  * names no video and links nothing is given the video of its folder whose name starts its own without
  * case, where the folder ignores case as {@see FolderCase} asks it, the longest such name, and no
- * video on a tie. One transaction covers it, so a failure changes nothing, and a second run finds
+ * video on a tie. A whole album in one file then gets every track its cue sheet lists, as
+ * docs/MEDIA_IDENTITY.md "A whole album in one file" says, after the links it has and without
+ * deleting one, because a scan of the version before linked such a file to one track at most.
+ * One transaction covers it, so a failure changes nothing, and a second run finds
  * nothing to change.
  */
 final class V359SongIdentities implements MigrationStep
@@ -62,7 +65,7 @@ final class V359SongIdentities implements MigrationStep
 
     public function describe(): string
     {
-        return 'Giving each copy a task kept its own line of versions';
+        return 'Giving each file a task added beside its source its own line of versions';
     }
 
     /** @return Result<null> */
@@ -83,9 +86,9 @@ final class V359SongIdentities implements MigrationStep
 
             return Result::databaseFailure('Could not keep the lines of the copies: ' . $db->lastErrorMsg())->withCategory($category);
         }
-        $logger->info('Each copy a task kept has its own line of versions: ' . (Json::encodeDisplayValue($done->getValue()) ?? ''), $category);
+        $logger->info('Each file a task added beside its source has its own line of versions: ' . (Json::encodeDisplayValue($done->getValue()) ?? ''), $category);
 
-        return Result::success('Each copy a task kept has its own line of versions.', LogLevel::Debug)->withCategory($category);
+        return Result::success('Each file a task added beside its source has its own line of versions.', LogLevel::Debug)->withCategory($category);
     }
 
     /**
