@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaProcessing\Subtitles\Analysis\Language;
 
 use App\Core\Utils\LanguageUtils;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageEvidence;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageVocabulary;
 use App\MediaProcessing\Subtitles\Analysis\Language\SubtitleTextStripper;
 use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
+use App\MediaProcessing\Subtitles\Cues\Cue;
+use App\MediaProcessing\Subtitles\Cues\CueList;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -83,5 +86,19 @@ final class LanguageTagCheckerTest extends TestCase
         self::assertTrue(LanguageTagChecker::isUntagged(' UND '));
         self::assertFalse(LanguageTagChecker::isUntagged('eng'));
         self::assertFalse(LanguageTagChecker::isUntagged('mul'));
+    }
+
+    /** A subtitle with no visible text has nothing that can disagree with its tag, so it is never judged. */
+    public function testABlankSubtitleIsBlankWhateverItsTag(): void
+    {
+        $blank = new CueList([new Cue(1, 0, 3000, "\u{200B}", "\u{200B}", false, false, false)]);
+        foreach (['eng', 'und', 'swa'] as $tag) {
+            $check = $this->checker->checkCues($blank, $tag);
+            self::assertSame(LanguageTagVerdict::Blank, $check->verdict, $tag);
+            self::assertSame(LanguageEvidence::Blank, $check->detection?->evidence, 'The language detection ran on a blank subtitle.');
+            self::assertFalse($check->verdict->isFlagged());
+        }
+        $spoken = new CueList([new Cue(1, 0, 3000, 'Hello there.', 'Hello there.', false, false, false)]);
+        self::assertSame(LanguageTagVerdict::Undetermined, $this->checker->checkCues($spoken, 'eng')->verdict);
     }
 }

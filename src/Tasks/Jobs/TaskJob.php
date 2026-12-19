@@ -303,7 +303,9 @@ final readonly class TaskJob
             return $this;
         }
         $units = $this->unitCounts;
-        $changed = $units->of(TaskMonitorTab::Changed);
+        // A unit that changed a file and ended in another tab, as a title whose other file was
+        // deferred, counts as changed beside that tab, so the run never reads as having done nothing.
+        $changed = $units->changedUnits();
         $dryRun = $this->isDryRun();
 
         return clone($this, [

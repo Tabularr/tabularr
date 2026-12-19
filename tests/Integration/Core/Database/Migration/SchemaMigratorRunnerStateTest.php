@@ -346,6 +346,8 @@ final class SchemaMigratorRunnerStateTest extends TestCase
      * A step that fails on every try stops the update after its tries, so nothing starts it again
      * for good, and the record keeps the step, the reason, and the version that last opened the
      * database. A stopped update stays stopped until Try Again, and Try Again starts the tries over.
+     * The web tier announces each start before it hands the update to the runner, as it does on an
+     * install, which records the update as running and must not lose why the last try failed.
      */
     public function testAStepThatFailsOnEveryTryStopsTheUpdateUntilTryAgain(): void
     {
@@ -355,6 +357,7 @@ final class SchemaMigratorRunnerStateTest extends TestCase
         self::assertTrue($this->db->exec("CREATE TRIGGER refuse_job_update BEFORE UPDATE ON jobs BEGIN SELECT RAISE(ABORT, 'refused'); END"));
 
         for ($try = 1; $try <= SettingsRegistry::MIGRATION_TRIES; $try++) {
+            $this->createMigrator()->announcePending();
             $this->createMigrator()->migrate();
             $snapshot = $this->state->read();
             self::assertSame(MigrationStatus::Failed, $snapshot->status, 'Try ' . $try . ' fails and waits for the next.');
@@ -362,6 +365,8 @@ final class SchemaMigratorRunnerStateTest extends TestCase
             self::assertSame('0.2.0-beta', $snapshot->previousVersion, 'The version to go back to is the one that last opened the database.');
         }
 
+        $this->createMigrator()->announcePending();
+        self::assertSame(MigrationStatus::Running, $this->state->read()->status);
         $this->createMigrator()->migrate();
         $stopped = $this->state->read();
         self::assertSame(MigrationStatus::Stopped, $stopped->status, 'A try past the bound stops the update.');

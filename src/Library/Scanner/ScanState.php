@@ -147,6 +147,9 @@ final class ScanState
     /** @var list<int> The rows this walk marked missing. */
     private array $markedMissingFileIds = [];
 
+    /** @var list<string> The files of the rows this walk marked missing, by their paths. */
+    private array $goneFiles = [];
+
     /** @var array<string, bool> The folders of move sources this scan asked about, by whether their storage answers. */
     private array $moveSourceStorage = [];
 
@@ -266,10 +269,25 @@ final class ScanState
         $this->moveSourceStorage[$folder] = $answers;
     }
 
-    /** Remembers a row this walk marked missing, so a scan taking the walk in can tell what it added. */
-    public function noteMarkedMissing(int $mediaFileId): void
+    /**
+     * Remembers a row this walk marked missing, so a scan taking the walk in can tell what it added,
+     * and the file's path, which the media servers are told of. See
+     * {@see \App\Library\Scanner\LibraryScanner::goneFiles()}.
+     */
+    public function noteMarkedMissing(int $mediaFileId, string $path): void
     {
         $this->markedMissingFileIds[] = $mediaFileId;
+        $this->goneFiles[] = $path;
+    }
+
+    /**
+     * The files of the rows this scan marked missing, a walk taken in included.
+     *
+     * @return list<string>
+     */
+    public function getGoneFiles(): array
+    {
+        return $this->goneFiles;
     }
 
     /**
@@ -1009,6 +1027,7 @@ final class ScanState
         // counted already.
         $unreadableCounted = count(array_intersect_key($delta->unreadableFiles, $this->unreadableFiles));
         $this->markedMissingFileIds = [...$this->markedMissingFileIds, ...$delta->markedMissingFileIds];
+        $this->goneFiles = [...$this->goneFiles, ...$delta->goneFiles];
         $this->changedFileIds += $delta->changedFileIds;
         $this->unreadableFiles += $delta->unreadableFiles;
         $this->stats->addChangesFrom($delta->stats, $unreadableCounted);

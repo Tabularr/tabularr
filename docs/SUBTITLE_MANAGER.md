@@ -196,7 +196,9 @@ Content checks cover identical parsed events, cue ends beyond the video, reliabl
 mismatches, and forced tracks containing at least 90% of a likely full reference's dialogue.
 Dialogue matches are one-to-one text matches within 500 ms of both cue endpoints.
 Ambiguous ASS/SSA segmentation remains unavailable. Styled duplicate signatures preserve
-rendering differences. Only byte-verified app-generated blank subtitles establish placeholder identity.
+rendering differences. A track is blank when it has no cue, or when every cue holds only spaces,
+zero-width spaces, or markup, whichever program wrote it, by `CueList::isBlank()`, the one rule
+Check Actual Subtitle Language reads too, so a blank track is never checked for its language.
 Pending language edits change the verdict without changing the cached detection.
 
 The editor subscribes while analysis is pending and accepts completion only for the current
@@ -1172,7 +1174,7 @@ alone, because counts of 0 would say no row holds a kind when nobody knows.
 | `video_changed` | A `reason_kind` that is not `new` |
 | `not_read` | A pending fact, `not_read`, `no_cues`, `unreadable`, or `no_video_length`, and a row whose kinds are not kept |
 | `audio_not_checked` | A row with no check against the audio, which draws Audio not checked in the muted color with why in its tooltip and offers Check Against Audio, or whose check waits |
-| `not_all_checked` | A `not_all_checked` fact of `SubtitleRowFacts`: the cleaner did not run, as on a track whose text is not read yet, an image subtitle, or a WebVTT file, or the language verdict is Undetermined or Unchecked, drawn muted as Not all checked, Language unclear, or Language not checked |
+| `not_all_checked` | A `not_all_checked` fact of `SubtitleRowFacts`: the cleaner did not run, as on a track whose text is not read yet, an image subtitle, or a WebVTT file, or the language verdict is Undetermined, Unchecked, or Blank, drawn muted as Not all checked, Language unclear, Language not checked, or Blank subtitle |
 | `no_alerts` | A row of `NewSubtitleAlerts::isQuiet()`, the green check, which says that every check ran and found nothing, so a row the audio has not checked, or whose check waits, is not, and neither is one of `not_all_checked` |
 
 ### Mark as Checked of a large selection
