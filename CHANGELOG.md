@@ -1236,7 +1236,7 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A missing tool's step stands right after that tool.** Where the tile in Run Task, or a
   run that stops before its first file, names a missing tool and a missing model, each step follows
   the tool or the model it mends, so "Set its location" no longer stands after the model's sentence.
-- **Notifications — A webhook and the API carry plain words.** A notification sent to a webhook, a
+- **API — A webhook and the API carry plain words.** A notification sent to a webhook, a
   chat, or a script, and an answer of the API, no longer carry the two invisible characters that
   mark a name, such as the button Install in a run's sentence about a missing model, and a toast
   shows a name as its words alone.
