@@ -1074,6 +1074,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run that moves or renames many files stays as fast at its last file as at its
+  first.** Move Files and the rename tasks write down each file they move for Undo Rename, and
+  every file added to that list wrote the whole list again, so in a run of 6,000 files each file
+  took about 45 percent longer at the end than at the start, and a larger run slowed more. Each
+  move is now written down on its own, and Undo Rename reads the moves of runs made before the
+  update as it did.
 - **Tasks — A file a task settles on its own keeps its result on its own row.** In a run of more
   than one batch, the series file of Write NFO Files, `tvshow.nfo`, could have its result written
   on the row of a video of the batch before, so its own row said it was skipped with no reason and

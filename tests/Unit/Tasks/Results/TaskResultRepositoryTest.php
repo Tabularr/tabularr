@@ -305,6 +305,31 @@ final class TaskResultRepositoryTest extends TestCase
         ]], $values->getValue());
     }
 
+    /**
+     * Each item of a list is a row of its own, so an append writes that row alone, however long the
+     * list is, and the group's own values hold no list. A run that moved 50,273 files slowed from about
+     * 10 files a second to about 5 while each append wrote the whole list again.
+     */
+    public function testAnAppendWritesItsItemAsARowOfItsOwn(): void
+    {
+        $repo = $this->createRepo();
+        foreach ([1, 2, 3] as $n) {
+            self::assertSucceeded($repo->appendToGroupList(605, 'rename-moves', 'moves', ['old_path' => '/o' . $n, 'new_path' => '/n' . $n]));
+        }
+        self::assertSucceeded($repo->appendToGroupList(605, 'rename-moves', 'made_folders', ['path' => '/n']));
+
+        self::assertSame('{}', $this->fetchGroupData(605, 'rename-moves')['data_json'] ?? null, 'The group holds no list.');
+        self::assertSame(4, $this->db->querySingle('SELECT count(*) FROM "runtime"."job_data_group_items" WHERE job_id = 605'));
+        self::assertSame(
+            [['moves', 0], ['moves', 1], ['moves', 2], ['made_folders', 0]],
+            array_map(static fn(array $row): array => [$row['list_key'], $row['position']], $this->itemRows(605)),
+        );
+        self::assertSame([
+            'moves' => [['old_path' => '/o1', 'new_path' => '/n1'], ['old_path' => '/o2', 'new_path' => '/n2'], ['old_path' => '/o3', 'new_path' => '/n3']],
+            'made_folders' => [['path' => '/n']],
+        ], $repo->findGroupValues(605, 'rename-moves')->getValue());
+    }
+
     public function testAppendToGroupListStartsTheListInAGroupThatLacksIt(): void
     {
         $repo = $this->createRepo();
@@ -369,7 +394,9 @@ final class TaskResultRepositoryTest extends TestCase
         self::assertSame(['moves' => [['old_path' => '/c']]], $repo->findGroupValues(603, 'rename-moves')->getValue());
         self::assertSucceeded($repo->dropLastOfGroupList(602, 'rename-moves', 'moves'));
         self::assertSucceeded($repo->dropLastOfGroupList(602, 'rename-moves', 'moves'));
-        self::assertSame(['moves' => []], $repo->findGroupValues(602, 'rename-moves')->getValue());
+        self::assertSame([], $repo->findGroupValues(602, 'rename-moves')->getValue(), 'A list whose every item was taken away is gone.');
+        self::assertSucceeded($repo->appendToGroupList(602, 'rename-moves', 'moves', ['old_path' => '/d']));
+        self::assertSame(['moves' => [['old_path' => '/d']]], $repo->findGroupValues(602, 'rename-moves')->getValue());
     }
 
     public function testFindGroupValuesIsEmptyForAJobWithoutTheGroup(): void
@@ -415,9 +442,13 @@ final class TaskResultRepositoryTest extends TestCase
         $repo = $this->createRepo();
         self::assertSucceeded($repo->appendToGroupList(620, 'rename-moves', 'moves', ['old_path' => '/o', 'new_path' => '/n']));
 
+        self::assertSucceeded($repo->appendToGroupList(621, 'rename-moves', 'moves', ['old_path' => '/p', 'new_path' => '/q']));
+
         self::assertSucceeded($repo->deleteForJob(620));
 
         self::assertSame([], $repo->findGroupValues(620, 'rename-moves')->getValue());
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM "runtime"."job_data_group_items" WHERE job_id = 620'));
+        self::assertSame(['moves' => [['old_path' => '/p', 'new_path' => '/q']]], $repo->findGroupValues(621, 'rename-moves')->getValue(), 'Another job keeps its list.');
     }
 
 
@@ -460,6 +491,19 @@ final class TaskResultRepositoryTest extends TestCase
         $listed->bindValue(':job_id', $jobId, SQLITE3_INTEGER);
         $listed->bindValue(':media_file_id', $mediaFileId, SQLITE3_INTEGER);
         $listed->execute();
+    }
+
+    /** @return list<array{list_key: string, position: int}> */
+    private function itemRows(int $jobId): array
+    {
+        $result = $this->db->query('SELECT list_key, position FROM "runtime"."job_data_group_items" WHERE job_id = ' . $jobId . ' ORDER BY id');
+        self::assertInstanceOf(SqliteResultSet::class, $result);
+        $rows = [];
+        while (is_array($row = $result->fetchArray(SQLITE3_ASSOC))) {
+            $rows[] = ['list_key' => (string) $row['list_key'], 'position' => (int) $row['position']];
+        }
+
+        return $rows;
     }
 
     /**

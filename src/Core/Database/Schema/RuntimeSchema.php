@@ -163,6 +163,10 @@ final class RuntimeSchema
             /* sql-identifier: reportUnitIndexStatements() returns only literal DDL */
             $main->exec($sql);
         }
+        foreach (self::groupListItemStatements() as $sql) {
+            /* sql-identifier: groupListItemStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
 
         // The curated event history. See docs/LOGGING.md "Events".
         $main->exec('CREATE TABLE IF NOT EXISTS "runtime"."events" (
@@ -1944,6 +1948,32 @@ final class RuntimeSchema
                 refused_at        TEXT
             )',
             'CREATE INDEX IF NOT EXISTS "runtime"."idx_media_file_owed_speech_profiles_next" ON "media_file_owed_speech_profiles" (asked_at, media_file_id) WHERE refused_kind IS NULL',
+        ];
+    }
+
+    /**
+     * `runtime.job_data_group_items`, the items of the lists a job keeps in one of its groups, such as
+     * the moves a rename or a move wrote down for its Undo, one row each, in the order they were
+     * appended. An item is a row of its own, so an append writes that row alone however long the list
+     * is, and the group's `data_json` holds no list. `position` counts the items of one list from 0,
+     * and the list's index serves both an append, which takes the next position, and a read of every
+     * job's list, oldest job first. The job's index serves a prune and a delete of a job's rows.
+     *
+     * @return list<string>
+     */
+    public static function groupListItemStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."job_data_group_items" (
+                id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                job_id    INTEGER NOT NULL,
+                group_key TEXT    NOT NULL,
+                list_key  TEXT    NOT NULL,
+                position  INTEGER NOT NULL,
+                item_json TEXT    NOT NULL
+            )',
+            'CREATE UNIQUE INDEX IF NOT EXISTS "runtime"."idx_job_data_group_items_list" ON "job_data_group_items" (group_key, list_key, job_id, position)',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_job_data_group_items_job" ON "job_data_group_items" (job_id, group_key)',
         ];
     }
 

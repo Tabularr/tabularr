@@ -156,7 +156,7 @@ class TaskHistoryPruner
 
         // The result pass.
         $resultCutoff = [':cutoff' => [TaskResultRetention::cutoff($ageDays, $now), SQLITE3_TEXT]];
-        foreach (['job_listed_files', 'job_file_reasons', 'job_files', 'job_data_groups', 'job_logs'] as $table) {
+        foreach (['job_listed_files', 'job_file_reasons', 'job_files', 'job_data_groups', 'job_data_group_items', 'job_logs'] as $table) {
             /* sql-identifier: the table is one of the literal list above */
             $count($this->delete(
                 "DELETE FROM \"runtime\".\"{$table}\" WHERE job_id IN ({$endedJobs})",
@@ -195,6 +195,7 @@ class TaskHistoryPruner
             'job_file_reasons' => '',
             'job_files' => ' INDEXED BY idx_job_files_job',
             'job_data_groups' => ' INDEXED BY idx_job_data_groups_job_key',
+            'job_data_group_items' => ' INDEXED BY idx_job_data_group_items_job',
             'job_logs' => '',
         ];
         foreach ($orphanIndexHints as $table => $hint) {
