@@ -66,6 +66,51 @@ final class TrayStartsUpdateTest extends TestCase
         self::assertStringContainsString('"answer-" + token + "-" + Process.GetCurrentProcess().SessionId + "-" + WindowsIdentity.GetCurrent().User.Value + ".txt"', $tray);
     }
 
+    /**
+     * Setup started from the tray closes the tray icon, like every Setup, and runs silently, so the
+     * finish page's entry that starts it again is skipped. On a Windows 11 lab guest the icon stayed
+     * gone after the update, so Setup starts it again for the person who allowed the installer, as the
+     * Desktop shape's update does, and not from session 0, where the service's own Setup runs.
+     */
+    public function testSetupStartedFromTheTrayStartsTheTrayAgainForThatPerson(): void
+    {
+        $iss = self::read('deploy/windows/installer/tabularr.iss');
+        $procedure = substr($iss, (int) strpos($iss, 'procedure StartTrayAgainAfterTrayUpdate();'), 1200);
+
+        self::assertStringContainsString("if ShapeIsDesktop() or (ExpandConstant('{param:UPDATEOUTCOME|}') = '') or not RunsInAPersonsSession() then", $procedure);
+        self::assertStringContainsString("ExecAsOriginalUser(ExpandConstant('{win}\\explorer.exe')", $procedure);
+        self::assertStringContainsString("  if ResultCode = 0 then\n  begin\n    StartDesktopAgainAfterInAppUpdate();\n    StartTrayAgainAfterTrayUpdate();\n  end;", $iss);
+        self::assertStringContainsString("external 'ProcessIdToSessionId@kernel32.dll stdcall'", $iss);
+    }
+
+    /** Setup has run, so a request in the tray folder is over, and Setup removes it with its claim and answers. */
+    public function testSetupRemovesAFinishedRequestFromTheTrayFolder(): void
+    {
+        $postInstall = self::read('deploy/windows/installer/post-install.ps1');
+        $block = substr($postInstall, (int) strpos($postInstall, 'if (-not $isDesktopShape) {' . "\n" . '    $updatesFolder'), 2400);
+
+        self::assertStringContainsString("Get-ChildItem -LiteralPath \$trayFolder -File -Force | Remove-Item -Force", $block);
+    }
+
+    /**
+     * Windows brings an administrator prompt to the front only for a program the person has just used. A
+     * prompt the tray opened by itself waited on a Windows 11 lab guest as a flashing shield on the taskbar
+     * behind a notification that said Windows asks. So Setup starts from the person's click on the
+     * notification or on Install Update in the icon's menu, on the thread that drew them.
+     */
+    public function testSetupStartsFromThePersonsClickOnTheNotificationOrTheMenu(): void
+    {
+        $update = self::read('deploy/windows/shell/tray/TrayUpdate.cs');
+        $icon = self::read('deploy/windows/shell/tray/TrayIcon.cs');
+
+        self::assertSame(1, substr_count($update, 'Process.Start(offered.Start)'), 'Setup starts in one place.');
+        $started = substr($update, (int) strpos($update, 'internal static void StartOffered()'), 1600);
+        self::assertStringContainsString('Process.Start(offered.Start)', $started);
+        self::assertStringContainsString('updateItem.Click += delegate { InstallOfferedUpdate(); };', $icon);
+        self::assertMatchesRegularExpression('/icon\.BalloonTipClicked \+= delegate\s*\{\s*if \(updateBalloonShown && updateItem\.Visible\)\s*\{\s*InstallOfferedUpdate\(\);/', $icon);
+        self::assertStringContainsString('TrayUpdate.StartOffered();', substr($icon, (int) strpos($icon, 'private void InstallOfferedUpdate()'), 400));
+    }
+
     public function testTheTrayLooksForARequestOnlyForTheWindowsService(): void
     {
         self::assertStringContainsString("if (latest.Shape == \"service\")\n                {\n                    TrayUpdate.Look(", self::read('deploy/windows/shell/tray/TrayIcon.cs'));

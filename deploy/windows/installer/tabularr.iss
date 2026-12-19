@@ -1111,6 +1111,33 @@ begin
   Result := InteractiveUser;
 end;
 
+// Whether this Setup runs in a person's session rather than in session 0, where a service runs.
+function RunsInAPersonsSession(): Boolean;
+var
+  SessionId: Cardinal;
+begin
+  SessionId := 0;
+  Result := (ProcessIdToSessionId(GetCurrentProcessId(), SessionId) <> 0) and (SessionId <> 0);
+end;
+
+// A Windows service whose account is not an administrator has the tray icon of a signed-in person
+// start its update's Setup through Windows' prompt, so this Setup runs silently in that person's
+// session. Like every Setup it closes the tray icons first, and the finish page's entry that starts
+// the icon again is skipped in a silent run, so this starts it again for that person, where the
+// person kept it. The service's own Setup, on an account that may start it, runs in session 0,
+// where no icon belongs.
+procedure StartTrayAgainAfterTrayUpdate();
+var
+  ResultCode: Integer;
+begin
+  if ShapeIsDesktop() or (ExpandConstant('{param:UPDATEOUTCOME|}') = '') or not RunsInAPersonsSession() then
+    Exit;
+  if WizardIsTaskSelected('trayicon') then
+    if not ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '"' + ExpandConstant('{commonstartup}\{#AppName} Tray.lnk') + '"',
+        '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
+      Log('Could not start the tray icon again: ' + SysErrorMessage(ResultCode));
+end;
+
 // The person signed in at the computer's own screen, qualified, or '' when nobody is.
 //
 // An OpenSSH session and a remote management tool run Setup in a session with no signed-in user,
@@ -3494,7 +3521,10 @@ begin
   end;
 
   if ResultCode = 0 then
+  begin
     StartDesktopAgainAfterInAppUpdate();
+    StartTrayAgainAfterTrayUpdate();
+  end;
 
   if ResultCode <> 0 then
   begin

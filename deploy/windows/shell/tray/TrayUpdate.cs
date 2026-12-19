@@ -27,6 +27,11 @@ namespace Tabularr.Tray
     /// Windows' administrator prompt, still holding it open. So the Setup a person allows is one the feed
     /// lists, from a folder the person cannot write.
     ///
+    /// Windows brings an administrator prompt to the front only for a program the person has just used, and
+    /// a prompt this icon opened by itself waited behind other windows as a flashing shield on the taskbar.
+    /// So a checked installer waits for the person: the icon shows a notification and an Install Update item
+    /// in its menu, and the click on either starts Setup, on the thread that drew it.
+    ///
     /// The trays of two signed-in people ask one at a time: the one that creates the claim file asks, and
     /// another says it waits, until the claim is gone. Each writes its answer to a file of its own, which the
     /// service reads: asked, waiting, no, failed with the reason, or started.
@@ -49,12 +54,43 @@ namespace Tabularr.Tray
         private static readonly object gate = new object();
         private static string asking = "";
 
-        /// <summary>Looks for a request once, and asks the person on a thread of its own when there is one.</summary>
-        internal static void Look(string dataDir, string appRoot, Action<string, string> notify)
+        /// <summary>A checked installer that waits for the person's click, held open so nobody changes it.</summary>
+        private sealed class Ready
+        {
+            internal string Token;
+            internal FileStream Held;
+            internal ProcessStartInfo Start;
+            internal string Answer;
+            internal string Claim;
+        }
+
+        private static Ready ready;
+
+        /// <summary>
+        /// Looks for a request once, and checks its installer on a thread of its own when there is one. A
+        /// checked installer is offered through <paramref name="offer"/> with its version, and an offer whose
+        /// request the service took back is withdrawn through <paramref name="withdrawn"/>.
+        /// </summary>
+        internal static void Look(string dataDir, string appRoot, Action<string> offer, Action withdrawn)
         {
             string updates = Path.Combine(dataDir, "runtime", "updates");
             string folder = Path.Combine(updates, "tray");
             string[] request = ReadRequest(Path.Combine(folder, "request.txt"));
+            Ready gone = null;
+            lock (gate)
+            {
+                if (ready != null && (request == null || request[0] != ready.Token))
+                {
+                    gone = ready;
+                    ready = null;
+                }
+            }
+            if (gone != null)
+            {
+                gone.Held.Dispose();
+                TryDelete(gone.Claim);
+                withdrawn();
+            }
             if (request == null)
             {
                 return;
@@ -96,18 +132,18 @@ namespace Tabularr.Tray
                 asking = token;
             }
             Answer(answer, "asked", "");
-            Thread asker = new Thread(delegate () { Ask(request, updates, answer, claim, appRoot, notify); });
+            Thread asker = new Thread(delegate () { Ask(request, updates, answer, claim, appRoot, offer); });
             asker.IsBackground = true;
             asker.Start();
         }
 
-        private static void Ask(string[] request, string updates, string answer, string claim, string appRoot, Action<string, string> notify)
+        private static void Ask(string[] request, string updates, string answer, string claim, string appRoot, Action<string> offer)
         {
             string token = request[0];
-            bool started = false;
+            bool offered = false;
             try
             {
-                started = CheckAndStart(request, updates, answer, appRoot, notify);
+                offered = CheckAndOffer(request, updates, answer, claim, appRoot, offer);
             }
             catch (Exception failure)
             {
@@ -115,8 +151,9 @@ namespace Tabularr.Tray
             }
             finally
             {
-                // A started Setup keeps the claim, so no second one starts beside it.
-                if (!started)
+                // An offered installer keeps the claim until the person's click, and a started Setup keeps it
+                // after, so no second one starts beside it.
+                if (!offered)
                 {
                     TryDelete(claim);
                 }
@@ -128,7 +165,7 @@ namespace Tabularr.Tray
             }
         }
 
-        private static bool CheckAndStart(string[] request, string updates, string answer, string appRoot, Action<string, string> notify)
+        private static bool CheckAndOffer(string[] request, string updates, string answer, string claim, string appRoot, Action<string> offer)
         {
             string version = request[1];
             string setup = Path.Combine(updates, request[4]);
@@ -138,42 +175,71 @@ namespace Tabularr.Tray
                 return false;
             }
             // Held open until Setup started, so nobody changes, replaces, or removes it after the check.
-            using (FileStream held = new FileStream(setup, FileMode.Open, FileAccess.Read, FileShare.Read))
+            FileStream held = new FileStream(setup, FileMode.Open, FileAccess.Read, FileShare.Read);
+            string reason;
+            if (!Check(appRoot, setup, version, request[2], request[3], out reason))
             {
-                string reason;
-                if (!Check(appRoot, setup, version, request[2], request[3], out reason))
-                {
-                    Answer(answer, "failed", reason);
-                    return false;
-                }
-
-                notify("Tabularr " + version + " is ready to install", "Windows asks you to allow its installer. Tabularr stops while it installs and starts again on the new version.");
-                ProcessStartInfo info = new ProcessStartInfo(setup,
-                    "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"" + Path.Combine(updates, "setup.log") + "\" /UPDATEOUTCOME=\"" + Path.Combine(updates, request[5]) + "\"");
-                info.Verb = "runas";
-                info.UseShellExecute = true;
-                info.WorkingDirectory = updates;
-                try
-                {
-                    Process.Start(info);
-                }
-                catch (Win32Exception refused)
-                {
-                    // ERROR_CANCELLED, 1223, is the person's No. Anything else is Windows' own reason.
-                    if (refused.NativeErrorCode == 1223)
-                    {
-                        Answer(answer, "no", "");
-                    }
-                    else
-                    {
-                        Answer(answer, "failed", "Windows did not start the installer: " + refused.Message);
-                    }
-                    return false;
-                }
-                GC.KeepAlive(held);
+                held.Dispose();
+                Answer(answer, "failed", reason);
+                return false;
             }
-            Answer(answer, "started", "");
+
+            ProcessStartInfo info = new ProcessStartInfo(setup,
+                "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"" + Path.Combine(updates, "setup.log") + "\" /UPDATEOUTCOME=\"" + Path.Combine(updates, request[5]) + "\"");
+            info.Verb = "runas";
+            info.UseShellExecute = true;
+            info.WorkingDirectory = updates;
+            lock (gate)
+            {
+                ready = new Ready { Token = request[0], Held = held, Start = info, Answer = answer, Claim = claim };
+            }
+            offer(version);
             return true;
+        }
+
+        /// <summary>
+        /// Starts the offered installer through Windows' administrator prompt. It runs on the thread that drew
+        /// the notification or the menu the person clicked, so Windows brings the prompt to the front.
+        /// </summary>
+        internal static void StartOffered()
+        {
+            Ready offered;
+            lock (gate)
+            {
+                offered = ready;
+                ready = null;
+            }
+            if (offered == null)
+            {
+                return;
+            }
+            bool started = false;
+            try
+            {
+                Process.Start(offered.Start);
+                started = true;
+                Answer(offered.Answer, "started", "");
+            }
+            catch (Win32Exception refused)
+            {
+                // ERROR_CANCELLED, 1223, is the person's No. Anything else is Windows' own reason.
+                if (refused.NativeErrorCode == 1223)
+                {
+                    Answer(offered.Answer, "no", "");
+                }
+                else
+                {
+                    Answer(offered.Answer, "failed", "Windows did not start the installer: " + refused.Message);
+                }
+            }
+            finally
+            {
+                offered.Held.Dispose();
+                if (!started)
+                {
+                    TryDelete(offered.Claim);
+                }
+            }
         }
 
         /// <summary>Runs bin\check-update-file.php with the program folder's own php.exe and no php.ini.</summary>

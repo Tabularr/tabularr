@@ -97,6 +97,8 @@ namespace Tabularr.Tray
         private readonly ToolStripItem restartItem;
         private readonly ToolStripItem stopItem;
         private readonly ToolStripMenuItem signInItem = new ToolStripMenuItem();
+        private readonly ToolStripItem updateItem;
+        private bool updateBalloonShown;
         private readonly ToolStripSeparator signInSeparator = new ToolStripSeparator();
 
         private readonly System.Windows.Forms.Timer exitTimer = new System.Windows.Forms.Timer();
@@ -141,6 +143,10 @@ namespace Tabularr.Tray
                 icon.Icon = spins[spin][spinStep];
             };
 
+            // A Windows service's checked update waits here for the person's click. See TrayUpdate.
+            updateItem = menu.Items.Add("Install Update");
+            updateItem.Visible = false;
+            updateItem.Click += delegate { InstallOfferedUpdate(); };
             menu.Items.Add("Open Tabularr").Click += delegate { OpenApp(); };
             menu.Items.Add("New Window").Click += delegate { OpenNewWindow(); };
             statusItem = menu.Items.Add("Checking...");
@@ -193,6 +199,13 @@ namespace Tabularr.Tray
             // Double-clicking an icon opens the thing, and the thing is the app. It is the same request as
             // the menu's first item.
             icon.DoubleClick += delegate { OpenApp(); };
+            icon.BalloonTipClicked += delegate
+            {
+                if (updateBalloonShown && updateItem.Visible)
+                {
+                    InstallOfferedUpdate();
+                }
+            };
 
             // The menu above made this thread's context.
             drawing = SynchronizationContext.Current;
@@ -229,7 +242,7 @@ namespace Tabularr.Tray
                 // Setup through Windows' administrator prompt. See TrayUpdate.
                 if (latest.Shape == "service")
                 {
-                    TrayUpdate.Look(options.DataDir, Path.GetFullPath(Path.Combine(folder, @"..\..\..")), TellAboutTheUpdate);
+                    TrayUpdate.Look(options.DataDir, Path.GetFullPath(Path.Combine(folder, @"..\..\..")), OfferTheUpdate, WithdrawTheUpdate);
                 }
                 lookNow.WaitOne(PollMilliseconds);
             }
@@ -441,10 +454,32 @@ namespace Tabularr.Tray
             statusItem.Text = status;
         }
 
-        /// <summary>Says that an update's installer is about to ask for Windows' administrator prompt, from any thread.</summary>
-        private void TellAboutTheUpdate(string title, string text)
+        /// <summary>Offers a checked update's installer with a notification and a menu item, from any thread.</summary>
+        private void OfferTheUpdate(string version)
         {
-            OnTheDrawingThread(delegate { icon.ShowBalloonTip(10000, title, text, ToolTipIcon.Info); });
+            OnTheDrawingThread(delegate
+            {
+                updateItem.Text = "Install Update " + version;
+                updateItem.Visible = true;
+                updateBalloonShown = true;
+                icon.ShowBalloonTip(30000, "Tabularr " + version + " is ready to install",
+                    "Choose this notification, or Install Update in the menu of this icon, and Windows asks you to allow its installer.",
+                    ToolTipIcon.Info);
+            });
+        }
+
+        /// <summary>Takes the offer away once the service no longer asks, from any thread.</summary>
+        private void WithdrawTheUpdate()
+        {
+            OnTheDrawingThread(delegate { updateItem.Visible = false; updateBalloonShown = false; });
+        }
+
+        /// <summary>Starts the offered installer on this thread, which the person's click made the foreground one.</summary>
+        private void InstallOfferedUpdate()
+        {
+            updateItem.Visible = false;
+            updateBalloonShown = false;
+            TrayUpdate.StartOffered();
         }
 
         /// <summary>Raises a notification once for each thing there is to say.</summary>
@@ -453,6 +488,7 @@ namespace Tabularr.Tray
             if (shownIssue != what)
             {
                 shownIssue = what;
+                updateBalloonShown = false;
                 icon.ShowBalloonTip(10000, title, text, symbol);
             }
         }

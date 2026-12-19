@@ -690,6 +690,8 @@ if (-not $isDesktopShape) {
         } else {
             Write-Log 'the tray icon of a signed-in person may read the update folder and answer in its tray folder'
         }
+        # Setup has run, so a request there is over, whether a tray icon started this Setup or a person did.
+        Get-ChildItem -LiteralPath $trayFolder -File -Force | Remove-Item -Force -ErrorAction SilentlyContinue
     }
 }
 

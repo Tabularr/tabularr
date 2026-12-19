@@ -396,8 +396,10 @@ apps, in Task Manager, in the taskbar's list of icons, and on each notification.
 - It runs as the user who started it and asks for nothing. Service control that needs approval
   relaunches `powershell.exe` elevated, so the prompt names a program Windows can verify.
 - In the Service shape it looks for the service's update request each time it looks at the
-  machine, and `TrayUpdate.cs` checks the installer and starts it through Windows' administrator
-  prompt, as SECURITY.md "Updates from a service that is not an administrator" describes.
+  machine, and `TrayUpdate.cs` checks the installer and offers it with a notification and an
+  Install Update item in the menu. The person's click starts it through Windows' administrator
+  prompt, because Windows brings that prompt to the front only for a program the person just used,
+  as SECURITY.md "Updates from a service that is not an administrator" describes.
 - `TrayState.cs` turns what is observed into the state shown, and asks the machine nothing.
   `TrayPendingStateTest` walks it. The machine is looked at on a thread of its own, every five
   seconds and after each click, so a server that does not answer holds up no menu. That thread alone

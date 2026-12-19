@@ -3355,7 +3355,7 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         );
 
         $exited = (int) strpos($iss, "Log('post-install.ps1 exited with code '");
-        $call = (int) strpos($iss, "  if ResultCode = 0 then\n    StartDesktopAgainAfterInAppUpdate();");
+        $call = (int) strpos($iss, "  if ResultCode = 0 then\n  begin\n    StartDesktopAgainAfterInAppUpdate();");
         self::assertGreaterThan(0, $exited);
         self::assertGreaterThan($exited, $call, 'The restart follows post-install.ps1, which registers the task.');
 
