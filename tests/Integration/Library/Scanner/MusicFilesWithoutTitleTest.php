@@ -111,7 +111,7 @@ final class MusicFilesWithoutTitleTest extends TestCase
             'Music/Kelp/Surface (2020)/cover.jpg'      => 'Music/Kelp/Surface (2020)',
         ], $this->fileTitles());
         $coverItem = $this->value("SELECT i.kind FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.filename = 'cover.jpg'");
-        self::assertSame('title', $coverItem, 'The cover takes the item a scan would give it.');
+        self::assertSame('companion', $coverItem, 'The cover takes the line a scan would give it.');
     }
 
     /** @return iterable<string, array{string}> */

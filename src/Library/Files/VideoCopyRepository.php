@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Files;
 
+use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
@@ -196,7 +197,9 @@ class VideoCopyRepository
     }
 
     /**
-     * Whether the file on line `me` is placed: on an episode, or on a line of its film.
+     * Whether the file on line `me` is placed: on an episode, or on a line of its film. A video's
+     * line that links no episode is a film's line only in a movie title, because an episode's line in
+     * a series is a video's line too, and a series video that nothing identified yet is no film.
      *
      * @param self::BY_* $by
      */
@@ -204,7 +207,9 @@ class VideoCopyRepository
     {
         return $by === self::BY_EPISODE
             ? 'EXISTS (SELECT 1 FROM media_entry_items placed WHERE placed.media_item_id = me.id)'
-            : "me.kind = '" . MediaItemKind::MEDIA . "'";
+            : "me.kind = '" . MediaItemKind::MEDIA . "'
+               AND NOT EXISTS (SELECT 1 FROM media_entry_items placed WHERE placed.media_item_id = me.id)
+               AND EXISTS (SELECT 1 FROM media_titles film WHERE film.id = me.media_title_id AND film.kind = '" . MediaKind::Movie->titleKind() . "')";
     }
 
     /**
