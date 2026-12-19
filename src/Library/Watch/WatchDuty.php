@@ -1174,6 +1174,15 @@ class WatchDuty implements BackgroundDuty
                 $this->logger->debug('Event outside any watched path, ignoring: ' . LogText::path($eventPath), LogCategory::forClass(self::class));
                 continue;
             }
+            // A share's lines carry no kind, so a folder modified only because a scan opened it
+            // after a file was added inside arrives as a changed file. A path an event already
+            // named a file under is a folder, and its own change reports nothing new, as a
+            // modified folder on a local disk reports nothing new and is dropped there.
+            if (in_array('CLOSE_WRITE', $tokens, true) && in_array('KIND_UNKNOWN', $tokens, true)
+                && $this->settleCheck()->holdsAPathUnder($folder, $eventPath)) {
+                $this->logger->debug('A folder modified under ' . LogText::path($folder) . ' holds no change of its own, ignoring: ' . LogText::path($eventPath), LogCategory::forClass(self::class));
+                continue;
+            }
             $this->logger->debug('Event → title folder ' . LogText::path($folder), LogCategory::forClass(self::class));
             $debouncer->touch($folder, $now);
             $this->settleCheck()->noteEvent($folder, $eventPath);
