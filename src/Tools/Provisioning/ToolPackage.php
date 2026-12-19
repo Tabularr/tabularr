@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tools\Provisioning;
 
 use App\Core\Process\ExternalTool;
+use App\Core\Utils\NameMark;
 
 /**
  * An upstream distribution the app can install, as distinct from a binary it runs.
@@ -52,16 +53,17 @@ enum ToolPackage: string
 
     /**
      * What a package that is not one of the media tools is for, which its row on Settings, Media
-     * Tools says while it is not installed, or an empty string for a media tool.
+     * Tools says while it is not installed, or an empty string for a media tool. The task it names
+     * is carried in a {@see NameMark}, which the row draws in semibold.
      */
     public function optionalPurpose(): string
     {
-        return match ($this) {
+        return NameMark::fromStars(match ($this) {
             self::Ffmpeg, self::MediaInfo, self::MkvToolNix => '',
-            self::DoviTool   => 'Optional. Convert Dolby Vision Profile 7 to 8.1 needs it.',
-            self::SpeechLanguageModel => 'Optional. Set Languages of Undetermined Audio Tracks uses it to hear which language a track speaks.',
-            self::Tesseract  => 'Optional. Convert Embedded Picture Subtitles to SRT Files needs it.',
-        };
+            self::DoviTool   => 'Optional. *Convert Dolby Vision Profile 7 to 8.1* needs it.',
+            self::SpeechLanguageModel => 'Optional. *Set Languages of Undetermined Audio Tracks* uses it to hear which language a track speaks.',
+            self::Tesseract  => 'Optional. *Convert Embedded Picture Subtitles to SRT Files* needs it.',
+        });
     }
 
     /**

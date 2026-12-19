@@ -28,4 +28,21 @@ final class ToolFiles
 
     /** A file MediaInfo reads no tracks from, which FFprobe reads in its place. */
     public const string NO_MEDIAINFO_TRACKS = 'A file MediaInfo reads no tracks from';
+
+    /**
+     * Whether the file at `$path` is one of the files `$key` names, which its extension tells for
+     * an MKV, any other file, and an MP4, M4V, or MOV, or null for a key whose files only the task
+     * can tell, such as a file with no stored media information.
+     */
+    public static function holds(string $key, string $path): ?bool
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return match ($key) {
+            self::MKV         => $extension === 'mkv',
+            self::OTHER_FILE  => $extension !== 'mkv',
+            self::MP4_M4V_MOV => \in_array($extension, ['mp4', 'm4v', 'mov'], true),
+            default           => null,
+        };
+    }
 }

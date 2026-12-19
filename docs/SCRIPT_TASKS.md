@@ -339,6 +339,7 @@ to Failed with the reason.
 | `Tasks\Batch\Results\OutputKind` | What kind of output that file is. |
 | `Tasks\Batch\Results\ProcessOutcome` | What processItem() returns inside its Result. |
 | `Tasks\Batch\Results\ProcessOutcomeBuilder` | Builds an outcome with its evidence. |
+| `Tasks\Batch\Results\SkipNote` | Why a task left one part of a file, gathered into the reason for the whole file. |
 | `Tasks\Batch\Results\SkipReason` | Declares a task's own reason, so its manual page lists it. |
 | `Tasks\Batch\Results\TaskSkip` | A task's own reason for leaving a file, filled in for that file. |
 | `Tasks\Batch\Results\TrackLabels` | Names a file's audio and subtitle tracks in a report as the built-in tasks do. |

@@ -147,7 +147,7 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
     /** @param array<string, mixed> $data */
     private function primeTracks(SubtitleTrackCollection $tracks, array $data): void
     {
-        $this->mkvMerge->method('getMetadata')->willReturn($data);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray($data));
         $this->trackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject($tracks));
     }
@@ -198,7 +198,7 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
         $workflow = $this->createMock(SubtitlesWorkflow::class);
         $workflow->expects($this->never())->method('extractTrimEmbed');
         $mkvMerge = $this->createMock(MkvMergeProvider::class);
-        $mkvMerge->expects($this->never())->method('getMetadata');
+        $mkvMerge->expects($this->never())->method('getMetadataResult');
         $this->workflow = $workflow;
         $this->mkvMerge = $mkvMerge;
 
@@ -213,7 +213,7 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
 
     public function testTrackFailureIsAParsingFailure(): void
     {
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')
             ->willReturn(Result::commandFailure('boom'));
 
@@ -450,7 +450,7 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('reportPaths')]
     public function testEachResultCarriesItsReport(string $path, string $summary, bool $changed, bool $dry, bool $failure, bool $skipped, array $tags): void
     {
-        $this->mkvMerge->method('getMetadata')->willReturn($path === 'duration-fail' ? ['tracks' => []] : $this->dataWith2hVideo());
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray($path === 'duration-fail' ? ['tracks' => []] : $this->dataWith2hVideo()));
         $tracks = $path === 'empty' ? new SubtitleTrackCollection() : $this->collectionWithOneTrack();
         $this->trackProvider->method('getTrackCollection')->willReturn($path === 'tracks-fail'
             ? Result::commandFailure('/private/input tool detail') : Result::successWithObject($tracks));

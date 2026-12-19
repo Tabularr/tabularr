@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support\Prose;
 
 use App\Core\AppVersion;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -30,6 +31,7 @@ final class MarkupTexts
         'help page' => 'a guide or manual page under site/content, whose mark is a name written as *Name*',
         'section description' => 'the description of a section a Settings page declares in $shellSections, which the shell escapes except for the marks OptionName::html() wrote into it',
         'class sentence' => 'a sentence a class builds that a view echoes into a paragraph or a description, escaped or with its marks, which EchoedCallTexts reads from the class',
+        'plain text' => 'a sentence a string literal under src/ outside the views writes as plain text, such as a task\'s reason for a file or a tool\'s line, which carries each name in a NameMark the page draws',
     ];
 
     /** The kinds of text that can show no markup, each with the reason, for the evidence and the docs. */
@@ -194,6 +196,54 @@ final class MarkupTexts
             }
             $line = substr_count($source, "\n", 0, $offset) + 1;
             array_push($texts, ...self::walk($html, static fn(int $at): int => $line, $file, 'section description', false));
+        }
+
+        return $texts;
+    }
+
+    /**
+     * Every text of the repository that is written as plain text outside a view: each string
+     * literal of a PHP file under src/ that reads as a sentence and holds no tag, such as a tool's
+     * line on Settings → Media Tools, a task's reason for a file, a health issue, or an Events
+     * message. Such a text carries a name in a `NameMark`, which it writes as `*Name*` or with
+     * `NameMark::of()`, and the page draws the mark.
+     *
+     * @return list<MarkupText>
+     */
+    public static function plainFromRepository(string $repository): array
+    {
+        $texts = [];
+        foreach (self::files($repository . '/src', 'php') as $file) {
+            $relative = self::relative($repository, $file);
+            if (!str_starts_with($relative, 'src/Web/Views/')) {
+                array_push($texts, ...self::ofPlainLiterals($relative, (string) file_get_contents($file)));
+            }
+        }
+
+        return $texts;
+    }
+
+    /**
+     * The texts of each string literal of a PHP file that reads as a sentence and holds no tag, with
+     * each name written as `*Name*` read as marked, as `NameMark::fromStars()` marks it.
+     *
+     * @return list<MarkupText>
+     */
+    public static function ofPlainLiterals(string $file, string $source): array
+    {
+        $texts = [];
+        foreach (token_get_all($source) as $token) {
+            if (!is_array($token) || $token[0] !== T_CONSTANT_ENCAPSED_STRING) {
+                continue;
+            }
+            $literal = $token[1][0] === "'"
+                ? str_replace(['\\\\', "\\'"], ['\\', "'"], substr($token[1], 1, -1))
+                : stripcslashes(substr($token[1], 1, -1));
+            if (preg_match('/<[a-zA-Z\/]/', $literal) === 1 || !self::isSentence($literal)) {
+                continue;
+            }
+            $marked = str_replace([NameMark::OPEN, NameMark::CLOSE], [MarkupText::MARK_OPEN, MarkupText::MARK_CLOSE], NameMark::fromStars($literal));
+            $texts[] = new MarkupText($file, 'plain text', $marked, [[0, $token[2]]]);
         }
 
         return $texts;

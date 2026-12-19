@@ -732,6 +732,39 @@ final class TaskFileHistoryRepositoryTest extends TestCase
         self::assertSame($outputFilesJson, $latestValue['output_files_json']);
     }
 
+    /**
+     * Retry Blocked takes the files the Blocked tab lists, whether the reason is in the file's
+     * report or among the run's reasons, and not a file skipped or unchanged for a reason the task
+     * does not declare blocked, a failed file, or a file of another run.
+     */
+    public function testBlockedPathsAreTheFilesTheBlockedTabLists(): void
+    {
+        $blocked = 'The difference of 12.5 s is over the 10 s that is trimmed automatically';
+        $report = static fn(string $summary): string => "'" . (new FileReport($summary))->toJson() . "'";
+        $this->db->exec("INSERT INTO media_files (id, file_path, filename, file_extension) VALUES
+            (711, '/tv/a.mkv', 'a.mkv', 'mkv'), (712, '/tv/b.mkv', 'b.mkv', 'mkv'), (713, '/tv/c.mkv', 'c.mkv', 'mkv'),
+            (714, '/tv/d.mkv', 'd.mkv', 'mkv'), (715, '/tv/e.mkv', 'e.mkv', 'mkv'), (716, '/tv/f.mkv', 'f.mkv', 'mkv')");
+        $this->db->exec(
+            'INSERT INTO "runtime"."job_files" (job_id, media_file_id, status, effect, report_json) VALUES
+                (1, 711, \'skipped\', NULL, ' . $report($blocked) . '),
+                (1, 712, \'evaluated\', NULL, ' . $report($blocked) . '),
+                (1, 713, \'skipped\', NULL, ' . $report('Nothing to trim') . '),
+                (1, 714, \'failed\', NULL, NULL),
+                (1, 715, \'skipped\', NULL, NULL),
+                (2, 716, \'skipped\', NULL, ' . $report($blocked) . ')',
+        );
+        $repo = $this->repo();
+        $this->db->exec('INSERT INTO "runtime"."job_file_reasons" (job_id, reason_id, summary) VALUES (1, 1, \'' . $blocked . '\')');
+        $this->db->exec('UPDATE "runtime"."job_listed_files" SET reason_id = 1, job_file_id = NULL WHERE media_file_id = 715');
+
+        $task = RepairDurationMismatch::class;
+        $paths = self::assertSucceeded($repo->getBlockedFilePathsForJob(1, $task));
+        sort($paths);
+        self::assertSame(['/tv/a.mkv', '/tv/b.mkv', '/tv/e.mkv'], $paths);
+        self::assertSame(['/tv/b.mkv'], self::assertSucceeded($repo->getBlockedFilePathsForJob(1, $task, [712, 713])));
+        self::assertSame([], self::assertSucceeded($repo->getBlockedFilePathsForJob(1, ConvertToMp4::class)), 'A task that declares no blocked reason has no blocked file.');
+    }
+
     public function testDeferredPathsExcludeOrdinarySkipsAndOtherJobs(): void
     {
         $this->db->exec("INSERT INTO media_files (id, file_path, filename, file_extension) VALUES

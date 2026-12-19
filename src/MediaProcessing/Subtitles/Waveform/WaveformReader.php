@@ -15,15 +15,18 @@ use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileReader;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
 use App\Streaming\SourceProbe;
 use Closure;
 
 /**
- * Reads the waveform of a video's main audio track through FFmpeg, at low priority, so the read
+ * Reads the waveform of one of a video's audio tracks through FFmpeg, at low priority, so the read
  * gives way to playback and to everything else on the machine.
  *
- * The main track is the one the container marks as default, or the first when none is, because
- * that is the track a player starts with. The read decodes the whole track once, which means
+ * The track drawn is the one in the subtitle's language, because that is the speech the cues are
+ * timed to, and a film whose default track is a dub in another language would otherwise draw the
+ * dub. A video with no track in that language draws the one its container marks as default, which
+ * is the track a player starts with, or the first when none is marked. The read decodes the whole track once, which means
  * reading the whole file, because a video's audio is interleaved with its picture: measured on a
  * lab machine with two processors, 1 to 4 seconds for a 22-minute episode, 9 seconds for a
  * two-hour film, and up to 93 seconds for a three-hour film of 8.5 GB with DTS-HD Master Audio.
@@ -39,29 +42,70 @@ class WaveformReader
     ) {}
 
     /**
-     * The waveform of the file's main audio track. It answers a no-op when `$shouldStop` said yes
-     * while FFmpeg ran, which ends FFmpeg.
+     * The audio track a waveform of this file draws for a subtitle in this language, read from the
+     * file's tracks.
      *
-     * @param Closure(): bool $shouldStop Asked while FFmpeg runs, as often as it polls.
-     * @return Result<Waveform>
+     * @param string|null $language The subtitle's language as a two-letter code, or null when it names none.
+     * @return Result<SpeechAudioTrack>
      */
-    public function read(string $path, Closure $shouldStop): Result
+    public function trackOf(string $path, ?string $language): Result
     {
         $tracks = $this->tracks->tracks($path)->log($this->resultHandler, __METHOD__);
         if ($tracks->isFailure()) {
             return Result::commandFailure('The audio tracks of ' . LogText::path($path) . ' could not be read.')->withCause($tracks)->withCategory(self::category());
         }
-        $track = self::mainTrack($tracks->getValue());
+        $track = self::trackFor($tracks->getValue(), $language);
         if ($track === null) {
-            return Result::invalidArgumentFailure('The video has no audio track to draw.')->withCategory(self::category());
+            // A page says this in its own words, which the reason tells it to.
+            return Result::invalidArgumentFailure('The video has no audio track to draw.')->withFailureReason(SpeechProfileRefusal::NoAudio)->withCategory(self::category());
         }
+
+        return Result::successWithObject($track, 'Chose audio track ' . $track->index . ' of ' . LogText::path($path) . '.', LogLevel::Debug)->withCategory(self::category());
+    }
+
+    /**
+     * The audio track at this place among the file's audio tracks, which a page chose before the
+     * read began, read from the file's tracks again.
+     *
+     * @return Result<SpeechAudioTrack>
+     */
+    public function trackAt(string $path, int $index): Result
+    {
+        $tracks = $this->tracks->tracks($path)->log($this->resultHandler, __METHOD__);
+        if ($tracks->isFailure()) {
+            return Result::commandFailure('The audio tracks of ' . LogText::path($path) . ' could not be read.')->withCause($tracks)->withCategory(self::category());
+        }
+        foreach ($tracks->getValue() as $track) {
+            if ($track->index === $index) {
+                return Result::successWithObject($track, 'Found audio track ' . $index . ' of ' . LogText::path($path) . '.', LogLevel::Debug)->withCategory(self::category());
+            }
+        }
+
+        return Result::fileNotFoundFailure('The video ' . LogText::path($path) . ' has no audio track ' . $index . ' any longer.', LogLevel::Notice)->withCategory(self::category());
+    }
+
+    /**
+     * The waveform of this audio track of the file. It answers a no-op when `$shouldStop` said yes
+     * while FFmpeg ran, which ends FFmpeg. FFmpeg writes a value for each hundredth of a second
+     * from time 0 as it reads, so the values that arrived say how far the read has got, which
+     * `$onRead` hears each time more arrive.
+     *
+     * @param Closure(): bool $shouldStop Asked while FFmpeg runs, as often as it polls.
+     * @param (Closure(float): void)|null $onRead Hears how many seconds of the track are read so far.
+     * @return Result<Waveform>
+     */
+    public function read(string $path, SpeechAudioTrack $track, Closure $shouldStop, ?Closure $onRead = null): Result
+    {
         $encoder = new WaveformEncoder();
         $command = WaveformCommand::build($this->toolPaths->commandLine(ExternalTool::Ffmpeg), $path, $track, $this->sourceProbe->read($path)->shift());
         $ran = $this->runner->runWatched(
             $command,
             null,
-            static function (string $stdout) use ($encoder): void {
+            static function (string $stdout) use ($encoder, $onRead): void {
                 $encoder->add($stdout);
+                if ($onRead !== null) {
+                    $onRead(strlen($encoder->bytes()) / WaveformCommand::VALUES_PER_SECOND);
+                }
             },
             $shouldStop,
             priority: ProcessPriority::Low,
@@ -79,11 +123,26 @@ class WaveformReader
     }
 
     /**
-     * The track a player starts with: the one marked default, or the first.
+     * The track to draw for a subtitle in this language: a track in the language that is not a
+     * commentary or a description, the one of them marked default first, else the track marked
+     * default, else the first.
      *
      * @param list<SpeechAudioTrack> $tracks
+     * @param string|null $language The subtitle's language as a two-letter code, or null when it names none.
      */
-    public static function mainTrack(array $tracks): ?SpeechAudioTrack
+    public static function trackFor(array $tracks, ?string $language): ?SpeechAudioTrack
+    {
+        $code = strtoupper(trim((string) $language));
+        $inLanguage = $code === '' ? [] : array_values(array_filter(
+            $tracks,
+            static fn(SpeechAudioTrack $track): bool => $track->language === $code && !$track->isNarration(),
+        ));
+
+        return self::defaultOrFirst($inLanguage) ?? self::defaultOrFirst($tracks);
+    }
+
+    /** @param list<SpeechAudioTrack> $tracks */
+    private static function defaultOrFirst(array $tracks): ?SpeechAudioTrack
     {
         foreach ($tracks as $track) {
             if ($track->isDefault) {

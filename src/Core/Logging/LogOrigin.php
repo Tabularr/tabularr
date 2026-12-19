@@ -56,6 +56,7 @@ enum LogOrigin: string
         'task-worker.log',
         'tool-report.log',
         'trash-survey.log',
+        'waveform-read.log',
     ];
 
     /** @param list<string> $systemTaskLogNames The live log file names of the system tasks. */

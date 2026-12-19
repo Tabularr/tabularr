@@ -220,7 +220,7 @@ final class ConvertAssToSrtTest extends TestCase
 
     private function primeMkvTracks(SubtitleTrackCollection $tracks): void
     {
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject($tracks));
     }
@@ -228,7 +228,7 @@ final class ConvertAssToSrtTest extends TestCase
     /** The MKV branch forwards the provider's failure Result verbatim. */
     public function testMkvTrackFailureIsForwardedVerbatim(): void
     {
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')
             ->willReturn(Result::commandFailure('provider blew up'));
 

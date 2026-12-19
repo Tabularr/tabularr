@@ -344,7 +344,7 @@ A launch is refused, with no job, when any of these holds:
 | No usable connection serves a role the task declares in `requiredConnections`, refused as "Add Release Group Tags cannot run: no Radarr or Sonarr is connected. Add one under Settings → Connections." | `TaskConnectionPreflight`, which `bin/run.php` asks too |
 | The task implements `WritesNfoFiles` and Allow Tabularr to Write NFO Files is off, refused as "Write NFO Files cannot run, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings → Scanning page.", a dry run too. Run Task shows the sentence on the tile from `setting_refusal` | `TaskNfoPreflight`, which `bin/run.php` asks too |
 | The task writes files and Library Access is read only | `WritePolicy::isReadOnly()` |
-| A target lies outside every library and work folder, and Tasks Outside Libraries is off | `LibraryPathGuard` |
+| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, because Save in Edit Cues writes such a file where it waits, which a Custom Folder puts outside every library. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()` for the exception |
 | A task that takes the files it is given out of the library, Move to Trash or Delete Title, is given a folder that holds a library, or `run_all`. Remove Release Leftover Files, which declares `removesOnlyWhatItFinds` because it takes out only the leftovers it finds among its files, is made for such a run | `TaskDefinition::refusesWholeLibraries()`, `LibraryPathGuard::pathsHoldingARoot()`, and `everyLibraryRefusal()`, which `bin/run.php` asks for `--run-all` too |
 | A target sits in a library the app may not write | `WritePolicy::verdictFor()` |
 | The folder a Copy or Move plan writes into is one the app may not write, such as a read-only library or a folder that runs programs at sign-in | `WritesIntoFolder`, asked of `WritePolicy::verdictFor()` and `AppFileBoundary::diskRefusal()` |
@@ -2584,9 +2584,16 @@ to a script too, except that a script cannot declare `stagesOutput`.
    works without the tool, such as one with nothing to fix or one read from a stored reading,
    declares it in `toolsFor` instead, keyed by the files that need it, such as `ToolFiles::MKV`,
    so the task's manual page names every tool a run can reach. A file that needs a tool that
-   cannot run is skipped with `FileReport::REASON_TOOL_UNAVAILABLE`, because `CommandRunner`
-   gives the refused command the tool as its failure reason and the batch processor finds it in
-   the cause chain. A wrapper of a command's failure keeps it with `withCause()`. `TaskManualPagesTest` fails a task page that names a
+   cannot run is skipped with the tool's own diagnosis as its reason, such as "mkvmerge is not
+   installed, or not on this machine's PATH", and the step that mends it below, because
+   `CommandRunner` gives the refused command the tool as its failure reason and the batch
+   processor finds it in the cause chain. A wrapper of a command's failure keeps it with
+   `withCause()`. Run Task names a `toolsFor` tool that cannot run, and a model of `models` that
+   is not installed, on the task's row while the task stays launchable, and a run whose every file
+   needs one stops before its first file with one sentence that names it and where to install it,
+   which `TaskNeeds` and `RunStartNeeds` decide. A task whose files need a model for only some of
+   their tracks, as Convert Embedded Picture Subtitles to SRT Files needs a Tesseract model per
+   language, implements `ChecksFileNeedsInterface`, which reads the stored tracks of each file. `TaskManualPagesTest` fails a task page that names a
    tool its task declares neither way. Declare `stagesOutput` when the task produces a file
    that replaces or splits the original.
 6. Emit progress through the reporter, and check `isCancelRequested()` in a long loop that

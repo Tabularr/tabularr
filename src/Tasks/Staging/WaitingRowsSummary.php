@@ -23,5 +23,7 @@ final readonly class WaitingRowsSummary
         public int   $needsLook = 0,
         public array $tasks = [],
         public array $runs = [],
+        public int   $addedBytes = 0,
+        public int   $replacingRows = 0,
     ) {}
 }

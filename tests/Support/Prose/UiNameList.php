@@ -131,7 +131,8 @@ final class UiNameList
 
     /**
      * Whether a text the code shows is a name a sentence can name: it starts with a capital, it
-     * is short, it holds no sentence's punctuation, and it does not end on a word such as "the".
+     * is short, it holds no sentence's punctuation, and it does not end on a word such as "the". A
+     * dot inside a number, as in Convert Dolby Vision Profile 7 to 8.1, is no punctuation.
      * A single word in capitals or with a capital inside, such as URL or IMDb, is left out,
      * because an abbreviation or a product's name reads the same in a plain sentence.
      */
@@ -140,7 +141,7 @@ final class UiNameList
         if ($name === '' || mb_strlen($name) > self::MAX_LENGTH || preg_match('/^\p{Lu}/u', $name) !== 1) {
             return false;
         }
-        if (preg_match('/[.,;!?"“”()\[\]{}<>|=$]|:\s/u', $name) === 1) {
+        if (preg_match('/(?<!\p{N})\.|\.(?!\p{N})|[,;!?"“”()\[\]{}<>|=$]|:\s/u', $name) === 1) {
             return false;
         }
         $words = explode(' ', $name);

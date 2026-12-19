@@ -176,8 +176,8 @@ pruning a run's history leaves every copy reachable by retention, Empty, and Res
 
 The `runtime/` raw logs, `worker-bootstrap.log`,
 `background/background-runner.log`, `migrate.log`, `embedded-text-extract.log`,
-`notification-worker.log`, `script-task-probe.log`, and `setup-webhook-job.log`
-are shell `>>` redirect targets rather than `FileLogSink` files, one per detached
+`notification-worker.log`, `script-task-probe.log`, `setup-webhook-job.log`, and
+`waveform-read.log` are shell `>>` redirect targets rather than `FileLogSink` files, one per detached
 launcher. Nothing rotates them and `LogFilePruner` cannot see them, because it
 works inside the log directory. They stay small because `ConsoleOutput` silences
 the console channel in every detached child, and `RuntimeLogCapper` in

@@ -271,6 +271,9 @@ const BEACON_CALLERS = Object.freeze({
     "player-mount.js": 1,
     // A preset drawing dropped as the preset browser closes.
     "preset-browser.js": 1,
+    // A wait for a waveform's read let go as Stop, Hide Waveform, a closed dialog, or a page that
+    // is left ends it, so a read no page waits for stops.
+    "subtitle-step-waveform.js": 1,
     // A Folder Row Style choice still being saved as the page goes away.
     "table-options.js": 1,
 });

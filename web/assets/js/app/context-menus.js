@@ -69,7 +69,7 @@ import {hideSubmenu, showSubmenu, wireSubmenus} from "app/submenus";
 import {escapeAttributeSelector} from "app/table-layout";
 import {closeHistoryModal, openHistoryModal} from "app/history-modal";
 import {queueAffectedRowsForTask} from "app/row-status";
-import {closeTaskPicker, connectionRefusal, getTaskDefByKey, launchPinnedTask, openTaskPicker, setActionsLine, setActionsStatus, settingRefusal, tableLaunchTargets, tableMayNarrow} from "app/task-picker";
+import {closeTaskPicker, connectionRefusal, getTaskDefByKey, launchPinnedTask, openTaskPicker, setActionsLine, setActionsStatus, settingRefusal, tableLaunchTargets, tableMayNarrow, toolRefusal} from "app/task-picker";
 import {navigateToFolderPath} from "app/tree-view";
 import {expandAllInTree} from "app/grid-tree";
 import {openEpisodeOrder} from "app/set-episode-order";
@@ -1657,8 +1657,11 @@ function ctxPinnedTaskItems(readOnlyText) {
         const icon = String(def.icon || iconGlyph("task-fallback"));
         const label = escapeHtml(String(def.label || id));
         const missingConnection = connectionRefusal(def);
+        const missingTool = toolRefusal(def);
         const settingOff = settingRefusal(def);
-        const refusal = missingConnection !== "" ? missingConnection : settingOff !== "" ? settingOff : (def.writes_files === true ? readOnlyText || "" : "");
+        const refusal = missingConnection !== "" ? missingConnection
+            : missingTool !== "" ? missingTool
+                : settingOff !== "" ? settingOff : (def.writes_files === true ? readOnlyText || "" : "");
         const cls = refusal !== "" ? " is-disabled" : "";
         const title = refusal !== "" ? ` data-tooltip="${escapeHtml(refusal)}"` : "";
         parts.push(

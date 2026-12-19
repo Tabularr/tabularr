@@ -340,6 +340,55 @@ describe('the Pinned view', () => {
         window.appState.pinnedTaskKeys = [];
     });
 
+    /**
+     * A tool every file of the task needs that cannot run keeps the task from launching, so its tile
+     * names the tool, says where to install it with the Media Tools page linked, and loses its action.
+     */
+    it('names on the tile a tool the task needs that is not installed, and where to install it', () => {
+        window.appState.taskDefinitions = [...defs, {key: 'ocr', label: 'Convert', category: 'convert', task_picker_eligible: true, supports_multi_select: true,
+            tool_refusal: "Tesseract is not installed, or not on this machine's PATH", tool_fix: 'Settings\u00a0→\u00a0Media\u00a0Tools installs it, or says how to.'}];
+        setPickerCategory('all');
+
+        const tile = document.querySelector('.task-picker-tile[data-task-key="ocr"]');
+        expect(tile?.classList.contains('is-disabled')).toBe(true);
+        expect(tile?.getAttribute('data-action')).toBeNull();
+        const refusal = tile?.querySelector('.task-picker-tile-refusal');
+        expect(refusal?.textContent).toBe("Tesseract is not installed, or not on this machine's PATH. Settings\u00a0→\u00a0Media\u00a0Tools installs it, or says how to.");
+        expect(refusal?.querySelector('a')?.getAttribute('href')).toBe('/settings/tools');
+        expect(refusal?.querySelector('a')?.textContent).toBe('Media\u00a0Tools');
+    });
+
+    /**
+     * A model the task needs that is not installed is named on the tile with the button that installs
+     * it, while the task stays launchable, because a run may hold no file that needs the model.
+     */
+    it('names on the tile a model the task needs that is not installed, and keeps the task launchable', () => {
+        const notice = "Tesseract's English model is not installed. Press \u2061Install\u2062 beside \u2061Tesseract\u2062 on \u2061Settings\u00a0→\u00a0Media\u00a0Tools\u2062.";
+        window.appState.taskDefinitions = [...defs, {key: 'langs', label: 'Set Languages', category: 'convert', task_picker_eligible: true, supports_multi_select: true,
+            needs_notice: notice}];
+        setPickerCategory('all');
+
+        const tile = document.querySelector('.task-picker-tile[data-task-key="langs"]');
+        expect(tile?.classList.contains('is-disabled')).toBe(false);
+        expect(tile?.getAttribute('data-action')).toBe('task-picker.select-task');
+        const line = tile?.querySelector('.task-picker-tile-refusal');
+        expect(line?.textContent).toBe("Tesseract's English model is not installed. Press Install beside Tesseract on Settings\u00a0→\u00a0Media\u00a0Tools.");
+        expect(line?.querySelector('a')?.getAttribute('href')).toBe('/settings/tools');
+        expect([...(line?.querySelectorAll('.option-name') ?? [])].map((name) => name.textContent)).toEqual(['Install', 'Tesseract']);
+    });
+
+    /** A missing tool keeps its short reason after the task's name, as a missing connection does. */
+    it('names the task before a missing tool when a pinned task is refused', () => {
+        window.appState.taskDefinitions = [{key: 'ocr', label: 'Convert', category: 'convert', task_picker_eligible: true, supports_multi_select: true,
+            tool_refusal: "Tesseract is not installed, or not on this machine's PATH"}];
+        const shown = vi.spyOn(toast, 'error').mockImplementation(() => undefined);
+
+        void launchPinnedTask('ocr');
+
+        expect(shown).toHaveBeenCalledWith("Convert cannot run. Tesseract is not installed, or not on this machine's PATH.");
+        shown.mockRestore();
+    });
+
     /** A missing connection keeps its short reason after the task's name, as before. */
     it('names the task before a missing connection when a pinned task is refused', () => {
         window.appState.taskDefinitions = [{key: 'sync', label: 'Sync', category: 'convert', task_picker_eligible: true, supports_multi_select: true,

@@ -93,6 +93,9 @@ class ProcessState
 
     /** Why the run's list of files could not be written, so it stopped before its first file, or '' when it was. */
     private string $listNotWritten = '';
+
+    /** The sentence of a run that stopped before its first file because every file needs something missing, or ''. */
+    private string $stoppedAtStart = '';
     private bool $itemStarted = false;
 
     private int $totalChanged = 0;
@@ -160,6 +163,7 @@ class ProcessState
         $this->brokenHardLinkBytes = 0;
         $this->runTimeLimitReachedSeconds = 0;
         $this->listNotWritten = '';
+        $this->stoppedAtStart = '';
         $this->itemStarted = false;
         $this->totalChanged = 0;
         $this->totalMatched = 0;
@@ -202,6 +206,20 @@ class ProcessState
     public function getListNotWritten(): string
     {
         return $this->listNotWritten;
+    }
+
+    /**
+     * Records that the run stopped before its first file because every file needs a tool or a model
+     * that cannot run here, with the sentence that names it.
+     */
+    public function markStoppedAtStart(string $sentence): void
+    {
+        $this->stoppedAtStart = $sentence;
+    }
+
+    public function getStoppedAtStart(): string
+    {
+        return $this->stoppedAtStart;
     }
 
     public function getRunTimeLimitReachedSeconds(): int

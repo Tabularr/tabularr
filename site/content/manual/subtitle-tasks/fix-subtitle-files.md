@@ -211,13 +211,14 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 | `Dont`, `Didnt`, `didn . t` | `Don't`, `Didn't`, `didn't` |
 | `lan` | `Ian` |
 
-Words that look like a misreading stay as they are, such as `li'l`, `Hell!`, the name `McOwen`, a season such as `S0 E1`, the name `Iam` before a capital, the king `Nicolas VIII` written `Vlll`, and `cant`, `wont`, `Ill`, and `Id`, which are words without their apostrophe.
+Words that look like a misreading stay as they are, such as `li'l`, `Hell!`, the name `McOwen`, a season such as `S0 E1`, the name `Iam` before a capital, a Roman numeral such as `VIII` written `Vlll`, and `cant`, `wont`, `Ill`, and `Id`, which are words without their apostrophe.
 
 French, Swedish, and Spanish text get the repairs of their own language:
 
 | Language | Read as | Written as |
 |---|---|---|
 | French | `ll est`, `\|! fait`, `lls sont` | `Il est`, `Il fait`, `Ils sont` |
+| French | `Mais ll faut`, `Que fait-ll`, `où lls sont` | `Mais il faut`, `Que fait-il`, `où ils sont` |
 | French | `Ily a`, `s'ily a` | `Il y a`, `s'il y a` |
 | French | `lci`, `lmpossible`, `ltalie` | `Ici`, `Impossible`, `Italie` |
 | French | `Je I'ai vu`, `I'homme` | `Je l'ai vu`, `l'homme` |
@@ -225,10 +226,11 @@ French, Swedish, and Spanish text get the repairs of their own language:
 | French | `Ft alors` | `Et alors` |
 | Swedish | `SOm` | `Som` |
 | Swedish, Spanish | `g0tt`, `s0y` | `gott`, `soy` |
+| Spanish | `iVamos!`, `-iNo, que es para el viaje!` | `¡Vamos!`, `-¡No, que es para el viaje!` |
 
-French text keeps `Louis II`, `5 lbs`, an English `I'm` inside a French line, and `CA` in capitals, and Spanish keeps a `¡` that OCR read as `i`, because a word such as `iPhone` starts the same way.
+French text keeps `Louis II`, `5 lbs`, an English `I'm` inside a French line, and `CA` in capitals. Spanish writes a small `i` before a capital as `¡` only where the line, or a later line of the same cue, ends in an exclamation mark, and keeps names that start that way, such as `iPhone`, `iPad`, and `iTunes`.
 
-Each subtitle gets the repairs of the language its text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English repairs and never the French ones. When the text is too short to tell its language, the name decides: a subtitle named `.en.srt` gets the English repairs, and so does one named `.enm.srt`, the code for Middle English, which some releases give English subtitles. A subtitle in a language with no list, such as an Italian one, keeps `i ragazzi` as it is, and a subtitle too short to tell whose name says no language gets no repairs.
+Each subtitle gets the repairs of the language its text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English repairs and never the French ones. When the text is too short or too mixed to tell its language, the name decides, and the *Text errors* alert of [New Subtitles](/manual/media-table/new-subtitles) counts the repairs of the same language: a subtitle named `.en.srt` gets the English repairs, and so does one named `.enm.srt`, the code for Middle English, which some releases give English subtitles. A subtitle in a language with no list, such as an Italian one, keeps `i ragazzi` as it is, and a subtitle too short to tell whose name says no language gets no repairs.
 
 ### Lost music notes come back as notes
 

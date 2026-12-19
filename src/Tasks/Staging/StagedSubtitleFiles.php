@@ -56,9 +56,15 @@ final readonly class StagedSubtitleFiles implements WaitingSubtitleFiles
         if (basename(dirname($path)) !== '.tmp') {
             return null;
         }
+        // Only that task's rows, as forVideos() lists them, because the reads and Save of Edit
+        // Subtitles trust a path outside every library for such a file alone.
+        $taskKey = $this->taskRegistry->keyFor(ConvertEmbeddedPictureSubtitlesToSrtFiles::class);
         $rows = $this->repository->listWaiting()->log($this->resultHandler, __METHOD__);
         foreach ($rows->isSuccess() ? $rows->getValue() : [] as $output) {
-            foreach ($output instanceof StagedOutput ? $output->files : [] as $file) {
+            if (!$output instanceof StagedOutput || $output->taskKey !== $taskKey) {
+                continue;
+            }
+            foreach ($output->files as $file) {
                 if ($file->role === StagedFileRole::Beside && PathNormalizer::equalsOnDisk($file->tempPath, $path)) {
                     return new WaitingSubtitleFile($output->id, $output->mediaFileId, $file->tempPath, $file->finalPath);
                 }

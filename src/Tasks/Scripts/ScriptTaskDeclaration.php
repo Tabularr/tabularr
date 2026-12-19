@@ -18,6 +18,7 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -178,6 +179,9 @@ final readonly class ScriptTaskDeclaration
             'connectionKinds' => is_array($value)
                 ? array_map(static fn(mixed $kind): mixed => is_string($kind) ? (MediaKind::tryFrom($kind) ?? $kind) : $kind, $value)
                 : $value,
+            'models' => is_array($value)
+                ? array_map(static fn(mixed $model): mixed => is_string($model) ? (TaskModel::tryFrom($model) ?? $model) : $model, $value)
+                : $value,
             default => $value,
         };
     }
@@ -240,6 +244,9 @@ final readonly class ScriptTaskDeclaration
         }
         if ($parameter->getName() === 'connectionKinds') {
             return is_array($value) && array_filter($value, static fn(mixed $kind): bool => !$kind instanceof MediaKind) === [];
+        }
+        if ($parameter->getName() === 'models') {
+            return is_array($value) && array_filter($value, static fn(mixed $model): bool => !$model instanceof TaskModel) === [];
         }
 
         return match ($type->getName()) {

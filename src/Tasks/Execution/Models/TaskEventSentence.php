@@ -22,7 +22,7 @@ final class TaskEventSentence
 
     private static function counted(TaskRunSummary $summary, TaskDefinition $definition): string
     {
-        if ($summary->runTimeLimitReachedSeconds > 0 || $summary->listNotWritten !== '') {
+        if ($summary->runTimeLimitReachedSeconds > 0 || $summary->listNotWritten !== '' || $summary->stoppedAtStart !== '') {
             return $summary->countsMessage();
         }
 

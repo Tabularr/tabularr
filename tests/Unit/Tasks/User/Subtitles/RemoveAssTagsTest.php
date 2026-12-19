@@ -360,7 +360,7 @@ final class RemoveAssTagsTest extends TestCase
         $provider = self::createStub(SubtitleTrackProvider::class);
         $provider->method('getTrackCollection')->willReturn(Result::successWithObject($tracks));
         $mkv = self::createStub(MkvMergeProvider::class);
-        $mkv->method('getMetadata')->willReturn(['tracks' => []]);
+        $mkv->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $workflow = $this->createMock(SubtitlesWorkflow::class);
         $workflow->expects(self::once())->method('extractFixEmbed')->willReturnCallback(
             /** @param callable(SubtitleTrack, string): Result<string> $fix */

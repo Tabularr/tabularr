@@ -58,7 +58,7 @@ With {setting:tasks.version_tag.enabled} on {page:Settings.FileNaming}, the new 
 
 <!-- task:needs d306d14d -->
 
-It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
+It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with a reason that names the tool, such as "mkvmerge is not installed, or not on this machine's PATH", and the run goes on. A run in which every video needs a tool that cannot run stops before its first video and names the tool. {page:Settings.Tools} shows where Tabularr finds each tool.
 
 It needs the media information of each video, which a library scan reads, both to find the video and, for an MP4, to read its tracks.
 

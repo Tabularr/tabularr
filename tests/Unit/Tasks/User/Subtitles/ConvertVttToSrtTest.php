@@ -393,14 +393,14 @@ final class ConvertVttToSrtTest extends TestCase
     /** Wire the MKV branch so getTrackCollection yields the given collection. */
     private function primeMkvTracks(SubtitleTrackCollection $tracks): void
     {
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject($tracks));
     }
 
     public function testMkvTrackFailureIsADependencyFailure(): void
     {
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')
             ->willReturn(Result::commandFailure('boom'));
 

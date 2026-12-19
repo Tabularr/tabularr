@@ -43,6 +43,8 @@ Every SRT file waits in [Staged Files](/manual/tasks/staged-files), and nothing 
 
 It needs Tesseract and the model of each language it reads, which {page:Settings.Tools} installs: *Install* on the *Tesseract* line downloads the English model, and *Install* on the *Other Subtitle Languages* line the models of Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean. Tesseract's program comes from your system, and the Tesseract line says how to install it there. It also needs mkvmerge and mkvextract for a Matroska file, FFmpeg for any other container, and both FFmpeg and mkvextract for a VobSub track of a file other than Matroska.
 
+While the English model is not installed, the task's row in *Run Task* says so, with where to install it. A run in which every video waits for a model that is not installed stops before its first video and names the model, and a run in which only some videos wait for it converts the others.
+
 ## Options
 
 <!-- task:options 38fe7369 -->
@@ -89,4 +91,4 @@ A picture that shows two lines in two places, such as a sign at the top and dial
 
 ### A Spanish track without its model
 
-The same film's Spanish PGS track is left with "Subtitle 5 is in Spanish, whose model is not installed. Press Install beside Other Subtitle Languages on Settings → Media Tools."
+The same film's Spanish PGS track is left with "Subtitle 5 is in Spanish, whose model is not installed." and "Press Install beside Other Subtitle Languages on Settings → Media Tools."

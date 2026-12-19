@@ -561,6 +561,9 @@ services:
                 # Spawns bin/setup-webhook-job.php, which boots the full container and
                 # publishes on the hub. It forwards the already-resolved values.
                 - App\Web\Setup\SetupWebhookJobLauncher
+                # Spawns bin/waveform-read.php, which boots the full container and publishes on
+                # the hub. It forwards the already-resolved values.
+                - App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher
         tags:
             - phpstan.rules.rule
     -
@@ -1165,6 +1168,7 @@ services:
                 - App\Web\Setup\UnconfirmedWebhookSaves
                 - App\Web\Setup\SetupWebhookJobs
                 - App\Web\Setup\SetupWebhookJobLauncher
+                - App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher
                 - App\ImageCache\PosterFetchLane
                 - App\Web\Query\PreparedSortFiles
                 - App\Web\Services\CliViewerTurn
@@ -1185,6 +1189,7 @@ services:
                 - App\Backup\RestoreLock
                 - App\Backup\BackupRunLock
                 - App\MediaProcessing\Subtitles\Waveform\WaveformReadLock
+                - App\MediaProcessing\Subtitles\Waveform\WaveformReadRequests
                 - App\Library\Libraries\LibraryEditLock
                 - App\Core\Database\LandedRestoreFile
                 - App\Auth\RecoveryAccount
