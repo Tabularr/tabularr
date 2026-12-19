@@ -186,6 +186,45 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertSame($written, in_array('Asking Plex for a library scan of the renamed series again.', $lines, true), implode("\n", $lines));
     }
 
+    /**
+     * A server that waits longer before it reads a folder is asked again only after that wait and a
+     * margin, because Emby starts its wait over on each request, and the marks are compared again
+     * only after it, because Jellyfin reads the series again about its wait after they are written.
+     */
+    public function testAServerThatWaitsLongerIsAskedAgainAndComparedAgainOnlyAfterItsWait(): void
+    {
+        $this->exec("UPDATE connections SET properties_json = '{\"mediaserver.folder_read_wait\": 300}' WHERE config_key = 'plex-1'");
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $began = $this->clock->now();
+        $askedAt = null;
+        $notifier = $this->createMock(MediaServerNotifier::class);
+        $this->notifier = $notifier;
+        $notifier->expects(self::once())->method('rescanTitlesFor')->willReturnCallback(function () use (&$askedAt): array {
+            $askedAt = $this->clock->now();
+
+            return [self::SHOW];
+        });
+        $looks = 0;
+        $writtenAt = [];
+
+        $this->putBack(pause: function () use (&$looks, &$writtenAt): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            if (++$looks === 80) {
+                $this->server->add('5201', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed', key: '5105');
+            }
+            if (count($this->server->writes) > count($writtenAt)) {
+                $writtenAt[] = $this->clock->now();
+            }
+        }, moved: true);
+
+        self::assertNotNull($askedAt);
+        self::assertGreaterThanOrEqual(300 + SettingsRegistry::MEDIASERVER_FOLDER_READ_MARGIN_SECONDS, $askedAt - $began);
+        self::assertGreaterThanOrEqual(300 + SettingsRegistry::MEDIASERVER_FOLDER_READ_MARGIN_SECONDS, $this->clock->now() - ($writtenAt[0] ?? $this->clock->now()), 'The marks are compared again after the wait.');
+    }
+
     /** Emby goes by an NFO that says an old number, and shows two files as one episode. */
     public function testAFileTheServerListsNoMoreHoldsTheOthersUpForAWhileAlone(): void
     {
@@ -700,6 +739,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
             new ResultHandler($this->logger),
             new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused),
             $this->reach(),
+            $this->folderReadWait(),
         );
     }
 

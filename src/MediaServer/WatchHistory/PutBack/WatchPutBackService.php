@@ -26,6 +26,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\MediaServerPause;
 use App\MediaServer\Notify\MediaServerNotifier;
+use App\MediaServer\Notify\ServerFolderReadWait;
 use App\MediaServer\WatchHistory\MediaServerWatchHistories;
 use App\MediaServer\WatchHistory\MediaServerWatchHistory;
 use App\MediaServer\WatchHistory\RunWatchAccounts;
@@ -83,6 +84,7 @@ class WatchPutBackService
         private readonly ResultHandler $resultHandler,
         private readonly MediaServerPause $pause,
         private readonly ConnectionReach $reach,
+        private readonly ServerFolderReadWait $folderReadWait,
     ) {}
 
     /**
@@ -650,7 +652,9 @@ class WatchPutBackService
     }
 
     /**
-     * Waits before the marks are compared again. False when the run was stopped.
+     * Waits before the marks are compared again, and longer for a server that waits longer before it
+     * reads a folder, because Jellyfin reads the series again about its LibraryMonitorDelay after the
+     * marks are written and can drop them. False when the run was stopped.
      *
      * @param callable(): bool $stop
      * @param callable(string): void $say
@@ -659,7 +663,8 @@ class WatchPutBackService
     private function settled(Connection $connection, callable $stop, callable $say, callable $pause): bool
     {
         $began = $this->clock->now();
-        while ($this->clock->now() - $began < SettingsRegistry::WATCH_PUT_BACK_SETTLE_SECONDS) {
+        $settle = $this->folderReadWait->after($connection->id, SettingsRegistry::WATCH_PUT_BACK_SETTLE_SECONDS);
+        while ($this->clock->now() - $began < $settle) {
             if ($stop()) {
                 return false;
             }
@@ -706,6 +711,9 @@ class WatchPutBackService
         $alike = 0;
         $before = '';
         $asked = false;
+        // A server that waits longer before it reads a folder is asked again only after that wait,
+        // because Emby starts its wait over on each request.
+        $askAfter = $this->folderReadWait->after($connection->id, SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS);
         $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         while (true) {
             if ($stop()) {
@@ -738,7 +746,7 @@ class WatchPutBackService
                     $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the series in each library, because it shows some of their files as other episodes in one library than in another.', LogCategory::forClass(self::class));
                 }
             }
-            if (!$asked && ($missing !== [] || $stale) && $elapsed >= SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS) {
+            if (!$asked && ($missing !== [] || $stale) && $elapsed >= $askAfter) {
                 $asked = true;
                 if ($this->notifier->rescanTitlesFor($connection->id, $titlePaths) !== []) {
                     $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the renamed series again.', LogCategory::forClass(self::class));

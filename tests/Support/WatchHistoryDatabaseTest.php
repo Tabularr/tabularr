@@ -100,6 +100,15 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
         return new WatchHistoryRestorer($this->histories(), StubConnectionRegistry::of([$this->connection()]), $this->watchFiles(), new WatchHistoryStore($this->logger), $this->databases(), new WatchRestoreRunFactory(new ResultHandler($this->logger)), new ResultHandler($this->logger));
     }
 
+    /** The waits of the servers, as kept with the connections of the test database. */
+    protected function folderReadWait(): \App\MediaServer\Notify\ServerFolderReadWait
+    {
+        return new \App\MediaServer\Notify\ServerFolderReadWait(
+            new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(ConnectionDataClearRepository::class)),
+            new ResultHandler($this->logger),
+        );
+    }
+
     protected function servers(): WatchHistoryServers
     {
         $repository = new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(ConnectionDataClearRepository::class));
