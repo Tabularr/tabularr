@@ -149,7 +149,8 @@ final class TasksDefinitions
             // passes.
             TaskHandler::class                                => autowire()
                 ->constructorParameter('trackEditLaunchPlanner', get(TrackEditLaunchPlanner::class))
-                ->constructorParameter('titleTagPolicyService', get(\App\Library\TitleTags\TitleTagPolicyService::class)),
+                ->constructorParameter('titleTagPolicyService', get(\App\Library\TitleTags\TitleTagPolicyService::class))
+                ->constructorParameter('waitingFiles', get(\App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles::class)),
             TrackEditLaunchPlanner::class                     => autowire(),
             TrackSnapshotService::class                       => autowire(),
             // The planner is optional for the same reason as TaskHandler's: Retry Deferred and Read

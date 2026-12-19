@@ -33,7 +33,7 @@ use App\Web\Presenters\ViewEscape;
  * when a live refresh patches the list.
  *
  * @param array{
- *     totals: array{count: int, originals: string, outputs: string, change: string, state: string},
+ *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
  *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
  *     runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>,
  *     filter: array{task: string, job: int, search: string, runLabel: string},
@@ -44,7 +44,7 @@ use App\Web\Presenters\ViewEscape;
  * @param DateFormatter|null $dateFormatter The per-request template global.
  */
 
-/** @var array{totals: array{count: int, originals: string, outputs: string, change: string, state: string}, pills: list<array{taskKey: string, label: string, icon: string, count: int}>, needsLook: int, runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>, filter: array{task: string, job: int, search: string, runLabel: string}, pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int}, sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>}, rows: list<array<string, mixed>>} $staged */
+/** @var array{totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string}, pills: list<array{taskKey: string, label: string, icon: string, count: int}>, needsLook: int, runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>, filter: array{task: string, job: int, search: string, runLabel: string}, pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int}, sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>}, rows: list<array<string, mixed>>} $staged */
 $formatter = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter : null;
 $when = static fn(string $at): string => $formatter !== null ? $formatter->eventHtml($at) : ViewEscape::escape($at);
 $totals = $staged['totals'];
@@ -81,9 +81,14 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
     <?php if ($totals['count'] > 0): ?>
         <dl class="sf-totals">
             <div class="sf-stat"><dt>Waiting</dt><dd><?= ViewEscape::escape(CountFormatter::withNoun($totals['count'], 'file', 'files')) ?></dd></div>
+            <?php if ($totals['replaces']): ?>
             <div class="sf-stat"><dt>Originals</dt><dd><?= ViewEscape::escape($totals['originals']) ?></dd></div>
             <div class="sf-stat"><dt>Outputs</dt><dd><?= ViewEscape::escape($totals['outputs']) ?></dd></div>
             <div class="sf-stat sf-stat--<?= ViewEscape::escape($totals['state']) ?>"><dt>Change</dt><dd><?= ViewEscape::escape($totals['change']) ?></dd></div>
+            <?php endif; ?>
+            <?php if ($totals['added'] !== ''): ?>
+            <div class="sf-stat" data-tooltip="The new files Accept puts beside their originals, which stay where they are"><dt>Added</dt><dd><?= ViewEscape::escape($totals['added']) ?></dd></div>
+            <?php endif; ?>
         </dl>
     <?php endif; ?>
 </header>

@@ -44,6 +44,25 @@ final class StagedOutputLocatorTest extends TestCase
         }
     }
 
+    /**
+     * A file that waits in a row is found by the temp path the row names for it, held to the
+     * checks Play holds it to, and a path the row does not name is not found.
+     */
+    public function testAWaitingFileIsFoundOnlyAtTheTempPathItsRowNames(): void
+    {
+        $folder = $this->createTemporaryDirectory('staged-waiting');
+        mkdir($folder . '/.tmp');
+        file_put_contents($folder . '/.tmp/new.srt', "1\n00:00:01,000 --> 00:00:02,000\nOne\n");
+        file_put_contents($folder . '/.tmp/other.srt', 'not staged');
+        $row = new StagedOutput(1, 2, 'ocr', 3, 'source.mkv', 4, 5, [new StagedFile($folder . '/.tmp/new.srt', 'final.en.srt', StagedFileRole::Beside)], 6, '2026-01-01');
+        $repository = self::createStub(StagedOutputRepository::class);
+        $repository->method('find')->willReturn(Result::successWithObject($row));
+        $locator = new StagedOutputLocator($repository, new ResultHandler(self::createStub(LoggerInterface::class)), \Tests\Support\Files\ProbeGuardFactory::probesEverything());
+
+        self::assertSame(realpath($folder . '/.tmp/new.srt'), $locator->waitingPath(1, $folder . '/.tmp/new.srt'));
+        self::assertNull($locator->waitingPath(1, $folder . '/.tmp/other.srt'));
+    }
+
     /** An output that is a link was not written by the app, so it does not play, wherever it points. */
     public function testAnOutputThatIsALinkDoesNotPlay(): void
     {

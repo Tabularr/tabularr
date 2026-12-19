@@ -26,6 +26,7 @@ use App\Library\Access\LibraryPathGuard;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Services\WorkFolderService;
 use App\Library\TitleTags\TitleTagPolicyService;
+use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Models\FileSource;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -48,6 +49,7 @@ use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
 use App\Tasks\TrackEdit\TrackEditPlanAtStart;
 use App\Tasks\TrackEdit\TrackPresetChain;
 use App\Tasks\User\Convert\EditTracks;
+use App\Tasks\User\Subtitles\EditSubtitleFiles;
 
 class TaskHandler
 {
@@ -113,7 +115,28 @@ class TaskHandler
         private readonly ScanFoldersOwedRepository  $owedFolders,
         private readonly ?TrackEditLaunchPlanner    $trackEditLaunchPlanner = null,
         private readonly ?TitleTagPolicyService     $titleTagPolicyService = null,
+        private readonly ?WaitingSubtitleFiles      $waitingFiles = null,
     ) {}
+
+    /**
+     * The paths outside every library left once the SRT files waiting in Staged Files are taken
+     * out, for a run of Edit Subtitle Files alone. Save in Edit Cues writes a waiting file where it
+     * waits, which a Custom Folder puts outside every library, and a path passes only when Staged
+     * Files holds a waiting SRT file at exactly that temp path, the same check the reads of Edit
+     * Subtitles make.
+     *
+     * @param list<string> $outside
+     * @return list<string>
+     */
+    private function withoutWaitingSubtitleFiles(TaskDefinition $definition, array $outside): array
+    {
+        $waitingFiles = $this->waitingFiles;
+        if ($outside === [] || $waitingFiles === null || $definition->getClassName() !== EditSubtitleFiles::class) {
+            return $outside;
+        }
+
+        return array_values(array_filter($outside, static fn(string $path): bool => $waitingFiles->at($path) === null));
+    }
 
     /**
      * @param array<string, mixed> $input
@@ -465,7 +488,7 @@ class TaskHandler
         // while it was allowed keeps running, and its staged output can still be accepted.
         $workFoldersToCreate = [];
         if ($targetPaths !== [] && !$definition->acceptsOutsideLibraryPaths()) {
-            $outside = $this->libraryPathGuard->pathsOutsideLibrary($targetPaths, includeWorkFolders: true);
+            $outside = $this->withoutWaitingSubtitleFiles($definition, $this->libraryPathGuard->pathsOutsideLibrary($targetPaths, includeWorkFolders: true));
             if ($outside !== [] && $this->config->fileSettingBool('tasks_outside_libraries')) {
                 $foldersResult = $this->workFolderService->foldersToCreate($outside);
                 if ($foldersResult->isFailure()) {

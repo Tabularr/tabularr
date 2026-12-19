@@ -34,7 +34,7 @@ import {countNoun, countText, formatCount} from "app/count-formatter";
 import {clickSelection, cuesOf, focusKey, requestStepRender, setCues} from "app/subtitle-step-table";
 import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
 import {VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
-import {onStrip, paintWave, paintWaveSelection} from "app/subtitle-step-waveform";
+import {dragged, onStrip, paintWave, paintWaveSelection} from "app/subtitle-step-waveform";
 
 /**
  * A cue of the file as the server reads it, with the key Edit Subtitle Files finds it by.
@@ -75,8 +75,9 @@ export const MAX_CPS = 20;
 
 const TINT_SHORT = "Shows for less than 0.833 seconds, the shortest time Netflix's subtitle guide allows.";
 const TINT_LONG = "Shows for more than 7 seconds, the longest time Netflix's subtitle guide allows.";
+const TINT_BACKWARDS = "The cue ends before it starts.";
 const TINT_OVERLAP = "The next cue starts before this cue ends.";
-const TINT_GAP = "The next cue follows in less than 0.083 seconds, two frames of a 24-frame video, the shortest gap Netflix's subtitle guide allows.";
+const TINT_GAP = "The next cue follows in less than 0.083 seconds, two frames of a video at 24 frames a second, the shortest gap Netflix's subtitle guide allows.";
 const TINT_FAST = "Asks the viewer to read more than 20 characters a second, the most Netflix's subtitle guide allows for adults.";
 
 /** The units of a time box from the left, in milliseconds. */
@@ -193,7 +194,7 @@ export function cueMeasure(cue, next) {
         gap,
         cps,
         tints: {
-            duration: duration < MIN_DURATION ? TINT_SHORT : duration > MAX_DURATION ? TINT_LONG : "",
+            duration: duration < 0 ? TINT_BACKWARDS : duration < MIN_DURATION ? TINT_SHORT : duration > MAX_DURATION ? TINT_LONG : "",
             gap: gap === null ? "" : gap < 0 ? TINT_OVERLAP : gap < MIN_GAP ? TINT_GAP : "",
             cps: cps !== null && cps > MAX_CPS ? TINT_FAST : "",
         },
@@ -453,6 +454,32 @@ const HEADS = [
 ];
 
 /**
+ * What each row was drawn with, its start, end, text, and warnings, and what its measures show,
+ * so a change draws again only the rows it touched.
+ *
+ * @type {WeakMap<HTMLTableRowElement, string>}
+ */
+const drawnRows = new WeakMap();
+/** @type {WeakMap<HTMLTableRowElement, string>} */
+const drawnMeasures = new WeakMap();
+
+/**
+ * @param {EditedCue} cue
+ * @param {string[]} warnings
+ * @returns {string} what a row of this cue shows, but for its number and its measures
+ */
+function rowContent(cue, warnings) {
+    return `${cue.start}\u0000${cue.end}\u0000${cue.text}\u0000${warnings.join("\n")}`;
+}
+
+/**
+ * Draws the table of the list as the person left it. A change keeps every row whose start, end,
+ * text, and warnings it did not change, and whose boxes hold what they were drawn with, moves or
+ * numbers it again where the change put it, and writes its measures again only where they
+ * changed, which the measures of the row before a changed cue do, because its gap ends at that
+ * cue. Every other row is drawn again, so the table is the same as a full redraw gives, with a
+ * change to one cue of thousands costing that cue's row.
+ *
  * @param {HTMLElement} root
  * @param {string} key
  */
@@ -465,62 +492,12 @@ function paintTable(root, key) {
     const cues = listOf(key);
     const warnings = cueWarnings(cues);
     const measures = cueMeasures(cues);
-    const table = document.createElement("table");
-    table.className = "data-table data-table--sm data-table--sticky data-table--top data-table--select sm-edit-table";
-    const head = table.createTHead().insertRow();
-    head.innerHTML = '<th scope="col" class="data-table__select"><input type="checkbox" data-action-change="subtitles.edit-check-all" aria-label="Check every cue"></th>';
-    for (const [label, className, tip] of HEADS) {
-        const th = document.createElement("th");
-        th.scope = "col";
-        th.className = className;
-        th.textContent = label;
-        if (tip !== "") {
-            th.dataset.tooltip = tip;
-        }
-        head.append(th);
+    const drawn = host.querySelector(":scope > table.sm-edit-table");
+    if (drawn instanceof HTMLTableElement && drawn.dataset.editKey === key && drawn.tBodies[0]) {
+        patchRows(drawn.tBodies[0], cues, warnings, measures);
+    } else {
+        host.replaceChildren(tableOf(key, cues, warnings, measures));
     }
-    const body = table.createTBody();
-    cues.forEach((cue, index) => {
-        const row = body.insertRow();
-        row.dataset.editRow = String(index);
-        row.classList.toggle("is-warned", warnings[index].length > 0);
-        const number = index + 1;
-        const check = row.insertCell();
-        check.className = "data-table__select";
-        check.append(checkbox(number));
-        const play = row.insertCell();
-        play.className = "data-table__num";
-        const playButton = button(String(number), `Play cue ${number}`, "sm-edit-play");
-        playButton.dataset.action = "subtitles.edit-play";
-        play.append(playButton);
-        if (warnings[index].length > 0) {
-            const mark = document.createElement("span");
-            mark.className = "sm-edit-warn";
-            mark.setAttribute("role", "img");
-            mark.setAttribute("aria-label", warnings[index].join(" "));
-            mark.dataset.tooltip = warnings[index].join(" ");
-            mark.innerHTML = iconHtml("status-warning");
-            play.append(mark);
-        }
-        row.insertCell().append(timeField(cue.start, "start", number));
-        row.insertCell().append(timeField(cue.end, "end", number));
-        for (const measure of ["duration", "gap", "cps"]) {
-            const cell = row.insertCell();
-            cell.className = "data-table__num sm-edit-measure";
-            cell.dataset.editMeasure = measure;
-        }
-        paintMeasures(row, measures[index]);
-        const text = document.createElement("textarea");
-        text.className = "control control--sm control--fit sm-edit-text";
-        text.value = cue.text;
-        text.defaultValue = cue.text;
-        text.rows = Math.max(1, cue.text.split("\n").length);
-        text.dataset.editField = "text";
-        text.dataset.actionChange = "subtitles.edit-field";
-        text.setAttribute("aria-label", `Text of cue ${number}`);
-        row.insertCell().append(text);
-    });
-    host.replaceChildren(table);
     paintSelection(root, model);
     paintWarnings(root, warnings);
     paintHistory(root, model);
@@ -542,6 +519,168 @@ function paintTable(root, key) {
 }
 
 /**
+ * @param {string} key
+ * @param {EditedCue[]} cues
+ * @param {string[][]} warnings
+ * @param {Measures[]} measures
+ * @returns {HTMLTableElement}
+ */
+function tableOf(key, cues, warnings, measures) {
+    const table = document.createElement("table");
+    table.className = "data-table data-table--sm data-table--sticky data-table--top data-table--select sm-edit-table";
+    table.dataset.editKey = key;
+    const head = table.createTHead().insertRow();
+    head.innerHTML = '<th scope="col" class="data-table__select"><input type="checkbox" data-action-change="subtitles.edit-check-all" aria-label="Check every cue"></th>';
+    for (const [label, className, tip] of HEADS) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.className = className;
+        th.textContent = label;
+        if (tip !== "") {
+            th.dataset.tooltip = tip;
+        }
+        head.append(th);
+    }
+    const body = table.createTBody();
+    cues.forEach((cue, index) => body.append(cueRow(cue, index, warnings[index], measures[index])));
+    return table;
+}
+
+/**
+ * @param {EditedCue} cue
+ * @param {number} index
+ * @param {string[]} warnings
+ * @param {Measures} measures
+ * @returns {HTMLTableRowElement}
+ */
+function cueRow(cue, index, warnings, measures) {
+    const row = document.createElement("tr");
+    row.dataset.editRow = String(index);
+    row.classList.toggle("is-warned", warnings.length > 0);
+    const number = index + 1;
+    const check = row.insertCell();
+    check.className = "data-table__select";
+    check.append(checkbox(number));
+    const play = row.insertCell();
+    play.className = "data-table__num";
+    const playButton = button(String(number), `Play cue ${number}`, "sm-edit-play");
+    playButton.dataset.action = "subtitles.edit-play";
+    play.append(playButton);
+    if (warnings.length > 0) {
+        const mark = document.createElement("span");
+        mark.className = "sm-edit-warn";
+        mark.setAttribute("role", "img");
+        mark.setAttribute("aria-label", warnings.join(" "));
+        mark.dataset.tooltip = warnings.join(" ");
+        mark.innerHTML = iconHtml("status-warning");
+        play.append(mark);
+    }
+    row.insertCell().append(timeField(cue.start, "start", number));
+    row.insertCell().append(timeField(cue.end, "end", number));
+    for (const measure of ["duration", "gap", "cps"]) {
+        const cell = row.insertCell();
+        cell.className = "data-table__num sm-edit-measure";
+        cell.dataset.editMeasure = measure;
+    }
+    paintMeasures(row, measures);
+    const text = document.createElement("textarea");
+    text.className = "control control--sm control--fit sm-edit-text";
+    text.value = cue.text;
+    text.defaultValue = cue.text;
+    text.rows = Math.max(1, cue.text.split("\n").length);
+    text.dataset.editField = "text";
+    text.dataset.actionChange = "subtitles.edit-field";
+    text.setAttribute("aria-label", `Text of cue ${number}`);
+    row.insertCell().append(text);
+    drawnRows.set(row, rowContent(cue, warnings));
+    return row;
+}
+
+/**
+ * Brings the drawn rows to the list: a row that shows a cue as it is now stays, in its new place
+ * and with its new number, and the rows of changed cues are drawn again.
+ *
+ * @param {HTMLTableSectionElement} body
+ * @param {EditedCue[]} cues
+ * @param {string[][]} warnings
+ * @param {Measures[]} measures
+ */
+function patchRows(body, cues, warnings, measures) {
+    /** @type {Map<string, HTMLTableRowElement[]>} */
+    const kept = new Map();
+    for (const row of body.rows) {
+        const content = drawnRows.get(row);
+        if (content !== undefined) {
+            kept.set(content, [...(kept.get(content) ?? []), row]);
+        }
+    }
+    const placed = cues.map((cue, index) => {
+        const same = kept.get(rowContent(cue, warnings[index]));
+        const found = same?.findIndex((row) => holdsAsDrawn(row, cue)) ?? -1;
+        if (!same || found < 0) {
+            return cueRow(cue, index, warnings[index], measures[index]);
+        }
+        const row = same.splice(found, 1)[0];
+        if (Number(row.dataset.editRow) !== index) {
+            numberRow(row, index);
+        }
+        paintMeasures(row, measures[index]);
+        return row;
+    });
+    // The rows no cue keeps go first, so every kept row after a changed one stays where it is,
+    // because moving a row makes the browser lay the whole table out again.
+    for (const rest of kept.values()) {
+        rest.forEach((row) => row.remove());
+    }
+    let at = body.firstElementChild;
+    for (const row of placed) {
+        if (row === at) {
+            at = at.nextElementSibling;
+        } else {
+            body.insertBefore(row, at);
+        }
+    }
+}
+
+/**
+ * Whether a row's boxes hold what they were drawn with, which typing that was never taken
+ * changes, and which a full redraw would put back.
+ *
+ * @param {HTMLTableRowElement} row
+ * @param {EditedCue} cue
+ * @returns {boolean}
+ */
+function holdsAsDrawn(row, cue) {
+    const box = (/** @type {string} */ field) => /** @type {HTMLInputElement | HTMLTextAreaElement | null} */ (row.querySelector(`[data-edit-field="${field}"]`));
+    const start = box("start");
+    const end = box("end");
+    const text = box("text");
+    return start?.value === formatTime(cue.start) && start.defaultValue === start.value
+        && end?.value === formatTime(cue.end) && end.defaultValue === end.value
+        && text?.value === cue.text && text.defaultValue === text.value;
+}
+
+/**
+ * Gives a kept row the number of the place a change moved it to.
+ *
+ * @param {HTMLTableRowElement} row
+ * @param {number} index
+ */
+function numberRow(row, index) {
+    const number = index + 1;
+    row.dataset.editRow = String(index);
+    row.querySelector('[data-edit-field="check"]')?.setAttribute("aria-label", `Check cue ${number}`);
+    const play = row.querySelector(".sm-edit-play");
+    if (play) {
+        play.textContent = String(number);
+        play.setAttribute("aria-label", `Play cue ${number}`);
+    }
+    row.querySelector('[data-edit-field="start"]')?.setAttribute("aria-label", `Start of cue ${number}`);
+    row.querySelector('[data-edit-field="end"]')?.setAttribute("aria-label", `End of cue ${number}`);
+    row.querySelector('[data-edit-field="text"]')?.setAttribute("aria-label", `Text of cue ${number}`);
+}
+
+/**
  * Writes a row's measures in its cells, tinting each past its limit with the reason as its
  * tooltip.
  *
@@ -554,6 +693,11 @@ function paintMeasures(row, measures) {
         gap: measures.gap === null ? "" : (measures.gap / 1000).toFixed(3),
         cps: measures.cps === null ? "" : measures.cps.toFixed(1),
     };
+    const shown = `${values.duration}\u0000${values.gap}\u0000${values.cps}\u0000${measures.tints.duration}\u0000${measures.tints.gap}\u0000${measures.tints.cps}`;
+    if (drawnMeasures.get(row) === shown) {
+        return;
+    }
+    drawnMeasures.set(row, shown);
     for (const cell of row.querySelectorAll("[data-edit-measure]")) {
         const measure = /** @type {"duration" | "gap" | "cps"} */ (/** @type {HTMLElement} */ (cell).dataset.editMeasure);
         const tint = measures.tints[measure];
@@ -1153,6 +1297,23 @@ onStrip({
             return;
         }
         at.cues[index] = {...cue, start, end};
+        commit(root, at.cues, null);
+    },
+    nudge(root, edge, by, total) {
+        const at = context(root);
+        if (!at || at.model.checked.size !== 1) {
+            return;
+        }
+        const index = Array.from(at.model.checked)[0];
+        const cue = at.cues[index];
+        if (!cue) {
+            return;
+        }
+        const times = dragged(cue, edge, by, total);
+        if (cue.start === times.start && cue.end === times.end) {
+            return;
+        }
+        at.cues[index] = {...cue, ...times};
         commit(root, at.cues, null);
     },
     seek(root, ms) {

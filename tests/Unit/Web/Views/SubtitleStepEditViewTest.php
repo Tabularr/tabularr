@@ -26,12 +26,19 @@ final class SubtitleStepEditViewTest extends TestCase
         );
     }
 
-    private function render(string $focus): string
+    public function testTheWaveformAsksForTheTrackInTheSubtitlesLanguage(): void
+    {
+        $html = $this->render('external:41:/tv/Show/Show S01E01.en.srt', 'en"x');
+
+        self::assertStringContainsString('<div class="sm-wave" data-edit-wave data-video-id="41" data-language="en&quot;x"', $html);
+    }
+
+    private function render(string $focus, string $language = 'en'): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_subtitle-step-edit.php', [
             'panel' => [
                 'focus' => $focus, 'videoName' => 'S01E01', 'name' => 'Show S01E01.en.srt', 'position' => 1, 'total' => 1,
-                'previous' => '', 'next' => '', 'state' => 'ready', 'reason' => '', 'videoId' => 41,
+                'previous' => '', 'next' => '', 'state' => 'ready', 'reason' => '', 'videoId' => 41, 'language' => $language,
                 'cues' => [['key' => '1000:a', 'start' => 1000, 'end' => 2000, 'text' => 'Hi']],
             ],
             'cspNonce' => 'n',

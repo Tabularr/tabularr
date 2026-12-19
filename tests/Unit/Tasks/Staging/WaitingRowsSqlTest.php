@@ -78,7 +78,9 @@ final class WaitingRowsSqlTest extends TestCase
         self::assertSame([0, 50_000, 90_000], array_map(static fn(StagedOutput $row): int => $row->replacedBytes(), $rows));
         $summary = self::assertSucceeded($table->waitingSummary());
         self::assertSame(140_000, $summary->originalBytes, 'the videos the SRT files are added beside stay, so no total counts them');
-        self::assertSame(209_350, $summary->outputBytes);
+        self::assertSame(140_000, $summary->outputBytes, 'the outputs count only the rows that replace a file, as the originals do');
+        self::assertSame(69_350, $summary->addedBytes, 'the SRT file added beside its video has a total of its own');
+        self::assertSame(2, $summary->replacingRows);
 
         // An added row sorts by the size it adds, the size its column leads with.
         $bySize = self::assertSucceeded($table->waitingPage(new WaitingRowsFilter(), WaitingRowsOrder::Size, true, 1, 25));

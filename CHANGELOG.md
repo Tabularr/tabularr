@@ -417,8 +417,10 @@ All notable changes to this project are documented here. The format follows
   row follows as you drag, with each drag one change for Undo. A cue that overlaps the one before
   it sits on a second row, so both stay whole. The strip moves only when you scroll it, zoom it from
   3 to 60 seconds, or drag the frame on the line under it, and a click on the sound moves the video
-  there. The first time for a video, Tabularr reads its sound, which takes a few seconds for an
-  episode, and keeps it under Audio Reading Retention and Most Space for Audio Readings.
+  there. The waveform draws nothing for sound more than 42 dB below full scale and rises faster
+  near the top, so speech stands out over music. The first time for a video, Tabularr reads its
+  sound, which takes a few seconds for an episode, and keeps it under Audio Reading Retention and
+  Most Space for Audio Readings.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -607,6 +609,22 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Picture subtitles are called image-based subtitles.** Every page and guide that said
   picture subtitle, such as the manual pages of Convert to MP4 and Repair Duration Mismatch, says
   image-based subtitle, as Edit Subtitles already did.
+- **UI — The waveform of Edit Subtitles reads the sound in the background, in the subtitle's
+  language, and says how far it has got.** The first read of a video's sound runs in a process of
+  its own, so every other page of Tabularr answers while a long film is read. It reads the audio
+  track in the subtitle's language, or the default track when none is in that language, and the
+  strip says how many of the video's minutes it has read. Stop, Hide Waveform, closing the dialog,
+  or leaving the page stops the read and keeps nothing, while a second tab that waits for the same
+  sound shares the one read and keeps it going. A video with no audio track says so, and a read
+  that ends on an error says that the sound could not be read rather than wait.
+
+- **Processing — Most Space for Audio Readings holds the speech profiles and the waveforms
+  together.** The setting is one space for both, and past it the least recently used of either is
+  deleted first, where each had a space of that size of its own.
+
+- **UI — A change in Edit Cues draws again only the rows it changed.** On a subtitle of 3,000
+  cues, a change takes about a third of the time it took, because the other rows stay as they are.
+
 - **Tasks — The highlighted reason of a file names its cause.** A file whose tracks were all left
   for one cause shows that cause as its reason, such as "Tesseract's English model is not
   installed", with the step to mend it below, in place of a general line such as "No picture
@@ -1222,10 +1240,25 @@ All notable changes to this project are documented here. The format follows
   not checked after the check of its subtitle had ended, until the dialog moved to another subtitle,
   while the row behind it already showed the result. The strip is now drawn again when the check
   of its subtitle, or of another subtitle its Review opened, ends.
+- **UI — The waveform takes every press of a held arrow key, and draws at its full width after a
+  change.** Shift, Ctrl, or Ctrl and Shift with an arrow key pressed quickly moved a cue only once,
+  and after some changes the strip drew its ruler and boxes squeezed into its left edge until it
+  was zoomed.
+- **UI — Edit Subtitles reads an SRT file that waits in Staged Files in a Custom Folder.**
+  While Working File Location is Custom Folder, Edit Cues in Staged Files said the waiting file was
+  a link to a file outside every library, and showed no cues, and Save said the file was not in the
+  library. The Edit step, the player, and Download now read it there, and Save writes it where it
+  waits.
+- **UI — Edit Cues says that a cue ends before it starts.** The Duration of such a cue said it
+  showed for less than 0.833 seconds.
+
 - **Tasks — Staged Files counts a file a task adds beside its original as added.** A row of
   Convert Embedded Image-Based Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
   Originals and Change counted every video as replaced, although Accept adds the SRT file beside its
   video and the video stays. Such a row now shows the size it adds, such as +69.35 KB Added, with no
+  share or bar. Originals, Outputs, and Change at the top count only the rows that replace a file,
+  Added counts the new files apart, the sorts by size and by share count only what Accept
+  replaces, and the page and the Accept button say that a new file is put beside its original.
   share or bar, the totals and the sorts by size and by share count only what Accept replaces, and
   the page and the Accept button say that a new file is put beside its original.
 - **Deploy — A step of an update that is tried again keeps its number.** The Updating the
