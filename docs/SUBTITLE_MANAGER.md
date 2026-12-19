@@ -895,10 +895,12 @@ A check belongs to a subtitle's exact content and the video it was checked on, b
 sync belongs to the pair. `media_subtitle_checks` therefore keys it by the xxh128 of the subtitle
 file's whole content, which also reads the middle of a subtitle larger than the 128 KB the edge
 hash covers, and by the edge hash and size of the video, so a rename or a move of either file
-keeps the check without anyone carrying it. The video of a subtitle file is a live video of the
-media item they share, as [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) describes, and when the item
-holds more than one it is the video in the same folder whose name the subtitle's name starts
-with. A row of `media_new_subtitles` is one subtitle on the page, and it follows its subtitle file
+keeps the check without anyone carrying it. A subtitle file has a line of versions of its own,
+which names the line of its video, as [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) "A side file has a
+line of its own" describes, so the video of a subtitle file is a live video of that line, the
+subtitle's line read as `COALESCE(video_item_id, id)`, and a check and a row of the page stay on
+the video's line. A subtitle whose line names no video, as one whose name starts with neither copy
+of an episode, keeps them on its own line. A row of `media_new_subtitles` is one subtitle on the page, and it follows its subtitle file
 to each new `media_files` row. A subtitle track inside
 a video is a row that names the video's `media_files` row and the track's `track_number`, and its
 hash is the key the caller gives the track's content.
@@ -1733,9 +1735,10 @@ that row whether the tree holds it or not, so it names no row as missing.
 
 ### A row follows its file to the episode
 
-`media_new_subtitles.media_item_id` is the media item of the file the row names. A subtitle that
-a subtitle manager reports before a scan has registered its video joins the title's own item,
-because a companion may find an episode and never create one. Until its video is registered, the
+`media_new_subtitles.media_item_id` is the line of the video the row's file goes with, which is
+`COALESCE(video_item_id, id)` of the file's own line. A subtitle that a subtitle manager reports
+before a scan has registered its video gets a line of its own that names no video, because a
+companion may find an episode and never create one. Until its video is registered, the
 group of a series row with no episode says "Episode not matched", and
 `NewSubtitleRowText::groupSub()` says Movie only for a title whose kind is movie.
 
@@ -1744,17 +1747,20 @@ Registering a video is a scan's work, as LIBRARY_SCAN_CONTRACT.md says, so
 live video on the subtitle's item. It queues a plain scan of the title's folder through
 `ChangeScanQueue`, as the folder watcher queues one, so a scan that already waits takes the folder
 in, and a library whose first scan has not started reads the folder then. That scan registers the
-video, and its `CompanionItemReclaimer` moves the subtitle file to the episode's item.
+video, and its `CompanionItemReclaimer` gives the subtitle's line the video's line.
 
 The row follows its file through the trigger `media_new_subtitles_follow_file`, which
-`CurrentSchema::newSubtitlesFollowFileTrigger()` declares on `media_files`. Whenever a file gets
-another media item, its rows take that item, so the page shows the season and the episode and a
-request to Bazarr names the episode. It is a trigger because several statements write
-`media_files.media_item_id`: `relinkMediaFileItem()` for the reclaimer, `UnparsedNameRereader`,
-`FilmExtraItemMover`, and the revive after a purge, and the statements that renumber a part and fold
-two titles into one. The check the row names moves with it when it was made on the earlier item,
-so a later rewrite of the video still carries it, and when the new item already holds the same
-check the row names that one. A file that loses its item keeps its row where it was. Schema step
+`CurrentSchema::newSubtitlesFollowFileTrigger()` declares on `media_files`, and through the triggers
+of `CurrentSchema::sideFileLineTriggers()`, which move the rows when a subtitle's line takes or leaves
+a video. Whenever a file gets another line, or its line another video, its rows take the line of the
+video it goes with, so the page shows the season and the episode and a
+request to Bazarr names the episode. They are triggers because several statements write
+`media_files.media_item_id` or `media_items.video_item_id`: `placeSideFile()` for the reclaimer,
+`UnparsedNameRereader`, `FilmExtraItemMover`, and the revive after a purge, and the statements that
+renumber a part and fold two titles into one. The check the row names moves with it when it was
+made on the earlier line, so a later rewrite of the video still carries it, and when the new line
+already holds the same check the row names that one. A file that loses its line keeps its row where
+it was. Schema step
 276 adds the trigger and moves the rows an earlier version left on the item of a series.
 
 ## Routes
