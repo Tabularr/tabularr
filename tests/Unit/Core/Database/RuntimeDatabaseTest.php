@@ -187,6 +187,8 @@ final class RuntimeDatabaseTest extends TestCase
             'idx_job_listed_files_path',
             'idx_job_file_reasons_summary',
             'idx_job_data_groups_job_key',
+            'idx_job_data_group_items_list',
+            'idx_job_data_group_items_job',
         ];
 
         $result = $main->query(

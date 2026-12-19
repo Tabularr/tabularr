@@ -218,14 +218,16 @@ final class TaskJobRepositoryCoverageTest extends TestCase
         $this->db->exec("INSERT INTO runtime.job_files (job_id, media_file_id) VALUES (1, 10), (2, 10)");
         $this->db->exec("INSERT INTO runtime.job_logs (job_id, raw_output) VALUES (1, 'one'), (2, 'two')");
         $this->db->exec("INSERT INTO runtime.job_data_groups (job_id, group_key) VALUES (1, 'one'), (2, 'two')");
+        $this->db->exec("INSERT INTO runtime.job_data_group_items (job_id, group_key, list_key, position, item_json) VALUES (1, 'one', 'moves', 0, '{}'), (2, 'two', 'moves', 0, '{}')");
         $this->db->exec("INSERT INTO job_preset_snapshots (job_id, position, preset_name, task_key, options_json) VALUES (1, 0, 'First', 'scan', '{}')");
-        self::assertSame([['success', ['deleted' => 1, 'kept' => 0, 'active' => 1]], [2, 2, 2, 2, 0]], [
+        self::assertSame([['success', ['deleted' => 1, 'kept' => 0, 'active' => 1]], [2, 2, 2, 2, '2', 0]], [
             $this->outcome($this->repo->bulkDelete([1, 1, 2, 999])),
             [
                 $this->db->querySingle('SELECT id FROM jobs'),
                 $this->db->querySingle('SELECT job_id FROM runtime.job_files'),
                 $this->db->querySingle('SELECT job_id FROM runtime.job_logs'),
                 $this->db->querySingle('SELECT job_id FROM runtime.job_data_groups'),
+                $this->db->querySingle('SELECT group_concat(job_id) FROM runtime.job_data_group_items'),
                 $this->db->querySingle('SELECT COUNT(*) FROM job_preset_snapshots'),
             ],
         ]);

@@ -32,6 +32,9 @@ use App\Tasks\Execution\History\JobListedFileRepository;
  *
  * - runtime.job_data_groups holds one row per job and group_key, storing the shared
  *   aggregate values such as a season's average bitrate.
+ * - runtime.job_data_group_items holds the items of the lists a group keeps, such as the moves
+ *   a rename wrote down for its Undo, one row each, so an append writes one row however long
+ *   the list is.
  * - runtime.job_files.data_group_id and data_json hold the per-file synthetic values,
  *   directly on the file's row, which job creation already inserted.
  */
@@ -110,8 +113,11 @@ class TaskResultRepository
     /**
      * Appends one item to the list `$listKey` of a group, creating the group on its first item.
      *
-     * One statement does the read and the write, so items from one run land in the order
-     * they were appended and none is lost to a concurrent append.
+     * The item is a row of its own at the list's next position, so the append writes that row and
+     * reads only the list's last position, however long the list is. The group row is made on the
+     * first item, because its `created_at` says when the job began its lists. Both writes are one
+     * transaction, and the position is read and written by one statement, so items from one run land
+     * in the order they were appended and none is lost to a concurrent append.
      *
      * @param array<string, mixed> $item
      * @return Result<int> The rows written.
@@ -120,30 +126,65 @@ class TaskResultRepository
     {
         $itemJson = Json::encodeStored($item);
         if ($itemJson === null) {
-            return Result::invalidJsonFailure('Could not encode runtime.job_data_groups.data_json as JSON: ' . json_last_error_msg());
+            return Result::invalidJsonFailure('Could not encode runtime.job_data_group_items.item_json as JSON: ' . json_last_error_msg());
         }
 
-        return $this->sqliteStatementRunner->execute(
-            'INSERT INTO "runtime"."job_data_groups" (job_id, group_key, group_label, data_json, created_at)
-             VALUES (:job_id, :group_key, NULL, json_object(:list_key, json_array(json(:item))), CURRENT_TIMESTAMP)
-             ON CONFLICT(job_id, group_key) DO UPDATE SET
-                 data_json = json_insert(
-                     CASE WHEN json_type(job_data_groups.data_json, :list_path) = \'array\'
-                          THEN job_data_groups.data_json
-                          ELSE json_set(job_data_groups.data_json, :list_path, json_array()) END,
-                     :list_path || \'[#]\',
-                     json(:item)
-                 )',
-            [
-                ':job_id' => [$jobId, SQLITE3_INTEGER],
-                ':group_key' => [$groupKey, SQLITE3_TEXT],
-                ':list_key' => [$listKey, SQLITE3_TEXT],
-                ':list_path' => ['$.' . $listKey, SQLITE3_TEXT],
-                ':item' => [$itemJson, SQLITE3_TEXT],
-            ],
-            'appendToGroupList',
-            LogCategory::forClass(self::class),
+        $failure = null;
+        $written = 0;
+        $committed = $this->transactionRunner->runImmediateOn(
+            RuntimeDatabase::SCHEMA_ALIAS,
+            'job_data_group_items',
+            function () use ($jobId, $groupKey, $listKey, $itemJson, &$failure, &$written): bool {
+                $group = $this->sqliteStatementRunner->execute(
+                    'INSERT INTO "runtime"."job_data_groups" (job_id, group_key, group_label, data_json, created_at)
+                     VALUES (:job_id, :group_key, NULL, \'{}\', CURRENT_TIMESTAMP)
+                     ON CONFLICT(job_id, group_key) DO NOTHING',
+                    [
+                        ':job_id' => [$jobId, SQLITE3_INTEGER],
+                        ':group_key' => [$groupKey, SQLITE3_TEXT],
+                    ],
+                    'appendToGroupList(group)',
+                    LogCategory::forClass(self::class),
+                );
+                if ($group->isFailure()) {
+                    $failure = $group;
+
+                    return false;
+                }
+                $appended = $this->sqliteStatementRunner->execute(
+                    'INSERT INTO "runtime"."job_data_group_items" (job_id, group_key, list_key, position, item_json)
+                     SELECT :job_id, :group_key, :list_key, COALESCE(MAX(position) + 1, 0), :item
+                       FROM "runtime"."job_data_group_items"
+                      WHERE group_key = :group_key AND list_key = :list_key AND job_id = :job_id',
+                    [
+                        ':job_id' => [$jobId, SQLITE3_INTEGER],
+                        ':group_key' => [$groupKey, SQLITE3_TEXT],
+                        ':list_key' => [$listKey, SQLITE3_TEXT],
+                        ':item' => [$itemJson, SQLITE3_TEXT],
+                    ],
+                    'appendToGroupList(item)',
+                    LogCategory::forClass(self::class),
+                );
+                if ($appended->isFailure()) {
+                    $failure = $appended;
+
+                    return false;
+                }
+                $written = $appended->getValue();
+
+                return true;
+            },
+            'TaskResultRepository appendToGroupList',
         );
+        if ($committed === false) {
+            $message = 'Could not append to the list ' . $listKey . ' of the group ' . $groupKey . ': ' . $this->db->lastErrorMsg();
+
+            return $failure === null
+                ? Result::databaseFailure($message)->withCategory(LogCategory::forClass(self::class))
+                : Result::databaseFailure($message)->withCategory(LogCategory::forClass(self::class))->withCause($failure);
+        }
+
+        return Result::successWithInt($written, 'Group list item appended.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -154,12 +195,14 @@ class TaskResultRepository
     public function dropLastOfGroupList(int $jobId, string $groupKey, string $listKey): Result
     {
         return $this->sqliteStatementRunner->execute(
-            'UPDATE "runtime"."job_data_groups" SET data_json = json_remove(data_json, :last_path)
-              WHERE job_id = :job_id AND group_key = :group_key',
+            'DELETE FROM "runtime"."job_data_group_items" WHERE id = (
+                 SELECT id FROM "runtime"."job_data_group_items"
+                  WHERE group_key = :group_key AND list_key = :list_key AND job_id = :job_id
+                  ORDER BY position DESC LIMIT 1)',
             [
                 ':job_id'    => [$jobId, SQLITE3_INTEGER],
                 ':group_key' => [$groupKey, SQLITE3_TEXT],
-                ':last_path' => ['$.' . $listKey . '[#-1]', SQLITE3_TEXT],
+                ':list_key'  => [$listKey, SQLITE3_TEXT],
             ],
             'dropLastOfGroupList',
             LogCategory::forClass(self::class),
@@ -167,7 +210,9 @@ class TaskResultRepository
     }
 
     /**
-     * The decoded values of one group, or an empty array when the job has no such group.
+     * The decoded values of one group, with each of its lists after them in the order the lists were
+     * begun, or an empty array when the job has no such group. A list whose every item was taken
+     * away is not among them.
      *
      * @return Result<array<string, mixed>>
      */
@@ -194,6 +239,27 @@ class TaskResultRepository
             $values = [];
         }
         $values = Cast::toStringKeyedArray($values);
+        $items = $this->sqliteStatementRunner->fetchAll(
+            'SELECT list_key, item_json FROM "runtime"."job_data_group_items"
+              WHERE job_id = :job_id AND group_key = :group_key ORDER BY id',
+            [
+                ':job_id' => [$jobId, SQLITE3_INTEGER],
+                ':group_key' => [$groupKey, SQLITE3_TEXT],
+            ],
+            'findGroupValues(items)',
+            LogCategory::forClass(self::class),
+        );
+        if ($items->isFailure()) {
+            return $items;
+        }
+        $lists = [];
+        foreach ($items->getValue() as $item) {
+            $lists[RowCast::string($item['list_key'] ?? null)][] = Json::decodeStored(RowCast::string($item['item_json'] ?? null), $itemError);
+        }
+        foreach ($lists as $listKey => $list) {
+            $values[$listKey] = $list;
+        }
+
         return Result::successWithArray(
             $values,
             'Group values loaded.',
@@ -212,14 +278,15 @@ class TaskResultRepository
     public function groupListItemsStartingWith(string $groupKey, string $listKey, string $field, string $prefix): Result
     {
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT g.job_id AS job_id, g.created_at AS since, CAST(item.key AS INTEGER) AS position, item.value AS item
-               FROM "runtime"."job_data_groups" g, json_each(g.data_json, :list_path) item
-              WHERE g.group_key = :group_key
-                AND substr(CASE WHEN item.type = \'object\' THEN json_extract(item.value, :field_path) END, 1, :length) = :prefix
-              ORDER BY g.job_id, CAST(item.key AS INTEGER)',
+            'SELECT i.job_id AS job_id, g.created_at AS since, i.position AS position, i.item_json AS item
+               FROM "runtime"."job_data_group_items" i
+               LEFT JOIN "runtime"."job_data_groups" g ON g.job_id = i.job_id AND g.group_key = i.group_key
+              WHERE i.group_key = :group_key AND i.list_key = :list_key
+                AND substr(CASE WHEN json_type(i.item_json) = \'object\' THEN json_extract(i.item_json, :field_path) END, 1, :length) = :prefix
+              ORDER BY i.job_id, i.position',
             [
                 ':group_key'  => [$groupKey, SQLITE3_TEXT],
-                ':list_path'  => ['$.' . $listKey, SQLITE3_TEXT],
+                ':list_key'   => [$listKey, SQLITE3_TEXT],
                 ':field_path' => ['$.' . $field, SQLITE3_TEXT],
                 ':length'     => [mb_strlen($prefix), SQLITE3_INTEGER],
                 ':prefix'     => [$prefix, SQLITE3_TEXT],
@@ -241,15 +308,16 @@ class TaskResultRepository
     public function groupListItemsWithFieldAfter(string $groupKey, string $listKey, string $field, int $jobId): Result
     {
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT g.job_id AS job_id, g.created_at AS since, CAST(item.key AS INTEGER) AS position, item.value AS item
-               FROM "runtime"."job_data_groups" g, json_each(g.data_json, :list_path) item
-              WHERE g.group_key = :group_key AND g.job_id > :job_id
-                AND item.type = \'object\' AND json_type(item.value, :field_path) IS NOT NULL
-              ORDER BY g.job_id, CAST(item.key AS INTEGER)',
+            'SELECT i.job_id AS job_id, g.created_at AS since, i.position AS position, i.item_json AS item
+               FROM "runtime"."job_data_group_items" i
+               LEFT JOIN "runtime"."job_data_groups" g ON g.job_id = i.job_id AND g.group_key = i.group_key
+              WHERE i.group_key = :group_key AND i.list_key = :list_key AND i.job_id > :job_id
+                AND json_type(i.item_json) = \'object\' AND json_type(i.item_json, :field_path) IS NOT NULL
+              ORDER BY i.job_id, i.position',
             [
                 ':group_key'  => [$groupKey, SQLITE3_TEXT],
                 ':job_id'     => [$jobId, SQLITE3_INTEGER],
-                ':list_path'  => ['$.' . $listKey, SQLITE3_TEXT],
+                ':list_key'   => [$listKey, SQLITE3_TEXT],
                 ':field_path' => ['$.' . $field, SQLITE3_TEXT],
             ],
             'groupListItemsWithFieldAfter',
@@ -318,14 +386,14 @@ class TaskResultRepository
         $in = SqlFragment::placeholders($jobIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         /* sql-identifier: a run of named placeholders, one per bound id */
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT g.job_id AS job_id, COUNT(*) AS list_length
-             FROM "runtime"."job_data_groups" g, json_each(g.data_json, :list_path) item
-             WHERE g.group_key = :group_key AND g.job_id IN (' . $in->sql . ')
-               AND (:except_path IS NULL OR json_type(item.value, :except_path) IS NULL)
-             GROUP BY g.job_id',
+            'SELECT job_id, COUNT(*) AS list_length
+             FROM "runtime"."job_data_group_items"
+             WHERE group_key = :group_key AND list_key = :list_key AND job_id IN (' . $in->sql . ')
+               AND (:except_path IS NULL OR json_type(item_json, :except_path) IS NULL)
+             GROUP BY job_id',
             [
                 ':group_key' => [$groupKey, SQLITE3_TEXT],
-                ':list_path' => ['$.' . $listKey, SQLITE3_TEXT],
+                ':list_key' => [$listKey, SQLITE3_TEXT],
                 ':except_path' => $exceptKey === null ? [null, SQLITE3_NULL] : ['$.' . $exceptKey, SQLITE3_TEXT],
                 ...$in->bindings,
             ],
@@ -583,6 +651,16 @@ class TaskResultRepository
                 );
                 if ($drop->isFailure()) {
                     $failure = $drop;
+                    return false;
+                }
+                $lists = $this->sqliteStatementRunner->execute(
+                    'DELETE FROM "runtime"."job_data_group_items" WHERE job_id = :job_id',
+                    [':job_id' => [$jobId, SQLITE3_INTEGER]],
+                    'deleteForJob(drop-group-lists)',
+                    LogCategory::forClass(self::class),
+                );
+                if ($lists->isFailure()) {
+                    $failure = $lists;
                     return false;
                 }
                 $reset = $this->sqliteStatementRunner->execute(

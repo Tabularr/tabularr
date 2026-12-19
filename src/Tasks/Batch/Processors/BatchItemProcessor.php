@@ -95,7 +95,12 @@ use DI\NotFoundException;
  */
 class BatchItemProcessor
 {
-    /** @var array<int, array{inputId: int|null, outputId: int|null}> */
+    /**
+     * The input and output media_file_id of each file of the batch being worked, by its object ID,
+     * which holds only while the batch holds its files.
+     *
+     * @var array<int, array{inputId: int|null, outputId: int|null}>
+     */
     private array $runHistoryIds = [];
 
     /**
@@ -344,6 +349,11 @@ class BatchItemProcessor
     {
         // A unit's row reads in flight from the start of the batch that holds it.
         $this->unitTracker()->start(array_values(array_map(strval(...), $paths)));
+        // The map names the files of one batch by their object IDs, which PHP gives to new
+        // objects once the files are freed, so a file this batch settles before it builds the
+        // map would otherwise take the IDs of a file of the batch before and write its result
+        // on that file's row.
+        $this->runHistoryIds = [];
 
         $taskRunFiles = [];
         $skippedItems = [];
@@ -580,7 +590,6 @@ class BatchItemProcessor
 
         // Freeze each item's original media_file_id so it can be passed explicitly to
         // TaskRunHistory and emitFileUpdated.
-        $this->runHistoryIds = [];
         foreach ($taskRunFiles as $taskRunFile) {
             $this->runHistoryIds[spl_object_id($taskRunFile)] = [
                 'inputId'  => $taskRunFile->getMediaFileId(),
@@ -693,6 +702,7 @@ class BatchItemProcessor
         // large runs once the scope identity map was resident. Reference counting frees the
         // items immediately either way, and only cycles wait for the gated pass.
         $this->currentBatchContext = null;
+        $this->runHistoryIds = [];
         unset($taskRunFiles, $mediaFileIdsToRepopulate);
         if (++$this->batchesSinceGc >= SettingsRegistry::TASK_GC_EVERY_N_BATCHES) {
             $this->batchesSinceGc = 0;

@@ -38,11 +38,13 @@ use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ComparesSeasonFilesInterface;
+use App\Tasks\Batch\Contracts\NamesRowSubjectInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
+use App\Tasks\Batch\Contracts\SettlesFoundPathsInterface;
 use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
@@ -436,6 +438,81 @@ final class BatchRunResultsTest extends TestCase
         $found = is_dir($this->shows . '/CASE (2020)');
         self::assertCount($found ? 1 : 0, $caseTitles, 'The named folder is one title where the disk finds it.');
         self::assertCount($found ? 4 : 0, $rows, 'Its files are listed once where the disk finds it.');
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function folderFileRuns(): iterable
+    {
+        foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON, BatchMode::DIRECTORY, BatchMode::ALL] as $mode) {
+            foreach ([false, true] as $byPage) {
+                yield $mode . ($byPage ? ', by pages' : ', with the whole list') => [$mode, $byPage];
+            }
+        }
+    }
+
+    /**
+     * A task that settles a file of each title folder before the title's first video, as Write NFO
+     * Files settles the tvshow.nfo of a series, writes that file's result on its own row in every
+     * batch mode, and the row of each video keeps the video's own. A batch's files are freed when
+     * it ends, so a file of a later batch can be made where one of them was: here a first folder
+     * of many videos, then a folder of many titles, whose settled files a batch of a folder makes
+     * one after another, each where a file of the first batch was.
+     */
+    #[DataProvider('folderFileRuns')]
+    public function testAFileATaskSettlesBeforeEachTitleKeepsItsOwnRowInEveryBatchMode(string $mode, bool $byPage): void
+    {
+        $titles = [];
+        $videos = 0;
+        for ($show = 1; $show <= 40; $show++) {
+            $title = sprintf('Show %02d (2000)', $show);
+            $titles[] = $title;
+            for ($episode = 1; $episode <= ($show === 1 ? 60 : 1 + $show % 3); $episode++) {
+                $this->write(sprintf('%s/%s/Season 01/Show %02d - S01E%02d.mkv', $this->shows, $title, $show, $episode));
+                $videos++;
+            }
+        }
+        foreach (BatchRunResultsTest::SHOWS as $file) {
+            unlink($this->shows . '/' . $file);
+        }
+        foreach (self::EXTRAS as $file) {
+            @unlink($this->shows . '/' . $file);
+        }
+        $options = [
+            'directories' => [$this->shows . '/Show 01 (2000)', $this->shows],
+            'batch_mode' => $mode,
+            'check_file_use' => false,
+            'ask_connections_to_rescan' => false,
+        ];
+
+        $this->runOnce(RunResultsFolderFileTask::class, SearchMode::FILESYSTEM, $options, $byPage);
+
+        $rows = $this->reports();
+        self::assertCount(40 + $videos, $rows);
+        foreach ($titles as $title) {
+            self::assertSame('3 | Shows/' . $title . ' | Wrote the folder file of ' . $title, $rows['Shows/' . $title . '/folder.nfo'] ?? null, 'The folder file of ' . $title . ' has its own result on its own row.');
+        }
+        foreach ($rows as $path => $row) {
+            if (str_ends_with($path, '.mkv')) {
+                self::assertSame('3 |  | ', $row, 'The video ' . $path . ' keeps its own result.');
+            }
+        }
+    }
+
+    /** @return array<string, string> Each listed row's state, subject, and report summary, by its path below the root. */
+    private function reports(): array
+    {
+        $result = $this->db()->query('SELECT COALESCE(mf.file_path, jf.file_path) AS path, l.state AS state, jf.report_json AS report
+            FROM runtime.job_listed_files l LEFT JOIN media_files mf ON mf.id = l.media_file_id LEFT JOIN runtime.job_files jf ON jf.id = l.job_file_id
+            WHERE l.job_id = ' . self::JOB . ' ORDER BY l.seq');
+        self::assertNotFalse($result);
+        $reports = [];
+        while (is_array($row = $result->fetchArray(SQLITE3_ASSOC))) {
+            $report = json_decode(RowCast::string($row['report'] ?? null) ?: '{}', true);
+            $report = is_array($report) ? $report : [];
+            $reports[$this->below(RowCast::string($row['path'] ?? null))] = RowCast::int($row['state'] ?? null) . ' | ' . RowCast::string($report['subject'] ?? null) . ' | ' . RowCast::string($report['summary'] ?? null);
+        }
+
+        return $reports;
     }
 
     /**
@@ -1007,7 +1084,7 @@ abstract class RunResultsTask extends AbstractBatchProcessor
     /** @var (\Closure(string): bool)|null Which files the task would change, or null for none. */
     public static ?\Closure $wouldChange = null;
 
-    private ?BatchContext $batch = null;
+    protected ?BatchContext $batch = null;
 
     public function __construct(Config $config, LoggerInterface $logger, ResultHandler $resultHandler, private readonly string $searchMode)
     {
@@ -1234,6 +1311,98 @@ final class RunResultsOrderingTask extends RunResultsTask implements OrdersFound
         }
 
         return $ordered;
+    }
+}
+
+/**
+ * Settles a file of each title folder before the title's first video, as Write NFO Files settles the
+ * tvshow.nfo of a series, and names the title as the row's subject.
+ */
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false)]
+final class RunResultsFolderFileTask extends RunResultsTask implements SettlesFoundPathsInterface, NamesRowSubjectInterface
+{
+    use NarrowsInBuffers;
+
+    /** @var array<string, string> The title folder of each folder file, by its path. */
+    private array $folderFiles = [];
+
+    /** @var array<int, true> The object IDs of the files of the first batch the task works. */
+    private array $earlier = [];
+
+    public function beginNarrowing(): void
+    {
+        $this->folderFiles = [];
+        $this->earlier = [];
+    }
+
+    public function narrowBuffer(array $files): array
+    {
+        $found = [];
+        foreach ($files as $file) {
+            $title = dirname($file);
+            while (str_starts_with(basename($title), 'Season ') || basename($title) === 'Specials') {
+                $title = dirname($title);
+            }
+            $folderFile = $title . '/folder.nfo';
+            if (!isset($this->folderFiles[$folderFile])) {
+                $this->folderFiles[$folderFile] = $title;
+                $found[] = $folderFile;
+            }
+            $found[] = $file;
+        }
+
+        return $found;
+    }
+
+    public function filesAfterNarrowing(): array
+    {
+        return [];
+    }
+
+    public function settlePath(string $path): ?ProcessOutcome
+    {
+        $title = $this->folderFiles[$path] ?? null;
+        if ($title === null) {
+            return null;
+        }
+        $outcome = ProcessOutcome::unchanged(FileReport::summary('Wrote the folder file of ' . basename($title)));
+        // A large batch's work runs PHP's cycle collection, which frees the files of the batch
+        // before, and the work makes and frees objects in their places, so the next file the run
+        // makes can take the place of one of them.
+        $this->batch = null;
+        gc_collect_cycles();
+        $made = [];
+        $freed = null;
+        for ($tries = 0; $tries < 100_000 && $freed === null; $tries++) {
+            $object = new \stdClass();
+            if (isset($this->earlier[spl_object_id($object)])) {
+                $freed = $object;
+            } else {
+                $made[] = $object;
+            }
+        }
+        unset($made, $object, $freed);
+
+        return $outcome;
+    }
+
+    #[\Override]
+    protected function beforeBatch(BatchContext $batch): void
+    {
+        parent::beforeBatch($batch);
+        // The places in memory of the files of the first batch the task works.
+        if ($this->earlier === []) {
+            foreach ($batch->getTaskRunFiles() as $file) {
+                $this->earlier[spl_object_id($file)] = true;
+            }
+        }
+    }
+
+    public function rowSubject(string $path): string
+    {
+        $title = $this->folderFiles[$path] ?? null;
+
+        return $title === null ? '' : 'Shows/' . basename($title);
     }
 }
 

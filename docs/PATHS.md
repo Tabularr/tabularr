@@ -77,10 +77,14 @@ file again. A path reached through a link keeps the link's spelling unless a lib
 target. `PathNormalizer::resolveReal()` never lets `realpath()` re-case a path, because
 re-casing an install that has rows makes the scan see its whole library as unknown files.
 
-A run that reads the library database names its folders in the stored spelling first, through
-`LibraryPathSpelling::storedFolder()`. Each component below the root takes the entry its parent
-holds under that name, matched in any case on Windows and macOS and in any Unicode form on
-macOS, so a folder typed another way lists the rows a walk of it finds.
+A task run names its folders in the stored spelling first, before it walks them or reads the
+library database, through `LibraryPathSpelling::storedFolder()`. Each component below the root
+takes the entry its parent holds under that name, matched in any case on Windows and macOS and in
+any Unicode form on macOS, so a folder typed another way lists the rows a walk of it finds. On
+Linux a component whose parent holds no entry of its exact spelling takes the one entry that
+matches it apart from letter case, because an ext4 casefold folder, a CIFS share, and an NTFS disk
+mounted there find a folder in any case, and a walk of the typed spelling would give each file a
+path no row holds. Two entries that match apart from case leave the spelling as typed.
 
 ### Names that are not UTF-8
 
