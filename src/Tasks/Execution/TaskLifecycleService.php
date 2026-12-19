@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Files\EndedOutputTemps;
 use App\Core\Logging\LogCategory;
@@ -19,6 +18,7 @@ use App\Core\Process\SessionMembers;
 use App\Core\Process\WindowsProcessTree;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ProcessUtils;
 use App\Core\Utils\ResultHandler;
@@ -580,7 +580,7 @@ class TaskLifecycleService
         $payload['target_paths'] = $paths;
 
         return Result::successWithArray($payload, $kind === 'detailed'
-            ? 'Reading the Detailed MediaInfo of ' . count($paths) . ' files of task #' . $jobId . ' and running the task on them again.'
+            ? NameMark::fromStars('Reading the *Detailed MediaInfo* of ') . count($paths) . ' files of task #' . $jobId . ' and running the task on them again.'
             : 'Retrying ' . count($paths) . ' ' . $kind . ' files of task #' . $jobId . '.')
             ->withCategory(LogCategory::forClass(self::class));
     }

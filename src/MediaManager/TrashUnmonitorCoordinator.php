@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaManager;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
@@ -13,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\Models\MonitorTarget;
 use App\MediaManager\Models\TrashUnmonitorPlan;

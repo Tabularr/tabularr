@@ -56,7 +56,7 @@ It reads file names, and looks at the media information only for a name with a s
 
 When the option is off, an episode with no quality in its name counts as one more quality, Unknown. A season of WEBDL-1080p episodes with one unnamed file is then mixed, and the unnamed file is marked *Different*.
 
-When the option is on, such a file is left out of the comparison and listed as *Skipped*, with the line "No quality in the filename, so Ignore Unknown Quality leaves the file out of the comparison". The season is compared on the qualities its names do give.
+When the option is on, such a file is left out of the comparison and listed as *Skipped*, with the line "No quality in the filename, so *Ignore Unknown Quality* leaves the file out of the comparison". The season is compared on the qualities its names do give.
 
 A season in which no file name gives a quality has nothing to compare, so it reads the same with the option on or off: each file is listed as *Not a match*, with the line "The season's episodes have no quality in their filenames".
 
@@ -113,7 +113,7 @@ A season whose names all give WEBDL-1080p, apart from one unnamed file, with *Ig
 | File | Result | Its line in the task monitor |
 |---|---|---|
 | `Show (2019) - S03E01 - Bloom [WEBDL-1080p][x264]-GRP.mkv` | *Not a match* | The season's known qualities are all WEBDL-1080p |
-| `Show (2019) - S03E02.mkv` | *Skipped* | No quality in the filename, so Ignore Unknown Quality leaves the file out of the comparison |
+| `Show (2019) - S03E02.mkv` | *Skipped* | No quality in the filename, so *Ignore Unknown Quality* leaves the file out of the comparison |
 
 A season of WEBDL-1080p episodes with one bare `WEB-DL` file. A 1080p picture makes the season uniform, and a 720p one marks the file.
 

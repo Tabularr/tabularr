@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
-use App\Core\Utils\NameMark;
 use App\Config\AppDataRoot;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 
 /**
  * The record of the last run of each {@see SetupWebhookJobKind}, which the page that started it and

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
-use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\FailureCause;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 
 /**
  * Downloads the pinned Tesseract language models of one set into the data folder.

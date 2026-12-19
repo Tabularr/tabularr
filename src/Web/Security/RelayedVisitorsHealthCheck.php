@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Lifecycle\ContainerRuntime;
+use App\Core\Utils\NameMark;
 
 /**
  * Says that this install cannot tell its visitors apart, so Local Network Only refuses no one.

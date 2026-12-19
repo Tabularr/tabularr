@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Services;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\HeldFileProbe;
@@ -27,6 +26,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\InvalidUtf8;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\ResultHandler;
@@ -3069,7 +3069,7 @@ class MediaInfoService
             return $replaceResult;
         }
         if ($replaceResult->getValue() !== true) {
-            $this->logger->verbose('The Detailed MediaInfo of ' . LogText::path($filePath) . ' was not stored, because its stored MediaInfo was written again while it was read.', LogCategory::forClass(self::class));
+            $this->logger->verbose(NameMark::fromStars('The *Detailed MediaInfo* of ') . LogText::path($filePath) . ' was not stored, because its stored MediaInfo was written again while it was read.', LogCategory::forClass(self::class));
 
             return Result::successWithBool(false);
         }

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tasks\Jobs;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeDescriptor;
 use App\Connections\Registry\ConnectionTypes;
+use App\Core\Utils\NameMark;
 
 /** The words, phrases and trigger labels a history search matches. */
 final class TaskHistorySearch

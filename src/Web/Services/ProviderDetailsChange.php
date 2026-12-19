@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRepository;
@@ -14,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\MetadataProviderDetailsSwitch;
 use App\MetadataProvider\Support\MetadataProviderDetailFields;

@@ -48,9 +48,9 @@ enum ApiCallSubject: string
             self::UnknownTrigger => 'A program at that address, such as Sonarr, Radarr, or a script, still calls a trigger of an earlier installation '
                 . 'with its old token, so remove that call where it is set up, such as in a webhook of Sonarr or Radarr or in a custom script.',
             self::Trigger, self::BazarrTest, self::Hook => 'A program at that address, such as Sonarr, Radarr, Bazarr, or a script, calls a trigger '
-                . 'with a token that is invalid, revoked, or expired, so copy the trigger\'s address again from ' . SettingsPath::Triggers->value . ' into that program.',
+                . 'with a token that is invalid, revoked, or expired, so copy the trigger\'s address again from ' . NameMark::of(SettingsPath::Triggers->value) . ' into that program.',
             self::Api => 'A program at that address calls the API with a token that is invalid, revoked, or expired, '
-                . NameMark::fromStars('so give it a token from the *API Tokens* section of ') . SettingsPath::Security->value . '.',
+                . NameMark::fromStars('so give it a token from the *API Tokens* section of ') . NameMark::of(SettingsPath::Security->value) . '.',
         };
     }
 }

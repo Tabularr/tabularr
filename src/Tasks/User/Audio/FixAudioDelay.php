@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Audio;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
@@ -22,6 +21,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
@@ -77,7 +77,7 @@ use DI\NotFoundException;
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
         'reason' => 'It reads each audio track\'s delay from the container, where mkvmerge and MediaInfo must not disagree, and pads the audio by that delay, so it guesses no time a person could move.',
     ]),
-    description  : 'Audio delay issues are fixed in MKV files. A video in another format is fixed only when the Convert Video to MKV option is on, because mkvmerge writes the fixed tracks into an MKV file.',
+    description  : 'Audio delay issues are fixed in MKV files. A video in another format is fixed only when the ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' option is on, because mkvmerge writes the fixed tracks into an MKV file.',
     icon         : 'fa-arrows-left-right',
     category     : 'audio',
     defaults     : [

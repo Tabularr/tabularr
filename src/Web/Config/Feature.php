@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Config;
 
-use App\Core\Utils\NameMark;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionNeed;
+use App\Core\Utils\NameMark;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;

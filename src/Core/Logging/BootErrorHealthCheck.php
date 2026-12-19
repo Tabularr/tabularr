@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core\Logging;
 
-use App\Core\Utils\NameMark;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 
 /**
  * Reports that something died during boot, before the app could reach its own logger.

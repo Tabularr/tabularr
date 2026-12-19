@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 
 /**
  * The warning a person reads on the Events page when Tabularr keeps a connection turned off

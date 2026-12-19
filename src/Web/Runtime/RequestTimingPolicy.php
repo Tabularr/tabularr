@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Runtime;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Diagnostics\WorkerActivity;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 use App\Web\Services\IconProxyUrls;
 
 /** Decides when a route is unexpectedly slow and how its Health event is worded. */

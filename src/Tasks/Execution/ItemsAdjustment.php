@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
@@ -13,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Batch\Results\ReportFormatNames;

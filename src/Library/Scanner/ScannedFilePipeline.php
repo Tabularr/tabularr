@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
-use App\Core\Utils\NameMark;
 use App\Config\LibraryPathMatcher;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MediaKind;
@@ -25,6 +24,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\ResultHandler;
@@ -2074,7 +2074,7 @@ class ScannedFilePipeline
             . ' as this machine sees it. If the files really are gone, %s',
             ($assessment->tripsAlone() ? $assessment->alone() : $assessment)->describe(),
             $assessment->tripsAlone()
-                ? NameMark::fromStars('raise *Bulk Delete Guard* in ') . SettingsPath::Scanning->value . ' and scan again.'
+                ? NameMark::fromStars('raise *Bulk Delete Guard* in ') . NameMark::of(SettingsPath::Scanning->value) . ' and scan again.'
                 : 'scan the libraries yourself to confirm it.',
         ), LogChannel::LIBRARY_SCAN);
         $this->refuseMissingReconcile(

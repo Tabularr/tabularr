@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Fixing;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 
 /**
  * The numeric SubFixer tunables a run can set.

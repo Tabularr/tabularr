@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\EpisodeCode;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\FilenameTemplateEngine;
 use App\Library\Rename\TemplateContext;
@@ -82,7 +83,7 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
             'key'         => 'file_title',
             'type'        => 'select',
             'label'       => 'File Title',
-            'description' => 'Episode or Movie Title writes the title Tabularr holds for the file. No Title clears the title, so a player shows the file name or its own title.',
+            'description' => NameMark::OPEN . 'Episode or Movie Title' . NameMark::CLOSE . ' writes the title Tabularr holds for the file. ' . NameMark::OPEN . 'No Title' . NameMark::CLOSE . ' clears the title, so a player shows the file name or its own title.',
             'options'     => [
                 ['value' => self::TITLE_MEDIA, 'label' => 'Episode or Movie Title'],
                 ['value' => self::TITLE_CLEAR, 'label' => 'No Title'],
@@ -92,7 +93,7 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
             'key'         => 'episode_title_form',
             'type'        => 'select',
             'label'       => 'Episode Title Form',
-            'description' => 'Episode Title writes the episode title alone, such as Pilot. Series, Number, and Episode Title writes it as Breaking Bad - S01E01 - Pilot.',
+            'description' => NameMark::OPEN . 'Episode Title' . NameMark::CLOSE . ' writes the episode title alone, such as Pilot. Series, ' . NameMark::OPEN . 'Number' . NameMark::CLOSE . ', and ' . NameMark::OPEN . 'Episode Title' . NameMark::CLOSE . ' writes it as Breaking Bad - S01E01 - Pilot.',
             'options'     => [
                 ['value' => self::FORM_EPISODE, 'label' => 'Episode Title'],
                 ['value' => self::FORM_SERIES_NUMBER_EPISODE, 'label' => 'Series, Number, and Episode Title'],
@@ -134,7 +135,7 @@ class SetFileTitlesFromMediaTitles extends AbstractBatchProcessor
 
     private const string CATEGORY = self::class;
 
-    #[SkipReason(when: 'The title stored in the file is already the one the run writes, or the file has no title and *File Title* is No Title.')]
+    #[SkipReason(when: 'The title stored in the file is already the one the run writes, or the file has no title and *File Title* is *No Title*.')]
     private const string ALREADY_SET = 'The file already has this title';
 
     #[SkipReason(when: 'The library holds no episode or movie title for the file, as for a file of a music library or a folder no library covers, or a file no scan matched to an episode.', blocked: true)]

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Jobs;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * How a failed run came to be marked reviewed, stored in `jobs.review_source`.

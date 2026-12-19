@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
-use App\Core\Utils\NameMark;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cues\CueHolds;
 use App\MediaProcessing\Subtitles\Cues\CueList;

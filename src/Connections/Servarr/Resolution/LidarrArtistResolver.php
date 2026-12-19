@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Resolution;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
@@ -19,6 +18,7 @@ use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Scheduling;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
 use App\Core\Logging\LogCategory;
@@ -14,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Scheduling\Models\Schedule;
@@ -32,7 +32,7 @@ class ScheduleZoneRealigner
     public const string SETTING = 'general.timezone';
 
     /** What moves a schedule the save could not. */
-    private const string HOW_TO_MOVE = 'Save each schedule on ' . SettingsPath::Schedules->value . ' and ' . SettingsPath::SystemSchedules->value . ' to move it.';
+    private const string HOW_TO_MOVE = 'Save each schedule on ' . NameMark::OPEN . SettingsPath::Schedules->value . NameMark::CLOSE . ' and ' . NameMark::OPEN . SettingsPath::SystemSchedules->value . NameMark::CLOSE . ' to move it.';
 
     public function __construct(
         private readonly ScheduleRepository        $scheduleRepository,

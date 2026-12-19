@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\MissingApiKeyText;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Execution\Models\TaskDefinition;
 
@@ -30,7 +31,7 @@ final readonly class TaskConnectionPreflight
 
     public const string FIX_HINT = self::FIX_ADD . self::FIX_PLACE;
 
-    private const string FIX_PLACE = ' under ' . SettingsPath::Connections->value . '.';
+    private const string FIX_PLACE = ' under ' . NameMark::OPEN . SettingsPath::Connections->value . NameMark::CLOSE . '.';
 
     public function __construct(
         private ProviderAvailability $providerAvailability,

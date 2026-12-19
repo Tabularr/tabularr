@@ -101,7 +101,7 @@ use App\Tools\Provisioning\OcrModelSet;
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
         'label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'edit',
     ]),
-    description     : 'The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.',
+    description     : 'The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ' for a person to check.',
     changeVerb      : 'converted',
     icon            : 'fa-closed-captioning',
     category        : 'subtitles',
@@ -183,7 +183,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor i
     #[SkipReason(when: 'Every picture subtitle track of the video is in a language Tabularr has no Tesseract model of.', blocked: true)]
     private const string NO_MODEL = 'Tabularr has no model to read {language}';
 
-    #[SkipReason(when: 'The model of the language of every picture subtitle track is not installed. The result says which button on ' . SettingsPath::Tools->value . ' installs it.', blocked: true)]
+    #[SkipReason(when: 'The model of the language of every picture subtitle track is not installed. The result says which button on ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' installs it.', blocked: true)]
     private const string MODEL_NOT_INSTALLED = "Tesseract's {language} model is not installed";
 
     #[SkipReason(when: 'A subtitle file of the name each SRT file would take, such as `Movie.en.srt`, is already beside the video. The result names the file.', blocked: true)]

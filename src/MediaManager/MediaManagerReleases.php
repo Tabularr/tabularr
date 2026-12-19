@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\MediaManager;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Library\Release\ReleaseFacts;
 use App\MediaManager\Models\MediaManagerReleaseChange;
 use App\MediaManager\Models\MediaManagerReleaseSelection;

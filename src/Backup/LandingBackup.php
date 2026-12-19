@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\AppVersion;
 use App\Core\Database\DatabaseFileInspector;
@@ -16,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 
 /**
  * Backs up the outgoing database at a start, just before a waiting restore lands over it.

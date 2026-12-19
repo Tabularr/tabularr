@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
-use App\Core\Utils\NameMark;
 use App\Config\Automatic\AutomaticSettings;
 use App\Config\Config;
 use App\Config\Model\NamingFormat;
@@ -15,6 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 

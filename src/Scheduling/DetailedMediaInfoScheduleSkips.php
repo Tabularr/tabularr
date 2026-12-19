@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Scheduling;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Files\SilentShares;
@@ -13,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\DetailedMediaInfoMode;
 use App\Scheduling\Models\Schedule;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Services;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRegistry;
@@ -28,6 +27,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerTitleEditor;

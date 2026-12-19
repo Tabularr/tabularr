@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\NamedFilePages;
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
@@ -15,6 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\WriterHandoverRegistry;
 use App\Library\TitleTags\TitleTagTaskScope;

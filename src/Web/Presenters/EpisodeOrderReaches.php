@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\MediaServer\Plexmatch\PlexmatchFacts;
 use App\MediaServer\Plexmatch\PlexmatchRefusal;
 use App\MediaServer\Plexmatch\PlexmatchRule;

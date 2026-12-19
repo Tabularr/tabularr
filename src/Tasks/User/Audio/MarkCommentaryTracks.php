@@ -18,6 +18,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\Services\MediaInfoService;
@@ -326,7 +327,7 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
             return self::WHY_ONLY_AUDIO;
         }
         if ($track->flag('default') === TrackFlagState::KnownTrue) {
-            return 'it is the Default ' . ($track->streamKind === StreamKind::Audio ? 'audio' : 'subtitle') . ' track';
+            return NameMark::fromStars('it is the *Default* ') . ($track->streamKind === StreamKind::Audio ? 'audio' : 'subtitle') . ' track';
         }
 
         return null;

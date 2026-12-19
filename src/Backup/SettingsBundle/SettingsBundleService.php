@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Backup\SettingsBundle;
 
-use App\Core\Utils\NameMark;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
@@ -45,6 +44,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\JsonEquality;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Merge\MetadataSourcePrecedence;
@@ -356,7 +356,7 @@ class SettingsBundleService
             'items'      => [
                 ['id' => 'folders', 'label' => 'Folders and tool paths', 'detail' => 'Backup, log, trash, temporary, and transcode folders, and tool paths.'],
                 ['id' => 'server', 'label' => 'Server settings', 'detail' => 'Port, workers, threads, and memory and time limits.'],
-                ['id' => 'rules', 'label' => 'Sign-in and network rules', 'detail' => 'The rules under ' . SettingsPath::Security->value . '.'],
+                ['id' => 'rules', 'label' => 'Sign-in and network rules', 'detail' => 'The rules under ' . NameMark::OPEN . SettingsPath::Security->value . NameMark::CLOSE . '.'],
             ],
         ],
         [

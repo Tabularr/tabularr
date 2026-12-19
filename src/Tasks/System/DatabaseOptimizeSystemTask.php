@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Core\Utils\NameMark;
 use App\Core\Database\DatabaseDamageHealthCheck;
 use App\Core\Database\DatabaseDamageMarker;
 use App\Core\Database\MainDatabase;
@@ -18,6 +17,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -314,7 +314,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
 
         return Result::databaseFailure(
             NameMark::fromStars('*Optimize Databases* stopped before changing anything, because ') . implode(' ', $sentences)
-            . (isset($damaged[$mainPath]) ? ' Restore a recent backup from the ' . SettingsPath::Backups->value . ' page.' : '')
+            . (isset($damaged[$mainPath]) ? ' Restore a recent backup from the ' . NameMark::of(SettingsPath::Backups->value) . ' page.' : '')
             . (isset($damaged[$runtimePath]) ? ' ' . DatabaseDamageHealthCheck::RUNTIME_REPAIR : ''),
         )->withFailureReason(MessageAudience::Reader)->withCategory(LogCategory::forClass(self::class));
     }

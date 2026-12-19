@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
-use App\Core\Utils\NameMark;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 
 /**
  * Says that a relay on this computer passes its visitors in as if they sat at it.

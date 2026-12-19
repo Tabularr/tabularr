@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
 use App\Config\SettingsRegistry;
@@ -21,6 +20,7 @@ use App\Core\Progress\ChangeCountListener;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\ImageCache\ArtworkCacheStore;
 use App\Library\Merge\MetadataSourcePrecedence;

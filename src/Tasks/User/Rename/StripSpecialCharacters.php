@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNameMode;
@@ -14,6 +13,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StringUtils;
 use App\Library\Rename\RenamedNameFitter;

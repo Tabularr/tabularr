@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core\Logging;
 
-use App\Core\Utils\NameMark;
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 
 /**
  * The lines a job's child processes keep for its saved log:

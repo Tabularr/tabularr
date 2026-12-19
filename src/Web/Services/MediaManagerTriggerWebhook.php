@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
-use App\Core\Utils\NameMark;
 use App\Auth\ApiTokenRepository;
 use App\Auth\ApiTokenService;
 use App\Config\SettingsRegistry;
@@ -21,6 +20,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaManager\MediaManagerWebhookSetup;
@@ -179,7 +179,7 @@ final readonly class MediaManagerTriggerWebhook
             return Result::invalidArgumentFailure('The token of this trigger no longer works. Choose another token in step 2, then try again.', LogLevel::Notice);
         }
         $address = $this->appAddress->forApps($browserAddress);
-        $problem = $address === '' ? NameMark::fromStars('Tabularr does not know the address it is reached at. Set *Tabularr Address* on ') . SettingsPath::General->value . '.' : AppAddress::problem($address);
+        $problem = $address === '' ? NameMark::fromStars('Tabularr does not know the address it is reached at. Set *Tabularr Address* on ') . NameMark::of(SettingsPath::General->value) . '.' : AppAddress::problem($address);
         if ($problem !== null) {
             return Result::invalidArgumentFailure($problem, LogLevel::Notice);
         }

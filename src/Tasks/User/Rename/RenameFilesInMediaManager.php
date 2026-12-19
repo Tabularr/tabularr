@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
@@ -14,6 +13,7 @@ use App\Core\Files\LongNameMode;
 use App\Core\Files\RemoteRenameWait;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\RenumberedItems;
 use App\Library\Paths\TitlePathResolver;
@@ -98,7 +98,7 @@ use App\Tasks\Execution\TaskRunOptions;
             'key'         => self::OPTION_CHOSEN_EPISODES,
             'type'        => 'text',
             'label'       => 'Chosen Episodes',
-            'description' => 'Sonarr moves each file to the episode chosen for it before the files are renamed, and files chosen as the parts of one episode get part endings. Reorder Files fills it in, and empty means an ordinary run.',
+            'description' => 'Sonarr moves each file to the episode chosen for it before the files are renamed, and files chosen as the parts of one episode get part endings. ' . NameMark::OPEN . 'Reorder Files' . NameMark::CLOSE . ' fills it in, and empty means an ordinary run.',
             'showInTaskPicker' => false,
             TaskPresetOptionsValidator::OF_ONE_RUN => true,
         ],

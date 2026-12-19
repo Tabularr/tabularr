@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Check;
 
-use App\Core\Utils\NameMark;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Library\Checksums\FileChecksum;
 use App\Library\Checksums\FileChecksumReader;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -42,7 +42,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
     writesFiles  : false,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
-    description  : 'Reads every byte of each file and records its checksum with its size and modified time, so Check Files Against Checksums can later find a file whose bytes changed when nothing should have changed them.',
+    description  : 'Reads every byte of each file and records its checksum with its size and modified time, so ' . NameMark::OPEN . 'Check Files Against Checksums' . NameMark::CLOSE . ' can later find a file whose bytes changed when nothing should have changed them.',
     icon         : 'fa-fingerprint',
     category     : 'check',
     defaults     : [

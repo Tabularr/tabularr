@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionTypes;
+use App\Core\Utils\NameMark;
 use App\Library\TitleTags\Models\EffectiveTitleTag;
 use App\Library\TitleTags\State\TitleTagSourceKind;
 

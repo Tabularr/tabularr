@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionDataCount;
@@ -14,6 +13,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -168,7 +168,7 @@ final readonly class ConnectionDataText
     {
         return $this->cleared() === []
             ? ''
-            : NameMark::fromStars(' A task deletes it in the background. The freed space returns to the disk after *Optimize*, in ') . SettingsPath::Database->value . '.';
+            : NameMark::fromStars(' A task deletes it in the background. The freed space returns to the disk after *Optimize*, in ') . NameMark::of(SettingsPath::Database->value) . '.';
     }
 
     /** @param list<array{ConnectionDataKind, string, string}> $nouns */

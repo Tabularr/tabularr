@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\FileScanningEvent;
 use App\Realtime\Mercure\Events\FileStatusEvent;

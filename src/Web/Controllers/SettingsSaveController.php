@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Utils\NameMark;
 use App\Backup\LibraryList\LibraryListFolder;
 use App\Config\AppSettingsRepository;
 use App\Config\Cli\FinishedOutput;
@@ -37,6 +36,7 @@ use App\Core\Process\ToolPathSettings;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -1008,7 +1008,7 @@ final class SettingsSaveController
         $before = $this->config->settingString($key);
         $after = SavedCleaningStrings::adding($before, $text);
         if (SavedCleaningStrings::lines($after) === SavedCleaningStrings::lines($before)) {
-            return Response::json(['ok' => true, 'message' => $name . ' on ' . SettingsPath::Subtitles->value . ' already holds “' . $text . '”.']);
+            return Response::json(['ok' => true, 'message' => $name . ' on ' . NameMark::of(SettingsPath::Subtitles->value) . ' already holds “' . $text . '”.']);
         }
         if ($after !== $before) {
             $saved = $this->appSettingsRepository->upsertRaw($key, $after)->log($this->resultHandler, __METHOD__);
@@ -1018,7 +1018,7 @@ final class SettingsSaveController
             $this->eventRecorder->record(EventType::SettingsChanged, NameMark::fromStars('Settings updated: 1 value changed on the *Subtitles* page.'));
         }
 
-        return Response::json(['ok' => true, 'message' => 'Added “' . $text . '” to ' . $name . ' on ' . SettingsPath::Subtitles->value . '.']);
+        return Response::json(['ok' => true, 'message' => 'Added “' . $text . '” to ' . $name . ' on ' . NameMark::of(SettingsPath::Subtitles->value) . '.']);
     }
 
     public function saveFileNamingPage(Request $request): Response

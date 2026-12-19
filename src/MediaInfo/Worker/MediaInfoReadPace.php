@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Worker;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * Finds the number of MediaInfo reads at once that reads fastest on the storage a run meets,

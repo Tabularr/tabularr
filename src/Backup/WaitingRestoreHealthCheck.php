@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
-use App\Core\Utils\NameMark;
 use App\Core\Health\HealthAction;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -50,7 +50,7 @@ final readonly class WaitingRestoreHealthCheck implements HealthCheck
                     'Cancel Restore',
                     ['restore' => $parkedId],
                     'Cancel the waiting restore?',
-                    'The current database stays, and the backup stays in ' . SettingsPath::Backups->value . '.',
+                    'The current database stays, and the backup stays in ' . NameMark::of(SettingsPath::Backups->value) . '.',
                     'Keep Waiting',
                 ),
             ),

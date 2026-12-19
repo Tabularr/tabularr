@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 
@@ -40,7 +41,7 @@ final class NfoWriteGate
     public const string SECTION_TITLE = 'NFO Files';
 
     /** Why a change was refused, which ends every refusal so a person knows where to turn the switch on. */
-    public const string BECAUSE = 'because ' . self::NAME . ' is off in the ' . self::SECTION_TITLE . ' section of the ' . SettingsPath::Scanning->value . ' page';
+    public const string BECAUSE = 'because ' . NameMark::OPEN . self::NAME . NameMark::CLOSE . ' is off in the ' . NameMark::OPEN . self::SECTION_TITLE . NameMark::CLOSE . ' section of the ' . NameMark::OPEN . SettingsPath::Scanning->value . NameMark::CLOSE . ' page';
 
     public static function isOpen(Config $config): bool
     {

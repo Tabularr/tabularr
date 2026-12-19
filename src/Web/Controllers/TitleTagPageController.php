@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -14,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\Sync\TagLinkService;
 use App\Library\TitleTags\Sync\TagReviewService;

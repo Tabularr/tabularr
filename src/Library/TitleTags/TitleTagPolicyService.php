@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
-use App\Core\Utils\NameMark;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
@@ -19,6 +18,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;

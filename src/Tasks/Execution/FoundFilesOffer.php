@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Core\Utils\TitleCase;
 use App\Tasks\Execution\Models\TaskResultWording;
@@ -60,7 +60,7 @@ final readonly class FoundFilesOffer
     {
         if ($this->clearedDays > 0) {
             return "Tabularr cleared this dry run's list of " . $wording->itemNoun(2) . ' ' . CountFormatter::withNoun($this->clearedDays, 'day', 'days')
-                . ' after it finished, as set on ' . SettingsPath::Tasks->value . ', so it no longer knows every ' . $wording->itemNoun(1) . ' the dry run found.';
+                . ' after it finished, as set on ' . NameMark::of(SettingsPath::Tasks->value) . ', so it no longer knows every ' . $wording->itemNoun(1) . ' the dry run found.';
         }
 
         return $this->noneChecked

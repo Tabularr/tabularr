@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MetadataSource;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -12,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\MetadataChoices\MetadataChoicePart;
 use App\Library\MetadataChoices\MetadataChoicePatch;

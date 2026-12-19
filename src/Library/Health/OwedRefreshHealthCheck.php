@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Library\Health;
 
-use App\Core\Utils\NameMark;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\OwedRefreshes\OwedRefreshReader;

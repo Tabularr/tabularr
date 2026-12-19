@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
-use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -38,7 +38,7 @@ final class CsrfGuard
      * look like another site. Neither fix reads a header the proxy could be asked to add.
      */
     public const string PROXY_HOST_MESSAGE = 'This request came through the reverse proxy under another address than the page. '
-        . 'Set the proxy to pass the Host header through, or set ' . NameMark::OPEN . 'Tabularr Address' . NameMark::CLOSE . ' under ' . SettingsPath::General->value . ' to the address you open.';
+        . 'Set the proxy to pass the Host header through, or set ' . NameMark::OPEN . 'Tabularr Address' . NameMark::CLOSE . ' under ' . NameMark::OPEN . SettingsPath::General->value . NameMark::CLOSE . ' to the address you open.';
 
     /** What a person reads when a request carries no valid token, which `app/csrf-recovery` shows too. */
     public const string UNVERIFIED_MESSAGE = 'This request could not be verified. Reload the page and try again.';

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Convert;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -17,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -51,7 +51,7 @@ use App\Tasks\Facts\LiveFileQuery;
     triggerable               : Triggerable::Yes,
     stagesOutput              : true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
-        'reason' => 'It copies the tracks into MP4 as they are, so the output holds no choice a person could correct, and a subtitle MP4 cannot hold is said under Wait When Unsure.',
+        'reason' => 'It copies the tracks into MP4 as they are, so the output holds no choice a person could correct, and a subtitle MP4 cannot hold is said under ' . NameMark::OPEN . 'Wait When Unsure' . NameMark::CLOSE . '.',
     ]),
     description               : 'Videos in other containers are converted to MP4 without re-encoding their video or audio.',
     changeVerb                : 'converted',

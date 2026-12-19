@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Updates;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\PathMapper;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionTypeCatalog;
@@ -15,6 +14,7 @@ use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -84,7 +84,7 @@ class ServarrTrashUnmonitorProcessor implements MediaManagerTrashUnmonitor
             return TrashUnmonitorPlan::refuseAll(
                 $titlePath,
                 $mediaFileIds,
-                $connection . ' has Scan Requests set to Off (' . SettingsPath::Connections->value . '), so it cannot be asked to unmonitor this file.',
+                $connection . NameMark::fromStars(' has *Scan Requests* set to *Off* (') . NameMark::of(SettingsPath::Connections->value) . '), so it cannot be asked to unmonitor this file.',
             );
         }
         $connectionId = $context->getDbId();

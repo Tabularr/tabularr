@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Net\IpRange;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -197,11 +197,11 @@ final readonly class NetworkAccessGuard
         $paragraphs = $needsPassword
             ? [
                 $decision->reason,
-                'Set a password in ' . SettingsPath::Security->value . ' from a device on the local network, or through an SSH tunnel to the server.',
+                'Set a password in ' . NameMark::of(SettingsPath::Security->value) . ' from a device on the local network, or through an SSH tunnel to the server.',
             ]
             : [
                 $decision->reason,
-                NameMark::fromStars('To allow other networks, set a password and set *Network Access* to *Anywhere* in ') . SettingsPath::Security->value . '.',
+                NameMark::fromStars('To allow other networks, set a password and set *Network Access* to *Anywhere* in ') . NameMark::of(SettingsPath::Security->value) . '.',
                 'From outside the local network, connect through an SSH tunnel to the server, '
                 . 'or set <code>security_network_access</code> to <code>anywhere</code> in config.json when a password is set.',
             ];

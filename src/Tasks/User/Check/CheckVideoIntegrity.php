@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Check;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -12,6 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\HardwareDecoding;
 use App\MediaProcessing\Pipeline\Models\IntegrityCheckOptions;

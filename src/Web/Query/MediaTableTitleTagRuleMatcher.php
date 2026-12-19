@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Query;
 
-use App\Core\Utils\NameMark;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainConnection;
@@ -20,6 +19,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Library\Files\DeleteReason;
 use App\Library\TitleTags\Models\TitleTagRule;

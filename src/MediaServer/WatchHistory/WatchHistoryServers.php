@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaServer\WatchHistory;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
@@ -13,6 +12,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /** The media server connections whose watch history can be saved and restored. */
@@ -56,7 +56,7 @@ final class WatchHistoryServers
                     ->withFailureReason(MessageAudience::Reader)->withCause($id)->withCategory(LogCategory::forClass(self::class));
             }
             if ($id->getValue() <= 0) {
-                return Result::databaseFailure('Tabularr could not find the connection ' . LogText::name($connection->name) . ' in its database. Saving ' . LogText::name($connection->name) . ' again on the ' . SettingsPath::Connections->value . ' page writes it there.', LogLevel::Warning)
+                return Result::databaseFailure('Tabularr could not find the connection ' . LogText::name($connection->name) . ' in its database. Saving ' . LogText::name($connection->name) . ' again on the ' . NameMark::of(SettingsPath::Connections->value) . ' page writes it there.', LogLevel::Warning)
                     ->withFailureReason(MessageAudience::Reader)->withCategory(LogCategory::forClass(self::class));
             }
             $rows[$id->getValue()] = $connection;

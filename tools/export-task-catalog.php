@@ -18,6 +18,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use App\Config\Cli\RunOptions;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Process\ExternalTool;
+use App\Core\Utils\NameMark;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\SkipReason;
@@ -419,13 +420,33 @@ function site_task_own_skips(string $class): array
 }
 
 /**
+ * The catalog with each name the app marks for its pages written between asterisks, as a manual
+ * page writes it, and a `title`, which the site shows as a tooltip, with its words alone. A mark is
+ * a character a font draws as nothing, so the site would show the name plain.
+ */
+function site_task_catalog_marks(mixed $value, string|int $key = ''): mixed
+{
+    if (is_string($value)) {
+        return $key === 'title' ? NameMark::plain($value) : NameMark::stars($value);
+    }
+    if (!is_array($value)) {
+        return $value;
+    }
+    foreach ($value as $inner => $item) {
+        $value[$inner] = site_task_catalog_marks($item, $inner);
+    }
+
+    return $value;
+}
+
+/**
  * The file's bytes: JSON with LF endings and a final newline, one task to a block of lines so
  * a change to one task reads as a change to its lines alone.
  */
 function site_task_catalog_json(string $repository): string
 {
     return json_encode(
-        site_task_catalog($repository),
+        site_task_catalog_marks(site_task_catalog($repository)),
         JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR,
     ) . "\n";
 }

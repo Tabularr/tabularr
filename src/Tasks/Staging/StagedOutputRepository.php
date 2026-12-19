@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
-use App\Core\Utils\NameMark;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\NaturalCollation;
 use App\Core\Database\SqliteConnection;
@@ -19,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;

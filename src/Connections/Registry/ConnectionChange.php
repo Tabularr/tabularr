@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
-use App\Core\Utils\NameMark;
 use App\Core\AppVersion;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**

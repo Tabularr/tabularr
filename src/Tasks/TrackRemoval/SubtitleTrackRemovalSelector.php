@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackRemoval;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\TrackEdit\StreamKind;
@@ -88,7 +88,7 @@ final class SubtitleTrackRemovalSelector
         }
         $format = SubtitleFormat::fromMediaInfo($track->format, $track->codecId)->value;
         if ($options->formatsToKeep !== [] && in_array($format, $options->formatsToKeep, true)) {
-            $because[] = 'its format, ' . strtoupper($format) . ', is in Subtitle Formats to Keep';
+            $because[] = 'its format, ' . strtoupper($format) . NameMark::fromStars(', is in *Subtitle Formats to Keep*');
         }
         $because = array_values(array_filter($because, static fn(?string $clause): bool => $clause !== null));
 

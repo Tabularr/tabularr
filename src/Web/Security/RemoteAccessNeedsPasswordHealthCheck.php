@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 
 /**
  * Says that Network Access is Anywhere while no password is set, so remote access is off.

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\Core\Utils\NameMark;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Rename\SidecarFiles;

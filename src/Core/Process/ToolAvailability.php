@@ -6,6 +6,7 @@ namespace App\Core\Process;
 
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -42,10 +43,11 @@ final class ToolAvailability
 {
     /**
      * Where every missing-tool message sends the reader, in one wording and one place. Its path
-     * is `SettingsPath::Tools->then('Custom Executable Paths')` written as a constant, which
-     * `SettingsPathTest` checks.
+     * is `SettingsPath::Tools->then('Custom Executable Paths')` written as a constant and marked
+     * as a name, which `SettingsPathTest` checks.
      */
-    public const string FIX_HINT = 'Set its location under ' . SettingsPath::Tools->value . SettingsPath::LATER_ARROW . "Custom\u{00A0}Executable\u{00A0}Paths.";
+    public const string FIX_HINT = 'Set its location under ' . NameMark::OPEN . SettingsPath::Tools->value . SettingsPath::LATER_ARROW
+        . "Custom\u{00A0}Executable\u{00A0}Paths" . NameMark::CLOSE . '.';
 
     /** The diagnosis of a tool that nothing was found for and no path is set for, with the tool's label for `%s`. */
     public const string NOT_INSTALLED = '%s is not installed, or not on this machine\'s PATH.';

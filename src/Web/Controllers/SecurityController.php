@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Utils\NameMark;
 use App\Auth\ApiToken;
 use App\Auth\ApiTokenRepository;
 use App\Auth\ApiTokenService;
@@ -22,6 +21,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Net\IpRange;
 use App\Core\Net\ServerNetworks;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Config\Loading;
 
-use App\Core\Utils\NameMark;
 use App\Config\LibraryPathOverlap;
 use App\Config\Model\ClientFilesystem;
 use App\Config\Model\Library;
@@ -30,6 +29,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\PathMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
-use App\Core\Utils\NameMark;
 use App\Config\Deployment\PortChangeNotice;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRegistry;
@@ -14,6 +13,7 @@ use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Triggers\TriggerRepository;

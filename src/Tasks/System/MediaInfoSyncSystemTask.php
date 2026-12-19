@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Core\Utils\NameMark;
 use App\Core\Logging\ConsoleOutput;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -18,6 +17,7 @@ use App\Core\Process\ProcessEnvironment;
 use App\Core\Process\ToolOutputExcerpt;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\MediaInfo\Services\MediaInfoCheckProgress;
 use App\MediaInfo\Services\MediaInfoSyncRunner;
 use App\Tasks\Execution\Context\TaskExecutionContext;

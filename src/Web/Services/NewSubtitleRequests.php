@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
-use App\Core\Utils\NameMark;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -14,6 +13,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
@@ -82,7 +82,7 @@ readonly class NewSubtitleRequests
     public function ask(array $newSubtitleIds, SubtitleManagerRequestAction $action): Result
     {
         if (!$this->available()) {
-            return Result::invalidArgumentFailure('No subtitle manager connection is turned on, so there is nothing to ask. Add Bazarr on the ' . SettingsPath::Connections->value . ' page.', LogLevel::Notice)
+            return Result::invalidArgumentFailure('No subtitle manager connection is turned on, so there is nothing to ask. Add Bazarr on the ' . NameMark::of(SettingsPath::Connections->value) . ' page.', LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $listings = $this->checks->listingsByIds($newSubtitleIds)->log($this->resultHandler, __METHOD__);

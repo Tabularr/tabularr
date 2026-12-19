@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
@@ -73,7 +74,7 @@ use App\Tasks\Logging\BatchLogPresenter;
             'key'         => 'target_score',
             'type'        => 'number',
             'label'       => 'Fixed Score',
-            'description' => 'A file must reach this score when Score Target is Fixed Score.',
+            'description' => 'A file must reach this score when ' . NameMark::OPEN . 'Score Target' . NameMark::CLOSE . ' is ' . NameMark::OPEN . 'Fixed Score' . NameMark::CLOSE . '.',
             'unit'        => 'points',
             'depends_on'  => 'score_target',
         ],

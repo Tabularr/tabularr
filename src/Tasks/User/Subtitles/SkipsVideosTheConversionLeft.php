@@ -21,10 +21,10 @@ trait SkipsVideosTheConversionLeft
     #[SkipReason(when: 'The video holds no subtitle track, as mkvmerge reads a Matroska file or ffprobe reads any other container.')]
     private const string NO_SUBTITLE_TRACK = 'No subtitle track';
 
-    #[SkipReason(when: 'No track of the video passes the *Tracks* options, or a run from Edit Subtitles planned none. The details list why each track was left out.')]
+    #[SkipReason(when: 'No track of the video passes the *Tracks* options, or a run from *Edit Subtitles* planned none. The details list why each track was left out.')]
     private const string NO_TRACK_MATCHES = 'No subtitle track matches the *Tracks* options';
 
-    #[SkipReason(when: 'No track is in the format the task converts and in a language of *Track Languages to Convert*, or a run from Edit Subtitles planned none. The reason names them, such as English ASS.')]
+    #[SkipReason(when: 'No track is in the format the task converts and in a language of *Track Languages to Convert*, or a run from *Edit Subtitles* planned none. The reason names them, such as English ASS.')]
     private const string NO_TRACK_TO_CONVERT = 'No {tracks} subtitle';
 
     #[SkipReason(when: 'The converter refused the one track it was given, so no track changes.', blocked: true)]

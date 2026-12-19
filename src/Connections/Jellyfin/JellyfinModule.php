@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Connections\Jellyfin;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Cover\JellyfinFamilyArtworkSource;
 use App\Connections\Jellyfin\Cover\JellyfinFamilyCastPhotoSource;
@@ -36,6 +35,7 @@ use App\Connections\Registry\ConnectionTypeDescriptor;
 use App\Connections\Registry\ScanRequests;
 use App\Connections\Registry\TitleQuestion;
 use App\Core\Files\FileTypeService;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**

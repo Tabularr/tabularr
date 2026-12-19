@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
-use App\Core\Utils\NameMark;
 use App\Core\Http\CurlErrno;
 use App\Core\Http\OutboundDestinationPolicy;
 use App\Core\Http\SystemCertificateStore;
@@ -16,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Process\ProcessSwitch;
+use App\Core\Utils\NameMark;
 use CurlHandle;
 
 /**

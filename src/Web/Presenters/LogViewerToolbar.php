@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Logging\LogThreshold;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -109,7 +110,7 @@ final class LogViewerToolbar
                     'disabled' => $belowFloor,
                     'title'    => $belowFloor
                         ? 'Nothing is written at this level — logging is set to "' . $label
-                          . '" under ' . SettingsPath::Logs->value . '.'
+                          . '" under ' . NameMark::of(SettingsPath::Logs->value) . '.'
                         : '',
                 ];
             },

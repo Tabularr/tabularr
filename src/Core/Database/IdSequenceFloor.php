@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
-use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 
 /**
  * Keeps a database that comes back from a backup, or is built new, from issuing an id again.

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Metadata;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
@@ -17,6 +16,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -78,7 +78,7 @@ use App\Tasks\Execution\TaskRunOptions;
     leavesDiscTreesWhole: true,
     stagesOutput: true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
-        'reason' => 'The output differs from the original only in its embedded cover, which comes from the source the options name, so Run Again with Other Options is the way to take another cover.',
+        'reason' => 'The output differs from the original only in its embedded cover, which comes from the source the options name, so ' . NameMark::OPEN . 'Run Again with Other Options' . NameMark::CLOSE . ' is the way to take another cover.',
     ]),
     toolsFor: [
         'A cover it scales down or converts to a JPEG' => [ExternalTool::Ffmpeg],

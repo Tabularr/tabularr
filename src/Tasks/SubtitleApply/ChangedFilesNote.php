@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 
 /**
  * The sentence that names the files a run from Edit Subtitles left because they changed after

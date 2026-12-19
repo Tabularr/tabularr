@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Updates;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
 use App\Connections\Servarr\Clients\ServarrItemClient;
@@ -20,6 +19,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerTitleRemover;
 use App\MediaManager\Models\MediaManagerTitleRemoval;

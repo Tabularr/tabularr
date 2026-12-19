@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Services;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\PathMapper;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
@@ -15,6 +14,7 @@ use App\Connections\Servarr\Models\ServarrReleaseTarget;
 use App\Connections\Servarr\Updates\ServarrFileEditorProcessor;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\Models\MediaManagerReleaseSelection;

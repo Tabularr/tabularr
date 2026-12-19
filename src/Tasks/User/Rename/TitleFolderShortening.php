@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
-use App\Core\Utils\NameMark;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\TitleCutRules;
 use App\Core\Files\TitleFolderCut;
@@ -12,6 +11,7 @@ use App\Core\Files\WholeWordFit;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitleFolderPlace;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\Health;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Database\Changes\SharedCounts;
@@ -15,6 +14,7 @@ use App\Core\Health\HealthSeverity;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;

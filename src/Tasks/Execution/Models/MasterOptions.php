@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
 use App\Tasks\Batch\Models\FileSource;
@@ -163,7 +163,7 @@ final class MasterOptions
             'key' => 'check_file_use',
             'type' => 'checkbox',
             'label' => 'Skip Files in Use',
-            'description' => 'Files another program is writing, encoding, or playing are skipped. Choose the checks in ' . SettingsPath::Tasks->value . '.',
+            'description' => 'Files another program is writing, encoding, or playing are skipped. Choose the checks in ' . NameMark::OPEN . SettingsPath::Tasks->value . NameMark::CLOSE . '.',
             'group' => self::GROUP,
             'section' => 'selection',
         ],
@@ -222,7 +222,7 @@ final class MasterOptions
             'type' => 'tag-input',
             'suggest' => ValueCatalog::Extension,
             'label' => 'Required Extensions',
-            'description' => 'Only files with these extensions are processed. The extension groups you can pick here are defined on the ' . SettingsPath::Scanning->value . ' page. Empty means every extension.',
+            'description' => 'Only files with these extensions are processed. The extension groups you can pick here are defined on the ' . NameMark::OPEN . SettingsPath::Scanning->value . NameMark::CLOSE . ' page. Empty means every extension.',
             'group' => self::GROUP,
             'section' => 'filters',
             'heading' => 'Extensions',
@@ -232,7 +232,7 @@ final class MasterOptions
             'type' => 'tag-input',
             'suggest' => ValueCatalog::Extension,
             'label' => 'Excluded Extensions',
-            'description' => 'Files with these extensions are never processed. The extension groups you can pick here are defined on the ' . SettingsPath::Scanning->value . ' page.',
+            'description' => 'Files with these extensions are never processed. The extension groups you can pick here are defined on the ' . NameMark::OPEN . SettingsPath::Scanning->value . NameMark::CLOSE . ' page.',
             'group' => self::GROUP,
             'section' => 'filters',
             'heading' => 'Extensions',
@@ -317,7 +317,7 @@ final class MasterOptions
             'key' => 'update_version_tag',
             'type' => 'checkbox',
             'label' => 'Update Filename Version Tag',
-            'description' => 'The filename version tag is added or increased when this task rewrites the file. ' . SettingsPath::FileNaming->value . ' defines its style.',
+            'description' => 'The filename version tag is added or increased when this task rewrites the file. ' . NameMark::OPEN . SettingsPath::FileNaming->value . NameMark::CLOSE . ' defines its style.',
             'group' => self::GROUP,
             'section' => 'side_effects',
             'folded' => true,
@@ -345,7 +345,7 @@ final class MasterOptions
             'key' => 'write_log_file',
             'type' => 'checkbox',
             'label' => 'Write to Log File',
-            'description' => 'The run is written to its log file in the logs folder. When this is off, its warnings and errors stay out of Tabularr\'s log too, and only ' . NameMark::OPEN . 'Task Monitor' . NameMark::CLOSE . ' and ' . SettingsPath::Events->value . ' show them.',
+            'description' => 'The run is written to its log file in the logs folder. When this is off, its warnings and errors stay out of Tabularr\'s log too, and only ' . NameMark::OPEN . 'Task Monitor' . NameMark::CLOSE . ' and ' . NameMark::OPEN . SettingsPath::Events->value . NameMark::CLOSE . ' show them.',
             'group' => self::GROUP,
             'section' => 'logging',
             'folded' => true,

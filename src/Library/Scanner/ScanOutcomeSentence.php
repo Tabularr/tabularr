@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\SettingsPath;
 use App\Library\Models\EnrichmentOutcome;
@@ -386,7 +386,7 @@ final class ScanOutcomeSentence
 
         return implode(', and ', $causes) . '. Nothing was removed, because '
             . ($moved > 0 ? 'a title and its episode numbering outlive the files that arrive and leave' : 'a title outlives the files that leave it')
-            . '. Remove Empty Titles in ' . SettingsPath::Database->value . ' lists them before it removes anything.';
+            . NameMark::fromStars('. *Remove Empty Titles* in ') . NameMark::of(SettingsPath::Database->value) . ' lists them before it removes anything.';
     }
 
     /**
@@ -731,7 +731,7 @@ final class ScanOutcomeSentence
         }
 
         return sprintf(
-            '%s not indexed: no configured library path owns %s. Check the paths in ' . SettingsPath::Libraries->value . ' against'
+            '%s not indexed: no configured library path owns %s. Check the paths in ' . NameMark::of(SettingsPath::Libraries->value) . ' against'
             . ' where the files are.',
             CountFormatter::withNoun($unownedFiles, 'file was', 'files were'),
             $unownedFiles === 1 ? 'it' : 'them',

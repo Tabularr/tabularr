@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Model\SonarrSeriesType;
 use App\Connections\Registry\ConnectionRunWatch;
@@ -14,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\RowReference;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -72,7 +72,7 @@ use App\Tasks\User\Manage\RenameFiles;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     renamesOnly  : true,
-    description  : 'Each filename is rebuilt from a template: the Naming Formats on the File Naming settings page, a Template Preset, or a template you type.',
+    description  : 'Each filename is rebuilt from a template: the ' . NameMark::OPEN . 'Naming Formats' . NameMark::CLOSE . ' on the ' . NameMark::OPEN . 'File Naming' . NameMark::CLOSE . ' settings page, a ' . NameMark::OPEN . 'Template Preset' . NameMark::CLOSE . ', or a template you type.',
     changeVerb   : 'renamed',
     icon         : 'fa-pen',
     category     : 'rename',
@@ -89,7 +89,7 @@ use App\Tasks\User\Manage\RenameFiles;
             'type'        => 'select',
             RowReference::KEY => RowReference::RenamePreset,
             'label'       => 'Template Preset',
-            'description' => 'Each file is named with this Template rename preset. With no preset and no Filename Template, each file is named with the Naming Formats on the File Naming settings page.',
+            'description' => 'Each file is named with this Template rename preset. With no preset and no ' . NameMark::OPEN . 'Filename Template' . NameMark::CLOSE . ', each file is named with the ' . NameMark::OPEN . 'Naming Formats' . NameMark::CLOSE . ' on the ' . NameMark::OPEN . 'File Naming' . NameMark::CLOSE . ' settings page.',
             'options'     => [
                 ['value' => '', 'label' => 'Choose…'],
             ],
@@ -98,14 +98,14 @@ use App\Tasks\User\Manage\RenameFiles;
             'key'         => 'template',
             'type'        => 'text',
             'label'       => 'Filename Template',
-            'description' => 'Each file is named with this Sonarr-style template when no Template Preset is set, such as {Series Title} - S{season:00}E{episode:00}.',
+            'description' => 'Each file is named with this Sonarr-style template when no ' . NameMark::OPEN . 'Template Preset' . NameMark::CLOSE . ' is set, such as {Series Title} - S{season:00}E{episode:00}.',
         ],
         LongNamesTaskOption::FIELD,
         [
             'key'         => self::OPTION_RENAME_TITLE_FOLDERS,
             'type'        => 'checkbox',
             'label'       => 'Rename Title Folders',
-            'description' => 'Each title folder is renamed too, as Rename Title Folders from Template renames it. The whole folder moves with every file in it.',
+            'description' => 'Each title folder is renamed too, as ' . NameMark::OPEN . 'Rename Title Folders from Template' . NameMark::CLOSE . ' renames it. The whole folder moves with every file in it.',
             'folded'      => true,
         ],
     ],

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core\Logging;
 
-use App\Core\Utils\NameMark;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 
 /**
  * Captures log lines into the task-log buffers for runtime.db, which is attached as schema

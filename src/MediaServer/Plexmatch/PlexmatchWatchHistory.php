@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Plexmatch;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
@@ -15,6 +14,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
@@ -158,7 +158,7 @@ final class PlexmatchWatchHistory
         }
         $left = $report->total('failed') + $report->total('not_found') + $report->total('outside');
         if ($left > 0) {
-            $sentences[] = sprintf('%s not put back. The save is listed in ' . SettingsPath::Backups->value . '.', CountFormatter::withNoun($left, 'mark was', 'marks were'));
+            $sentences[] = sprintf('%s not put back. The save is listed in ' . NameMark::of(SettingsPath::Backups->value) . '.', CountFormatter::withNoun($left, 'mark was', 'marks were'));
         }
         foreach ($report->unread() as $account) {
             $sentences[] = $account->name . ' was left out. ' . $account->reason;

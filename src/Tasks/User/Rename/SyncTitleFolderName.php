@@ -102,7 +102,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
 
     public const string OPTION_RENAME_KEPT = 'rename_kept';
 
-    #[SkipReason(when: 'The folder still has the name you kept on purpose in Find Renamed Title Folders, and *Rename Kept Folder Names* is off.')]
+    #[SkipReason(when: 'The folder still has the name you kept on purpose in *Find Renamed Title Folders*, and *Rename Kept Folder Names* is off.')]
     private const string KEPT = 'The folder name is kept on purpose';
 
     #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off.')]

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Timing;
 
-use App\Core\Utils\NameMark;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * A timing change of a subtitle as a list of parts, each a list of its lines whose times are

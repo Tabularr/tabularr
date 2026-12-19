@@ -15,6 +15,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
@@ -407,7 +408,7 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
         // a source can become a link to a private folder after it, so the read is asked again.
         $private = AppFileBoundary::importReadRefusal($realPath);
         if ($private !== null) {
-            return Result::invalidArgumentFailure("The source is in a folder Import Files never reads\n" . $private, LogLevel::Warning)
+            return Result::invalidArgumentFailure(NameMark::fromStars("The source is in a folder *Import Files* never reads\n") . $private, LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

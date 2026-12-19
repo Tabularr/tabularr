@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
-use App\Core\Utils\NameMark;
 use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
@@ -19,6 +18,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UniquePathBuilder;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Events\EventRecorder;
@@ -15,6 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryEditLock;
 use App\Library\Services\LibrariesAndConnectionsSave;

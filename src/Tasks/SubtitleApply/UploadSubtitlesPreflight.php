@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
-use App\Core\Utils\NameMark;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogChannel;
@@ -13,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\Files\MediaFileRepository;

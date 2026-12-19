@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
-use App\Core\Utils\NameMark;
 use App\Auth\ApiTokenRepository;
 use App\Auth\ApiTokenService;
 use App\Config\SettingsRegistry;
@@ -19,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerWebhookSetups;

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Library\Extensions;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Library\TitleTags\TitleTagFileScope;
 use App\Library\TitleTags\TitleTagRuleRepository;
 

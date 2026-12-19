@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\MetadataProvider\NextEpisode\NextEpisode;
 

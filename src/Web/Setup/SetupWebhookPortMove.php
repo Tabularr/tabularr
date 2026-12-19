@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
-use App\Core\Utils\NameMark;
 use App\Config\Deployment\PortChangeNotice;
 use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
@@ -12,6 +11,7 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 

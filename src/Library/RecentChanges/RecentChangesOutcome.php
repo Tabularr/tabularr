@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Library\RecentChanges;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -207,7 +207,7 @@ final class RecentChangesOutcome
         }
         array_push($parts, ...array_values($this->librariesRead), ...array_values($this->failed), ...array_values($this->partial));
         if ($this->paused !== []) {
-            $parts[] = sprintf("Paused until you clear or keep the earlier server's data in " . SettingsPath::Connections->value . ": %s.", implode(', ', $this->paused));
+            $parts[] = sprintf("Paused until you clear or keep the earlier server's data in " . NameMark::of(SettingsPath::Connections->value) . ": %s.", implode(', ', $this->paused));
         }
 
         if ($this->stopped) {

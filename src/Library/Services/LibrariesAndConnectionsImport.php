@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\Services;
 
-use App\Core\Utils\NameMark;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryPath;
@@ -22,6 +21,7 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\BulkDeletionAssessment;

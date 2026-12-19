@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ExcludedFileCountRepository;
 use App\Library\Exclusions\ScanExclusionPolicy;

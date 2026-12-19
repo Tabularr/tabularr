@@ -8,6 +8,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -47,7 +48,7 @@ final class WatchHistoryReach
             $this->connections->getConnections(),
             fn(Connection $connection): bool => $this->histories->forType($connection->type) !== null,
         ));
-        $page = 'the ' . SettingsPath::Connections->value . ' page';
+        $page = 'the ' . NameMark::of(SettingsPath::Connections->value) . ' page';
         $off = array_values(array_filter($added, static fn(Connection $connection): bool => !$connection->enabled));
         if ($off !== []) {
             return 'Turn on ' . ListWords::joined(self::names($off), 'or') . ' on ' . $page . ' first.';

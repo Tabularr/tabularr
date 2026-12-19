@@ -8,6 +8,7 @@ use App\Core\AppVersion;
 use App\Core\Health\HealthIssue;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -145,7 +146,7 @@ final readonly class NotificationEvent
     {
         return self::raised(
             NotificationEventType::HealthAlert,
-            sprintf(SettingsPath::Status->value . ' lists an issue: %s.', rtrim($issue->title, '.')),
+            sprintf(NameMark::of(SettingsPath::Status->value) . ' lists an issue: %s.', rtrim($issue->title, '.')),
             ['issue' => $issue],
         );
     }

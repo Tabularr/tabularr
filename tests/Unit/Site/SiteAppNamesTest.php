@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Site;
 
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\TestCase;
 use Site\Content\AppNames;
 use Site\Content\UiNameKind;
@@ -29,6 +30,18 @@ final class SiteAppNamesTest extends TestCase
             (string) file_get_contents($file),
             "site/data/app-names.json is stale. Run:\n    php tools/export-site-names.php\n",
         );
+    }
+
+    /**
+     * A description the app marks a name in for its pages holds its words alone here, because the
+     * file only tells which pages a changed description covers, and a mark would change no word.
+     */
+    public function testTheNamesFileHoldsNoMark(): void
+    {
+        $json = site_app_names_json(self::REPOSITORY);
+
+        self::assertStringNotContainsString(NameMark::OPEN, $json);
+        self::assertStringNotContainsString(NameMark::CLOSE, $json);
     }
 
     public function testEveryIdIsOneAPageCanWrite(): void

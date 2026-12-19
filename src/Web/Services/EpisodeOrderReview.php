@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionTypes;
@@ -19,6 +18,7 @@ use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\ShownEpisodeKind;

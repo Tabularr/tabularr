@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
-use App\Core\Utils\NameMark;
 use App\Core\Files\FileStamp;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LogCategory;
@@ -13,6 +12,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Results\FileReport;

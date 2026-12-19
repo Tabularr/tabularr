@@ -55,7 +55,7 @@ It reads file names only, so a file needs no scan of its media information first
 
 When the option is off, an episode with no group in its name counts as one more group, Unknown. A season of GRP episodes with one unnamed file is then mixed, and the unnamed file is marked *Different*.
 
-When the option is on, such a file is left out of the comparison and listed as *Skipped*, with the line "No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison". The season is compared on the groups its names do give.
+When the option is on, such a file is left out of the comparison and listed as *Skipped*, with the line "No release group in the filename, so *Ignore Unknown Release Groups* leaves the file out of the comparison". The season is compared on the groups its names do give.
 
 A season in which no file name gives a release group has nothing to compare, so it reads the same with the option on or off: each file is listed as *Not a match*, with the line "The season's episodes have no release group in their filenames".
 
@@ -112,4 +112,4 @@ A season from one group, apart from one unnamed file, with *Ignore Unknown Relea
 | File | Result | Its line in the task monitor |
 |---|---|---|
 | `Show.2019.S03E01.1080p.WEB-DL.x264-GRP.mkv` | *Not a match* | The season's known release groups are all GRP |
-| `Show.2019.S03E02.mkv` | *Skipped* | No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison |
+| `Show.2019.S03E02.mkv` | *Skipped* | No release group in the filename, so *Ignore Unknown Release Groups* leaves the file out of the comparison |

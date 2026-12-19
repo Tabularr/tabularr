@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Metadata;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
@@ -21,6 +20,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -128,7 +128,7 @@ use App\Tasks\Execution\TaskRunOptions;
             'key'         => self::OPTION_LEAVE_OUT,
             'type'        => 'select',
             'label'       => 'Provider to Leave Out',
-            'description' => 'Values from this provider are left out of every file. The next source in Metadata Priority, on the ' . SettingsPath::Metadata->value . ' page, gives each value instead, and files that Tabularr wrote before are written again without the provider.',
+            'description' => 'Values from this provider are left out of every file. The next source in ' . NameMark::OPEN . 'Metadata Priority' . NameMark::CLOSE . ', on the ' . NameMark::OPEN . SettingsPath::Metadata->value . NameMark::CLOSE . ' page, gives each value instead, and files that Tabularr wrote before are written again without the provider.',
             'options'     => [
                 ['value' => self::LEAVE_OUT_NONE, 'label' => 'None'],
                 ['value' => 'tmdb', 'label' => 'TMDB'],
@@ -205,7 +205,7 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
     #[SkipReason(when: 'No source and no file name gives the title or the episode a name.', blocked: true)]
     private const string NO_VALUES = 'Nothing names it';
 
-    #[SkipReason(when: 'Another app or a person wrote the file, or changed it since Tabularr did, and *Files Written by Others* is Leave Alone.', blocked: true)]
+    #[SkipReason(when: 'Another app or a person wrote the file, or changed it since Tabularr did, and *Files Written by Others* is *Leave Alone*.', blocked: true)]
     private const string SOMEONE_ELSES = 'Its NFO file was written by someone else';
 
     #[SkipReason(when: 'Another Tabularr installation, such as a server on the same share, wrote the file and nobody changed it since. *Files Written by Others* decides, as for any other app.', blocked: true)]

@@ -15,6 +15,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\MediaInfoService;
@@ -79,7 +80,7 @@ use App\Tasks\Facts\LiveFileQuery;
             'key'         => 'full_enhancement_layer',
             'type'        => 'select',
             'label'       => 'Files with a Full Enhancement Layer',
-            'description' => 'A full enhancement layer holds picture detail that profile 8.1 has no place for. Convert Them drops that detail, and Skip Them leaves those files as they are.',
+            'description' => 'A full enhancement layer holds picture detail that profile 8.1 has no place for. ' . NameMark::OPEN . 'Convert Them' . NameMark::CLOSE . ' drops that detail, and ' . NameMark::OPEN . 'Skip Them' . NameMark::CLOSE . ' leaves those files as they are.',
             'options'     => [
                 ['value' => self::FULL_LAYER_CONVERT, 'label' => 'Convert Them'],
                 ['value' => self::FULL_LAYER_SKIP, 'label' => 'Skip Them'],

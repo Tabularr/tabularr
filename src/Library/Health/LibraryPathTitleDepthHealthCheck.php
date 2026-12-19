@@ -10,6 +10,7 @@ use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 use App\Library\Libraries\LibraryPathDepthFinding;
@@ -105,8 +106,8 @@ final readonly class LibraryPathTitleDepthHealthCheck implements HealthCheck
         return 'Tabularr reads the titles under each path below at the wrong depth, so their files are grouped under the wrong titles. '
             . implode(' ', $sentences)
             . (count($findings) === 1
-                ? ' To change it, edit the library path on the ' . SettingsPath::Libraries->value . ' page.'
-                : ' To change them, edit each library path on the ' . SettingsPath::Libraries->value . ' page.');
+                ? ' To change it, edit the library path on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page.'
+                : ' To change them, edit each library path on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page.');
     }
 
     /** The name the path dialog gives Title Folders for this media type. */

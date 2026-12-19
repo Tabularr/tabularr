@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Cache\CacheNamespace;
@@ -16,6 +15,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -483,14 +483,14 @@ class LibraryScanSystemTask implements ExecutableTask
             if (array_intersect($named, $ids) === []) {
                 return count($named) === 1
                     ? 'Nothing to scan. The library this scan covers has been removed, so no file was indexed.'
-                        . ' Make what starts the scan name a library in ' . SettingsPath::Libraries->value . ', then scan again.'
+                        . ' Make what starts the scan name a library in ' . NameMark::of(SettingsPath::Libraries->value) . ', then scan again.'
                     : 'Nothing to scan. The libraries this scan covers have been removed, so no file was indexed.'
-                        . ' Make what starts the scan name libraries in ' . SettingsPath::Libraries->value . ', then scan again.';
+                        . ' Make what starts the scan name libraries in ' . NameMark::of(SettingsPath::Libraries->value) . ', then scan again.';
             }
         }
 
         return 'Nothing to scan. No library folder is set up for this scan, so no file was'
-            . ' indexed and nothing was removed. Add a library in ' . SettingsPath::Libraries->value . ', then scan again.';
+            . ' indexed and nothing was removed. Add a library in ' . NameMark::of(SettingsPath::Libraries->value) . ', then scan again.';
     }
 
     /** @return list<int> */

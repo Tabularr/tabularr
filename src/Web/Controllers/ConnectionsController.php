@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Utils\NameMark;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
@@ -32,6 +31,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\MetadataSourcePrecedence;

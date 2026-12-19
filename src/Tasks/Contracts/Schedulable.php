@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Contracts;
 
-use App\Core\Utils\NameMark;
 use App\Core\ScriptTaskApi;
+use App\Core\Utils\NameMark;
 
 /**
  * Whether a person's own schedule may run a task, and why not when it may not.

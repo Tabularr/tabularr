@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
-use App\Core\Utils\NameMark;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\Tasks\Execution\TaskRunOptions;

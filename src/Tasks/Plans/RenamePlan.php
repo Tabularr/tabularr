@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Plans;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Config\Model\NamingFormat;
 use App\Config\Model\SonarrSeriesType;
@@ -12,6 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Rename\FilenameTemplateEngine;
 use App\Library\Rename\RenameEditList;

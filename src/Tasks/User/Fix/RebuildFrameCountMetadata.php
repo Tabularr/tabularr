@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Fix;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -15,6 +14,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\DetailedMediaInfoField;
 use App\MediaInfo\DetailedMediaInfoNeed;

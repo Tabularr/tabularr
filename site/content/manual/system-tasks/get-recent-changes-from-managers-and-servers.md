@@ -75,7 +75,7 @@ It needs a Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection that is tu
 
 <!-- task:options 8f33f57a -->
 
-Its option is the time limit, an hour unless you change it. Tabularr sets Only Connection itself on the run it starts for a connection that answers again, as item 13 says, and a run without it reads every connection. The run checks the limit, and whether you pressed *Cancel Task*, between two pages of a connection's answer and before it reads the changed titles again, so a run that passes the limit stops there. Every part it finished stays done, and the next run goes on from where this one stopped.
+Its option is the time limit, an hour unless you change it. Tabularr sets *Only Connection* itself on the run it starts for a connection that answers again, as item 13 says, and a run without it reads every connection. The run checks the limit, and whether you pressed *Cancel Task*, between two pages of a connection's answer and before it reads the changed titles again, so a run that passes the limit stops there. Every part it finished stays done, and the next run goes on from where this one stopped.
 
 ## What it skips
 

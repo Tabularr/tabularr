@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
-use App\Core\Utils\NameMark;
 use App\Auth\User;
 use App\Auth\UserRepository;
 use App\Config\Config;
@@ -21,6 +20,7 @@ use App\Core\Process\ToolSource;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\Files\LibraryFileCount;

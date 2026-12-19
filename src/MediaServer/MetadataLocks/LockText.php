@@ -7,6 +7,7 @@ namespace App\MediaServer\MetadataLocks;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /** The sentences a run of locks reports a series or a movie with. */
@@ -101,7 +102,7 @@ final class LockText
             $lines[] = $plan->unmatchedMovies === 1 ? $app . ' has no match for the movie, so it is skipped.' : $app . ' has no match for ' . CountFormatter::withNoun($plan->unmatchedMovies, 'movie', 'movies') . ', so they are skipped.';
         }
         if ($plan->changed > 0) {
-            $lines[] = CountFormatter::withNoun($plan->changed, 'file is skipped, because ' . $app . ' shows another item for it than at the last sync.', 'files are skipped, because ' . $app . ' shows other items for them than at the last sync.') . ' Run Get Latest from All ' . $app . ' Libraries.';
+            $lines[] = CountFormatter::withNoun($plan->changed, 'file is skipped, because ' . $app . ' shows another item for it than at the last sync.', 'files are skipped, because ' . $app . ' shows other items for them than at the last sync.') . ' Run ' . NameMark::of('Get Latest from All ' . $app . ' Libraries') . '.';
         }
         if ($plan->unseen > 0) {
             $lines[] = CountFormatter::withNoun($plan->unseen, 'item is skipped, because the dry run did not show it as it is now.', 'items are skipped, because the dry run did not show them as they are now.');

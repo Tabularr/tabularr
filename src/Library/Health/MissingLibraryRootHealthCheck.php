@@ -17,6 +17,7 @@ use App\Core\Lifecycle\InstallShape;
 use App\Core\Lifecycle\ServiceFolderAdvice;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\ResultHandler;
@@ -136,7 +137,7 @@ final class MissingLibraryRootHealthCheck implements HealthCheck
             severity   : HealthSeverity::Warning,
             title      : $count === 1 ? 'A library path names no folder' : CountFormatter::format($count) . ' libraries have a path that names no folder',
             message    : Library::blankPathRefusal(ListWords::firstAndMore($libraryIds)) . '. Scans skip '
-                . ($count === 1 ? 'it' : 'those paths') . ', and what Tabularr indexed stays as it was. Correct the path on the ' . SettingsPath::Libraries->value . ' page.',
+                . ($count === 1 ? 'it' : 'those paths') . ', and what Tabularr indexed stays as it was. Correct the path on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page.',
             actionUrl  : '/settings/libraries',
             actionLabel: 'Review Library Paths',
         );
@@ -154,7 +155,7 @@ final class MissingLibraryRootHealthCheck implements HealthCheck
             title      : $count === 1 ? 'A library folder does not exist' : CountFormatter::format($count) . ' library folders do not exist',
             message    : sprintf(
                 '%s %s not exist, so scans skip %s and what Tabularr indexed from %s stays as it was.'
-                . ' Mount the share or correct the path in ' . SettingsPath::Libraries->value . '. This clears within'
+                . ' Mount the share or correct the path in ' . NameMark::of(SettingsPath::Libraries->value) . '. This clears within'
                 . ' a minute of the folder appearing.',
                 $list,
                 $count === 1 ? 'does' : 'do',

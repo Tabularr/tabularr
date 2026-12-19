@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Metadata;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionRole;
@@ -12,6 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\MediaServer\MetadataLocks\LockField;
 use App\MediaServer\MetadataLocks\LockOptions;
 use App\MediaServer\MetadataLocks\LockResult;
@@ -77,7 +77,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
             'key'         => self::OPTION_PARENTS,
             'type'        => 'checkbox',
             'label'       => 'Lock Seasons and Series',
-            'description' => 'Applies the lock to the seasons and the series as well as their episodes, for the fields that Lock Titles and Lock Summaries choose. A movie has neither.',
+            'description' => 'Applies the lock to the seasons and the series as well as their episodes, for the fields that ' . NameMark::OPEN . 'Lock Titles' . NameMark::CLOSE . ' and ' . NameMark::OPEN . 'Lock Summaries' . NameMark::CLOSE . ' choose. A movie has neither.',
         ],
         [
             'key'         => self::OPTION_SKIP_WRONG,

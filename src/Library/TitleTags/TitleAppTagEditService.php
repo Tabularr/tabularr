@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeCatalog;
@@ -19,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\UnicodeLower;

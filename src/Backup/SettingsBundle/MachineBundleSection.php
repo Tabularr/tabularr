@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Backup\SettingsBundle;
 
-use App\Core\Utils\NameMark;
 use App\Auth\UserRepository;
 use App\Config\Config;
 use App\Config\Deployment\ListenScope;
@@ -22,6 +21,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolLocator;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Exclusions\AppFolder;
@@ -289,7 +289,7 @@ class MachineBundleSection
             return $accepted;
         }
         $skipped[] = "Sign-in and network rules stay as configured here, because other devices reach Tabularr and the file's rules would let them use it without signing in. "
-            . 'Set Reachable From to This Computer Only under ' . SettingsPath::Security->value . ' first.';
+            . 'Set Reachable From to This Computer Only under ' . NameMark::of(SettingsPath::Security->value) . ' first.';
 
         return array_diff_key($accepted, array_flip($signInKeys));
     }
@@ -341,7 +341,7 @@ class MachineBundleSection
             return $accepted;
         }
         $skipped[] = NameMark::fromStars('*Network Access* stays as configured here, because Tabularr is served over plain HTTP, so passwords from other networks would travel unencrypted. ')
-            . NameMark::fromStars('To open it anyway, choose *Anywhere* under ') . SettingsPath::Security->value . ', save, and confirm.';
+            . NameMark::fromStars('To open it anyway, choose *Anywhere* under ') . NameMark::of(SettingsPath::Security->value) . ', save, and confirm.';
         unset($accepted['security_network_access']);
 
         return $accepted;
@@ -385,7 +385,7 @@ class MachineBundleSection
             return $accepted;
         }
         $skipped[] = "Sign-in and network rules stay as configured here, because the file's rules would refuse the device importing it. "
-            . $refusal . ' Change them under ' . SettingsPath::Security->value . '.';
+            . $refusal . ' Change them under ' . NameMark::of(SettingsPath::Security->value) . '.';
 
         return array_diff_key($accepted, array_flip(self::ACCESS_KEYS));
     }
@@ -477,7 +477,7 @@ class MachineBundleSection
         }
         if ($accounts->getValue() === 0) {
             unset($accepted['security_authentication_method'], $accepted['security_network_access']);
-            $skipped[] = 'Sign-in stays as configured here, because this installation has no account. Import Secrets with it, or set a password under ' . SettingsPath::Security->value . '.';
+            $skipped[] = 'Sign-in stays as configured here, because this installation has no account. Import Secrets with it, or set a password under ' . NameMark::of(SettingsPath::Security->value) . '.';
         }
 
         /** @var Result<array<string, bool|int|string>> $result */

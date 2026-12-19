@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Core\Health;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Diagnostics\DirectorySizeReport;
 use App\Core\Logging\LogCategory;
@@ -12,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 
 /**

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Audio;
 
-use App\Core\Utils\NameMark;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\ValueCatalog;
 use App\MediaInfo\DetailedMediaInfoField;
 use App\MediaInfo\DetailedMediaInfoNeed;
@@ -176,7 +176,7 @@ class RemoveAudioTracks extends AbstractTrackRemovalTask implements TaskOptionVa
     public static function scheduleOptionRefusal(array $options): ?string
     {
         return self::removesByPositionAlone($options, self::RULES_BESIDE_POSITIONS)
-            ? NameMark::fromStars('*Remove Audio Tracks* cannot run on a schedule with ') . AudioTrackRemovalSelector::POSITIONS_LABEL . ' as its only rule, because the next audio track moves into that position and each run removes another one.'
+            ? NameMark::fromStars('*Remove Audio Tracks* cannot run on a schedule with ') . NameMark::of(AudioTrackRemovalSelector::POSITIONS_LABEL) . ' as its only rule, because the next audio track moves into that position and each run removes another one.'
             : null;
     }
 
@@ -184,7 +184,7 @@ class RemoveAudioTracks extends AbstractTrackRemovalTask implements TaskOptionVa
     public static function triggerOptionRefusal(array $options): ?string
     {
         return self::removesByPositionAlone($options, self::RULES_BESIDE_POSITIONS)
-            ? NameMark::fromStars('*Remove Audio Tracks* cannot be started by a trigger with ') . AudioTrackRemovalSelector::POSITIONS_LABEL . ' as its only rule, because another app calls a trigger again for the same video, and each call removes the audio track that moved into that position.'
+            ? NameMark::fromStars('*Remove Audio Tracks* cannot be started by a trigger with ') . NameMark::of(AudioTrackRemovalSelector::POSITIONS_LABEL) . ' as its only rule, because another app calls a trigger again for the same video, and each call removes the audio track that moved into that position.'
             : null;
     }
 

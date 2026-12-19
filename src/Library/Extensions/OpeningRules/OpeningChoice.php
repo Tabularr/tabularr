@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Library\Extensions\OpeningRules;
 
-use App\Core\Utils\NameMark;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 
 /**
  * What a rule does, as one of the five choices Settings, Desktop offers.

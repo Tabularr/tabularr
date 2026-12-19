@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
-use App\Core\Utils\NameMark;
 use App\Core\AppVersion;
+use App\Core\Utils\NameMark;
 
 /**
  * How each kind of install goes back to an older version of Tabularr, for the page of an update

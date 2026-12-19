@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Logging;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Events\EventBuffer;
 use App\Core\Logging\ConsoleSink;
@@ -16,6 +15,7 @@ use App\Core\Logging\LogThreshold;
 use App\Core\Logging\RequestLogContext;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\CollectingLogSink;
 use Tests\Support\RunOptionsFactory;

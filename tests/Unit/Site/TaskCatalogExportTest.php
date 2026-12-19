@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Site;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\TestCase;
 use Site\Content\TaskCatalog;
@@ -30,6 +31,21 @@ final class TaskCatalogExportTest extends TestCase
             (string) file_get_contents($file),
             "site/data/tasks.json is stale. Run:\n    php tools/export-task-catalog.php\n",
         );
+    }
+
+    /**
+     * A name the app marks for its pages is written between asterisks in the catalog, as a manual
+     * page writes it, and a badge's title, which the site shows as a tooltip, holds its words alone.
+     * A mark itself is a character a font draws as nothing, so the site would show the name plain.
+     */
+    public function testTheCatalogWritesAMarkedNameBetweenAsterisksAndATitlePlain(): void
+    {
+        $json = site_task_catalog_json(self::REPOSITORY);
+
+        self::assertStringNotContainsString(NameMark::OPEN, $json);
+        self::assertStringNotContainsString(NameMark::CLOSE, $json);
+        self::assertStringContainsString('"reason": "Output is waiting in *Staged Files*"', $json);
+        self::assertMatchesRegularExpression('/"title": "[^"]*a restore in File History\."/u', $json);
     }
 
     public function testEveryBuiltInTaskIsInTheCatalogWithItsClassFile(): void
@@ -166,7 +182,7 @@ final class TaskCatalogExportTest extends TestCase
             self::assertStringEndsWith('.', $skip['when']);
         }
         self::assertSame(
-            ['{resolution}, the most common resolution in the season', 'No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison'],
+            ['{resolution}, the most common resolution in the season', 'No resolution in the filename, so *Ignore Unknown Resolutions* leaves the file out of the comparison'],
             \array_slice(array_column(self::list($catalog, 'tasks', '5b39c7e4', 'own_skips'), 'reason'), 3),
         );
         self::assertArrayNotHasKey('own_skips', (array) self::at($catalog, 'tasks', '09d9afa7'));
@@ -175,7 +191,7 @@ final class TaskCatalogExportTest extends TestCase
         self::assertSame(
             [
                 'The subtitle needs no fix', 'The file holds no subtitles', 'Not named by the plan',
-                'Could not be read to compare with its preview', '{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again',
+                'Could not be read to compare with its preview', '{file} changed after *Edit Subtitles* read it, so it was left as it is. Open it in *Edit Subtitles* again',
                 'Cue choices are not accepted by this task',
             ],
             array_column(self::list($catalog, 'tasks', 'dca621c0', 'own_skips'), 'reason'),

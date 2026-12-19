@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\Services;
 
-use App\Core\Utils\NameMark;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -13,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Files\MediaFileLifecycleRepository;

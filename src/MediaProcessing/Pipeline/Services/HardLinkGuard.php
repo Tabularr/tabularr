@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Pipeline\Services;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Files\HardLinkCount;
 use App\Core\Files\WritePolicy;
@@ -13,6 +12,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\MediaProcessing\Pipeline\Models\HardLinkPolicy;

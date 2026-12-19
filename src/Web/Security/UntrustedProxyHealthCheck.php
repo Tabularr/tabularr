@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
-use App\Core\Utils\NameMark;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Net\IpRange;
+use App\Core\Utils\NameMark;
 
 /**
  * Names a local peer that relays requests without being in `security_trusted_proxies`.

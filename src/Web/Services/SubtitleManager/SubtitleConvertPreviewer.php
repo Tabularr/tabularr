@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
-use App\Core\Utils\NameMark;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Analysis\AssStyling;
 use App\MediaProcessing\Subtitles\Analysis\StyledAssCheck;
@@ -69,7 +69,7 @@ final readonly class SubtitleConvertPreviewer
                 return SubtitleConvertPreview::failed($styling->description(), $read->fingerprint);
             }
             if ($styling !== null && $styling->isStyled()) {
-                return SubtitleConvertPreview::failed($styling->description() . ' ' . ConvertAssToSrt::STYLED_OPTION_LABEL . ' is off.', $read->fingerprint);
+                return SubtitleConvertPreview::failed($styling->description() . ' ' . NameMark::of(ConvertAssToSrt::STYLED_OPTION_LABEL) . ' is off.', $read->fingerprint);
             }
         }
 

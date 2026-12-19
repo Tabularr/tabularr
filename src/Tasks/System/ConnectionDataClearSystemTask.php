@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionDataClear;
 use App\Connections\Registry\ConnectionDataClearOutcome;
 use App\Connections\Registry\ConnectionDataClearRepository;
@@ -18,6 +17,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Merge\MediaTitleOwedMerges;
@@ -110,7 +110,7 @@ class ConnectionDataClearSystemTask implements ExecutableTask
         }
 
         return $this->ended(sprintf(
-            NameMark::fromStars('Cleared %s. The space returns to the disk after *Optimize*, in ') . SettingsPath::Database->value . '.',
+            NameMark::fromStars('Cleared %s. The space returns to the disk after *Optimize*, in ') . NameMark::of(SettingsPath::Database->value) . '.',
             ListWords::joined($names),
         ), true, LogLevel::Info, $count);
     }

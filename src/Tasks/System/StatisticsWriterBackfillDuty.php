@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Background\BackgroundDuty;
 use App\Core\Background\DutyWithBacklog;
@@ -15,6 +14,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Models\MediaInfoRecord;

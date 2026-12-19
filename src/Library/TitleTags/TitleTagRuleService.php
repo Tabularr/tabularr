@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -13,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\UnicodeLower;
 use App\Library\Extensions\ExtensionGroups;
 use App\Library\Files\MediaWriteTransaction;

@@ -9,6 +9,7 @@ use App\Core\Files\FolderAccessAdvice;
 use App\Core\Platform\HostPlatform;
 use App\Core\ReleaseFile;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -304,7 +305,7 @@ final readonly class HostPackageManager
 
         $otherwise = match ($this->distribution) {
             HostDistribution::Container => 'The published image includes ' . $list . ', so pull it again or add ' . $pronoun . ' to your own image',
-            HostDistribution::Windows   => 'Install ' . $list . ' from ' . SettingsPath::Tools->value,
+            HostDistribution::Windows   => 'Install ' . $list . ' from ' . NameMark::of(SettingsPath::Tools->value),
             default                     => 'Install ' . $list . " with your system's package manager. Tabularr has no commands for " . $this->hostName,
         };
 

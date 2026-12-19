@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
-use App\Core\Utils\NameMark;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\MainConnection;
 use App\Core\Database\SqlFragment;
@@ -17,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 

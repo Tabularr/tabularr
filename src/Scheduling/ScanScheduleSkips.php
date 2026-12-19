@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\MissingApiKeyText;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryFirstScans;
@@ -79,7 +80,7 @@ class ScanScheduleSkips
             foreach ($enabled->getValue() as $deep) {
                 $due = DbClock::parse($deep->nextDueAt);
                 if ($deep->isSystem() && $deep->systemKey === 'deep-scan-and-update' && $due !== null && $due >= $now->getTimestamp() && $due <= $windowEnd) {
-                    return Result::successWithString('Skipped for Deep Scan & Update due ' . $deep->nextDueAt . ' UTC.');
+                    return Result::successWithString(NameMark::fromStars('Skipped for *Deep Scan & Update* due ') . $deep->nextDueAt . ' UTC.');
                 }
             }
         }

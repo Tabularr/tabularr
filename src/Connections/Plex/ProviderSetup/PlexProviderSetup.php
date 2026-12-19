@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Connections\Plex\ProviderSetup;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\ProviderSetup\MediaServerProviderSetup;

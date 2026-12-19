@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Config\SettingsStoreReader;
@@ -18,6 +17,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Realtime\Mercure\MercureSettings;
@@ -212,7 +212,7 @@ final class SettingsEventsController
         return 'The events could not be read from runtime.db, the file that holds them, so this list does not show what the filters would find. '
             . $reason
             . ($reason === ReaderMessage::DATABASE_ERROR
-                ? NameMark::fromStars(' If the next search fails too, run *Optimize Databases* on the ') . SettingsPath::Database->value
+                ? NameMark::fromStars(' If the next search fails too, run *Optimize Databases* on the ') . NameMark::of(SettingsPath::Database->value)
                     . ' page, which checks each database file and says what repairs it.'
                 : '');
     }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Pipeline\Services;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Core\Files\FileRead;
 use App\Core\Files\FileStamp;
@@ -26,6 +25,7 @@ use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRedactor;
 use App\Core\Process\WindowsLongPath;
 use App\Core\ScriptTaskApi;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UniquePathBuilder;

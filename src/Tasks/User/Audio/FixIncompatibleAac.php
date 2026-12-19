@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
 use App\MediaInfo\Services\MediaInfoService;
@@ -98,7 +99,7 @@ use DI\NotFoundException;
             'key'         => 'fallback_audio_bitrate',
             'type'        => 'text',
             'label'       => 'Fallback Audio Bitrate',
-            'description' => 'A track is re-encoded with FFmpeg at this bitrate, such as 384k, when it reports no bitrate of its own and Output Audio Bitrate is 0.',
+            'description' => 'A track is re-encoded with FFmpeg at this bitrate, such as 384k, when it reports no bitrate of its own and ' . NameMark::OPEN . 'Output Audio Bitrate' . NameMark::CLOSE . ' is 0.',
             'folded'      => true,
         ],
     ],

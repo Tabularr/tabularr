@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
-use App\Core\Utils\NameMark;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -54,7 +54,7 @@ final readonly class DatabaseDamageHealthCheck implements HealthCheck
             return [$this->issue(
                 implode(' or ', $mainNames) . ' or ' . RuntimeDatabase::DB_FILE_NAME . ' failed a read.' . $detail
                 . ' The two files share one connection, so SQLite does not say which of them is damaged.'
-                . ' Run Optimize Databases on the ' . SettingsPath::Database->value . ' page, which checks each file by itself, names the damaged one,'
+                . NameMark::fromStars(' Run *Optimize Databases* on the ') . NameMark::of(SettingsPath::Database->value) . ' page, which checks each file by itself, names the damaged one,'
                 . ' and says what repairs it.',
                 '/settings/database',
                 'Open Database Settings',
@@ -73,8 +73,8 @@ final readonly class DatabaseDamageHealthCheck implements HealthCheck
 
         return [$this->issue(
             $file . ' failed a read or an integrity check.' . $detail
-            . ' Run Optimize Databases on the ' . SettingsPath::Database->value . ' page to check it again.'
-            . ' If that check fails, restore a recent backup on the ' . SettingsPath::Backups->value . ' page.'
+            . NameMark::fromStars(' Run *Optimize Databases* on the ') . NameMark::of(SettingsPath::Database->value) . ' page to check it again.'
+            . ' If that check fails, restore a recent backup on the ' . NameMark::of(SettingsPath::Backups->value) . ' page.'
             . ($runtime ? ' ' . self::RUNTIME_REPAIR : ''),
             '/settings/backups',
             'Open Backup Settings',

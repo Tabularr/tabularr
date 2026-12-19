@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\SubtitleApply\ChangedFilesNote;

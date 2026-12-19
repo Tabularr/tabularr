@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Cleaning;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
@@ -16,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\MediaProcessing\Subtitles\Formatting\SubtitleFormatter;

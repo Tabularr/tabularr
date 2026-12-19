@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Connections\Jellyfin\SignIn;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionHttp;
 use App\Connections\Registry\SignIn\SignInAddress;
 use App\Connections\Registry\SignIn\SignInChallenge;
@@ -18,6 +17,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 
 /**
  * Gets a Jellyfin API key through Quick Connect, so nobody copies one.

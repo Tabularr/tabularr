@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeCatalog;
@@ -13,6 +12,7 @@ use App\Connections\Registry\MediaServerSyncOption;
 use App\Core\Process\ExternalTool;
 use App\Core\RowReference;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
 use App\Library\ValueObjects\ScanGates;
@@ -1050,7 +1050,7 @@ class TaskRegistry implements TaskLabels
             'ea85805a',
             \App\Tasks\System\RebuildTitleMetadataSystemTask::class,
             'Rebuild Title Metadata',
-            NameMark::fromStars('Every title takes its details again from the sources Tabularr already holds, in the order of *Metadata Priority* on the ') . SettingsPath::Metadata->value . ' page. Tabularr asks no media manager or media server, and no sync is needed.',
+            NameMark::fromStars('Every title takes its details again from the sources Tabularr already holds, in the order of *Metadata Priority* on the ') . NameMark::of(SettingsPath::Metadata->value) . ' page. Tabularr asks no media manager or media server, and no sync is needed.',
             false,
             false,
             1,
@@ -1256,7 +1256,7 @@ class TaskRegistry implements TaskLabels
             '82ba9f5d',
             \App\Tasks\System\MeasureFolderSizesSystemTask::class,
             'Measure Folder Sizes',
-            'The size and file count of Tabularr\'s data folders are recorded for ' . SettingsPath::Status->value . ' and the trash-size warning. It measures each of databases, logs, backups, runtime, temp, transcode, cache, and trash that exists, and deletes nothing.',
+            'The size and file count of Tabularr\'s data folders are recorded for ' . NameMark::of(SettingsPath::Status->value) . ' and the trash-size warning. It measures each of databases, logs, backups, runtime, temp, transcode, cache, and trash that exists, and deletes nothing.',
             false,
             false,
             1,
@@ -1843,7 +1843,7 @@ class TaskRegistry implements TaskLabels
             TaskDefinition::SCOPE_SYSTEM,
             [
                 ['key' => \App\Tasks\System\WatchHistorySaveSystemTask::OPTION_CONNECTIONS, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Media Servers to Save', 'description' => 'Only these media servers are saved. Empty saves every one.'],
-                ['key' => \App\Tasks\System\WatchHistorySaveSystemTask::OPTION_ACCOUNTS, 'type' => 'tag-input', 'label' => 'Accounts to Save', 'description' => 'Only the accounts with these IDs are saved. Empty saves every account. The dialog on ' . SettingsPath::Backups->value . ' fills it.', 'showInTaskPicker' => false],
+                ['key' => \App\Tasks\System\WatchHistorySaveSystemTask::OPTION_ACCOUNTS, 'type' => 'tag-input', 'label' => 'Accounts to Save', 'description' => 'Only the accounts with these IDs are saved. Empty saves every account. The dialog on ' . NameMark::of(SettingsPath::Backups->value) . ' fills it.', 'showInTaskPicker' => false],
                 ['key' => \App\Tasks\System\WatchHistorySaveSystemTask::OPTION_KEEP, 'type' => 'number', 'label' => 'Saves to Keep', 'unit' => 'saves', 'description' => 'After a run, the oldest saves of each media server are deleted until only this many are left. The save with the most marks of an account stays while a newer save holds less than half of them, so a server that lost its watch history does not push out the last full save. A save of chosen titles is never deleted. 0 keeps every save.', 'min' => 0, 'max' => 1000],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL, 'folded' => true],
             ],

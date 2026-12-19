@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 
 /**
  * The closing sentence of a run of Shorten Long Paths for Windows: which title folders Shorten

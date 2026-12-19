@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
@@ -16,6 +15,7 @@ use App\Core\Cache\VersionedCache;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Tools\Provisioning\HostDistribution;

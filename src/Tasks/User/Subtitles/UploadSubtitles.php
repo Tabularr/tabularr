@@ -87,7 +87,7 @@ use App\Tasks\Plans\UploadSubtitlesPlan;
 )]
 class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFilesInterface, RunCompletionProcessorInterface
 {
-    #[SkipReason(when: 'A file holds the name the Upload step chose, and its choice for a taken name is *Skip*. The upload is discarded.')]
+    #[SkipReason(when: 'A file holds the name the *Upload* step chose, and its choice for a taken name is *Skip*. The upload is discarded.')]
     private const string NAME_TAKEN = 'A file named {name} exists';
 
     #[SkipReason(when: 'The name the *Upload* step chose is longer than {setting:library.long_names} allows, and the details name the limit. A name is refused rather than cut, since a cut name would no longer pair with its video.', blocked: true)]

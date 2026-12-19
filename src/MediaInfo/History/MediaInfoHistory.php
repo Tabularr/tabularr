@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\History;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 
 /**
  * Keeps the MediaInfo of a version a successor replaced, for `history.mediainfo_retention_days`.

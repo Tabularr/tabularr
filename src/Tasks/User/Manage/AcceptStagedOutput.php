@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Manage;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Files\FileStamp;
 use App\Core\Logging\LogCategory;
@@ -13,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\RuntimeProcessContext;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -64,7 +64,7 @@ use App\Tasks\SubtitleChecks\TaskSubtitleCheckFollower;
     label                : 'Accept Staged Output',
     writesFiles          : true,
     schedulable          : Schedulable::NeedsAPlan,
-    description          : 'Staged output accepted in Staged Files is installed.',
+    description          : 'Staged output accepted in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ' is installed.',
     changeVerb           : 'accepted',
     icon                 : 'fa-stamp',
     category             : 'manage',

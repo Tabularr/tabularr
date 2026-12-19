@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Check;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputRoom;
@@ -20,6 +19,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
@@ -100,7 +100,7 @@ use App\Tasks\User\Subtitles\SkipsStaleMediaInfo;
             'key'         => 'subtitle_source',
             'type'        => 'select',
             'label'       => 'Subtitle Sources',
-            'description' => 'Embedded checks the text tracks inside a video, External checks the subtitle files beside it, and Embedded and External checks both.',
+            'description' => 'Embedded checks the text tracks inside a video, External checks the subtitle files beside it, and ' . NameMark::OPEN . 'Embedded and External' . NameMark::CLOSE . ' checks both.',
             'options'     => [
                 ['value' => self::SOURCE_BOTH, 'label' => 'Embedded and External'],
                 ['value' => self::SOURCE_EMBEDDED, 'label' => 'Embedded'],

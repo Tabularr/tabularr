@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\UnicodeLower;
 
 /** A validated name or title-count filter for one remote tag. */

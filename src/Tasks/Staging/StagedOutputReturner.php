@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
-use App\Core\Utils\NameMark;
 use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputTempPathProvider;
@@ -17,6 +16,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\DirectoryTools;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashLocations;

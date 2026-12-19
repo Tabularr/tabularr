@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\MetadataProvider\EpisodeOrders\StoredEpisodeOrder;
 
 /** Why an episode order could not be fetched and what asks for it again, as sentences. */

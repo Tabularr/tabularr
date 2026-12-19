@@ -36,7 +36,7 @@ enum OcrModelSet: string
      */
     public function installStep(): string
     {
-        return NameMark::fromStars('Press *Install* beside *' . $this->label() . '* on *' . SettingsPath::Tools->value . '*.');
+        return NameMark::fromStars('Press *Install* beside *' . $this->label() . '* on *' . NameMark::of(SettingsPath::Tools->value) . '*.');
     }
 
     /** What the task's progress and summary call the set. */

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\Library\Cleanup\TrashFileMover;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -173,7 +173,7 @@ final readonly class SubtitleApplyGates
 
         return $styling === null || !$styling->isStyled()
             ? null
-            : $styling->description() . ' ' . ConvertAssToSrt::STYLED_OPTION_LABEL . ' is off.';
+            : $styling->description() . ' ' . NameMark::of(ConvertAssToSrt::STYLED_OPTION_LABEL) . ' is off.';
     }
 
     /**

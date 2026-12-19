@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Facts;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 
 /**

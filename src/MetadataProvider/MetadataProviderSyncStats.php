@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * What one metadata provider pass did, accumulated as it runs.

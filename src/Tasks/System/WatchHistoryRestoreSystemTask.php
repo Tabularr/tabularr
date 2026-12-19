@@ -17,6 +17,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\MediaServerPause;
@@ -363,7 +364,7 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
     /** Why nothing is asked of a connection that is off. */
     public static function isOff(Connection $connection): string
     {
-        return sprintf('%s is off. Turn it on in ' . SettingsPath::Connections->value . '.', $connection->name);
+        return sprintf('%s is off. Turn it on in ' . NameMark::of(SettingsPath::Connections->value) . '.', $connection->name);
     }
 
     /** @return Result<never> */

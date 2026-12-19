@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\Deployment\ListenScope;
 use App\Core\Health\HealthCheck;
@@ -14,6 +13,7 @@ use App\Core\Lifecycle\DesktopServer;
 use App\Core\Notices\NoticeKind;
 use App\Core\Notices\NoticeRepository;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 
 /**

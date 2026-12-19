@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Metadata;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -13,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;

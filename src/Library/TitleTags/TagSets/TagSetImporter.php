@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\TagSets;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\UnicodeLower;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TagGroup;
@@ -194,7 +194,7 @@ final readonly class TagSetImporter
                     return new TagSetProblem(PresetNote::quote($label) . ' is a tag here too. Choose another name for ' . PresetNote::quote($tag->label) . '.');
                 }
             } else {
-                return new TagSetProblem('Choose Use Yours or Rename for ' . PresetNote::quote($tag->label) . '.');
+                return new TagSetProblem(NameMark::fromStars('Choose *Use Yours* or *Rename* for ') . PresetNote::quote($tag->label) . '.');
             }
             $normalized = TitleTagService::normalizeLabel($label);
             if (isset($added[$normalized])) {

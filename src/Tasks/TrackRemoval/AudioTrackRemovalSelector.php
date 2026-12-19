@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackRemoval;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\TrackEdit\AudioCodecMatcher;
 use App\Tasks\TrackEdit\StreamKind;
@@ -107,7 +107,7 @@ final class AudioTrackRemovalSelector
             $because[] = $this->languages->keptBy($track->rawLanguage, self::named($this->selector->languageName($track->rawLanguage), $track->rawLanguage), $options->languagesToKeep, $original, 'Audio Languages to Keep');
         }
         if ($options->codecsToKeep !== [] && AudioCodecMatcher::matches($track, $options->codecsToKeep)) {
-            $because[] = 'its codec, ' . self::named(TrackSelector::audioFormat($track), $track->format) . ', is in Audio Codecs to Keep';
+            $because[] = 'its codec, ' . self::named(TrackSelector::audioFormat($track), $track->format) . NameMark::fromStars(', is in *Audio Codecs to Keep*');
         }
         if ($track->channels !== null) {
             $because[] = match (true) {

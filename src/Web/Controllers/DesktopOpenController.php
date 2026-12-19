@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Utils\NameMark;
 use App\Core\AppVersion;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
@@ -13,6 +12,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Process\DesktopOpenAction;
 use App\Core\Process\DesktopOpener;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;

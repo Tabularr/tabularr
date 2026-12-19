@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Convert;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -14,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\MediaInfo\DetailedMediaInfoNeed;
@@ -95,7 +95,7 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
         'label' => 'Open in Edit Tracks', 'editor' => 'track-editor',
     ]),
-    description        : 'Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags. With Convert Unsupported Videos to MKV on, other videos are converted to MKV as they are edited.',
+    description        : 'Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags. With ' . NameMark::OPEN . 'Convert Unsupported Videos to MKV' . NameMark::CLOSE . ' on, other videos are converted to MKV as they are edited.',
     icon               : 'fa-sliders',
     category           : 'edit',
     changeVerb         : 'edited',
@@ -173,7 +173,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
     #[SkipReason(when: 'The file is no video, as an MP3 is, even when a run lists its extension.', blocked: true)]
     private const string OTHER_CONTAINER = 'Track edits skip the "{container}" container. *Convert to MKV* first';
 
-    #[SkipReason(when: 'The file is an MP4, the edit would leave a kind of track with no Default track, which an MP4 cannot hold, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
+    #[SkipReason(when: 'The file is an MP4, the edit would leave a kind of track with no *Default* track, which an MP4 cannot hold, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
     private const string MP4_NEEDS_DEFAULT = 'An MP4 cannot hold this edit, because it needs a *Default* {kind} track. Turn on *Convert Unsupported Videos to MKV* to edit it';
 
     #[SkipReason(when: 'A preset of the run has Skip the File as the If None Match setting of its Tracks to Keep, and no audio track, or no subtitle track, of the file other than a commentary track matches the languages it keeps.')]

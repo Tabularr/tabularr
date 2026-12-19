@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\Services;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\TempDirectoryNames;
@@ -14,6 +13,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;

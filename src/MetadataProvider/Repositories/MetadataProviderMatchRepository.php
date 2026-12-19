@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\Repositories;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\RuntimeDatabase;
@@ -22,6 +21,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchCandidateFacts;

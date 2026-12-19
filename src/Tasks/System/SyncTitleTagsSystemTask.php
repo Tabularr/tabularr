@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Core\Utils\NameMark;
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionNeed;
@@ -15,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Progress\SimpleStageReporter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\State\TitleTagSender;
 use App\Library\TitleTags\State\TitleTagSends;

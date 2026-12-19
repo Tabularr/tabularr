@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
@@ -20,6 +19,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;

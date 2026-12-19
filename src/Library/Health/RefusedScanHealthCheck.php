@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\Health;
 
-use App\Core\Utils\NameMark;
 use App\Config\AppSettingsRepository;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Health\HealthCheck;
@@ -12,6 +11,7 @@ use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -67,9 +67,9 @@ final class RefusedScanHealthCheck implements HealthCheck
                     . ' are gone, %s',
                     self::describe($refusals),
                     $alone
-                        ? NameMark::fromStars('raise *Bulk Delete Guard* on ') . SettingsPath::Scanning->value . ' and scan again.'
+                        ? NameMark::fromStars('raise *Bulk Delete Guard* on ') . NameMark::of(SettingsPath::Scanning->value) . ' and scan again.'
                         : NameMark::fromStars('scan your libraries yourself, and raise *Bulk Delete Guard* on')
-                            . ' ' . SettingsPath::Scanning->value . ' if that scan stops too.',
+                            . ' ' . NameMark::of(SettingsPath::Scanning->value) . ' if that scan stops too.',
                 ),
                 actionUrl  : '/settings/libraries',
                 actionLabel: 'Review Libraries',

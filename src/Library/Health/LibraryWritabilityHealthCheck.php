@@ -17,6 +17,7 @@ use App\Core\Health\HealthSeverity;
 use App\Core\Lifecycle\InstallShape;
 use App\Core\Lifecycle\ServiceFolderAdvice;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -63,7 +64,7 @@ final class LibraryWritabilityHealthCheck implements HealthCheck
     public const string UNDELETABLE_KEY = 'library.not_deletable';
 
     /** The other way out every row ends with, for a library Tabularr was never meant to write. */
-    private const string READ_ONLY = 'Mark the library read only in ' . SettingsPath::Libraries->value . ' if Tabularr should not write to it.';
+    private const string READ_ONLY = 'Mark the library read only in ' . NameMark::OPEN . SettingsPath::Libraries->value . NameMark::CLOSE . ' if Tabularr should not write to it.';
 
     public function __construct(
         private readonly DirectoryWriteProbeRepository $probes,

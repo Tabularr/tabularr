@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * The sentence under the dialog of the files a media server shows wrong, such as Files Jellyfin

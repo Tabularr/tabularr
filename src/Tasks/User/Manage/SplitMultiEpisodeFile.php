@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Manage;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
@@ -20,6 +19,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Cleanup\TrashPathProvider;
@@ -108,7 +108,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
             'key'         => 'intro_padding_seconds',
             'type'        => 'number',
             'label'       => 'Expected Intro Length',
-            'description' => 'The cut is sought this far after the exact fraction of the runtime, assuming the next episode opens with credits, and never farther than half the Cut Search Window.',
+            'description' => 'The cut is sought this far after the exact fraction of the runtime, assuming the next episode opens with credits, and never farther than half the ' . NameMark::OPEN . 'Cut Search Window' . NameMark::CLOSE . '.',
             'min'         => 0,
             'unit'        => 'seconds',
         ],

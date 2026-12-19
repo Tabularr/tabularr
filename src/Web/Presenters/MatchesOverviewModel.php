@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Web\Config\AppDestination;
 
 /**

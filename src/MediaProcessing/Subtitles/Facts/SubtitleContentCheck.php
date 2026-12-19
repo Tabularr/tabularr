@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Facts;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * One check Tabularr runs on a subtitle's content when the subtitle arrives, whose finding a row of

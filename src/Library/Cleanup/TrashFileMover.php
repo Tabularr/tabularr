@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\Cleanup;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Files\FileTransfer;
@@ -15,6 +14,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -76,14 +76,14 @@ class TrashFileMover
         if ($libraryPath === null) {
             return sprintf(
                 'No configured library path covers this file, so it has no media type and trash '
-                . 'cannot place it. Add the folder under ' . SettingsPath::Libraries->value . ': %s',
+                . 'cannot place it. Add the folder under ' . NameMark::of(SettingsPath::Libraries->value) . ': %s',
                 $realPath,
             );
         }
 
         return sprintf(
             NameMark::fromStars('Trash only handles Movie, *Series*, and Music paths, and the library path "%s" is set to ')
-            . '"%s". Change its Media Type on ' . SettingsPath::Libraries->value . ' to trash files under it: %s',
+            . NameMark::fromStars('"%s". Change its *Media Type* on ') . NameMark::of(SettingsPath::Libraries->value) . ' to trash files under it: %s',
             $libraryPath->path,
             $this->mediaTypeClassifier->getMediaKind($realPath)?->label() ?? 'Unknown',
             $realPath,

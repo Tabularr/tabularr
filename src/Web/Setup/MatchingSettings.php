@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\TitleQuestion;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -30,11 +30,11 @@ final class MatchingSettings
      * @var array<string, string>
      */
     private const array TABULARR_ANSWERS = [
-        TitleQuestion::Source->value        => 'The ' . NameMark::OPEN . 'First Source' . NameMark::CLOSE . ' setting of a library path or a title. Where none is chosen, the order in the ' . NameMark::OPEN . 'Metadata Priority' . NameMark::CLOSE . ' section of ' . SettingsPath::Metadata->value . ' decides.',
+        TitleQuestion::Source->value        => 'The ' . NameMark::OPEN . 'First Source' . NameMark::CLOSE . ' setting of a library path or a title. Where none is chosen, the order in the ' . NameMark::OPEN . 'Metadata Priority' . NameMark::CLOSE . ' section of ' . NameMark::OPEN . SettingsPath::Metadata->value . NameMark::CLOSE . ' decides.',
         TitleQuestion::EpisodeOrder->value  => 'The Episode Order setting of a library path or a title. An order the series has of its own comes before a library path\'s: the order Sonarr keeps for it, then an order set for the show itself in Plex, Jellyfin, or Emby, then the episode order its NFO file names, where the path reads NFO files.',
-        TitleQuestion::Language->value      => 'The ' . NameMark::OPEN . 'Language' . NameMark::CLOSE . ' setting of a library path or a title. Where none is chosen, the ' . NameMark::OPEN . 'Provider Language' . NameMark::CLOSE . ' setting in the ' . NameMark::OPEN . 'Metadata Providers' . NameMark::CLOSE . ' section of ' . SettingsPath::Metadata->value . ' decides.',
-        TitleQuestion::RatingCountry->value => 'The ' . NameMark::OPEN . 'Certification Country' . NameMark::CLOSE . ' setting of a library path or a title. Where none is chosen, the setting of the same name in the ' . NameMark::OPEN . 'Metadata Providers' . NameMark::CLOSE . ' section of ' . SettingsPath::Metadata->value . ' decides.',
-        TitleQuestion::OriginalTitle->value => 'The ' . NameMark::OPEN . 'Use Original Title' . NameMark::CLOSE . ' setting of a library path or a title. Where none is chosen, the setting of the same name in the ' . NameMark::OPEN . 'Metadata Providers' . NameMark::CLOSE . ' section of ' . SettingsPath::Metadata->value . ' decides.',
+        TitleQuestion::Language->value      => 'The ' . NameMark::OPEN . 'Language' . NameMark::CLOSE . ' setting of a library path or a title. Where none is chosen, the ' . NameMark::OPEN . 'Provider Language' . NameMark::CLOSE . ' setting in the ' . NameMark::OPEN . 'Metadata Providers' . NameMark::CLOSE . ' section of ' . NameMark::OPEN . SettingsPath::Metadata->value . NameMark::CLOSE . ' decides.',
+        TitleQuestion::RatingCountry->value => 'The ' . NameMark::OPEN . 'Certification Country' . NameMark::CLOSE . ' setting of a library path or a title. Where none is chosen, the setting of the same name in the ' . NameMark::OPEN . 'Metadata Providers' . NameMark::CLOSE . ' section of ' . NameMark::OPEN . SettingsPath::Metadata->value . NameMark::CLOSE . ' decides.',
+        TitleQuestion::OriginalTitle->value => 'The ' . NameMark::OPEN . 'Use Original Title' . NameMark::CLOSE . ' setting of a library path or a title. Where none is chosen, the setting of the same name in the ' . NameMark::OPEN . 'Metadata Providers' . NameMark::CLOSE . ' section of ' . NameMark::OPEN . SettingsPath::Metadata->value . NameMark::CLOSE . ' decides.',
     ];
 
     /**

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Manage;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
@@ -23,6 +22,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFolder;
@@ -119,7 +119,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
     ],
     planClass            : ChosenItemsPlan::class,
     notice               : [
-        'message' => 'A join waits in Staged Files for review, whatever Finished Output says, when mkvmerge warned about it, when it left out an audio or subtitle track, or when its parts differ in an audio or subtitle language.',
+        'message' => 'A join waits in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ' for review, whatever ' . NameMark::OPEN . 'Finished Output' . NameMark::CLOSE . ' says, when mkvmerge warned about it, when it left out an audio or subtitle track, or when its parts differ in an audio or subtitle language.',
         'type' => 'info',
     ],
     movesFiles: true,
@@ -698,7 +698,7 @@ class JoinVideoParts extends AbstractBatchProcessor
             $cut[] = DurationFormatter::position($at) . ' to ' . DurationFormatter::position($joined->durationSeconds);
         }
         if ($cut !== []) {
-            $report = $report->withDetail(FileReportDetail::text('Trim at the Joins cut out ' . ListWords::joined($cut) . ' of the parts joined whole.'));
+            $report = $report->withDetail(FileReportDetail::text(NameMark::fromStars('*Trim at the Joins* cut out ') . ListWords::joined($cut) . ' of the parts joined whole.'));
         }
 
         return self::withCommonDetails($report, $subtitles, $labels);

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
+use App\Core\Utils\NameMark;
 
 /**
  * The address people open the app at, which links sent out of the app start with.

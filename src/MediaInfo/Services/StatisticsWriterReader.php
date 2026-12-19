@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Services;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -21,6 +20,7 @@ use App\Core\Process\ToolAvailability;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\TempPathProvider;
 use App\MediaInfo\MediaInfoParseSpeed;
 use App\MediaInfo\Models\MediaInfoRecord;

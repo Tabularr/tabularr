@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -67,7 +68,7 @@ use App\Tasks\Logging\BatchLogPresenter;
             'type'        => 'tag-input',
             'suggest'     => ValueCatalog::Extension,
             'label'       => 'Extensions to Compare',
-            'description' => 'Only files with these extensions are compared against Sonarr, so subtitles and artwork are never reported, and a blank list compares none. ' . SettingsPath::Scanning->value . ' defines the groups.',
+            'description' => 'Only files with these extensions are compared against Sonarr, so subtitles and artwork are never reported, and a blank list compares none. ' . NameMark::OPEN . SettingsPath::Scanning->value . NameMark::CLOSE . ' defines the groups.',
         ],
     ],
     resultColumns: [

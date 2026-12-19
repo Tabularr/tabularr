@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\LibraryPathOverlap;
 use App\Config\Loading\ConfigNormalizer;
@@ -37,6 +36,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\ResultHandler;
@@ -1300,7 +1300,7 @@ class LibraryController
                 $this->logger->notice('updatePaths selected path not found path=' . LogText::path($target['path']), LogCategory::forClass(self::class));
                 return Response::json([
                     'ok'    => false,
-                    'error' => 'A selected path is no longer in ' . SettingsPath::Libraries->value . ': ' . $this->pathDisplay->display($target['path']) . '. Close the dialog and select the paths again.',
+                    'error' => 'A selected path is no longer in ' . NameMark::of(SettingsPath::Libraries->value) . ': ' . $this->pathDisplay->display($target['path']) . '. Close the dialog and select the paths again.',
                 ], 400);
             }
             $found[$target['library'] . "\0" . PathNormalizer::onDiskKey($target['path'])] = [$libraryIndex, $pathIndex, $stored];

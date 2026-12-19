@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Realtime\Mercure;
 
-use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Realtime\Mercure\Events\FileStatusEvent;
 use App\Realtime\Mercure\Events\MediaInfoReadEvent;
 use App\Realtime\Mercure\Events\NotificationDeliveredEvent;

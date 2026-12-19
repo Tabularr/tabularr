@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\AppVersion;
 use App\Core\Logging\LogCategory;
@@ -13,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 use App\Library\TitleTags\TagSets\IncludedTagSets;
 use App\Library\TitleTags\TagSets\TagSetFile;
 use App\Library\TitleTags\TagSets\TagSetFileReader;

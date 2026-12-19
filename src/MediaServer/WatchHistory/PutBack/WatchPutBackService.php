@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaServer\WatchHistory\PutBack;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
@@ -23,6 +22,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\MediaServerPause;
@@ -365,7 +365,7 @@ class WatchPutBackService
             return ['report' => null, 'problems' => [self::SAVE_GONE], 'notes' => [], 'again' => false];
         }
         if (!$connection->allows(ConnectionChange::WatchHistory)) {
-            return ['report' => null, 'problems' => [ConnectionChange::WatchHistory->label() . ' was turned off in ' . AppVersion::NAME . "'s " . $connection->name . ' connection. The saved history is in ' . SettingsPath::Backups->value . '.'], 'notes' => [], 'again' => false];
+            return ['report' => null, 'problems' => [ConnectionChange::WatchHistory->label() . ' was turned off in ' . AppVersion::NAME . "'s " . $connection->name . ' connection. The saved history is in ' . NameMark::of(SettingsPath::Backups->value) . '.'], 'notes' => [], 'again' => false];
         }
         $paused = $this->pause->reasonForKey($connection->id, $connection->name);
         if ($paused !== '') {

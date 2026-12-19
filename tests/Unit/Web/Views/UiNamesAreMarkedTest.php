@@ -7,7 +7,6 @@ namespace Tests\Unit\Web\Views;
 use App\Connections\Registry\ConnectionChange;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Services\SettingsSearchIndex;
-use App\Core\Utils\SettingsPath;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Prose\EchoedCallTexts;
 use Tests\Support\Prose\JoinedTexts;
@@ -45,6 +44,8 @@ final class UiNamesAreMarkedTest extends TestCase
      * label, or a word of a log line that is no control, each with the sentence and why.
      */
     private const string PLAIN_EXCEPTIONS = __DIR__ . '/data/ui-name-plain-exceptions.php';
+
+    private const string JOINED_EXCEPTIONS = __DIR__ . '/data/ui-name-joined-exceptions.php';
 
     public function testEveryNameInATextThatCanShowMarkupIsMarked(): void
     {
@@ -121,7 +122,7 @@ final class UiNamesAreMarkedTest extends TestCase
     public function testEveryNameInATextJoinedFromPiecesIsMarked(): void
     {
         $list = UiNameList::fromRepository(self::REPOSITORY);
-        $unmarked = new UnmarkedNames($list, self::plainExceptions());
+        $unmarked = new UnmarkedNames($list, [...self::plainExceptions(), ...self::joinedExceptions()]);
         $findings = [];
         foreach (JoinedTexts::fromRepository(self::REPOSITORY, $list) as $joined) {
             foreach (JoinedTexts::findings($joined, $unmarked) as $finding) {
@@ -130,6 +131,14 @@ final class UiNamesAreMarkedTest extends TestCase
         }
 
         self::assertSame([], $findings, 'Write a name a constant brings as NameMark::of(Constant) at run time, or between NameMark::OPEN and NameMark::CLOSE in a constant, and a name in a literal between asterisks.');
+        $unused = array_map(
+            static fn(array $exception): string => implode(', ', (array) $exception['name']) . ': ' . ($exception['sentence'] ?? ''),
+            array_values(array_filter(
+                $unmarked->unusedExceptions(),
+                static fn(array $exception): bool => in_array($exception, self::joinedExceptions(), true),
+            )),
+        );
+        self::assertSame([], $unused, 'These exceptions allow a name in no joined text any more, so remove them from tests/Unit/Web/Views/data/ui-name-joined-exceptions.php.');
     }
 
     /** A joined text is read whole, and a finding is one no reader of a single literal makes. */
@@ -324,7 +333,7 @@ final class UiNamesAreMarkedTest extends TestCase
     {
         $list = UiNameList::fromRepository(self::REPOSITORY);
         $this->addToAssertionCount(1);
-        foreach ([...self::exceptions(), ...self::plainExceptions()] as $exception) {
+        foreach ([...self::exceptions(), ...self::plainExceptions(), ...self::joinedExceptions()] as $exception) {
             foreach ((array) $exception['name'] as $name) {
                 self::assertTrue($list->has($name), $name . ' is no name of the list, so it needs no exception.');
                 if (isset($exception['sentence'])) {
@@ -562,6 +571,15 @@ final class UiNamesAreMarkedTest extends TestCase
     {
         /** @var list<array{name: string|list<string>, sentence?: string, page?: string, why: string}> $exceptions */
         $exceptions = require self::PLAIN_EXCEPTIONS;
+
+        return $exceptions;
+    }
+
+    /** @return list<array{name: string|list<string>, sentence?: string, page?: string, why: string}> */
+    private static function joinedExceptions(): array
+    {
+        /** @var list<array{name: string|list<string>, sentence?: string, page?: string, why: string}> $exceptions */
+        $exceptions = require self::JOINED_EXCEPTIONS;
 
         return $exceptions;
     }

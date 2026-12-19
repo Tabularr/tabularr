@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Library\TitleTags\Models\TitleTagDeleteImpact;
 use App\Library\TitleTags\Sync\TagSyncConnection;
 use App\Web\Help\HelpDialog;

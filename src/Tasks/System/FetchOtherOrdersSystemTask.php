@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionReach;
 use App\Core\Logging\LogCategory;
@@ -14,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
@@ -77,7 +77,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
     {
         return $this->fetch->available()
             ? Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
-            : Result::invalidArgumentFailure('Neither TMDB nor TVDB is connected, so there are no orders to fetch. Add one under ' . SettingsPath::Connections->value . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            : Result::invalidArgumentFailure('Neither TMDB nor TVDB is connected, so there are no orders to fetch. Add one under ' . NameMark::of(SettingsPath::Connections->value) . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<TaskOutcome|null> */

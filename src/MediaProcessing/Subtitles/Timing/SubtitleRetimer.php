@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Timing;
 
-use App\Core\Utils\NameMark;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\CueTime;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 

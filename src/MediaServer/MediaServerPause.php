@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer;
 
 use App\Connections\Registry\ConnectionRepository;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 
@@ -47,6 +48,6 @@ class MediaServerPause
     /** The sentence a paused connection shows wherever something waits on it. */
     public static function because(string $name): string
     {
-        return $name . ' answers as another server than the one its data came from, so Tabularr syncs nothing from it and changes nothing on it until you clear or keep that data in ' . SettingsPath::Connections->value . '.';
+        return $name . ' answers as another server than the one its data came from, so Tabularr syncs nothing from it and changes nothing on it until you clear or keep that data in ' . NameMark::of(SettingsPath::Connections->value) . '.';
     }
 }

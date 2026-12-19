@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\Rename;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
+use App\Core\Utils\NameMark;
 
 /**
  * The Sonarr, Radarr and Lidarr file-token catalog this engine knows.

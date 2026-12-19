@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
-use App\Core\Utils\NameMark;
 use App\Core\Logging\BootError;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 
@@ -88,7 +88,7 @@ final class DatabaseDamageWatch
         self::$marker->record($files, $message);
         BootError::log(
             sprintf(
-                NameMark::fromStars('SQLite reported damage in %s: %s. Run *Optimize Databases* on the ') . SettingsPath::Database->value . ' page, which checks each file and names the damaged one.',
+                NameMark::fromStars('SQLite reported damage in %s: %s. Run *Optimize Databases* on the ') . NameMark::of(SettingsPath::Database->value) . ' page, which checks each file and names the damaged one.',
                 count($files) === 1 ? $files[0] : implode(' or ', $files) . ', which share one connection',
                 $message,
             ),

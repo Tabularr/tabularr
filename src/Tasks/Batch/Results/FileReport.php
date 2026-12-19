@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Results;
 
-use App\Core\Utils\NameMark;
 use App\Core\Models\Result;
 use App\Core\ScriptTaskApi;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\VisibleText;
 use App\Library\Files\WrittenStamp;
 

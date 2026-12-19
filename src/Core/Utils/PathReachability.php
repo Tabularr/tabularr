@@ -740,7 +740,7 @@ final class PathReachability
         if ($shape === InstallShape::Service) {
             return $lead . ', and ' . AppVersion::NAME . ' runs here as a Windows service, outside your sign-in. '
                 . 'Point the library at the share itself instead, in UNC form: \\\\server\\share\\folder, '
-                . 'or run Setup again and choose ' . self::ACCOUNT_CHOICE . '.';
+                . 'or run Setup again and choose ' . NameMark::of(self::ACCOUNT_CHOICE) . '.';
         }
 
         return $lead . ', so a mapped network drive is invisible to a Windows service. Point the library at '
@@ -768,7 +768,7 @@ final class PathReachability
         $message = 'Drive ' . $drive . ' is ' . $share . ' on this machine, but ' . AppVersion::NAME . ' cannot '
             . 'open that share either. ' . self::shareAccountAdvice($shape);
         if ($shape === InstallShape::Service) {
-            $message .= ' Or run Setup again and choose ' . self::ACCOUNT_CHOICE . ', which opens the share as you.';
+            $message .= ' Or run Setup again and choose ' . NameMark::of(self::ACCOUNT_CHOICE) . ', which opens the share as you.';
         }
 
         return $message;

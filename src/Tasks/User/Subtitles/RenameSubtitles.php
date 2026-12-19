@@ -16,6 +16,7 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Cleanup\TrashFileMover;
@@ -73,7 +74,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     writesFiles          : true,
     schedulable          : Schedulable::NeedsAPlan,
     renamesOnly          : true,
-    description          : 'Subtitle files are renamed to the names and languages chosen in Edit Subtitles.',
+    description          : 'Subtitle files are renamed to the names and languages chosen in ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . '.',
     changeVerb           : 'renamed',
     icon                 : 'fa-file-pen',
     category             : 'subtitles',

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Config;
 
-use App\Core\Utils\NameMark;
 use App\Config\Automatic\AutomaticSettings;
 use App\Config\Cli\RunEnvironment;
 use App\Config\Cli\RunOptions;
@@ -15,6 +14,7 @@ use App\Config\Model\MountMap;
 use App\Core\Logging\LogPaths;
 use App\Core\ScriptTaskApi;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 
 /**
  * The application's core configuration: global paths/directories, log level, and the

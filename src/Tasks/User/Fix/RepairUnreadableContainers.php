@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -53,7 +54,7 @@ use DI\NotFoundException;
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
         'reason' => 'It rebuilds the container and copies every track as it is, so the output holds no choice a person could correct.',
     ]),
-    description  : 'Videos whose audio or video track MediaInfo cannot see are reported, and remuxed when Rebuild Unreadable Containers is on.',
+    description  : 'Videos whose audio or video track MediaInfo cannot see are reported, and remuxed when ' . NameMark::OPEN . 'Rebuild Unreadable Containers' . NameMark::CLOSE . ' is on.',
     icon         : 'fa-bandage',
     category     : 'fix',
     defaults     : [

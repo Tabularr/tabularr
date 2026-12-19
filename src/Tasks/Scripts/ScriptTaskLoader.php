@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Execution\Contracts\TaskInstantiator;
@@ -31,7 +32,7 @@ class ScriptTaskLoader
     public const string CHANGED_ON_DISK = 'The script changed on disk, so it was switched off.';
 
     /** The refusal of a script task that is not On, with its label for the placeholder and where its switch is. */
-    public const string SWITCHED_OFF = '%s is a script task that is switched off. Switch it on in ' . SettingsPath::ScriptTasks->value . '.';
+    public const string SWITCHED_OFF = '%s is a script task that is switched off. Switch it on in ' . NameMark::OPEN . SettingsPath::ScriptTasks->value . NameMark::CLOSE . '.';
 
     public function __construct(
         private readonly HandFilledFolder $folder,

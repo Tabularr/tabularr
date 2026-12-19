@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaManager\SeriesTypes;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\SonarrSeriesType;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
@@ -15,6 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerPathRouter;
 use App\MediaManager\MediaManagerSeriesTypeSource;

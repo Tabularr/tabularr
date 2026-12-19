@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Library\Rename;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\InvalidUtf8;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\TitleCase;
 use App\Library\Release\MediaTokenSpellings;
 

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaServer\ProviderSetup;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 
 /**
  * What Settings, Status, the Events page, Restore Watch History, and the Add to Plex dialog say about

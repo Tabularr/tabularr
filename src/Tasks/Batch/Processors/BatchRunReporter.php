@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\Logger;
@@ -15,6 +14,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Batch\Models\FileSource;
 use App\Tasks\Batch\Models\ProcessState;

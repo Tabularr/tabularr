@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Core\Background;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Database\Migration\OtherRootsCopy;
 use App\Core\Logging\LogCategory;
@@ -21,6 +20,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ProcessUtils;
 use App\Core\Utils\ResultHandler;
 

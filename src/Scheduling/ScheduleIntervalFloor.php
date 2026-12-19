@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Scheduling;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Scheduling\Models\ScheduleCadence;
 
@@ -29,7 +30,7 @@ final class ScheduleIntervalFloor
 
         return sprintf(
             'A schedule runs no more often than every %s. Raise the interval, or lower the minimum interval on'
-            . ' ' . SettingsPath::SystemSchedules->value . '.',
+            . ' ' . NameMark::of(SettingsPath::SystemSchedules->value) . '.',
             CountFormatter::withNoun($minimumMinutes, 'minute', 'minutes'),
         );
     }

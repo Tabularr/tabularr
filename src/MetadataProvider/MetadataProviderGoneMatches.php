@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\Repositories\MetadataProviderConversionAbsenceRepository;
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
-use App\Core\Utils\NameMark;
 use App\Backup\SettingsBundle\ConfigBundleSection;
 use App\Config\Config;
 use App\Config\ConfigSchema;
@@ -25,6 +24,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -227,7 +227,7 @@ class ConfigRestoreSection
         if ($unchecked !== []) {
             $notes[] = 'These permissions stay off, although the backup had them on, because a restore keeps the permissions each connection has now: '
                 . implode('; ', $unchecked) . '. If ' . AppVersion::NAME . ' may make these changes,'
-                . ' turn them on in the connection\'s settings on the ' . SettingsPath::Connections->value . ' page.';
+                . ' turn them on in the connection\'s settings on the ' . NameMark::of(SettingsPath::Connections->value) . ' page.';
         }
     }
 
@@ -322,19 +322,19 @@ class ConfigRestoreSection
                 . ' restored switched off, because Tabularr needs an API key before it can use '
                 . (count($keyless) === 1 ? 'it' : 'them') . ': ' . ListWords::joined($keyless) . '.'
                 . (count($keyless) === 1
-                    ? ' Enter the key on the ' . SettingsPath::Connections->value . NameMark::fromStars(' page, then turn on the connection\'s *Enabled* switch.')
-                    : ' Enter each key on the ' . SettingsPath::Connections->value . NameMark::fromStars(' page, then turn on each connection\'s *Enabled* switch.'));
+                    ? ' Enter the key on the ' . NameMark::of(SettingsPath::Connections->value) . NameMark::fromStars(' page, then turn on the connection\'s *Enabled* switch.')
+                    : ' Enter each key on the ' . NameMark::of(SettingsPath::Connections->value) . NameMark::fromStars(' page, then turn on each connection\'s *Enabled* switch.'));
         }
         $this->notePermissions($unchecked, $notes);
         foreach (array_keys($refused) as $sentence) {
-            $notes[] = $sentence . '. What the backup holds of it is kept. Correct the path on the ' . SettingsPath::Libraries->value . ' page.';
+            $notes[] = $sentence . '. What the backup holds of it is kept. Correct the path on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page.';
         }
         if ($missing !== []) {
             $names = array_keys($missing);
             $shown = array_slice($names, 0, 5);
             $notes[] = CountFormatter::withNoun(count($names), 'restored library path does', 'restored library paths do') . ' not exist on this machine: '
                 . implode(', ', $shown) . (count($names) > count($shown) ? ', …' : '')
-                . '. Fix them in ' . SettingsPath::Libraries->value . ' before scanning.';
+                . '. Fix them in ' . NameMark::of(SettingsPath::Libraries->value) . ' before scanning.';
         }
 
         return Result::successWithArray(

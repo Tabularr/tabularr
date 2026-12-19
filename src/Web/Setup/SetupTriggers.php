@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
-use App\Core\Utils\NameMark;
 use App\Auth\ApiTokenRepository;
 use App\Auth\ApiTokenService;
 use App\Config\Config;
@@ -25,6 +24,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerWebhookReaders;
 use App\MediaManager\MediaManagerWebhookSetups;
@@ -274,7 +274,7 @@ final readonly class SetupTriggers
             if ($written->isFailure()) {
                 return $written;
             }
-            $lines[] = $appAddress === '' ? NameMark::fromStars('*Tabularr Address* cleared.') : 'Tabularr Address set to ' . $appAddress . '.';
+            $lines[] = $appAddress === '' ? NameMark::fromStars('*Tabularr Address* cleared.') : NameMark::fromStars('*Tabularr Address* set to ') . $appAddress . '.';
         }
 
         // A card is disabled, and so posts no checkbox value, while its address is blank.

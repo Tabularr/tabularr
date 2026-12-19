@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleChecks;
 
-use App\Core\Utils\NameMark;
 use App\Core\Background\BackgroundDuty;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;

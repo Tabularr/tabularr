@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\MediaTable\Presets;
 
-use App\Core\Utils\NameMark;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\MediaTable\Fields\FieldComparisonRuleValidator;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\MediaTable\Fields\TaskResultFields;
@@ -70,7 +70,7 @@ final class FilterRuleCheck
         $alsoShow = Cast::toString($config[UiPreset::ADDITIONAL_FILES_KEY] ?? '');
         $mode = AdditionalFiles::fromRequestValue($alsoShow);
         $notes = AdditionalFiles::isKnown($alsoShow) ? [] : [
-            new PresetNote(PresetNote::quote($alsoShow) . NameMark::fromStars(' is not an *Also Show* choice this version knows.'), 'Also Show was set to ' . $mode->label() . '.'),
+            new PresetNote(PresetNote::quote($alsoShow) . NameMark::fromStars(' is not an *Also Show* choice this version knows.'), NameMark::fromStars('*Also Show* was set to ') . $mode->label() . '.'),
         ];
 
         return Result::successWithArray(

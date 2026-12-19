@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use App\Library\TitleTags\TitleTagService;
@@ -367,7 +367,7 @@ final class TagSyncSettingsService
             }
             $source = self::text($input[$sourceKey]);
             if (!in_array($source, ['none', 'random', 'group', 'custom'], true)) {
-                return self::refuse('Choose None, Random, Follow Group, or ' . ucfirst($kind) . ' for ' . $kind . '.');
+                return self::refuse(NameMark::fromStars('Choose *None*, *Random*, *Follow Group*, or ') . NameMark::of(ucfirst($kind)) . ' for ' . $kind . '.');
             }
             $switches[$randomKey] = $source === 'random';
             $switches[$groupKey] = $source === 'group';
@@ -430,7 +430,7 @@ final class TagSyncSettingsService
         if ($settings->schedule === TagSyncSchedule::Own && $settings->intervalMinutes < $minimum) {
             return self::refuse(sprintf(
                 'A schedule runs no more often than every %s. Raise the interval, or lower the minimum interval on'
-                . ' ' . SettingsPath::SystemSchedules->value . '.',
+                . ' ' . NameMark::of(SettingsPath::SystemSchedules->value) . '.',
                 CountFormatter::withNoun($minimum, 'minute', 'minutes'),
             ));
         }

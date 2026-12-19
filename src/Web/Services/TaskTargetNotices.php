@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
-use App\Core\Utils\NameMark;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionRegistry;
@@ -15,6 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameNfoFiles;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
@@ -112,7 +112,7 @@ class TaskTargetNotices
         )));
         if ($refusing !== []) {
             $notices[] = sprintf(
-                NameMark::fromStars('Watch history of %s is saved and not put back, because %s is off under %s *Permissions* in ') . SettingsPath::Connections->value . '.',
+                NameMark::fromStars('Watch history of %s is saved and not put back, because %s is off under %s *Permissions* in ') . NameMark::of(SettingsPath::Connections->value) . '.',
                 ListWords::joined($refusing),
                 ConnectionChange::WatchHistory->label(),
                 count($refusing) === 1 ? 'its' : 'their',

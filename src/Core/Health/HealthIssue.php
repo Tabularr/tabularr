@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Health;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -71,7 +72,7 @@ final readonly class HealthIssue
             severity   : HealthSeverity::NotChecked,
             title      : $title,
             message    : 'Tabularr could not read ' . $source . ', so it does not know whether ' . $question . '.'
-                . ' The ' . SettingsPath::Events->value . ' page shows why the read failed.',
+                . ' The ' . NameMark::of(SettingsPath::Events->value) . ' page shows why the read failed.',
             actionUrl  : '/settings/events',
             actionLabel: 'Open Events',
         );

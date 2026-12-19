@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
-use App\Core\Utils\NameMark;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Library\Exclusions\ExtensionListParser;
 
 /**

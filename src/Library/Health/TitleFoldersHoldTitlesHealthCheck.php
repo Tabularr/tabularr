@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Library\Health;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\TitleFolderException;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 use App\Library\Libraries\TitleFolderEvidence;
@@ -118,8 +118,8 @@ final readonly class TitleFoldersHoldTitlesHealthCheck implements HealthCheck
         }
 
         $fix = count($findings) === 1
-            ? ' To change it, edit the library path on the ' . SettingsPath::Libraries->value . NameMark::fromStars(' page and add the folder under *Title Folder Exceptions*.')
-            : ' To change them, edit each library path on the ' . SettingsPath::Libraries->value . NameMark::fromStars(' page and add each folder under *Title Folder Exceptions*.')
+            ? ' To change it, edit the library path on the ' . NameMark::of(SettingsPath::Libraries->value) . NameMark::fromStars(' page and add the folder under *Title Folder Exceptions*.')
+            : ' To change them, edit each library path on the ' . NameMark::of(SettingsPath::Libraries->value) . NameMark::fromStars(' page and add each folder under *Title Folder Exceptions*.')
                 . NameMark::fromStars(' When every folder of a path reads this way, change the path\'s *Title Folders* setting instead.');
 
         $lead = $oneTitleEach

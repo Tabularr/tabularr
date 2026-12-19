@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
-use App\Core\Utils\NameMark;
 use App\Auth\UserRepository;
 use App\Config\Config;
 use App\Config\Deployment\ListenScope;
 use App\Core\Lifecycle\DesktopServer;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tools\Provisioning\HostDistribution;
 use App\Tools\Provisioning\HostPackageManager;

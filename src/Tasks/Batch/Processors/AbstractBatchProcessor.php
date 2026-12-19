@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
-use App\Core\Utils\NameMark;
 use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
@@ -22,6 +21,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolAvailability;
 use App\Core\Process\WindowsLongPath;
 use App\Core\ScriptTaskApi;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
@@ -1027,7 +1027,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         }
         $taskRunFile->setHoldsOutput(true);
 
-        return 'Finished Output is Wait When Unsure, and ' . $unsure . ', so ' . $waits . NameMark::fromStars(' in *Staged Files*.');
+        return NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and ') . $unsure . ', so ' . $waits . NameMark::fromStars(' in *Staged Files*.');
     }
 
     /** The run's Finished Output, read as its stored value so a value that names no choice reads as Install. */

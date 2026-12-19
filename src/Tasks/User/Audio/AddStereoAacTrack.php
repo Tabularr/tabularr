@@ -6,6 +6,7 @@ namespace App\Tasks\User\Audio;
 
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\AddedAudioTrack;
 use App\Tasks\AudioTracks\AbstractAddAudioTrackTask;
@@ -64,7 +65,7 @@ use App\Tasks\TrackEdit\TrackSnapshot;
             'key'         => 'downmix',
             'type'        => 'select',
             'label'       => 'Downmix',
-            'description' => 'How a track with more than 2 channels is mixed into 2. Standard mixes every channel in as FFmpeg does, and Louder Dialogue lifts the voices above the music and the effects.',
+            'description' => 'How a track with more than 2 channels is mixed into 2. Standard mixes every channel in as FFmpeg does, and ' . NameMark::OPEN . 'Louder Dialogue' . NameMark::CLOSE . ' lifts the voices above the music and the effects.',
             'options'     => [
                 ['value' => self::DOWNMIX_STANDARD, 'label' => 'Standard'],
                 ['value' => self::DOWNMIX_DIALOGUE, 'label' => 'Louder Dialogue'],
@@ -87,7 +88,7 @@ use App\Tasks\TrackEdit\TrackSnapshot;
             'key'         => 'make_default',
             'type'        => 'checkbox',
             'label'       => 'Use as Default Track',
-            'description' => 'The new track becomes the file\'s Default audio track, so a player that picks the Default track plays it.',
+            'description' => 'The new track becomes the file\'s ' . NameMark::OPEN . 'Default' . NameMark::CLOSE . ' audio track, so a player that picks the ' . NameMark::OPEN . 'Default' . NameMark::CLOSE . ' track plays it.',
             'folded'      => true,
         ],
     ],

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tasks\Logging;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\JobChildLog;
 use App\Core\Logging\LiveLogSink;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\NameMark;
 
 /**
  * Keeps the log of a run whose worker is gone, from the live log every process of the run

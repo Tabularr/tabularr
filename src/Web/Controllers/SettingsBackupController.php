@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Utils\NameMark;
 use App\Auth\UserRepository;
 use App\Backup\BackupService;
 use App\Backup\LibraryList\LibraryListArchive;
@@ -27,6 +26,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
@@ -1045,7 +1045,7 @@ class SettingsBackupController
         if ($deferred) {
             $message = $restarting
                 ? 'The database is in use, so the restore waits for Tabularr to restart. Tabularr is restarting now to apply it.'
-                : 'The database is in use, so the restore waits. It is applied the next time Tabularr starts, and until then the Cancel Restore button on the ' . SettingsPath::Status->value . ' page cancels it.';
+                : 'The database is in use, so the restore waits. It is applied the next time Tabularr starts, and until then the Cancel Restore button on the ' . NameMark::of(SettingsPath::Status->value) . ' page cancels it.';
             $this->eventRecorder->record(
                 EventType::BackupRestored,
                 'A restore waits. It replaces the database the next time Tabularr starts.',

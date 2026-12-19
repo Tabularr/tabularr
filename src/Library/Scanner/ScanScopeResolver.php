@@ -21,6 +21,7 @@ use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\SettingsPath;
@@ -69,7 +70,7 @@ use App\Library\ValueObjects\UnreachableDirectory;
 final class ScanScopeResolver
 {
     /** Why a folder no library path holds is not scanned while a library path names no folder. */
-    private const string REFUSED_PATH_REASON = 'No library path holds it, and a library path names no folder. Correct that path on the ' . SettingsPath::Libraries->value . ' page.';
+    private const string REFUSED_PATH_REASON = 'No library path holds it, and a library path names no folder. Correct that path on the ' . NameMark::OPEN . SettingsPath::Libraries->value . NameMark::CLOSE . ' page.';
 
     public function __construct(
         private readonly RunOptions          $runOptions,

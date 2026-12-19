@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
@@ -13,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\ResultSubtype;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\Remote\RemoteTagGatewayRegistry;
 use App\Library\TitleTags\Sync\TagSyncChoices;

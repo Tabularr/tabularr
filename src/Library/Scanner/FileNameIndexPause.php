@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\GeneralSearchIndexSchema;
@@ -16,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Library\Files\MediaWriteTransaction;
 
 /**

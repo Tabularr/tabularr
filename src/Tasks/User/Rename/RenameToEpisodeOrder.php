@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Registry\ConnectionTypeDescriptor;
@@ -19,6 +18,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\SidecarFiles;
@@ -141,7 +141,7 @@ use App\Tasks\User\Manage\MovedAlong;
             'key'         => self::CHOSEN_PARTS,
             'type'        => 'text',
             'label'       => 'Chosen Parts',
-            'description' => 'Files a person chose for one episode are named as its parts, part1 and part2, rather than stopping the series. Reorder Files fills it in, and empty means an ordinary run.',
+            'description' => 'Files a person chose for one episode are named as its parts, part1 and part2, rather than stopping the series. ' . NameMark::OPEN . 'Reorder Files' . NameMark::CLOSE . ' fills it in, and empty means an ordinary run.',
             'showInTaskPicker' => false,
             TaskPresetOptionsValidator::OF_ONE_RUN => true,
         ],

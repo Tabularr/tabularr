@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\RecentChanges;
 
-use App\Core\Utils\NameMark;
 use App\Config\Model\PathMapper;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
@@ -23,6 +22,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;

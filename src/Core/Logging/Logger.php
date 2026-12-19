@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core\Logging;
 
-use App\Core\Utils\NameMark;
 use App\Core\Exceptions\AbstractException;
 use App\Core\Models\LogLevel;
 use App\Core\Net\AddressRedactor;
+use App\Core\Utils\NameMark;
 
 /**
  * The application logger.

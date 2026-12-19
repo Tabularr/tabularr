@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Config\Automatic;
 
-use App\Core\Utils\NameMark;
 use App\Config\SettingsRegistry;
 use App\Core\Diagnostics\HostResources;
 use App\Core\Files\LongNameMode;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * The single owner of every Automatic formula, and the one place

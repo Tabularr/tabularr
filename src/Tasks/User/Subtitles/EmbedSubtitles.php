@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
-use App\Core\Utils\NameMark;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\FileTransfer;
@@ -22,6 +21,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TempPathProvider;
@@ -128,7 +128,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
             'type'        => 'tag-input',
             'suggest'     => ValueCatalog::SubtitleLanguage,
             'label'       => 'Subtitle Languages to Embed',
-            'description' => 'Only subtitle files with one of these languages are embedded, including languages assigned by Missing Subtitle Language. '
+            'description' => 'Only subtitle files with one of these languages are embedded, including languages assigned by ' . NameMark::OPEN . 'Missing Subtitle Language' . NameMark::CLOSE . '. '
                 . 'A VobSub file that holds several languages gives only the tracks in these languages, and stays beside the video while it holds another one. '
                 . 'Leave blank to embed every subtitle file.',
             'heading'     => 'Subtitle Files',
@@ -139,7 +139,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
             'suggest'     => ValueCatalog::Extension,
             'label'       => 'Subtitle Formats to Embed',
             'description' => 'Only subtitle files with these extensions are embedded. '
-                . 'Blank accepts every supported format; MP4 keeps text subtitles only unless Convert Video to MKV is enabled.',
+                . 'Blank accepts every supported format; MP4 keeps text subtitles only unless ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' is enabled.',
             'heading'     => 'Subtitle Files',
         ],
         ['key' => 'keep_existing_subtitles', 'type' => 'checkbox', 'label' => 'Keep Existing Subtitle Tracks',
@@ -161,12 +161,12 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
                 ['value' => 'detect', 'label' => 'Detect from Text'],
                 ['value' => 'set', 'label' => 'Set Language'],
             ],
-            'description' => 'The language a subtitle file gets when its name carries none. Detect from Text uses the language its text reads as, '
+            'description' => 'The language a subtitle file gets when its name carries none. ' . NameMark::OPEN . 'Detect from Text' . NameMark::CLOSE . ' uses the language its text reads as, '
                 . 'and leaves the file undetermined when the text is too short or unclear. A language in the name always wins. '
-                . 'A VobSub file takes the language it names itself, and Set Language replaces it only in a file with one language.', 'heading' => 'Tracks'],
+                . 'A VobSub file takes the language it names itself, and ' . NameMark::OPEN . 'Set Language' . NameMark::CLOSE . ' replaces it only in a file with one language.', 'heading' => 'Tracks'],
         ['key' => 'unnamed_subtitle_language', 'type' => 'tag-input', 'suggest' => ValueCatalog::SubtitleLanguage,
             'label' => 'Language to Set',
-            'description' => 'When Missing Subtitle Language is Set Language, every subtitle file whose name carries no language gets this one.',
+            'description' => 'When ' . NameMark::OPEN . 'Missing Subtitle Language' . NameMark::CLOSE . ' is ' . NameMark::OPEN . 'Set Language' . NameMark::CLOSE . ', every subtitle file whose name carries no language gets this one.',
             'heading' => 'Tracks'],
         ['key' => 'track_titles', 'type' => 'checkbox', 'label' => 'Add Language Track Titles',
             'description' => 'Each embedded track is titled with its language, such as English or English (SDH). '
@@ -236,7 +236,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     #[SkipReason(when: 'The video is neither an MKV nor an MP4, and *Convert Video to MKV* is off.')]
     private const string KEEPS_NO_CONTAINER = 'Only MKV and MP4 can keep their container. Turn on *Convert Video to MKV* for this video';
 
-    #[SkipReason(when: 'No subtitle file of a format in *Subtitle Formats to Embed* is beside the video under its name, or a run from Edit Subtitles planned none.')]
+    #[SkipReason(when: 'No subtitle file of a format in *Subtitle Formats to Embed* is beside the video under its name, or a run from *Edit Subtitles* planned none.')]
     private const string NO_SUBTITLE_FILE = 'No subtitle file beside the video shares its name';
 
     #[SkipReason(when: 'The video is an MP4, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub.')]
@@ -257,7 +257,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     #[SkipReason(when: 'An MKV already carries every subtitle the run would embed: a track of the same format, language, and forced flag with as many cues, or with as many pictures for a VobSub file. The details name the files. The run looks for them when *Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* are on, and for a VobSub file with several languages also when *Keep Embedded Subtitle Files* is off, because such a file stays beside the video while a language of it is left out.')]
     private const string ALREADY_EMBEDDED = 'The video already carries every subtitle this run would embed';
 
-    #[SkipReason(when: 'No subtitle file beside the video has a language of *Subtitle Languages to Embed* in its name, with *Missing Subtitle Language* at Undetermined. The reason gives a name that would match.')]
+    #[SkipReason(when: 'No subtitle file beside the video has a language of *Subtitle Languages to Embed* in its name, with *Missing Subtitle Language* at *Undetermined*. The reason gives a name that would match.')]
     private const string NOT_NAMED_FOR = 'No subtitle file beside the video is named for {languages}. The language goes in the name, such as {example}';
 
     public function __construct(

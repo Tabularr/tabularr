@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
-use App\Core\Utils\NameMark;
 use App\Backup\Recovery\PreUpdateBackupName;
 use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
@@ -46,6 +45,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\GzipFile;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -684,7 +684,7 @@ class BackupService
         if ($notWritable !== null) {
             return Result::fileSystemFailure(sprintf(
                 'The backup folder cannot be written: %s%s No backup can be created until '
-                . 'that is fixed. %s, or set a different backup folder in ' . SettingsPath::Backups->value . '.',
+                . 'that is fixed. %s, or set a different backup folder in ' . NameMark::of(SettingsPath::Backups->value) . '.',
                 LogText::path($backupDir),
                 $notWritable === '' ? '.' : ': ' . $notWritable . '.',
                 FolderWriteAdvice::forDetail($notWritable),
@@ -1503,7 +1503,7 @@ class BackupService
                 return Result::runtimeFailure(
                     'The backup before the restore failed, so nothing was restored. '
                     . ReaderMessage::of($createBackupResult)
-                    . NameMark::fromStars(' To restore without that backup, turn off *Backup Before Restore* in ') . SettingsPath::Backups->value . '.',
+                    . NameMark::fromStars(' To restore without that backup, turn off *Backup Before Restore* in ') . NameMark::of(SettingsPath::Backups->value) . '.',
                 )->withCause($createBackupResult)->withCategory(LogCategory::forClass(self::class));
             }
             $safetyBackupName = Cast::toString($createBackupResult->getValue()['backup_name'] ?? '');

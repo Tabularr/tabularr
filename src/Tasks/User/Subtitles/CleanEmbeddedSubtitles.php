@@ -113,7 +113,7 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
     #[SkipReason(when: 'The video holds no subtitle track, as mkvmerge reads a Matroska file or ffprobe reads any other container.')]
     private const string NO_SUBTITLE_TRACK = 'No subtitle track';
 
-    #[SkipReason(when: 'No track of the video passes the *Tracks* options, or a run from Edit Subtitles planned none. The details list why each track was left out.')]
+    #[SkipReason(when: 'No track of the video passes the *Tracks* options, or a run from *Edit Subtitles* planned none. The details list why each track was left out.')]
     private const string NO_TRACK_MATCHES = 'No subtitle track matches the *Tracks* options';
 
     #[SkipReason(when: 'A run outside Query mode finds no selected track in a language of *Subtitle Languages to Clean* and of a type in *Subtitle Formats to Clean*. The reason names them, such as English SRT or ASS.')]
