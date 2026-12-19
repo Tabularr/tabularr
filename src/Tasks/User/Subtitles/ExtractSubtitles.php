@@ -29,6 +29,7 @@ use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Extraction\ExtractedSubtitlePathPlanner;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
@@ -129,7 +130,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ['key' => 'overwrite_existing', 'type' => 'checkbox', 'label' => 'Replace Existing Output Files',
             'description' => "A file that holds an extracted file's name moves to the trash. When the option is off, that file stays, and its track is not extracted.", 'heading' => 'Output Files', 'folded' => true],
         ['key' => 'clean_subtitle_text', 'type' => 'checkbox', 'label' => 'Clean Extracted Subtitles',
-            'description' => 'Extracted text subtitles are cleaned before placement. Image subtitles are unchanged.', 'heading' => 'Cleaning'],
+            'description' => 'Extracted SRT and ASS subtitles are cleaned before placement. WebVTT and image subtitles are placed as extracted.', 'heading' => 'Cleaning'],
         [...SubtitleCleaningTaskOption::FIELD, 'heading' => 'Cleaning'],
     ],
     mutatesFiles : false,
@@ -167,8 +168,6 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
     public const bool DEFAULT_DISPOSITION_TAGS = true;
     public const bool DEFAULT_TRACK_NUMBERS = false;
     public const bool DEFAULT_CLEAN_SUBTITLE_TEXT = false;
-
-    private const array CLEANABLE_FORMATS = ['srt', 'ass', 'vtt'];
 
     #[SkipReason(when: 'No track is in a language of *Track Languages to Extract* and a format of *Subtitle Formats to Extract*, passes the *Tracks* options, and has a format the task can write, or a run from Edit Subtitles planned none. The details name the languages and formats.')]
     private const string NO_TRACK_MATCHES = 'No subtitle track matches the extraction filters';
@@ -314,7 +313,8 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
 
         if ($this->optionEnabled('clean_subtitle_text', self::DEFAULT_CLEAN_SUBTITLE_TEXT)) {
             foreach ($tracks as $track) {
-                if (!in_array($track->getExtension(), self::CLEANABLE_FORMATS, true)) {
+                // The cleaner writes back the formats it can clean, which leaves out WebVTT.
+                if (!SubtitleFormat::fromExtension($track->getExtension())->canClean()) {
                     continue;
                 }
                 $cleanResult = $this->subtitleCleaner->cleanSubtitle(

@@ -71,7 +71,7 @@ final class EndedOutputTempsTest extends TestCase
         $foreign = $this->file($tmp . '/notes.txt');
         $lookalike = $this->file($tmp . '/Show - S01E02.7be41a0c.mp4');
 
-        self::assertSame(1, $this->ended()->removeOutputsOf(self::DEAD_PID));
+        self::assertSame(1, $this->ended()->removeOutputsOf(self::DEAD_PID)->count());
 
         self::assertFileDoesNotExist($output);
         self::assertSame([], self::assertSucceeded($this->registry->recordedBy(self::DEAD_PID)));
@@ -86,7 +86,7 @@ final class EndedOutputTempsTest extends TestCase
         $output = $this->file($tmp . '/Movie (2020).a1b2c3d4.mkv');
         $this->record($output, self::DEAD_PID);
 
-        self::assertSame(1, $this->ended()->removeOutputsOf(self::DEAD_PID));
+        self::assertSame(1, $this->ended()->removeOutputsOf(self::DEAD_PID)->count());
 
         self::assertDirectoryDoesNotExist($tmp);
         self::assertDirectoryExists($this->root . '/Movie (2020)');
@@ -110,7 +110,8 @@ final class EndedOutputTempsTest extends TestCase
         $kept = $this->file($other . '/a.txt');
         $this->record($other, self::DEAD_PID);
 
-        self::assertSame(1, $this->ended()->removeOutputsOf(self::DEAD_PID));
+        $removed = $this->ended()->removeOutputsOf(self::DEAD_PID);
+        self::assertSame([0, 1], [$removed->files, $removed->pictureFolders]);
 
         self::assertDirectoryDoesNotExist($folder);
         self::assertFileExists($kept);
@@ -129,8 +130,8 @@ final class EndedOutputTempsTest extends TestCase
         $this->record($other, self::DEAD_PID - 1);
         $this->record($live, (int) getmypid());
 
-        self::assertSame(1, $this->ended()->removeOutputsOf(self::DEAD_PID));
-        self::assertSame(0, $this->ended()->removeOutputsOf((int) getmypid()));
+        self::assertSame(1, $this->ended()->removeOutputsOf(self::DEAD_PID)->count());
+        self::assertSame(0, $this->ended()->removeOutputsOf((int) getmypid())->count());
 
         self::assertFileDoesNotExist($mine);
         self::assertFileExists($other);
@@ -172,11 +173,11 @@ final class EndedOutputTempsTest extends TestCase
         $held = self::createStub(HeldOutputTemps::class);
         $held->method('heldPathKeys')->willReturn(Result::successWithArray([PathNormalizer::onDiskKey($staged) => true]));
 
-        self::assertSame(0, $this->ended($held)->removeOutputsOf(self::DEAD_PID));
+        self::assertSame(0, $this->ended($held)->removeOutputsOf(self::DEAD_PID)->count());
         self::assertFileExists($staged);
 
         $refused = WriteVerdict::refused(WriteRefusal::LibraryReadOnly, 'This library is read only.');
-        self::assertSame(0, $this->ended(null, $refused)->removeOutputsOf(self::DEAD_PID));
+        self::assertSame(0, $this->ended(null, $refused)->removeOutputsOf(self::DEAD_PID)->count());
         self::assertFileExists($staged);
         self::assertCount(1, self::assertSucceeded($this->registry->recordedBy(self::DEAD_PID)));
     }
@@ -191,7 +192,7 @@ final class EndedOutputTempsTest extends TestCase
         $held = self::createStub(HeldOutputTemps::class);
         $held->method('heldPathKeys')->willReturn(Result::databaseFailure('database is locked'));
 
-        self::assertSame(0, $this->ended($held)->removeOutputsOf(self::DEAD_PID));
+        self::assertSame(0, $this->ended($held)->removeOutputsOf(self::DEAD_PID)->count());
         self::assertFileExists($output);
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Services;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -13,7 +14,6 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Identity\MediaIdentityRepository;

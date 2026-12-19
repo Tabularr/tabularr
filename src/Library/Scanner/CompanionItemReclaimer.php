@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -12,7 +13,6 @@ use App\Core\Models\Result;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\DbClock;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\MediaIdentityRepository;

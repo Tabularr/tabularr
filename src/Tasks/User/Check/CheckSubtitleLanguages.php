@@ -652,20 +652,17 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
 
         // The task-run file anchors the trash folder, because the extracted track is a temp copy.
         $sourcePath = $track->getSubtitleFile()->getRealPath();
-        $trashResult = $this->trashPathProvider->getTrashVariantFile($taskRunFile->getRealPath(), $sourcePath, 'ORIGINAL', TrashFolder::of(self::class));
+        // The copy asks the trash disk for its room before a folder is made for it.
+        $trashResult = $this->trashPathProvider->getTrashVariantFile($taskRunFile->getRealPath(), $sourcePath, 'ORIGINAL', TrashFolder::of(self::class), copy: OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()));
         if ($trashResult->isFailure()) {
-            // The trash is unavailable. The copy is a courtesy, so the detection still stands.
+            // The trash is unavailable or its disk has no room. The copy is a courtesy, so the
+            // detection still stands.
             $trashResult->log($this->resultHandler, __METHOD__);
 
             return;
         }
 
         $trashFile = $trashResult->getValue();
-        // A trash disk without the room an output needs keeps no copy, and the detection stands.
-        $room = $this->fileTransfer->roomToCopy($sourcePath, $trashFile, OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()))->log($this->resultHandler, __METHOD__);
-        if ($room->isFailure()) {
-            return;
-        }
         $copy = $this->fileTransfer
             ->copy($sourcePath, $trashFile, TransferOptions::labeled('trash-foreign-subtitle'))
             ->log($this->resultHandler, __METHOD__);

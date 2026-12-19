@@ -55,6 +55,24 @@ final class TitleHistoryControllerTest extends TestCase
         self::assertSame(2, $this->appDb()->querySingle('SELECT merged_into_id FROM media_titles WHERE id = 1'));
     }
 
+    /**
+     * The merge is made, and the Scan & Update that reads the title again cannot be queued for a
+     * folder outside every library, so the notice says both in the warning tone, not as a success.
+     */
+    public function testANoticeWhoseScanCouldNotBeQueuedIsAWarning(): void
+    {
+        $this->bootTheApp('merge-again');
+        $this->title(1, 'Moved Show', live: false);
+        $this->title(2, 'Moved Show', live: true);
+        self::assertSucceeded($this->service(TitleMerge::class)->merge(1, 2, TitleChangeCause::tabularr(), 'files', self::NOW));
+        self::assertSucceeded($this->service(TitleMerge::class)->split(1, TitleChangeCause::person(), true, self::NOW));
+
+        $body = $this->mergeAgain(2, 1)->getBody();
+
+        self::assertMatchesRegularExpression('/inline-status--warning[^>]*>.*Merged again\. Scan &amp; Update could not be queued: /s', $body);
+        self::assertStringNotContainsString('inline-status--success', $body);
+    }
+
     private function mergeAgain(int $titleId, int $otherId): Response
     {
         return $this->service(TitleHistoryController::class)

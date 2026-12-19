@@ -62,7 +62,6 @@ use App\MetadataProvider\Support\ShownTitleIdentity;
  *     status?: string, tvdb_id?: string|null, tmdb_id?: string|null,
  *     imdb_id?: string, tvmaze_id?: string|null, servarr_title_id?: int|null, lidarr_album_id?: string|null, studio?: string|null, media_title_id?: int|null, connection_id?: int,
  *     plex_remote_id?: string|null, plex_connection_id?: int|null,
- *     servarr_artwork_flags?: int|null, plex_artwork_flags?: int|null,
  *     artist?: string|null, release_kind?: string|null,
  *     musicbrainz_artist_id?: string|null, musicbrainz_release_group_id?: string|null,
  *     musicbrainz_release_id?: string|null, musicbrainz_recording_id?: string|null,
@@ -80,7 +79,7 @@ use App\MetadataProvider\Support\ShownTitleIdentity;
  *     title_slug: string, duration: float|null,
  *     original_language: string, servarr_title_id: int|null, cast_count?: int,
  *     mediamanager_tags: string, lidarr_album_id?: string|null, studio?: string|null, media_type: string, plex_remote_id?: string|null,
- *     plex_connection_id?: int|null, servarr_artwork_flags?: int|null, plex_artwork_flags?: int|null,
+ *     plex_connection_id?: int|null,
  *     artist?: string|null, release_kind?: string|null,
  *     musicbrainz_artist_id?: string|null, musicbrainz_release_group_id?: string|null,
  *     musicbrainz_release_id?: string|null, album_disc_count?: int|null,
@@ -138,7 +137,6 @@ class MediaDetailRepository
                 mmt.studio,
                 mmt.tags_json AS mediamanager_tags,
                 mmt.connection_id,
-                mmt.artwork_flags AS servarr_artwork_flags,
                 sc.name AS media_manager_connection_name,
                 " . ConnectionInUseSql::predicate('mmt.connection_id') . " AS media_manager_connection_in_use,
                 sc.type AS media_manager_type,
@@ -254,8 +252,6 @@ class MediaDetailRepository
             'connection_id'     => isset($row['connection_id']) ? RowCast::int($row['connection_id']) : null,
             'plex_rating_key'   => RowCast::nullableInt($row['plex_remote_id'] ?? null),
             'plex_connection_id' => isset($row['plex_connection_id']) ? RowCast::int($row['plex_connection_id']) : null,
-            'servarr_artwork_flags' => isset($row['servarr_artwork_flags']) ? RowCast::int($row['servarr_artwork_flags']) : null,
-            'plex_artwork_flags' => isset($row['plex_artwork_flags']) ? RowCast::int($row['plex_artwork_flags']) : null,
             // A placeholder. The media type is a fact about the library configuration
             // covering title_path rather than about any row this query read, so
             // MediaTableService resolves it one layer up through MediaRowEnricher, which
@@ -554,7 +550,6 @@ class MediaDetailRepository
                 mmt.studio,
                 mmt.tags_json AS mediamanager_tags,
                 mmt.connection_id,
-                mmt.artwork_flags AS servarr_artwork_flags,
                 mt.kind,
                 COUNT(DISTINCT mf.id) AS file_count,
                 COUNT(DISTINCT CASE WHEN mf.id IS NOT NULL THEN mv.id END) AS season_count,
@@ -606,7 +601,6 @@ class MediaDetailRepository
                 'mediamanager_tags'      => (string) ($row['mediamanager_tags'] ?? ''),
                 'studio'            => (string) ($row['studio'] ?? ''),
                 'connection_id'     => isset($row['connection_id']) ? RowCast::int($row['connection_id']) : null,
-                'servarr_artwork_flags' => isset($row['servarr_artwork_flags']) ? RowCast::int($row['servarr_artwork_flags']) : null,
                 // A placeholder. MediaTableService resolves it from the library config.
                 'media_type'        => (string) ($row['media_type'] ?? 'unknown'),
             ];
@@ -757,7 +751,6 @@ class MediaDetailRepository
                 " . ShownTitleIdentity::titleYearSql() . " AS release_year,
                 mtd.status,
                 mmt.connection_id,
-                mmt.artwork_flags AS servarr_artwork_flags,
                 mmt.tags_json AS mediamanager_tags,
                 sc.name AS media_manager_connection_name,
                 " . ConnectionInUseSql::predicate('mmt.connection_id') . " AS media_manager_connection_in_use,
@@ -909,8 +902,6 @@ class MediaDetailRepository
             'connection_id'    => isset($row['connection_id']) ? (int) $row['connection_id'] : null,
             'plex_rating_key'  => RowCast::nullableInt($row['plex_remote_id'] ?? null),
             'plex_connection_id' => isset($row['plex_connection_id']) ? (int) $row['plex_connection_id'] : null,
-            'servarr_artwork_flags' => isset($row['servarr_artwork_flags']) ? (int) $row['servarr_artwork_flags'] : null,
-            'plex_artwork_flags' => isset($row['plex_artwork_flags']) ? (int) $row['plex_artwork_flags'] : null,
             'studio'           => (string) ($row['studio'] ?? ''),
             'artist'           => (string) ($row['artist'] ?? ''),
             'release_kind'     => (string) ($row['release_kind'] ?? ''),
@@ -1128,7 +1119,7 @@ class MediaDetailRepository
         // of a connection that is off, as the row falls back. Each other name is
         // a field key, and its column comes from MediaFieldColumns.
         $columns = [
-            'remote_id', 'connection_id', 'artwork_flags', 'library_type', 'guid', 'title',
+            'remote_id', 'connection_id', 'library_type', 'guid', 'title',
             'title_sort', 'original_title', 'artist_title', 'studio', 'content_rating', 'year',
             'originally_available_at', 'summary', 'tagline', 'rating_critic', 'rating_audience',
             'rating_imdb', 'rating_tmdb', 'rating_rt_critic', 'rating_rt_audience', 'genres',
@@ -1198,7 +1189,6 @@ class MediaDetailRepository
             // Whether the connection is on and not deleted, which a title without the server counts as.
             'connection_in_use' => RowCast::nullableInt($row[$prefix . 'connection_in_use'] ?? null) !== 0,
             'remote_id' => RowCast::string($row[$prefix . 'remote_id'] ?? null),
-            'artwork_flags' => RowCast::nullableInt($row[$prefix . 'artwork_flags'] ?? null),
             'section_title' => RowCast::string($row[$prefix . 'library_title'] ?? null),
             'section_type' => RowCast::string($row[$prefix . 'library_type'] ?? null),
             'guid' => RowCast::string($row[$prefix . 'guid'] ?? null),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileTypeService;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -12,7 +13,6 @@ use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\SystemFolderNames;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Libraries\TitleFolderEvidence;
 use App\Library\Libraries\TitleFolderSuggestions;
 use App\Library\Libraries\TopLevelFolderRepository;

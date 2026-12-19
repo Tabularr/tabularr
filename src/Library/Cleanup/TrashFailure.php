@@ -22,4 +22,11 @@ enum TrashFailure
      * could not be written, its disk had no room for the copy, or the copy failed.
      */
     case CopyRefused;
+
+    /**
+     * The trash disk had no room for a copy, which the copy asks before any folder is made for it
+     * or the copy is recorded, so a caller that keeps a copy only as a courtesy leaves it out and
+     * goes on.
+     */
+    case NoRoom;
 }

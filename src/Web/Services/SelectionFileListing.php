@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\CountFormatter;
-use App\Library\Extensions\FileTypeService;
 
 /**
  * The fold of the Delete, Move, and Copy dialogs that names the files a button acts on, grouped

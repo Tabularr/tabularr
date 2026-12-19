@@ -216,7 +216,7 @@ final class AudioProcessorTest extends TestCase
             $this->execCommand,
             $this->ffprobeClient,
             ToolPaths::offPath(),
-            new FlatTrashPathProvider(fn(): string => $this->config->getTrashDir()),
+            new FlatTrashPathProvider(fn(): string => $this->config->getTrashDir(), FileTransferFactory::sameDeviceWithFreeSpace(10.0)),
             FileTransferFactory::sameDeviceWithFreeSpace(10.0),
         );
 

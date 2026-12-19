@@ -6,7 +6,7 @@ namespace App\Nfo\Source;
 
 use App\Config\Model\MediaKind;
 use App\Core\Database\SqlFragment;
-use App\Library\Extensions\FileTypeService;
+use App\Core\Files\FileTypeService;
 use App\Library\Identity\MediaItemKind;
 
 /**

@@ -7,6 +7,7 @@ namespace App\Library\Identity;
 use App\Config\Cli\RunEnvironment;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MediaKindGrain;
+use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderCase;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -15,7 +16,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Scanner\AbsoluteEpisodeName;
@@ -58,7 +58,7 @@ use App\Library\ValueObjects\TitleResolution;
  *
  * A video never shares a line with another video, because each line is one physical file. What
  * each file is comes from the one policy in
- * {@see \App\Library\Extensions\FileTypeService::isPrimaryMediaExtension()}.
+ * {@see \App\Core\Files\FileTypeService::isPrimaryMediaExtension()}.
  *
  * Each branch stamps `media_items.kind` with what the file is, a video or audio file, a side
  * file, or a film's extra. See {@see MediaItemKind}.

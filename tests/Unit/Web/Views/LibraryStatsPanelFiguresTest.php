@@ -38,6 +38,20 @@ final class LibraryStatsPanelFiguresTest extends TestCase
         self::assertStringContainsString('</b> on disk', $figures[1]);
     }
 
+    /**
+     * Before Update Library Statistics counts a library, the band has no figures, so its shelf
+     * says the library is not counted yet rather than that nothing was added, and shows nothing else.
+     */
+    public function testALibraryNotCountedYetSaysSoInPlaceOfNothingAdded(): void
+    {
+        $html = self::render([], ['tmdb'], true);
+
+        self::assertStringContainsString('<span class="library-stats-shelf__words">Not counted yet</span>', $html);
+        self::assertStringNotContainsString('Nothing in the last 30 days', $html);
+        self::assertStringNotContainsString('library-stats-shelf__hint', $html);
+        self::assertStringContainsString('Nothing in the last 30 days', self::render(['title_count' => 0, 'file_count' => 0, 'total_size_bytes' => 0, 'recently_added_title_count_30d' => 0], ['tmdb']));
+    }
+
     public function testAHeaderWithoutAStripOfPostersMarksItsRow(): void
     {
         $nothingAdded = self::render(['title_count' => 0, 'file_count' => 0, 'total_size_bytes' => 0], ['tmdb']);
@@ -62,15 +76,15 @@ final class LibraryStatsPanelFiguresTest extends TestCase
     /**
      * @param array<string, mixed> $stats
      * @param list<string>         $providers The connected services that bring artwork, none by default.
+     * @param bool                 $isStale   Whether the figures are due a count, as they are before the first.
      */
-    private static function render(array $stats, array $providers = []): string
+    private static function render(array $stats, array $providers = [], bool $isStale = false): string
     {
         $enabled_provider_services = $providers;
         $libraryId = 7;
         $libraryName = 'Movies';
         $libraryMediaType = 'unknown';
         $isAllLibraries = false;
-        $isStale = false;
         $headerBackground = 'banner';
 
         ob_start();

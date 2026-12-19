@@ -458,6 +458,9 @@ services:
                 # The connection probes are built over every module's real port services, so
                 # a probe test reaches each type's own request rather than a double of it.
                 - Tests\Support\Connections\ConnectionPorts
+                # LineageSplits runs the real FileLineageSplit over a database file in a child process,
+                # because the heap a schema step's split takes under a memory_limit is what its test measures.
+                - Tests\Support\Migration\LineageSplits
                 # ConnectionReaches builds the real ConnectionReach over a stubbed connection
                 # monitor, so a task test words the outage sentence with the dates it ships with.
                 - Tests\Support\Connections\ConnectionReaches

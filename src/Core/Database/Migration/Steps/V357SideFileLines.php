@@ -68,7 +68,7 @@ final class V357SideFileLines implements MigrationStep
     ];
 
     /**
-     * The extensions of a video or audio file, as {@see \App\Library\Extensions\FileTypeService::primaryMediaExtensions()}
+     * The extensions of a video or audio file, as {@see \App\Core\Files\FileTypeService::primaryMediaExtensions()}
      * named them when the step shipped, the same list {@see FileLineageSplit} reads.
      */
     private const string MEDIA_EXTENSIONS = "'mkv', 'mp4', 'm4v', 'mov', 'avi', 'webm', 'wmv', 'wmx', 'asf', 'flv', 'f4v', 'ts', 'mts', 'm2ts', 'vob', 'mpg', 'mpeg', 'm2v', 'divx', 'xvid', 'rm', 'rmvb',

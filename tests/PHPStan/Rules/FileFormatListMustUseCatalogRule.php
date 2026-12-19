@@ -44,7 +44,6 @@ final class FileFormatListMustUseCatalogRule implements Rule
         'App\Library\Extensions\ExtensionGroupDefaults' => 'The extensions a new library scans, which is a setting\'s default.',
         'App\Library\FileUse\MediaCompletenessInspector' => 'The extensions whose files a person may be writing, which a scan waits for.',
         'App\Core\Process\ToolInputFormats' => 'The extensions a managed tool is handed as input, which the process layer checks below the domain.',
-        'App\Tasks\Facts\SubtitleFiles' => 'The sidecars that move with their video, VobSub\'s .sub and PGS included.',
         'App\MediaProcessing\Joining\PartJoiner' => 'The Matroska family, which mkvmerge joins.',
         'App\MediaProcessing\Pipeline\Services\FileInstaller' => 'The Matroska family, whose files mkvmerge writes.',
         'App\MediaProcessing\Pipeline\Services\UnreadSource' => 'The Matroska family, whose outputs mkvmerge writes.',
@@ -52,7 +51,6 @@ final class FileFormatListMustUseCatalogRule implements Rule
         'App\Tasks\Extraction\TrackExtractionSelection' => 'The Matroska family, whose tracks mkvextract reads.',
         'App\Tasks\User\Fix\FixIsStreamable' => 'The Matroska family, whose index is its track list.',
         'App\Web\Controllers\FileSubtitleController' => 'The formats the player receives a track in, which the browser decides.',
-        'App\Tasks\User\Subtitles\ExtractSubtitles' => 'The extracted formats it cleans, WebVTT among them, which Clean Subtitle Files does not take, a disagreement that waits for a decision.',
     ];
 
     private const array CONTAINERS = ['mp4', 'm4v', 'mov', 'avi', 'webm'];

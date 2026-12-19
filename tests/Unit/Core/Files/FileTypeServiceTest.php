@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Library\Extensions;
+namespace Tests\Unit\Core\Files;
 
 use App\Config\SettingsRegistry;
-use App\Library\Extensions\FileTypeService;
+use App\Core\Files\FileTypeService;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 

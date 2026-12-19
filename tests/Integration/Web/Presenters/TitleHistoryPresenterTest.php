@@ -7,6 +7,7 @@ namespace Tests\Integration\Web\Presenters;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Models\Result;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleHistory;
@@ -15,6 +16,9 @@ use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Web\Presenters\TitleHistoryPresenter;
+use App\Web\ValueCatalogs\CountryCatalog;
+use App\Web\ValueCatalogs\LanguageCatalog;
+use App\Web\ValueCatalogs\ProviderLocaleCatalog;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -166,6 +170,20 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
         self::assertSame(['', '/m/A'], [$model['historySince'], $model['firstFolder']]);
     }
 
+    /** A metadata choice names its language and its country as the pickers that set them do, never by the stored code. */
+    public function testAMetadataChoiceNamesItsLanguageAndCountry(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A', 'movie', 'now', 'now')");
+        $this->exec("INSERT INTO media_title_metadata_choices (media_title_id, first_source, provider_language, certification_country, chosen_at) VALUES (1, 'themoviedb', 'zh', 'US', 'now')");
+
+        $lines = $this->presenter()->model(1)->getValue()['lines'];
+
+        self::assertSame(
+            ['First source set to TMDB. Provider language set to Chinese. Certification country set to United States.'],
+            array_map(static fn(array $line): string => $line['sentence'], $lines),
+        );
+    }
+
     private function moveFolder(int $titleId, string $folder, ?TitleChangeCause $cause): void
     {
         $runner = (new SqliteRunnerFactory())->createStatementRunner($this->main->getDb(), $this->logger);
@@ -184,6 +202,7 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
             $registry ?? self::createStub(TaskRegistry::class),
             $dates ?? self::createStub(DateFormatter::class),
             new ResultHandler($this->logger),
+            new ProviderLocaleCatalog(new LanguageCatalog(new LanguageUtils()), new CountryCatalog()),
         );
     }
 }

@@ -169,8 +169,9 @@ function site_task_class_file(string $class, string $root): string
  * The task's own options in panel order, each with its default. A field states `heading`,
  * `folded` and `in_picker` only where it departs from no heading, unfolded and listed, and `names`
  * only where its description or warning mentions another option, a choice, or its own choice,
- * which the task page marks as Run Task does through TaskOptionNames. A field states
- * `filled_by_page` when its default is below its minimum, because the option then names a row
+ * which the task page marks as Run Task does through TaskOptionNames. A number states
+ * `zero_label` when its 0 has a name of its own, such as No Limit, which the task page gives as
+ * the default in place of the 0, as Run Task does. A field states `filled_by_page` when its default is below its minimum, because the option then names a row
  * that the page starting the task always fills in, such as the file a restore puts back, and
  * the task page shows that rather than a default the option refuses.
  *
@@ -215,6 +216,9 @@ function site_task_options(array $schema, array $defaults): array
         }
         if (is_string($field['unit'] ?? null)) {
             $option['unit'] = $field['unit'];
+        }
+        if (is_string($field['zero_label'] ?? null) && $field['zero_label'] !== '') {
+            $option['zero_label'] = $field['zero_label'];
         }
         if (site_task_option_filled_by_page($option)) {
             $option['filled_by_page'] = true;

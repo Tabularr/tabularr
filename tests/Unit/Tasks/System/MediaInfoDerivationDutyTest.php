@@ -259,6 +259,24 @@ final class MediaInfoDerivationDutyTest extends TestCase
     }
 
     /**
+     * 782 8 OPUS-MODE-FROM-OPUSENC-DEFAULT: a track whose opusenc options name no mode, such as
+     * `--bitrate 192`, gets VBR, opusenc's default, in the background on an install already at
+     * version 3, and a track with no options keeps none.
+     */
+    public function testAnOpusTrackWhoseOpusencOptionsNameNoModeGetsVbrAtVersionThree(): void
+    {
+        $this->released(1, ['duration' => 60.0, 'derivation_version' => 3, 'given_json' => '{}']);
+        $this->insert('mediainfo_audio_tracks', ['media_file_id' => 1, 'format' => 'Opus', 'bit_rate_mode' => null, 'extra_json' => '{"ENCODER_OPTIONS":"--bitrate 192"}']);
+        $this->insert('mediainfo_audio_tracks', ['media_file_id' => 1, 'format' => 'Opus', 'bit_rate_mode' => null, 'extra_json' => '{}']);
+
+        $this->runToTheEnd();
+
+        self::assertSame([['VBR'], [null]], array_values($this->allRows('mediainfo_audio_tracks', 'bit_rate_mode')));
+        self::assertSame(MediaInfoDerivation::VERSION, $this->db->querySingle('SELECT derivation_version FROM mediainfo_general_tracks'));
+        $this->assertASecondPassChangesNothing();
+    }
+
+    /**
      * 762 3 PROMOTED-FIELDS-LEFT-IN-MISC-JSON: a track read before step 192 kept the common video and
      * audio fields in `misc_json`, and the derivation moves them into their columns without a read,
      * leaving every other field there.

@@ -1084,7 +1084,7 @@ class MediaFileRepository
      *
      * @param list<int> $mediaTitleIds
      * @param list<string> $primaryMediaExtensions From
-     *        {@see \App\Library\Extensions\FileTypeService::primaryMediaExtensions()}.
+     *        {@see \App\Core\Files\FileTypeService::primaryMediaExtensions()}.
      * @return Result<array<int, list<array{id: int, file_path: string, media_item_id: int}>>>
      */
     public function findLiveSideFilesWithoutVideo(array $mediaTitleIds, array $primaryMediaExtensions): Result

@@ -35,7 +35,7 @@ use App\Connections\Registry\ConnectionTypeDescriptor;
 use App\Connections\Registry\MediaServerSyncOption;
 use App\Connections\Registry\ScanRequests;
 use App\Connections\Registry\TitleQuestion;
-use App\Library\Extensions\FileTypeService;
+use App\Core\Files\FileTypeService;
 
 /** The Plex adapter's connection type, a media server, and the services of its ports. */
 final class PlexModule implements ConnectionModule

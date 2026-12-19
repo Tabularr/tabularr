@@ -18,9 +18,9 @@ use PHPUnit\Framework\TestCase;
  * `tests/Fixtures/language-code-table.json` records them, so a change to any of them shows as a
  * changed cell of the table rather than as a filter that quietly stops finding a track.
  *
- * The table holds the disagreements a person can see, which stand until someone decides how to
- * settle them: a subtitle file named with `pob` reads as `pt` and one named with `enm` as no
- * language. One named with `ice` reads as none on purpose, because `Black.Ice.srt` is a title. A cell that changes on purpose changes in the fixture in the same commit.
+ * A subtitle file named with `pob` reads as `pt-BR` and one named with `enm` as Middle English,
+ * as a track's tag does. One named with `ice` reads as no language on purpose, because
+ * `Black.Ice.srt` is a title. A cell that changes on purpose changes in the fixture in the same commit.
  */
 final class LanguageCodeTableTest extends TestCase
 {

@@ -48,6 +48,12 @@ final class MediaInfoJsonParserCoverageTest extends TestCase
         yield 'constrained constant' => ['--ccbr', 'CBR'];
         yield 'hard constant' => ['--hard-cbr', 'CBR'];
         yield 'unrecognized' => ['--other', 'original'];
+        // opusenc encodes with a variable bitrate when no mode is named, as its manual says of
+        // `--vbr`: "Use variable bitrate encoding (default)".
+        yield 'opusenc bitrate alone' => ['--bitrate 192', 'VBR'];
+        yield 'opusenc bitrate in kilobits' => ['--bitrate 160k', 'VBR'];
+        yield 'opusenc bitrate with other options' => ['--bitrate 96 --discard-comments --discard-pictures', 'VBR'];
+        yield 'opusenc and an option opusenc lacks' => ['--bitrate 96 --other', 'original'];
     }
 
     #[DataProvider('opusOptions')]
@@ -69,7 +75,7 @@ final class MediaInfoJsonParserCoverageTest extends TestCase
     public function testTheEncoderOptionsOfAnOggOpusFileOnItsGeneralTrackGiveTheMode(string $option, string $expected): void
     {
         $record = $this->parser()->parse(['media' => ['track' => [
-            ['@type' => 'General', 'Format' => 'Ogg', 'extra' => ['ENCODER_OPTIONS' => $option . ' --bitrate 96']],
+            ['@type' => 'General', 'Format' => 'Ogg', 'extra' => ['ENCODER_OPTIONS' => $option . ' --comp 10']],
             ['@type' => 'Audio', 'Format' => 'Opus', 'BitRate_Mode' => 'original'],
         ]]], 42, 100, 200);
         self::assertSame($expected, $record->audioTracks[0]->bitRateMode);
@@ -84,6 +90,13 @@ final class MediaInfoJsonParserCoverageTest extends TestCase
             ['@type' => 'Audio', 'Format' => 'Opus'],
         ]]], 42, 100, 200);
         self::assertSame(['original', null], [$record->audioTracks[0]->bitRateMode, $record->audioTracks[1]->bitRateMode]);
+    }
+
+    /** A track with no encoder options says nothing of how it was encoded, so it keeps what MediaInfo gave. */
+    public function testAnOpusTrackWithNoEncoderOptionsKeepsTheModeMediaInfoGave(): void
+    {
+        $record = $this->parser()->parse(['media' => ['track' => [['@type' => 'Audio', 'Format' => 'Opus']]]], 42, 100, 200);
+        self::assertNull($record->audioTracks[0]->bitRateMode);
     }
 
     public function testExtraMapsDiscardInvalidKeysAndReplayGainIsDerived(): void

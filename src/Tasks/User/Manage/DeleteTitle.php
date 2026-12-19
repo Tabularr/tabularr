@@ -30,6 +30,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Processors\OutputFileReconciler;
@@ -181,6 +182,7 @@ class DeleteTitle extends AbstractBatchProcessor
         private readonly TaskRunOptions               $taskRunOptions,
         private readonly LibraryChangeBroadcaster     $libraryChangeBroadcaster,
         private readonly TrashMoveRecords             $trashMoves,
+        private readonly ProcessState                 $processState,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -469,11 +471,17 @@ class DeleteTitle extends AbstractBatchProcessor
      * and in a folder that holds another title's files only the NFO files named for a video this
      * batch moved. Each is recorded as a copy of the video it goes with, so restoring that video
      * puts it back. A title whose files were put back keeps its NFO files, and an NFO file that
-     * cannot move stays while the title's delete stands. The folders it empties are removed with
-     * the rest afterwards.
+     * cannot move stays while the title's delete stands. An NFO file the run deferred, because it
+     * may still be written, stays too, so its row waits for Retry Deferred rather than read as
+     * deferred for a file already in the trash. The folders it empties are removed with the rest
+     * afterwards.
      */
     private function trashNfoFiles(): void
     {
+        $deferred = [];
+        foreach ($this->processState->getDeferredPaths() as $path) {
+            $deferred[PathNormalizer::onDiskKey($path)] = true;
+        }
         $titles = [];
         foreach ($this->trashed as $key => $entry) {
             if ($entry['titlePath'] !== '') {
@@ -490,6 +498,10 @@ class DeleteTitle extends AbstractBatchProcessor
                 array_push($folders, ...array_values($this->emptiedDirectories[$key] ?? []));
             }
             foreach (TitleNfoFiles::leftBy($videos, $folders) as [$nfoPath, $videoPath]) {
+                if (isset($deferred[PathNormalizer::onDiskKey($nfoPath)])) {
+                    $this->logger->info(LogText::path($nfoPath) . ' stays where it is for Retry Deferred, because the run deferred it.', LogCategory::forClass(self::class));
+                    continue;
+                }
                 $this->trashNfoFile($nfoPath, $ids[PathNormalizer::onDiskKey($videoPath)] ?? 0);
             }
         }

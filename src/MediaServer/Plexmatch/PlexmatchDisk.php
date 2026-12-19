@@ -7,6 +7,7 @@ namespace App\MediaServer\Plexmatch;
 use App\Config\SettingsRegistry;
 use App\Core\Files\FilesystemLink;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderListing;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Files\TransferOptions;
@@ -15,7 +16,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
-use App\Library\Extensions\FileTypeService;
 
 /** Reads and changes the one `.plexmatch` in a series folder. Every change goes through {@see FileTransfer}. */
 class PlexmatchDisk

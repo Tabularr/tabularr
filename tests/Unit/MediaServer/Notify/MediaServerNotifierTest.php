@@ -1707,7 +1707,7 @@ final class MediaServerNotifierTest extends TestCase
 
     /**
      * Files moved or renamed one by one are sent one library scan of their title folder, and a
-     * folder moved into the library's own folder is sent as one library scan of the whole section.
+     * folder moved into the library's own folder is sent as one library scan of that folder.
      */
     public function testMovedFilesAreAskedForPlainlyAndALibraryRootIsLeftOut(): void
     {
@@ -1720,7 +1720,7 @@ final class MediaServerNotifierTest extends TestCase
             ['kind' => 'folder', 'oldPath' => 'C:/media/TV/Box', 'newPath' => 'C:/media/TV'],
         ], true);
 
-        self::assertSame([['7', '/srv/media/TV/Show'], ['7', self::WHOLE_SECTION]], $sent->getArrayCopy());
+        self::assertSame([['7', '/srv/media/TV/Show'], ['7', '/srv/media/TV']], $sent->getArrayCopy());
     }
 
     /** A scan's moved titles follow the same rule, and a title files also left is asked for last. */
@@ -2287,11 +2287,14 @@ final class MediaServerNotifierTest extends TestCase
 
     /**
      * A change directly in a library's own folder, which no library scan of a folder below it
-     * reaches, is sent to Plex as one library scan of the whole section, never a library scan of the
-     * folder and never a metadata refresh, whichever sender asks. In a run it is sent once, at the
-     * run's end. A rescan a person asked for is sent as a library scan of the folder.
+     * reaches, is sent to Plex as one library scan of that folder, as Plex names it, never of the
+     * file, never of the section's other folders, and never a metadata refresh, whichever sender
+     * asks. A library scan of the folder that holds the file walks no more than one of the whole
+     * section, and less where the section has other folders (Plex 1.43.x, 782, lab guest 1515,
+     * 2026-12-18). In a run it is sent once, at the run's end. A rescan a person asked for is sent as
+     * a library scan of the folder.
      */
-    public function testAChangeInALibrarysOwnFolderIsOneLibraryScanOfTheSection(): void
+    public function testAChangeInALibrarysOwnFolderIsOneLibraryScanOfThatFolder(): void
     {
         [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')]);
         $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV/'], '8' => ['/srv/media/Movies', '/srv/more/Movies']]);
@@ -2299,7 +2302,7 @@ final class MediaServerNotifierTest extends TestCase
         $notifier->afterCopy(['C:/media/TV/Loose.mkv']);
         $notifier->afterInPlaceChange(['C:/media/Movies/Loose.mkv']);
         $notifier->afterRenumber(['C:/media/TV']);
-        self::assertSame([['7', self::WHOLE_SECTION], ['8', self::WHOLE_SECTION], ['7', self::WHOLE_SECTION]], $sent->getArrayCopy());
+        self::assertSame([['7', '/srv/media/TV/'], ['8', '/srv/media/Movies'], ['7', '/srv/media/TV/']], $sent->getArrayCopy());
 
         $sent->exchangeArray([]);
         $notifier->beginRun();
@@ -2308,11 +2311,30 @@ final class MediaServerNotifierTest extends TestCase
         $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/TV/Box', 'newPath' => 'C:/media/TV']], true);
         self::assertSame([], $sent->getArrayCopy(), 'Nothing is sent before the run ends.');
         $notifier->endRun();
-        self::assertSame([['7', self::WHOLE_SECTION]], $sent->getArrayCopy(), 'Once at the run\'s end, however many changes.');
+        self::assertSame([['7', '/srv/media/TV/']], $sent->getArrayCopy(), 'Once at the run\'s end, however many changes.');
 
         $sent->exchangeArray([]);
         self::assertSame(['Plex'], $notifier->rescanOnRequest(['C:/media/TV/Loose.mkv']));
         self::assertSame([['7', '/srv/media/TV']], $sent->getArrayCopy(), 'A rescan a person asked for is sent.');
+    }
+
+    /**
+     * A library scan that finds a file directly in a library's own folder, whose ledger names the
+     * title by the file itself, asks Plex for that folder as a run's change there does, because Plex
+     * reads a library scan whose path names a file as a folder it holds no item in, and neither adds
+     * a new such file nor takes a gone one away (Plex 1.43.x, 782, lab guest 1515, 2026-12-18). It is
+     * one library scan of the folder at the scan's end, whether the file is new or gone, never of the
+     * file and never a metadata refresh.
+     */
+    public function testAScanThatFindsALooseFileAsksPlexForTheFolderThatHoldsIt(): void
+    {
+        $movies = new LibraryPath('C:/media/Movies', 'movies', 2, null, false, ['plex']);
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], $movies);
+        $sent = $this->plexSections($plex, ['8' => ['/srv/media/Movies', '/srv/more/Movies']]);
+
+        $notifier->afterScanLedger(['C:/media/Movies/Loose (2001).mkv', 'C:/media/Movies/Gone (2002).mkv', 'C:/media/Movies/Film (2003)'], 'manual');
+
+        self::assertSame([['8', '/srv/media/Movies/Film (2003)'], ['8', '/srv/media/Movies']], $sent->getArrayCopy());
     }
 
     /**

@@ -581,8 +581,10 @@ written by an earlier gate holds the same keys, and one without a trunk lands on
 `git update-ref` moves the trunk from the commit the merge was built on to the commit that was
 tested. It refuses when the trunk is on another commit by then, and the landing exits 3.
 
-The checkout that holds the trunk is brought along afterward. Only the paths that differ between the
-two commits are touched, and `.commit-stamp` is written.
+The checkout that holds the trunk is brought along afterward. It is the one that holds the trunk when
+the trunk moves, so a checkout switched to another branch and back while the landing ran is brought
+along too. Only the paths that differ between the two commits are touched, and `.commit-stamp` is
+written.
 
 - A file that stands in the way is moved to a folder under `<git dir>/gate/stray/`. That is an
   edit, a file Git does not know, or a file where the merge has a folder. The command names each

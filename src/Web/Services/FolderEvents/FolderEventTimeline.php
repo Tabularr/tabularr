@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Web\Services\FolderEvents;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\PathNormalizer;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileEventRepository;
 use App\Library\Restore\FileRestoreService;

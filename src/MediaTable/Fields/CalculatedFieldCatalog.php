@@ -6,7 +6,7 @@ namespace App\MediaTable\Fields;
 
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionInUseSql;
-use App\Library\Extensions\FileTypeService;
+use App\Core\Files\FileTypeService;
 use App\Library\Identity\MediaItemKind;
 use App\Library\Identity\SameIdentitySql;
 use App\Library\Scanner\FilmFileRoleParser;
@@ -81,7 +81,7 @@ final class CalculatedFieldCatalog
      * The placeholder a declaration writes where it needs the companion test.
      *
      * What counts as a file that carries no media is
-     * {@see \App\Library\Extensions\FileTypeService}'s list, and a `const array` cannot call it,
+     * {@see \App\Core\Files\FileTypeService}'s list, and a `const array` cannot call it,
      * so the substitution happens in {@see collapse()}, through which every emitted expression
      * passes. Restating the extensions here would put a second copy of that list in the tree,
      * which is the thing the single-authority rule exists to prevent.

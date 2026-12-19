@@ -8,6 +8,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\ScriptTaskApi;
 use App\MediaProcessing\Subtitles\Embedding\SidecarSubtitleScanner;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 
 /**
@@ -19,11 +20,12 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 final readonly class SubtitleFiles
 {
     /**
-     * The file types a subtitle beside a video comes in, text and image alike.
+     * The file types a subtitle beside a video comes in, text and image alike, which are the ones
+     * Tabularr lists as subtitles and moves with their video.
      *
      * @var list<string>
      */
-    public const array FORMATS = ['srt', 'ass', 'ssa', 'vtt', 'sub', 'idx', 'sup'];
+    public const array FORMATS = SubtitleFormat::EXTENSIONS;
 
     public function __construct(
         private SidecarSubtitleScanner $scanner,
