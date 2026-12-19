@@ -575,6 +575,17 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     }
 
     /**
+     * Lists the files a run's working table holds after place `$afterSeq` up to place
+     * `$lastSeq`, as {@see JobListedFileRepository::seedFromWorkingTable()} says.
+     *
+     * @return Result<int> How many files were added.
+     */
+    public function seedJobFilesFromWorkingTable(int $jobId, int $afterSeq, int $lastSeq): Result
+    {
+        return $this->jobListedFiles->seedFromWorkingTable($jobId, $afterSeq, $lastSeq);
+    }
+
+    /**
      * Records one file's result in the run's list. `$effect` is what the run accomplished on it
      * and `$reportJson` its FileReport.
      *
@@ -955,10 +966,15 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     {
         $canceled = $terminalStatus === JobLifecycle::Canceled->value;
 
-        // A batch run that ended before its list of files was whole keeps none of it, because a
-        // count of files not reached that is only how far the listing got reads as the run's size.
+        // A batch run that ended before its list of files was whole keeps none of the rows that
+        // listing wrote, because a count of files not reached that is only how far the listing
+        // got reads as the run's size. A run that waited and looks again keeps the rows its first
+        // look worked on, which are then swept as any run's are.
         if ($this->stillFindingFiles($jobId)) {
-            return $this->dropUnfinishedList($jobId);
+            $dropped = $this->dropUnfinishedList($jobId);
+            if ($dropped->isFailure() || $dropped->getValue() === 0) {
+                return $dropped->isFailure() ? $dropped : Result::successWithInt(0, 'The run ended while it was finding files, so it keeps no file rows.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            }
         }
 
         $swept = $this->jobListedFiles->resolveUnreached($jobId, $canceled ? JobListedFileRepository::CANCELED_REASON : null);
@@ -996,10 +1012,12 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     }
 
     /**
-     * Removes the file rows and the season or title rows of a run that ended while it was still
-     * listing its files, so it keeps none, as a run that ended before it listed any keeps none.
+     * Removes the file rows and the season or title rows that the listing of a run wrote before
+     * the run ended while it was still listing its files, so it keeps none of them, as a run that
+     * ended before it listed any keeps none. The rows that hold a result stay, with the season or
+     * title rows they name, as {@see JobListedFileRepository::dropList()} says.
      *
-     * @return Result<int> Payload: 0, because no file was swept.
+     * @return Result<int> Payload: how many file rows are left, 0 when the run keeps none.
      */
     private function dropUnfinishedList(int $jobId): Result
     {
@@ -1007,14 +1025,23 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         if ($dropped->isFailure()) {
             return $dropped;
         }
+        $left = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT count(*) FROM "runtime"."job_listed_files" WHERE job_id = :job_id',
+            [':job_id' => [$jobId, SQLITE3_INTEGER]],
+            'dropUnfinishedList left',
+            LogCategory::forClass(self::class),
+        );
+        if ($left->isFailure()) {
+            return $left;
+        }
         if ($this->reportUnits !== null) {
-            $units = $this->reportUnits->dropUnits($jobId);
+            $units = $left->getValue() === 0 ? $this->reportUnits->dropUnits($jobId) : $this->reportUnits->dropUnitsWithoutFiles($jobId);
             if ($units->isFailure()) {
                 $this->logger->warning(sprintf('Could not remove the season or title rows of task run #%d, which ended while it was finding files: %s', $jobId, $units->getMessage()), LogCategory::forClass(self::class));
             }
         }
 
-        return Result::successWithInt(0, 'The run ended while it was finding files, so it keeps no file rows.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($left->getValue(), 'The rows the unfinished listing wrote were removed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

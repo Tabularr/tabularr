@@ -602,6 +602,7 @@ final class BatchTaskAdapterTest extends TestCase
         ?\App\Library\TitleTags\TitleTagTaskScope $tagScope = null,
         ?\App\Tasks\Execution\Support\StaleTargetResolver $staleTargetResolver = null,
         ?\App\Library\FileUse\WriterHandoverRegistry $handover = null,
+        ?\App\Tasks\Execution\History\TaskFileHistoryRepository $history = null,
     ): BatchTaskAdapter {
         $finalizer ??= self::createStub(BatchTaskFinalizer::class);
 
@@ -657,6 +658,8 @@ final class BatchTaskAdapterTest extends TestCase
             self::createStub(LoggerInterface::class),
             new ResultHandler(self::createStub(LoggerInterface::class)),
             $tagScope,
+            null,
+            $history,
         );
     }
 
@@ -852,9 +855,69 @@ final class BatchTaskAdapterTest extends TestCase
 
 
     /**
+     * A real run that names its dry run reads the dry run's found files a page at a time, so it
+     * runs on them alone. When the task history no longer keeps that list, or the run cannot read
+     * it, the run fails and says so, rather than running on nothing or on the dry run's whole
+     * scope, which its targets name for its path locks.
+     *
+     * @param list<array{seq: int, path: string}>|null $rows the dry run's found files, or null for a run with no history to read them from
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([[['seq' => 1, 'path' => '/media/A/one.mkv'], ['seq' => 2, 'path' => '/media/B/two.mkv']], true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([[], false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([null, false])]
+    public function testARealRunOnTheFilesADryRunFoundRunsOnThemOrFails(?array $rows, bool $runs): void
+    {
+        $master = new RunOptions([]);
+        $master->applyMasterDefaults([]);
+        $master->beginRun();
+        $instantiator = self::createStub(TaskInstantiator::class);
+        $instantiator->method('instantiate')->willReturn(self::launchProcessor(SearchMode::FILESYSTEM));
+        $ran = false;
+        $factory = self::createStub(BatchProcessorFactory::class);
+        $factory->method('create')->willReturnCallback(static function () use (&$ran): \App\Tasks\Batch\Processors\BatchProcessor {
+            $ran = true;
+            return self::createStub(\App\Tasks\Batch\Processors\BatchProcessor::class);
+        });
+        $finalizer = self::createStub(BatchTaskFinalizer::class);
+        $finalizer->method('finalize')->willReturn(\App\Core\Models\Result::successWithObject(new \App\Tasks\Execution\Models\TaskRunSummary(0, 0, 0, 0, 0)));
+        $history = null;
+        if ($rows !== null) {
+            $history = self::createStub(\App\Tasks\Execution\History\TaskFileHistoryRepository::class);
+            $history->method('foundFilePageOfDryRun')->willReturnCallback(
+                static fn(int $jobId, int $after): \App\Core\Models\Result => \App\Core\Models\Result::successWithArray(array_values(array_filter($rows, static fn(array $row): bool => $row['seq'] > $after))),
+            );
+        }
+        $adapter = $this->createAdapter(
+            masterOptions: $master,
+            catalog: $this->createCatalog(['task' => ['class' => 'Some\\Processor', 'defaults' => []]]),
+            instantiator: $instantiator,
+            finalizer: $finalizer,
+            factory: $factory,
+            history: $history,
+        );
+        $scope = sys_get_temp_dir();
+        $context = new TaskExecutionContext(0, 'task', ['target_paths' => [$scope], 'found_by_dry_run' => 7], [$scope], null, triggerSource: Trigger::SOURCE_SCRIPT);
+
+        $result = $adapter->execute($context, self::createStub(TaskProgressReporter::class));
+        $named = [];
+        foreach ($master->getNamedFilePages()?->each() ?? [] as $page) {
+            $named = [...$named, ...$page];
+        }
+
+        self::assertSame($runs, $ran, $result->getMessage());
+        self::assertSame(!$runs, $result->isFailure(), $result->getMessage());
+        self::assertSame([], $master->getDirectories(), 'The run never walks the dry run\'s scope.');
+        if ($runs) {
+            self::assertSame(['/media/A/one.mkv', '/media/B/two.mkv'], $named);
+        } else {
+            self::assertStringContainsString('dry run #7', $result->getMessage());
+        }
+    }
+
+    /**
      * A runAll run with a title-tag scope asks the tags across every library, and the
-     * tagged files are then the whole run, so a run whose tags match nothing fails with
-     * "No directories or files to process" rather than running over every library.
+     * tagged files, read a page at a time, are then the whole run, so a run whose tags match
+     * nothing fails with "No directories or files to process" rather than running over every library.
      *
      * @param list<string>|null $expectedFiles the files the run covers, or null when it never starts
      */
@@ -901,6 +964,10 @@ final class BatchTaskAdapterTest extends TestCase
 
         self::assertTrue($adapter->validate($context)->isSuccess());
         $result = $adapter->execute($context, self::createStub(TaskProgressReporter::class));
+        $named = [];
+        foreach ($master->getNamedFilePages()?->each() ?? [] as $page) {
+            $named = [...$named, ...$page];
+        }
         $db->close();
 
         self::assertSame($expectedFiles !== null, $ran, $result->getMessage());
@@ -908,7 +975,8 @@ final class BatchTaskAdapterTest extends TestCase
         if ($expectedFiles === null) {
             self::assertStringContainsString('name no folder and no file', $result->getMessage());
         }
-        self::assertSame($expectedFiles ?? [], $master->getFiles());
+        self::assertSame([], $master->getFiles(), 'The run holds no list of the tagged files.');
+        self::assertSame($expectedFiles ?? [], $named, 'The run reads the tagged files a page at a time.');
         self::assertFalse($master->isRunAll(), 'The tagged files replace the whole scope.');
     }
 

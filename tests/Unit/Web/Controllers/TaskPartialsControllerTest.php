@@ -1596,6 +1596,29 @@ final class TaskPartialsControllerTest extends TestCase
     }
 
     /**
+     * A run that ended while it was finding its files again, after a first look that worked its
+     * files, keeps the rows of that first look, so its Task Monitor shows them rather than an
+     * empty list.
+     */
+    public function testAnEndedRunThatKeptRowsWhileFindingItsFilesShowsThem(): void
+    {
+        $this->fileTableJob(self::assertSucceeded(TaskJob::fromRow(['id' => 5, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'canceled', 'percent' => 0, 'scope_file_count' => 10, 'started_at' => '2026-09-22 12:01:00', 'finished_at' => '2026-09-22 12:09:00'])));
+        $this->taskFileHistoryRepository->expects($this->once())->method('getFileHistoryPageForJob')
+            ->willReturn(Result::successWithArray(['rows' => [], 'page' => 1, 'page_size' => 50, 'total' => 3, 'total_pages' => 1]));
+        $finding = StageSnapshot::fromJson('{"stages":[{"key":"find","label":"Find files","state":"stopped"}],"tail":""}', $jsonProblem);
+        $this->taskJobRepository->method('progressStages')->willReturn(Result::successWithObject($finding));
+        $this->taskFileHistoryRepository->method('notReachedCountForJob')->willReturn(Result::successWithInt(0));
+
+        $data = $this->renderOf(fn() => $this->controller->taskMonitorFilesPartial(
+            new Request('GET', '/partials/task-monitor/5/files', routeParams: ['id' => '5']),
+        ));
+
+        self::assertTrue($data['findingFiles'], 'The run ended while it was finding files.');
+        self::assertIsArray($data['paging']);
+        self::assertSame(3, $data['paging']['total'] ?? null, 'Its kept rows are read.');
+    }
+
+    /**
      * The file pull of a running run that works its files leaves its Stages card to the live
      * updates and reads no checklist.
      */

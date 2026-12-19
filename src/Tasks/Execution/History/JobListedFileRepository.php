@@ -98,9 +98,89 @@ class JobListedFileRepository
     }
 
     /**
-     * Removes every file row of a run and the `job_files` rows that hold its paths, for a run that
-     * ended while it was still listing its files and worked on none of them. It removes them a few
-     * thousand at a time, so another run's writes wait for none of it long.
+     * Appends the files a run's working table lists after place `$afterSeq` up to place
+     * `$lastSeq` to the run's list, in the working table's order, as {@see seed()} appends files
+     * given to it: a file the run lists already keeps its place, a path with no library ID gets a
+     * `job_files` row that holds it, and each file is listed in its season or title row. The
+     * working table is the temporary `run_list`, `run_ids`, and `run_unit_of` of this connection,
+     * which {@see \App\Tasks\Batch\Models\ListedFilesTable} describes, so the files are written in
+     * SQL, a few thousand to a statement, and none passes through PHP.
+     *
+     * @return Result<int> How many files were added.
+     */
+    public function seedFromWorkingTable(int $jobId, int $afterSeq, int $lastSeq): Result
+    {
+        if ($jobId < 1 || $lastSeq <= $afterSeq) {
+            return Result::successWithInt(0, 'No files to list.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $failure = null;
+        $added = $this->inTransaction(function () use ($jobId, $afterSeq, $lastSeq, &$failure): int|false {
+            $last = $this->lastSeq($jobId);
+            if ($last->isFailure()) {
+                $failure = $last;
+                return false;
+            }
+            $range = [':job_id' => [$jobId, SQLITE3_INTEGER], ':after' => [$afterSeq, SQLITE3_INTEGER], ':last' => [$lastSeq, SQLITE3_INTEGER]];
+            foreach ([
+                ['CREATE TEMP TABLE IF NOT EXISTS run_seed (seq INTEGER PRIMARY KEY, media_file_id INTEGER NOT NULL, path TEXT, unit_id INTEGER)', []],
+                ['DELETE FROM temp.run_seed', []],
+                // The files of the range the run does not list yet, each by its library ID or, with
+                // none, by its path, as seed() skips a file whose row is there already.
+                ['INSERT INTO temp.run_seed (seq, media_file_id, path, unit_id)
+                  SELECT l.seq, coalesce(i.media_file_id, 0), CASE WHEN i.media_file_id IS NULL THEN l.path END, nullif(u.unit_id, 0)
+                  FROM temp.run_list l
+                  LEFT JOIN temp.run_ids i ON i.seq = l.seq
+                  LEFT JOIN temp.run_unit_of u ON u.seq = l.seq
+                  WHERE l.seq > :after AND l.seq <= :last
+                    AND CASE WHEN i.media_file_id IS NOT NULL
+                        THEN NOT EXISTS (SELECT 1 FROM "runtime"."job_listed_files" x WHERE x.media_file_id = i.media_file_id AND x.job_id = :job_id AND x.media_file_id > 0)
+                        ELSE NOT EXISTS (SELECT 1 FROM "runtime"."job_files" f WHERE f.job_id = :job_id AND f.media_file_id = 0 AND f.file_path = l.path)
+                    END', $range],
+                // The literal `media_file_id = 0` keeps the conflict on idx_job_files_job_path.
+                ["INSERT OR IGNORE INTO \"runtime\".\"job_files\" (job_id, media_file_id, file_path, status, created_at)
+                  SELECT :job_id, 0, s.path, 'queued', :now FROM temp.run_seed s WHERE s.media_file_id = 0 ORDER BY s.seq",
+                    [':job_id' => [$jobId, SQLITE3_INTEGER], ':now' => [DbClock::now(), SQLITE3_TEXT]]],
+            ] as [$sql, $bindings]) {
+                /* sql-identifier: each statement is a literal of this method */
+                $done = $this->runner->execute($sql, $bindings, 'seedFromWorkingTable', LogCategory::forClass(self::class));
+                if ($done->isFailure()) {
+                    $failure = $done;
+                    return false;
+                }
+            }
+            $listed = $this->runner->execute(
+                'INSERT OR IGNORE INTO "runtime"."job_listed_files" (job_id, seq, media_file_id, job_file_id, unit_id)
+                 SELECT :job_id, :base + row_number() OVER (ORDER BY s.seq), s.media_file_id, f.id, s.unit_id
+                 FROM temp.run_seed s
+                 LEFT JOIN "runtime"."job_files" f ON s.media_file_id = 0 AND f.job_id = :job_id AND f.media_file_id = 0 AND f.file_path = s.path
+                 ORDER BY s.seq',
+                [':job_id' => [$jobId, SQLITE3_INTEGER], ':base' => [$last->getValue(), SQLITE3_INTEGER]],
+                'seedFromWorkingTable list',
+                LogCategory::forClass(self::class),
+            );
+            if ($listed->isFailure()) {
+                $failure = $listed;
+                return false;
+            }
+
+            return $listed->getValue();
+        }, 'seedFromWorkingTable');
+
+        if ($added === false) {
+            return $this->failed('Could not list the run\'s files: ', $failure);
+        }
+
+        return Result::successWithInt($added, 'Files listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Removes the file rows a run listed but never worked on, and the `job_files` rows that hold
+     * only their paths, for a run that ended while it was still listing its files. A row that
+     * holds a result stays, because a run that waited and looks again, as Ask Connections to
+     * Rescan does when a server is busy, lists its files again under the rows its first look
+     * worked on. It removes them a few thousand at a time, so another run's writes wait for none
+     * of it long.
      *
      * @return Result<int> How many file rows were removed.
      */
@@ -108,8 +188,9 @@ class JobListedFileRepository
     {
         $removed = 0;
         foreach ([
-            'DELETE FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND seq IN (SELECT seq FROM "runtime"."job_listed_files" WHERE job_id = :job_id LIMIT 5000)',
-            'DELETE FROM "runtime"."job_files" WHERE id IN (SELECT id FROM "runtime"."job_files" WHERE job_id = :job_id LIMIT 5000)',
+            'DELETE FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND seq IN (SELECT seq FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND state = 0 LIMIT 5000)',
+            'DELETE FROM "runtime"."job_files" WHERE id IN (SELECT f.id FROM "runtime"."job_files" f WHERE f.job_id = :job_id AND f.status = \'queued\'
+                 AND NOT EXISTS (SELECT 1 FROM "runtime"."job_listed_files" l WHERE l.job_id = :job_id AND l.job_file_id = f.id) LIMIT 5000)',
         ] as $index => $sql) {
             do {
                 $deleted = $this->runner->execute($sql, [':job_id' => [$jobId, SQLITE3_INTEGER]], 'dropList', LogCategory::forClass(self::class));

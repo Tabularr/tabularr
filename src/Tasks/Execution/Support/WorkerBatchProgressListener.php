@@ -11,6 +11,7 @@ use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
+use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Tasks\Batch\Progress\DiscoveredFilesRecorder;
 use App\Tasks\Execution\Models\TaskRunSummary;
 
@@ -113,18 +114,15 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         }
     }
 
-    public function onFilesListed(array $files): array
+    public function onFilesListedInTable(ListedFilesTable $table, int $afterSeq, int $lastSeq): void
     {
         if ($this->jobId < 1 || $this->listNotWritten !== '') {
-            return [];
+            return;
         }
-        $listed = $this->discoveredFilesRecorder->recordListed($this->jobId, $files)->log($this->resultHandler, __METHOD__);
+        $listed = $this->discoveredFilesRecorder->recordFromWorkingTable($this->jobId, $table, $afterSeq, $lastSeq)->log($this->resultHandler, __METHOD__);
         if ($listed->isFailure()) {
             $this->listNotWritten = ReaderMessage::of($listed);
-            return [];
         }
-
-        return $listed->getValue();
     }
 
     public function onListComplete(int $total, int $scopeFileCount, int $listed): void
@@ -138,6 +136,7 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         $this->stages?->discovered();
         $this->reporter->writeStages();
         $this->announce($listed, $eligibleFileCount, $scopeFileCount);
+        $this->discoveredFilesRecorder->announceListed($this->jobId);
     }
 
     public function useListedIds(array $ids): void

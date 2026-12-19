@@ -212,20 +212,42 @@ closing sentence under its name.
 ### A run that works a page of titles at a time
 
 A batch run works a page of whole batches at a time and holds no list of the whole run, so its
-memory does not grow with its scope, unless its batch is every file, its task settles its own
-library files, or its task relocates sources. `BatchProcessor::runsByPage()` decides it. A run in
-batches of every file, `--batch-mode all`, asks for the whole run in one batch, so it holds the
-whole list, its group index, and an item for every file, as a run with the whole list does. A run
-of a task that settles its own library files, through `SettlesLibraryFilesInterface`, as List
-Library File History and Add Titles Back to Media Manager do, keeps the whole list too, because the
-task already holds every file it hands over with its library record, so a working table would hold
-them a second time, save no memory, and take longer. A run of a task that relocates sources,
-through `RelocatesSourcesInterface`, as Shorten Long Paths for Windows, Move Files, and Accept
-Staged Output do, keeps the whole list as well, because a dry run of Shorten Long Paths for Windows
-over about 700,000 files took about 13 s longer by pages and saved a third of its memory. A batch
-mode set by a preset or an API call reaches the run through `RunOptions` as the command line's does,
-so it takes the same path. A batch of a named folder holds every file of that folder, which is what
-the mode asks for, and the rest of the run holds a page.
+memory does not grow with its scope, unless its batch is every file or its task relocates the files
+the run names one by one. `BatchProcessor::runsByPage()` decides it. A run in batches of every file,
+`--batch-mode all`, asks for the whole run in one batch, so it holds the whole list and an item for
+every file, as a run with the whole list does. It does not hold every file's report, because
+`BatchContext::itemFinished()` hands the results of each 500 files it has finished to the run,
+which writes their rows and lets their reports go, as `SettingsRegistry::TASK_HAND_OFF_EVERY_FILES`
+sets. A processor with its own `afterBatch()` reads the reports of the whole batch when the batch
+ends, so its run keeps every report until then. A task that compares the files of each season,
+through `ComparesSeasonFilesInterface`, gets batches of one season whatever mode is asked, so an
+All run of it works by pages, as TASK_OUTCOMES.md "Report units" says. Only the command line's
+`--batch-mode` reaches a run: a launch with the Run button or from a schedule carries no batch
+mode, because the task handler drops an option the task does not declare, and the API refuses a
+preset or a job that names one as an option the task does not have.
+
+A run of a task that settles its own library files, through `SettlesLibraryFilesInterface`, as List
+Library File History and Add Titles Back to Media Manager do, works by pages too, and each page's
+files are settled under the library ID its list names them by. A run of a task that relocates
+sources, through `RelocatesSourcesInterface`, works by pages over the folders it walks, as Shorten
+Long Paths for Windows does, and over files named by reference, as a Run for Real on a dry run's
+found files names them, and the named files that its processor says are elsewhere now are listed
+after the files the walk found, as a run with the whole list lists them. Such a run keeps its whole
+list when the run names its files one by one, as Move Files and Accept Staged Output do with the
+files their plan names, because the run holds the named files already, so a working table saves it
+no memory, and a real move of 12,183 files took longer by pages. A batch of a named folder holds
+every file of that folder, which is what the mode asks for, and the rest of the run holds a page.
+
+A run that names files without holding them, Run for Real on the files a dry run found and a run
+with title tags, reads its files a page at a time. Run for Real names the dry run by its ID in the
+job's options, `TaskJob::FOUND_BY_DRY_RUN_OPTION`, keeps the dry run's scope as its targets, which
+its path locks hold, and reads the found files from the dry run's rows by
+`TaskFileHistoryRepository::foundFilePageOfDryRun()`. A run with title tags reads the files of its
+tagged titles by `TitleTagTaskScope::resolve()` with a page. `BatchTaskAdapter` hands either one to
+the walk as `NamedFilePages`, which takes each page through the steps a list of named files takes:
+a file that moved is named at its place now, its sidecars join it, and the title tags keep the
+files they pick. The walk reads such pages with no map of the files it has seen, and the working
+table counts each file once. A path that is a folder now is walked as a folder after the pages.
 
 Such a run keeps its files in `RunList`, temporary tables on the worker's own connection, which
 SQLite writes to a file of its own under the system's temporary folder and frees with the
@@ -262,15 +284,19 @@ order, rows, counts, and requests to other apps as a run with the whole list, wh
   in batches of a named folder with the deepest named folder that holds the file, or the folder it
   is in when none does, as `BatchFileDiscoverer::folderBatchOf()` decides, and names the
   season or title row of each a page of whole titles at a time, and writes the Task Monitor's list
-  a few thousand files at a time. A row's place is the place of its first file, and rows that
+  from the working table in SQL, `JobListedFileRepository::seedFromWorkingTable()`, so no path of
+  the list passes through PHP. The "Found N files" announcement names the first 500 of them, as
+  `SettingsRegistry::TASK_LISTED_ANNOUNCE_IDS` sets. A row's place is the place of its first file, and rows that
   share a name are named apart once all are written, as a run with the whole list names them.
   Before the first row, `onListingStarted()` writes the run's stage list with Find Files still
   on, and `onListComplete()` writes it done once the list is whole, with the counts and the
   "Found N files" announcement. While Find Files is on, the Task Monitor shows no rows and
-  "Finding files", and a run that ends then, stopped, failed, or killed, keeps none of its rows:
-  `TaskJobLifecycleRepository::finalizeUnresolvedJobFiles()` removes its file rows and its season
-  or title rows, and its Task Monitor says the task was canceled, or stopped, while it was finding
-  files, so it has no file results. Stop is read between the listing's pages.
+  "Finding files", and a run that ends then, stopped, failed, or killed, keeps none of the rows its
+  listing wrote: `TaskJobLifecycleRepository::finalizeUnresolvedJobFiles()` removes its file rows
+  that no file was worked on yet and the season or title rows left with no file, and its Task
+  Monitor says the task was canceled, or stopped, while it was finding files, so it has no file
+  results. A run that waited and finds its files again keeps the rows of the files its first look
+  worked on, and its Task Monitor shows them. Stop is read between the listing's pages.
 - The work. The run reads a page of whole titles at a time in the order of each title's first
   file, or of each named folder's first file in batches of a named folder, or of each season or
   title row's first file for a run that batches by them, or a page of files in the list's order
