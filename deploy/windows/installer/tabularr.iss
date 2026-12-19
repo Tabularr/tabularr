@@ -784,7 +784,9 @@ end;
 // [Run] entry: Inno Setup runs those before ssPostInstall, when the task does not exist yet. The
 // task runs as the account it was registered for, whichever administrator approved Windows'
 // prompt, and the tray starts through explorer.exe as the person who started the update, as the
-// finish page's entry does, and only where the person kept it.
+// finish page's entry does, and only where the person kept it. Before the tray, Setup asks the
+// Server for its first page through open-first-page.ps1, which stops after 90 seconds, so
+// Defender reads the new files that page needs now rather than in front of the person.
 procedure StartDesktopAgainAfterInAppUpdate();
 var
   ResultCode: Integer;
@@ -792,7 +794,11 @@ begin
   if not IsInAppDesktopUpdate() then
     Exit;
   if not Exec(ExpandConstant('{sys}\schtasks.exe'), '/Run /TN "{#TaskName}"', '', SW_HIDE, ewNoWait, ResultCode) then
-    Log('Could not start the task {#TaskName} again: ' + SysErrorMessage(ResultCode));
+    Log('Could not start the task {#TaskName} again: ' + SysErrorMessage(ResultCode))
+  else if not Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'
+      + ExpandConstant('{app}\deploy\windows\open-first-page.ps1') + '" -DataDir "' + DataRootPath() + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('Could not ask {#AppName} for its first page: ' + SysErrorMessage(ResultCode));
   if WizardIsTaskSelected('trayicon') then
     if not ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '"' + ExpandConstant('{commonstartup}\{#AppName} Tray.lnk') + '"',
         '', SW_SHOWNORMAL, ewNoWait, ResultCode) then

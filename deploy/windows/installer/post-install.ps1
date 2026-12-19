@@ -791,6 +791,11 @@ while ((Get-Date) -lt $healthDeadline) {
 }
 
 if ($answered) {
+    # Setup's progress still shows here, so the first page is asked for now, while Defender reads
+    # the new files it needs, and the person's own first page opens at a later start's speed.
+    # open-first-page.ps1 stops at its own limit and always exits 0.
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $AppDir 'deploy\windows\open-first-page.ps1') -DataDir $DataDir -Port $Port |
+        ForEach-Object { Write-Log $_ }
     Write-Log "done - Tabularr is answering on http://localhost:$Port"
 } else {
     Write-Log "done, but nothing is answering on http://localhost:$Port yet."
