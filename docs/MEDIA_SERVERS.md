@@ -1055,7 +1055,9 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
   in the sections it is sent to. `PlexNotifyClient` sends that section one library scan of its own
   folder, which walks only that folder, once per run however many changes lie over it, and leaves out
   the library scan of the title folder in that section, which Plex would turn down for the section's
-  own folder. A title folder that is gone sends the section nothing, as it sends no other section.
+  own folder. A title folder that is gone sends the section nothing, as it sends no other section,
+  and neither does a changed file that lies directly in another library's own folder above it,
+  because such a file touches no folder inside that library's folder.
 - A changed file that lies directly in a library's own folder, with no title folder around it, as
   a loose film in a library of movies or any change in a library whose own folder is one series'
   folder, is reached by no library scan of a folder below it. Plex is sent one library scan of that
