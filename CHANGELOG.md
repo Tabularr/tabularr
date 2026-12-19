@@ -1241,6 +1241,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Add SRT Track from Image-Based Subtitles names a missing Tesseract model.** Its tile in
+  Run Task now says when Tesseract's English model is not installed and where to install it, and a
+  run whose every video waits for a model stops before its first video with one sentence, as
+  Convert Embedded Image-Based Subtitles to SRT Files does, where the run opened each video only to
+  skip it.
+- **Tasks — A missing tool's step stands right after that tool.** Where the tile in Run Task, or a
+  run that stops before its first file, names a missing tool and a missing model, each step follows
+  the tool or the model it mends, so "Set its location" no longer stands after the model's sentence.
+- **API — A webhook and the API carry plain words.** A notification sent to a webhook, a
+  chat, or a script, and an answer of the API, no longer carry the two invisible characters that
+  mark a name, such as the button Install in a run's sentence about a missing model, and a toast
+  shows a name as its words alone.
+- **Tasks — A staged output on a drive that does not answer reads Drive not answering.** Staged
+  Files showed a red Missing for the output of a run whose drive gave no answer, such as a network
+  share that is asleep, as if the file were gone, and offered no way to tell. It now reads Drive not
+  answering, without the play button, until the drive answers.
+- **Tasks — Image-based in place of picture in the last texts.** The description of Set Languages of
+  Undetermined Subtitle Tracks and the manual pages of that task and of Convert to MP4 say
+  image-based, as every other text does.
 - **Library — A file a task rewrote keeps the File Added date it was first added on.** A file that
   Edit Tracks, Embed Subtitles, a conversion, a rename, or a move replaced with a new version took
   the new version's modified time as its File Added date when no media server dates it, so the

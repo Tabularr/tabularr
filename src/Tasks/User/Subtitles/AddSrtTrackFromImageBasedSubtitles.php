@@ -32,6 +32,7 @@ use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\Tasks\Batch\Contracts\ChecksFileNeedsInterface;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -45,6 +46,7 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
@@ -110,8 +112,9 @@ use App\Tools\Provisioning\OcrModel;
         ConvertEmbeddedPictureSubtitlesToSrtFiles::VOBSUB_OUTSIDE_MKV => [ExternalTool::Ffmpeg, ExternalTool::MkvExtract],
         ConvertEmbeddedPictureSubtitlesToSrtFiles::DVB_TRACK => [ExternalTool::Ffmpeg],
     ],
+    models          : [TaskModel::TesseractEnglish],
 )]
-class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
+class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implements ChecksFileNeedsInterface
 {
     use SkipsStaleMediaInfo;
 
@@ -158,6 +161,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
         private readonly FileTransfer $transfer,
         private readonly LiveFileQuery $liveFileQuery,
         private readonly TaskRunOptions $taskRunOptions,
+        private readonly ImageBasedModelNeeds $modelNeeds,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -279,6 +283,20 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
         return Result::successWithObject(
             (new ProcessOutcomeBuilder())->markChanged()->report(self::report($planned, $read, $notes, false))->build()->needingALook(self::WAITS),
         );
+    }
+
+    /** The sets of Tesseract models that are not wholly installed, each with the button that installs it. */
+    #[\Override]
+    public function missingNeeds(): array
+    {
+        return $this->modelNeeds->missing();
+    }
+
+    /** The files of `$paths` that wait for a model that is not installed, judged from the tracks MediaInfo stored. */
+    #[\Override]
+    public function filesWaitingFor(array $paths, array $missing): array
+    {
+        return $this->modelNeeds->filesWaitingFor($paths, $missing, $this->taskRunOptions->getList('languages', ConvertEmbeddedPictureSubtitlesToSrtFiles::DEFAULT_LANGUAGES));
     }
 
     #[\Override]

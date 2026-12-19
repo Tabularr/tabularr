@@ -129,20 +129,18 @@ final readonly class RunStartNeeds
 
     /**
      * What a run says when every one of its `$files` files needs what `$needed` names: the cause
-     * first, so the line that is read names it, and then where to install each.
+     * first, so the line that is read names it, and each step that installs one after its cause.
      *
      * @param non-empty-list<MissingNeed> $needed
      */
     private static function sentence(array $needed, int $files): string
     {
-        $steps = implode(' ', array_values(array_unique(array_map(static fn(MissingNeed $need): string => $need->step, $needed))));
         $every = $files === 1 ? 'the file of this run needs' : 'every file of this run needs';
         if (\count($needed) === 1) {
-            return $needed[0]->cause . ', and ' . $every . ' it, so the run stopped before its first file. ' . $steps;
+            return $needed[0]->cause . ', and ' . $every . ' it, so the run stopped before its first file. ' . $needed[0]->step;
         }
-        $causes = implode(' ', array_map(static fn(MissingNeed $need): string => $need->cause . '.', $needed));
 
         return ucfirst($every) . ' a tool or a model that cannot run here, so the run stopped before its first file. '
-            . $causes . ' ' . $steps;
+            . MissingNeed::sentences($needed);
     }
 }
