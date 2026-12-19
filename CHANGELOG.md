@@ -1296,6 +1296,11 @@ All notable changes to this project are documented here. The format follows
   the run, so each file of a move of thousands of files took longer than a file of a small move,
   from the first file on. Each run now groups its destinations by folder once, and every file is
   given the same name as before.
+- **Tasks — A finished run's sentence on the Events page names the files it skipped.** Fix Subtitle
+  Files over an SRT file and an ASS file said "'Fix Subtitle Files' finished: 1 file was checked;
+  nothing was changed." while its run line said 1 skipped. It now says "1 file was checked, and 1
+  file was skipped; nothing was changed.", and every file task names its skipped files beside its
+  changes, failures, blocked files, or a dry run's count, as its run line does.
 - **Diagnostics — Every log file and the command line write plain words.** A log line written while
   Tabularr starts, and the output of a task run from the command line, carried the two invisible
   characters that mark a name in the app, which a search of the file then missed.

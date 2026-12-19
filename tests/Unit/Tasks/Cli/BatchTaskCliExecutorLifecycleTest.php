@@ -107,9 +107,9 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
      */
     public static function summaries(): iterable
     {
-        yield 'success' => [new TaskRunSummary(7, 5, 0, 2, 3, 1, 0, 11), 'completed', 'Completed: 5 checked, 3 changed, 1 match, 2 skipped of 7.', "'Test task' finished: 3 of 5 files modified.", false, false];
-        yield 'item failure' => [new TaskRunSummary(7, 4, 1, 2, 3, 1, 0, 11), 'completed_with_errors', '1 of 7 files failed, 4 were checked, 3 changed, 1 matched, and 2 were skipped.', "'Test task' finished with 1 file failed; 3 of 5 files modified.", false, true];
-        yield 'dry run' => [new TaskRunSummary(7, 5, 0, 2, 0, 1, 3, 11), 'completed', 'Completed: 5 checked, 3 would change, 1 match, 2 skipped of 7.', "Dry run of 'Test task' finished: 3 of 5 files would be modified.", true, false];
+        yield 'success' => [new TaskRunSummary(7, 5, 0, 2, 3, 1, 0, 11), 'completed', 'Completed: 5 checked, 3 changed, 1 match, 2 skipped of 7.', "'Test task' finished: 3 of 5 files modified. 2 files were skipped.", false, false];
+        yield 'item failure' => [new TaskRunSummary(7, 4, 1, 2, 3, 1, 0, 11), 'completed_with_errors', '1 of 7 files failed, 4 were checked, 3 changed, 1 matched, and 2 were skipped.', "'Test task' finished with 1 file failed; 3 of 5 files modified. 2 files were skipped.", false, true];
+        yield 'dry run' => [new TaskRunSummary(7, 5, 0, 2, 0, 1, 3, 11), 'completed', 'Completed: 5 checked, 3 would change, 1 match, 2 skipped of 7.', "Dry run of 'Test task' finished: 3 of 5 files would be modified. 2 files were skipped.", true, false];
     }
 
     /** A file the command named and the run could not see fails the run and the job. */
