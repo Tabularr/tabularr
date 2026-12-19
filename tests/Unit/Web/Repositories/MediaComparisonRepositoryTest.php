@@ -258,6 +258,7 @@ final class MediaComparisonRepositoryTest extends TestCase
         );
     }
 
+    /** @return list<MediaComparisonFile> */
     private function files(int $titleId, int $libraryId, string $folder = ''): array
     {
         $result = $this->repository->listTitleFiles($titleId, $libraryId, $folder);

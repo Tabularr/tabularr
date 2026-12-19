@@ -237,11 +237,12 @@ final class MusicTagNormalizer
 
     /**
      * The music row the rules work out of the tags MediaInfo gave, which keeps those tags, or null
-     * when they hold no music tag.
+     * when they hold no music tag. A row worked out again for a stored one keeps that row's ID and
+     * dates, so writing it back updates the stored row.
      *
      * @param array<string, list<string>> $index
      */
-    public static function fromGiven(array $index, int $mediaFileId): ?MediaInfoMusic
+    public static function fromGiven(array $index, int $mediaFileId, ?MediaInfoMusic $stored = null): ?MediaInfoMusic
     {
 
         // Positions arrive as "5" or as a combined "5/12" in the Vorbis TRACKNUMBER style.
@@ -301,6 +302,9 @@ final class MusicTagNormalizer
             discSubtitle               : self::single($index, 'disc_subtitle'),
             acoustidId                 : self::single($index, 'acoustid_id'),
             given                      : $index,
+            id                         : $stored?->id,
+            createdAt                  : $stored?->createdAt,
+            updatedAt                  : $stored?->updatedAt,
         );
 
         return self::hasMusicSignal($music) ? $music : null;

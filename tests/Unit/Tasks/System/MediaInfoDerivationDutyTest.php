@@ -315,7 +315,9 @@ final class MediaInfoDerivationDutyTest extends TestCase
             'given_json' => '{"album":["Album"],"releasetype":["album / compilation"],"tracknumber":["4/12"]}']);
         $this->followUp = $this->createMock(MediaInfoReadFollowUp::class);
         $this->followUp->expects(self::atLeastOnce())->method('filesRead')->willReturnCallback(function (array $ids): void {
-            $this->followedUp = [...$this->followedUp, ...$ids];
+            foreach ($ids as $id) {
+                $this->followedUp[] = RowCast::int($id);
+            }
         });
 
         $this->runToTheEnd();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Database\Migration;
 
+use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -107,7 +108,7 @@ final class FileLineageSplitPages
             'CREATE TEMP TABLE lp_checks (id INTEGER PRIMARY KEY, chunk INTEGER NOT NULL, item INTEGER NOT NULL, hash TEXT NOT NULL, size INTEGER NOT NULL)',
         ];
         foreach ($statements as $sql) {
-            $done = $this->execute($sql, []);
+            $done = $this->execute(new SqlFragment($sql, []));
             if ($done->isFailure()) {
                 return $done;
             }
@@ -116,9 +117,9 @@ final class FileLineageSplitPages
         // the order of the checks' IDs, and a copied check takes the next ID, so the chunks keep
         // their order here.
         foreach (array_chunk($itemIds, FileLineageSplit::IDS_PER_STATEMENT) as $number => $chunk) {
-            $done = $this->execute('INSERT OR IGNORE INTO temp.lp_items (item, chunk) SELECT value, :chunk FROM json_each(:ids)', [
+            $done = $this->execute(new SqlFragment('INSERT OR IGNORE INTO temp.lp_items (item, chunk) SELECT value, :chunk FROM json_each(:ids)', [
                 ':ids' => [self::json($chunk), SQLITE3_TEXT], ':chunk' => [$number, SQLITE3_INTEGER],
-            ]);
+            ]));
             if ($done->isFailure()) {
                 return $done;
             }
@@ -139,7 +140,7 @@ final class FileLineageSplitPages
                FROM temp.lp_items b CROSS JOIN media_subtitle_checks c ON c.media_item_id = b.item',
         ];
         foreach ($statements as $sql) {
-            $done = $this->execute($sql, [':media' => [self::json($this->mediaExtensions), SQLITE3_TEXT]]);
+            $done = $this->execute(new SqlFragment($sql, [':media' => [self::json($this->mediaExtensions), SQLITE3_TEXT]]));
             if ($done->isFailure()) {
                 return $done;
             }
@@ -159,12 +160,14 @@ final class FileLineageSplitPages
     {
         $failed = null;
         $read = $this->stream(
-            'SELECT o.id AS old_id, n.id AS new_id, o.item AS old_item, n.item AS new_item
+            new SqlFragment(
+                'SELECT o.id AS old_id, n.id AS new_id, o.item AS old_item, n.item AS new_item
                FROM temp.lp_rows o
               CROSS JOIN media_file_events e ON e.media_file_id = o.id
                JOIN temp.lp_rows n ON n.id = e.new_media_file_id AND n.id > o.id AND n.title = o.title
               ORDER BY o.id, e.id',
-            [],
+                [],
+            ),
             function (array $row) use (&$failed): bool {
                 $joined = $this->join(RowCast::int($row['old_id'] ?? null), RowCast::int($row['new_id'] ?? null));
                 if ($joined->isFailure()) {
@@ -180,7 +183,14 @@ final class FileLineageSplitPages
             },
         );
 
-        return $failed ?? $read;
+        if ($failed !== null) {
+            return $failed;
+        }
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::success('', LogLevel::Debug);
     }
 
     /**
@@ -193,11 +203,13 @@ final class FileLineageSplitPages
     private function joinByPath(): Result
     {
         $joined = $this->execute(
-            'INSERT OR IGNORE INTO temp.lp_next (old, new)
+            new SqlFragment(
+                'INSERT OR IGNORE INTO temp.lp_next (old, new)
              SELECT prev, id FROM (SELECT id, LAG(id) OVER w AS prev, LAG(deleted) OVER w AS prev_deleted
                                      FROM temp.lp_rows WINDOW w AS (PARTITION BY item, path ORDER BY id))
               WHERE prev IS NOT NULL AND prev_deleted IS NOT NULL',
-            [],
+                [],
+            ),
         );
         if ($joined->isFailure()) {
             return $joined;
@@ -221,11 +233,13 @@ final class FileLineageSplitPages
     {
         $failed = null;
         $read = $this->stream(
-            'SELECT r.id, r.item, r.title, r.deleted, r.media, r.ext FROM temp.lp_rows r
+            new SqlFragment(
+                'SELECT r.id, r.item, r.title, r.deleted, r.media, r.ext FROM temp.lp_rows r
               WHERE r.deleted IS NOT NULL AND r.reason IN (SELECT value FROM json_each(:reasons))
                 AND NOT EXISTS (SELECT 1 FROM temp.lp_next n WHERE n.old = r.id)
               ORDER BY r.id',
-            [':reasons' => [self::json($successorReasons), SQLITE3_TEXT]],
+                [':reasons' => [self::json($successorReasons), SQLITE3_TEXT]],
+            ),
             function (array $row) use (&$failed): bool {
                 $id = RowCast::int($row['id'] ?? null);
                 $item = RowCast::int($row['item'] ?? null);
@@ -272,7 +286,14 @@ final class FileLineageSplitPages
             },
         );
 
-        return $failed ?? $read;
+        if ($failed !== null) {
+            return $failed;
+        }
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::success('', LogLevel::Debug);
     }
 
     /**
@@ -298,7 +319,7 @@ final class FileLineageSplitPages
             'CREATE INDEX temp.idx_lp_lines_home ON lp_lines (home, root)',
         ];
         foreach ($statements as $sql) {
-            $done = $this->execute($sql, []);
+            $done = $this->execute(new SqlFragment($sql, []));
             if ($done->isFailure()) {
                 return $done;
             }
@@ -315,7 +336,7 @@ final class FileLineageSplitPages
     private function placeHomes(string $now): Result
     {
         $homes = [];
-        $read = $this->stream('SELECT home FROM temp.lp_lines GROUP BY home ORDER BY MIN(root)', [], static function (array $row) use (&$homes): bool {
+        $read = $this->stream(new SqlFragment('SELECT home FROM temp.lp_lines GROUP BY home ORDER BY MIN(root)', []), static function (array $row) use (&$homes): bool {
             $homes[] = RowCast::int($row['home'] ?? null);
 
             return true;
@@ -346,16 +367,18 @@ final class FileLineageSplitPages
     {
         $mediaOrder = $this->firstFileKeepsItem ? 'CASE WHEN media = 1 THEN root END ASC' : 'CASE WHEN media = 1 THEN newest END DESC';
         foreach (['DELETE FROM temp.lp_targets', 'DELETE FROM temp.lp_line_items'] as $sql) {
-            $done = $this->execute($sql, []);
+            $done = $this->execute(new SqlFragment($sql, []));
             if ($done->isFailure()) {
                 return $done;
             }
         }
         $listed = $this->execute(
-            'INSERT INTO temp.lp_targets (root, ord, media, newest)
+            new SqlFragment(
+                'INSERT INTO temp.lp_targets (root, ord, media, newest)
              SELECT root, ROW_NUMBER() OVER (ORDER BY media DESC, CASE WHEN media = 1 THEN live END DESC, ' . $mediaOrder . ', root ASC), media, newest
                FROM temp.lp_lines WHERE home = :home',
-            [':home' => [$home, SQLITE3_INTEGER]],
+                [':home' => [$home, SQLITE3_INTEGER]],
+            ),
         );
         if ($listed->isFailure()) {
             return $listed;
@@ -386,9 +409,11 @@ final class FileLineageSplitPages
     {
         $failed = null;
         $read = $this->stream(
-            'SELECT t.root, t.media, (SELECT MIN(r.created) FROM temp.lp_comp c JOIN temp.lp_rows r ON r.id = c.id WHERE c.root = t.root) AS created
+            new SqlFragment(
+                'SELECT t.root, t.media, (SELECT MIN(r.created) FROM temp.lp_comp c JOIN temp.lp_rows r ON r.id = c.id WHERE c.root = t.root) AS created
                FROM temp.lp_targets t WHERE t.ord > 1 ORDER BY t.root',
-            [],
+                [],
+            ),
             function (array $row) use ($home, $now, &$failed): bool {
                 $created = RowCast::string($row['created'] ?? null);
                 $newItem = RowCast::int($row['media'] ?? null) === 1
@@ -400,9 +425,9 @@ final class FileLineageSplitPages
                     return false;
                 }
                 $this->count('lines_made');
-                $kept = $this->execute('INSERT INTO temp.lp_line_items (root, item) VALUES (:root, :item)', [
+                $kept = $this->execute(new SqlFragment('INSERT INTO temp.lp_line_items (root, item) VALUES (:root, :item)', [
                     ':root' => [RowCast::int($row['root'] ?? null), SQLITE3_INTEGER], ':item' => [$newItem->getValue(), SQLITE3_INTEGER],
-                ]);
+                ]));
                 if ($kept->isFailure()) {
                     $failed = $kept;
 
@@ -420,7 +445,14 @@ final class FileLineageSplitPages
             },
         );
 
-        return $failed ?? $read;
+        if ($failed !== null) {
+            return $failed;
+        }
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::success('', LogLevel::Debug);
     }
 
     /**
@@ -436,13 +468,15 @@ final class FileLineageSplitPages
         /** @var array{root: int, target: int, from: array<int, array{0: string, 1: string}>} $line */
         $line = ['root' => 0, 'target' => 0, 'from' => []];
         $read = $this->stream(
-            'SELECT t.root, COALESCE(li.item, :home) AS target, r.id, r.item, r.created, r.deleted
+            new SqlFragment(
+                'SELECT t.root, COALESCE(li.item, :home) AS target, r.id, r.item, r.created, r.deleted
                FROM temp.lp_targets t
                LEFT JOIN temp.lp_line_items li ON li.root = t.root
                JOIN temp.lp_comp c ON c.root = t.root
                JOIN temp.lp_rows r ON r.id = c.id
               ORDER BY t.ord, r.id',
-            [':home' => [$home, SQLITE3_INTEGER]],
+                [':home' => [$home, SQLITE3_INTEGER]],
+            ),
             function (array $row) use ($home, &$line, &$failed): bool {
                 $root = RowCast::int($row['root'] ?? null);
                 if ($root !== $line['root']) {
@@ -496,9 +530,11 @@ final class FileLineageSplitPages
     {
         foreach ($spans as $from => [$started, $ended]) {
             $noted = $this->execute(
-                'INSERT INTO temp.lp_spans (from_item, target, started, ended) VALUES (:from, :target, :started, :ended)
+                new SqlFragment(
+                    'INSERT INTO temp.lp_spans (from_item, target, started, ended) VALUES (:from, :target, :started, :ended)
                      ON CONFLICT (from_item, target) DO UPDATE SET started = MIN(started, excluded.started), ended = MAX(ended, excluded.ended)',
-                [':from' => [$from, SQLITE3_INTEGER], ':target' => [$target, SQLITE3_INTEGER], ':started' => [$started, SQLITE3_TEXT], ':ended' => [$ended, SQLITE3_TEXT]],
+                    [':from' => [$from, SQLITE3_INTEGER], ':target' => [$target, SQLITE3_INTEGER], ':started' => [$started, SQLITE3_TEXT], ':ended' => [$ended, SQLITE3_TEXT]],
+                ),
             );
             if ($noted->isFailure()) {
                 return $noted;
@@ -518,16 +554,18 @@ final class FileLineageSplitPages
     private function pointSideFilesAtVideos(int $home): Result
     {
         $listed = [
-            $this->execute('DELETE FROM temp.lp_video_names', []),
+            $this->execute(new SqlFragment('DELETE FROM temp.lp_video_names', [])),
             $this->execute(
-                "INSERT INTO temp.lp_video_names (stem, ord)
+                new SqlFragment(
+                    "INSERT INTO temp.lp_video_names (stem, ord)
                  SELECT stem, ord FROM (
                      SELECT t.ord, CASE WHEN instr(r.name, '.') = 0 THEN r.name
                                         ELSE substr(rtrim(r.name, replace(r.name, '.', '')), 1, length(rtrim(r.name, replace(r.name, '.', ''))) - 1) END AS stem
                        FROM temp.lp_targets t JOIN temp.lp_comp c ON c.root = t.root JOIN temp.lp_rows r ON r.id = c.id
                       WHERE t.media = 1)
                   WHERE stem <> ''",
-                [],
+                    [],
+                ),
             ),
         ];
         foreach ($listed as $done) {
@@ -537,11 +575,13 @@ final class FileLineageSplitPages
         }
         $failed = null;
         $read = $this->stream(
-            'SELECT li.item AS side_item, n.name FROM temp.lp_targets t
+            new SqlFragment(
+                'SELECT li.item AS side_item, n.name FROM temp.lp_targets t
                JOIN temp.lp_line_items li ON li.root = t.root
                JOIN temp.lp_rows n ON n.id = t.newest
               WHERE t.media = 0 ORDER BY t.ord',
-            [],
+                [],
+            ),
             function (array $row) use ($home, &$failed): bool {
                 $stems = self::stemsStarting(RowCast::string($row['name'] ?? null));
                 if ($stems === []) {
@@ -577,7 +617,14 @@ final class FileLineageSplitPages
             },
         );
 
-        return $failed ?? $read;
+        if ($failed !== null) {
+            return $failed;
+        }
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::success('', LogLevel::Debug);
     }
 
     /**
@@ -589,7 +636,7 @@ final class FileLineageSplitPages
     private function writeLinkHistory(): Result
     {
         $failed = null;
-        $read = $this->stream('SELECT from_item, target, started, ended FROM temp.lp_spans ORDER BY seq', [], function (array $row) use (&$failed): bool {
+        $read = $this->stream(new SqlFragment('SELECT from_item, target, started, ended FROM temp.lp_spans ORDER BY seq', []), function (array $row) use (&$failed): bool {
             $kept = $this->statements->keepLinksInHistory(
                 RowCast::int($row['from_item'] ?? null),
                 RowCast::int($row['target'] ?? null),
@@ -606,7 +653,14 @@ final class FileLineageSplitPages
             return true;
         });
 
-        return $failed ?? $read;
+        if ($failed !== null) {
+            return $failed;
+        }
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::success('', LogLevel::Debug);
     }
 
     /**
@@ -619,15 +673,17 @@ final class FileLineageSplitPages
     private function placeChecks(): Result
     {
         $failed = null;
-        $read = $this->stream('SELECT id, item, hash, size FROM temp.lp_checks ORDER BY chunk, id', [], function (array $check) use (&$failed): bool {
+        $read = $this->stream(new SqlFragment('SELECT id, item, hash, size FROM temp.lp_checks ORDER BY chunk, id', []), function (array $check) use (&$failed): bool {
             $id = RowCast::int($check['id'] ?? null);
             $item = RowCast::int($check['item'] ?? null);
             $lines = [];
             $read = $this->stream(
-                'SELECT f.media_item_id AS line FROM temp.lp_rows r JOIN media_files f ON f.id = r.id
+                new SqlFragment(
+                    'SELECT f.media_item_id AS line FROM temp.lp_rows r JOIN media_files f ON f.id = r.id
                   WHERE r.item = :item AND r.hash = :hash AND r.size = :size
                   GROUP BY f.media_item_id ORDER BY MIN(r.id)',
-                [':item' => [$item, SQLITE3_INTEGER], ':hash' => [RowCast::string($check['hash'] ?? null), SQLITE3_TEXT], ':size' => [RowCast::int($check['size'] ?? null), SQLITE3_INTEGER]],
+                    [':item' => [$item, SQLITE3_INTEGER], ':hash' => [RowCast::string($check['hash'] ?? null), SQLITE3_TEXT], ':size' => [RowCast::int($check['size'] ?? null), SQLITE3_INTEGER]],
+                ),
                 static function (array $row) use (&$lines): bool {
                     $lines[] = RowCast::int($row['line'] ?? null);
 
@@ -649,7 +705,14 @@ final class FileLineageSplitPages
             return true;
         });
 
-        return $failed ?? $read;
+        if ($failed !== null) {
+            return $failed;
+        }
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::success('', LogLevel::Debug);
     }
 
     /**
@@ -696,7 +759,8 @@ final class FileLineageSplitPages
     {
         $line = '(SELECT COALESCE(i.video_item_id, i.id) FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.id = media_new_subtitles.media_file_id)';
         $renamed = $this->execute(
-            'UPDATE media_new_subtitles
+            new SqlFragment(
+                'UPDATE media_new_subtitles
                 SET media_subtitle_check_id = (SELECT held.id FROM media_subtitle_checks own
                                                  JOIN media_subtitle_checks held
                                                    ON held.subtitle_hash = own.subtitle_hash AND held.video_edge_hash = own.video_edge_hash
@@ -711,15 +775,18 @@ final class FileLineageSplitPages
                                AND held.video_size = own.video_size AND held.subtitle_kind = own.subtitle_kind
                                AND held.media_item_id = ' . $line . '
                              WHERE own.id = media_new_subtitles.media_subtitle_check_id)',
-            [],
+                [],
+            ),
         );
         if ($renamed->isFailure()) {
             return $renamed;
         }
         $followed = $this->execute(
-            'UPDATE media_new_subtitles SET media_item_id = ' . $line . '
+            new SqlFragment(
+                'UPDATE media_new_subtitles SET media_item_id = ' . $line . '
               WHERE media_file_id IN (SELECT id FROM temp.lp_rows) AND media_item_id <> ' . $line,
-            [],
+                [],
+            ),
         );
         if ($followed->isFailure()) {
             return $followed;
@@ -736,7 +803,7 @@ final class FileLineageSplitPages
      */
     private function join(int $old, int $new): Result
     {
-        $joined = $this->execute('INSERT OR IGNORE INTO temp.lp_next (old, new) VALUES (:old, :new)', [':old' => [$old, SQLITE3_INTEGER], ':new' => [$new, SQLITE3_INTEGER]]);
+        $joined = $this->execute(new SqlFragment('INSERT OR IGNORE INTO temp.lp_next (old, new) VALUES (:old, :new)', [':old' => [$old, SQLITE3_INTEGER], ':new' => [$new, SQLITE3_INTEGER]]));
         if ($joined->isFailure()) {
             return $joined;
         }
@@ -769,7 +836,7 @@ final class FileLineageSplitPages
     {
         foreach (self::TABLES as $table) {
             /* sql-identifier: a name from TABLES */
-            $dropped = $this->execute('DROP TABLE IF EXISTS temp.' . $table, []);
+            $dropped = $this->execute(new SqlFragment('DROP TABLE IF EXISTS temp.' . $table, []));
             if ($dropped->isFailure()) {
                 return $dropped;
             }
@@ -784,22 +851,18 @@ final class FileLineageSplitPages
     }
 
     /**
-     * @param array<string, array{0: mixed, 1: int}> $bindings
      * @param callable(array<string, mixed>): bool $onRow Returns false to stop.
      * @return Result<int>
      */
-    private function stream(string $sql, array $bindings, callable $onRow): Result
+    private function stream(SqlFragment $query, callable $onRow): Result
     {
-        return $this->runner->fetchUntil($sql, $bindings, 'FileLineageSplitPages read', $onRow, LogCategory::forClass(self::class));
+        return $this->runner->fetchUntil($query->sql, $query->bindings, 'FileLineageSplitPages read', $onRow, LogCategory::forClass(self::class));
     }
 
-    /**
-     * @param array<string, array{0: mixed, 1: int}> $bindings
-     * @return Result<int> The rows changed.
-     */
-    private function execute(string $sql, array $bindings): Result
+    /** @return Result<int> The rows changed. */
+    private function execute(SqlFragment $query): Result
     {
-        return $this->runner->execute($sql, $bindings, 'FileLineageSplitPages write', LogCategory::forClass(self::class));
+        return $this->runner->execute($query->sql, $query->bindings, 'FileLineageSplitPages write', LogCategory::forClass(self::class));
     }
 
     /** @param list<int|string> $values */

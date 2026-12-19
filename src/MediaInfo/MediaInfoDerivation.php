@@ -437,9 +437,7 @@ final class MediaInfoDerivation
         if ($music === null) {
             return null;
         }
-        $worked = MusicTagNormalizer::fromGiven($music->given !== [] ? $music->given : MusicTagNormalizer::givenOfStored($music), $music->mediaFileId);
-
-        return $worked === null ? $music : new MediaInfoMusic(...[...get_object_vars($worked), 'id' => $music->id, 'createdAt' => $music->createdAt, 'updatedAt' => $music->updatedAt]);
+        return MusicTagNormalizer::fromGiven($music->given !== [] ? $music->given : MusicTagNormalizer::givenOfStored($music), $music->mediaFileId, $music) ?? $music;
     }
 
     /** A track's language as a two-letter code, or null for a track whose language is not known. */
