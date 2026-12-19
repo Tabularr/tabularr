@@ -535,7 +535,7 @@ final class BatchFileDiscovererCoverageTest extends TestCase
             });
             $list->method('forget')->willReturn(Result::success(''));
             $list->method('scopeCount')->willReturn(Result::successWithInt(3));
-            $discoverer->listInto($processor, SearchMode::FILESYSTEM, $list);
+            self::assertTrue($discoverer->listInto($processor, SearchMode::FILESYSTEM, $list)->isSuccess());
             sort($found);
 
             return [$found, $runOptions->getDirectories()];

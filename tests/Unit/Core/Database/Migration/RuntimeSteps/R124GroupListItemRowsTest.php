@@ -8,6 +8,7 @@ use App\Core\Database\Migration\RuntimeSteps\R124GroupListItemRows;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\Cast;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -50,7 +51,7 @@ final class R124GroupListItemRowsTest extends TestCase
         $result = $db->query('SELECT job_id, group_key, list_key, position, item_json FROM runtime.job_data_group_items ORDER BY id');
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
-            $items[] = implode(' | ', array_map(static fn(mixed $value): string => (string) $value, $row));
+            $items[] = implode(' | ', array_map(Cast::toString(...), $row));
         }
         self::assertSame([
             '5 | rename-moves | moves | 0 | {"old_path":"/a/1.mkv","new_path":"/b/1.mkv","item_id":7}',
@@ -63,7 +64,7 @@ final class R124GroupListItemRowsTest extends TestCase
         $result = $db->query('SELECT job_id, group_key, data_json, created_at FROM runtime.job_data_groups ORDER BY id');
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
-            $groups[] = implode(' | ', array_map(static fn(mixed $value): string => (string) $value, $row));
+            $groups[] = implode(' | ', array_map(Cast::toString(...), $row));
         }
         self::assertSame([
             '5 | rename-moves | {"kept":{"note":"x"},"done":true,"count":2} | 2026-12-01 10:00:00',

@@ -12,6 +12,7 @@ use App\Core\Database\SqliteResultSet;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatement;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\Cast;
 use App\Tasks\Results\TaskResultRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
@@ -500,7 +501,7 @@ final class TaskResultRepositoryTest extends TestCase
         self::assertInstanceOf(SqliteResultSet::class, $result);
         $rows = [];
         while (is_array($row = $result->fetchArray(SQLITE3_ASSOC))) {
-            $rows[] = ['list_key' => (string) $row['list_key'], 'position' => (int) $row['position']];
+            $rows[] = ['list_key' => Cast::toString($row['list_key']), 'position' => Cast::toInt($row['position'])];
         }
 
         return $rows;

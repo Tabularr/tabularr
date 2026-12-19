@@ -32,15 +32,6 @@ final class LibraryPathSpellingTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    /** @var list<string> */
-    private array $tempDirs = [];
-
-    protected function tearDown(): void
-    {
-        $this->tempDirs = [];
-        parent::tearDown();
-    }
-
     private function isCaseInsensitiveFs(): bool
     {
         return DIRECTORY_SEPARATOR === '\\';
@@ -49,7 +40,6 @@ final class LibraryPathSpellingTest extends TestCase
     private function makeTempDir(): string
     {
         $dir = $this->createTemporaryDirectory('tabularr-spelling');
-        $this->tempDirs[] = $dir;
 
         return $dir;
     }
@@ -140,7 +130,6 @@ final class LibraryPathSpellingTest extends TestCase
         $dir = $this->makeTempDir();
         $child = $dir . '/Season 01';
         mkdir($child);
-        $this->tempDirs[] = $child;
 
         $canonical = (string) LibraryPathSpelling::canonicalize(
             $this->librariesFor([$dir]),
@@ -174,7 +163,6 @@ final class LibraryPathSpellingTest extends TestCase
         $root = $this->makeTempDir();
         $child = $root . '/Show';
         mkdir($child);
-        $this->tempDirs[] = $child;
 
         $libraries = $this->librariesFor([$root]);
         $rootSpelling = (string) LibraryPathSpelling::canonicalize($libraries, $root);
@@ -212,7 +200,6 @@ final class LibraryPathSpellingTest extends TestCase
         $outer = $this->makeTempDir();
         $inner = $outer . '/Anime';
         mkdir($inner);
-        $this->tempDirs[] = $inner;
 
         // Nested roots: the inner one is the more specific owner, so it is the one whose
         // spelling the answer must carry.
