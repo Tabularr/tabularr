@@ -69,6 +69,9 @@ gives where they exist, with the part its folder's stack gives, and otherwise li
 the title. Nothing puts it on one copy's line by a guess, and nothing it finds is created. A reader
 that asks whether an episode has a file on disk counts a line that holds its entries for itself,
 `MediaItemKind::holdsItsEntriesSql()`, so a lone subtitle never makes an episode read as on disk.
+The Episode Matching card's counts of the episodes on disk are the one exception: they count a line
+of any kind that holds the episode, as before side files had lines of their own, because the card
+does not change without the owner.
 
 A side file of a video that no episode holds yet, as the subtitle of a video named by its air date,
 names that video too, so it follows the video onto its episode when Sonarr's read, a media server, or

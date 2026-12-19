@@ -582,8 +582,9 @@ All notable changes to this project are documented here. The format follows
   the episode and not with one copy, a subtitle of a video that no episode holds yet, such as one
   named by its air date, moves onto the episode with the video once Sonarr places it, and a
   subtitle that Join Video Parts or Extract Subtitles writes goes with the video it was made for.
-  A person's check of a subtitle and its row on the New Subtitles page stay where they were. The
-  update gives each side file its own line once.
+  A person's check of a subtitle and its row on the New Subtitles page stay where they were. Two
+  identical subtitles of two episodes renamed in the same second no longer make one episode's
+  History list the other episode's files. The update gives each side file its own line once.
 - **Performance — A filter on an episode field that most files match loads faster in Folder
   view.** A rule such as Episode Number is not empty read every episode link again for each folder
   of the page, in an order that made each read slower as later files of old episodes arrived. It

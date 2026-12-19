@@ -526,14 +526,12 @@ class EpisodeOrderReviewRepository
     public function filesToReview(array $titleIds): Result
     {
         $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
-        /* sql-identifier: MediaItemKind::holdsItsEntriesSql() is literal SQL over a literal alias */
         $rows = $this->runner->fetchAll(
             "SELECT me.media_title_id, m.service, COUNT(DISTINCT me.id) AS files
                FROM media_entries me
                JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number <> 0
                JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.state = 'review'
-              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_items hi ON hi.id = mei.media_item_id AND ' . MediaItemKind::holdsItsEntriesSql('hi') . '
-                                                  JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                                                   WHERE mei.media_entry_id = me.id)
               GROUP BY me.media_title_id, m.service',
             $in->bindings,
@@ -565,7 +563,6 @@ class EpisodeOrderReviewRepository
     {
         $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $proof = static fn(EpisodeProof $proof): array => ['"' . $proof->label() . '"', SQLITE3_TEXT];
-        /* sql-identifier: MediaItemKind::holdsItsEntriesSql() is literal SQL over a literal alias */
         $rows = $this->runner->fetchAll(
             "SELECT me.media_title_id, m.service, COUNT(DISTINCT me.id) AS files
                FROM media_entries me
@@ -575,8 +572,7 @@ class EpisodeOrderReviewRepository
                 AND instr(COALESCE(m.proofs_json, ''), :by_name) = 0 AND instr(COALESCE(m.proofs_json, ''), :by_similar) = 0
                 AND instr(COALESCE(m.proofs_json, ''), :by_date) = 0 AND instr(COALESCE(m.proofs_json, ''), :by_converted) = 0
                 AND instr(COALESCE(m.proofs_json, ''), :by_conflict) = 0
-              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_items hi ON hi.id = mei.media_item_id AND ' . MediaItemKind::holdsItsEntriesSql('hi') . '
-                                                  JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                                                   WHERE mei.media_entry_id = me.id)
               GROUP BY me.media_title_id, m.service',
             $in->bindings + [
@@ -611,13 +607,11 @@ class EpisodeOrderReviewRepository
     public function seasons(array $titleIds): Result
     {
         $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
-        /* sql-identifier: MediaItemKind::holdsItsEntriesSql() is literal SQL over a literal alias */
         $files = $this->runner->fetchAll(
             "SELECT me.media_title_id, mv.number AS season, COUNT(*) AS episodes, '' AS service
                FROM media_entries me
                JOIN media_volumes mv ON mv.id = me.media_volume_id
-              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_items hi ON hi.id = mei.media_item_id AND ' . MediaItemKind::holdsItsEntriesSql('hi') . '
-                                                  JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                                                   WHERE mei.media_entry_id = me.id)
               GROUP BY me.media_title_id, mv.number',
             $in->bindings,
