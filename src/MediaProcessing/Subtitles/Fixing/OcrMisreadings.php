@@ -113,24 +113,28 @@ final class OcrMisreadings
     ];
 
     /**
-     * The repairs of French text, in the order they run. A French l' is never read as I', and the
-     * words Il, Ils, Ici, and Ça are written as French writes them. Pounds after a number, as in
-     * 5 lbs, and Louis II stay.
+     * The repairs of French text, in the order they run. Il, Ils, Ici, and Ça are written as French
+     * writes them, with a capital where they open a sentence, and il and ils in small letters inside
+     * one. Pounds after a number, as in 5 lbs, and Louis II stay.
      *
      * @var array<string, array<non-empty-string, string>>
      */
     public const array FRENCH = [
-        // Il read as ll, a capital I and a one, a pipe and an exclamation mark, or two pipes before a word, and Ils read as lls.
+        // Il read as ll, a capital I and a one, a pipe and an exclamation mark, or two pipes before a word, and Ils read as lls. Inside a sentence, after a word, a comma, a semicolon, or a colon, or after the hyphen of a question such as fait-il, the word is il or ils in small letters, and elsewhere it opens a sentence and takes its capital.
         FixRule::FrenchIlMisread->value => [
+            '/(?<=[\p{L}\p{N},;:]\h|\p{L}-)(?:I1|\|!|ll|\|\|)(?=\h+\p{L})/u' => 'il',
             '/(?<![\p{L}\p{N}\'’|])(?:I1|\|!|ll|\|\|)(?=\h+\p{L})/u' => 'Il',
+            '/(?<=[\p{L}\p{N},;:]\h|\p{L}-)lls(?![\p{L}\p{N}])/u' => 'ils',
             '/(?<![\p{L}\p{N}\'’])lls(?![\p{L}\p{N}])/u' => 'Ils',
         ],
         // Il y read as one word, as in Ily or s'ily.
         FixRule::FrenchIlYReadAsOne->value => ['/(?<![\p{L}\p{N}])([Ii])ly(?![\p{L}\p{N}])/u' => '$1l y'],
         // A capital I read as a small L at the start of a word, before a consonant, as in lci, lmpossible, or ltalie. No French word starts with l and a consonant other than l.
         FixRule::LetterLForCapitalI->value => ['/(?<![\p{L}\p{N}\'’\-])(?<!\d\h)l(?=[bcdfgkmnprstvz]\p{L})/u' => 'I'],
-        // The l of l' read as a capital I before a vowel or an h, as in I'homme. An English I'm or I'll inside French text stays.
-        FixRule::CapitalIForLetterL->value => ['/(?<![\p{L}\p{N}])I(?=[\'’][aeiouyhéèêàâîôû])/u' => 'l'],
+        // The l of l' read as a capital I before a vowel or an h inside a sentence, as in Je I'ai vu, after a word, a comma, a semicolon, or a colon, with or without an opening quotation mark, or at the start of a line that goes on from the line before. An I' that opens a sentence may be J' read as I', as in I'ai for J'ai, or L', which no pattern can tell apart, so it stays. An English I'm or I'll inside French text stays too.
+        FixRule::CapitalIForLetterL->value => [
+            '/(?<=[\p{L}\p{N},;:]\h|[\p{L}\p{N},;:]\h["«“]|[\p{L}\p{N},;:]\h«\h|[\p{L}\p{N},;:]\n)I(?=[\'’][aeiouyhéèêàâîôû])/u' => 'l',
+        ],
         // Ça written without its cedilla, as in Ca va. The abbreviation ca. before a year, and CA in capitals, stay.
         FixRule::LostCedilla->value => [
             '/(?<![\p{L}\p{N}])Ca(?![\p{L}\p{N}\'’]|\.\h?\d)/u' => 'Ça',
@@ -158,7 +162,19 @@ final class OcrMisreadings
      */
     public const array SPANISH = [
         FixRule::ZeroForO->value => self::ZERO_INSIDE_A_WORD,
+        // The ¡ that opens an exclamation read as a small i before the capital of its first word, as in iVamos! or -iNo, where this line of the cue or a later one ends in an exclamation mark. A word written with a small i before a capital, such as iPhone, is one of {@see I_BEFORE_A_CAPITAL} and stays.
+        FixRule::InvertedExclamationMarkReadAsI->value => [
+            '/(?<![\p{L}\p{N}\'’¡¿])(?!' . self::I_BEFORE_A_CAPITAL . '(?![\p{L}\p{N}]))i(?=\p{Lu})(?=(?:[^\n]*\n)*?[^\n]*!\h*$)/mu' => '¡',
+        ],
     ];
+
+    /**
+     * The words written with a small i before a capital, which the repair of a Spanish ¡ read as i
+     * leaves as they are. None of them is in 400,000 typed subtitle lines of English, French,
+     * Swedish, or Spanish, which hold no such word at all, so the list holds the names of the
+     * products that are written this way.
+     */
+    private const string I_BEFORE_A_CAPITAL = '(?:iPhone|iPad|iPod|iMac|iTunes|iCloud|iOS)';
 
     /**
      * The repairs of one language, by the code of its Tesseract model, such as eng, each with its

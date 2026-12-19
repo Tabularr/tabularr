@@ -179,6 +179,13 @@ final class OcrMisreadingsTest extends TestCase
         yield 'French Il read as a capital I and a one' => ['fra', 'I1 fait froid.', 'Il fait froid.', FixRule::FrenchIlMisread];
         yield 'French Il read as a pipe and an exclamation mark' => ['fra', '|! fait froid.', 'Il fait froid.', FixRule::FrenchIlMisread];
         yield 'French Ils read as lls' => ['fra', '- lls sont partis.', '- Ils sont partis.', FixRule::FrenchIlMisread];
+        yield 'French il read as two small L inside a sentence' => ['fra', 'Mais ll faut partir.', 'Mais il faut partir.', FixRule::FrenchIlMisread];
+        yield 'French il read as two small L after a comma' => ['fra', 'En attendant, ll a menti.', 'En attendant, il a menti.', FixRule::FrenchIlMisread];
+        yield 'French il read as two small L after the hyphen of a question' => ['fra', 'Que fait-ll ici ?', 'Que fait-il ici ?', FixRule::FrenchIlMisread];
+        yield 'French ils read as lls inside a sentence' => ['fra', 'Je sais où lls sont.', 'Je sais où ils sont.', FixRule::FrenchIlMisread];
+        yield 'French Il read as two small L after the end of a sentence' => ['fra', 'Oui. ll est là.', 'Oui. Il est là.', FixRule::FrenchIlMisread];
+        yield 'French l of an elided le read as a capital I on the second line of a sentence' => ['fra', "Il a vu\nI'homme.", "Il a vu\nl'homme.", FixRule::CapitalIForLetterL];
+        yield 'French l of an elided le read as a capital I after a comma and a quotation mark' => ['fra', 'Voilà, "I\'ennemi".', 'Voilà, "l\'ennemi".', FixRule::CapitalIForLetterL];
         yield 'French Il y read as one word' => ['fra', 'Ily a un problème.', 'Il y a un problème.', FixRule::FrenchIlYReadAsOne];
         yield 'French il y read as one word after an s and an apostrophe' => ['fra', "Viens s'ily a un souci.", "Viens s'il y a un souci.", FixRule::FrenchIlYReadAsOne];
         yield 'French I read as a small L at the start of a word' => ['fra', "lci, c'est chez moi.", "Ici, c'est chez moi.", FixRule::LetterLForCapitalI];
@@ -188,6 +195,9 @@ final class OcrMisreadingsTest extends TestCase
         yield 'Swedish o read as a capital after a capital' => ['swe', 'SOm du vill.', 'Som du vill.', FixRule::CapitalOAfterACapital];
         yield 'Swedish o read as a zero' => ['swe', 'Det är g0tt.', 'Det är gott.', FixRule::ZeroForO];
         yield 'Spanish o read as a zero' => ['spa', 'Yo s0y tu padre.', 'Yo soy tu padre.', FixRule::ZeroForO];
+        yield 'Spanish inverted exclamation mark read as a small i' => ['spa', 'iVamos!', '¡Vamos!', FixRule::InvertedExclamationMarkReadAsI];
+        yield 'Spanish inverted exclamation mark read as a small i after a dialogue dash' => ['spa', '-iNo, que es para el viaje!', '-¡No, que es para el viaje!', FixRule::InvertedExclamationMarkReadAsI];
+        yield 'Spanish inverted exclamation mark read as a small i on a cue of two lines' => ['spa', "iHola, Juan,\nqué bien te veo!", "¡Hola, Juan,\nqué bien te veo!", FixRule::InvertedExclamationMarkReadAsI];
     }
 
     #[DataProvider('otherLanguages')]
@@ -223,6 +233,8 @@ final class OcrMisreadingsTest extends TestCase
         yield 'a Swedish word in capitals' => ['swe', 'SOS! OK.'];
         yield 'an emoticon of small and capital o' => ['fra', '--ooO--(_)--Ooo--'];
         yield 'a Spanish capital O after an inverted exclamation mark' => ['spa', '¡Oye! ¡Otra vez!'];
+        yield 'a Spanish word that starts with a small i before a capital' => ['spa', '¡Tengo un iPhone! ¡Y un iPad, un iPod, un iMac, y iTunes en iCloud con iOS!'];
+        yield 'a Spanish small i before a capital in a line with no exclamation mark' => ['spa', 'Lo vi en iBooks.'];
     }
 
     #[DataProvider('correctTextOfOtherLanguages')]
@@ -230,6 +242,28 @@ final class OcrMisreadingsTest extends TestCase
     {
         self::assertSame($text, OcrRepairs::repair($text, $language));
         self::assertSame([$text], $this->fixed($text, 'film.' . ['fra' => 'fr', 'swe' => 'sv', 'spa' => 'es'][$language] . '.srt'));
+    }
+
+    /**
+     * A capital I before an apostrophe that opens a sentence may be J' read as I', as in I'ai for
+     * J'ai, or L', and no pattern can tell which, so the misreading stays for a person to read and is
+     * never written as a small l' that opens a sentence.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function elisionsThatOpenASentence(): iterable
+    {
+        yield 'at the start of a cue' => ["I'ai faim."];
+        yield 'after a dialogue dash' => ["- I'homme est là."];
+        yield 'after the end of a sentence' => ["Oui. I'autre aussi."];
+        yield 'on a second line after the end of a sentence' => ["Il est parti.\nI'ai attendu."];
+    }
+
+    #[DataProvider('elisionsThatOpenASentence')]
+    public function testAnElisionThatOpensASentenceIsNotWrittenAsASmallL(string $text): void
+    {
+        self::assertSame($text, OcrRepairs::repair($text, 'fra'));
+        self::assertSame([$text], $this->fixed($text, 'film.fr.srt'));
     }
 
     public function testALanguageWithNoListIsNotRepaired(): void
