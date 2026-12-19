@@ -9422,9 +9422,10 @@
                     "key": "episode_title_form",
                     "label": "Episode Title Form",
                     "type": "select",
-                    "description": "*Episode Title* writes the episode title alone, such as Pilot. Series, *Number*, and *Episode Title* writes it as Breaking Bad - S01E01 - Pilot.",
+                    "description": "*Episode Title* writes the episode title alone, such as Pilot. *Series, Number, and Episode Title* writes it as Breaking Bad - S01E01 - Pilot.",
                     "default": "episode",
                     "names": [
+                        "Series, Number, and Episode Title",
                         "Episode Title"
                     ],
                     "folded": true,

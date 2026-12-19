@@ -93,7 +93,7 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
             'key'         => 'episode_title_form',
             'type'        => 'select',
             'label'       => 'Episode Title Form',
-            'description' => NameMark::OPEN . 'Episode Title' . NameMark::CLOSE . ' writes the episode title alone, such as Pilot. Series, ' . NameMark::OPEN . 'Number' . NameMark::CLOSE . ', and ' . NameMark::OPEN . 'Episode Title' . NameMark::CLOSE . ' writes it as Breaking Bad - S01E01 - Pilot.',
+            'description' => NameMark::OPEN . 'Episode Title' . NameMark::CLOSE . ' writes the episode title alone, such as Pilot. ' . NameMark::OPEN . 'Series, Number, and Episode Title' . NameMark::CLOSE . ' writes it as Breaking Bad - S01E01 - Pilot.',
             'options'     => [
                 ['value' => self::FORM_EPISODE, 'label' => 'Episode Title'],
                 ['value' => self::FORM_SERIES_NUMBER_EPISODE, 'label' => 'Series, Number, and Episode Title'],

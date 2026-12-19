@@ -363,7 +363,7 @@ class SettingsBundleService
             'carried_by' => null,
             'heading'    => 'Every installation keeps its own',
             'items'      => [
-                ['id' => 'hub', 'label' => 'Hub keys, data folders, and host names', 'detail' => 'The Mercure hub address and keys, the database and data folders, Reachable From, ' . NameMark::OPEN . 'Allowed Host Names' . NameMark::CLOSE . ', and the ' . NameMark::OPEN . 'Tabularr Metadata Provider' . NameMark::CLOSE . '.'],
+                ['id' => 'hub', 'label' => 'Hub keys, data folders, and host names', 'detail' => 'The Mercure hub address and keys, the database and data folders, ' . NameMark::OPEN . 'Reachable From' . NameMark::CLOSE . ', ' . NameMark::OPEN . 'Allowed Host Names' . NameMark::CLOSE . ', and the ' . NameMark::OPEN . 'Tabularr Metadata Provider' . NameMark::CLOSE . '.'],
                 ['id' => 'hand-edited', 'label' => 'Hand-edited settings', 'detail' => 'Settings changed only in config.json, such as Development Mode.'],
                 ['id' => 'run-state', 'label' => 'Run state', 'detail' => 'Migration and repair markers, and run history.'],
                 ['id' => 'library', 'label' => 'Library', 'detail' => 'The records of files, titles, MediaInfo, work folders, and task runs. A backup copies them, and nothing copies the media files.'],
