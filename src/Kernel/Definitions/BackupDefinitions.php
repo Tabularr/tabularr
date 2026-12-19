@@ -14,6 +14,8 @@ use App\Backup\LibraryList\LibraryListExporter;
 use App\Backup\LibraryList\LibraryListFolder;
 use App\Backup\LibraryList\LibraryListTitleFacts;
 use App\Backup\PendingRestoreReport;
+use App\Backup\Recovery\BackgroundRestore;
+use App\Backup\Recovery\BackgroundRestoreLauncher;
 use App\Backup\RestoreLock;
 use App\Backup\RestoreReportService;
 use App\Backup\SettingsBundle\ConfigBundleSection;
@@ -74,6 +76,9 @@ final class BackupDefinitions
             WaitingRestore::class               => autowire(),
             WaitingRestoreHealthCheck::class    => autowire(),
             RestoreLock::class                  => static fn(): RestoreLock => RestoreLock::in(AppDataRoot::runtimeDir()),
+            // The record of a restore a gate page started in the background, which the restore's own process writes.
+            BackgroundRestore::class            => static fn(): BackgroundRestore => BackgroundRestore::in(AppDataRoot::runtimeDir()),
+            BackgroundRestoreLauncher::class    => autowire(),
             // Held by every backup that runs, so a settle in any process tells a stopped run's
             // row from a running one's.
             BackupRunLock::class                => static fn(): BackupRunLock => BackupRunLock::in(AppDataRoot::runtimeDir()),

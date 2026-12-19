@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Core\Database\Migration;
+
+use App\Core\Database\Migration\MigrationState;
+use App\Core\Database\Migration\MigrationStatus;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * Mirrors: src/Core/Database/Migration/StepWatch.php
+ *
+ * A step that passes half of the update's memory_limit writes a warning while the update goes on,
+ * and a step that runs out of the memory_limit is named, with the reason in words, in the log and
+ * in the update's record, from the shutdown of a child process whose memory_limit is 32 MB.
+ */
+final class StepWatchInAChildProcessTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    public function testAStepPastHalfTheLimitWritesAWarningAndTheUpdateGoesOn(): void
+    {
+        [$exit, $lines] = $this->child('half', $this->createTemporaryDirectory('step-watch') . '/state.json');
+
+        self::assertSame(0, $exit);
+        $warnings = array_values(array_filter($lines, static fn(array $line): bool => $line['level'] === 'Warning'));
+        self::assertCount(1, $warnings, 'One warning for the one step past half the limit.');
+        self::assertMatchesRegularExpression(
+            '/^The update step Giving each file its own line of versions \(schema v355\) used \d+ MB of memory, more than half of the 32 MB that PHP lets the update use\./',
+            (string) $warnings[0]['message'],
+        );
+        $infos = array_values(array_filter($lines, static fn(array $line): bool => $line['level'] === 'Info'));
+        self::assertMatchesRegularExpression('/^Schema step to v355 \(Giving each file its own line of versions\) took [\d.]+ s, and its peak heap was \d+ MB, of the 32 MB memory_limit\.$/', (string) ($infos[0]['message'] ?? ''));
+    }
+
+    public function testAStepThatRunsOutOfMemoryIsNamedInTheLogAndTheRecord(): void
+    {
+        $statePath = $this->createTemporaryDirectory('step-watch') . '/state.json';
+
+        [$exit, $lines] = $this->child('out', $statePath);
+
+        self::assertNotSame(0, $exit, 'PHP stops the process.');
+        $errors = array_values(array_filter($lines, static fn(array $line): bool => $line['level'] === 'Error'));
+        self::assertSame(
+            ['Migration step to v355 (Giving each file its own line of versions) failed: The update ran out of the 32 MB of memory that PHP lets it use, so PHP stopped it and the step changed nothing.'],
+            array_column($errors, 'message'),
+        );
+        $snapshot = (new MigrationState($statePath))->read();
+        self::assertSame(MigrationStatus::Failed, $snapshot->status);
+        self::assertSame('Giving each file its own line of versions', $snapshot->stepLabel);
+        self::assertSame('The update ran out of the 32 MB of memory that PHP lets it use, so PHP stopped it and the step changed nothing.', $snapshot->error);
+    }
+
+    /** @return array{int, list<array{level: string, message: string}>} */
+    private function child(string $mode, string $statePath): array
+    {
+        $command = [PHP_BINARY, '-d', 'memory_limit=32M', dirname(__DIR__, 4) . '/Support/Migration/run_step_watch.php', $mode, $statePath];
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $out = (string) stream_get_contents($pipes[1]);
+        stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exit = proc_close($process);
+        $lines = [];
+        foreach (preg_split('/\R/', trim($out)) ?: [] as $line) {
+            $decoded = json_decode($line, true);
+            if (is_array($decoded) && is_string($decoded['level'] ?? null)) {
+                $lines[] = ['level' => $decoded['level'], 'message' => is_string($decoded['message'] ?? null) ? $decoded['message'] : ''];
+            }
+        }
+
+        return [$exit, $lines];
+    }
+}

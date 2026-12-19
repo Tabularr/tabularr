@@ -460,6 +460,12 @@ services:
                 # LineageSplits runs the real FileLineageSplit over a database file in a child process,
                 # because the heap a schema step's split takes under a memory_limit is what its test measures.
                 - Tests\Support\Migration\LineageSplits
+                # StepWatchRuns runs the real StepWatch in a child process under a low memory_limit,
+                # because a fatal error at that limit is what its test reads.
+                - Tests\Support\Migration\StepWatchRuns
+                # StepWatch makes the one watch of an update from the process's own memory_limit,
+                # which no container knows.
+                - App\Core\Database\Migration\StepWatch
                 # ConnectionReaches builds the real ConnectionReach over a stubbed connection
                 # monitor, so a task test words the outage sentence with the dates it ships with.
                 - Tests\Support\Connections\ConnectionReaches
@@ -533,6 +539,9 @@ services:
                 # resolve the same hub as its parent. Forwards the already-resolved
                 # values; it never decides what they should be.
                 - App\Core\Database\Migration\MigrationRunnerLauncher
+                # Spawns bin/restore-in-background.php, which boots a container and so must
+                # resolve the same hub as its parent. It forwards the already-resolved values.
+                - App\Backup\Recovery\BackgroundRestoreLauncher
                 # Spawns bin/embedded-text-extract.php, which boots the full container and
                 # publishes on the hub. It forwards the already-resolved values.
                 - App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher
@@ -606,6 +615,8 @@ services:
                 # the same idiom for a different language. Neither goes near SQL.
                 - App\Core\Process\DesktopOpener
                 - App\Core\Process\NonInheritingSpawn
+                # Builds the PowerShell command that reads the recovery code, for a person to run.
+                - App\Tools\Provisioning\RecoveryCodeCommand
         tags:
             - phpstan.rules.rule
     -
@@ -1055,6 +1066,8 @@ services:
                 # the checkout whose code owns a development data root's database copy, and the data root's
                 # own folders.
                 - App\Backup\Recovery\NewerDataRestore
+                - App\Backup\Recovery\BackgroundRestore
+                - App\Backup\Recovery\BackgroundRestoreLauncher
                 - App\Config\Deployment\ClaimCodeFile
                 - App\Config\Deployment\ListenScopeNotice
                 - App\Config\Deployment\PortChangeNotice

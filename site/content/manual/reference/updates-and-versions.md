@@ -71,18 +71,19 @@ A backup protects Tabularr's own data, not your media files. Keep copies of any 
 
 ## Go back to an older version
 
-Install the older version over the newer one, the way your system installs an older version:
+Install the older version over the newer one, the way your system installs an older version. In a command, `<version>` is the older version's number, such as `0.2.0-beta`, and `<package version>` is the same number with `~` in place of `-`, such as `0.2.0~beta`, as a package names it. When an update stops, its page names the version you had and shows the command for the way this copy of Tabularr was installed, so you can copy it from there.
 
 | System | How |
 |---|---|
-| Debian and Ubuntu | Add `--allow-downgrades` after `apt install` |
-| Fedora, Rocky, and RHEL | `dnf downgrade` in place of `dnf install` |
-| openSUSE | Add `--oldpackage` after `zypper install` |
-| Arch Linux | `pacman -U` with the older package |
-| Windows | Run the older installer. When a newer version changed the data, *Setup* says so, names the backup the older version can go back to, and asks whether to install it anyway, so choose *Yes* |
-| Mac app | Drag the older app to Applications, as for an update |
-| Homebrew | It only installs the newest version. Run `brew services stop tabularr`, then install the older [Mac app](../../guides/getting-started/mac-app.md), which uses the same data folder |
-| Docker and Podman | Replace the image's tag in `compose.yaml`, or in the quadlet, with the older version's number |
+| Debian and Ubuntu | Download the .deb package of Tabularr `<version>` from https://tabularr.com/download into an empty folder, and in that folder run `sudo apt install --allow-downgrades ./tabularr_<package version>_*.deb` |
+| Fedora, Rocky, and RHEL | Download the .rpm package of Tabularr `<version>` from https://tabularr.com/download into an empty folder, and in that folder run `sudo dnf downgrade ./tabularr-<package version>-*.rpm` |
+| openSUSE | Download the .rpm package of Tabularr `<version>` from https://tabularr.com/download into an empty folder, and in that folder run `sudo zypper install --oldpackage ./tabularr-<package version>-*.rpm` |
+| Arch Linux | Download the package of Tabularr `<version>` from https://tabularr.com/download into an empty folder, and in that folder run `sudo pacman -U ./tabularr-<package version>-*.pkg.tar.zst` |
+| Windows | Download the installer of Tabularr `<version>` from https://tabularr.com/download and run it. Setup says that a newer version changed the data and names the backup the older version can go back to, so choose Yes. |
+| Mac app | Quit Tabularr from its menu bar icon, download the disk image of Tabularr `<version>` from https://tabularr.com/download, open it, and drag Tabularr onto Applications. |
+| Homebrew | Homebrew installs only the newest version, so stop its server with `brew services stop tabularr`. Then download the Mac app of Tabularr `<version>` from https://tabularr.com/download, which uses the same data folder, open its disk image, and drag Tabularr onto Applications. |
+| Docker | In compose.yaml, change the tag of the image to `<version>`, and in the folder that holds compose.yaml run `docker compose up -d` |
+| Podman | In the quadlet, change the tag of the image on its Image line to `<version>`, then run `systemctl --user daemon-reload` and then `systemctl --user restart tabularr` |
 
 After an update that only changed the last number, that is all, because the database is the same.
 
@@ -96,7 +97,7 @@ Check the box that says you understand what is lost, and choose *Restore Backup*
 
 To keep everything instead, install the newer version again. It opens the database and the settings file as they are, and nothing is lost.
 
-When you open the page in a browser on another computer, it also asks for a *Recovery Code*, because it cannot check a sign-in against a database it cannot read. The code is in a file in the data folder, which only someone who can read the files of the computer Tabularr runs on can open:
+When you open the page in a browser on another computer, it also asks for a *Recovery Code*, because it cannot check a sign-in against a database it cannot read. The code is in a file in the data folder, which only someone who can read the files of the computer Tabularr runs on can open. Under the field, the page gives the command that reads the file on your install, with its real path and a Copy button, and the commands for the usual data folders are these:
 
 <!-- tabs -->
 <!-- tab Linux -->

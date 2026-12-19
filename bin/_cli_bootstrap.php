@@ -13,6 +13,7 @@ declare(strict_types=1);
 // cli_boot() for the entry points to call.
 
 use App\Config\ConfigSchemaGate;
+use App\Core\Database\MainDatabase;
 use App\Core\Events\EventBuffer;
 use App\Core\Events\EventFlusher;
 use App\Core\Logging\BootError;
@@ -104,10 +105,16 @@ register_shutdown_function(static function () use ($bootScriptName): void {
  * the database files, which the script reads from {@see Bootstrap::databaseLook()}. Such a
  * process lands no events, because it opens no database to land them in.
  *
+ * With `$landsEventsOfAnEarlyEnd` set, which only bin/migrate.php does, what the process
+ * buffered lands also when the boot itself ends the process, as an update that fails or stops
+ * does with exit code 1, so its error reaches the Events page. It lands only once runtime.db is
+ * attached, which a failed or stopped update does before it ends, because a process that stopped
+ * before that, such as one at a database below the floor, has nowhere to land it.
+ *
  * @param array<string, mixed> $initOptions Passed to Bootstrap::initialize()
  * @return array{0: Bootstrap, 1: Container}
  */
-function cli_boot(array $initOptions = [], bool $repairsDatabase = false): array
+function cli_boot(array $initOptions = [], bool $repairsDatabase = false, bool $landsEventsOfAnEarlyEnd = false): array
 {
     // On Windows a child would otherwise hold this process's log for as long as it runs.
     WindowsStandardHandles::keepFromChildren();
@@ -122,6 +129,15 @@ function cli_boot(array $initOptions = [], bool $repairsDatabase = false): array
         $bootstrap = new Bootstrap();
         if ($repairsDatabase) {
             $bootstrap->lookAtDatabaseOnly();
+        }
+        if ($landsEventsOfAnEarlyEnd) {
+            // Queued at the end of the shutdown, behind the handlers the boot registers, such
+            // as the one that names a step PHP stopped with a fatal error.
+            register_shutdown_function(static function () use ($bootstrap): void {
+                register_shutdown_function(static function () use ($bootstrap): void {
+                    cli_land_events_of_an_early_end($bootstrap);
+                });
+            });
         }
         $bootstrap->initialize($initOptions);
         $container = $bootstrap->getContainer();
@@ -160,5 +176,33 @@ function cli_boot(array $initOptions = [], bool $repairsDatabase = false): array
             : 'script';
         BootError::capture($e, $catchScript);
         exit(1);
+    }
+}
+
+/**
+ * Lands the events of a process whose boot ended it, once runtime.db is attached, which is where
+ * the Events page reads them.
+ */
+function cli_land_events_of_an_early_end(Bootstrap $bootstrap): void
+{
+    try {
+        $container = $bootstrap->builtContainer();
+        if ($container === null) {
+            return;
+        }
+        /** @var MainDatabase $main */
+        $main = $container->get(MainDatabase::class);
+        $attached = $main->getDb()->query('PRAGMA database_list');
+        $runtime = false;
+        while ($attached !== false && is_array($row = $attached->fetchArray(SQLITE3_ASSOC))) {
+            $runtime = $runtime || ($row['name'] ?? null) === 'runtime';
+        }
+        if ($runtime) {
+            /** @var EventFlusher $flusher */
+            $flusher = $container->get(EventFlusher::class);
+            $flusher->flush();
+        }
+    } catch (\Throwable) {
+        // A log write must never take down the process being logged.
     }
 }

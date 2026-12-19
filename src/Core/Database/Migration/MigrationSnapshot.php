@@ -50,6 +50,18 @@ final readonly class MigrationSnapshot
          * no backup was made rather than naming one.
          */
         public bool            $backupSkipped = false,
+        /**
+         * How many times this update has started at the step it is on, this try included, which
+         * {@see SchemaMigrator} counts so a step that keeps failing stops after
+         * {@see \App\Config\SettingsRegistry::MIGRATION_TRIES} tries.
+         */
+        public int             $tries = 0,
+        /**
+         * The version of Tabularr that last opened this database before the update, as the database
+         * recorded it, so the page of a stopped update can name the version to go back to. '' when
+         * the database recorded none.
+         */
+        public string          $previousVersion = '',
     ) {}
 
     /** The default reading when no state file exists, meaning nothing has ever migrated here. */
@@ -128,6 +140,8 @@ final readonly class MigrationSnapshot
             'updateBackup'   => $this->updateBackup,
             'backupStep'     => $this->backupStep,
             'backupSkipped'  => $this->backupSkipped,
+            'tries'          => $this->tries,
+            'previousVersion' => $this->previousVersion,
         ];
     }
 
@@ -135,8 +149,8 @@ final readonly class MigrationSnapshot
      * The snapshot for a caller that is not signed in, which the gate's status answer and its
      * refusals are. It is {@see toArray()} with the backup named by its file name alone, as the
      * Updating the Database page names it, and without the text of a failure, which can name
-     * folders on this computer, because where Tabularr keeps its files is not for a visitor to
-     * learn. The page shows that text to a visitor who may read it and polls nothing for it.
+     * folders on this computer, and without the version that last opened the database, because
+     * where Tabularr keeps its files and which build it runs are not for a visitor to learn. The page shows that text to a visitor who may read it and polls nothing for it.
      *
      * @return array<string, mixed>
      */
@@ -144,7 +158,9 @@ final readonly class MigrationSnapshot
     {
         $public = $this->toArray();
         $public['updateBackup'] = basename(str_replace('\\', '/', $this->updateBackup));
-        unset($public['error']);
+        // The version a visitor would go back to tells which build ran here, which the page shows
+        // only to a visitor who may read the text of a failure.
+        unset($public['error'], $public['previousVersion']);
 
         return $public;
     }

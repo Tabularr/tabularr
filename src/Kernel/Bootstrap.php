@@ -1021,6 +1021,15 @@ class Bootstrap
         return $this->databaseRefused && !$this->isInitialized;
     }
 
+    /**
+     * The container once {@see initialize()} has built it, or null, without starting a boot, for
+     * the end of a command-line process whose boot may have stopped partway.
+     */
+    public function builtContainer(): ?Container
+    {
+        return $this->container;
+    }
+
     public function getContainer(): Container
     {
         // The check is keyed on the container existing rather than on isInitialized. A
