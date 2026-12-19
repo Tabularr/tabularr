@@ -1205,6 +1205,11 @@ All notable changes to this project are documented here. The format follows
   ran.** A run cut off by an update or a restart was taken for a cancel, so the task did not run
   again and the marks the rename had moved stayed where it left them. Only a cancel a person asked
   for ends it now.
+- **Connections — A library scan that finds a title's folder gone asks Plex to scan that folder.**
+  When the scan also had another reason to read the title again, as when Read Missing MediaInfo
+  read its files after the scan that found them, Plex was sent nothing for it and kept listing the
+  title. Plex is now sent a library scan of the folder that is gone, as for any other title whose
+  files the scan finds gone.
 - **Tasks — The Find Mixed and Find Abnormal Episode tasks compare each file with its own season
   in every batch mode.** A run of a Find Mixed task in batches of a title or of every file, which
   only `--batch-mode` on the command line sets, compared each file with the files of other

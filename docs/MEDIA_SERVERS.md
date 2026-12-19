@@ -991,6 +991,26 @@ the folder, 60 s after the request. So Tabularr sends Jellyfin the series folder
 and Emby. The evidence is in the private
 `verify/deferred-count-gone-episode-cli-scan-lyrics-emby-dv7-2026-12-19/`.
 
+Albums whose tracks are gone were measured on lab guest 1547 on 2026-12-19, with Plex 1.43.6,
+Jellyfin 10.11.11, and Emby 4.9.5, in a music library of 180 albums and one of 2, through
+`bin/library-scan.php`, the Library Scan task, and Scan & Update. For one album gone from the large
+library, Plex was sent a library scan of the album's folder and stopped listing it at once, and
+Jellyfin and Emby were each sent one library scan, which reads the whole library for a folder that
+is gone. Emby read it 90 s after the request and Jellyfin 60 s after, and Jellyfin, whose read of a
+music library asks MusicBrainz about each album, took the album away 186 s after the request. When both
+albums of the small library went, Plex was sent a library scan of each album's folder, marked the
+tracks unavailable, and kept listing both albums, because Plex removes nothing from a library whose
+every item a scan finds gone. Each server's row of an album stayed while that server listed the
+album and went at the next read after it stopped, and the scan's own read of Jellyfin and Emby,
+whose files matched nothing, kept the rows. Before this was measured, an album that the scan's
+ledger also named, as one whose files Read Missing MediaInfo had read, reached Plex as a changed
+folder that is gone, which Plex is asked about nowhere, so Plex was sent nothing for it. Such a
+title now goes as the deletion its gone files are. Emby starts its 90 s wait over when a second
+request for the same library arrives before it reads, so the first read Tabularr owes a file Emby
+has not listed, 60 s after a library scan, moved Emby's read of two returned albums from 90 s to
+195 s after the first request when it asked for each album again. The evidence is in the private
+`verify/review-put-back-across-libraries-2026-12-19/`.
+
 An analyze is neither and is never sent: an analyze of a moved show, or of each moved episode, ran
 one analysis per request in 0.06 to 0.24 s per item on already analyzed files and changed no
 subtitle.
