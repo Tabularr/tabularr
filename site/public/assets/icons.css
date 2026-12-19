@@ -1,6 +1,6 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 219 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 221 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: 10b02f6741cf1687e8430f317eadcf68c50eaa2845a28aa31d709d92475eba73 */
+   icons.woff2 sha256: d5c948a61dfa115318ee8ecb1034aa6a87c3be9f4210756ecf70a53414b39b89 */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -47,6 +47,7 @@
 .fa-circle-check::before { content: "\f058"; }
 .fa-circle-half-stroke::before { content: "\f042"; }
 .fa-circle-info::before { content: "\f05a"; }
+.fa-circle-plus::before { content: "\f055"; }
 .fa-circle-question::before { content: "\f059"; }
 .fa-clapperboard::before { content: "\e131"; }
 .fa-clipboard-question::before { content: "\e4e3"; }
@@ -113,6 +114,7 @@
 .fa-gauge-simple::before { content: "\f629"; }
 .fa-gear::before { content: "\f013"; }
 .fa-gears::before { content: "\f085"; }
+.fa-glasses::before { content: "\f530"; }
 .fa-globe::before { content: "\f0ac"; }
 .fa-hammer::before { content: "\f6e3"; }
 .fa-hand-holding-heart::before { content: "\f4be"; }

@@ -101,7 +101,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertSame($this->dir . DIRECTORY_SEPARATOR . 'Movie.en.srt', $file->finalPath);
         self::assertSame("1\n00:00:01,000 --> 00:00:02,500\nI'm here.\n\n2\n00:00:03,000 --> 00:00:04,000\n♪ Hello ♪\n", file_get_contents($file->tempPath));
         self::assertSame(['eng'], $this->reads);
-        self::assertSame('Read 1 picture subtitle track as text', $outcome->report?->summary);
+        self::assertSame('Read 1 image-based subtitle track as text', $outcome->report?->summary);
         self::assertSame(['Movie.en.srt holds 2 cues.'], self::lines($outcome));
     }
 
@@ -179,7 +179,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'spa')]);
 
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('No picture subtitle track of the video can be converted', $outcome->report?->summary);
+        self::assertSame('No image-based subtitle track of the video can be converted', $outcome->report?->summary);
         self::assertSame(['Subtitle 3 is in Spanish, whose model is not installed. Press Install beside Other Subtitle Languages on ' . SettingsPath::Tools->value . '.'], self::lines($outcome));
         self::assertSame([], $this->reads);
     }
@@ -239,19 +239,19 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'eng', 'srt')]);
 
         self::assertFalse($outcome->changed);
-        self::assertSame('The video has no picture subtitle track', $outcome->report?->summary);
+        self::assertSame('The video has no image-based subtitle track', $outcome->report?->summary);
     }
 
     /**
-     * A refused track copy logged "Could not extract the picture subtitles | cause: ..." twice, once
+     * A refused track copy logged "Could not extract the image-based subtitles | cause: ..." twice, once
      * here and once where the batch processor logs the failure the task returns, so the Events page
      * showed it twice. The task returns it with its cause, and the one log is the batch processor's.
      */
     public function testARefusedTrackCopyIsLoggedOnceWhereTheFailureIsReturned(): void
     {
         $this->logs = new SpyLogger();
-        $this->extraction = Result::fileSystemFailure('Could not extract the picture subtitles')
-            ->withCause(Result::fileSystemFailure('The disk of /tmp has 598 KB free, less than the 1,005 KB the copy of the picture subtitles of Movie.mkv needs, so it was not written.'));
+        $this->extraction = Result::fileSystemFailure('Could not extract the image-based subtitles')
+            ->withCause(Result::fileSystemFailure('The disk of /tmp has 598 KB free, less than the 1,005 KB the copy of the image-based subtitles of Movie.mkv needs, so it was not written.'));
         $path = $this->dir . '/Movie.mkv';
         file_put_contents($path, 'video');
 

@@ -50,7 +50,7 @@ use Tests\Support\ToolAvailabilityFactory;
 
 /**
  * Set Languages of Undetermined Subtitle Tracks tags each text track tagged undetermined with the
- * language its text reads as, and leaves a picture subtitle and a track it is not sure of tagged
+ * language its text reads as, and leaves an image-based subtitle and a track it is not sure of tagged
  * as they are, each named in the result for a person to set in Edit Tracks. The detector is the
  * real one, and the writers are doubles that record what they were asked to write.
  */
@@ -166,9 +166,9 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(4, 'und', '', 'sup', isText: false)]);
 
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('Every undetermined subtitle track is a picture subtitle Tabularr cannot read', $outcome->report?->summary);
+        self::assertSame('Every undetermined subtitle track is an image-based subtitle Tabularr cannot read', $outcome->report?->summary);
         self::assertSame([
-            'Subtitle 4 is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on ' . SettingsPath::Tools->value . ', so it stays undetermined.',
+            'Subtitle 4 is an image-based subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on ' . SettingsPath::Tools->value . ', so it stays undetermined.',
             'To choose a language, select the video and open Edit Tracks.',
         ], self::lines($outcome));
         self::assertSame([], $this->mkvLanguages);
@@ -298,7 +298,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertSame([['track' => '9001', 'language' => 'en']], $this->mkvLanguages);
         $lines = self::lines($outcome);
         self::assertCount(3, $lines);
-        self::assertStringStartsWith('Subtitle 4 is a picture subtitle (PGS)', $lines[0]);
+        self::assertStringStartsWith('Subtitle 4 is an image-based subtitle (PGS)', $lines[0]);
         self::assertStringStartsWith('Subtitle 3: Tabularr is not sure', $lines[1]);
         self::assertSame('To choose a language Tabularr left, select the video and open Edit Tracks.', $lines[2]);
     }
