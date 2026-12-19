@@ -24,7 +24,7 @@ final class FileHistoryRepositoryMutationTest extends TestCase
         $this->db = new SqliteConnection(':memory:');
         foreach ([
             "ATTACH DATABASE ':memory:' AS runtime",
-            "CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, kind TEXT NOT NULL DEFAULT 'title', extra_key TEXT)",
+            "CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, kind TEXT NOT NULL DEFAULT 'media', extra_key TEXT, media_title_extra_id INTEGER, video_item_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1)",
             'CREATE TABLE media_titles (id INTEGER PRIMARY KEY, kind TEXT)',
             'CREATE TABLE media_volumes (id INTEGER PRIMARY KEY, number INTEGER)',
             'CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER)',
