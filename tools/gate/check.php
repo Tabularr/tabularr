@@ -89,6 +89,8 @@ final class GateOutcome
     public ?GateFailure $ended = null;
     /** What had not run by then. */
     public string $notRun = '';
+    /** @var list<string> the runs under another PHP this machine does not set up, each as a sentence */
+    public array $notSetUp = [];
 
     /**
      * The tests that had to run, did not, and are no failure of their own, by file.
@@ -240,9 +242,11 @@ final class GateCheck
                 $this->tools->stylelint(),
             ]),
             $this->tools->longPaths($files),
+            $this->tools->packagePhp($files),
         ]));
         $runner->add(...$asked);
         $outcome->tools = array_values(array_unique(array_map(static fn(GateUnit $unit): string => $unit->name, $asked)));
+        $outcome->notSetUp = $this->tools->notSetUp($files);
         // What runs again beside the rest of a check counts as one of its processes.
         $beside = new GateRunner($this->tree, $this->slots, null, $this->room === null ? null : fn(): int => ($this->room)() - $runner->taken());
         $early = $isTheBranchs === null ? null : new GateEarly(
@@ -372,7 +376,7 @@ final class GateCheck
         $fast = 0;
         $open = [];
         foreach ($runner->waiting() as $unit) {
-            if (!$unit->isTests() || $unit->name === GateTools::LONG_PATHS) {
+            if (!$unit->isTests() || GateTools::runsUnderAnotherPhp($unit->name)) {
                 $left[$unit->name] = $unit->name;
             } elseif (!$unit->slow) {
                 $fast++;
@@ -383,7 +387,7 @@ final class GateCheck
         $ended = [];
         $groups = $fast;
         foreach ($runner->done as $unit) {
-            $groups += $unit->isTests() && !$unit->slow && $unit->name !== GateTools::LONG_PATHS ? 1 : 0;
+            $groups += $unit->isTests() && !$unit->slow && !GateTools::runsUnderAnotherPhp($unit->name) ? 1 : 0;
             $ended += $unit->slow ? [$unit->files[0] => true] : [];
         }
         $slowLeft = count(array_diff_key(array_flip($slow), array_diff_key($ended, $open)));
@@ -620,10 +624,10 @@ final class GateCheck
         return $unit->cut === null ? null : ($unit->hung ? GateAnswer::Hung : GateAnswer::Unfinished);
     }
 
-    /** A long share path run that skipped every test opened no long path. */
+    /** A run under another PHP that skipped every test checked nothing under that PHP. */
     private static function skippedAll(GateUnit $unit): bool
     {
-        return $unit->name === GateTools::LONG_PATHS && $unit->finished && $unit->tests <= $unit->skipped;
+        return GateTools::runsUnderAnotherPhp($unit->name) && $unit->finished && $unit->tests <= $unit->skipped;
     }
 
     /** Whether a process that ran every test failed in a way that is no test's. */
@@ -717,7 +721,7 @@ final class GateCheck
      */
     private function take(GateUnit $unit, GateOutcome $outcome, ?GateFailure $asked = null): void
     {
-        if ($unit->name !== GateTools::LONG_PATHS) {
+        if (!GateTools::runsUnderAnotherPhp($unit->name)) {
             $outcome->ran += $unit->ended + array_fill_keys(array_map(fn(string $path): string => substr($path, strlen($this->tree) + 1), $unit->skippedFiles), true);
         }
         $add = static function (GateFailure $failure) use ($outcome): void {
@@ -731,11 +735,11 @@ final class GateCheck
         if (!$unit->finished) {
             // The test it was in ended it. Without one, a process of one file is ended by its class.
             $culprit = $unit->running !== '' ? $unit->running : (count($unit->files) === 1 ? self::classOf($unit->files[0]) : null);
-            if ($culprit !== null && $unit->name !== GateTools::LONG_PATHS) {
+            if ($culprit !== null && !GateTools::runsUnderAnotherPhp($unit->name)) {
                 $add($this->testFailure($unit, $culprit, self::end($unit), $unit->cut !== null));
             }
         }
-        $unnamed = $unit->name === GateTools::LONG_PATHS ? !$unit->finished || self::skippedAll($unit) : false;
+        $unnamed = GateTools::runsUnderAnotherPhp($unit->name) ? !$unit->finished || self::skippedAll($unit) : false;
         if ($asked === null && ($unnamed || self::failsUnnamed($unit) || ($unit->finished && $unit->cut !== null))) {
             $add($this->processFailure($unit));
         }
@@ -750,10 +754,10 @@ final class GateCheck
 
         return new GateFailure(
             $name,
-            self::skippedAll($unit) ? 'every test skipped, so the PHP that GATE_LONG_PATH_PHP names opened no long share path.' : self::end($unit),
+            self::skippedAll($unit) ? GateTools::skippedAllBecause($name) : self::end($unit),
             static function (GateCheck $on) use ($name, $files, $ids): ?GateUnit {
-                if ($name === GateTools::LONG_PATHS) {
-                    return $on->tools->longPaths($on->tests->files());
+                if (GateTools::runsUnderAnotherPhp($name)) {
+                    return $on->tools->underAnotherPhp($name, $on->tests->files());
                 }
                 $there = array_values(array_filter($files, static fn(string $file): bool => is_file($on->tree . '/' . $file)));
 
@@ -770,8 +774,9 @@ final class GateCheck
     {
         $file = GateTests::fileOf($id);
         $alone = str_contains($id, '::') && preg_match(GateTests::UNFILTERABLE, $id) !== 1 ? [$id] : [];
-        $again = $unit->name === GateTools::LONG_PATHS
-            ? static fn(GateCheck $on): ?GateUnit => $on->tools->longPaths($on->tests->files(), $alone)
+        $name = $unit->name;
+        $again = GateTools::runsUnderAnotherPhp($name)
+            ? static fn(GateCheck $on): ?GateUnit => $on->tools->underAnotherPhp($name, $on->tests->files(), $alone)
             : static fn(GateCheck $on): ?GateUnit => is_file($on->tree . '/' . $file) ? $on->tests->unit($id, [$file], 60, $alone) : null;
 
         return new GateFailure($id, $message, $again, $id, files: [$file], limited: $limited);

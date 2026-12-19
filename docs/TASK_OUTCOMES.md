@@ -198,7 +198,10 @@ The task runner handles the unit, and no task groups its own rows.
   title whose video went to the trash while its NFO file was in use, is counted apart in the run's
   `unit_counts_json` as `also_changed`, so the run's line reads "1 title changed; 1 file deferred
   because it is recently modified." and its row "1 title deleted; 1 deferred" rather than say that
-  nothing was processed.
+  nothing was processed. A unit run in which nothing changed and every unit was deferred counts the
+  files it deferred, not the units, because Retry Deferred retries files: two titles that deferred
+  five files read "Nothing was processed: 5 files were deferred because they are recently
+  modified." `TaskRunSummary::countsMessage()` writes both sentences.
 - A task gives a unit its report with `AbstractBatchProcessor::reportUnit()`. A season finder
   records the season's values with `recordGroupResult()` under the unit's own key, so they land on
   the unit's row, and reports a mixed season as "The season's episodes have 3 release groups".

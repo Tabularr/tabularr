@@ -87,6 +87,12 @@ All notable changes to this project are documented here. The format follows
   row on the Tasks page. A run with blocked files, canceled or finished, offers Retry Blocked with
   their count beside Retry Failed and Retry Deferred, and a blocked file's row offers Retry, so files
   a missing model blocked run again once the model is installed.
+- **Deploy — An update keeps config.json as it was beside its backup.** Before an update changes
+  anything, Tabularr keeps a copy of config.json in the backup folder, beside the backup of the
+  database, with the same name and `.config.json` at its end, and removes the copy with that backup.
+  An older version stops partway through its install when it finds a config.json that a newer
+  version wrote, so the manual's Go Back to an Older Version now says to put that copy back first,
+  with the commands for each kind of install.
 
 - **Deploy — An update that fails at the same step three times stops and says how to go back.**
   The Updating the Database page no longer tries the same step again and again. After the third try
@@ -577,6 +583,13 @@ All notable changes to this project are documented here. The format follows
   place of Open in Edit Subtitles in the header, while Clean, Fix, Retime, and Cover keep theirs.
   The copy button of a file that waits copies the path where it is now, in the hidden .tmp folder,
   and its tooltip names the path Accept installs it at.
+- **Backup — The update after a restore on a gate page starts from the restored backup.** After
+  Restore Backup on the This Data Comes from a Newer Version page or on the page of a database that
+  does not open, the update that brings the backup up to date makes no second copy of it before its
+  first step, as after a restore on Settings, Backups, because the backup it restored is already a
+  copy from before the update. On a library of 22,000 files the app opened 5 seconds after the press,
+  where it took 10.
+
 - **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
   beside the buttons that run, with a thin line between them, so you choose a dry run once you have
   filled in the options without going back to the top of the dialog. A preset still saves it, and
@@ -1077,6 +1090,29 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
   its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
   of one subtitle stack within the column.
+- **Library — A library scan started from the command line tells the media servers what it found.**
+  `bin/library-scan.php` sends Plex, Jellyfin, and Emby a library scan of each folder it found
+  changed, by the rules the Library Scan task follows, for files added and files gone alike, where
+  it sent none before. No metadata refresh is sent.
+- **Tasks — A title run that deferred every file counts the files.** A season or title run in which
+  nothing changed and every title was deferred reads "Nothing was processed: 5 files were deferred
+  because they are recently modified." for two titles that deferred five files, where it read "2
+  files were deferred".
+- **Deploy — Each step of an update names only the memory it used itself.** The update log gives
+  each step's peak heap beside the memory limit and warns about a step that passed half of it. A
+  step after a large one reported the large step's figure, because PHP keeps the memory it was given
+  after a step, so every later step could warn under its own name. Each step now reports the most
+  memory the update's values held while it ran.
+
+- **Backup — A failed restore on the recovery page says to choose a backup.** After a restore from
+  the page of a database that does not open fails, the page says to choose a backup and then Restore
+  Backup, rather than to press Restore Backup again, which for a damaged backup fails the same way.
+
+- **Deploy — The command that reads the recovery code works in a folder whose name has a curly
+  apostrophe.** On Windows, the command the restore pages give for reading the recovery code, and
+  the start of the task worker, failed for a data folder whose path holds a curly quotation mark,
+  such as `Pat’s`, because PowerShell reads it as the end of the path.
+
 - **Settings — An open tab no longer keeps the web workers from Release Idle Memory.** A page that
   refreshes itself, such as the task activity during a running task or the library figures' timer,
   and the pictures a page loads no longer count as use, so the web workers restart and give their memory back once nobody has

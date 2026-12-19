@@ -21,6 +21,7 @@ use App\Library\Scanner\RowUpdatePublisherFactory;
 use App\Library\Scanner\ScanProgressReporterFactory;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPlan;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\Support\TaskProgressReporterFactory;
@@ -65,6 +66,7 @@ final class LibraryScanCliRunner
         private readonly TaskProgressReporterFactory $progressReporters,
         private readonly ScanProgressReporterFactory $scanProgress,
         private readonly TaskScanProgressListenerFactory $scanListeners,
+        private readonly LibraryChangeBroadcaster $libraryChangeBroadcaster,
     ) {}
 
     /**
@@ -187,6 +189,20 @@ final class LibraryScanCliRunner
         }
         if ($reporter !== null && $scanStats !== null) {
             $this->writeFinishedChecklist($reporter, $lastSnapshot, $plan, $scanStats);
+        }
+        // A scan that ended tells the media servers what it found, as the Library Scan task does,
+        // through the same notifier and its guard: a library scan of each folder that changed, the
+        // files added and the files gone alike, and never a metadata refresh. A scan that failed
+        // or opened nothing sends nothing, as the task does.
+        if ($scanStats !== null) {
+            $this->libraryChangeBroadcaster->afterScanLedger(
+                $this->libraryScanner->changedTitlePaths(),
+                $this->runOptions->getTriggerSource(),
+                $this->libraryScanner->moveDestinations(),
+                $this->libraryScanner->sidecarOnlyTitlePaths(),
+                $this->libraryScanner->heldMoveDestinations(),
+                $this->libraryScanner->goneFiles(),
+            );
         }
 
         // The counts every page shows are stored once for every worker, and the process that
