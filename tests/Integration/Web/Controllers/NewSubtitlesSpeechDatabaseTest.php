@@ -54,7 +54,7 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
         self::assertStringContainsString('data-speech-wait', $response->getBody(), 'The page draws the row again when its check ends.');
         self::assertStringNotContainsString('data-row-action="check-speech"', $response->getBody());
         self::assertSame(1, (int) $this->db->querySingle('SELECT asked_by_person FROM runtime.cache_speech_checks WHERE new_subtitle_id = ' . self::ROW));
-        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 1'));
+        self::assertSame(1, (int) $this->db->querySingle("SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = 'speech-profile' AND subject_id = 1"));
     }
 
     /**
@@ -134,7 +134,7 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
             $this->readRow();
 
             self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks'));
-            self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
+            self::assertSame(0, (int) $this->db->querySingle("SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = 'speech-profile'"));
         }
     }
 

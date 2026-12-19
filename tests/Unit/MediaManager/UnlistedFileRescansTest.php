@@ -11,7 +11,6 @@ use App\Connections\Servarr\Updates\ServarrCommandProcessor;
 use App\Connections\Servarr\Updates\ServarrFileRenameProcessor;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Core\Cache\VersionedCache;
-use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
@@ -157,7 +156,7 @@ final class UnlistedFileRescansTest extends TestCase
         $file = $this->title(10, '/m/Movies/Ten (2020)', 'Ten.mkv', connectionId: 1);
         foreach (\App\Connections\Registry\ScanRequests::cases() as $choice) {
             $this->queued->exchangeArray([]);
-            $this->connection->exec('DELETE FROM runtime.mediamanager_owed_reads');
+            $this->connection->exec('DELETE FROM owed_media_manager_reads');
             self::assertSame($choice === \App\Connections\Registry\ScanRequests::All ? 1 : 0, $this->service($choice)->request([$file], ['radarr']));
             self::assertCount($choice === \App\Connections\Registry\ScanRequests::All ? 1 : 0, $this->queued);
             self::assertSame(['/m/Movies/Ten (2020)'], $this->owedPaths(), $choice->value . ' keeps the read owed');
@@ -304,9 +303,7 @@ final class UnlistedFileRescansTest extends TestCase
             self::assertNotFalse($statement->execute());
             $statement->close();
         }
-        foreach (RuntimeSchema::mediaManagerOwedReadStatements() as $sql) {
-            self::assertTrue($db->exec($sql));
-        }
+        \Tests\Support\RuntimeOwedWorkViews::create($db);
     }
 
     private function owedReadRepository(): MediaManagerOwedReadRepository
@@ -314,14 +311,14 @@ final class UnlistedFileRescansTest extends TestCase
         $main = $this->mainDatabase();
         $this->attachRuntime($main->getDb());
 
-        return new MediaManagerOwedReadRepository($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
+        return new MediaManagerOwedReadRepository($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory()));
     }
 
     /** @return list<string> */
     private function owedPaths(): array
     {
         $paths = [];
-        $rows = $this->connection->query('SELECT title_path FROM runtime.mediamanager_owed_reads ORDER BY title_path');
+        $rows = $this->connection->query('SELECT title_path FROM owed_media_manager_reads ORDER BY title_path');
         self::assertNotFalse($rows);
         while (($row = $rows->fetchArray(SQLITE3_NUM)) !== false) {
             $paths[] = RowCast::string($row[0]);
@@ -407,7 +404,7 @@ final class UnlistedFileRescansTest extends TestCase
 
         return new UnlistedFileRescans(
             $satellites,
-            new MediaManagerOwedReadRepository($main, $logger, new SqliteRunnerFactory()),
+            new MediaManagerOwedReadRepository($main, $logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($main, $logger, new SqliteRunnerFactory())),
             $registry,
             $rescans,
             $request,

@@ -47,6 +47,7 @@ final class SpeechProfileStoreTest extends TestCase
         $this->db = new SqliteConnection(':memory:');
         $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
         (new RuntimeSchema())->ensure($this->db);
+        \Tests\Support\RuntimeOwedWorkViews::createWithLedger($this->db);
         $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT NOT NULL, file_size INTEGER NOT NULL, file_mtime INTEGER NOT NULL, deleted_at TEXT)');
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->db);
@@ -59,7 +60,7 @@ final class SpeechProfileStoreTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
         $this->store = new SpeechProfileStore($main, $logger, new SqliteRunnerFactory(), $config);
         $this->space = new \App\MediaProcessing\Subtitles\Speech\AudioReadingSpace($main, $logger, new SqliteRunnerFactory(), $config);
-        $this->asks = new SpeechProfileAsks($main, $logger, new SqliteRunnerFactory());
+        $this->asks = new SpeechProfileAsks($main, $logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($main, $logger, new SqliteRunnerFactory()));
         $this->profiles = new SpeechProfiles($this->store, $this->asks, new LanguageUtils(), $config, new ResultHandler($logger));
         foreach ([1, 2, 3] as $id) {
             $this->db->exec("INSERT INTO media_files (id, file_path, file_size, file_mtime) VALUES ($id, '/media/$id.mkv', 1000, 1700000000)");
@@ -230,7 +231,7 @@ final class SpeechProfileStoreTest extends TestCase
     private function askAt(int $id, string $at): void
     {
         self::assertTrue($this->asks->ask($id, null, null)->isSuccess());
-        $this->db->exec("UPDATE runtime.media_file_owed_speech_profiles SET asked_at = '" . $at . "' WHERE media_file_id = " . $id);
+        $this->db->exec("UPDATE owed_speech_profiles SET asked_at = '" . $at . "' WHERE media_file_id = " . $id);
     }
 
     /** @return list<int> */

@@ -42,6 +42,7 @@ final class CalculatedFieldExecutionTest extends TestCase
         $db->exec("CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER, kind TEXT NOT NULL DEFAULT 'media', extra_key TEXT, media_title_extra_id INTEGER, video_item_id INTEGER)");
         $db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title TEXT, kind TEXT)');
         $db->exec('CREATE TABLE media_file_server_added_dates (media_file_id INTEGER PRIMARY KEY, added_at INTEGER NOT NULL)');
+        $db->exec('CREATE TABLE media_file_first_mtimes (media_file_id INTEGER PRIMARY KEY, first_mtime INTEGER NOT NULL)');
         $db->exec('CREATE TABLE media_title_details (media_title_id INTEGER PRIMARY KEY, genres_json TEXT)');
         $db->exec('CREATE TABLE mediamanager_titles (id INTEGER PRIMARY KEY, media_title_id INTEGER, connection_id INTEGER)');
         $db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY, media_title_id INTEGER, number INTEGER)');

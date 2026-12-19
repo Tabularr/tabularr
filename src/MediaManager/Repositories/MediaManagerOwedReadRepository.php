@@ -21,18 +21,20 @@ use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DueTime;
 use App\Core\Utils\RowCast;
+use App\Library\Owed\OwedWorkLedger;
 use App\MediaManager\MediaManagerUnlistedFileReason;
 use App\MediaManager\Models\MediaManagerOwedReadSettlement;
 
 /**
- * `runtime.mediamanager_owed_reads`, the title folders a media manager still owes a read.
+ * The title folders a media manager still owes a read, the rows of the reason
+ * {@see OwedWorkLedger::MEDIA_MANAGER_READ} in the owed work ledger.
  *
  * The scan's walk owes a title folder before it writes the file that changed it, so a scan that
  * stops before its media manager phases leaves the debt for the next plain scan. A read of the
  * title deletes the row once the media manager has answered for it: it holds the title with a
  * fresh stamp and lists every live media file of it but those {@see MediaManagerUnlistedFileReason}
  * says it cannot list, or it told the app it holds no such title.
- * Any other read counts in `reads` and holds the row back until `next_read_at`, by the wait
+ * Any other read counts in the row's attempts and holds the row back until its due time, by the wait
  * {@see SettingsRegistry::MEDIAMANAGER_OWED_READ_DELAYS_HOURS} names for that read, and the read
  * after the last wait drops the row, which settles the title as not listed by its media manager.
  * The rows are keyed by title path, which is the key the scan's ledger and the media manager
@@ -42,8 +44,12 @@ class MediaManagerOwedReadRepository
 {
     private readonly SqliteStatementRunner $runner;
 
-    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
-    {
+    public function __construct(
+        MainDatabase $mainDatabase,
+        LoggerInterface $logger,
+        SqliteRunnerFactory $sqliteRunnerFactory,
+        private readonly OwedWorkLedger $ledger,
+    ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }
 
@@ -60,7 +66,8 @@ class MediaManagerOwedReadRepository
             $titlePaths,
             $now ?? DbClock::now(),
             false,
-            ' DO UPDATE SET reads = 0, read_at = NULL, next_read_at = NULL, rescan_asked_at = NULL, rescanned_at = NULL',
+            " DO UPDATE SET attempts = 0, due_at = NULL, detail = json_object('read_at', NULL, 'rescan_asked_at', NULL, 'rescanned_at', NULL),
+                written_seq = excluded.written_seq",
             'owe media manager reads',
         );
     }
@@ -80,15 +87,17 @@ class MediaManagerOwedReadRepository
         $reopened = 0;
         foreach (array_chunk($titlePaths, 400) as $chunk) {
             $in = SqlFragment::inList('mt.title_path', $chunk, new SqlPlaceholderAllocator());
-            $written = $this->runner->executeReturning(
-                'INSERT INTO "runtime"."mediamanager_owed_reads" (title_path, owed_at, reads)
-                 SELECT mt.title_path, :now, :reads FROM media_titles mt WHERE ' . $in->sql . '
-                 ON CONFLICT(title_path) DO UPDATE SET next_read_at = NULL
-                 RETURNING title_path',
-                [...$in->bindings, ':now' => [$now, SQLITE3_TEXT], ':reads' => [self::readLimit() - 1, SQLITE3_INTEGER]],
+            $written = $this->ledger->write(fn(int $seq): Result => $this->runner->executeReturning(
+                "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, attempts, written_at, written_seq)
+                 SELECT :owed_reason, '', 0, mt.title_path, json_object('read_at', NULL, 'rescan_asked_at', NULL, 'rescanned_at', NULL), :reads, :now, :seq
+                   FROM media_titles mt WHERE " . $in->sql . '
+                 ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET due_at = NULL, written_seq = excluded.written_seq
+                 RETURNING subject_path AS title_path',
+                [...$in->bindings, ':owed_reason' => [OwedWorkLedger::MEDIA_MANAGER_READ, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT],
+                    ':reads' => [self::readLimit() - 1, SQLITE3_INTEGER], ':seq' => [$seq, SQLITE3_INTEGER]],
                 'reopen media manager reads',
                 LogCategory::forClass(self::class),
-            );
+            ), 'reopen media manager reads');
             if ($written->isFailure()) {
                 return $written;
             }
@@ -117,7 +126,8 @@ class MediaManagerOwedReadRepository
             $titlePaths,
             $now ?? DbClock::now(),
             true,
-            ' DO UPDATE SET read_at = COALESCE(read_at, excluded.read_at)',
+            " DO UPDATE SET detail = json_set(detail, '$.read_at', COALESCE(json_extract(detail, '$.read_at'), json_extract(excluded.detail, '$.read_at'))),
+                written_seq = excluded.written_seq",
             'note unlisted media manager files',
         );
     }
@@ -131,10 +141,11 @@ class MediaManagerOwedReadRepository
     {
         $rows = $this->runner->fetchAll(
             /* bulk-read-allow: one path per owed title folder, which the reads retire; a first scan stopped after its walk owes every title */
-            'SELECT title_path FROM "runtime"."mediamanager_owed_reads"
-              WHERE next_read_at IS NULL OR ' . DueTime::condition('next_read_at', ':now', max(SettingsRegistry::MEDIAMANAGER_OWED_READ_DELAYS_HOURS) * 3600)->sql . '
-              ORDER BY owed_at, title_path',
-            [':now' => [$now ?? DbClock::now(), SQLITE3_TEXT]],
+            'SELECT subject_path AS title_path FROM scan_owed_work_items
+              WHERE reason = :owed_reason
+                AND (due_at IS NULL OR ' . DueTime::condition('due_at', ':now', max(SettingsRegistry::MEDIAMANAGER_OWED_READ_DELAYS_HOURS) * 3600)->sql . ')
+              ORDER BY written_at, subject_path',
+            [':owed_reason' => [OwedWorkLedger::MEDIA_MANAGER_READ, SQLITE3_TEXT], ':now' => [$now ?? DbClock::now(), SQLITE3_TEXT]],
             'due media manager reads',
             LogCategory::forClass(self::class),
         );
@@ -168,9 +179,9 @@ class MediaManagerOwedReadRepository
             $reason = MediaManagerUnlistedFileReason::sql();
 
             $reasons = $this->runner->fetchAll(
-                'SELECT mt.title_path AS title_path, ' . $reason->sql . ' AS reason, COUNT(*) AS files
+                'SELECT mt.title_path AS title_path, ' . $reason->sql . ' AS unlisted_reason, COUNT(*) AS files
                    FROM media_titles mt
-                   JOIN "runtime"."mediamanager_owed_reads" o ON o.title_path = mt.title_path
+                   JOIN scan_owed_work_items o ON o.reason = :owed_reason AND o.subject_path = mt.title_path
                    JOIN mediamanager_titles s ON s.media_title_id = mt.id AND COALESCE(s.remote_id, \'\') <> \'\'
                    JOIN media_items mi ON mi.media_title_id = mt.id
                    JOIN media_files mf ON mf.media_item_id = mi.id
@@ -178,8 +189,8 @@ class MediaManagerOwedReadRepository
                     AND mf.deleted_at IS NULL
                     AND lower(mf.file_extension) IN (' . $types->sql . ')
                     AND NOT EXISTS (SELECT 1 FROM mediamanager_files f WHERE f.media_file_id = mf.id AND f.connection_id = s.connection_id)
-                  GROUP BY mt.title_path, reason',
-                [...$in->bindings, ...$types->bindings, ...$reason->bindings],
+                  GROUP BY mt.title_path, unlisted_reason',
+                [...$in->bindings, ...$types->bindings, ...$reason->bindings, ':owed_reason' => [OwedWorkLedger::MEDIA_MANAGER_READ, SQLITE3_TEXT]],
                 'unlisted files of owed reads by reason',
                 LogCategory::forClass(self::class),
             );
@@ -188,11 +199,11 @@ class MediaManagerOwedReadRepository
             }
             $byPath = [];
             foreach ($reasons->getValue() as $row) {
-                $byPath[RowCast::string($row['title_path'] ?? null)][RowCast::string($row['reason'] ?? null)] = RowCast::int($row['files'] ?? null);
+                $byPath[RowCast::string($row['title_path'] ?? null)][RowCast::string($row['unlisted_reason'] ?? null)] = RowCast::int($row['files'] ?? null);
             }
 
             $answered = $this->runner->executeReturning(
-                'DELETE FROM "runtime"."mediamanager_owed_reads" WHERE title_path IN (
+                'DELETE FROM scan_owed_work_items WHERE reason = :owed_reason AND subject_path IN (
                     SELECT mt.title_path FROM media_titles mt
                      WHERE ' . $in->sql . '
                        AND (EXISTS (SELECT 1 FROM mediamanager_title_absences p WHERE p.media_title_id = mt.id)
@@ -208,8 +219,8 @@ class MediaManagerOwedReadRepository
                                                    AND NOT EXISTS (SELECT 1 FROM mediamanager_files f
                                                                     WHERE f.media_file_id = mf.id AND f.connection_id = s.connection_id)
                                                    AND (' . $reason->sql . ') IS NULL))))
-                 RETURNING title_path',
-                [...$in->bindings, ...$types->bindings, ...$reason->bindings],
+                 RETURNING subject_path AS title_path',
+                [...$in->bindings, ...$types->bindings, ...$reason->bindings, ':owed_reason' => [OwedWorkLedger::MEDIA_MANAGER_READ, SQLITE3_TEXT]],
                 'retire answered media manager reads',
                 LogCategory::forClass(self::class),
             );
@@ -225,24 +236,25 @@ class MediaManagerOwedReadRepository
             }
 
             $wait = self::waitAfterRead($allocator);
-            $counted = $this->runner->execute(
-                'UPDATE "runtime"."mediamanager_owed_reads"
-                    SET reads = reads + 1, read_at = :now,
-                        next_read_at = datetime(:now, ' . $wait->sql . ' || :unit)
-                  WHERE title_path IN (SELECT mt.title_path FROM media_titles mt WHERE ' . $in->sql . ')',
-                [...$in->bindings, ...$wait->bindings, ':now' => [$now, SQLITE3_TEXT], ':unit' => [' hours', SQLITE3_TEXT]],
+            $counted = $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
+                "UPDATE scan_owed_work_items
+                    SET attempts = attempts + 1, detail = json_set(detail, '$.read_at', :now),
+                        due_at = datetime(:now, " . $wait->sql . ' || :unit), written_seq = :seq
+                  WHERE reason = :owed_reason AND subject_path IN (SELECT mt.title_path FROM media_titles mt WHERE ' . $in->sql . ')',
+                [...$in->bindings, ...$wait->bindings, ':owed_reason' => [OwedWorkLedger::MEDIA_MANAGER_READ, SQLITE3_TEXT],
+                    ':now' => [$now, SQLITE3_TEXT], ':unit' => [' hours', SQLITE3_TEXT], ':seq' => [$seq, SQLITE3_INTEGER]],
                 'count unanswered media manager reads',
                 LogCategory::forClass(self::class),
-            );
+            ), 'count unanswered media manager reads');
             if ($counted->isFailure()) {
                 return $counted;
             }
 
             $spent = $this->runner->executeReturning(
-                'DELETE FROM "runtime"."mediamanager_owed_reads"
-                  WHERE reads >= :limit AND title_path IN (SELECT mt.title_path FROM media_titles mt WHERE ' . $in->sql . ')
-                 RETURNING title_path',
-                [...$in->bindings, ':limit' => [self::readLimit(), SQLITE3_INTEGER]],
+                'DELETE FROM scan_owed_work_items
+                  WHERE reason = :owed_reason AND attempts >= :limit AND subject_path IN (SELECT mt.title_path FROM media_titles mt WHERE ' . $in->sql . ')
+                 RETURNING subject_path AS title_path',
+                [...$in->bindings, ':owed_reason' => [OwedWorkLedger::MEDIA_MANAGER_READ, SQLITE3_TEXT], ':limit' => [self::readLimit(), SQLITE3_INTEGER]],
                 'drop spent media manager reads',
                 LogCategory::forClass(self::class),
             );
@@ -277,7 +289,7 @@ class MediaManagerOwedReadRepository
         $last = $allocator->next();
         $bindings[$last] = [$delays[array_key_last($delays)] ?? 1, SQLITE3_INTEGER];
 
-        return new SqlFragment('(CASE reads ' . implode(' ', $arms) . ' ELSE ' . $last . ' END)', $bindings);
+        return new SqlFragment('(CASE attempts ' . implode(' ', $arms) . ' ELSE ' . $last . ' END)', $bindings);
     }
 
     /**
@@ -311,10 +323,10 @@ class MediaManagerOwedReadRepository
     public function drop(array $titlePaths): Result
     {
         foreach (array_chunk(array_values(array_unique($titlePaths)), 500) as $chunk) {
-            $in = SqlFragment::inList('title_path', $chunk, new SqlPlaceholderAllocator());
+            $in = SqlFragment::inList('subject_path', $chunk, new SqlPlaceholderAllocator());
             $deleted = $this->runner->execute(
-                'DELETE FROM "runtime"."mediamanager_owed_reads" WHERE ' . $in->sql,
-                $in->bindings,
+                'DELETE FROM scan_owed_work_items WHERE reason = :owed_reason AND ' . $in->sql,
+                [...$in->bindings, ':owed_reason' => [OwedWorkLedger::MEDIA_MANAGER_READ, SQLITE3_TEXT]],
                 'drop media manager reads no connection covers',
                 LogCategory::forClass(self::class),
             );
@@ -348,24 +360,25 @@ class MediaManagerOwedReadRepository
         $media = SqlFragment::placeholders($extensions, $allocator, SQLITE3_TEXT);
         $reason = MediaManagerUnlistedFileReason::sql();
         $fetch = $this->runner->fetchAll(
-            'SELECT /* bulk-read-allow: one row per owed title folder and media manager, which a read clears */ DISTINCT o.title_path AS title_path, c.config_key AS config_key, c.id AS connection_id
-               FROM "runtime"."mediamanager_owed_reads" o
-               JOIN media_titles t ON t.title_path = o.title_path
+            "SELECT /* bulk-read-allow: one row per owed title folder and media manager, which a read clears */ DISTINCT o.subject_path AS title_path, c.config_key AS config_key, c.id AS connection_id
+               FROM scan_owed_work_items o
+               JOIN media_titles t ON t.title_path = o.subject_path
                JOIN mediamanager_titles s ON s.media_title_id = t.id
                JOIN connections c ON c.id = s.connection_id
-              WHERE o.read_at IS NOT NULL AND o.rescanned_at IS NULL
-                AND (o.rescan_asked_at IS NULL OR o.rescan_asked_at < o.read_at)
-                AND s.service IN (' . $types->sql . ')
-                AND COALESCE(s.remote_id, \'\') <> \'\'
+              WHERE o.reason = :owed_reason
+                AND json_extract(o.detail, '$.read_at') IS NOT NULL AND json_extract(o.detail, '$.rescanned_at') IS NULL
+                AND (json_extract(o.detail, '$.rescan_asked_at') IS NULL OR json_extract(o.detail, '$.rescan_asked_at') < json_extract(o.detail, '$.read_at'))
+                AND s.service IN (" . $types->sql . ")
+                AND COALESCE(s.remote_id, '') <> ''
                 AND EXISTS (SELECT 1 FROM media_items mi
                               JOIN media_files mf ON mf.media_item_id = mi.id
                              WHERE mi.media_title_id = t.id AND mf.deleted_at IS NULL
-                               AND lower(mf.file_extension) IN (' . $media->sql . ')
+                               AND lower(mf.file_extension) IN (" . $media->sql . ')
                                AND NOT EXISTS (SELECT 1 FROM mediamanager_files f
                                                 WHERE f.media_file_id = mf.id AND f.connection_id = s.connection_id)
                                AND (' . $reason->sql . ') IS NULL)
-              ORDER BY o.title_path',
-            [...$types->bindings, ...$media->bindings, ...$reason->bindings],
+              ORDER BY o.subject_path',
+            [...$types->bindings, ...$media->bindings, ...$reason->bindings, ':owed_reason' => [OwedWorkLedger::MEDIA_MANAGER_READ, SQLITE3_TEXT]],
             'owed reads due a rescan',
             LogCategory::forClass(self::class),
         );
@@ -416,19 +429,23 @@ class MediaManagerOwedReadRepository
         $titlePaths = array_values(array_unique(array_filter($titlePaths, static fn(string $path): bool => $path !== '')));
         foreach (array_chunk($titlePaths, 400) as $chunk) {
             $values = [];
-            $bindings = [':owed_at' => [$now, SQLITE3_TEXT], ':read_at' => [$read ? $now : null, $read ? SQLITE3_TEXT : SQLITE3_NULL]];
+            $bindings = [
+                ':owed_reason' => [OwedWorkLedger::MEDIA_MANAGER_READ, SQLITE3_TEXT],
+                ':owed_at' => [$now, SQLITE3_TEXT],
+                ':read_at' => [$read ? $now : null, $read ? SQLITE3_TEXT : SQLITE3_NULL],
+            ];
             foreach ($chunk as $index => $path) {
-                $values[] = '(:p' . $index . ', :owed_at, :read_at)';
+                $values[] = "(:owed_reason, '', 0, :p" . $index . ", json_object('read_at', :read_at, 'rescan_asked_at', NULL, 'rescanned_at', NULL), :owed_at, :seq)";
                 $bindings[':p' . $index] = [$path, SQLITE3_TEXT];
             }
-            $written = $this->runner->execute(
+            $written = $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
                 /* sql-identifier: the VALUES list is placeholders built above, and the conflict clause is a literal of this class */
-                'INSERT INTO "runtime"."mediamanager_owed_reads" (title_path, owed_at, read_at) VALUES '
-                . implode(', ', $values) . ' ON CONFLICT(title_path)' . $onConflict,
-                $bindings,
+                'INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq) VALUES '
+                . implode(', ', $values) . ' ON CONFLICT(reason, source, subject_id, subject_path)' . $onConflict,
+                [...$bindings, ':seq' => [$seq, SQLITE3_INTEGER]],
                 $context,
                 LogCategory::forClass(self::class),
-            );
+            ), $context);
             if ($written->isFailure()) {
                 return $written;
             }
@@ -446,11 +463,11 @@ class MediaManagerOwedReadRepository
     private function stamp(string $column, array $titlePaths, string $now, string $context): Result
     {
         foreach (array_chunk(array_values(array_unique($titlePaths)), 500) as $chunk) {
-            $in = SqlFragment::inList('title_path', $chunk, new SqlPlaceholderAllocator());
+            $in = SqlFragment::inList('subject_path', $chunk, new SqlPlaceholderAllocator());
             $written = $this->runner->execute(
                 /* sql-identifier: the column is one of two literals the parameter type names */
-                'UPDATE "runtime"."mediamanager_owed_reads" SET ' . $column . ' = :now WHERE ' . $in->sql,
-                [':now' => [$now, SQLITE3_TEXT], ...$in->bindings],
+                "UPDATE scan_owed_work_items SET detail = json_set(detail, '$." . $column . "', :now) WHERE reason = :owed_reason AND " . $in->sql,
+                [':now' => [$now, SQLITE3_TEXT], ':owed_reason' => [OwedWorkLedger::MEDIA_MANAGER_READ, SQLITE3_TEXT], ...$in->bindings],
                 $context,
                 LogCategory::forClass(self::class),
             );

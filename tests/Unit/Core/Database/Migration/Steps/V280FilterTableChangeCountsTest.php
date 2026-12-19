@@ -127,11 +127,11 @@ final class V280FilterTableChangeCountsTest extends TestCase
             'UPDATE mediamanager_title_absences SET held_by_media_title_id = 2',
             'DELETE FROM mediamanager_title_absences',
         ];
-        yield 'mediamanager_owed_reads' => [
-            'runtime.mediamanager_owed_reads',
-            "INSERT INTO runtime.mediamanager_owed_reads (title_path, owed_at) VALUES ('/music/Artist/Album', 'now')",
-            'UPDATE runtime.mediamanager_owed_reads SET reads = 1',
-            'DELETE FROM runtime.mediamanager_owed_reads',
+        yield 'scan_owed_work_items' => [
+            'main.scan_owed_work_items',
+            "INSERT INTO scan_owed_work_items (reason, subject_path, written_at, written_seq) VALUES ('media-manager-read', '/music/Artist/Album', 'now', 0)",
+            'UPDATE scan_owed_work_items SET attempts = 1',
+            'DELETE FROM scan_owed_work_items',
         ];
     }
 
@@ -221,9 +221,9 @@ final class V280FilterTableChangeCountsTest extends TestCase
              ON CONFLICT(media_title_id) DO UPDATE SET probed_at = excluded.probed_at, held_by_media_title_id = NULL",
         ];
         yield 'a read owed again' => [
-            'runtime.mediamanager_owed_reads',
-            "INSERT INTO runtime.mediamanager_owed_reads (title_path, owed_at) VALUES ('/music/Artist/Album', 'now')",
-            "UPDATE runtime.mediamanager_owed_reads SET read_at = 'later', next_read_at = 'later'",
+            'main.scan_owed_work_items',
+            "INSERT INTO scan_owed_work_items (reason, subject_path, written_at, written_seq) VALUES ('media-manager-read', '/music/Artist/Album', 'now', 0)",
+            "UPDATE scan_owed_work_items SET detail = json_object('read_at', 'later'), due_at = 'later', written_seq = 1",
         ];
     }
 
@@ -266,9 +266,15 @@ final class V280FilterTableChangeCountsTest extends TestCase
 
         // V284 replaces the update triggers of the three provider tables V279 counts, V286 the
         // update trigger of `media_files`, V288 adds the triggers of `libraries`, and V320 replaces
-        // the update trigger of `mediaserver_libraries`, so they are left out here, and the later
-        // steps' own tests compare them with a fresh database.
+        // the update trigger of `mediaserver_libraries`, and V365 and V366 add the triggers of
+        // `media_file_first_mtimes` and `scan_owed_work_items`, so they are left out here, and the
+        // later steps' own tests compare them with a fresh database.
         $later = ['app_table_changes_metadataprovider_titles_updated' => true, 'app_table_changes_metadataprovider_volumes_updated' => true, 'app_table_changes_metadataprovider_episode_orders_updated' => true, 'app_table_changes_media_files_updated' => true, 'app_table_changes_libraries_updated' => true, 'app_table_changes_libraries_deleted' => true, 'app_table_changes_mediaserver_libraries_updated' => true];
+        foreach (['media_file_first_mtimes', 'scan_owed_work_items'] as $table) {
+            foreach (['inserted', 'updated', 'deleted'] as $event) {
+                $later['app_table_changes_' . $table . '_' . $event] = true;
+            }
+        }
         self::assertSame(array_diff_key($fresh, $later), array_diff_key($this->countObjects(), $later));
         self::assertSame($rows, $this->db->querySingle('SELECT group_concat(name || changes) FROM main.app_table_changes'), 'A second run kept the counts.');
     }

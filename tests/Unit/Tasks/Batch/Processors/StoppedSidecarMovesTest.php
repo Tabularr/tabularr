@@ -51,7 +51,7 @@ final class StoppedSidecarMovesTest extends TestCase
     protected function setUp(): void
     {
         $this->createJobDatabase();
-        $this->owed = new OwedSidecarMoveRepository($this->library, $this->logger, new SqliteRunnerFactory());
+        $this->owed = new OwedSidecarMoveRepository($this->library, $this->logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->library, $this->logger, new SqliteRunnerFactory()));
         $this->results = new TaskResultRepository($this->library, new SqliteRunnerFactory(), $this->logger, new JobListedFileRepository($this->library, new SqliteRunnerFactory(), $this->logger));
         $this->folder = $this->createTemporaryDirectory('stopped-sidecars') . '/Season 01';
         mkdir($this->folder);
@@ -514,6 +514,6 @@ final class StoppedSidecarMovesTest extends TestCase
 
     private function rows(): int
     {
-        return (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_sidecar_moves');
+        return (int) $this->db->querySingle('SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = \'sidecar-move\'');
     }
 }
