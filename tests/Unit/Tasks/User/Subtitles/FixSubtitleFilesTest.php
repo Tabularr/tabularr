@@ -873,7 +873,7 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
         self::assertTrue($task->stagesOutput);
         self::assertTrue($task->mutatesFiles, 'SubFixer edits the original in place.');
         self::assertTrue($task->resolvesSidecars, 'A Servarr webhook hands over the video path.');
-        self::assertSame(['srt'], $task->defaults['include_extensions'] ?? null);
+        self::assertSame(['srt', 'vtt'], $task->defaults['include_extensions'] ?? null, 'The task writes a WebVTT file back, so a run with the defaults finds one.');
 
         // Every toggle must be renderable AND pre-checked correctly, or the form lies about
         // how the task will run.

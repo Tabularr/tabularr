@@ -105,7 +105,7 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
         self::assertTrue($file->holdsOutput(), 'Every output waits, whatever Finished Output says.');
         self::assertSame(1, $this->finalized);
         self::assertTrue($outcome->changed);
-        self::assertSame(AddSrtTrackFromImageBasedSubtitles::WAITS, $outcome->reviewReason);
+        self::assertSame('Tesseract can misread a cue of an image-based subtitle, so the video waits for you to check its new SRT tracks.', $outcome->reviewReason);
         self::assertSame('Added 1 SRT track read from an image-based subtitle', $outcome->report?->summary);
         self::assertSame(['Subtitle 3 became the SRT track English (Converted from PGS), which holds 1 cue.'], self::lines($outcome));
     }

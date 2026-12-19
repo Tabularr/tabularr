@@ -633,6 +633,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Fix Subtitle Files fixes WebVTT files by default.** Required Extensions is `srt` and
+  `vtt` at its default, so a run finds the WebVTT files it writes back as WebVTT without a person
+  adding the extension. A preset or a schedule saved with its own list of extensions keeps that
+  list.
 - **UI — The Tracklist names each release of an album other than the album's own.** The songs of
   another release, such as a deluxe edition in the same album folder, come under a row that names
   the release by its album tag, or by its MusicBrainz release ID when the songs hold no album tag.

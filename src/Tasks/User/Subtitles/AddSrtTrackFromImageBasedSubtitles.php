@@ -119,7 +119,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
     use SkipsStaleMediaInfo;
 
     /** Why every video waits, which the Staged Files page shows on its row. */
-    public const string WAITS = 'Tesseract read the text from image-based subtitles and misreads some cues, so the video waits for you to check its new SRT tracks.';
+    public const string WAITS = 'Tesseract can misread a cue of an image-based subtitle, so the video waits for you to check its new SRT tracks.';
 
     #[SkipReason(when: 'The video has no image-based subtitle track, a PGS, VobSub, or DVB track.')]
     private const string NO_IMAGE_BASED = 'The video has no image-based subtitle track';

@@ -86,7 +86,7 @@ final class TaskCatalogExportTest extends TestCase
         self::assertSame(30, self::at($catalog, 'tasks', '0dd0c39e', 'options', 1, 'default'));
         self::assertSame('seconds', self::at($catalog, 'tasks', '0dd0c39e', 'options', 1, 'unit'));
 
-        self::assertSame(['srt'], self::at($catalog, 'tasks', 'dca621c0', 'needs', 'file_types'));
+        self::assertSame(['srt', 'vtt'], self::at($catalog, 'tasks', 'dca621c0', 'needs', 'file_types'));
         self::assertTrue(self::at($catalog, 'tasks', 'dca621c0', 'changes', 'resolves_sidecars'));
         self::assertSame(
             ['clean_first' => true, 'repair_timing' => false, 'break_long_lines' => false, 'merge_overlapping' => false],

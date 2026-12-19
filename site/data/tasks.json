@@ -21368,7 +21368,8 @@
                 "required_tools": [],
                 "tools_for": [],
                 "file_types": [
-                    "srt"
+                    "srt",
+                    "vtt"
                 ]
             },
             "options": [
@@ -22266,7 +22267,8 @@
             "run_defaults": {
                 "skip_processed": false,
                 "include_extensions": [
-                    "srt"
+                    "srt",
+                    "vtt"
                 ]
             },
             "presets": [
