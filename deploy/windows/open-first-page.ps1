@@ -39,7 +39,8 @@ function Get-SecondsLeft {
     return [int][Math]::Floor($Seconds - $clock.Elapsed.TotalSeconds)
 }
 
-while (-not (Test-TabularrAnswering -Port $port -TimeoutMilliseconds 5000)) {
+# The first request after new files waits while Defender reads them, so it gets the time left.
+while (-not (Test-TabularrAnswering -Port $port -TimeoutMilliseconds ((Get-SecondsLeft) * 1000))) {
     if ((Get-SecondsLeft) -lt 2) {
         "Tabularr did not answer on port $port within $Seconds seconds, so its first page was not opened."
         exit 0

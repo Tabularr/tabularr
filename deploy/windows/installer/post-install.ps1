@@ -802,11 +802,15 @@ if ($portHeld) {
     $portHeld = $false
 }
 
+# The first request after new program files waits while Microsoft Defender reads each file the
+# app opens, which took more than 5 seconds on a computer with two cores, so each request gets the
+# time left of one limit rather than a few seconds of its own. A server that is not listening
+# refuses at once, so the loop still asks again every 2 seconds until it is.
 $answered = $false
-$healthDeadline = (Get-Date).AddSeconds(30)
-while ((Get-Date) -lt $healthDeadline) {
+$healthDeadline = (Get-Date).AddSeconds(90)
+while (($left = [int][Math]::Floor(($healthDeadline - (Get-Date)).TotalSeconds)) -ge 1) {
     try {
-        Invoke-WebRequest -Uri "http://127.0.0.1:$Port/" -UseBasicParsing -TimeoutSec 5 | Out-Null
+        Invoke-WebRequest -Uri "http://127.0.0.1:$Port/" -UseBasicParsing -TimeoutSec $left | Out-Null
         $answered = $true
         break
     } catch {

@@ -43,6 +43,25 @@ final class OpenFirstPageScriptTest extends TestCase
         self::assertStringContainsString("open-first-page.ps1') -DataDir \$DataDir", substr($postInstall, $answered, 600));
     }
 
+    /**
+     * The first request after new program files waits while Defender reads them, which took longer
+     * than 5 seconds on a Windows 11 lab guest with two cores, so a wait that gave each request 5
+     * seconds and stopped after 30 called a running server dead and never asked for the first page.
+     * Each request now gets the time left of one limit.
+     */
+    public function testTheWaitForTheFirstAnswerGivesEachRequestTheTimeLeft(): void
+    {
+        $postInstall = self::read('deploy/windows/installer/post-install.ps1');
+        $wait = substr($postInstall, (int) strpos($postInstall, '$answered = $false'), 1200);
+
+        self::assertStringContainsString('$healthDeadline = (Get-Date).AddSeconds(90)', $wait);
+        self::assertStringContainsString('-TimeoutSec $left', $wait);
+        self::assertStringNotContainsString('-TimeoutSec 5', $wait);
+
+        $script = self::read('deploy/windows/open-first-page.ps1');
+        self::assertStringContainsString('Test-TabularrAnswering -Port $port -TimeoutMilliseconds ((Get-SecondsLeft) * 1000)', $script);
+    }
+
     /** The Desktop shape's update from the app starts the Server again and asks for the page before Setup ends. */
     public function testTheDesktopUpdateAsksForItAfterStartingTheServerAgain(): void
     {
