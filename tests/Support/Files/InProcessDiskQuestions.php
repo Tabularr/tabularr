@@ -27,6 +27,9 @@ final class InProcessDiskQuestions extends DiskQuestions
     /** @var list<string> */
     public array $watched = [];
 
+    /** @var list<array{0: string, 1: string}> Each question an answering share was asked, as `[question, path]`, in order. */
+    public array $questions = [];
+
     /** @var list<float|null> */
     public array $patiences = [];
 
@@ -192,6 +195,7 @@ final class InProcessDiskQuestions extends DiskQuestions
                     };
                     continue;
                 }
+                $this->questions[] = [$question[0], $question[1]];
                 $answers[$index] = array_key_exists($question[1], $this->answers)
                     ? $this->answers[$question[1]]
                     : DiskOps::answer($question[0], $question[1], $question[2] ?? 0);
