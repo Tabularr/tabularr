@@ -63,7 +63,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
     protected function setUp(): void
     {
         $this->createJobDatabase();
-        $this->owed = new OwedSidecarMoveRepository($this->library, $this->logger, new SqliteRunnerFactory());
+        $this->owed = new OwedSidecarMoveRepository($this->library, $this->logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->library, $this->logger, new SqliteRunnerFactory()));
         $this->results = new TaskResultRepository($this->library, new SqliteRunnerFactory(), $this->logger, new JobListedFileRepository($this->library, new SqliteRunnerFactory(), $this->logger));
         $this->folder = $this->createTemporaryDirectory('undo-stopped-rename');
     }

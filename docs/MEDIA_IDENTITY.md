@@ -971,9 +971,9 @@ for its files, so the artist's matches do not stay on a title nothing shows.
 A tag a connection's sync put on the emptied title is read again by that sync, as a fold leaves
 it.
 
-Each relink writes its pair of items down in `runtime.scan_owed_handovers` in the transaction
-that moves the file, with the start of the scan and the files it moved, and the hand-over works
-every row the table holds, so the relinks of all the scans that left rows count together. A row
+Each relink writes its pair of items down as an `item-handover` row of the owed work ledger
+`scan_owed_work_items` in the transaction that moves the file, with the start of the scan and the
+files it moved, and the hand-over works every such row, so the relinks of all the scans that left rows count together. A row
 whose first title is left with no file is settled and deleted at the hand-over, and so is a row
 whose items are gone. A row whose first title still holds a file waits, because a scan killed
 partway may have relinked only some of its files, and a scan that walks the row's new title's

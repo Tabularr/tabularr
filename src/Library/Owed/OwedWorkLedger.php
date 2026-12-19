@@ -73,6 +73,49 @@ final class OwedWorkLedger
      */
     public const string TRASH_RECORD = 'trash-record';
 
+    /**
+     * The files a scan's relinks moved from one item to another, which the hand-over of an emptied
+     * title's matches works. Source: the time the scan started. Subject: the item the files left.
+     * Path: the id of the item the files went to, as text, because the pair of items is the subject.
+     * Detail: the number of files.
+     */
+    public const string ITEM_HANDOVER = 'item-handover';
+
+    /**
+     * The title folders whose file set a scan changed and whose media manager has not yet listed
+     * every live file. Path: the title folder. Attempts: the reads that did not answer for it. Due:
+     * when the next read may run. Detail: a JSON object of the time of the last read (`read_at`),
+     * when Tabularr asked the media manager to rescan the folder (`rescan_asked_at`), and when a
+     * rescan finished (`rescanned_at`).
+     */
+    public const string MEDIA_MANAGER_READ = 'media-manager-read';
+
+    /**
+     * The files a scan changed that a media server had not listed when the scan read their titles.
+     * Source: the connection id. Subject: the media file id. Path: the title folder to read again.
+     * Attempts: the reads, or the library scans a library row saw. Due: when a clock row's next read
+     * may run. Detail: a JSON object of `rescan_asked_at`, `app_change`, `remote_library_id`,
+     * `library_mark`, `scan_mark`, and `first_fill`, see
+     * {@see \App\MediaServer\Repositories\MediaServerOwedReadRepository}.
+     */
+    public const string MEDIA_SERVER_READ = 'media-server-read';
+
+    /**
+     * The sidecars a task wrote down before it moved their video. Subject: the number of the
+     * ledger's write that made the row, which names the row to the run and is never given twice.
+     * Path: the video's path before the move. Detail: a JSON object of `new_video_path`, `moves`,
+     * `worker_pid`, `worker_start_mark`, `written_at` (a Unix time), and `unfinished_since`.
+     */
+    public const string SIDECAR_MOVE = 'sidecar-move';
+
+    /**
+     * The videos whose speech profile something asked for and Read Audio for Subtitle Checks has
+     * not read yet. Subject: the media file id. Written at: the time of the ask. Attempts: 1 when the
+     * ask could not be read, 0 while it waits. Detail: a JSON object of `subtitle_language`,
+     * `audio_stream`, `refused_kind`, and `refused_at`.
+     */
+    public const string SPEECH_PROFILE = 'speech-profile';
+
     /** The name of the ledger's sequence in `scan_owed_sequences`. */
     private const string SEQUENCE = 'scan_owed_work_items';
 

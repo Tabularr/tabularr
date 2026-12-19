@@ -39,9 +39,9 @@ use App\Library\TitleTags\State\TitleTagSource;
  * takes from the one that gave it the most files first. Nothing is deleted: the emptied title
  * keeps its rows and stays for the usual offer to purge it.
  *
- * Each relink writes its pair of items down in `runtime.scan_owed_handovers` in the transaction
- * that moves the file, see {@see OwedHandoverRepository}, and this works every row the table
- * holds. The scan runs it after its identity pass and after a walk of the folders that changed
+ * Each relink writes its pair of items down as an `item-handover` row of the owed work ledger in
+ * the transaction that moves the file, see {@see OwedHandoverRepository}, and this works every such
+ * row. The scan runs it after its identity pass and after a walk of the folders that changed
  * during the scan, both before its connections read the new titles, so a source that answers
  * about a new title replaces the copy with its own answer. A row whose first title is left with
  * no file is settled and deleted. A row whose first title still holds a file waits, because a

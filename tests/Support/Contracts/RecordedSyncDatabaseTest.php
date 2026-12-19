@@ -122,12 +122,13 @@ abstract class RecordedSyncDatabaseTest extends TestCase
         if ($this->db->querySingle('SELECT count(*) FROM pragma_database_list WHERE name = \'runtime\'') === 0) {
             $this->db->exec('ATTACH DATABASE \':memory:\' AS runtime');
         }
-        foreach ([...RuntimeSchema::mediaManagerOwedReadStatements(), ...RuntimeSchema::mediaManagerReadPaceStatements()] as $statement) {
+        foreach (RuntimeSchema::mediaManagerReadPaceStatements() as $statement) {
             $this->db->exec($statement);
         }
+        \Tests\Support\RuntimeOwedWorkViews::create($this->db);
         $paces = new MediaManagerReadPaces(new MediaManagerReadPaceRepository($this->main, $this->logger, $factory), new SystemMonotonicClock(), new ResultHandler($this->logger), $this->logger);
 
-        return new MediaManagerOwedReads(new MediaManagerOwedReadRepository($this->main, $this->logger, $factory), new ResultHandler($this->logger), $this->logger, $paces);
+        return new MediaManagerOwedReads(new MediaManagerOwedReadRepository($this->main, $this->logger, $factory, new \App\Library\Owed\OwedWorkLedger($this->main, $this->logger, $factory)), new ResultHandler($this->logger), $this->logger, $paces);
     }
 
     /**
@@ -138,14 +139,14 @@ abstract class RecordedSyncDatabaseTest extends TestCase
     protected function oweReads(array $titlePaths): void
     {
         foreach ($titlePaths as $titlePath) {
-            $this->execute('INSERT INTO runtime.mediamanager_owed_reads (title_path, owed_at) VALUES (:path, \'2000-01-01 00:00:00\')', [':path' => $titlePath]);
+            $this->execute('INSERT INTO owed_media_manager_reads (title_path, owed_at) VALUES (:path, \'2000-01-01 00:00:00\')', [':path' => $titlePath]);
         }
     }
 
     /** The owed read rows as title path, reads and next read time, in path order. */
     protected function owedReadRows(): string
     {
-        return Cast::toString($this->db->querySingle('SELECT group_concat(title_path || \'|\' || reads || \'|\' || COALESCE(next_read_at, \'due\'), \', \') FROM (SELECT * FROM runtime.mediamanager_owed_reads ORDER BY title_path)'));
+        return Cast::toString($this->db->querySingle('SELECT group_concat(title_path || \'|\' || reads || \'|\' || COALESCE(next_read_at, \'due\'), \', \') FROM (SELECT * FROM owed_media_manager_reads ORDER BY title_path)'));
     }
 
     /** Counts statements that change rows, including updates that preserve their values. */

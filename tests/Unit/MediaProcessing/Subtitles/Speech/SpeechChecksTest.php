@@ -62,6 +62,7 @@ final class SpeechChecksTest extends TestCase
         $this->db = new SqliteConnection(':memory:');
         $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
         (new RuntimeSchema())->ensure($this->db);
+        \Tests\Support\RuntimeOwedWorkViews::createWithLedger($this->db);
         $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT NOT NULL, file_size INTEGER NOT NULL, file_mtime INTEGER NOT NULL, deleted_at TEXT)');
         $this->db->exec("INSERT INTO media_files (id, file_path, file_size, file_mtime) VALUES (7, '/media/program.mkv', 1000, 1700000000)");
         $main = self::createStub(MainDatabase::class);
@@ -73,7 +74,7 @@ final class SpeechChecksTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
         $handler = new ResultHandler($logger);
         $this->profileStore = new SpeechProfileStore($main, $logger, new SqliteRunnerFactory(), $config);
-        $this->asks = new SpeechProfileAsks($main, $logger, new SqliteRunnerFactory());
+        $this->asks = new SpeechProfileAsks($main, $logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($main, $logger, new SqliteRunnerFactory()));
         $profiles = new SpeechProfiles($this->profileStore, $this->asks, new LanguageUtils(), $config, $handler);
         $this->dir = $this->createTemporaryDirectory('speech-checks');
         $this->checks = new SpeechChecks(
@@ -101,7 +102,7 @@ final class SpeechChecksTest extends TestCase
         self::assertTrue($this->checks->ask($subject)->getValue());
 
         self::assertSame(SpeechCheckKind::Waiting, $this->checks->known([$subject])[$subject->key()]->check->kind());
-        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 7'));
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles WHERE media_file_id = 7'));
         self::assertNotSame('', $this->checks->owedState()->getValue());
     }
 
@@ -136,7 +137,7 @@ final class SpeechChecksTest extends TestCase
 
         self::assertTrue($this->checks->askForNewSubtitle($subject)->getValue(), 'A subtitle its timing check lined up is checked too.');
         self::assertSame(SpeechCheckKind::Waiting, $this->checks->known([$subject])[$subject->key()]->check->kind());
-        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 7'));
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles WHERE media_file_id = 7'));
         self::assertFalse($this->checks->askForNewSubtitle($subject)->getValue(), 'A subtitle that waits already is not asked for again.');
     }
 
@@ -151,7 +152,7 @@ final class SpeechChecksTest extends TestCase
 
         self::assertTrue($this->checks->askForNewSubtitle($subject)->getValue());
 
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'), 'The video is not read again.');
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles'), 'The video is not read again.');
         self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
         self::assertNotSame(SpeechCheckKind::Waiting, $this->checks->known([$subject])[$subject->key()]->check->kind());
     }
@@ -165,7 +166,7 @@ final class SpeechChecksTest extends TestCase
             self::assertFalse($this->checks->askForNewSubtitle($subject)->getValue());
         }
         self::assertSame([], $this->checks->known([$subject]));
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles'));
     }
 
     /** While New Subtitles is off nothing asks by itself, whatever the speech settings say. */
@@ -176,7 +177,7 @@ final class SpeechChecksTest extends TestCase
 
         self::assertFalse($this->checks->askForNewSubtitle($subject)->getValue());
         self::assertFalse($this->checks->askUnlessKept($subject)->getValue(), 'Neither the Bazarr hook nor a timing reference asks.');
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles'));
 
         self::assertTrue($this->checks->ask($subject)->getValue(), 'A person still asks.');
     }
@@ -198,8 +199,8 @@ final class SpeechChecksTest extends TestCase
 
         self::assertSame([], $this->checks->known([$bySetting]));
         self::assertSame(SpeechCheckKind::Waiting, $this->checks->known([$byPerson])[$byPerson->key()]->check->kind());
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 7'));
-        self::assertSame(2, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id IN (8, 9)'));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles WHERE media_file_id = 7'));
+        self::assertSame(2, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles WHERE media_file_id IN (8, 9)'));
     }
 
     /**
@@ -215,7 +216,7 @@ final class SpeechChecksTest extends TestCase
         self::assertSame(0, $this->checks->dropSettingAsks()->getValue(), 'The check is the person\'s now.');
 
         self::assertSame(SpeechCheckKind::Waiting, $this->checks->known([$subject])[$subject->key()]->check->kind());
-        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 7'), 'The profile ask stays.');
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles WHERE media_file_id = 7'), 'The profile ask stays.');
     }
 
     public function testAPersonWhoOpensAKeptCheckGetsItWithoutAskingAgain(): void
@@ -363,7 +364,7 @@ final class SpeechChecksTest extends TestCase
     {
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
         self::assertTrue($this->checks->ask($subject)->isSuccess());
-        $this->db->exec("UPDATE runtime.media_file_owed_speech_profiles SET refused_kind = '" . SpeechProfileRefusal::OnlyDubs->value . "', refused_at = '2026-12-09 10:00:00'");
+        $this->db->exec("UPDATE owed_speech_profiles SET refused_kind = '" . SpeechProfileRefusal::OnlyDubs->value . "', refused_at = '2026-12-09 10:00:00'");
 
         self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
 
@@ -378,7 +379,7 @@ final class SpeechChecksTest extends TestCase
     {
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
         self::assertTrue($this->checks->ask($subject)->isSuccess());
-        $this->db->exec("UPDATE runtime.media_file_owed_speech_profiles SET refused_kind = '" . SpeechProfileRefusal::FileChanged->value . "', refused_at = '2026-12-09 10:00:00'");
+        $this->db->exec("UPDATE owed_speech_profiles SET refused_kind = '" . SpeechProfileRefusal::FileChanged->value . "', refused_at = '2026-12-09 10:00:00'");
 
         self::assertCount(1, $this->checks->runOwed(static fn(): bool => false)->getValue()->settled);
 
@@ -391,11 +392,11 @@ final class SpeechChecksTest extends TestCase
     {
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
         self::assertTrue($this->checks->ask($subject)->isSuccess());
-        $this->db->exec('DELETE FROM runtime.media_file_owed_speech_profiles');
+        $this->db->exec('DELETE FROM owed_speech_profiles');
 
         self::assertSame([], $this->checks->runOwed(static fn(): bool => false)->getValue()->settled);
 
-        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 7 AND refused_kind IS NULL'));
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles WHERE media_file_id = 7 AND refused_kind IS NULL'));
     }
 
     public function testACheckAskedFromAnotherTrackWaitsForThatTrack(): void
@@ -419,13 +420,13 @@ final class SpeechChecksTest extends TestCase
     {
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
         self::assertTrue($this->checks->ask($subject)->isSuccess());
-        $this->db->exec('DELETE FROM runtime.media_file_owed_speech_profiles');
+        $this->db->exec('DELETE FROM owed_speech_profiles');
         $this->rewrite($subject, SpeechProgram::srt(7_300) . "\n");
 
         self::assertSame([], $this->checks->runOwed(static fn(): bool => false)->getValue()->settled);
 
         self::assertSame([], $this->checks->known([$subject]), 'The check of the old version is taken away.');
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'), 'No profile is asked for, so no video is read.');
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles'), 'No profile is asked for, so no video is read.');
     }
 
     /** A waiting check of a subtitle file that changed is taken away even while its video's profile is kept, rather than kept under a key nothing asks for. */
@@ -482,6 +483,6 @@ final class SpeechChecksTest extends TestCase
         $track = new SpeechAudioTrack(1, 'aac', 2, 'stereo', 'en', '');
         $saved = $this->profileStore->save(7, 1000, 1700000000, new SpeechProfile(SpeechProgram::keptProfile(), -20.0, $track, SpeechChannel::Downmix), new SpeechTrackChoice($track, SpeechTrackReason::SubtitleLanguage, null, null), 3_000);
         self::assertTrue($saved->isSuccess());
-        $this->db->exec('DELETE FROM runtime.media_file_owed_speech_profiles');
+        $this->db->exec('DELETE FROM owed_speech_profiles');
     }
 }

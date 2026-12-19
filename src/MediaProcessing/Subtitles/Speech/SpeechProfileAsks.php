@@ -14,22 +14,35 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
+use App\Library\Owed\OwedWorkLedger;
 
 /**
- * Keeps the videos whose speech profile something asked for in
- * `runtime.media_file_owed_speech_profiles`, which Read Audio for Subtitle Checks reads one at a time,
- * the latest ask first.
+ * Keeps the videos whose speech profile something asked for as rows of the reason
+ * {@see OwedWorkLedger::SPEECH_PROFILE} in the owed work ledger, which Read Audio for Subtitle Checks
+ * reads one at a time, the latest ask first.
  *
  * An ask that is read leaves, and one that cannot be read stays with the reason, so the video is
  * not read again until something asks again. An ask made again while its read runs keeps the new
- * time, and the read that ends then leaves it, because it may ask for another track.
+ * time, and the read that ends then leaves it, because it may ask for another track. A waiting ask
+ * has no attempts and a refused one has one, so the ledger's index of the asks finds the waiting
+ * ones by their attempts, the latest first. A statement that reads that index names the reason in
+ * its text, because SQLite reads a partial index only for a condition written in the statement.
  */
 class SpeechProfileAsks
 {
     private readonly SqliteStatementRunner $runner;
 
-    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
-    {
+    /** The columns of an ask, as {@see SpeechProfileAsk::fromRow()} reads them, from the ledger row `o`. */
+    private const string ASK = "o.subject_id AS media_file_id, json_extract(o.detail, '$.subtitle_language') AS subtitle_language,
+                    json_extract(o.detail, '$.audio_stream') AS audio_stream, o.written_at AS asked_at,
+                    CASE WHEN mf.deleted_at IS NULL THEN mf.file_path END AS file_path, mf.file_size, mf.file_mtime";
+
+    public function __construct(
+        MainDatabase $mainDatabase,
+        LoggerInterface $logger,
+        SqliteRunnerFactory $sqliteRunnerFactory,
+        private readonly OwedWorkLedger $ledger,
+    ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }
 
@@ -41,20 +54,22 @@ class SpeechProfileAsks
      */
     public function ask(int $mediaFileId, ?string $subtitleLanguage, ?int $audioStream): Result
     {
-        return $this->runner->execute(
-            'INSERT INTO runtime.media_file_owed_speech_profiles (media_file_id, subtitle_language, audio_stream, asked_at, refused_kind, refused_at)
-             VALUES (:id, :language, :stream, :now, NULL, NULL)
-             ON CONFLICT (media_file_id) DO UPDATE SET subtitle_language = excluded.subtitle_language,
-                    audio_stream = excluded.audio_stream, asked_at = excluded.asked_at, refused_kind = NULL, refused_at = NULL',
+        return $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
+            "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, attempts, written_at, written_seq)
+             VALUES (:reason, '', :id, '', json_object('subtitle_language', :language, 'audio_stream', :stream), 0, :now, :seq)
+             ON CONFLICT (reason, source, subject_id, subject_path) DO UPDATE SET detail = excluded.detail, attempts = 0,
+                    written_at = excluded.written_at, written_seq = excluded.written_seq",
             [
+                ':reason' => [OwedWorkLedger::SPEECH_PROFILE, SQLITE3_TEXT],
                 ':id' => [$mediaFileId, SQLITE3_INTEGER],
                 ':language' => [$subtitleLanguage, $subtitleLanguage === null ? SQLITE3_NULL : SQLITE3_TEXT],
                 ':stream' => [$audioStream, $audioStream === null ? SQLITE3_NULL : SQLITE3_INTEGER],
                 ':now' => [DbClock::now(), SQLITE3_TEXT],
+                ':seq' => [$seq, SQLITE3_INTEGER],
             ],
             'Ask for the speech profile of a video',
             self::category(),
-        );
+        ), 'Ask for the speech profile of a video');
     }
 
     /**
@@ -66,12 +81,11 @@ class SpeechProfileAsks
     public function next(): Result
     {
         $row = $this->runner->fetchOne(
-            'SELECT o.media_file_id, o.subtitle_language, o.audio_stream, o.asked_at,
-                    CASE WHEN mf.deleted_at IS NULL THEN mf.file_path END AS file_path, mf.file_size, mf.file_mtime
-               FROM runtime.media_file_owed_speech_profiles o
-               LEFT JOIN media_files mf ON mf.id = o.media_file_id
-              WHERE o.refused_kind IS NULL
-              ORDER BY o.asked_at DESC, o.media_file_id DESC',
+            'SELECT ' . self::ASK . "
+               FROM scan_owed_work_items o
+               LEFT JOIN media_files mf ON mf.id = o.subject_id
+              WHERE o.reason = 'speech-profile' AND o.attempts = 0
+              ORDER BY o.written_at DESC, o.subject_id DESC",
             [],
             'Read the next video whose speech profile is asked for',
             self::category(),
@@ -93,12 +107,11 @@ class SpeechProfileAsks
     public function of(int $mediaFileId): Result
     {
         $row = $this->runner->fetchOne(
-            'SELECT o.media_file_id, o.subtitle_language, o.audio_stream, o.asked_at,
-                    CASE WHEN mf.deleted_at IS NULL THEN mf.file_path END AS file_path, mf.file_size, mf.file_mtime
-               FROM runtime.media_file_owed_speech_profiles o
-               LEFT JOIN media_files mf ON mf.id = o.media_file_id
-              WHERE o.media_file_id = :id',
-            [':id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'SELECT ' . self::ASK . '
+               FROM scan_owed_work_items o
+               LEFT JOIN media_files mf ON mf.id = o.subject_id
+              WHERE o.reason = :reason AND o.subject_id = :id',
+            [':reason' => [OwedWorkLedger::SPEECH_PROFILE, SQLITE3_TEXT], ':id' => [$mediaFileId, SQLITE3_INTEGER]],
             'Read the ask for the speech profile of a video',
             self::category(),
         );
@@ -118,8 +131,8 @@ class SpeechProfileAsks
     public function waits(int $mediaFileId): Result
     {
         $count = $this->runner->fetchScalarInt(
-            'SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = :id AND refused_kind IS NULL',
-            [':id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = :reason AND subject_id = :id AND attempts = 0',
+            [':reason' => [OwedWorkLedger::SPEECH_PROFILE, SQLITE3_TEXT], ':id' => [$mediaFileId, SQLITE3_INTEGER]],
             'Look for a waiting ask for the speech profile of a video',
             self::category(),
         );
@@ -135,7 +148,7 @@ class SpeechProfileAsks
     public function owedCount(): Result
     {
         return $this->runner->fetchScalarInt(
-            'SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE refused_kind IS NULL',
+            "SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = 'speech-profile' AND attempts = 0",
             [],
             'Count the videos whose speech profile is asked for',
             self::category(),
@@ -151,7 +164,7 @@ class SpeechProfileAsks
     public function owedState(): Result
     {
         $row = $this->runner->fetchOne(
-            'SELECT MAX(asked_at) AS latest, COUNT(*) AS waiting FROM runtime.media_file_owed_speech_profiles WHERE refused_kind IS NULL',
+            "SELECT MAX(written_at) AS latest, COUNT(*) AS waiting FROM scan_owed_work_items WHERE reason = 'speech-profile' AND attempts = 0",
             [],
             'Read whether a speech profile is asked for',
             self::category(),
@@ -175,8 +188,10 @@ class SpeechProfileAsks
     public function done(SpeechProfileAsk $ask): Result
     {
         return $this->runner->execute(
-            'DELETE FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = :id AND asked_at = :asked_at AND audio_stream IS :stream',
+            "DELETE FROM scan_owed_work_items
+              WHERE reason = :reason AND subject_id = :id AND written_at = :asked_at AND json_extract(detail, '$.audio_stream') IS :stream",
             [
+                ':reason' => [OwedWorkLedger::SPEECH_PROFILE, SQLITE3_TEXT],
                 ':id' => [$ask->mediaFileId, SQLITE3_INTEGER],
                 ':asked_at' => [$ask->askedAt, SQLITE3_TEXT],
                 ':stream' => [$ask->audioStream, $ask->audioStream === null ? SQLITE3_NULL : SQLITE3_INTEGER],
@@ -194,10 +209,12 @@ class SpeechProfileAsks
      */
     public function refuse(SpeechProfileAsk $ask, SpeechProfileRefusal $refusal): Result
     {
-        return $this->runner->execute(
-            'UPDATE runtime.media_file_owed_speech_profiles SET refused_kind = :kind, refused_at = :now
-              WHERE media_file_id = :id AND asked_at = :asked_at AND audio_stream IS :stream',
+        return $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
+            "UPDATE scan_owed_work_items SET attempts = 1, detail = json_set(detail, '$.refused_kind', :kind, '$.refused_at', :now), written_seq = :seq
+              WHERE reason = :reason AND subject_id = :id AND written_at = :asked_at AND json_extract(detail, '$.audio_stream') IS :stream",
             [
+                ':reason' => [OwedWorkLedger::SPEECH_PROFILE, SQLITE3_TEXT],
+                ':seq' => [$seq, SQLITE3_INTEGER],
                 ':kind' => [$refusal->value, SQLITE3_TEXT],
                 ':now' => [DbClock::now(), SQLITE3_TEXT],
                 ':id' => [$ask->mediaFileId, SQLITE3_INTEGER],
@@ -206,7 +223,7 @@ class SpeechProfileAsks
             ],
             'Keep why a speech profile could not be read',
             self::category(),
-        );
+        ), 'Keep why a speech profile could not be read');
     }
 
     /**
@@ -218,8 +235,8 @@ class SpeechProfileAsks
     public function refusalOf(int $mediaFileId): Result
     {
         $row = $this->runner->fetchOne(
-            'SELECT refused_kind FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = :id AND refused_kind IS NOT NULL',
-            [':id' => [$mediaFileId, SQLITE3_INTEGER]],
+            "SELECT json_extract(detail, '$.refused_kind') AS refused_kind FROM scan_owed_work_items WHERE reason = :reason AND subject_id = :id AND attempts = 1",
+            [':reason' => [OwedWorkLedger::SPEECH_PROFILE, SQLITE3_TEXT], ':id' => [$mediaFileId, SQLITE3_INTEGER]],
             'Read why a speech profile could not be read',
             self::category(),
         );
@@ -244,10 +261,11 @@ class SpeechProfileAsks
     public function prune(string $before): Result
     {
         return $this->runner->execute(
-            'DELETE FROM runtime.media_file_owed_speech_profiles
-              WHERE refused_at < :before
-                 OR NOT EXISTS (SELECT 1 FROM media_files mf WHERE mf.id = media_file_owed_speech_profiles.media_file_id AND mf.deleted_at IS NULL)',
-            [':before' => [$before, SQLITE3_TEXT]],
+            "DELETE FROM scan_owed_work_items
+              WHERE reason = :reason
+                AND ((attempts = 1 AND json_extract(detail, '$.refused_at') < :before)
+                     OR NOT EXISTS (SELECT 1 FROM media_files mf WHERE mf.id = scan_owed_work_items.subject_id AND mf.deleted_at IS NULL))",
+            [':reason' => [OwedWorkLedger::SPEECH_PROFILE, SQLITE3_TEXT], ':before' => [$before, SQLITE3_TEXT]],
             'Take away old refused asks for speech profiles',
             self::category(),
         );

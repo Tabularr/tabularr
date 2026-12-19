@@ -96,6 +96,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $this->db = new SqliteConnection(':memory:');
         $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
         (new RuntimeSchema())->ensure($this->db);
+        \Tests\Support\RuntimeOwedWorkViews::createWithLedger($this->db);
         $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT NOT NULL, file_size INTEGER NOT NULL, file_mtime INTEGER NOT NULL, deleted_at TEXT)');
         $this->db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL)');
         $this->db->exec('CREATE TABLE metadataprovider_titles (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, original_language TEXT, original_language_code TEXT)');
@@ -124,7 +125,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertSame('', $message);
         self::assertSame(['3.mkv', '2.mkv', '1.mkv'], $this->read);
         self::assertSame(3, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles'));
         self::assertSame(1_500, (int) $this->db->querySingle('SELECT read_ms FROM runtime.cache_speech_profiles WHERE media_file_id = 3'), 'The read time is kept.');
         self::assertSame('center', $this->db->querySingle('SELECT channel FROM runtime.cache_speech_profiles WHERE media_file_id = 3'));
     }
@@ -242,7 +243,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
         self::assertSame('Tabularr could not read the audio of 1 video whose audio is only dubbed.', $this->runTask());
         self::assertSame([], $this->read);
-        self::assertSame(SpeechProfileRefusal::OnlyDubs->value, $this->db->querySingle('SELECT refused_kind FROM runtime.media_file_owed_speech_profiles'));
+        self::assertSame(SpeechProfileRefusal::OnlyDubs->value, $this->db->querySingle('SELECT refused_kind FROM owed_speech_profiles'));
         self::assertSame('', $this->runTask());
     }
 
@@ -254,7 +255,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
         self::assertSame('Tabularr could not read the audio of 1 video whose file changed since the last library scan.', $this->runTask());
         self::assertSame([], $this->read);
-        self::assertSame(SpeechProfileRefusal::FileChanged->value, $this->db->querySingle('SELECT refused_kind FROM runtime.media_file_owed_speech_profiles'));
+        self::assertSame(SpeechProfileRefusal::FileChanged->value, $this->db->querySingle('SELECT refused_kind FROM owed_speech_profiles'));
     }
 
     /** A file that is not there is no changed file, so the reason kept and the closing line both say it was not found. */
@@ -267,7 +268,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
         self::assertSame('Tabularr could not read the audio of 2 videos whose files were not found.', $this->runTask());
         self::assertSame([], $this->read);
-        self::assertSame(2, (int) $this->db->querySingle("SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE refused_kind = '" . SpeechProfileRefusal::FileMissing->value . "'"));
+        self::assertSame(2, (int) $this->db->querySingle("SELECT COUNT(*) FROM owed_speech_profiles WHERE refused_kind = '" . SpeechProfileRefusal::FileMissing->value . "'"));
     }
 
     /** A run that could not read videos for different reasons counts each reason. */
@@ -301,7 +302,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
         self::assertSame(['1.mkv'], $this->read);
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
-        self::assertSame(SpeechProfileRefusal::FileChanged->value, $this->db->querySingle('SELECT refused_kind FROM runtime.media_file_owed_speech_profiles'));
+        self::assertSame(SpeechProfileRefusal::FileChanged->value, $this->db->querySingle('SELECT refused_kind FROM owed_speech_profiles'));
     }
 
     /**
@@ -320,7 +321,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
                 return;
             }
             self::assertTrue($this->asks->ask(1, 'en', 1)->isSuccess());
-            $this->db->exec("UPDATE runtime.media_file_owed_speech_profiles SET asked_at = '2026-12-09 10:00:00'");
+            $this->db->exec("UPDATE owed_speech_profiles SET asked_at = '2026-12-09 10:00:00'");
         };
 
         $this->runTask();
@@ -442,7 +443,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $handler = new ResultHandler($logger);
         $config = self::createStub(Config::class);
         $config->method('settingInt')->willReturnMap([['speech_profiles.keep_days', 90], ['speech_profiles.max_mb', 1024]]);
-        $this->asks = new SpeechProfileAsks($main, $logger, new SqliteRunnerFactory());
+        $this->asks = new SpeechProfileAsks($main, $logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($main, $logger, new SqliteRunnerFactory()));
         $store = new SpeechProfileStore($main, $logger, new SqliteRunnerFactory(), $config);
         $languages = new LanguageUtils();
 
@@ -550,9 +551,9 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
     private function askAt(int $id, string $at): void
     {
-        $asked = (new SpeechProfileAsks($this->mainOf(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory()))->ask($id, 'en', null);
+        $asked = (new SpeechProfileAsks($this->mainOf(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->mainOf(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory())))->ask($id, 'en', null);
         self::assertTrue($asked->isSuccess());
-        $this->db->exec("UPDATE runtime.media_file_owed_speech_profiles SET asked_at = '" . $at . "' WHERE media_file_id = " . $id);
+        $this->db->exec("UPDATE owed_speech_profiles SET asked_at = '" . $at . "' WHERE media_file_id = " . $id);
     }
 
     private function mainOf(): MainDatabase

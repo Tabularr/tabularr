@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Identity;
 
 /**
- * One row of `runtime.scan_owed_handovers`: the files the scan that started at `$scanStartedAt`
+ * One `item-handover` row of the owed work ledger: the files the scan that started at `$scanStartedAt`
  * relinked from item `$fromItemId` to item `$toItemId`. See {@see OwedHandoverRepository}.
  */
 final readonly class OwedHandover

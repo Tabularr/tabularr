@@ -13,6 +13,8 @@ use App\Core\Database\Migration\Steps\V284FetchTimesCountedWhenSet;
 use App\Core\Database\Migration\Steps\V286FileSignaturesCounted;
 use App\Core\Database\Migration\Steps\V288LibrariesCounted;
 use App\Core\Database\Migration\Steps\V320MediaServerLibraryOrdersCounted;
+use App\Core\Database\Migration\Steps\V365FileFirstModifiedTimes;
+use App\Core\Database\Migration\Steps\V366OwedWorkFromRuntimeIndexes;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -245,7 +247,7 @@ final class TableChangeCountsTest extends TestCase
         self::assertSame($start['main.metadataprovider_title_choices'] + 3, $this->counts()['main.metadataprovider_title_choices']);
     }
 
-    /** V279, V280, V284, V286, V288, and V320 give a database without the counts the table, the rows and the triggers a fresh one has, and a second run changes nothing. */
+    /** V279, V280, V284, V286, V288, V320, V365, and V366 give a database without the counts the table, the rows and the triggers a fresh one has, and a second run changes nothing. */
     public function testTheStepGivesAnOlderDatabaseWhatAFreshOneHas(): void
     {
         $fresh = $this->countObjects();
@@ -257,7 +259,7 @@ final class TableChangeCountsTest extends TestCase
         self::assertTrue($this->db->exec('DROP TABLE main.app_table_changes'));
         // V279 counts the moved title pairs, which a database of its day held and V331 drops.
         self::assertTrue($this->db->exec('CREATE TABLE main.media_title_move_pairs (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, new_media_title_id INTEGER NOT NULL, found_at TEXT NOT NULL, kept_apart_at TEXT)'));
-        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted()];
+        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted(), new V365FileFirstModifiedTimes(), new V366OwedWorkFromRuntimeIndexes()];
         $logger = self::createStub(LoggerInterface::class);
         self::assertSame(279, $steps[0]->targetVersion());
 
@@ -278,7 +280,7 @@ final class TableChangeCountsTest extends TestCase
         self::assertCount(count(TableChangeCounts::MAIN) + count(TableChangeCounts::RUNTIME), $this->counts());
     }
 
-    /** @return iterable<string, array{string}> Each table V280 and R86 count, keyed `main.name` or `runtime.name`. */
+    /** @return iterable<string, array{string}> Each main table V280 and the later steps count, keyed `main.name`. */
     public static function tablesCountedSinceV280(): iterable
     {
         $v279 = ['connections', 'media_files', 'media_items', 'media_title_move_pairs', 'media_titles', 'metadataprovider_title_choices', 'metadataprovider_titles', 'media_entries', 'media_title_details', 'mediaserver_entries', 'mediaserver_order_changes', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_episode_orders', 'metadataprovider_volumes'];
@@ -286,11 +288,10 @@ final class TableChangeCountsTest extends TestCase
         foreach (array_diff(array_keys(TableChangeCounts::MAIN), $v279) as $table) {
             yield 'main.' . $table => ['main.' . $table];
         }
-        yield 'runtime.mediamanager_owed_reads' => ['runtime.mediamanager_owed_reads'];
     }
 
     /**
-     * A value that reads a table V280 or R86 counts is kept across a write to a table it did not
+     * A value that reads a table V280 or a later step counts is kept across a write to a table it did not
      * read, and is read again once the table's update trigger is gone, because a write could then
      * land without moving its count.
      */
