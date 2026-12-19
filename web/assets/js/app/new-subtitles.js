@@ -701,15 +701,20 @@ export function readUnreadRows() {
  * read, or whose subtitles Read New Subtitles has read, which the event names by their ids, so
  * each says where its subtitle came from and shows its alerts without a reload. Such a row is
  * asked for again only while it still says it was not read, or while it waits for its check
- * against the speech, which ends with the same event, so a row the page read itself is left as
- * it is.
+ * against the speech, so a row the page read itself is left as it is. An event that says a check
+ * ended names every row of the checked videos, whose timing comparisons may have changed because
+ * a track the check found in sync is the other subtitles' reference, so every row it names is
+ * asked for again and no other.
  *
  * @param {CustomEvent} event `subtitle-downloads-read` or `new-subtitles-read`
  */
 export function followDownloadReads(event) {
     const read = new Set((Array.isArray(event.detail?.rows) ? event.detail.rows : []).map(String));
+    const rows = event.detail?.checked === true
+        ? "[data-new-subtitle-row]"
+        : "[data-new-subtitle-row][data-unread], [data-new-subtitle-row][data-speech-wait]";
     let shown = false;
-    page()?.querySelectorAll("[data-new-subtitle-row][data-unread], [data-new-subtitle-row][data-speech-wait]").forEach((row) => {
+    page()?.querySelectorAll(rows).forEach((row) => {
         const id = String(/** @type {HTMLElement} */ (row).dataset.id);
         if (read.has(id)) {
             askAgain(row);
@@ -721,6 +726,50 @@ export function followDownloadReads(event) {
         readUnreadRows();
     }
 }
+
+/** Whether a read of the Alerts menu's counts is on its way, so a second opening asks for nothing more. */
+let alertCountsOnTheirWay = false;
+
+/**
+ * Reads the counts of the Alerts menu again as it opens, from the address the menu names, and
+ * puts them in the open menu, because a live update or a row action changes which alerts the
+ * rows hold after the menu was drawn. A menu that a new list replaced meanwhile, which drew its
+ * own counts, is left as it is, and a read that fails leaves the counts the menu shows.
+ *
+ * @param {HTMLElement} menu the `#ns-alerts` container
+ */
+export async function readAlertCounts(menu) {
+    const url = menu.dataset.countsUrl;
+    if (!url || alertCountsOnTheirWay) {
+        return;
+    }
+    alertCountsOnTheirWay = true;
+    try {
+        const response = await fetch(url, {credentials: "same-origin"});
+        if (!response.ok || !menu.isConnected) {
+            return;
+        }
+        const template = document.createElement("template");
+        template.innerHTML = await response.text();
+        const drawn = template.content.querySelector("#ns-alerts");
+        const config = parsePayload(drawn?.getAttribute("data-combo") ?? "");
+        if (!menu.isConnected || !Array.isArray(config?.options)) {
+            return;
+        }
+        getComboboxFromElement(menu)?.setOptions(config.options);
+    } catch {
+        // A read that fails leaves the counts the menu shows, which the next opening reads again.
+    } finally {
+        alertCountsOnTheirWay = false;
+    }
+}
+
+document.addEventListener("combobox-open", (event) => {
+    const menu = /** @type {HTMLElement} */ (event.target);
+    if (menu instanceof HTMLElement && menu.id === "ns-alerts") {
+        void readAlertCounts(menu);
+    }
+});
 
 /** What stops the wait for each video whose extraction a track's row waits for, by the video's id. */
 const extractionWaits = new Map();

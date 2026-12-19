@@ -42,6 +42,23 @@ describe('createComboBox()', () => {
      * A combobox's text is often a name, such as a library's, and the field cannot hold isolate
      * marks, so it reads in the direction of its own first letter.
      */
+    /** A page that shows counts in a menu reads them again as the menu opens, on this event, because they may have changed since the menu was drawn. */
+    it('tells its container each time its menu opens, and not while it stays open', () => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        const opened = vi.fn();
+        container.addEventListener('combobox-open', opened);
+        const cb = createComboBox({container, options: [{value: 'a', label: 'Option A'}], selectedValue: 'a'});
+
+        cb.open();
+        cb.open();
+        expect(opened).toHaveBeenCalledTimes(1);
+
+        cb.close();
+        cb.open();
+        expect(opened).toHaveBeenCalledTimes(2);
+    });
+
     it('takes the direction of its text from the text itself', () => {
         container = document.createElement('div');
         document.body.appendChild(container);

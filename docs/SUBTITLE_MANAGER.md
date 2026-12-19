@@ -1212,7 +1212,10 @@ task ends if a library scan runs or waits, as Read Detailed MediaInfo does, and 
 again after the scan. It runs beside every task, as `TaskRegistry::keysBesideEveryTask()` names it.
 
 After each batch `NewSubtitlesNotifier::subtitlesRead($ids)` publishes `subtitles.new.read` with
-the rows it read. mercure.js raises `new-subtitles-read`, and the page asks for the rows of the
+the rows it read. `SpeechCheckFollowUp` publishes it too when checks against the speech end, with
+every row of the checked videos and `checked` true, because a track a check found in sync becomes
+the reference of the video's other subtitles and their timing comparisons are made again, so the
+page draws every row the event names again, those it read itself included, and no other. mercure.js raises `new-subtitles-read`, and the page asks for the rows of the
 event that it shows again, as it does for `subtitles.downloads.read`, so an open page draws each
 row's alerts with no request of its own. The page's own read of unread rows stays for the rows the
 task has not reached yet. The top bar's count is the count of rows that wait, which the alerts do
@@ -1231,7 +1234,10 @@ they all follow the kind. `NewSubtitlesPage::alertMenu()` lists All with every r
 every kind with its count, and the partial draws a kind whose count is 0 muted with
 `combobox-option--muted`, still a choice, as the Subtitle Manager's kind chips draw theirs, so no
 check seems to be gone while no row holds its kind. A failed count offers All and the chosen kind
-alone, because counts of 0 would say no row holds a kind when nobody knows.
+alone, because counts of 0 would say no row holds a kind when nobody knows. The menu names the
+address of its counts in `data-counts-url`, and each time it opens, on the combobox's
+`combobox-open`, `app/new-subtitles` reads it again and puts the counts in the open menu, because a
+live update or a row action changes the rows' alerts after the menu was drawn.
 
 | Kind | Facts |
 |---|---|
