@@ -1388,6 +1388,13 @@ items.
   Media Manager, which writes the line once it took the request, and takes it back when it finished
   with the folder still at its old path. A move it had not finished in time keeps the line, because it
   can still make it.
+- Jellyfin 10.11.11 and Emby 4.9.5 take a series folder renamed whole as a new series item with new
+  episode items, while Plex 1.43.6 keeps its show item. So while the server lists files of the save
+  as missing, the task also reads the series the server holds at the run's title folders
+  (`MediaServerWatchHistory::seriesAt()`), and the restore reads them with the saved ones. Jellyfin
+  answers every series to a query by path, so the two read the list of every series of the first
+  account, one request of 0.03 seconds for 163 series on the lab guest, and an ID names the same
+  series for every account.
 - A last rename whose new name is not on disk did not happen.
 - The task waits until the server lists every file it listed before, where the file is now, no
   library of the server lists a file under a name the file left, and several answers in a row are
