@@ -93,6 +93,32 @@ final class V359SongIdentitiesTest extends TestCase
         self::assertSame([[50, 1]], $this->rows('SELECT media_entry_id, position FROM media_entry_items WHERE media_item_id = 12'));
     }
 
+    /**
+     * A subtitle the step before put on a line of its own that holds its episode, because its name
+     * starts its video's only without case, names the video where its folder ignores case, and its
+     * New Subtitles row and the check on it go to the video's line, as a scan places it there.
+     */
+    public function testASideFileOnItsEpisodeNamesItsVideoWithoutCaseWhereTheFolderIgnoresCase(): void
+    {
+        $this->item(13, 1, 'media');
+        $this->link(13, 50);
+        $this->file(130, 13, '/tv/Show/Season 01/Show - S01E01 - Pilot.mkv', 'ed', 100);
+        $this->item(12, 1, 'companion');
+        $this->link(12, 50);
+        $this->file(120, 12, '/tv/Show/Season 01/show - s01e01 - pilot.en.srt', 'e1', 2);
+        $check = $this->check(12);
+        $this->exec("INSERT INTO media_new_subtitles (media_item_id, media_file_id, subtitle_hash, source_kind, reason_kind, listed_at, checked_at, media_subtitle_check_id)
+            VALUES (12, 120, 'hash', 'file', 'new', '" . self::THEN . "', '" . self::THEN . "', {$check})");
+
+        self::assertTrue($this->apply(true));
+
+        self::assertSame([[13]], $this->rows('SELECT video_item_id FROM media_items WHERE id = 12'));
+        self::assertSame([[50, 1]], $this->rows('SELECT media_entry_id, position FROM media_entry_items WHERE media_item_id = 12'));
+        self::assertSame([], $this->rows('SELECT media_entry_id FROM media_entry_item_spans WHERE media_item_id = 12'), 'The subtitle kept its episode, so nothing went to its past links.');
+        self::assertSame([[13, $check]], $this->rows('SELECT media_item_id, media_subtitle_check_id FROM media_new_subtitles WHERE media_file_id = 120'));
+        self::assertSame([[13]], $this->rows("SELECT media_item_id FROM media_subtitle_checks WHERE id = {$check}"));
+    }
+
     /** In a folder that tells case apart the names are two names, so the subtitle names no video. */
     public function testALoneSideFileNamesNoVideoWhereTheFolderTellsCaseApart(): void
     {

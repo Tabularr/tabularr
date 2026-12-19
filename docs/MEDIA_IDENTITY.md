@@ -101,10 +101,12 @@ The schema step V359 gives each video or audio file a task added beside its sour
 own: it runs `FileLineageSplit` over every item with the side files apart, and the first file of an
 item, the task's source, keeps the item's ID, so a person's check, a New Subtitles row, and the side
 files of the source stay where they were, and the copy takes a new line linked to the same
-identities. On a folder that ignores the case of letters, which `FolderCase::ignoresCase()` reads
-from the disk as a scan does, it then gives a side file that names no video the video whose name
-starts its own when the letters are compared without case, the longest such name, and no video where
-two names are as long, so a subtitle named `show - s01e03.en.srt` beside `Show - S01E03.mkv` names
+identities. It then gives each side file that names no video, whatever it links, the video of its
+folder whose name starts its own, as a scan names it, comparing the names without case on a folder
+that ignores the case of letters, which `FolderCase::ignoresCase()` reads from the disk as a scan
+does, the longest such name, and no video where two names are as long. V358 compared the letters
+exactly, so a subtitle named `show - s01e03.en.srt` beside `Show - S01E03.mkv`, which rode the
+episode's item before, kept a line of its own on the episode and named no video, and it now names
 that video. Last it links each whole-album file to every track its cue sheet lists, as [A whole album
 in one file](#a-whole-album-in-one-file) says, adding the missing tracks after the links the file
 already has and deleting no link. The split reads about 5,000 file rows at a time and lists the

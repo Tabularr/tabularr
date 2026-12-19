@@ -13,13 +13,13 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Files\CueSheet;
 use App\Core\Files\FolderCase;
-use App\Core\Utils\PathNormalizer;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 
 /**
@@ -29,18 +29,18 @@ use App\Core\Utils\RowCast;
  * of its own" say.
  *
  * The version before registered an audio or video file a task added beside its source, as the audio
- * track Extract Audio writes beside its video, on the source's line, so {@see FileLineageSplit} runs again on every item, with side files apart, and the live file
- * that came first keeps the item's ID, so the source keeps its side files, its checks, and every
- * reference to its line, and each copy gets a line of its own with the same links. The step before
- * gave a lone side file the video whose name starts its own in exact letters only, while a scan
- * compares the names without case in a folder that ignores case, so each side file's line that still
- * names no video and links nothing is given the video of its folder whose name starts its own without
- * case, where the folder ignores case as {@see FolderCase} asks it, the longest such name, and no
- * video on a tie. A whole album in one file then gets every track its cue sheet lists, as
- * docs/MEDIA_IDENTITY.md "A whole album in one file" says, after the links it has and without
- * deleting one, because a scan of the version before linked such a file to one track at most.
- * One transaction covers it, so a failure changes nothing, and a second run finds
- * nothing to change.
+ * track Extract Audio writes beside its video, on the source's line, so {@see FileLineageSplit} runs
+ * again on every item, with side files apart, and the live file that came first keeps the item's ID,
+ * so the source keeps its side files, its checks, and every reference to its line, and each copy gets
+ * a line of its own with the same links. The step before named a side file's video only where the
+ * letters matched exactly, while a scan compares the names without case in a folder that ignores
+ * case, so each side file's line that still names no video, whatever it links, is given the video of
+ * its folder whose name starts its own, compared without case where the folder ignores case as
+ * {@see FolderCase} asks it, the longest such name, and no video on a tie. A whole album in one file
+ * then gets every track its cue sheet lists, as docs/MEDIA_IDENTITY.md "A whole album in one file"
+ * says, after the links it has and without deleting one, because a scan of the version before linked
+ * such a file to one track at most. One transaction covers it, so a failure changes nothing, and a
+ * second run finds nothing to change.
  */
 final class V359SongIdentities implements MigrationStep
 {
@@ -113,7 +113,7 @@ final class V359SongIdentities implements MigrationStep
         if ($db->exec(CurrentSchema::currentNewSubtitlesFollowFileTrigger()) === false) {
             return Result::databaseFailure('Could not restore the trigger of the new subtitles: ' . $db->lastErrorMsg())->withCategory($category);
         }
-        $given = $this->giveLoneSideFilesTheirVideosWithoutCase($runner);
+        $given = $this->giveSideFilesTheirVideosAsAScanNamesThem($runner);
         if ($given->isFailure()) {
             return $given;
         }
@@ -124,33 +124,35 @@ final class V359SongIdentities implements MigrationStep
 
         return Result::successWithArray([
             ...$split->getValue(),
-            'lone_side_files_given_their_video_without_case' => $given->getValue(),
+            'side_files_given_their_video' => $given->getValue(),
             'whole_album_files_given_their_tracks' => $cued->getValue(),
         ]);
     }
 
     /**
-     * Names the video of each side file's line that names none and links no episode, when a live
-     * video file of the same series or movie title, in the same folder or the folder above a `Subs`
-     * folder, has a name that, without its extension, starts the side file's name before a dot in any
-     * letter case, and the side file's folder ignores case, the longest such name winning and no video
-     * on a tie, as a scan names a side file's video there. The trigger the update fires gives the side
-     * file's line the video's links, part, and extra, and moves its new subtitles and their checks to
-     * the video's line.
+     * Names the video of each side file's line that names none, whatever it links, when a live video
+     * file of the same series or movie title, in the same folder or the folder above a `Subs` folder,
+     * has a name that, without its extension, starts the side file's name before a dot, compared
+     * without case where the side file's folder ignores case, the longest such name winning and no
+     * video on a tie, as a scan names a side file's video. The step before compared the letters
+     * exactly and named no video for a side file its split had put on a line of its own that holds
+     * its episodes, as a subtitle whose name differs from its video's only in case. The trigger the
+     * update fires gives the side file's line the video's links, part, and extra, keeps the links it
+     * drops in the link history, and moves its new subtitles and their checks to the video's line.
      *
      * @return Result<int> The lines of side files given their video.
      */
-    private function giveLoneSideFilesTheirVideosWithoutCase(SqliteStatementRunner $runner): Result
+    private function giveSideFilesTheirVideosAsAScanNamesThem(SqliteStatementRunner $runner): Result
     {
         $category = LogCategory::forClass(self::class);
         // The read streams its rows and keeps only each side file's longest name, so its memory is a
-        // few numbers for each lone side file, and nothing is written until the read has ended.
+        // few numbers for each side file that names no video, and nothing is written until the read has ended.
         /** @var array<int, array{length: int, videos: array<int, true>}> $best */
         $best = [];
         /** @var array<string, bool> $ignores */
         $ignores = [];
         $pairs = $runner->fetchUntil(
-            "SELECT /* bulk-read-allow: the side files no video or episode holds, each with the videos of its folder */
+            "SELECT /* bulk-read-allow: the side files that name no video, each with the videos of its folder */
                     s.id AS side_line, sf.filename AS side_name, sf.directory AS side_folder, v.id AS video_line, vf.filename AS video_name, vf.file_extension AS video_extension
                FROM media_items s
                JOIN media_titles t ON t.id = s.media_title_id AND t.kind IN ('series', 'movie')
@@ -160,10 +162,9 @@ final class V359SongIdentities implements MigrationStep
                 AND (vf.file_extension = '' OR lower(vf.file_extension) IN (" . self::MEDIA_EXTENSIONS . "))
                 AND length(vf.filename) - length(vf.file_extension) < length(sf.filename)
                JOIN media_items v ON v.id = vf.media_item_id AND v.media_title_id = s.media_title_id AND v.kind <> 'companion'
-              WHERE s.kind = 'companion' AND s.video_item_id IS NULL
-                AND NOT EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = s.id)",
+              WHERE s.kind = 'companion' AND s.video_item_id IS NULL",
             [],
-            'V359SongIdentities lone side files',
+            'V359SongIdentities side files that name no video',
             function (array $row) use (&$best, &$ignores): bool {
                 $sideName = RowCast::string($row['side_name'] ?? null);
                 $videoName = RowCast::string($row['video_name'] ?? null);
@@ -198,7 +199,7 @@ final class V359SongIdentities implements MigrationStep
             $pointed = $runner->execute(
                 'UPDATE media_items SET video_item_id = :video WHERE id = :side AND video_item_id IS NULL',
                 [':video' => [array_key_first($named['videos']), SQLITE3_INTEGER], ':side' => [$side, SQLITE3_INTEGER]],
-                'V359SongIdentities lone side file',
+                'V359SongIdentities side file given its video',
                 $category,
             );
             if ($pointed->isFailure()) {
