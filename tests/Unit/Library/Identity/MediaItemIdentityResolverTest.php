@@ -199,6 +199,7 @@ final class MediaItemIdentityResolverTest extends TestCase
         $placed = $this->makeResolver($identity, $mediaTypeClassifier)
             ->placeSideFile(600, 950, '/lib/Series/Show/Season 01/Show - S01E11 - pt2.en.srt', '/lib/Series/Show', '2026-01-01');
 
+        self::assertTrue($placed->isSuccess(), $placed->getMessage());
         self::assertSame(950, $placed->getValue());
     }
 
@@ -212,6 +213,7 @@ final class MediaItemIdentityResolverTest extends TestCase
         $placed = $this->makeResolver($identity, $mediaTypeClassifier)
             ->placeSideFile(600, 950, '/lib/Series/Show/Season 01/Show - S01E11 - Tell All Part 2.en.srt', '/lib/Series/Show', '2026-01-01');
 
+        self::assertTrue($placed->isSuccess(), $placed->getMessage());
         self::assertSame(950, $placed->getValue());
     }
 
