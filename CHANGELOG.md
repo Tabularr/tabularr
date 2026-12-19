@@ -658,6 +658,17 @@ All notable changes to this project are documented here. The format follows
   text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English
   repairs, and the name decides only where the text is too short to tell. A short subtitle whose
   name says no language gets no repairs of what OCR misreads, where it got the English ones.
+  Subtitles page's Text errors alert, and Convert Embedded Picture Subtitles to SRT Files now write
+  the French `ll` and `lls` as `il` and `ils`, with a capital where they open a sentence, `Ily a`
+  as `Il y a`, `lci` as `Ici`, `Je I'ai vu` as `Je l'ai vu`, `Ca va` as `Ça va`, and `Ft` as
+  `Et`, the Swedish `SOm` as `Som`, a zero inside a Swedish or Spanish word, as in `s0y`, as an o,
+  and the Spanish `iVamos!` as `¡Vamos!`, while names such as `iPhone` stay. A subtitle gets the
+  repairs of the language its text reads as, whatever its name says, so an English subtitle named
+  `.fr.srt` gets the English repairs, and the name decides only where the text is too short or too
+  mixed to tell. The Text errors alert follows the same rule, so a short subtitle named `.en.srt`
+  shows the text errors Fix repairs in it, and the same text named `.fr.srt` shows none. A short
+  subtitle whose name says no language gets no repairs of what OCR misreads, where it got the
+  English ones.
 - **UI — Timing unclear and Too few lines show only until the subtitle is checked against
   the audio.** On the New Subtitles page, a comparison with a subtitle track inside the video that
   is not sure says nothing once Tabularr has checked the subtitle against the audio, whatever the
@@ -1195,6 +1206,11 @@ All notable changes to this project are documented here. The format follows
   a track out of its list and says so only in a warning. Tabularr now counts the video's tracks with
   ffprobe as well and leaves a video that holds such a track as it is, with a result that says how
   many tracks mkvmerge does not list.
+- **UI — The strip of Edit Subtitles shows what the check against the audio found as soon as it
+  ends.** With Edit Subtitles open from New Subtitles, the strip above the steps kept saying Audio
+  not checked after the check of its subtitle had ended, until the dialog moved to another subtitle,
+  while the row behind it already showed the result. The strip is now drawn again when the check
+  of its subtitle, or of another subtitle its Review opened, ends.
 - **Tasks — Staged Files counts a file a task adds beside its original as added.** A row of
   Convert Embedded Image-Based Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
   Originals and Change counted every video as replaced, although Accept adds the SRT file beside its

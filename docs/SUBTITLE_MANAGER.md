@@ -1372,9 +1372,15 @@ ISO 639-2 code Tesseract's models use, and the fixer takes the list of the langu
 `isReliable()` says it is sure, whatever the name claims, and otherwise the language the name
 claims, with `.enm` read as English. A subtitle neither names gets no list, so a French repair
 never reaches English text, and a correct subtitle in Italian or Polish, which write "i" as a
-word, is never given the English list. The facts know no name, so `SubtitleContentFactsReader`
-gives the checks `LanguageDetection::nameableLanguage()` in place of a name, and a text too short
-to name a language gets no list there, where the fixer reads the name. In a subtitle that gets those
+word, is never given the English list. The facts are kept by the content and know no name, so
+`SubtitleContentFactsReader` counts a text the detector reads surely once, with its language, and
+any other text once for each name a list depends on, the four languages of `OcrMisreadings` and a
+name that claims none, through `SubtitleFixChecks::findings()`. A finding the same for every name
+is kept once, and any other carries in `findings_json` the `OcrMisreadings::listLanguage()` of the
+names it holds for. `NewSubtitleRows` reads the row's file name, or for a track the name Fix
+Embedded Subtitles gives its copy, with `RepairLanguageFromName`, the class the fixer reads names
+with, and keeps only the findings that hold for it through `SubtitleContentFacts::forName()`, so
+`TextErrors` and Fix agree on every subtitle. In a subtitle that gets those
 repairs, the fixer also writes back as music notes the question marks that a code page with no
 music note, such as Windows-1252, left in their place, as in `?if it told that i love`, which
 `LostMusicNotes` decides once for the whole subtitle. It reads the cues as they were before the
@@ -1658,7 +1664,9 @@ every alert's tooltip, the Alerts filter, and a live update all say nothing of i
 audio answers what the comparison left open. While the check waits or has not been asked for, as
 with Check New Subtitles Against the Audio at When Asked, the note stays, and a comparison that
 found an offset or a change of speed stays either way. The row is drawn again when the check ends,
-as `SpeechCheckFollowUp` asks.
+as `SpeechCheckFollowUp` asks with `new-subtitles-read`, and so is the strip of an open Edit
+Subtitles whose row, or a row of whose walk, the event names, through `followRead()` in
+`app/new-subtitle-walk`.
 `NoReference` is kept like any answer, so the video is not looked at again on every request, but
 `SubtitleComparison::shows()` is false for it and the row shows no timing fact, because only a
 comparison that ran has something to say. The row's Basic Sync button opens Edit Subtitles with `speed` and `offset` in the
