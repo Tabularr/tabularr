@@ -209,6 +209,21 @@ describe('the strip in the panel', () => {
         expect(boxes[0].dataset.tooltip).toBe('Cue 1, 0:00:01.000 to 0:00:02.000');
     });
 
+    it('draws at the width the strip has once the Edit step drew its rows again, not at a width it had while they changed', async () => {
+        const root = panel(two);
+        await show(root);
+        const view = root.querySelector('[data-wave-view]');
+        let width = 105;
+        Object.defineProperty(view, 'clientWidth', {get: () => width, configurable: true});
+
+        paintEdit(root);
+        width = 1200;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        // Cue 2 lasts 2.5 of the 12 seconds the strip shows.
+        expect(root.querySelector('[data-wave-cue="1"]').style.width).toBe('250px');
+    });
+
     it('selects a row by a click on its box, with Ctrl adding to the selection', async () => {
         const root = panel(two);
         await show(root);
@@ -258,6 +273,22 @@ describe('the strip in the panel', () => {
 
         expect(root.querySelector('[data-edit-row="0"] [data-edit-field="start"]').value).toBe('0:00:01.100');
         expect(root.querySelector('[data-edit-row="0"] [data-edit-field="end"]').value).toBe('0:00:02.100');
+    });
+
+    it('takes every press of a held key, also those that come before the table is drawn again', async () => {
+        const root = panel(two);
+        await show(root);
+        pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerdown', {clientX: 100});
+        pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerup', {clientX: 100});
+        const view = root.querySelector('[data-wave-view]');
+
+        view.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true}));
+        view.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true}));
+        view.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft', ctrlKey: true, bubbles: true}));
+        await redrawn(root);
+
+        expect(root.querySelector('[data-edit-row="0"] [data-edit-field="start"]').value).toBe('0:00:01.100');
+        expect(root.querySelector('[data-edit-row="0"] [data-edit-field="end"]').value).toBe('0:00:02.200');
     });
 
     it('moves the video to the time of a click on the sound', async () => {

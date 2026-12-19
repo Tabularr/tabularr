@@ -60,6 +60,7 @@ const TICKS = 16;
  *   select: (root: HTMLElement, index: number, mods: Mods) => void,
  *   preview: (root: HTMLElement, index: number, start: number, end: number) => void,
  *   commit: (root: HTMLElement, index: number, start: number, end: number) => void,
+ *   nudge: (root: HTMLElement, edge: string, by: number, total: number) => void,
  *   seek: (root: HTMLElement, ms: number) => void,
  * }} Handlers
  * @typedef {{key: string, video: number, language: string, host: HTMLElement, levels: Uint8Array | null, error: string,
@@ -227,7 +228,28 @@ export function paintWave(root, key, cues, selected) {
         return;
     }
     paintNote(host, "", false);
-    draw(host);
+    drawSoon(host);
+}
+
+/** @type {WeakSet<HTMLElement>} the strips whose drawing waits for the Edit step to finish drawing */
+const waiting = new WeakSet();
+
+/**
+ * Draws the strip once the Edit step has finished drawing its rows again. While it draws them, the
+ * strip can measure a width it has only for that moment, and the width is back before the page is
+ * painted, so no size change would ever draw the strip again.
+ *
+ * @param {HTMLElement} host
+ */
+function drawSoon(host) {
+    if (waiting.has(host)) {
+        return;
+    }
+    waiting.add(host);
+    setTimeout(() => {
+        waiting.delete(host);
+        draw(host);
+    }, 0);
 }
 
 /**
@@ -887,15 +909,11 @@ function keys(host, event) {
     const arrow = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
     if (arrow !== 0 && (event.shiftKey || event.ctrlKey)) {
         event.preventDefault();
-        if (strip.selected.size !== 1) {
-            return;
-        }
-        const index = Array.from(strip.selected)[0];
-        const cue = strip.cues[index];
+        // The Edit step moves the cue from its own list, which holds every earlier press even
+        // before the strip is drawn again, so no press of a held key is lost.
         const edge = event.ctrlKey ? (event.shiftKey ? "end" : "start") : "";
         const levels = levelsOf(host);
-        const times = dragged(cue, edge, arrow * NUDGE, levels ? levels.length * 1000 / RATE : Infinity);
-        handlers?.commit(strip.root, index, times.start, times.end);
+        handlers?.nudge(strip.root, edge, arrow * NUDGE, levels ? levels.length * 1000 / RATE : Infinity);
         return;
     }
     if (arrow !== 0) {

@@ -34,7 +34,7 @@ import {countNoun, countText, formatCount} from "app/count-formatter";
 import {clickSelection, cuesOf, focusKey, requestStepRender, setCues} from "app/subtitle-step-table";
 import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
 import {VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
-import {onStrip, paintWave, paintWaveSelection} from "app/subtitle-step-waveform";
+import {dragged, onStrip, paintWave, paintWaveSelection} from "app/subtitle-step-waveform";
 
 /**
  * A cue of the file as the server reads it, with the key Edit Subtitle Files finds it by.
@@ -1153,6 +1153,23 @@ onStrip({
             return;
         }
         at.cues[index] = {...cue, start, end};
+        commit(root, at.cues, null);
+    },
+    nudge(root, edge, by, total) {
+        const at = context(root);
+        if (!at || at.model.checked.size !== 1) {
+            return;
+        }
+        const index = Array.from(at.model.checked)[0];
+        const cue = at.cues[index];
+        if (!cue) {
+            return;
+        }
+        const times = dragged(cue, edge, by, total);
+        if (cue.start === times.start && cue.end === times.end) {
+            return;
+        }
+        at.cues[index] = {...cue, ...times};
         commit(root, at.cues, null);
     },
     seek(root, ms) {
