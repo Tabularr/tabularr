@@ -555,6 +555,39 @@ final class MusicTagIdentityRefinerTest extends TestCase
         ));
     }
 
+    /**
+     * A song of another release of the album at the disc and number of a song of the album's own
+     * release gets a track of its own on its release's edition, and the track both shared takes back
+     * the title the other song gave it, as the update that split the tracks already shared does.
+     */
+    public function testASongOfAnotherReleaseAtTheSamePlaceGetsATrackOfItsOwnEdition(): void
+    {
+        $db = $this->libraryDb->getDb();
+        $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, name, created_at, updated_at) VALUES (100, 5, 1, 1, 'Opening (Demo)', '{$this->now}', '{$this->now}')");
+        foreach ([[1, 10, '01 - Opening.flac', 'Opening'], [2, 11, '02 - Second.flac', 'Second'], [3, 12, '01 - Opening (Demo).flac', 'Opening (Demo)']] as [$item, $file, $name, $title]) {
+            $this->seedSong($item, $file, $name, $file === 11 ? 2 : 1, $title);
+        }
+        $this->linkItemEntry(100, 1, 1);
+        $this->linkItemEntry(100, 3, 1);
+        $this->seedRelease(10, 'release-standard', 'Album');
+        $this->seedRelease(11, 'release-standard', 'Album');
+        $this->seedRelease(12, 'release-deluxe', 'Album (Deluxe)');
+
+        self::assertTrue($this->refiner()->refineFiles([10, 11, 12])->isSuccess());
+
+        self::assertSame('100', $this->scalar('SELECT group_concat(media_entry_id) FROM media_entry_items WHERE media_item_id = 1'), 'the standard song keeps the track');
+        self::assertSame('Opening', $this->scalar('SELECT name FROM media_entries WHERE id = 100'), 'the track takes back its own title');
+        self::assertSame(
+            'release-deluxe|1|1|Opening (Demo)',
+            $this->scalar("SELECT mv.edition || '|' || mv.number || '|' || me.number || '|' || me.name FROM media_entry_items mei
+                JOIN media_entries me ON me.id = mei.media_entry_id JOIN media_volumes mv ON mv.id = me.media_volume_id WHERE mei.media_item_id = 3"),
+            'the demo has disc 1 track 1 of its release',
+        );
+        $layout = $this->scalar("SELECT group_concat(media_item_id || ':' || media_entry_id) FROM media_entry_items ORDER BY media_item_id");
+        self::assertTrue($this->refiner()->refineFiles([10, 11, 12])->isSuccess());
+        self::assertSame($layout, $this->scalar("SELECT group_concat(media_item_id || ':' || media_entry_id) FROM media_entry_items ORDER BY media_item_id"), 'a second run changes nothing');
+    }
+
     private function seedUnlinkedCandidate(int $itemId, int $fileId, int $track, string $title, int $titleId = 1): void
     {
         $this->libraryDb->getDb()->exec(
@@ -675,6 +708,11 @@ final class MusicTagIdentityRefinerTest extends TestCase
             "INSERT INTO mediainfo_music_tags (media_file_id, part_position, track_position, track_title, musicbrainz_recording_id, disc_subtitle, created_at, updated_at)
              VALUES ({$fileId}, {$disc}, {$track}, {$titleSql}, {$mbSql}, {$subSql}, '{$this->now}', '{$this->now}')",
         );
+    }
+
+    private function seedRelease(int $fileId, string $release, string $album): void
+    {
+        $this->libraryDb->getDb()->exec("UPDATE mediainfo_music_tags SET musicbrainz_release_id = '{$release}', album = '{$album}' WHERE media_file_id = {$fileId}");
     }
 
     private function scalar(string $sql): string

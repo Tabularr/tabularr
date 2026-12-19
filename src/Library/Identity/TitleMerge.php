@@ -464,7 +464,7 @@ class TitleMerge
      * line gets a new side file's line that names the kept title's line of its video, which the
      * videos, read first, already have in `$targets`, or else links what its line linked.
      *
-     * @param array{id: int, kind: string, part: int, extraKey: ?string, video: ?int, film: bool, entries: list<array{volume: ?int, entry: int}>} $item
+     * @param array{id: int, kind: string, part: int, extraKey: ?string, video: ?int, film: bool, entries: list<array{volume: ?int, edition: string, entry: int}>} $item
      * @param array<int, int> $targets The kept title's line of each line of the merged title moved so far.
      * @return Result<int>
      */
@@ -472,7 +472,7 @@ class TitleMerge
     {
         $entryIds = [];
         foreach ($item['entries'] as $entry) {
-            $volumeId = $this->identity->findOrCreateMediaVolume($titleId, $entry['volume'], $now);
+            $volumeId = $this->identity->findOrCreateMediaVolume($titleId, $entry['volume'], $now, $entry['edition']);
             $entryId = $volumeId < 1 ? null : $this->identity->findOrCreateMediaEntry($titleId, $volumeId, $entry['entry'], $now);
             if ($entryId === null || $entryId < 1) {
                 return Result::databaseFailure('Could not find or create entry ' . $entry['entry'] . ' on title ' . $titleId . '.')->withCategory(LogCategory::forClass(self::class));

@@ -131,6 +131,8 @@ As a Windows Service the server starts with the computer, so the sign-in switch 
 
 To upgrade, run the newer installer. It keeps your choice of how Tabularr runs, and your data. It removes the program files the new version no longer has, and leaves any file you put in the program folder yourself.
 
+You can also choose *Install Update* on {page:Settings.Status} when it shows a new release. Tabularr downloads the newer installer, checks it, and runs it, and starts again on the new version. As a desktop app, Windows first asks whether to allow the installer, so choose *Yes*.
+
 Setup puts the program in `C:\Program Files\Tabularr` unless you choose another folder. Wherever it goes, *Setup* makes sure only administrators can change the program's files, because *Setup* and the service run them. Choose Program Files, or a new folder directly on a drive such as `C:\Tabularr`. A folder inside one that other people on this computer can change, such as `C:\Tools\Tabularr`, could be swapped for theirs, and *Setup* notes that in its log.
 
 ## If it does not start

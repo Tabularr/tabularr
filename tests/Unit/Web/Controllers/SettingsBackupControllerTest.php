@@ -171,6 +171,7 @@ final class SettingsBackupControllerTest extends TestCase
             new \App\Web\Security\DownloadTicket(\Tests\Support\UnusedTempPath::with('download-ticket-', '.key')),
             $supportFiles = new \App\Backup\SupportExport\SupportExportFiles($this->supportFolder = $this->createTemporaryDirectory('support-download')),
             new \App\Web\Services\SupportExportListing($supportFiles, $this->supportRuns(), new TaskRegistry(), $this->resultHandler),
+            new \App\Backup\SetAsideFiles(self::createStub(\App\Config\Config::class)),
         );
     }
 

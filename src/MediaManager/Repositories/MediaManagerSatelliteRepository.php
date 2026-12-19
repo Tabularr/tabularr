@@ -1305,7 +1305,8 @@ class MediaManagerSatelliteRepository
     }
 
     /**
-     * The existing media_volumes id for ($mediaTitleId, $season), or 0 when none exists. It
+     * The existing media_volumes id for ($mediaTitleId, $season) on the title's own edition, which
+     * is the one Sonarr and Lidarr read, or 0 when none exists. It
      * is a pure lookup, because creation is the caller's explicit choice, made by passing
      * `$createIdentity` to {@see upsertEpisode()} or by the Sonarr branch of the seasons
      * sync. Every other caller matches only.
@@ -1313,7 +1314,7 @@ class MediaManagerSatelliteRepository
     public function findVolumeId(int $mediaTitleId, int $season): int
     {
         $fetch = $this->sqliteStatementRunner->fetchOne(
-            'SELECT id FROM media_volumes WHERE media_title_id = :t AND number = :n',
+            "SELECT id FROM media_volumes WHERE media_title_id = :t AND number = :n AND edition = ''",
             [':t' => [$mediaTitleId, SQLITE3_INTEGER], ':n' => [$season, SQLITE3_INTEGER]],
             'findVolumeId',
             LogCategory::forClass(self::class),

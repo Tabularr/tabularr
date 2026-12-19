@@ -494,6 +494,12 @@
     margin: 0 0 var(--space-5);
 }
 
+/* A second card in a section, such as the set-aside files under the backup history, stands apart
+   from the card above it by the same space a callout keeps. */
+.settings-section > .card + .card {
+    margin-top: var(--space-5);
+}
+
 /* A block of rows inside a flush card, above a table or a loaded island. It carries the
    padding the card dropped, so the rows keep their grid and the table beside them keeps
    its edge-to-edge strip. */

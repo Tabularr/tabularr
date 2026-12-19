@@ -2185,14 +2185,14 @@ class TaskRegistry implements TaskLabels
             writesFiles: false,
         );
 
-        // This one ends by launching an installer that stops the service it runs in. It is
-        // never scheduled and never runs on its own, and only an explicit press of Update
-        // now on Settings, Status reaches it.
+        // This one ends by starting an installer that stops the app it runs in. It is never
+        // scheduled and never runs on its own, and only a press of Install Update on the
+        // Updates card of Settings, Status reaches it.
         $definitions[] = new TaskDefinition(
             'a41edb3f',
             \App\Tasks\System\InstallUpdateSystemTask::class,
             'Install Update',
-            'The newest release installer is downloaded, verified against the hash from the release feed, and run on Windows. Tabularr restarts on the new version.',
+            'The newest release is downloaded, checked against the signed release feed, and installed, and Tabularr restarts on the new version.',
             false,
             false,
             1,

@@ -217,8 +217,11 @@ which new subtitles a person ignored, and the language of each new subtitle". A 
 an instruction, such as "Back up the database before the update", reads on that page as a request
 to the person. `SchemaMigrator::BACKUP_STEP_LABEL`, the name of the backup before the first step,
 reads the same way, and the page counts that backup as step 1 of an update that makes it, so the
-first schema step of nine reads "Step 2 of 10". A retry that reuses that backup keeps counting it,
-and a run handed a restored backup counts only its schema steps, and `MigrationStepNamesTest` holds every name of both databases to the form.
+first schema step of nine reads "Step 2 of 10". Every try of one update counts from the schema
+version the update started at, because `MigrationState` keeps that version and whether the update
+made its backup while the tries go on, so a step keeps the number its first try gave it while it is
+tried again, when the update stops, and after Try Again. A run handed a restored backup starts an
+update of its own and counts only its schema steps, and `MigrationStepNamesTest` holds every name of both databases to the form.
 A step that copies rows into a rebuilt table turns foreign keys off for the copy and back on
 after it. A row a delete outside the app left behind can name a parent that is gone, and the
 copy keeps it rather than failing the step at every start.
@@ -649,6 +652,14 @@ case, and links
 each whole-album file that a cue sheet describes to every track the sheet lists, inserting the missing
 volume, tracks, and links and deleting none. One transaction covers it. MEDIA_IDENTITY.md "A line per
 file", "A side file has a line of its own", and "A whole album in one file" cover the rest.
+
+`V360MusicEditions` adds `media_volumes.edition`, empty for every disc and season the version
+before held, and makes `idx_media_volumes_title_number` again with the same name and condition on
+the title, the edition, and the number, removing no index. It then reads each album that has a
+track two songs share and gives each song of another release a track at the same disc and number on its release's edition, as `AlbumEditions` decides for
+a scan, keeping the links it moves in `media_entry_item_spans` and moving its media server rows, while
+the Lidarr rows stay on the album's own edition. One transaction covers it. MEDIA_IDENTITY.md "Two
+releases in one album folder" covers the rest.
 
 ### Change journal
 

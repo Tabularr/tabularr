@@ -1,0 +1,16 @@
+# Watches for the update request that Tabularr's Install Update writes, and starts the root updater.
+#
+# The service account `tabularr` writes /run/tabularr/update-request, in the runtime folder that
+# tabularr.service owns, and this unit starts tabularr-update.service, which installs the newest
+# signed release as root. systemd watches the path with inotify, so nothing runs between updates.
+# deploy/tabularr-update.php says what the updater trusts.
+[Unit]
+Description=Tabularr update request watch
+Documentation=https://tabularr.com/manual/system-tasks/install-update
+
+[Path]
+PathExists=/run/tabularr/update-request
+Unit=tabularr-update.service
+
+[Install]
+WantedBy=multi-user.target

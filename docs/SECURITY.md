@@ -3453,7 +3453,8 @@ at any point on the way, chooses nothing.
 - A key is shut out on each install once a feed signed by a newer one was accepted there.
 - A refused feed offers and downloads nothing. The update card and a health issue say why.
 - The installer's SHA-256 is inside the signed list, and `UpdateInstaller` checks it before the file
-  has a name anything would run.
+  has a name anything would run. The Mac app's update script also refuses an app that is not signed
+  by the installed app's Developer ID team or that Gatekeeper does not accept as notarized.
 - A Linux install that does not use the package repository gets commands from the update card,
   `HostPackageManager::appUpdate()`, that compare the download with the SHA-256 the signed list
   names before the package manager installs it. They start with `cd "$(mktemp -d)"`, because the
@@ -3465,6 +3466,37 @@ at any point on the way, chooses nothing.
 Every download has a checksum in a signed list, and the guide
 [Check a download](../site/content/guides/getting-started/check-a-download.md) says how to check one.
 `UpdateFeedVerifierTest`, `UpdateServiceTest`, and `UpdateSigningKeysTest` hold this section.
+
+### The root updater
+
+A Linux package installs a program that runs as root, `deploy/tabularr-update.php`, so that the
+app, which runs under the `tabularr` account, can have its package updated without holding any
+right to change the program. The account can only ask.
+
+- `tabularr-update.path` starts it when `/run/tabularr/update-request` appears. That folder is the
+  runtime folder of `tabularr.service`, owned by the account with mode 0755, so only the account
+  and root can write a request there.
+- The request is read for a channel name and a random token, each held to a short pattern, and
+  nothing else. A request that is not a plain file of a few bytes is refused, and the updater
+  moves it out of the account's reach before it reads it.
+- The updater asks nothing of the app. It reads the feed from the address `updates.feed_url` in
+  `config.json` names, refuses while that is `off`, refuses an address that is not HTTPS,
+  verifies the feed with the release keys the package installed and its own record of accepted
+  feeds under `/var/lib/tabularr-update`, and installs only the channel's release, only when it is
+  newer than the installed package. The worst a request can do is install the newest signed
+  release on a channel, which is what Install Update offers anyway.
+- The download goes into `/var/cache/tabularr-update`, mode 0700, so no other account can change
+  the file between its SHA-256 check and the install. A mismatch deletes it and installs nothing.
+  A release the package repository offers is installed from the repository, which the package
+  manager checks with the repository's own key.
+- The outcome is written into `/run/tabularr-update`, which only root can write, so the account
+  cannot forge an answer, and it carries the request's token, so the app never reads an earlier
+  answer as this one's.
+- The task census stays in the app, as on Windows, because the root updater reads no database.
+  An account that writes the request itself skips that check, which it could equally skip by
+  stopping its own tasks, and the package's own scripts still take the backup before the update.
+
+`RootUpdaterTest` and `LinuxRootUpdateTest` hold this section.
 
 ## Dependency advisories are checked by one command
 

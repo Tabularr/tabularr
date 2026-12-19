@@ -44,6 +44,7 @@ final class UpdateStateRepository
     private const string KEY_NOTES_URL = self::KEY_PREFIX . 'notes_url';
     private const string KEY_FILE_URL = self::KEY_PREFIX . 'file_url';
     private const string KEY_FILE_SHA256 = self::KEY_PREFIX . 'file_sha256';
+    private const string KEY_BEFORE_YOU_UPDATE = self::KEY_PREFIX . 'before_you_update';
     private const string KEY_ERROR = self::KEY_PREFIX . 'last_error';
     private const string KEY_REFUSAL = self::KEY_PREFIX . 'feed_refusal';
     private const string KEY_ACCEPTED = self::KEY_PREFIX . 'accepted_feeds';
@@ -71,6 +72,7 @@ final class UpdateStateRepository
             fileUrl: $this->read(self::KEY_FILE_URL),
             fileSha256: $this->read(self::KEY_FILE_SHA256),
             feedRefusal: $this->refusal(),
+            beforeYouUpdate: $this->beforeYouUpdate(),
         );
     }
 
@@ -171,9 +173,10 @@ final class UpdateStateRepository
      * its address, because the update card's commands compare the downloaded file with it.
      *
      * @param ReleaseArtifact|null $file This host's file of that version, or null when the release publishes none for it.
+     * @param array<string, list<string>> $beforeYouUpdate What each version asks before an update, by the version.
      * @return Result<null>
      */
-    public function recordSuccess(string $checkedAtUtc, string $latestVersion, string $notesUrl, ?ReleaseArtifact $file): Result
+    public function recordSuccess(string $checkedAtUtc, string $latestVersion, string $notesUrl, ?ReleaseArtifact $file, array $beforeYouUpdate = []): Result
     {
         return $this->writeAll([
             self::KEY_CHECKED_AT     => $checkedAtUtc,
@@ -181,8 +184,30 @@ final class UpdateStateRepository
             self::KEY_NOTES_URL      => $notesUrl,
             self::KEY_FILE_URL       => $file === null ? '' : $file->url,
             self::KEY_FILE_SHA256    => $file === null ? '' : $file->sha256,
+            self::KEY_BEFORE_YOU_UPDATE => $beforeYouUpdate === [] ? '' : (Json::encodeValue($beforeYouUpdate) ?? ''),
             self::KEY_ERROR          => '',
         ]);
+    }
+
+    /**
+     * What each version asks before an update, as the last check recorded it. A row that cannot
+     * be read holds nothing, which shows no list rather than a wrong one.
+     *
+     * @return array<string, list<string>>
+     */
+    private function beforeYouUpdate(): array
+    {
+        /** @var mixed $decoded */
+        $decoded = Json::decodeValue($this->read(self::KEY_BEFORE_YOU_UPDATE), $jsonError, true, 4);
+        $versions = [];
+        foreach (is_array($decoded) ? $decoded : [] as $version => $items) {
+            $texts = is_array($items) ? array_values(array_filter($items, is_string(...))) : [];
+            if (is_string($version) && $texts !== []) {
+                $versions[$version] = $texts;
+            }
+        }
+
+        return $versions;
     }
 
     /**

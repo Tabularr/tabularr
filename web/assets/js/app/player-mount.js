@@ -1,5 +1,5 @@
 import {extractErrorMessage} from "app/core";
-import {csrfToken, postFormBeacon} from "app/csrf";
+import {csrfToken, postForm, postFormBeacon} from "app/csrf";
 import {emptyLineClass, emptyLineHtml} from "app/empty-state";
 import {iconHtml} from "app/icons";
 import {ensurePlayerRuntime} from "app/player-runtime";
@@ -71,7 +71,12 @@ export function createHlsSessionTracker(fileBase, playerId, videoCodecParam) {
             aliveTimer = null;
             return;
         }
-        live.forEach((session) => postFormBeacon(session.aliveUrl));
+        // A fetch rather than a beacon, because a fetch carries the page's mark: a paused video
+        // left in a tab is kept alive without counting as somebody using Tabularr, while a
+        // playing one counts. See app/page-sent-requests.
+        live.forEach((session) => {
+            void postForm(session.aliveUrl, {}).catch(() => {});
+        });
     };
     const stopSession = (session) => {
         if (session.stopped) {

@@ -10,8 +10,8 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * Backup History section of the Backups settings page: Create Backup, Restore Latest and
- * Export Library List in the section header, the shared status line, and the table of past backups with a
- * Restore button per row. The header renders on the page and the table fetches
+ * Export Library List in the section header, the shared status line, the table of past backups with a
+ * Restore button per row, and the card of files Tabularr set aside, which shows only while there are any. The header renders on the page and the table fetches
  * `/partials/settings/backup-list` on load and again on the `refresh` event that
  * `app/settings-database` fires when a backup or a restore finishes. The card holds no
  * field of the page form. All variables and closures below are inherited from the page.
@@ -64,4 +64,8 @@ $historyActionsHtml = Cast::toString(ob_get_clean());
             <p class="data-table-caption">Loading backups…</p>
         </div>
     </div>
+    <?php
+    // The files Tabularr set aside, in a card of their own that stays hidden while there are none.
+    ?>
+    <div id="set-aside-files" hidden hx-get="/partials/settings/set-aside-files" hx-trigger="load" hx-target="this" hx-swap="outerHTML"></div>
 </section>

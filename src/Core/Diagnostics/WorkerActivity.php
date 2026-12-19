@@ -64,6 +64,14 @@ final class WorkerActivity
     public const string RELEASE_PROBE_PATH = '/ui/system/memory/idle-release';
 
     /**
+     * The presence note a page sends once a minute while a person acts in it and nothing of the
+     * person's has reached the server, such as while the person types a long text into a dialog's
+     * form or watches a video the browser has already loaded. It answers with nothing and counts as
+     * use like any request a person starts. `web/assets/js/app/page-sent-requests.js` sends it.
+     */
+    public const string PRESENCE_PATH = '/ui/system/presence';
+
+    /**
      * The request header a page sets on a request it sends by itself, with no person acting in
      * it just before. `web/assets/js/app/page-sent-requests.js` sets it on every request HTMX
      * sends and every `fetch()` the page makes, so a request without it is a person's.

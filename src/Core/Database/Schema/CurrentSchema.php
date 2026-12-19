@@ -1248,7 +1248,6 @@ final class CurrentSchema
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_titles_tmdb_id ON media_titles(tmdb_id)');
         $this->db->exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_media_titles_title_path ON media_titles(title_path)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_volumes_title ON media_volumes(media_title_id)');
-        $this->db->exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_media_volumes_title_number ON media_volumes(media_title_id, number) WHERE number IS NOT NULL');
         $this->db->exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_media_volumes_title_unknown ON media_volumes(media_title_id) WHERE number IS NULL');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_entries_title ON media_entries(media_title_id)');
         // No index on (media_title_id, connection_id), because the table's inline UNIQUE
@@ -1615,6 +1614,10 @@ final class CurrentSchema
         // Whether a run's message is the sentence that counts its failures, and nothing else. See
         // V357JobMessageIsFailureCount.
         $this->ddl->addColumnIfMissing('jobs', 'message_is_failure_count', 'INTEGER NOT NULL DEFAULT 0');
+        // The edition of each disc, which tells apart two releases of an album that hold a song at
+        // the same disc and number, and the unique key of a disc that names it. See V360MusicEditions.
+        $this->ddl->addColumnIfMissing('media_volumes', 'edition', self::MEDIA_VOLUME_EDITION);
+        $this->db->exec(self::MEDIA_VOLUMES_TITLE_NUMBER_INDEX);
     }
 
     /**
@@ -3757,6 +3760,16 @@ SQL;
     public const string MOVE_PAIR_MATCHED_WHILE_AWAY = 'INTEGER NOT NULL DEFAULT 0';
 
     public const string TITLE_MERGED_INTO = 'INTEGER REFERENCES media_titles(id) ON DELETE SET NULL';
+
+    /**
+     * The edition of a disc: empty for a season, a film, and the release that holds an album's songs,
+     * and the MusicBrainz release ID, else the album tag, of another release of the album whose song
+     * shares a disc and number with one of the first. See {@see \App\Core\Files\AlbumEditions}.
+     */
+    public const string MEDIA_VOLUME_EDITION = "TEXT NOT NULL DEFAULT ''";
+
+    /** The unique key of a numbered season or disc: its title, its edition, and its number. */
+    public const string MEDIA_VOLUMES_TITLE_NUMBER_INDEX = 'CREATE UNIQUE INDEX IF NOT EXISTS idx_media_volumes_title_number ON media_volumes(media_title_id, edition, number) WHERE number IS NOT NULL';
 
     /**
      * The one row that says when the Title History began, in Unix seconds, for a database that

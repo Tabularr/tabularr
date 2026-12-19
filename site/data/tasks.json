@@ -5486,7 +5486,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, such as l'm for I'm, yOu for you, and Dont for Don't. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Text Rewrites"
                 },
@@ -8759,7 +8759,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, such as l'm for I'm, yOu for you, and Dont for Don't. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Fix Text Rewrites",
                     "folded": true
@@ -15130,7 +15130,7 @@
         },
         "a41edb3f": {
             "label": "Install Update",
-            "description": "The newest release installer is downloaded, verified against the hash from the release feed, and run on Windows. Tabularr restarts on the new version.",
+            "description": "The newest release is downloaded, checked against the signed release feed, and installed, and Tabularr restarts on the new version.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -21532,7 +21532,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, such as l'm for I'm, yOu for you, and Dont for Don't. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Text Rewrites"
                 },

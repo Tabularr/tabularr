@@ -232,17 +232,17 @@ Subtitling: Example Media Group
     }
 
     /**
-     * A text of a few words names a language by chance, as "Wait, l'm coming." reads as Catalan,
-     * so the check treats it as a subtitle whose name claims no language, as Fix Subtitle Files
-     * does, and the misread l'm is a text error that Fix repairs.
+     * A text of a few words cannot say its language, as "Wait, l'm coming." reads as Catalan by
+     * chance, and a subtitle read with no name claims none either, so it gets no language's
+     * repairs of misread letters, as Fix Subtitle Files makes none, and l'm is no text error.
      */
-    public function testATextTooShortToNameALanguageKeepsTheRepairsOfMisreadLetters(): void
+    public function testATextTooShortToNameALanguageGetsNoRepairsOfMisreadLetters(): void
     {
         $facts = $this->reader()->read("1\n00:00:01,000 --> 00:00:04,000\nWait, l'm coming.\n\n2\n00:00:10,000 --> 00:00:13,000\nOk.\n\n", 'srt');
 
         self::assertNotNull($facts->language);
         self::assertNull($facts->language->nameableLanguage());
-        self::assertSame(1, $facts->finding(SubtitleContentCheck::TextErrors)?->count);
+        self::assertNull($facts->finding(SubtitleContentCheck::TextErrors));
     }
 
     public function testTheFormatIsReadFromAnExtensionInAnyCase(): void

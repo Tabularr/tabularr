@@ -86,7 +86,7 @@
     "list-head.css": {"kind": "component", "owns": ["list-head"], "inputs": ["--list-head-inset"]},
     "stat-tile.css": {"kind": "component", "owns": ["stat-tile"], "inputs": ["--stat-tile-mark-size"]},
     "growth-chart.css": {"kind": "component", "owns": ["growth-chart"]},
-    "code-token.css": {"kind": "component", "owns": ["code-token"]},
+    "code-token.css": {"kind": "component", "owns": ["code-token", "command-block", "command-lead"]},
     "key-caps.css": {"kind": "component", "owns": ["key-caps"]},
     "log-pane.css": {"kind": "component", "owns": ["log-pane"]},
 
@@ -267,6 +267,7 @@
     "list-head": {"component": "list-head.css", "nouns": ["list-head", "colheader", "col-header", "column-header", "row-header"]},
     "stat-tile": {"component": "stat-tile.css", "nouns": ["stat-tile", "metric"]},
     "code-token": {"component": "code-token.css", "nouns": ["code-token", "code-chip"]},
+    "command-block": {"component": "code-token.css", "nouns": ["command-block", "command-lines", "command-list", "code-block"]},
     "key-caps": {"component": "key-caps.css", "nouns": ["key-caps", "kbd", "keycap", "key-cap"]},
     "step-progress": {"component": "step-progress.css", "nouns": ["step-progress", "wizard-progress", "steps-bar"]},
     "media-panel": {"component": "media-panel.css", "nouns": ["poster", "poster-fallback", "poster-placeholder"]},

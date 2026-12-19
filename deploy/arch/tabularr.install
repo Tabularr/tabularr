@@ -176,6 +176,7 @@ post_install() {
     }
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload || true
+        systemctl enable --now tabularr-update.path >/dev/null 2>&1 || true
     fi
     tabularr_refresh_icons
     tabularr_port_check
@@ -196,6 +197,9 @@ post_upgrade() {
     }
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload || true
+        # The root updater's watch. The one-shot service it starts is never touched here, because
+        # an upgrade from the app runs inside it.
+        systemctl enable --now tabularr-update.path >/dev/null 2>&1 || true
         if systemctl is-active --quiet tabularr.service; then
             if [ "$(vercmp "$1" "$2")" -lt 0 ]; then
                 log "this is an older version than the one that was installed. If a newer version changed the data, the page offers the backup from before that update and changes nothing until you confirm."
@@ -214,6 +218,7 @@ post_upgrade() {
 pre_remove() {
     if [ -d /run/systemd/system ]; then
         systemctl --no-reload disable --now tabularr.service >/dev/null 2>&1 || true
+        systemctl --no-reload disable --now tabularr-update.path >/dev/null 2>&1 || true
     fi
 }
 
@@ -227,6 +232,8 @@ post_remove() {
         systemctl daemon-reload || true
     fi
     rmdir /opt/tabularr 2>/dev/null || true
+    # What the root updater made, which exists only once an update ran from the app.
+    rm -rf /var/lib/tabularr-update /var/cache/tabularr-update /run/tabularr-update
     if [ -d "$DATA_ROOT" ]; then
         echo "Tabularr was removed. Your library database, settings, and logs are still"
         echo "in $DATA_ROOT, so a later install picks them up again. Your media"

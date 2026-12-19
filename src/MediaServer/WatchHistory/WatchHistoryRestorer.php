@@ -33,6 +33,7 @@ final class WatchHistoryRestorer
     private const string SPLIT = 'The server splits the file into other episodes now.';
     private const string NOT_TAKEN = 'The server did not keep it.';
     private const string NOT_SHOWN = 'No library shows its episode now.';
+    private const string REPLACED = 'The server shows another episode in its place now, so its episode could not be found.';
     private const string NOT_NOTED = 'The data folder took no note of the write, so it was not made.';
     private const string ANOTHER_PERSON = 'The connection signs in as another person than when this history was saved.';
 
@@ -528,7 +529,9 @@ final class WatchHistoryRestorer
     /**
      * The item that shows each mark's own episode now, found by the key the server kept the
      * episode's state under, which is the same in every library of a server that shares one state
-     * between them. A mark saved without that key goes to the server's own item it was saved from.
+     * between them. A mark saved without that key goes to the server's own item it was saved from,
+     * but only while that item still shows the episode it showed then, because Plex keeps an item
+     * for each number of a library and gives it another episode when the library's order changes.
      * An item with no file is shown by no library, so it takes no mark.
      *
      * @param list<SavedWatchMark> $marks
@@ -550,7 +553,15 @@ final class WatchHistoryRestorer
         }
 
         return Result::successWithArray(array_map(static function (SavedWatchMark $mark) use ($byKey, $byId): array {
-            $item = $mark->stateKey !== '' ? $byKey[$mark->stateKey] ?? null : $byId[$mark->remoteId] ?? null;
+            if ($mark->stateKey !== '') {
+                $item = $byKey[$mark->stateKey] ?? null;
+
+                return [$mark, $item, $item === null ? self::NOT_SHOWN : ''];
+            }
+            $item = $byId[$mark->remoteId] ?? null;
+            if ($item !== null && $item->label() !== $mark->label) {
+                return [$mark, null, self::REPLACED];
+            }
 
             return [$mark, $item, $item === null ? self::NOT_SHOWN : ''];
         }, $marks));

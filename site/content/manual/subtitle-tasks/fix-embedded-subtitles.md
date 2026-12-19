@@ -40,7 +40,7 @@ A track the fix does not change stays as it was, and when no track changes, the 
 1. It looks in the library database for videos with an SRT track, which in an MP4 is a timed text track, and the run's file filters narrow that list. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
 2. It reads the video's subtitle tracks and keeps the SRT tracks the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from FFprobe's subtitle streams, with the track names from the stored media information.
 3. It extracts each selected track to a working copy, with mkvextract for Matroska and FFmpeg for MP4.
-4. It fixes each track as the Fix step of *Edit Subtitles* previews it, with this task's options, so the track it writes is the *After* text the preview shows. A change you left out there with *Undo* is not made, and a cue you edited with its pencil keeps your text. The track's language tag decides whether *Subtitle Cleaning* cleans it and whether the English OCR repairs run, as a file's name does for {task:dca621c0}.
+4. It fixes each track as the Fix step of *Edit Subtitles* previews it, with this task's options, so the track it writes is the *After* text the preview shows. A change you left out there with *Undo* is not made, and a cue you edited with its pencil keeps your text. The track's language tag decides whether *Subtitle Cleaning* cleans it, and its text, or its tag where the text is too short to tell, decides which language's OCR repairs run, as a file's text and name do for {task:dca621c0}.
 5. A track whose cues all stay as they were is kept as it is and listed under *No fix needed*, with its reason on hover. So is a track the fix would leave with no cue at all. A track of one cue, such as a forced track of one sign, is fixed like any other.
 6. In an MP4, it checks that no two cues of a fixed track overlap. [MP4 shows one cue at a time](#mp4-shows-one-cue-at-a-time) says why.
 7. It writes every fixed track back in one pass: mkvmerge for Matroska, which copies every other track as it is and keeps each track's ID, or FFmpeg for MP4. It then checks that the new video holds the same tracks in the same positions with the same properties, its chapters and attachments included, before it goes further.
@@ -102,7 +102,7 @@ An MP4's tracks are numbered from FFprobe's subtitle streams and named from the 
 
 ### The quirks of the fix apply here
 
-Every step is the same as in {task:dca621c0}, and so are its [pitfalls](/manual/subtitle-tasks/fix-subtitle-files#pitfalls-and-quirks). In particular, a track with no language tag gets the English OCR repairs only when its text reads as English or is too short to tell, and a fix that keeps less than half the cues of a track of more than 10 is refused.
+Every step is the same as in {task:dca621c0}, and so are its [pitfalls](/manual/subtitle-tasks/fix-subtitle-files#pitfalls-and-quirks). In particular, a track gets the OCR repairs of the language its text reads as, whatever its tag says, a track too short to tell whose tag names no language gets none, and a fix that keeps less than half the cues of a track of more than 10 is refused.
 
 ### MP4 shows one cue at a time
 
