@@ -423,7 +423,6 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=backup-create-btn', 'outerHTML'],
             ['id=backup-restore-latest-btn', 'outerHTML'],
             ['id=backup-list-table', 'innerHTML'],
-            ['id=set-aside-files', 'outerHTML'],
         ],
         'partials/settings/backups/section-library-lists.php' => [
             ['id=library-list-table', 'innerHTML'],

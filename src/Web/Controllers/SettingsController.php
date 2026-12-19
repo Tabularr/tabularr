@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Controllers;
 
 use App\Backup\LibraryList\LibraryListFolder;
+use App\Backup\SetAsideFiles;
 use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Automatic\AutomaticSettings;
@@ -85,6 +86,7 @@ class SettingsController
         private readonly LanguageCatalog             $languageCatalog,
         private readonly UpdateSettings              $updateSettings,
         private readonly WatchHistoryReach           $watchHistoryReach,
+        private readonly SetAsideFiles               $setAsideFiles,
     ) {}
 
     /**
@@ -370,6 +372,7 @@ class SettingsController
             // carries the same floor the save is checked against.
             'minimumInterval' => $this->config->settingInt('schedules.minimum_interval_minutes'),
             'restoreReportHtml' => $this->restoreReportDialog->html(),
+            'setAsideFiles' => $this->setAsideFiles->all(),
             // The same answer the Save Watch History dialog gives, so the button in the section
             // header is drawn unavailable exactly when the dialog would say no server is there.
             'watchHistoryUnavailable' => $this->watchHistoryReach->unavailableReason(),

@@ -32,7 +32,6 @@ final class SetAsideFilesCardTest extends TestCase
             new SetAsideFile(SetAsideFolder::Data, 'config.json.set-aside-20261219-000021', 'config.json', '2026-12-19 00:00:21', 4_000),
         ]);
 
-        self::assertSame('', self::text($xpath, 'string(//div[@id="set-aside-files"]/@hidden)'));
         self::assertSame(2, self::nodes($xpath, 'count(//tbody/tr)'));
         self::assertStringContainsString('A copy of the library database', self::text($xpath, 'string(//tbody/tr[1])'));
         self::assertStringContainsString('A copy of the settings file', self::text($xpath, 'string(//tbody/tr[2])'));
@@ -47,13 +46,13 @@ final class SetAsideFilesCardTest extends TestCase
         self::assertStringStartsWith('2 set-aside files, ', trim(self::text($xpath, 'string(//div[contains(@class, "data-table-foot")])')));
     }
 
-    /** With none, the card is there to be drawn again in place and shows nothing. */
-    public function testNoSetAsideFileShowsNothing(): void
+    /** With none, which is only after a Delete took the last one, because the section is there only while there are any, the card says so. */
+    public function testNoSetAsideFileLeftSaysSo(): void
     {
         $xpath = $this->xpath([]);
 
-        self::assertSame(1, self::nodes($xpath, 'count(//div[@id="set-aside-files"][@hidden])'));
-        self::assertSame('', trim(self::text($xpath, 'string(//div[@id="set-aside-files"])')));
+        self::assertSame(0, self::nodes($xpath, 'count(//table)'));
+        self::assertSame('No set-aside files are left.', trim(self::text($xpath, 'string(//div[@id="set-aside-files"])')));
     }
 
     /** A delete the file system refused says why above the list. */
@@ -61,7 +60,6 @@ final class SetAsideFilesCardTest extends TestCase
     {
         $xpath = $this->xpath([], 'Tabularr could not delete x, because the system said: Permission denied.');
 
-        self::assertSame(0, self::nodes($xpath, 'count(//div[@id="set-aside-files"][@hidden])'));
         self::assertStringContainsString('Permission denied', self::text($xpath, 'string(//*[@role="alert"])'));
     }
 

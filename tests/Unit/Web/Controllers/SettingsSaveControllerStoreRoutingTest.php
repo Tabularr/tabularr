@@ -231,6 +231,7 @@ final class SettingsSaveControllerStoreRoutingTest extends TestCase
             new \App\Web\ValueCatalogs\LanguageCatalog(new \App\Core\Utils\LanguageUtils()),
             new \App\Updates\UpdateSettings(self::createStub(\App\Config\Config::class)),
             new \App\MediaServer\WatchHistory\WatchHistoryReach(new \App\MediaServer\WatchHistory\MediaServerWatchHistories([]), \Tests\Support\StubConnectionRegistry::empty()),
+            new \App\Backup\SetAsideFiles(self::createStub(\App\Config\Config::class)),
         );
 
         $this->controller = $this->controllerWithRenderer(self::createStub(ViewRenderer::class));

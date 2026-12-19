@@ -13,15 +13,15 @@ use App\Web\Presenters\FileNameText;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * The files Tabularr set aside, GET /partials/settings/set-aside-files, in a flush card of its own
- * under the backup history on Settings > Backups.
+ * The card of the Set-Aside Files section on Settings > Backups, which the section draws with
+ * the page and a Delete draws again in place.
  *
  * Going back to an older version, restoring a backup, and a database that could not be opened each
  * set the replaced file aside under a `.set-aside-` name, and Tabularr never deletes one, because it
  * can be the only copy of what a newer version recorded. The card lists each with the file it was,
  * the date in its name, and its size with its `-wal`, `-shm`, and journal files, and a Delete that
- * asks first. With none, and nothing to report, the card is empty and hidden, so the page shows
- * nothing. A delete draws the card again in place.
+ * asks first. The section is on the page only while there are such files, so the card shows none
+ * only once a Delete took the last one, and then says so.
  *
  * Variables injected by the controller:
  *
@@ -37,9 +37,8 @@ $dateFormatter = $dateFormatter ?? null;
 /** @var ByteFormatter|null $byteFormatter */
 $byteFormatter = $byteFormatter ?? null;
 $size = static fn(int $bytes): string => $byteFormatter !== null ? $byteFormatter->format($bytes) : '';
-$empty = $files === [] && $problem === '';
 ?>
-<div id="set-aside-files" class="card card--flush" data-settings-form-exclude<?= $empty ? ' hidden' : '' ?>>
+<div id="set-aside-files" class="card card--flush" data-settings-form-exclude>
 <?php if ($problem !== ''): ?>
     <div class="settings-section-rows">
         <?= Callout::html(ViewEscape::escape($problem), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
@@ -76,5 +75,7 @@ $empty = $files === [] && $problem === '';
         </tbody>
     </table>
     <div class="data-table-foot"><span><?= ViewEscape::escape(CountFormatter::withNoun(count($files), 'set-aside file', 'set-aside files') . ', ' . $size((int) array_sum(array_map(static fn(SetAsideFile $file): int => $file->bytes, $files))) . ' on disk. Tabularr never deletes them itself.') ?></span></div>
+<?php else: ?>
+    <p class="data-table-caption">No set-aside files are left.</p>
 <?php endif; ?>
 </div>
