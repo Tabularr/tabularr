@@ -302,6 +302,20 @@ final class RootUpdaterTest extends TestCase
         self::assertFileExists($elsewhere, 'What the request led to is left alone.');
     }
 
+    /** A request that is a named pipe is refused without being opened, so the updater never waits on it. */
+    public function testARequestThatIsANamedPipeIsRefusedWithoutWaiting(): void
+    {
+        if (!function_exists('posix_mkfifo')) {
+            self::markTestSkipped('Named pipes are made only where PHP has the POSIX functions.');
+        }
+        self::assertTrue(posix_mkfifo($this->root . '/request/update-request', 0o600));
+
+        self::assertSame(0, $this->updater()->run());
+
+        self::assertSame([], $this->installs());
+        self::assertSame("refused\nThe update request is not one Tabularr writes, so nothing was installed.\n", $this->outcome());
+    }
+
     /**
      * The app reads its tasks again once the updater says it checked the release, because one may
      * have started during the download, and a stop it writes with the request's token in the time
