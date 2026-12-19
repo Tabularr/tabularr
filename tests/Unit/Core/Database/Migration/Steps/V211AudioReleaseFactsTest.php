@@ -7,7 +7,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\Migration\Steps\V211AudioReleaseFacts;
 use App\Core\Database\Schema\SchemaDdlOperations;
-use App\Library\Extensions\FileTypeService;
+use App\Core\Files\FileTypeService;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /** V211 empties the facts read from a music file's name and nothing a person or a video holds. */

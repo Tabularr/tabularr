@@ -219,11 +219,18 @@
 
 /* Explore Library sits on a tint of the header, so it reads over the palest picture where
    the shade is lightest. */
+/* The band options button and Explore Library sit at the right end of the line, each on its own
+   chip, as a title's band shows its tools. */
+.library-stats-shelf__tool,
 .library-stats-shelf__explore {
     flex: none;
-    margin-left: auto;
     border-radius: var(--radius-md);
     background: var(--header-chip-bg);
+}
+
+.library-stats-shelf__tool {
+    display: inline-flex;
+    margin-left: auto;
 }
 
 .library-stats-shelf__chevron {
@@ -328,10 +335,11 @@
 }
 
 /* The slim band is one 44px line, as the slim detail band is: the library's name and its three
-   figures on the left, what was added in the last 30 days in the middle, and Explore Library on
-   the right, which opens the drawer under the line. The scope above the name and the shelf of
+   figures on the left, what was added in the last 30 days in the middle, and the band options
+   button and Explore Library on the right, which opens the drawer under the line. The scope above the name and the shelf of
    posters are left out, and the Analyzing Libraries badge follows the figures while a run is
-   under way. */
+   under way. Below the Compact breakpoint the recent count drops its days, and below the Narrow
+   breakpoint the recent part leaves the line. */
 .media-panel-shell[data-band="slim"] .library-stats-rest {
     display: flex;
     align-items: center;
@@ -339,9 +347,12 @@
     padding: 0 var(--space-6) 0 var(--space-8);
 }
 
+/* One row of the name, the figures, and the badge, so it takes none of the 270px cap the full
+   band's name column has below the Narrow breakpoint. */
 .media-panel-shell[data-band="slim"] .library-stats-head {
     flex: 0 1 auto;
     flex-direction: row;
+    max-width: none;
     align-items: center;
     gap: var(--space-8);
 }
@@ -810,6 +821,11 @@ a.library-stats-bars__label:focus-visible {
 /* Below the Compact breakpoint three columns of bars no longer fit, so a column never gets
    narrower than a set with all its figures, and the ones that do not fit wrap under the rest. */
 @media (width < 1200px) {
+    /* The slim line's recent count drops its days, so the Analyzing Libraries badge fits beside it. */
+    .media-panel-shell[data-band="slim"] .library-stats-shelf__since {
+        display: none;
+    }
+
     .library-stats-grid,
     .library-stats-grid--overview {
         grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
@@ -826,6 +842,13 @@ a.library-stats-bars__label:focus-visible {
    The shelf's head says Recently added and the count, and drops the days, so its link and
    Explore Library stay whole. */
 @media (width < 960px) {
+    /* The slim line leaves out Recently added, its count, and Show in Table, which the full band
+       and the drawer show, because the name, the figures, the Analyzing Libraries badge, the band
+       options button, and Explore Library fill a line this narrow. */
+    .media-panel-shell[data-band="slim"] :is(.library-stats-shelf__eyebrow, .library-stats-shelf__count) {
+        display: none;
+    }
+
     .library-stats-drawer {
         grid-template-rows: auto minmax(0, 1fr);
         grid-template-columns: minmax(0, 1fr);

@@ -696,13 +696,16 @@ final class GateLanding
     /**
      * Brings the target branch's checkout from one commit to the next.
      *
+     * The checkout is the one that holds the branch now, which can differ from the one that held
+     * it when the landing started.
+     *
      * Only the paths that differ are touched. What stands in the way of one, an edit or a file git
      * does not know, is moved to the gate's `stray` folder and named. What cannot be replaced, such
      * as a file another program holds open, is left for the next landing and never fails this one.
      */
     public static function bringCheckout(GateRepository $repository, string $from, string $to): void
     {
-        $checkout = $repository->checkout;
+        $checkout = $repository->checkoutNow();
         if ($checkout === null) {
             return;
         }

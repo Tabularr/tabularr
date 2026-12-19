@@ -6,13 +6,13 @@ namespace App\Web\Presenters;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileTypeService;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
-use App\Library\Extensions\FileTypeService;
 use App\MediaInfo\Compare\TrackIdentity;
 use App\MediaInfo\Compare\TrackPairing;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;

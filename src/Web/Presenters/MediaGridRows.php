@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Files\WritePolicy;
 use App\Core\Files\WriteRefusal;
 use App\Core\Utils\Cast;
@@ -11,7 +12,6 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\VisibleText;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaTable\Presets\AdditionalFiles;
 use App\Web\Config\Icon;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\DbClock;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Models\ScanStats;
 use App\Library\ValueObjects\LostRootReason;
 use App\Library\ValueObjects\TitleMetadata;

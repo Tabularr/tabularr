@@ -79,6 +79,7 @@ goes through `withoutSuffix()` or `extensionOf()`.
 | The scan, the watcher, and the untracked file counter skip `.trash` the way they skip output temp. `FileSearch`, `ScanExclusionPolicy`, `UntrackedFileCounter`, `WatchDuty`, `DirectoryChangeWatch`, and `InotifyWaitProcess` each test `TrashDirectoryNames`. A `trash_dir` inside a library is skipped by its path, through `AppFolderRule`, and a name ending in `.trashed` is never indexed anywhere. | A trashed copy is registered as a library file. |
 | `TrashPathProvider` creates a `.trash` only inside a library folder that holds something, and `TrashLocations` creates nothing. | An unmounted share's empty mount point gains a `.trash` on the system disk, and retention then marks every copy under it missing. |
 | `TrashPathProvider::planTrashFile()` creates nothing, and a failed move removes the folders it created. | A dry run or a refused file leaves empty folders in the trash. |
+| A copy kept in the trash asks `TrashPathProvider` for its room, sized by the kind of the file it copies, before the provider makes its folder there, and a refusal is `TrashFailure::NoRoom`. | A copy refused for room leaves an empty folder in the trash. |
 | A Windows `.trash` gets the hidden attribute, set through `attrib` as an argv list. A failure is a notice. | A leading dot hides nothing on Windows. |
 
 ## The two ledgers

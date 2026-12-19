@@ -603,6 +603,23 @@ final class ExtractSubtitlesTest extends TestCase
     }
 
     /**
+     * The cleaner writes SRT and ASS only, so a WebVTT track is placed as extracted rather than
+     * handed to a cleaner that would refuse it and log the refusal for every track.
+     */
+    public function testCleaningSkipsAFormatTheCleanerCannotWrite(): void
+    {
+        $this->taskRunOptions->initialize(['clean_subtitle_text' => true, 'subtitle_formats' => []]);
+        $this->primeTracks(new SubtitleTrackCollection([$this->trackAt(self::DIR . DIRECTORY_SEPARATOR . 'Movie.en.vtt', 'vtt')]));
+        $this->extractor->method('extractSubtitles')->willReturn(Result::success());
+        $cleaner = $this->createMock(SubtitleCleaner::class);
+        $cleaner->expects(self::never())->method('cleanSubtitle');
+
+        $result = $this->task($cleaner)->processItem(new TaskRunFile(self::DIR . DIRECTORY_SEPARATOR . 'Movie.mkv'));
+
+        self::assertTrue($result->isSuccess());
+    }
+
+    /**
      * A second run finds the first run's file at the track's name, so it skips the video and
      * says why, where it wrote `Movie.track3.en.srt` beside the first file.
      */

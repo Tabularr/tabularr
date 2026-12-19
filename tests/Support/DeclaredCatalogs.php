@@ -6,7 +6,7 @@ namespace Tests\Support;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Servarr\Models\ServarrTypeMeta;
-use App\Library\Extensions\FileTypeService;
+use App\Core\Files\FileTypeService;
 use App\MediaTable\Fields\CalculatedFieldCatalog;
 use ReflectionClass;
 

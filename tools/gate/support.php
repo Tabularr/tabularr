@@ -139,7 +139,11 @@ final class GateRepository
     private function __construct(
         /** The shared Git directory. */
         public readonly string $common,
-        /** The checkout that holds the target branch, or null when none does. */
+        /**
+         * The checkout that held the target branch when the command started, or null when none
+         * did. A landing moves the branch minutes later, so it asks {@see checkoutNow()} which
+         * checkout holds it then.
+         */
         public readonly ?string $checkout,
         /** The main checkout. */
         public readonly string $main,
@@ -155,6 +159,34 @@ final class GateRepository
         if ($worktrees !== '' && preg_match('~^(?:/|[A-Za-z]:/.)~', $worktrees) !== 1) {
             throw new GateRefusal(self::WORKTREES . ' is ' . $worktrees . ', which is no absolute path of a folder.');
         }
+        [$main, $checkout] = self::worktrees($directory, $target);
+
+        return new self(
+            self::slashes($common),
+            $checkout,
+            self::slashes((string) $main),
+            $target,
+            $worktrees === '' ? dirname(self::slashes((string) $main)) : $worktrees,
+        );
+    }
+
+    /**
+     * The checkout that holds the target branch now, or null when none does. A person may have
+     * switched a checkout to another branch and back while a landing ran, as when the main
+     * checkout holds `master` for a few minutes to upload the website.
+     */
+    public function checkoutNow(): ?string
+    {
+        return self::worktrees($this->common, $this->target)[1];
+    }
+
+    /**
+     * The main checkout, and the checkout that holds the branch or null when none does.
+     *
+     * @return array{?string, ?string}
+     */
+    private static function worktrees(string $directory, string $target): array
+    {
         $checkout = null;
         $main = null;
         $current = '';
@@ -168,13 +200,7 @@ final class GateRepository
             }
         }
 
-        return new self(
-            self::slashes($common),
-            $checkout === null || !is_dir($checkout) ? null : self::slashes($checkout),
-            self::slashes((string) $main),
-            $target,
-            $worktrees === '' ? dirname(self::slashes((string) $main)) : $worktrees,
-        );
+        return [$main, $checkout === null || !is_dir($checkout) ? null : self::slashes($checkout)];
     }
 
     /** The gate's folder under the shared Git directory, or a path in it. */

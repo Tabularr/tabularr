@@ -167,7 +167,7 @@ final class UnmanicuredFixtures
      * The extensions the app counts as primary media, which is the split that decides whether a
      * file without an entry gets an item of its own or joins the title's.
      *
-     * It mirrors {@see \App\Library\Extensions\FileTypeService::isPrimaryMediaExtension()} for the
+     * It mirrors {@see \App\Core\Files\FileTypeService::isPrimaryMediaExtension()} for the
      * extensions this catalog uses, and `UnmanicuredManifestTest` asserts the two agree, so a
      * category moving in the app fails here rather than silently changing a manifest count.
      */

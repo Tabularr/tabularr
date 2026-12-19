@@ -227,7 +227,6 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
     {
         $request = new RunnerReleaseRequest($this->requestPath);
         $request->ask();
-        touch($this->requestPath, time() - 60);
         $this->enabled = false;
         $this->activeJobs = 1;
         $duty = $this->duty();
@@ -240,6 +239,22 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
 
         $this->passAfter($duty, 10);
         self::assertSame(1, $this->releases);
+    }
+
+    /** A request made in the same second as the runner's answer to the one before is answered too. */
+    public function testTwoRequestsInOneSecondAreEachAnswered(): void
+    {
+        $request = new RunnerReleaseRequest($this->requestPath);
+        $this->activeJobs = 1;
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+
+        $request->ask();
+        $this->passAfter($duty, 10);
+        $request->ask();
+        $this->passAfter($duty, 10);
+
+        self::assertSame(2, $this->releases);
     }
 
     public function testADatabaseThatDoesNotAnswerCountsAsBusy(): void
@@ -332,13 +347,12 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
         $this->heap += RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES;
 
         $request->ask();
-        touch($this->requestPath, time() + 5);
         $this->passAfter($duty, 10);
         self::assertSame(1, $this->releases);
         self::assertNull($duty->recycleReason(), 'A runner with a job running only lets go of its cache.');
 
         $this->activeJobs = 0;
-        touch($this->requestPath, time() + 10);
+        $request->ask();
         $this->passAfter($duty, 10);
         self::assertSame(2, $this->releases);
         self::assertNotNull($duty->recycleReason(), 'An idle runner restarts at once when a person asks.');

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Libraries;
 
-use App\Library\Extensions\FileTypeService;
+use App\Core\Files\FileTypeService;
 use App\Library\Libraries\TitleFolderSuggestions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

@@ -487,7 +487,7 @@ final readonly class TaskBlocks
 
     /**
      * A value of an option, written for a reader: On and Off, a list as code, a choice by its
-     * label, and a number with its unit.
+     * label, and a number with its unit, or a 0 by the name the option gives it, such as No Limit.
      *
      * @param array<string, mixed> $option
      */
@@ -510,7 +510,9 @@ final readonly class TaskBlocks
             }
         }
         if (is_int($value) || is_float($value)) {
-            return self::withUnit($value, self::string($option['unit'] ?? ''));
+            $zero = self::string($option['zero_label'] ?? '');
+
+            return (float) $value === 0.0 && $zero !== '' ? self::text($zero) : self::withUnit($value, self::string($option['unit'] ?? ''));
         }
         $text = is_scalar($value) ? (string) $value : '';
 

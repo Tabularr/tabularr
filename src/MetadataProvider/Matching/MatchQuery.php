@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\MetadataProvider\Matching;
 
 use App\Config\Model\MediaKind;
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Scanner\FolderIdParser;
 use App\Library\Scanner\TitleMetadataParser;
 

@@ -13,6 +13,7 @@ use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -24,7 +25,6 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
-use App\Library\Extensions\FileTypeService;
 
 /**
  * Reads a folder's growth chart: the live title count, file count, and size at the end of each

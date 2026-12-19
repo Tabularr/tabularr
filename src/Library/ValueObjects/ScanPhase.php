@@ -9,7 +9,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionScanWeights;
 use App\Connections\Registry\ConnectionTypeDescriptor;
 use App\Connections\Registry\ConnectionTypes;
-use App\Library\Extensions\FileTypeService;
+use App\Core\Files\FileTypeService;
 
 /**
  * The work phases a library scan can run, in execution order.

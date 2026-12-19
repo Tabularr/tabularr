@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Cleanup\TrashPathProvider;
@@ -23,6 +24,7 @@ use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputInstaller;
 use App\Tasks\Staging\WaitingRowsSummary;
+use App\Tasks\User\Subtitles\AssSrtReport;
 use App\Web\Config\Icon;
 
 /**
@@ -546,7 +548,12 @@ final class StagedFilesPresenter
 
         $tags = [];
         foreach ($row->report === null ? [] : $row->report->details as $detail) {
-            if ($detail->kind === FileReportDetail::TAGS && $detail->label !== '') {
+            if ($detail->kind === FileReportDetail::TAGS && $detail->label === AssSrtReport::TRANSLATED_LABEL) {
+                // A detail whose label is no noun names what its count counts, as the ASS tags a
+                // Remove ASS Tags from SRT Files run translated, whose items each count one kind.
+                $translated = AssSrtReport::tagCount($detail->items);
+                $tags[] = ['text' => CountFormatter::format($translated) . ' ' . CountFormatter::noun($translated, 'ASS tag translated to SRT formatting', 'ASS tags translated to SRT formatting'), 'kind' => ''];
+            } elseif ($detail->kind === FileReportDetail::TAGS && $detail->label !== '') {
                 $count = count($detail->items);
                 $label = strtolower($detail->label);
                 if ($count === 1) {

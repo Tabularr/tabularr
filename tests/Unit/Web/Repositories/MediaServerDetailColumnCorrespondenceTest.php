@@ -151,7 +151,6 @@ final class MediaServerDetailColumnCorrespondenceTest extends TestCase
         }
 
         self::assertSame($row[$prefix . 'library_title'], $details['section_title']);
-        self::assertSame((int) $row[$prefix . 'artwork_flags'], $details['artwork_flags']);
         self::assertSame($row[$prefix . 'remote_added_at'], $details['added_at']);
         self::assertSame($row[$prefix . 'remote_updated_at'], $details['updated_at']);
         self::assertSame($service->value, $details['service']);

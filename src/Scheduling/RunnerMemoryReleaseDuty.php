@@ -102,8 +102,8 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
     /** The newest job ID the last look saw, so a job that came and went between looks counts. */
     private ?int $seenJobId = null;
 
-    /** The request time already answered, so an old request does not release again. */
-    private ?int $answeredRequestAt;
+    /** The count of the request already answered, so an old request does not release again. */
+    private ?int $answeredRequest;
 
     /** The runner's own memory at its first look, once every duty had run once, read after a release. */
     private ?int $memoryAtStart = null;
@@ -162,7 +162,7 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
         $this->lastBusyAt = $this->startedAt;
         // A request made before this runner started was answered by the runner before it, or
         // asked of a process that no longer holds anything.
-        $this->answeredRequestAt = $this->request->askedAt();
+        $this->answeredRequest = $this->request->latest();
     }
 
     #[Override]
@@ -194,8 +194,8 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
             $this->memoryAtStart = $this->ownMemory();
         }
 
-        $askedAt = $this->request->askedAt();
-        $asked = $askedAt !== null && ($this->answeredRequestAt === null || $askedAt > $this->answeredRequestAt);
+        $latest = $this->request->latest();
+        $asked = $latest !== null && ($this->answeredRequest === null || $latest > $this->answeredRequest);
         $busy = $this->isBusy();
         if ($busy) {
             $this->lastBusyAt = $now;
@@ -203,7 +203,7 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
         }
 
         if ($asked) {
-            $this->answeredRequestAt = $askedAt;
+            $this->answeredRequest = $latest;
             $this->release('Release Cached Memory', $busy);
 
             return Result::success();

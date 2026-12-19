@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Library\Identity;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
-use App\Library\Extensions\FileTypeService;
 
 /**
  * Places each live file of a title again by the rules of its path's type now, which

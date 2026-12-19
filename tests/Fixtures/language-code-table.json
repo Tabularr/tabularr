@@ -79,7 +79,7 @@
         "FilterCondition::normalizeLanguage": "pob",
         "filter \"Language = en\" passes": false,
         "filter \"Language ~ en\" passes": false,
-        "SubtitleFileNamer::canonicalLanguage": "pt",
+        "SubtitleFileNamer::canonicalLanguage": "pt-BR",
         "TrackLanguageNormalizer::normalize": "pt",
         "TrackLanguageNormalizer::comparisonTag": "pt"
     },
@@ -163,7 +163,7 @@
         "FilterCondition::normalizeLanguage": "enm",
         "filter \"Language = en\" passes": false,
         "filter \"Language ~ en\" passes": true,
-        "SubtitleFileNamer::canonicalLanguage": "",
+        "SubtitleFileNamer::canonicalLanguage": "enm",
         "TrackLanguageNormalizer::normalize": "enm",
         "TrackLanguageNormalizer::comparisonTag": "enm"
     },

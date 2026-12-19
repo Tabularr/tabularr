@@ -4,9 +4,9 @@ declare(strict_types=1);
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionTypeCatalog;
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Statistics\LibraryStatisticsCalculator;
 use App\MediaServer\MediaServerService;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
@@ -40,7 +40,8 @@ use App\Web\Templating\AssetVersionStamp;
  * Overview and History chart the library's growth from the payload's dated buckets. With the
  * Slim band height, library-stats-panel.css draws the header as one 44 px line, the height of the
  * slim detail band, with the name, the figures, the recent count, and Explore Library, and leaves
- * out the scope and the shelf.
+ * out the scope and the shelf. The band options button left of Explore Library opens the panel's
+ * shared band options menu, which shows only its Band and Sheet sections from here.
  *
  * Variables injected by the controller:
  *
@@ -149,7 +150,10 @@ $shelfHasPoster = array_filter($shelf, static fn(array $item): bool => trim(Cast
 // With no artwork anywhere and no connection that could bring any, the shelf says where
 // posters come from instead of showing a row of blank tiles. MediaInfo and NFO files bring no artwork.
 $artworkSources = array_diff($enabledProviderServices, ['mediainfo', 'nfo']);
-$showArtworkHint = !$backdrop->hasArtwork() && !$shelfHasPoster && $artworkSources === [];
+// Until Update Library Statistics counts the library the payload holds no figures, so the shelf
+// says it is not counted yet and shows nothing else, rather than state a count that has not run.
+$notCountedYet = $isStale && !array_key_exists('file_count', $stats);
+$showArtworkHint = !$notCountedYet && !$backdrop->hasArtwork() && !$shelfHasPoster && $artworkSources === [];
 
 $bandSets = new LibraryBandSets($libraryId);
 $videoStats = is_array($trackStats['video'] ?? null) ? $trackStats['video'] : [];
@@ -520,7 +524,9 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                 <div class="library-stats-shelf__head">
                     <span class="library-stats-shelf__eyebrow">Recently added</span>
                     <span class="library-stats-shelf__count">
-                        <?php if ($recentTitleCount > 0): ?>
+                        <?php if ($notCountedYet): ?>
+                            <span class="library-stats-shelf__words">Not counted yet</span>
+                        <?php elseif ($recentTitleCount > 0): ?>
                             <span class="library-stats-shelf__words"><?= ViewEscape::escape(CountFormatter::withNoun($recentTitleCount, ...$titleNoun)); ?><span class="library-stats-shelf__since"> in the last 30 days</span></span>
                             <?php if ($recentHref !== ''): ?>
                                 <a class="library-stats-shelf__link" data-temp-filter href="<?= ViewEscape::escape($recentHref); ?>"
@@ -529,6 +535,14 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                         <?php else: ?>
                             <span class="library-stats-shelf__words">Nothing in the last 30 days</span>
                         <?php endif; ?>
+                    </span>
+                    <?php // The band options a title's band has, which show only Band and Sheet here, so a person can choose Full again without opening a title.?>
+                    <span class="library-stats-shelf__tool">
+                        <button type="button" class="btn btn--overlay btn--sm btn--icon"
+                                data-action="media-panel.toggle-options" data-options-scope="library" aria-haspopup="dialog" aria-expanded="false"
+                                aria-controls="media-panel-options" data-tooltip="What the band shows" aria-label="Band options">
+                            <?= Icon::Options->html() ?>
+                        </button>
                     </span>
                     <span class="library-stats-shelf__explore">
                         <button type="button" class="btn btn--overlay btn--xs"

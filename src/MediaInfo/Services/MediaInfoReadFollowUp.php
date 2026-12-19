@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Services;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\ResultHandler;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Identity\MusicTagIdentityRefiner;
 use App\Library\Identity\PeopleCreditRouter;
 use App\Library\Merge\MetadataMergeService;
