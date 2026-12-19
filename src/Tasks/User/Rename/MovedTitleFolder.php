@@ -12,6 +12,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Libraries\Location\MediaLocationMove;
@@ -57,11 +58,23 @@ class MovedTitleFolder
      * folder is going makes Plex remove the title and add it again, without its added date and
      * collections. The media manager is not asked, because the rename was its own.
      *
+     * A `$run` that keeps watch history writes the folder down before the wait, and takes the note
+     * back when the media manager finished with the folder still at its old path. A move that did
+     * not finish in time keeps its note, because the media manager can still make it.
+     *
      * @return Result<null>
      */
-    public function settle(MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, string $oldPath, string $newPath, bool $askMediaServers): Result
+    public function settle(MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, string $oldPath, string $newPath, bool $askMediaServers, ?EpisodeRenameRun $run = null): Result
     {
+        $noted = $run?->movingFolder(PathNormalizer::normalize($oldPath), PathNormalizer::normalize($newPath), true);
+        if ($noted === false) {
+            $this->logger->warning('The data folder took no note of the rename of the title folder ' . LogText::path($oldPath) . ', so its watch history is not put back.', LogCategory::forClass(self::class));
+        }
         $arrived = $this->awaitMove($renamer, $rename, $oldPath, $newPath);
+        if ($noted === true && !$arrived->isSuccess() && !$arrived->isRuntimeFailure()
+            && is_dir(WindowsLongPath::forPhp($oldPath)) && !is_dir(WindowsLongPath::forPhp($newPath))) {
+            $run->stayed();
+        }
         // getStatus() tells a success from a no-op, which isFailure() does not.
         if ($arrived->getStatus() !== ResultStatus::Success) {
             return $arrived;

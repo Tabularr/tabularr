@@ -11,11 +11,13 @@ use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
@@ -32,6 +34,8 @@ use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaManager\TitleFolders\WrongTitleHeldNotice;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\SeriesWriters\SeriesWriters;
+use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
@@ -69,7 +73,7 @@ use App\Tasks\User\Manage\MovedAlong;
     resultWords: ['noun' => 'title folder', 'nouns' => 'title folders'],
     icon: 'fa-folder',
     category: 'rename',
-    defaults: ['skip_processed' => false, ...TitleFolderNameOptions::DEFAULTS, self::OPTION_RENAME_KEPT => false],
+    defaults: ['skip_processed' => false, ...TitleFolderNameOptions::DEFAULTS, self::OPTION_RENAME_KEPT => false, self::SAVE_WATCH_HISTORY => true],
     optionsSchema: [
         ...TitleFolderNameOptions::FIELDS,
         [
@@ -77,6 +81,13 @@ use App\Tasks\User\Manage\MovedAlong;
             'type'        => 'checkbox',
             'label'       => 'Rename Kept Folder Names',
             'description' => 'Folders whose folder names you kept on purpose in Find Renamed Title Folders are renamed too, and so are folders whose folder names Shorten Long Paths for Windows, Replace Special Characters, or Shorten Long Titles gave them. When the option is off, a folder that still has its kept folder name is skipped, and Sonarr or Radarr is not asked about it.',
+        ],
+        [
+            'key'         => self::SAVE_WATCH_HISTORY,
+            'type'        => 'checkbox',
+            'label'       => 'Keep Watch History',
+            'description' => 'Watched state, counts, and positions are kept and put back after the rename.',
+            'help'        => ['topic' => 'subject:rename-keeps-watch-history', 'label' => 'Why keep watch history?'],
         ],
     ],
     mutatesFiles: true,
@@ -95,12 +106,23 @@ use App\Tasks\User\Manage\MovedAlong;
     connectionKinds: [MediaKind::Series, MediaKind::Movie],
     reportUnit: ReportUnit::Title,
 )]
-class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProcessorInterface
+class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProcessorInterface, RunCompletionProcessorInterface
 {
     use StartsRunFromTitles;
     use LeavesFilesInNoTitleFolder;
 
     public const string OPTION_RENAME_KEPT = 'rename_kept';
+
+    public const string SAVE_WATCH_HISTORY = 'save_watch_history';
+
+    #[SkipReason(when: 'Watch history could not be saved, so no folder is renamed. The cause follows the reason.', blocked: true)]
+    private const string NOT_SAVED = 'Watch history could not be saved';
+
+    #[SkipReason(when: 'Set Episode Order in Media Servers, a .plexmatch task, or a rename to an order works on the series. Which one follows the reason.', blocked: true)]
+    private const string BUSY = 'Another task is working on the series';
+
+    #[SkipReason(when: 'The run is over several series, and the marks of this one could not be read again right before its turn, so its folder keeps its name. The cause follows the reason.', blocked: true)]
+    private const string NOT_READ_AGAIN = 'Its watch history could not be read again';
 
     #[SkipReason(when: 'The folder still has the name you kept on purpose in Find Renamed Title Folders, and *Rename Kept Folder Names* is off.')]
     private const string KEPT = 'The folder name is kept on purpose';
@@ -156,6 +178,12 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
      */
     private array $unfinished = [];
 
+    /** The run that keeps the series' watch history, or null when it keeps none. */
+    private ?EpisodeRenameRun $run = null;
+
+    /** Why the run's watch history could not be saved, which keeps every folder where it is. */
+    private ?string $notSaved = null;
+
     public function __construct(
         Config                                      $config,
         LoggerInterface                             $logger,
@@ -172,6 +200,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         private readonly KeptTitleFolderMove $folderMove,
         private readonly MovedTitleFolder $movedTitleFolder,
         private readonly TaskDeadline $deadline,
+        private readonly EpisodeRenameRunFactory $runs,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->presenter = $presenter;
@@ -180,8 +209,9 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
 
     /**
      * Reads the name of every title of the run before the first folder is renamed, while an option
-     * changes names, because two titles that would get the same name both keep their own. A title
-     * whose folder keeps its name takes no part.
+     * changes names, because two titles that would get the same name both keep their own, and while
+     * Keep Watch History is on, because one save before the first rename holds the watch history of
+     * every title whose folder gets a new name. A title whose folder keeps its name takes no part.
      */
     #[\Override]
     public function beforeRunOfTitles(RunTitles $titles, ?\Closure $report = null): void
@@ -190,7 +220,10 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         $this->suggestions = [];
         // The task object outlives a run, and Sonarr may have finished since the last one.
         $this->unfinished = [];
-        if (!$this->nameOptions->any()) {
+        $this->run = null;
+        $this->notSaved = null;
+        $keepsWatchHistory = Cast::toBool($this->taskRunOptions->get(self::SAVE_WATCH_HISTORY, true), true) && !$this->runOptions->isDryRun();
+        if (!$this->nameOptions->any() && !$keepsWatchHistory) {
             return;
         }
         $titlePaths = [];
@@ -222,7 +255,62 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
                 $newPaths[$titlePath] = PathNormalizer::join(dirname($titlePath), $name);
             }
         }
-        $this->sharedNames = SharedFolderNames::among($newPaths);
+        if ($this->nameOptions->any()) {
+            $this->sharedNames = SharedFolderNames::among($newPaths);
+        }
+        if ($keepsWatchHistory && $newPaths !== []) {
+            $this->keepWatchHistory(array_keys($newPaths));
+        }
+    }
+
+    /**
+     * Saves the watch history of the series whose folders get a new name.
+     *
+     * @param list<string> $titlePaths
+     */
+    private function keepWatchHistory(array $titlePaths): void
+    {
+        $run = $this->runs->create();
+        $begun = $run->begin($titlePaths, true, SeriesWriters::MATCH_TITLE_FOLDERS)->log($this->resultHandler, __METHOD__);
+        if ($begun->isFailure()) {
+            $this->notSaved = ReaderMessage::of($begun);
+            return;
+        }
+        $this->run = $run;
+        if ($run->unsaved() !== []) {
+            $this->logger->warning('The watch history of ' . ListWords::joined($run->unsaved()) . ' cannot be read, so it is not saved and not put back.', LogCategory::forClass(self::class));
+        }
+        foreach ($run->notPermitted() as $server) {
+            $this->logger->warning('The watch history of ' . $server . ' is saved and not put back, because Allow Writing Watch History is off in its connection.', LogCategory::forClass(self::class));
+        }
+    }
+
+    /** Leaves what is owed to the task that puts watch history back. */
+    #[\Override]
+    public function afterRun(): void
+    {
+        $this->run?->release();
+        $this->run = null;
+    }
+
+    /**
+     * Why the folder of a title whose watch history the run keeps may not move: another task works
+     * on the series, or its marks could not be read again right before its turn. A title the run
+     * saved nothing of, as a movie, moves without a turn.
+     */
+    private function turnRefusal(string $titlePath): ?TaskSkip
+    {
+        if ($this->run === null || $this->runOptions->isDryRun() || !$this->run->holds($titlePath)) {
+            return null;
+        }
+        $turn = $this->run->turn($titlePath);
+        $why = FileReportDetail::text(ReaderMessage::of($turn));
+
+        return match (true) {
+            $turn->isSuccess()        => null,
+            $turn->isRuntimeFailure() => TaskSkip::of(self::BUSY)->withDetail($why),
+            default                   => TaskSkip::of(self::NOT_READ_AGAIN)->withDetail($why),
+        };
     }
 
     /** The title folder the run's start reads a file under, for {@see StartsRunFromTitles}. */
@@ -296,6 +384,11 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             return;
         }
 
+        if ($this->notSaved !== null) {
+            $this->setOutcomes($batch, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NOT_SAVED)->withDetail(FileReportDetail::text($this->notSaved))), $titlePath);
+            return;
+        }
+
         // What the options make of the name is worked out first, because a title they leave as it is
         // waits for no file and asks for no move.
         $planned = $this->nameOptions->any() ? $this->planByOptions($renamer, $titlePath, $source) : null;
@@ -336,6 +429,11 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             return;
         }
         try {
+            $turn = $this->turnRefusal($titlePath);
+            if ($turn !== null) {
+                $this->setOutcomes($batch, ProcessOutcome::skipped()->withReport($turn), $titlePath);
+                return;
+            }
             $this->askForRename($batch, $renamer, $titlePath, $itemsForTitle, $source, $planned);
         } finally {
             $this->releaseFolder($claim);
@@ -427,7 +525,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         }
         $report = FileReport::summary('Asked ' . $source . ' to rename the title folder to ' . $rename->targetFolder);
         $asks = $this->runOptions->isAskConnectionsToRescan();
-        $moved = $this->movedTitleFolder->settle($renamer, $rename, $titlePath, $rename->newTitlePath, $asks)->log($this->resultHandler, __METHOD__);
+        $moved = $this->movedTitleFolder->settle($renamer, $rename, $titlePath, $rename->newTitlePath, $asks, $this->run)->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {
             if ($moved->isRuntimeFailure()) {
                 $this->unfinished[$source] = basename($titlePath);
@@ -511,7 +609,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
     private function renameByOptions(BatchContext $batch, string $titlePath, string $source, string $name, string $reason): void
     {
         $dryRun = $this->runOptions->isDryRun();
-        $moved = $this->folderMove->move($titlePath, $name, $reason, $source, $dryRun, $this->runOptions->isAskConnectionsToRescan());
+        $moved = $this->folderMove->move($titlePath, $name, $reason, $source, $dryRun, $this->runOptions->isAskConnectionsToRescan(), $this->run);
         if ($moved->isUnfinished) {
             $this->unfinished[$source] = basename($titlePath);
         }

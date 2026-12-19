@@ -24,6 +24,7 @@ final class WatchPutBackLedger
     private const string SAVE = 'save';
     private const string AGAIN = 'again';
     private const string MOVE = 'move';
+    private const string FOLDER = 'folder';
     private const string STAYED = 'stayed';
     private const string CHANGE = 'change';
     private const string TRIED = 'tried';
@@ -70,6 +71,16 @@ final class WatchPutBackLedger
     public function moving(string $from, string $to): bool
     {
         return $this->append([self::MOVE, $from, $to]);
+    }
+
+    /**
+     * A title folder is about to be renamed, which takes every file in it to the new folder. Each
+     * file the server listed under the folder when the history was saved is taken to have moved
+     * with it.
+     */
+    public function movingFolder(string $from, string $to): bool
+    {
+        return $this->append([self::FOLDER, rtrim($from, '/'), rtrim($to, '/')]);
     }
 
     /** The rename written down last did not happen. */
@@ -133,6 +144,9 @@ final class WatchPutBackLedger
                 case self::MOVE:
                     $moves[] = [$text(1), $text(2)];
                     break;
+                case self::FOLDER:
+                    $moves[] = [$text(1), $text(2), true];
+                    break;
                 case self::CHANGE:
                     // Any of the run's saves may hold the series.
                     $parts = array_map(static fn(array $part): array => ['changed' => true] + $part, $parts);
@@ -151,7 +165,7 @@ final class WatchPutBackLedger
         }
         // The process may have ended between the last line and its rename.
         $last = $moves === [] ? null : $moves[count($moves) - 1];
-        if ($last !== null && !file_exists(WindowsLongPath::forPhp($last[1]))) {
+        if ($last !== null && !(isset($last[2]) ? is_dir(WindowsLongPath::forPhp($last[1])) : file_exists(WindowsLongPath::forPhp($last[1])))) {
             $moves[count($moves) - 1] = null;
         }
 
@@ -161,13 +175,42 @@ final class WatchPutBackLedger
                 $part['connection'],
                 $part['save'],
                 $part['shown'],
-                array_values(array_filter(array_slice($moves, $part['since']))),
+                self::filesMoved(array_values(array_filter(array_slice($moves, $part['since']))), $part['shown']),
                 $part['changed'],
                 $part['without'],
             ), $parts),
             $tries,
             $lastJobId,
         );
+    }
+
+    /**
+     * Each rename as the two paths of a file, with a renamed folder taken as the rename of each file
+     * the server listed under it, where the file is by then.
+     *
+     * @param list<array{0: string, 1: string, 2?: true}> $moves
+     * @param list<string> $shown
+     * @return list<array{0: string, 1: string}>
+     */
+    private static function filesMoved(array $moves, array $shown): array
+    {
+        $files = [];
+        $now = $shown;
+        foreach ($moves as $move) {
+            if (!isset($move[2])) {
+                $files[] = [$move[0], $move[1]];
+                $now = array_map(static fn(string $path): string => $path === $move[0] ? $move[1] : $path, $now);
+                continue;
+            }
+            foreach ($now as $at => $path) {
+                if (str_starts_with($path, $move[0] . '/')) {
+                    $now[$at] = $move[1] . substr($path, strlen($move[0]));
+                    $files[] = [$path, $now[$at]];
+                }
+            }
+        }
+
+        return $files;
     }
 
     /** Nothing is owed any more. The file goes, and one that cannot is empty. */

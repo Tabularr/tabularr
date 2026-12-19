@@ -213,6 +213,21 @@ final class EpisodeRenameRun
         return $this->start?->ledger?->moving($from, $to) ?? true;
     }
 
+    /**
+     * Writes down that a folder is about to be renamed, and says whether it may be. Every file in it
+     * moves with it, and a title folder's new path becomes a title of the run, because the server
+     * finds the series there.
+     */
+    public function movingFolder(string $from, string $to, bool $titleFolder): bool
+    {
+        $ledger = $this->start?->ledger;
+        if ($ledger === null) {
+            return true;
+        }
+
+        return (!$titleFolder || $ledger->title($to)) && $ledger->movingFolder($from, $to);
+    }
+
     /** The rename written down last did not happen. */
     public function stayed(): void
     {
