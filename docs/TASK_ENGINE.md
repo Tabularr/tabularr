@@ -453,7 +453,7 @@ for any file.
 A run can end after the video moved and before its sidecars followed, because its worker was
 ended or the computer stopped, and the sidecars then keep the video's old name, which no video
 has any more, so no later run would find them. Every task that moves a video with its sidecars
-writes the sidecar moves down in `runtime.media_file_owed_sidecar_moves` before the video moves,
+writes the sidecar moves down as a `sidecar-move` row of the owed work ledger before the video moves,
 through `SidecarFiles::writeDown()` or `writeDownMoves()`, and deletes the row once they followed.
 The moves name the video's `.trickplay` folder and its folder in `Subs` too, which
 `SidecarFiles::folderMoves()` finds for every task that renames or moves a video, so a folder named

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaManager\Repositories;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
@@ -27,9 +26,7 @@ final class MediaManagerOwedReadRepositoryTest extends TestCase
     {
         $this->db = new SqliteConnection(':memory:');
         $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
-        foreach (RuntimeSchema::mediaManagerOwedReadStatements() as $statement) {
-            $this->db->exec($statement);
-        }
+        \Tests\Support\RuntimeOwedWorkViews::createWithLedger($this->db);
         $this->db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title_path TEXT NOT NULL, kind TEXT)');
         $this->db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER)');
         $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_extension TEXT, deleted_at TEXT, filename TEXT)');
@@ -43,7 +40,7 @@ final class MediaManagerOwedReadRepositoryTest extends TestCase
         $this->db->exec("INSERT INTO connections VALUES (1, 'sonarr', 'sonarr'), (2, 'radarr', 'radarr')");
         $database = self::createStub(MainDatabase::class);
         $database->method('getDb')->willReturn($this->db);
-        $this->repository = new MediaManagerOwedReadRepository($database, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
+        $this->repository = new MediaManagerOwedReadRepository($database, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($database, self::createStub(LoggerInterface::class), new SqliteRunnerFactory()));
     }
 
     protected function tearDown(): void
@@ -85,7 +82,7 @@ final class MediaManagerOwedReadRepositoryTest extends TestCase
     public function testAWaitFartherAheadThanADayIsDueAfterTheClockIsSetBack(): void
     {
         self::assertSucceeded($this->repository->owe(['/s/Ahead', '/s/Tomorrow'], '2026-11-15 00:00:00'));
-        $this->db->exec("UPDATE runtime.mediamanager_owed_reads SET reads = 1, next_read_at = CASE title_path WHEN '/s/Ahead' THEN '2027-11-15 00:00:00' ELSE '2026-11-15 23:00:00' END");
+        $this->db->exec("UPDATE owed_media_manager_reads SET reads = 1, next_read_at = CASE title_path WHEN '/s/Ahead' THEN '2027-11-15 00:00:00' ELSE '2026-11-15 23:00:00' END");
 
         self::assertSame(['/s/Ahead'], $this->repository->due('2026-11-15 01:00:00')->getValue());
     }
@@ -101,7 +98,7 @@ final class MediaManagerOwedReadRepositoryTest extends TestCase
         $waits = [];
         for ($read = 1; $read < MediaManagerOwedReadRepository::readLimit(); $read++) {
             self::assertSame([], $this->repository->settleReads([2], '2026-11-15 00:00:00')->getValue()->dropped);
-            $waits[] = (int) $this->db->querySingle("SELECT (julianday(next_read_at) - julianday('2026-11-15 00:00:00')) * 24 + 0.5 FROM runtime.mediamanager_owed_reads");
+            $waits[] = (int) $this->db->querySingle("SELECT (julianday(next_read_at) - julianday('2026-11-15 00:00:00')) * 24 + 0.5 FROM owed_media_manager_reads");
         }
         self::assertSame([1, 24], $waits);
         self::assertSame(3, MediaManagerOwedReadRepository::readLimit());
@@ -136,15 +133,15 @@ final class MediaManagerOwedReadRepositoryTest extends TestCase
     public function testOwingAgainStartsTheCountOverAndNotingKeepsIt(): void
     {
         self::assertSucceeded($this->repository->owe(['/s/A'], '2026-11-15 00:00:00'));
-        $this->db->exec("UPDATE runtime.mediamanager_owed_reads SET reads = 3, read_at = '2026-11-15 01:00:00', next_read_at = '2026-11-16 00:00:00', rescan_asked_at = '2026-11-15 01:00:00'");
+        $this->db->exec("UPDATE owed_media_manager_reads SET reads = 3, read_at = '2026-11-15 01:00:00', next_read_at = '2026-11-16 00:00:00', rescan_asked_at = '2026-11-15 01:00:00'");
 
         self::assertSucceeded($this->repository->noteUnlisted(['/s/A', '/s/B'], '2026-11-15 05:00:00'));
         self::assertSame([['/s/A', 3, '2026-11-16 00:00:00'], ['/s/B', 0, null]], $this->rows());
-        self::assertSame('2026-11-15 01:00:00', $this->db->querySingle("SELECT read_at FROM runtime.mediamanager_owed_reads WHERE title_path = '/s/A'"));
-        self::assertSame('2026-11-15 05:00:00', $this->db->querySingle("SELECT read_at FROM runtime.mediamanager_owed_reads WHERE title_path = '/s/B'"));
+        self::assertSame('2026-11-15 01:00:00', $this->db->querySingle("SELECT read_at FROM owed_media_manager_reads WHERE title_path = '/s/A'"));
+        self::assertSame('2026-11-15 05:00:00', $this->db->querySingle("SELECT read_at FROM owed_media_manager_reads WHERE title_path = '/s/B'"));
 
         self::assertSucceeded($this->repository->owe(['/s/A'], '2026-11-15 06:00:00'));
-        self::assertSame('["/s/A",0,null,null,null]', $this->db->querySingle("SELECT json_array(title_path, reads, read_at, next_read_at, rescan_asked_at) FROM runtime.mediamanager_owed_reads WHERE title_path = '/s/A'"));
+        self::assertSame('["/s/A",0,null,null,null]', $this->db->querySingle("SELECT json_array(title_path, reads, read_at, next_read_at, rescan_asked_at) FROM owed_media_manager_reads WHERE title_path = '/s/A'"));
     }
 
     /**
@@ -301,7 +298,7 @@ final class MediaManagerOwedReadRepositoryTest extends TestCase
     private function rows(): array
     {
         $rows = [];
-        $result = $this->db->query('SELECT title_path, reads, next_read_at FROM runtime.mediamanager_owed_reads ORDER BY title_path');
+        $result = $this->db->query('SELECT title_path, reads, next_read_at FROM owed_media_manager_reads ORDER BY title_path');
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
             $rows[] = [RowCast::string($row[0]), RowCast::int($row[1]), $row[2] === null ? null : RowCast::string($row[2])];

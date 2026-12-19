@@ -1138,6 +1138,48 @@ begin
       Log('Could not start the tray icon again: ' + SysErrorMessage(ResultCode));
 end;
 
+// The file Setup's sweep writes the session and the account of each tray icon it closed to.
+function ClosedTrayIconsList(): String;
+begin
+  Result := ExpandConstant('{tmp}\closed-tray-icons.txt');
+end;
+
+// Setup closes the tray icon of every signed-in person, and the entries above start it again only in
+// Setup's own session. A Setup in session 0, as the Windows service on Local System runs its own update
+// and a management tool runs a silent install, starts no icon at all, so on a Windows 11 lab guest every
+// icon stayed closed until its person signed in again. This starts each icon the sweep closed again,
+// where the person kept the icon, through a one-time task of each account that start-tray-again.ps1
+// registers, runs in that person's session, and removes. Setup's own session is left to the finish page
+// and to the two entries above when one of them starts the icon there.
+procedure StartTrayAgainInOtherSessions();
+var
+  ResultCode: Integer;
+  SessionId: Cardinal;
+  ExceptSession: String;
+  ReportPath: String;
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  if not WizardIsTaskSelected('trayicon') or not FileExists(ClosedTrayIconsList()) then
+    Exit;
+  ExceptSession := '-1';
+  if RunsInAPersonsSession() and (not WizardSilent or (ExpandConstant('{param:UPDATEOUTCOME|}') <> '')) then
+  begin
+    SessionId := 0;
+    if ProcessIdToSessionId(GetCurrentProcessId(), SessionId) <> 0 then
+      ExceptSession := IntToStr(SessionId);
+  end;
+  ReportPath := ExpandConstant('{tmp}\start-tray-again.txt');
+  if not Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'
+      + ExpandConstant('{app}\deploy\windows\start-tray-again.ps1') + '" -List "' + ClosedTrayIconsList()
+      + '" -Shortcut "' + ExpandConstant('{commonstartup}\{#AppName} Tray.lnk') + '" -ExceptSession ' + ExceptSession
+      + ' -Report "' + ReportPath + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('Could not start the tray icons again: ' + SysErrorMessage(ResultCode))
+  else if LoadStringsFromFile(ReportPath, Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do
+      Log(Lines[I]);
+end;
+
 // The person signed in at the computer's own screen, qualified, or '' when nobody is.
 //
 // An OpenSSH session and a remote management tool run Setup in a session with no signed-in user,
@@ -2420,11 +2462,13 @@ begin
   // The two removals below run the installed scripts, so neither runs when the program folder was
   // open. post-install.ps1, copied fresh into the closed folder, registers the chosen shape
   // afterwards.
+  // The sweep writes the session and the account of each icon it closes, so the icons can start again once
+  // the install finished, which StartTrayAgainInOtherSessions does.
   ExtractTemporaryFile('sweep-install-processes.ps1');
   SweepScript := ExpandConstant('{tmp}\sweep-install-processes.ps1');
   Exec('powershell.exe',
     '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + SweepScript
-      + '" -StopIn "' + ExpandConstant('{app}') + '" -IconsAlone',
+      + '" -StopIn "' + ExpandConstant('{app}') + '" -IconsAlone -ClosedList "' + ClosedTrayIconsList() + '"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
   // The service stops before either removal below runs. Both removal scripts end every
@@ -3446,6 +3490,13 @@ begin
   // The service shape grants the person at the keyboard control of the service.
   else if SelectedControlUser() <> '' then
     Params := Params + ' -ControlUser "' + SelectedControlUser() + '"';
+  // The Desktop shape starts no Server in Setup, so the person's first page waited about a minute on a
+  // Windows 11 lab guest with two cores after a fresh install, most of it Defender reading the new
+  // files. post-install.ps1 then starts the Server once, asks for its first page, and stops it again,
+  // inside the step whose progress shows. An update Tabularr started starts the Server again and asks
+  // for the page itself, in StartDesktopAgainAfterInAppUpdate.
+  if ShapeIsDesktop() and not IsInAppDesktopUpdate() then
+    Params := Params + ' -OpenFirstPage';
   // A new install asks for a claim code only when Setup runs with /CLAIMCODE, and an install
   // that already has a config.json is not changed by it.
   if ClaimCodeRequested() then
@@ -3524,6 +3575,7 @@ begin
   begin
     StartDesktopAgainAfterInAppUpdate();
     StartTrayAgainAfterTrayUpdate();
+    StartTrayAgainInOtherSessions();
   end;
 
   if ResultCode <> 0 then

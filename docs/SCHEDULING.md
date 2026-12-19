@@ -218,8 +218,8 @@ passed, or once it lies farther ahead than the longest wait its writer sets, plu
 
 | Retry time | Longest wait |
 |---|---|
-| `runtime.mediamanager_owed_reads.next_read_at` | The last of `MEDIAMANAGER_OWED_READ_DELAYS_HOURS`, a day |
-| `runtime.mediaserver_owed_reads.next_read_at` | The last of `MEDIASERVER_OWED_READ_DELAYS_SECONDS`, 15 minutes |
+| `scan_owed_work_items.due_at` of a `media-manager-read` row | The last of `MEDIAMANAGER_OWED_READ_DELAYS_HOURS`, a day |
+| `scan_owed_work_items.due_at` of a `media-server-read` row | The last of `MEDIASERVER_OWED_READ_DELAYS_SECONDS`, 15 minutes |
 | `scan_owed_work_items.due_at` of a `provider-fetch` row, `metadataprovider_episode_orders.next_try_at` | `MetadataProviderOwedFetchRepository::longestWaitSeconds()`, 64 hours |
 | `tag_mapping_titles.available_at` | Every attempt's delay, `TITLE_TAG_PUSH_MAX_ATTEMPTS` times `TITLE_TAG_PUSH_RETRY_SECONDS` |
 | `runtime.notification_deliveries.next_attempt_at` and a claim's `claimed_at` | The last retry delay, six hours, which outlasts a capped `Retry-After` and the longest claim |

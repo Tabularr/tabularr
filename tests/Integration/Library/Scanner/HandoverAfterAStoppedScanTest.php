@@ -119,7 +119,7 @@ final class HandoverAfterAStoppedScanTest extends TestCase
             self::assertSame(['lidarr:ja'], $this->column("SELECT first_source || ':' || provider_language FROM media_title_metadata_choices WHERE media_title_id = $album"));
             self::assertSame(['tmdb'], $this->column("SELECT service FROM metadataprovider_title_choices WHERE media_title_id = $album AND hidden_at IS NOT NULL"));
         }
-        self::assertSame(0, RowCast::int($this->value('SELECT COUNT(*) FROM runtime.scan_owed_handovers')), 'The next scan settled every relink.');
+        self::assertSame(0, RowCast::int($this->value("SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = '" . \App\Library\Owed\OwedWorkLedger::ITEM_HANDOVER . "'")), 'The next scan settled every relink.');
     }
 
     /** The handovers repository of a scan whose hand-over fails: its read of the emptied titles fails. */

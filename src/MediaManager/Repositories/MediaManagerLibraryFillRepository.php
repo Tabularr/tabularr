@@ -140,7 +140,7 @@ class MediaManagerLibraryFillRepository
                                JOIN media_items mi ON mi.id = mf.media_item_id
                               WHERE mf.library_id = :library AND mf.deleted_at IS NULL)
                 AND NOT EXISTS (SELECT 1 FROM mediamanager_titles mt WHERE mt.media_title_id = t.id AND mt.connection_id = :connection)
-                AND NOT EXISTS (SELECT 1 FROM "runtime"."mediamanager_owed_reads" o WHERE o.title_path = t.title_path)
+                AND NOT EXISTS (SELECT 1 FROM scan_owed_work_items o WHERE o.reason = \'media-manager-read\' AND o.subject_path = t.title_path)
                 AND ' . $binding->sql . ' = :connection',
             [':library' => [$libraryId, SQLITE3_INTEGER], ':connection' => [$connectionId, SQLITE3_INTEGER], ...$binding->bindings],
             'unansweredTitlePaths',

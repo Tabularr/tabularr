@@ -16,6 +16,33 @@ use Tests\Support\TableFamilyStepCheck;
 /** R60 renames the runtime tables and columns outside their family, and every row and statistic stays. */
 final class R60TableFamiliesTest extends TestCase
 {
+    /**
+     * `mediaserver_owed_reads` and its indexes as a fresh runtime.db built them until
+     * R125OwedWorkFromRuntimeIntoTheLedger moved its rows into the main database's ledger, because
+     * a fresh runtime.db no longer has the table this step renames.
+     */
+    private const array OWED_READS = [
+        'CREATE TABLE IF NOT EXISTS "runtime"."mediaserver_owed_reads" (
+                connection_id       INTEGER NOT NULL,
+                media_file_id       INTEGER NOT NULL,
+                title_path          TEXT    NOT NULL,
+                owed_at             TEXT    NOT NULL,
+                reads               INTEGER NOT NULL DEFAULT 0,
+                next_read_at        TEXT    NOT NULL,
+                rescan_asked_at TEXT,
+                app_change          INTEGER NOT NULL DEFAULT 0 CHECK (app_change IN (0, 1)),
+                remote_library_id   TEXT,
+                library_mark        TEXT,
+                scan_mark           TEXT,
+                first_fill          INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (connection_id, media_file_id)
+            ) WITHOUT ROWID',
+        'CREATE INDEX IF NOT EXISTS runtime.idx_mediaserver_owed_reads_next
+            ON mediaserver_owed_reads(next_read_at)',
+        'CREATE INDEX IF NOT EXISTS runtime.idx_mediaserver_owed_reads_library
+            ON mediaserver_owed_reads(connection_id, remote_library_id) WHERE remote_library_id IS NOT NULL',
+    ];
+
     private SqliteConnection $db;
 
     protected function setUp(): void
@@ -112,6 +139,9 @@ final class R60TableFamiliesTest extends TestCase
         self::assertTrue($db->exec("ATTACH DATABASE ':memory:' AS runtime"));
         self::assertTrue($db->exec('CREATE TABLE main.media_files (id INTEGER PRIMARY KEY)'));
         (new RuntimeSchema())->ensure($db);
+        foreach (self::OWED_READS as $sql) {
+            self::assertTrue($db->exec($sql), $db->lastErrorMsg());
+        }
 
         return $db;
     }

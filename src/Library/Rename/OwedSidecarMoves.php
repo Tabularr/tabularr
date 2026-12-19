@@ -10,8 +10,8 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
- * The sidecars a task wrote down before it moved their video, as one row of
- * `runtime.media_file_owed_sidecar_moves` holds them: the video's path before and after, each
+ * The sidecars a task wrote down before it moved their video, as one `sidecar-move` row of the owed
+ * work ledger holds them: the video's path before and after, each
  * sidecar's move, the process that wrote the row, when, as a Unix time, and since when a run
  * could not finish it, as a Unix time, or 0 while no run found that.
  */

@@ -219,3 +219,19 @@ function Test-TabularrAnswering {
         return $false
     }
 }
+
+# Whether an answer of /api/health says the app serves its pages. It answers 200 while it updates its
+# database too, with 'running' as its status, and the page it shows then is the update's own, so only
+# the status 'idle' counts.
+function Test-TabularrHealthServesPages {
+    param([int] $StatusCode, [string] $Content)
+
+    if ($StatusCode -ne 200) {
+        return $false
+    }
+    try {
+        return [string] (ConvertFrom-Json -InputObject $Content -ErrorAction Stop).status -eq 'idle'
+    } catch {
+        return $false
+    }
+}

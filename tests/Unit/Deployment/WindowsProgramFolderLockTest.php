@@ -163,7 +163,7 @@ final class WindowsProgramFolderLockTest extends TestCase
         }
         // The tray icons close through setup.exe's own copy of the sweep, whether the folder was open or not.
         self::assertMatchesRegularExpression(
-            '/SweepScript := ExpandConstant\(\'\{tmp\}\\\\sweep-install-processes\.ps1\'\);\s+Exec\(\'powershell\.exe\',\s+\'[^\']+-File "\' \+ SweepScript\s+\+ \'" -StopIn "\' \+ ExpandConstant\(\'\{app\}\'\) \+ \'" -IconsAlone\',/',
+            '/SweepScript := ExpandConstant\(\'\{tmp\}\\\\sweep-install-processes\.ps1\'\);\s+Exec\(\'powershell\.exe\',\s+\'[^\']+-File "\' \+ SweepScript\s+\+ \'" -StopIn "\' \+ ExpandConstant\(\'\{app\}\'\) \+ \'" -IconsAlone -ClosedList "\' \+ ClosedTrayIconsList\(\) \+ \'"\',/',
             $prepare,
         );
         self::assertSame(2, preg_match_all('/ExpandConstant\(\'\{app\}\\\\[^\']+\.ps1\'\)/', $prepare), 'Setup runs two installed scripts here, and each has its check above.');

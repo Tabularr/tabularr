@@ -86,7 +86,7 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
         $world = $this->world();
         $world->unlisted[$world->titles['owed']['files'][0]['path']] = true;
         $this->scan(ScanGates::scanAndUpdate(), []);
-        self::assertNotSame([], $this->rows('SELECT * FROM "runtime"."mediaserver_owed_reads"'), 'The scan of every library leaves the unlisted file owed.');
+        self::assertNotSame([], $this->rows('SELECT * FROM owed_media_server_reads'), 'The scan of every library leaves the unlisted file owed.');
 
         $this->leaveOwedWorkOutsideTheFolder();
         $before = $this->bookmarks();
@@ -101,7 +101,7 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
         // The next scan of every library reads what the scoped scan left out, once the owed
         // read's wait has passed and the media servers list the file.
         $world->unlisted = [];
-        $this->write('UPDATE "runtime"."mediaserver_owed_reads" SET next_read_at = owed_at');
+        $this->write('UPDATE owed_media_server_reads SET next_read_at = owed_at');
         $this->http()->forget();
         $this->scan(ScanGates::scanAndUpdate(), []);
         $urls = implode("\n", $this->http()->urls());
@@ -114,9 +114,9 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
         }
         $after = $this->bookmarks();
         self::assertNotSame($before['cursors'], $after['cursors'], 'The next scan of every library saves the feed position past what the scoped scan left.');
-        self::assertSame([], $this->rows('SELECT * FROM "runtime"."mediaserver_owed_reads"'), 'The next scan of every library reads the owed file.');
+        self::assertSame([], $this->rows('SELECT * FROM owed_media_server_reads'), 'The next scan of every library reads the owed file.');
         self::assertSame([], $this->rows('SELECT * FROM "runtime"."mediaserver_library_fills" WHERE open_since IS NOT NULL'), 'The next scan of every library settles the open first fill.');
-        self::assertSame([], $this->rows('SELECT * FROM "runtime"."mediamanager_owed_reads"'), 'The next scan of every library reads the owed title of the media manager.');
+        self::assertSame([], $this->rows('SELECT * FROM owed_media_manager_reads'), 'The next scan of every library reads the owed title of the media manager.');
     }
 
     /**
@@ -215,7 +215,7 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
         $this->assertReadsOnlyTheMoviesLibrary();
         $plain = $this->idOf('SELECT id FROM media_titles WHERE title_path = :v', $world->titles['plain']['folder']);
         self::assertCount(1, $this->rows('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = ' . $plain), 'The scan finds in Radarr\'s catalog the movie that only the catalog names.');
-        self::assertSame([], $this->rows('SELECT * FROM "runtime"."mediamanager_owed_reads"'), 'Radarr answered for every movie, so nothing is owed.');
+        self::assertSame([], $this->rows('SELECT * FROM owed_media_manager_reads'), 'Radarr answered for every movie, so nothing is owed.');
         $movies = $this->idOf('SELECT id FROM libraries WHERE name = :v', 'Movies');
         self::assertSame([], $this->rows('SELECT * FROM "runtime"."mediaserver_library_fills" WHERE library_id = ' . $movies . ' AND open_since IS NOT NULL'), 'Each media server settles its first fill of the Movies library.');
         foreach (['film', 'plain'] as $key) {
@@ -481,7 +481,7 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
         $this->write('UPDATE "runtime"."mediaserver_library_fills" SET open_since = \'' . $now . '\' WHERE library_id = ' . $tv . ' AND connection_id = ' . $plex);
         $this->write('DELETE FROM "runtime"."mediamanager_library_fills" WHERE library_id = ' . $tv . ' AND connection_id = ' . $sonarr);
         $this->write("INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, written_at, written_seq) VALUES ('provider-fetch', '" . $tmdb . "', " . $outside . ", '', '" . $now . "', 0) ON CONFLICT DO NOTHING");
-        $statement = $this->db()->prepare('INSERT INTO "runtime"."mediamanager_owed_reads" (title_path, owed_at, next_read_at) VALUES (:path, :now, :now)');
+        $statement = $this->db()->prepare('INSERT INTO owed_media_manager_reads (title_path, owed_at, next_read_at) VALUES (:path, :now, :now)');
         self::assertNotFalse($statement);
         $statement->bindValue(':path', $world->titles['outside']['folder']);
         $statement->bindValue(':now', $now);
@@ -510,8 +510,8 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
             'libraries'       => $this->rows('SELECT * FROM mediaserver_libraries ORDER BY connection_id, remote_library_id'),
             'server fills'    => $this->rows('SELECT * FROM "runtime"."mediaserver_library_fills" ORDER BY library_id, connection_id'),
             'manager fills'   => $this->rows('SELECT * FROM "runtime"."mediamanager_library_fills" ORDER BY library_id, connection_id'),
-            'server owed'     => array_values(array_filter($this->rows('SELECT * FROM "runtime"."mediaserver_owed_reads" ORDER BY connection_id, media_file_id'), static fn(array $row): bool => !str_starts_with(Cast::toString($row['title_path']), $inside))),
-            'manager owed'    => array_values(array_filter($this->rows('SELECT * FROM "runtime"."mediamanager_owed_reads" ORDER BY title_path'), static fn(array $row): bool => $row['title_path'] !== $inside)),
+            'server owed'     => array_values(array_filter($this->rows('SELECT * FROM owed_media_server_reads ORDER BY connection_id, media_file_id'), static fn(array $row): bool => !str_starts_with(Cast::toString($row['title_path']), $inside))),
+            'manager owed'    => array_values(array_filter($this->rows('SELECT * FROM owed_media_manager_reads ORDER BY title_path'), static fn(array $row): bool => $row['title_path'] !== $inside)),
             'provider owed'   => array_values(array_filter($this->rows("SELECT reason, source, subject_id, subject_path, detail, attempts, due_at, written_at FROM scan_owed_work_items WHERE reason = 'provider-fetch' ORDER BY source, subject_id"), static fn(array $row): bool => $row['subject_id'] !== $insideId)),
             'server absences' => array_values(array_filter($this->rows('SELECT * FROM "runtime"."mediaserver_title_absences" ORDER BY connection_id, media_title_id'), static fn(array $row): bool => $row['media_title_id'] !== $insideId)),
         ];
@@ -580,6 +580,7 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
     private function db(): SqliteConnection
     {
         self::assertNotNull($this->db);
+        \Tests\Support\RuntimeOwedWorkViews::create($this->db);
 
         return $this->db;
     }

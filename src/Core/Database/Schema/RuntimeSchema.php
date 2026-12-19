@@ -234,37 +234,6 @@ final class RuntimeSchema
                 last_seen_at          TEXT NOT NULL
             )');
 
-        // The files a scan changed that a media server had not listed when the scan read it,
-        // with when to read their titles again. A later plain scan reads each once it is due,
-        // and the row goes when the server lists the file or the reads run out.
-        // `rescan_asked_at` is when a follow-up read asked the server to scan the title
-        // again, which it does once per title while the title's rows wait. A row with a
-        // `remote_library_id` waits on that library's next scan instead of the clock, and
-        // `library_mark` is the library's freshness stamp when it started waiting. An empty
-        // `remote_library_id` is a row whose server could not list its libraries yet.
-        // `scan_mark` is the part of the stamp that moves only on a full scan, and only its move
-        // counts toward the server's answer. `first_fill` marks a file of a first fill that waits
-        // until the server says when it last scanned the library.
-        $main->exec('CREATE TABLE IF NOT EXISTS "runtime"."mediaserver_owed_reads" (
-                connection_id       INTEGER NOT NULL,
-                media_file_id       INTEGER NOT NULL,
-                title_path          TEXT    NOT NULL,
-                owed_at             TEXT    NOT NULL,
-                reads               INTEGER NOT NULL DEFAULT 0,
-                next_read_at        TEXT    NOT NULL,
-                rescan_asked_at TEXT,
-                app_change          INTEGER NOT NULL DEFAULT 0 CHECK (app_change IN (0, 1)),
-                remote_library_id   TEXT,
-                library_mark        TEXT,
-                scan_mark           TEXT,
-                first_fill          INTEGER NOT NULL DEFAULT 0,
-                PRIMARY KEY (connection_id, media_file_id)
-            ) WITHOUT ROWID');
-        $main->exec('CREATE INDEX IF NOT EXISTS runtime.idx_mediaserver_owed_reads_next
-            ON mediaserver_owed_reads(next_read_at)');
-        $main->exec('CREATE INDEX IF NOT EXISTS runtime.idx_mediaserver_owed_reads_library
-            ON mediaserver_owed_reads(connection_id, remote_library_id) WHERE remote_library_id IS NOT NULL');
-
         // The libraries a scan has settled with each media server, each with when. A library
         // with live files and no row for a server that serves it was never settled with that
         // server, because its first fill was interrupted or the server came later, and the next
@@ -456,10 +425,6 @@ final class RuntimeSchema
         }
 
 
-        foreach (self::mediaManagerOwedReadStatements() as $sql) {
-            /* sql-identifier: mediaManagerOwedReadStatements() returns only literal DDL */
-            $main->exec($sql);
-        }
 
         foreach (self::mediaManagerRescanHoldStatements() as $sql) {
             /* sql-identifier: mediaManagerRescanHoldStatements() returns only literal DDL */
@@ -506,20 +471,12 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
-        foreach (self::owedSidecarMoveStatements() as $sql) {
-            /* sql-identifier: owedSidecarMoveStatements() returns only literal DDL */
-            $main->exec($sql);
-        }
 
         foreach (self::sharedCountStatements() as $sql) {
             /* sql-identifier: sharedCountStatements() returns only literal DDL */
             $main->exec($sql);
         }
 
-        foreach (self::scanOwedHandoverStatements() as $sql) {
-            /* sql-identifier: scanOwedHandoverStatements() returns only literal DDL */
-            $main->exec($sql);
-        }
 
         foreach (self::keptFolderViewStatements() as $sql) {
             /* sql-identifier: keptFolderViewStatements() returns only literal DDL */
@@ -561,8 +518,8 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
-        foreach (self::speechProfileStatements() as $sql) {
-            /* sql-identifier: speechProfileStatements() returns only literal DDL */
+        foreach (self::speechProfileCacheStatements() as $sql) {
+            /* sql-identifier: speechProfileCacheStatements() returns only literal DDL */
             $main->exec($sql);
         }
         foreach (self::speechCheckStatements() as $sql) {
@@ -776,6 +733,9 @@ final class RuntimeSchema
      * read that does not counts in `reads` and holds the row back until `next_read_at`. The
      * rescan columns record when the app asked the media manager to rescan the folder and
      * when a rescan finished.
+     *
+     * Only the runtime steps before R125 create it, and R125OwedWorkFromRuntimeIntoTheLedger moves its
+     * rows into the main database and drops it, so a fresh runtime.db never has it.
      *
      * @return list<string>
      */
@@ -1661,6 +1621,9 @@ final class RuntimeSchema
      * for good is dropped after 30 days, see R91OwedSidecarMovesUnfinishedSince. Tabularr can lose
      * every row, because a lost row costs only the sidecars of a run that was stopped at that moment.
      *
+     * Only the runtime steps before R125 create it, and R125OwedWorkFromRuntimeIntoTheLedger moves its
+     * rows into the main database and drops it, so a fresh runtime.db never has it.
+     *
      * @return list<string>
      */
     public static function owedSidecarMoveStatements(): array
@@ -1749,6 +1712,9 @@ final class RuntimeSchema
      * {@see \App\Library\Identity\EmptiedTitleHandover}. A row whose first title still holds a
      * file waits for a scan that walks its folder to the end. Tabularr can lose every row, because
      * a lost row costs only the hand-over of a scan that was stopped at that moment.
+     *
+     * Only the runtime steps before R125 create it, and R125OwedWorkFromRuntimeIntoTheLedger moves its
+     * rows into the main database and drops it, so a fresh runtime.db never has it.
      *
      * @return list<string>
      */
@@ -1894,9 +1860,9 @@ final class RuntimeSchema
 
     /**
      * `runtime.cache_speech_profiles`, the speech profile of each video read for a subtitle sync,
-     * and `runtime.media_file_owed_speech_profiles`, the videos whose profile something asked for
-     * and Read Audio for Subtitle Checks has not read yet. See {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileStore}
-     * and {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks}.
+     * see {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileStore}. The videos whose profile
+     * something asked for are rows of the owed work ledger, see
+     * {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks}.
      *
      * A profile holds while the file's row keeps `file_size` and `file_mtime`, so a replaced or
      * edited file reads again. `audio_stream` is the track's place among the file's audio tracks,
@@ -1906,13 +1872,11 @@ final class RuntimeSchema
      * for each hundredth of a second compressed with `gzcompress()`. `read_ms` is how long the read
      * took, and `used_at` when a sync last used it, which the prune of Audio Reading Retention reads.
      *
-     * An ask that cannot be read, such as a file with only dubs, keeps its row with `refused_kind`
-     * and `refused_at`, so it is not read again until something asks again. Tabularr can lose every
-     * row of both, because a lost profile is read again when it is asked for.
+     * Tabularr can lose every row, because a lost profile is read again when it is asked for.
      *
      * @return list<string>
      */
-    public static function speechProfileStatements(): array
+    public static function speechProfileCacheStatements(): array
     {
         return [
             'CREATE TABLE IF NOT EXISTS "runtime"."cache_speech_profiles" (
@@ -1935,6 +1899,34 @@ final class RuntimeSchema
                 used_at            TEXT    NOT NULL
             )',
             'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_speech_profiles_used_at" ON "cache_speech_profiles" (used_at)',
+        ];
+    }
+
+    /**
+     * The two tables R107SpeechProfiles makes, {@see speechProfileCacheStatements()} and
+     * {@see owedSpeechProfileStatements()}, because a version that shipped R107 runs it as it is.
+     *
+     * @return list<string>
+     */
+    public static function speechProfileStatements(): array
+    {
+        return [...self::speechProfileCacheStatements(), ...self::owedSpeechProfileStatements()];
+    }
+
+    /**
+     * `runtime.media_file_owed_speech_profiles`, the videos whose profile something asked for and Read
+     * Audio for Subtitle Checks has not read yet. An ask that cannot be read, such as a file with only
+     * dubs, keeps its row with `refused_kind` and `refused_at`, so it is not read again until something
+     * asks again.
+     *
+     * Only the runtime steps before R125 create it, and R125OwedWorkFromRuntimeIntoTheLedger moves its
+     * rows into the main database and drops it, so a fresh runtime.db never has it.
+     *
+     * @return list<string>
+     */
+    public static function owedSpeechProfileStatements(): array
+    {
+        return [
             'CREATE TABLE IF NOT EXISTS "runtime"."media_file_owed_speech_profiles" (
                 media_file_id     INTEGER NOT NULL PRIMARY KEY,
                 subtitle_language TEXT,
