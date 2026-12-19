@@ -1334,13 +1334,18 @@ rename, and Restore Watch History After Renames makes each file's marks those of
   gives the lock up when the run ends, however it ends. The background runner queues the task for a
   ledger whose lock is free. A run that cannot write its ledger renames nothing.
 - A last rename whose new name is not on disk did not happen.
-- The task waits until the server lists every file it listed before, where the file is now, and
-  several answers in a row are alike. A server that shows no change is asked once to scan. Emby acts
+- The task waits until the server lists every file it listed before, where the file is now, no
+  library of the server lists a file under a name the file left, and several answers in a row are
+  alike. A library that still lists an old name has not read the rename yet, as when its library
+  scan waits behind a long scan of its other series, and until it has, nothing tells whether it shows
+  the series in another episode order than a library that has, so the marks are not put back through
+  the library that read the rename first. A server that shows no change, or still lists an old name,
+  is sent one more library scan of the series' folder. Emby acts
   90 s after the last request, and Jellyfin reads a series again a minute later and gives its
   episodes other keys, so the marks are compared again after `WATCH_PUT_BACK_SETTLE_SECONDS`.
   Measured on 2026-11-25.
 - A server that goes by an NFO file with the old number may show two files as one episode and list one
-  of them. After `WATCH_PUT_BACK_PARTIAL_SECONDS` it is enough that it lists no name the files left, and
+  of them. After `WATCH_PUT_BACK_PARTIAL_SECONDS` it is enough that it lists some of the files, and
   the marks of a file it does not list are counted as not found. Seen on Emby on 2026-11-25.
 - A mark goes to its own file, by the paths alone, and the restore is exact within the series of the
   save. A play since the save is left alone.
@@ -1349,11 +1354,19 @@ rename, and Restore Watch History After Renames makes each file's marks those of
   marks put back by file would give an episode the marks of two files. `LibrariesInTwoOrders` finds
   such series in each answer: among the files both libraries list, one key stands at other files. The
   task then sends the series one library scan, and when the answers after it hold still and the
-  libraries still disagree, it stops waiting, because no library scan and no metadata refresh changes
-  a library's episode order. Those series are put back by episode, `WatchRestoreRequest::$byEpisode`:
+  libraries still disagree, it stops waiting, because no library scan changes a library's episode
+  order. Those series are put back by episode, `WatchRestoreRequest::$byEpisode`:
   each saved mark goes to the item that holds the key its state was saved under, `SavedWatchMark::$stateKey`,
   in every library that shows that episode, and a library that no longer shows it gets nothing of it.
-  The other series of the run are put back by file, as above. The closing line names the libraries
+  A series whose libraries showed it in two orders when the history was saved is put back by episode
+  too, though they show one order now, because a file then held the marks of one episode in one
+  library and of another in the other: a file that holds a mark under one key in one library and
+  under another key in another, which `SavedWatchMark::$libraryId` tells. Plex 1.43.6 numbered such a
+  series in one order in both libraries after a rename on 2026-12-19, and a put-back by file gives
+  Bushwhacked the two plays of The Train Job there. A mark saved before the key was kept goes to the item it
+  was saved from, but only while that item shows the same episode, because Plex keeps an item for each
+  number of a library, its `ratingKey`, which is never used again, and gives it another episode when
+  the library's order changes. The other series of the run are put back by file, as above. The closing line names the libraries
   and how many marks each got back. Measured on Plex 1.43.6 on 2026-12-19, where before this each of
   three tries waited 30 minutes and put nothing back. Jellyfin 10.11.11 and Emby 4.9.5 cannot show a
   series in two orders in two libraries over one folder, because both libraries hold the same series
@@ -1385,7 +1398,10 @@ rename, and Restore Watch History After Renames makes each file's marks those of
 - Nothing is put back without the connection's permission, and then no ledger is kept.
 - A save names its server. Where the connection answers as another one, the task asks it nothing and waits
   for the first as for a server that is away, up to `WATCH_PUT_BACK_WAIT_SECONDS`, and that counts as a try.
-- Three tries end it, and so does a person who cancels the task. The save stays.
+- Three tries end it, and so does a person who cancels the task. The save stays. A run that stopped
+  because Tabularr stopped, as for an update or a restart, also ends as canceled, but with no
+  `cancel_requested_at`, so `WatchPutBackDuty` queues the task again for its ledger rather than
+  taking the stop for a person's cancel.
 
 ### One writer for a series
 
