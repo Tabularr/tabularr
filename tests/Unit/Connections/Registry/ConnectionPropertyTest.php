@@ -13,9 +13,9 @@ final class ConnectionPropertyTest extends TestCase
     {
         $cases = ConnectionProperty::cases();
 
-        self::assertCount(9, $cases);
+        self::assertCount(10, $cases);
         self::assertSame(
-            [ConnectionProperty::WatchesFolders, ConnectionProperty::WritesNfo, ConnectionProperty::PlexMachineIdentifier, ConnectionProperty::ProviderPrimaryLibraries, ConnectionProperty::ProviderAgentLibraries, ConnectionProperty::MediaServerId, ConnectionProperty::ServerChangedFrom, ConnectionProperty::MissingFromConfig, ConnectionProperty::KeptFrom],
+            [ConnectionProperty::WatchesFolders, ConnectionProperty::WritesNfo, ConnectionProperty::PlexMachineIdentifier, ConnectionProperty::ProviderPrimaryLibraries, ConnectionProperty::ProviderAgentLibraries, ConnectionProperty::MediaServerId, ConnectionProperty::FolderReadWait, ConnectionProperty::ServerChangedFrom, ConnectionProperty::MissingFromConfig, ConnectionProperty::KeptFrom],
             $cases,
         );
     }
@@ -29,6 +29,7 @@ final class ConnectionPropertyTest extends TestCase
         self::assertSame('mediaserver.provider_primary_libraries', ConnectionProperty::ProviderPrimaryLibraries->value);
         self::assertSame('mediaserver.provider_agent_libraries', ConnectionProperty::ProviderAgentLibraries->value);
         self::assertSame('mediaserver.server_id', ConnectionProperty::MediaServerId->value);
+        self::assertSame('mediaserver.folder_read_wait', ConnectionProperty::FolderReadWait->value);
         self::assertSame('mediaserver.changed_from', ConnectionProperty::ServerChangedFrom->value);
         self::assertSame('config.missing', ConnectionProperty::MissingFromConfig->value);
         self::assertSame('config.kept_from', ConnectionProperty::KeptFrom->value);
